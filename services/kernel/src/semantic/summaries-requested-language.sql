@@ -71,7 +71,7 @@ CROSS JOIN input
 JOIN LATERAL (
   SELECT subject_id, type FROM semantic.subject
   WHERE route = requested.route AND subject_id = requested.id AND visibility = 'visible'
-    AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
+    AND requested.route >= requested.partition_no * 16 AND requested.route < (requested.partition_no + 1) * 16
   LIMIT 1
 ) AS s ON true
 LEFT JOIN LATERAL (
@@ -107,10 +107,23 @@ LEFT JOIN LATERAL (
     ) AS ordered
   ) AS slots(property, slot, ordinal)
   CROSS JOIN LATERAL (
-    SELECT operation FROM semantic.fact
-    WHERE route = requested.route AND subject_id = requested.id AND slot_id = slots.slot
-      AND route >= requested.partition_no * 16 AND route < (requested.partition_no + 1) * 16
-    ORDER BY log_seq DESC LIMIT 1
+    -- Image and date slots are descriptive statements, including their expansion markers.
+    -- Keep the separately addressed edition relation on its original slot index.
+    (
+      SELECT operation FROM semantic.fact
+      WHERE slots.property IN ('schema:image', 'schema:datePublished') AND kind = 'statement' AND NOT relation
+        AND route = requested.route AND subject_id = requested.id AND slot_id = slots.slot
+        AND requested.route >= requested.partition_no * 16 AND requested.route < (requested.partition_no + 1) * 16
+      ORDER BY log_seq DESC LIMIT 1
+    )
+    UNION ALL
+    (
+      SELECT operation FROM semantic.fact
+      WHERE slots.property = 'rezics:representativeEdition'
+        AND route = requested.route AND subject_id = requested.id AND slot_id = slots.slot
+        AND requested.route >= requested.partition_no * 16 AND requested.route < (requested.partition_no + 1) * 16
+      ORDER BY log_seq DESC LIMIT 1
+    )
   ) AS head
   CROSS JOIN LATERAL (
     SELECT compact.statement_id AS id, compact.body, compact.log_seq AS ordinal

@@ -80,7 +80,7 @@ test('admitted credits retain exact targets, qualifiers, partial dates and retur
   expect(visit.groups.associations).toEqual([]);
   expect(html).toContain('The Harbour Ensemble');
   expect(html).toContain('Performer');
-  expect(html).toContain('2024');
+  expect(html).toMatch(/<time dateTime="2024" title="[^"]*2024[^"]*">2024<\/time>/i);
   const contribution = value.publicRead.subject.statements['schema:contributor']![0]!;
   const start = html.indexOf(`data-recording-statement="${contribution.id}"`);
   const contributionMarkup = html.slice(start, html.indexOf('</ul>', start));
@@ -93,8 +93,9 @@ test('admitted credits retain exact targets, qualifiers, partial dates and retur
   expect(target(artistId)?.searchParams.get('via')).toBe(statementReturn);
   expect(target(roleId)?.searchParams.get('via')).toBe(statementReturn);
   expect(target(artistId)?.pathname).not.toContain(albumId);
-  const continuation = links.find((link) => link.pathname.endsWith('/relations'));
-  expect(continuation?.searchParams.get('via')).toBe(returnTo);
+  const continuations = links.filter((link) => link.pathname.endsWith('/relations'));
+  expect(continuations).toHaveLength(1);
+  expect(continuations[0]?.searchParams.get('via')).toBe(returnTo);
   expect(html).not.toContain('private-cursor');
 });
 

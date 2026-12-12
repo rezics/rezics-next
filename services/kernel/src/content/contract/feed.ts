@@ -65,7 +65,7 @@ export type FeedKey<Owner extends string = string, Kind extends string = string>
   id: string;
 }>;
 
-export type FeedSubjectReactionKind = 'like' | 'love' | 'laugh' | 'insightful' | 'sad';
+export type FeedSubjectReactionKind = FeedReactionKind;
 export type FeedSubjectReactions = {
   target: { targetKind: 'subject'; targetId: string };
   counts:

@@ -22,7 +22,9 @@ export declare const CONTENT_RANK_SORTS: readonly ['active', 'hot'];
 export type ContentRankSort = (typeof CONTENT_RANK_SORTS)[number];
 export declare const CONTENT_REACTION_KINDS: readonly ['upvote', 'downvote', 'like', 'love', 'laugh', 'insightful', 'sad'];
 export type ContentReactionKind = (typeof CONTENT_REACTION_KINDS)[number];
+/** Choices for new thread, post and Subject reactions. Target access and historical slots are independent. */
 export declare const ENABLED_CONTENT_VOTES: readonly ["upvote", "downvote"];
+export declare function isEnabledContentVote(value: unknown): value is (typeof ENABLED_CONTENT_VOTES)[number];
 export type ContentRealmVoteWeight = 1 | -1;
 export type ContentRealmVotes = Readonly<Partial<Record<ContentReactionKind, ContentRealmVoteWeight>>>;
 export declare const CONTENT_DEFAULT_REALM_VOTES: ContentRealmVotes;

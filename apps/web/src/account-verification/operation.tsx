@@ -20,6 +20,8 @@ import { readAttempt, saveAttempt, clearAttempt } from './attempt';
 import type { Operation, OperationResult } from './transport';
 import { verificationCommandTimeout, withVerificationDeadline } from './deadline';
 
+export const verificationButtonClass = 'h-auto min-h-11 max-w-full py-2 whitespace-normal wrap-anywhere';
+
 type DecisionDraft = { dirty: () => boolean; leave: () => void };
 const DecisionsContext = createContext<{
   register: (draft: DecisionDraft) => () => void;
@@ -312,6 +314,7 @@ export function OperationFeedback({
         <>
           <p>{m.av_resume_help()}</p>
           <Button
+            className={verificationButtonClass}
             type="button"
             disabled={disabled || operation.busy}
             onClick={() => void operation.run(operation.attempt!)}
@@ -389,13 +392,16 @@ export function OperationForm({
           disabled={disabled || confirm}
           onValueChange={(value) => setAction(value! as Operation['action'])}
         >
-          <SelectTrigger id={`${id}-action`} className="w-full min-w-0">
+          <SelectTrigger
+            id={`${id}-action`}
+            className="min-h-11 w-full min-w-0 whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none"
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
               {actions.map((value) => (
-                <SelectItem key={value} value={value}>
+                <SelectItem key={value} value={value} className="min-h-11">
                   {actionLabel(value)}
                 </SelectItem>
               ))}
@@ -420,6 +426,7 @@ export function OperationForm({
       {confirm && <p role="status">{m.av_confirm({ action: actionLabel(action) })}</p>}
       <div className="flex flex-wrap gap-2">
         <Button
+          className={verificationButtonClass}
           type="submit"
           disabled={disabled || (hasReason && !reason.trim())}
           variant={['release', 'revoke', 'reject'].includes(action) ? 'destructive' : 'default'}
@@ -427,7 +434,13 @@ export function OperationForm({
           {confirm ? m.av_confirm_button() : actionLabel(action)}
         </Button>
         {confirm && (
-          <Button type="button" variant="outline" disabled={disabled} onClick={() => setConfirm(false)}>
+          <Button
+            className={verificationButtonClass}
+            type="button"
+            variant="outline"
+            disabled={disabled}
+            onClick={() => setConfirm(false)}
+          >
             {m.av_cancel()}
           </Button>
         )}

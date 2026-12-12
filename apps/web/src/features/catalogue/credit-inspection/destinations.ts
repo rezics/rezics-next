@@ -15,11 +15,15 @@ export function creditDestinationHref(
   if (!/^\/[^/]+\/subjects\//.test(href)) return href;
   const target = new URL(href, 'https://rezics.invalid');
   if (visit.realm) target.searchParams.set('realm', visit.realm);
-  return withVisitReturn(
-    `${target.pathname}${target.search}${target.hash}`,
-    creditWindowHref(visit, locale, credit),
-    locale,
-  );
+  const destination = `${target.pathname}${target.search}${target.hash}`;
+  const exact = creditWindowHref(visit, locale, credit);
+  if (visit.previous) {
+    const withOrigin = withVisitReturn(exact, visit.previous, locale);
+    const linked = withVisitReturn(destination, withOrigin, locale);
+    // A deeper or oversized chain cannot displace the exact credit or an existing admitted destination origin.
+    if (linked !== destination) return linked;
+  }
+  return withVisitReturn(destination, exact, locale);
 }
 
 /** The return address is an expectation for a fresh Edition read. */

@@ -2,6 +2,7 @@ import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, useState } from 'react';
 import { createKernelClient } from '@rezics/client';
+import * as start from '../.storybook/react-start';
 import type { SessionEnv } from '../src/session/client';
 import type { SessionStore } from '../src/session/store';
 import { viewerExposureLifetime, viewerExposureQuery } from '../src/kernel/viewer-exposure';
@@ -211,6 +212,11 @@ test('Following management has a genuine discovery destination after the last un
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
     HTMLButtonElement: window.HTMLButtonElement,
+    HTMLInputElement: window.HTMLInputElement,
+    HTMLAnchorElement: window.HTMLAnchorElement,
+    FocusEvent: window.FocusEvent,
+    KeyboardEvent: window.KeyboardEvent,
+    CSS: window.CSS,
     Element: window.Element,
     Node: window.Node,
     NodeFilter: window.NodeFilter,
@@ -272,9 +278,12 @@ test('Following management has a genuine discovery destination after the last un
     loadMineFollowingPage(client, pageRequest('/en/library/following'), env, { cursor });
   // Only the server-function transport/session boundary is supplied by this DOM test.
   // The page, shared control and default client consume constructed HTTP responses, not native evidence.
+  mock.module('@tanstack/react-start', () => start);
+  mock.module('@tanstack/react-start/server', () => start);
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const originalFollowActions = { ...(await import('../src/library/follow-actions')) };
   mock.module('../src/library/follow-actions', () => ({
+    ...originalFollowActions,
     readFollowState: ({ data }: { data: { targetId: string } }) =>
       loadFollowState(client, pageRequest('/en/library/following'), env, data.targetId),
     setFollow: ({ data, headers }: { data: FollowWriteInput; headers: Record<string, string> }) => {
@@ -282,16 +291,15 @@ test('Following management has a genuine discovery destination after the last un
       return writeFollowRecord(client, pageRequest('/en/library/following', 'POST', true), env, data);
     },
   }));
-  const session = { ...(await import('../src/session/query')) };
-  mock.module('../src/session/query', () => ({
-    ...session,
-    useSession: () => ({ state: 'signed-in', subject: 'alice', csrfToken }),
-  }));
-  const query = await import('../src/kernel/query');
-  Object.defineProperty(query.personalRead, 'enabled', { value: true });
+  const { sessionQuery } = await import('../src/session/query');
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
+  const user = userEvent.setup({ document });
+  const { LibraryApplicationContext } = await import('../src/library/application');
+  const { libraryApplication } = await import('../src/session/library-application');
   const { MineFollowingPageView } = await import('../src/library/mine-following-page');
   const { m } = await import('../src/paraglide/messages.js');
   const initial = await read();
@@ -309,7 +317,7 @@ test('Following management has a genuine discovery destination after the last un
     });
   }
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnMount: false } } });
-  queryClient.setQueryData(session.sessionQuery.queryKey, { state: 'signed-in', subject: 'alice', csrfToken });
+  queryClient.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: 'alice', csrfToken });
   const lifetime = viewerExposureLifetime(queryClient);
   const stopAdmission = lifetime.subscribe(() => {});
   const admission = lifetime.getSnapshot();
@@ -322,12 +330,12 @@ test('Following management has a genuine discovery destination after the last un
     routeTree: createRootRoute({ component: Page }),
     history: createMemoryHistory({ initialEntries: ['/library/following'] }),
   });
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
-  const root = createRoot(host as unknown as HTMLElement);
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
   const row = () => host.querySelector('[data-slot="list-row"]');
-  const empty = () => host.querySelector('[data-slot="empty"]');
-  const discovery = () => host.querySelector<HTMLAnchorElement>('[data-slot="empty"] a');
+  const empty = () => host.querySelector<HTMLElement>('[data-slot="empty-state"]');
+  const discovery = () => within(empty()!).getByRole('link', { name: m.search_heading() });
   const more = () =>
     [...host.querySelectorAll<HTMLAnchorElement>('a')].find((link) => link.textContent === m.library_collection_more());
   const followButton = () => host.querySelector<HTMLButtonElement>('[data-slot="follow-control"] button');
@@ -342,26 +350,40 @@ test('Following management has a genuine discovery destination after the last un
   };
   const remove = async () => {
     await awaitFollowAction();
-    await act(async () => {
-      followButton()!.click();
-    });
-    await settle();
-    const action = window.document.querySelector<HTMLElement>('[role="menuitem"]');
-    expect(action?.textContent).toBe(m.library_follow_unfollow());
-    await act(async () => {
-      action!.click();
-    });
+    const trigger = within(host).getByRole('button', { name: m.library_follow_more_actions({ title: 'Kokoro' }) });
+    expect(trigger).toBe(followButton());
+    await act(async () => user.click(trigger));
+    const action = await within(document.body).findByRole('menuitem', { name: m.library_follow_unfollow() });
+    await act(async () => user.click(action));
     await settle();
   };
   try {
     await router.load();
     await act(async () => {
       root.render(
-        createElement(QueryClientProvider, { client: queryClient }, createElement(RouterProvider, { router })),
+        createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          createElement(
+            LibraryApplicationContext,
+            { value: libraryApplication },
+            createElement(RouterProvider, { router }),
+          ),
+        ),
       );
     });
     expect(row()?.textContent).toContain('Kokoro');
-    expect(row()?.textContent).toContain(m.library_follow_reason_library());
+    const inspect = within(host).getByRole('button', {
+      name: m.following_reading_inspect_target({ title: 'Kokoro' }),
+    });
+    await act(async () => inspect.click());
+    const dialog = within(host).getByRole('dialog', { name: 'Kokoro' });
+    const details = dialog.querySelector('details')!;
+    await act(async () => details.querySelector('summary')!.click());
+    expect(details.open).toBe(true);
+    expect(details.textContent).toContain(m.library_follow_reason_library());
+    await act(async () => within(dialog).getByRole('button', { name: m.following_reading_close() }).click());
+    expect(document.activeElement).toBe(inspect);
     await awaitFollowAction();
     expect(empty()).toBeNull();
     await act(async () => showAddressRejected(true));
@@ -450,7 +472,6 @@ test('Following management has a genuine discovery destination after the last un
     queryClient.clear();
     await window.happyDOM.close();
     mock.module('../src/library/follow-actions', () => originalFollowActions);
-    mock.module('../src/session/query', () => session);
     mock.restore();
     for (const key of Object.keys(globals)) {
       const descriptor = previous.get(key);
@@ -562,6 +583,72 @@ test('Following marks only a successful single stale-cursor fallback and never r
       loadMineFollowingPage(client, pageRequest('/en/library/following'), sessionEnv(), { cursor }),
     ).rejects.toThrow();
     expect(calls).toBe(1);
+  }
+});
+
+test('one FULL Realm category page uses only exact disclosed shelves and localized, distinct actions', async () => {
+  const realmId = '0192f3a0-6c1e-7b2a-9d4e-000000000099';
+  const edge = (index: number, category: string) => {
+    const targetId = `0192f3a0-6c1e-7b2a-9d4e-00000000000${index}`;
+    return {
+      targetId,
+      targetType: 'realm_category',
+      state: 'following',
+      reason: 'explicit',
+      updatedAt: stamp,
+      target: { id: targetId, type: 'realm_category', label: 'Spring Press' },
+      destination: { kind: 'realm_category', realmId, category },
+    };
+  };
+  const self = edge(8, 'concepts');
+  const follows = [
+    edge(1, 'characters'),
+    edge(2, 'works'),
+    edge(3, 'concepts'),
+    edge(4, 'works#private'),
+    { ...edge(5, 'characters'), target: null },
+    { ...edge(6, 'works'), destination: { kind: 'unavailable' } },
+    { ...edge(7, 'works'), target: edge(2, 'works').target },
+    { ...self, destination: { ...self.destination, realmId: self.targetId } },
+    edge(9, 'social'),
+  ];
+  const requests: URL[] = [];
+  const client = createKernelClient('https://kernel.example.test', {
+    fetch: async (input, init) => {
+      requests.push(new URL(new Request(input, init).url));
+      return Response.json({ follows, next: 'next/opaque+' });
+    },
+  });
+  const result = await loadMineFollowingPage(client, pageRequest('/ja/library/following'), sessionEnv(), {
+    kind: 'realm_category',
+    cursor: 'current/opaque+',
+  });
+  const { prepareFollowing } = await import('../src/library/following-reading/presentation');
+  const { rows, byId } = prepareFollowing(result, 'ja');
+  expect(requests).toHaveLength(1);
+  expect(requests[0]?.searchParams.get('view')).toBe('FULL');
+  expect(requests[0]?.searchParams.get('targetType')).toBe('realm_category');
+  expect(requests[0]?.searchParams.get('cursor')).toBe('current/opaque+');
+  expect(result.next).toBe('next/opaque+');
+  expect(rows.map(({ follow }) => follow.targetId)).toEqual(follows.map(({ targetId }) => targetId));
+  expect(rows.slice(0, 3).map(({ targetKind }) => targetKind)).toEqual(['キャラクター', '作品', '概念']);
+  expect(rows.slice(0, 3).map(({ actionTitle }) => actionTitle)).toEqual([
+    'Spring Pressのキャラクター',
+    'Spring Pressの作品',
+    'Spring Pressの概念',
+  ]);
+  for (const key of ['characters', 'works', 'concepts']) {
+    const row = rows.find(
+      ({ destination }) => destination?.kind === 'realm_category' && destination.category === key,
+    )!;
+    expect(row.destination?.href).toBe(`/ja/realms/${realmId}?node=${key}#realm-${key}-heading`);
+    expect(byId.get(row.follow.targetId)).toBe(row);
+  }
+  expect(byId.has(realmId)).toBe(false);
+  for (const row of rows.slice(3)) {
+    expect(row.destination).toBeNull();
+    expect(row.targetKind).toBe('レルムのカテゴリー');
+    expect(row.actionTitle).not.toContain('Spring Press');
   }
 });
 

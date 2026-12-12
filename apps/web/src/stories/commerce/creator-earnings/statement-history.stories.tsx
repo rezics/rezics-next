@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
   creatorStatementFixture,
+  paidCreatorStatementFixture,
   selectCreatorStatementStory,
   type CreatorStatementStory,
 } from '../../../kernel/fake/creator-statements';
@@ -63,12 +64,35 @@ export const InspectAndBack: Story = {
     await pageReady(context);
     const view = within(within(context.canvasElement).getByRole('main'));
     await userEvent.click(await view.findByRole('link', { name: m.statements_next() }));
-    const laterStatement = await view.findByRole('link', { name: /USD/ });
-    await expect(laterStatement).toHaveAttribute('href', expect.stringContaining('from=story-statements-next'));
-    await userEvent.click(laterStatement);
+    const month = new Intl.DateTimeFormat(getLocale(), { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+      new Date('2026-09-01T00:00:00Z'),
+    );
+    const name = `${month} · USD`;
+    const laterStatement = await view.findByRole('link', { name });
+    await expect(view.getByRole('heading', { name, level: 2 })).toBeVisible();
+    await expect(laterStatement).toHaveAttribute(
+      'href',
+      `/${getLocale()}/creator/statements/${paidCreatorStatementFixture.id}?from=story-statements-next`,
+    );
+    const row = within(laterStatement.closest('li')!);
+    const toggle = row.getByText(m.rwstatement_units(), { selector: 'summary' });
+    const display = new Intl.NumberFormat(getLocale(), { style: 'currency', currency: 'USD' }).format(6.75);
+    const record = row.getByText(
+      m.money_formatted_recorded_minor({ display, amount: '675', currency: 'USD', exponent: '2' }),
+      { normalizer: (value) => value },
+    );
+    await expect(row.getByText(display, { normalizer: (value) => value })).toBeVisible();
+    await expect(record).not.toBeVisible();
+    await userEvent.click(toggle);
+    await waitFor(() => expect(record).toBeVisible());
+    await expect(laterStatement).toBeVisible();
+    laterStatement.focus();
+    await expect(laterStatement).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
     await expect(await view.findByRole('heading', { name: m.statements_detail_heading() })).toBeVisible();
     await userEvent.click(view.getByRole('link', { name: m.statements_back() }));
     await expect(await view.findByRole('heading', { name: m.statements_heading() })).toBeVisible();
+    await expect(await view.findByRole('link', { name })).toBeVisible();
     await expect(view.getByText(m.statements_paid())).toBeVisible();
   },
 };
@@ -107,6 +131,7 @@ export const UnknownHistoricalMoney: Story = {
     await expect(
       await view.findByText(m.money_raw_minor_unknown_unit({ amount: '675', currency: 'USD' })),
     ).toBeVisible();
+    await expect(view.queryByText(m.rwstatement_units(), { selector: 'summary' })).toBeNull();
     await expect(view.getByText(m.statements_paid())).toBeVisible();
   },
 };

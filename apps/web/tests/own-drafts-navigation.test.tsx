@@ -19,6 +19,63 @@ function button(host: HTMLElement, label: string) {
   return found;
 }
 
+test('only admitted discussion openings link to Studio and preserve the current native page', async () => {
+  const cursor = 'older /?&+%';
+  const reader: OwnDraftReader = {
+    async list(request) {
+      if (!request.cursor) return page('First window', cursor);
+      return page('Older opening', null);
+    },
+    async resume() {
+      throw new Error('Navigation must not fetch a body');
+    },
+  };
+  const f = await mountOwnDrafts();
+  try {
+    await f.render({ identity, active: true, reader });
+    const link = () => f.host.querySelector<HTMLAnchorElement>('a[href*="/studio?"]');
+    expect(link()?.getAttribute('href')).toBe(`/en/studio?postId=${row().id}`);
+    expect(link()?.getAttribute('role')).toBeNull();
+    await f.click('Continue to older drafts');
+    const destination = new URL(link()!.getAttribute('href')!, 'https://site.test');
+    expect(destination.pathname).toBe('/en/studio');
+    expect([...destination.searchParams]).toEqual([
+      ['postId', row().id],
+      ['draftCursor', cursor],
+    ]);
+    expect(f.host.querySelector(`[id="${link()?.getAttribute('aria-describedby')}"]`)?.textContent).toBe(
+      'Older opening',
+    );
+  } finally {
+    await f.close();
+  }
+});
+
+for (const entry of [
+  row({ kind: 'review' }),
+  row({ documentKind: 'reply', firstPostId: row().threadId }),
+  row({ firstPostId: row().threadId }),
+]) {
+  test(`a ${entry.kind} ${entry.documentKind} can be inspected without a Studio handoff`, async () => {
+    const reader: OwnDraftReader = {
+      async list() {
+        return { ...page(null, null), drafts: [entry] };
+      },
+      async resume() {
+        throw new Error('No body request without selection');
+      },
+    };
+    const f = await mountOwnDrafts();
+    try {
+      await f.render({ identity, active: true, reader });
+      expect(button(f.host, m.own_drafts_inspect()).disabled).toBe(false);
+      expect(f.host.textContent).not.toContain(m.own_drafts_open_studio());
+    } finally {
+      await f.close();
+    }
+  });
+}
+
 test('continues through a terminal page, returns with fresh metadata, and deliberately starts over', async () => {
   const requests: (string | undefined)[] = [];
   const reader: OwnDraftReader = {
@@ -212,6 +269,7 @@ test('rapid activation admits one request; replacement retires a late cursor and
     expect(f.host.textContent).toContain('A first window');
     expect(f.host.textContent).toContain(m.own_drafts_loading());
     expect(button(f.host, m.own_drafts_inspect()).disabled).toBe(true);
+    expect(f.host.querySelector('a[href*="/studio?"]')).toBeNull();
     expect(button(f.host, m.own_drafts_continue())).toBe(continueButton);
     expect(continueButton.getAttribute('aria-disabled')).toBe('true');
     await f.render({ identity, active: true, reader: readerB });
@@ -265,6 +323,86 @@ test.each(['viewer', 'epoch'] as const)('%s mismatch permanently retires paginat
     await f.render({ identity, active: false, reader });
     expect(f.host.querySelector('[role="status"]')?.textContent).toBe(m.own_drafts_sign_in({}, { locale: 'en' }));
     expect(reads).toBe(2);
+  } finally {
+    await f.close();
+  }
+});
+
+test.each(['stale', 'concealed'] as const)('%s selection reloads its page without reopening a row', async (failure) => {
+  const requests: (string | undefined)[] = [];
+  let inspections = 0;
+  const reader: OwnDraftReader = {
+    async list(request) {
+      requests.push(request.cursor);
+      if (!request.cursor) return page('First window', 'older');
+      return page(inspections ? 'Replacement window' : 'Original title', null);
+    },
+    async resume() {
+      inspections++;
+      return failure;
+    },
+  };
+  const f = await mountOwnDrafts();
+  try {
+    await f.render({ identity, active: true, reader });
+    await f.click(m.own_drafts_continue());
+    await f.click(m.own_drafts_inspect());
+    expect(requests).toEqual([undefined, 'older']);
+    expect(f.host.textContent).not.toContain('Original title');
+    expect(f.host.querySelector('a[href*="/studio?"]')).toBeNull();
+    const reload = button(f.host, m.rwdraftcontinue_reload());
+    expect(f.window.document.activeElement).toBe(reload);
+    expect(f.window.document.getElementById(reload.getAttribute('aria-describedby')!)?.textContent).toBe(
+      failure === 'stale' ? m.rwdraftcontinue_changed() : m.own_drafts_selection_unavailable(),
+    );
+    await act(async () => {
+      reload.dispatchEvent(new f.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      reload.click();
+    });
+    expect(requests).toEqual([undefined, 'older', 'older']);
+    expect(inspections).toBe(1);
+    expect(f.host.textContent).toContain('Replacement window');
+    expect(f.window.document.activeElement).toBe(f.host.querySelector('h1'));
+    await f.click(m.own_drafts_previous());
+    expect(f.host.textContent).toContain('First window');
+  } finally {
+    await f.close();
+  }
+});
+
+test('a replacement reader restores only the heading and late failures respect focus outside inspection', async () => {
+  let finish!: (value: 'unavailable') => void;
+  const reader: OwnDraftReader = {
+    list: async () => page('Private title', null),
+    resume: async () => selected(),
+  };
+  const replacement: OwnDraftReader = {
+    list: async () => page('New page', null),
+    resume: () =>
+      new Promise<'unavailable'>((resolve) => {
+        finish = resolve;
+      }),
+  };
+  const f = await mountOwnDrafts();
+  try {
+    await f.render({ identity, active: true, reader });
+    await f.click(m.own_drafts_inspect());
+    expect(f.host.textContent).toContain('Selected server body');
+    button(f.host, m.own_drafts_return()).focus();
+    await f.render({ identity, active: true, reader: replacement });
+    expect(f.window.document.activeElement).toBe(f.host.querySelector('h1'));
+    expect(f.host.textContent).not.toContain('Private title');
+    expect(f.host.textContent).not.toContain('Selected server body');
+    await f.click(m.own_drafts_inspect());
+    const outside = f.window.document.createElement('button');
+    f.window.document.body.append(outside);
+    outside.focus();
+    await act(async () => finish('unavailable'));
+    expect(f.host.textContent).toContain(m.own_drafts_retry_selection());
+    expect(f.window.document.activeElement).toBe(outside);
+    await f.render({ identity, active: false, reader: replacement });
+    expect(f.window.document.activeElement).toBe(outside);
+    expect(f.host.textContent).toContain(m.own_drafts_sign_in());
   } finally {
     await f.close();
   }

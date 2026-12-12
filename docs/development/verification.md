@@ -1,7 +1,9 @@
 # Verification
 
-Verify outcomes through their real owning boundaries. Record specified, implemented, exposed, tested and
-promoted status separately. Follow [phase ownership](delivery.md#implementation-and-acceptance).
+Apply [maximum efficiency mode](delivery.md#maximum-efficiency-mode) before selecting any development check.
+The procedures below describe how to diagnose an actual blocker or qualify a release. A merge alone triggers
+neither. Record specified, implemented, exposed, tested and promoted status separately.
+[Phase ownership](delivery.md#implementation-and-acceptance)
 
 ## Literary fixtures
 
@@ -65,12 +67,9 @@ Development publishes at [storybook.rezics.com](https://storybook.rezics.com). F
 
 ## Continuous development checks
 
-The [dev verifier](../../tools/goal/README.md#development-verification) selects checks for a captured `dev` head
-and coalesces new heads into the next round. Parallel source assignments hand off checks to integration. Integrate
-related changes, then run each needed check once on their combined revision. Run scheduled checks serially with
-`policy.verifier.concurrency` set to `1`. Choose the smallest check that answers a remaining question and reuse
-applicable evidence. When implementation needs a focused diagnostic, schedule it through the same queue.
-Check boot first and route boot failures for urgent owner repair. Source landings continue during verification.
+For a blocking failure, reuse existing evidence and assign one owner to the failing operation on the affected
+revision. If using the [dev verifier](../../tools/goal/README.md#development-verification), keep scheduled checks
+serial with `policy.verifier.concurrency` set to `1`. Independent source landings continue during repair.
 
 ## Web release qualification
 
@@ -216,8 +215,8 @@ and money-path failures retain revert handling; boot failures dispatch urgent re
 or update an owner repair without reverting.
 
 Use at most one active broad seeded dev walk per Goal. Dispatch and retry refuse a second while one is ready,
-running, held or landing. Put native and browser requirements in acceptance briefs. Run focused affected checks
-after relevant integration. A walk repairs what it needs to continue and routes independent failures to their owners.
+running, held or landing. Put native and browser requirements in acceptance briefs.
+Apply [maximum efficiency mode](delivery.md#maximum-efficiency-mode) to development work. A walk repairs what it needs to continue and routes independent failures to their owners.
 
 Decision: remote run custody admission and updates use the reader's 64 KiB serialized JSON character limit; initial admission reserves 12 KiB for host and terminal transitions. Generated typing commands retain their existing 3,000-character argv chunks and exact argument boundaries. Tests separately pin per-argument binding rejection, aggregate serialized-record rejection, and terminal retention of the canonical binding, including compressed argv, hosts file and returns.
 

@@ -63,7 +63,7 @@ export function ThreadReplyComposer({
                 parentId={parentId}
                 parents={parents}
                 {...(authors ? { authors } : {})}
-                linkAuthor={false}
+                composerTarget
               />
             </div>
             <Button

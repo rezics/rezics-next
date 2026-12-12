@@ -4,7 +4,7 @@ type EntryMode = 'push' | 'replace';
 type Fragment = `#${string}`;
 const readingWrites = new WeakMap<
   History,
-  (mode: EntryMode, state: Record<string, unknown>, fragment?: Fragment) => void
+  (mode: EntryMode, state: Record<string, unknown>, locator?: Fragment | URL) => void
 >();
 
 /** A reading can add a Back/Forward entry without starting a route loader for its current address. */
@@ -21,12 +21,12 @@ export function createReadingHistory(browser: Window) {
         return;
       listener(event);
     });
-  const writeEntry = (mode: EntryMode, state: Record<string, unknown>, fragment?: Fragment) => {
+  const writeEntry = (mode: EntryMode, state: Record<string, unknown>, locator?: Fragment | URL) => {
     writing = mode;
     try {
-      if (fragment !== undefined) {
-        // An in-page fragment preserves the current entry's navigation key and index.
-        browser.history.replaceState(state, '', fragment);
+      if (locator !== undefined) {
+        // An in-page locator preserves the current entry's navigation key and index.
+        browser.history.replaceState(state, '', locator);
         return;
       }
       // The history owner assigns each entry its navigation key and index.
@@ -57,4 +57,17 @@ export function replaceReadingFragment(browser: Window, fragment: Fragment) {
   const write = readingWrites.get(browser.history);
   if (write) return write('replace', state, fragment);
   browser.history.replaceState(state, '', fragment);
+}
+
+/** Update only the current private release locator. The mounted authoring command
+ * owns this change. Entering a different URL still runs the route and its guards. */
+export function replaceStudioStage(browser: Window, stageId: string | null) {
+  const url = new URL(browser.location.href);
+  if (stageId) url.searchParams.set('stageId', stageId);
+  else url.searchParams.delete('stageId');
+  const { state } = browser.history;
+  const write = readingWrites.get(browser.history);
+  if (write) write('replace', state, url);
+  else browser.history.replaceState(state, '', url);
+  return url.pathname + url.search + url.hash;
 }

@@ -287,7 +287,16 @@ Decision: compact relation facts use route, Subject, slot and statement key seek
 
 Decision: relation-growth fixtures validate full subjects against released Definitions with pointer-rich failures, pass statement-only fragments to `itemFacts`, and create their anchor through real Access authorization so native command-history evidence is bound; relation counts, read budgets and disclosure assertions stay unchanged.
 
-Related link and relation summaries retain the statement's original item key while using the authorized survivor summary and a one-hop `redirect` for visible merged subjects. The reader uses Semantic's existing `loadRelated` resolver; concealed and missing originals disclose no redirect.
+Related link and relation summaries retain the statement's original item key while using the authorized survivor
+summary and a one-hop `redirect` for visible merged Subjects. One `loadRelatedIdentities` read probes the requested
+keys. A second read on the same snapshot fetches only unseen redirect targets. A missing or concealed Subject at
+either end discloses no redirect. The summary reader alone loads display labels for the current audience.
+
+Graph links and ordinary lists use [one continuation binding](link-page-binding.ts). The signature covers the
+direction, Subject, Context, selected release, languages, property, type, filter and inverse qualifier selection.
+The next request rechecks live access. [Graph Context](../../test/semantic/graph-context.test.ts) tests accepted
+continuations and rejects a changed language. [Graph summaries](../../test/semantic/graph-summaries.test.ts)
+compare the native batch with the wrapped authorization path on the same 501 nodes and 500 edges.
 
 The derived read budget, SQL controls, byte inputs, partition checkouts and plan-evidence case are documented in
 [current-relations-cost.md](current-relations-cost.md). This source-level declaration does not claim native plan
@@ -947,6 +956,16 @@ values. Resolution diagnostics retain a separate bounded 12-row Global preview f
 Stored Global counters support internal queries. Public relation counts require complete current
 proof under the [aggregate disclosure contract](aggregate-disclosure.md).
 
+A non-Global Subject preview with multiple relation properties checks receiver coverage for
+every property before reading the holder. In the authorized holder snapshot,
+`read-subject-property-sources.sql` seeks the Global and selected Context ranges plus the current
+reader's private disclosure keys. A moderator's private probe covers the whole holder. An absent
+property skips that preview's ordered merge and private page. Every positive property still uses
+the current statements, audience, source checks and resolution diagnostics. No negative survives
+this snapshot. Scalar selections and the Global visitor path are independent.
+[Mounted Context and private assertion checks](../../test/community/character-context-http.test.ts)
+also hold one reader open during a local adoption.
+
 A source relation is mapped to a release property only after its direction has been checked against the source's documentation and at least one known record. A source relation that no existing standard term expresses gets a `rezics:` term with its own inverse, labels and group; it is never dropped because no Wikidata property matches, and it is never mapped to a looser term that changes its meaning.
 
 An importer turns a source's subject-to-subject relations into these statements on the native subjects; it never keeps them as descriptive records about the source, which no relation read would see.
@@ -968,6 +987,14 @@ The value side of a relation is read through an indexed inverse read: the subjec
 Decision: Labelled forward and property-filtered inverse windows retain the exact current disclosed assertion and authorized related summaries regardless of qualifiers; item citations keep their related labels on reference-only statements, and cross-property and `includeLabels=false` shapes remain compatible.
 
 `GET /v1/subjects/:id/links` retains the cross-property listing and response shape when `property` is absent. A property page accepts `filter` (one subject id across its declared qualifiers), `type` (a type CURIE, including its subtypes in the active release), `limit` (1–100, default 20), and an opaque `cursor`. Cursors bind the anchor, property, filter, type and the reader's ordered language ranges. Every returned link includes the holder's shared display summary; compatibility `type` and `label` fields copy its values. Summary labels follow the shared label rule below, including the original-language fallback, without reading unrelated facts.
+
+On links, relations and the Subject graph, the installed Access reader prepares one `subject:read` policy
+for a selected summary set under the existing request permit. Each summary snapshot verifies the current
+related Subject visibility and role grants in groups of at most 200 routed identities. Each new snapshot or
+changed representative selection needs its own decisions. The foreground Subject keeps its separate
+eligibility, freshness and cursor checks. An adapter without native batch authority retains per-item checks.
+The [Character credit test](../../test/community/character-credit-http.test.ts) exercises both languages,
+guest and signed-in reads, and a work takedown while the inverse projection is stale.
 
 Every module embedding a chosen subject label uses `languageRanges` and `chooseLabel` from `language.ts`, including inverse and forward pages, previews and `readSubjectSummaries`. Reads returning all labels retain that shape. The label choice rule is:
 
@@ -1194,8 +1221,11 @@ must be omitted without approximate/as_of, zero or row-length substitutes.
 - Bound: append input is at most 1,000 total affected identities and impacts; each home page examines at most its
   requested 1–1,000 log rows, including gaps as unknown rather than empty.
 - Growth check: `test/semantic/privacy-reduction-log.test.ts` covers monotonic per-home history and all 4,096 native
-  homes. Physical rows/blocks growth has not been measured in this change, and this log does not close population
-  cut or original projection readiness.
+  homes. [Privacy log pagination](../../test/semantic/growth-privacy-reduction-page.test.ts) varies history
+  in one home. Seek the numeric `(partition_no, position)` key before converting position to text. For page
+  size k this takes constant statements, O(k + 1) rows and O(log N + k) index and heap blocks excluding
+  out-of-line payloads. Returned bytes include the affected identities and impacts. A real gap still blocks
+  disclosure. The log does not establish population cut or original projection readiness.
 
 ### Implementation status and retained evidence
 
@@ -1514,9 +1544,35 @@ Decision: Copy-work, release-card, list-presentation and facet reads enter throu
 
 Decision: work-release card fields batch selected native facts through Semantic's canonical item resolver, preserving stored statement IDs, per-fact revision/release evidence and canonical reference hashes; fields with incomplete projection evidence are unavailable, and finite limits apply to projected public statements.
 
-Decision: work-release comparison scalar fields use the effective native slot selection: Global compact facts or current adoption only; Context inheritance filters that selection by current Context rejections and honors defaults, suppression and replacement, while ordinary reads retain rejected candidates.
+Work-release comparison scalar fields use the [effective slot selection](#context-slot-reads).
 
 Decision: release-card scalar fields resolve selected candidate provenance through Semantic's native Source readers; a taken tuple withholds the whole field, while incomplete provenance marks only that field unavailable.
+
+For `GET /v1/subjects/{work}/links?property=schema:exampleOfWork`, readers compare up to 20 editions in
+the order returned by the authorized inverse page. A wider request still returns memberships and summaries,
+with `workReleaseCards.state` set to `unavailable`. Every card must match its current membership ID, property,
+work and summary. A pending merge in any selected edition or an uncovered caller checkpoint prevents the
+comparison from claiming freshness. The [poll](work-release-cards-coverage.sql) checks the common session
+cut once and probes each exact holder under the original request deadline.
+
+After binding the distinct holder homes on one native snapshot, Global comparisons address up to 20 × 12
+approved fields. Scalar slots use the selected Global batch, including compact and adopted facts. The
+[ordered relation lookup](work-release-card-relations.sql) keeps a separate 32-statement window and one
+lookahead per field. In a local Context the pending-range check, per-slot inheritance, suppression, rejection
+and replacement rules still apply. The projection is a locator only. Exact current relations are verified in
+batches of 500, scalar provenance in batches of 256, and target summaries with their own current authorization
+in batches of 256. A concealed target withholds its entire field. No co-credit enters the card's
+shared summaries through that field, even when the co-credit's own page is public. Independent
+disclosed fields keep their summaries. The 2 MiB response budget and evidence limits apply after
+canonical projection.
+
+[Mounted comparison visits](../../test/semantic/relation-page-summaries.test.ts) check 4, 16, 20, 21 and
+64 visible editions plus the direct work read. The growth checks use all 64 edition holders across four
+homes, first as ordinary inverse summaries at 4/16/64, then as available comparisons at 1/4/16. Both
+require constant statement count and at most linear row and block growth. The mixed 4/16/64 series retains
+raw costs and its classification separately because the API switches responses at 21.
+[Source withdrawal](../../test/semantic/work-release-cards-source-fence-native.test.ts) removes two fields
+while keeping the membership and allows independent evidence against the actual selection head.
 
 The pure copy-work request and result vocabulary lives in `copy-work-disclosure-contract.ts`; native dependencies and the Search evidence contract live in `copy-work-reader-port.ts`. `copy-work-application.ts` owns the reading operation and exposes compatibility facades for the existing read entry points. `composition/semantic-copy-work.ts` binds the Semantic native readers and Search evidence adapter, and `runtime-defaults.ts` installs that binding before serving requests. Native current relation, release, list, facet and work accounting implementations remain their owning producers. Direct tests of those public readers install the same application as the process runtime.
 
@@ -1616,7 +1672,9 @@ while the rest of the summary remains. The original point reader's independent c
 
 Composed current-summary observations retain the actual source components, expose `available`, `absent` and
 `concealed` cover outcomes, and load at most 64 requested/fallback label languages plus the Subject's original
-language. They use the same summary, media-reference and source-fence owners; callers keep these components through
+language. Resolve exact storage keys in canonical BCP 47 spelling, including script and region case. Reserve
+the explicit preferences first, then add parent tags and likely subtags within the bound. Definitions chooses the
+display label. The same summary, media-reference and source-fence owners keep these components through
 final disclosure. A caller may represent an unavailable optional presentation without serializing stale metadata.
 Library `ViewReader` FULL display uses this producer for original/terminal authorization, identity/Source/cover fences
 and language/profile/type currentness; it does not load a full Subject home.
@@ -1628,6 +1686,22 @@ snapshot/backend identity and checkout lifetime, and retains hidden/missing null
 native proof, not an executed pass in the implementation typing stage.
 
 Global and community Context subject reads return `summary` beside `subject`. Their related subject fills retain `labels` and any redirect and add `type`, `types` and `cover`. Property definitions retain their label-only shape. Cover summaries contain media ids and authored display metadata; variant URLs are built by clients through the media route.
+
+### Context slot reads
+
+An explicit Context choice takes precedence over the property default. Suppression returns
+`suppressed`. Replacement uses the local selection in its adopted order and rank. Compact slots
+have no local adoption, so the default determines whether their facts appear.
+
+When a Context inherits an expanded slot, [the slot reader](slots.ts) applies local rejections to
+the input for that read. Display can include recent Global rejections as deprecated history within
+the 32-candidate limit. Effective reads use the current Global selection alone and report retryable
+`contention` if a selected candidate is missing.
+
+Rejecting every candidate in a nonempty input yields `unresolved`. For example, if Global corrects
+a credit and rejects the original, a club that rejects the correction can still see the original
+in history while its effective credit is unresolved. An empty input stays empty. Both reads apply
+visibility after this decision and collect source evidence only for disclosed facts.
 
 ### Qualified relation display
 
@@ -1816,6 +1890,13 @@ original assertion's revision anchor. Imported and agent/source writes receive n
 historic rows are not backfilled. The Global formula remains the create/propose authority; authored document
 custody records the declared revision UUID while imported summary and cover custody retains the actual Global
 anchor. `MAX_CREATION_RESOURCES` remains 16.
+
+For a directly authored Book with public statements and at most 256 facts, creation can count the Book,
+open its Page and seal the exact Source members in one submission after Fact writes. The same statement
+checks every relation target's current visibility and redirect and probes every candidate for a Page Source
+owner. A missing or redirected target or a retained Source requires ordinary disclosure on the same transaction.
+Existing Page changes and dependencies still use their retained positions. Scoped History verifies the seal
+against the actual receipt and ordered events before the separate durable commit.
 
 The exact candidate lifecycle GET uses the command's original contribution locator in its Subject partition,
 not candidate cursor traversal. It returns only identity, visible lifecycle, independently bounded Global selected
@@ -2487,7 +2568,10 @@ scalar and item-relation decisions, revisions 1/2/3 and unchanged authorized rec
 - Growth check: `test/semantic/expansion.test.ts`: `subject commands and reads stay within budget at 10 and at 100 vertical manifests`, scales `[1, 10, 100]`.
 
 For ordinary anonymous Global Book Detail, the later Summary snapshot reads the selected published packet
-and the exact live inputs for its edition, release and homes in one exchange. Current Access, media and
+and the exact live inputs for its edition, release and homes in one exchange. A changed home revision
+can come from another Subject. Recheck the changed Book or edition selections in that same repeatable
+read, including the current language, representative and image. Discard the packet on a changed selection,
+lineage, home epoch or release. Current Access, media and
 source fences still close the packet. The related-presentation snapshot treats labels as provisional
 until one native Access batch decides both requested originals and Summary targets. A redirect requires
 the decisions for its original and target. Newly selected editions get their own decisions on that snapshot.
@@ -2575,7 +2659,35 @@ The global Context is inserted once by migration; native Context reads and disco
 
 - Touches: one index range on the anchor's partition (`s + 1` rows, or at most `4s + 1` under a type filter), one pending-merge index probe for the scanned holder ids, one counter probe, and the shared subject-summary reads for holders on the page. Type counts add a separate sample of at most 1,000 index rows.
 - Bound: rows O(s) (O(s + 1,000) with type counts), blocks O(s + log N), summary statements O(partitions touched), independent of in-degree. For i ≤ s returned holders, the summary fill adds O(i × (labels + 65)) rows and O(i × (labels + 65) log N) blocks in bounded per-partition reads; selected-cover costs are derived below. Access authorization retains its existing per-related-subject cost. Subjects without a visible summary are omitted without changing counts.
-- Growth check: `test/semantic/growth-inverse-pages.test.ts`: `an inverse page examines the same rows whatever the anchor's in-degree`.
+- [Incoming-credit checks](../../test/semantic/growth-current-credit-pages.test.ts) hold the unrelated catalogue
+  fixed while credited holders grow from 64 to 512 to 4,096. The [joint growth check](../../test/semantic/growth-inverse-pages.test.ts)
+  also adds 500 unrelated Books per holder. Each test opens the first author page and follows signed
+  continuations to the translator midpoint at every scale. Both 25-credit windows compare canonical
+  ids, order, current statement ids, roles and parts.
+
+For each exact Subject and revision point the home test applies to the requested route. The stored
+route must equal that value. Keeping the additional range off the indexed column lets PostgreSQL
+use the full point key even when many unrelated holders share a route. A wrong home must return no
+identity or label. The representative-edition lookup still seeks by holder, Context, property and
+filter in display order. For a batch it reads [up to 12 ordered keys](summaries-representative-editions.sql)
+per holder before resolving each full primary key to its slot on the same snapshot. Empty holders need
+no payload reads, and the response keeps the source order across equal ordering values and targets.
+
+Image and publication date slots use descriptive statement heads, including expansion markers.
+Representative editions use relation slots. At each stage of an inverse credit read, the most
+recent operation for a slot proves only the statement with that exact ID. A different
+[credit in the same slot](../../test/semantic/links-qualified.test.ts) retains its own bounded
+lookup. Page validation and final statement resolution read their own heads independently.
+An expansion still requires the selected adoption, and current disclosure and source checks
+apply to both paths.
+
+Each pending-merge poll addresses the distinct scanned holder IDs by their own route and partition in one
+bounded snapshot. The pending set is read again after a wait. It never supplies an authorization decision
+or a cached answer across polls. A pending move still requires a new page read and current issuer and audience
+checks. [Merge and revocation tests](../../test/semantic/freshness-evidence.test.ts) cover a retry across two
+homes and authority loss during a wait. [Character credit visits](../../test/community/character-credit-http.test.ts)
+hold the approved evidence and page size fixed while the number of visible works grows from one to eight.
+Each settled visit reads pending members once, regardless of the number of holder homes.
 
 ### Forward relation page
 
@@ -2584,6 +2696,11 @@ The global Context is inserted once by migration; native Context reads and disco
 - Growth check: `test/semantic/relation-page-summaries.test.ts`: `a relation page's summaries are bounded by partitions touched`.
 
 ### Graph read
+
+The graph signs a truncated branch using the same [page selection](link-page-binding.ts)
+as the receiving link or relation reader. The release, property, direction and requested
+languages must still match when the visitor resumes. The next page runs its own current
+Access and disclosure checks. See the [Global graph continuation test](../../test/semantic/graph-context.test.ts).
 
 - Touches: for each depth, one index range of at most `limit + 1` rows per `(node, property, direction)`, batched into one statement per partition, plus one count probe per expansion. Every forward and inverse range, including recursive walk branches, and both count probes are pinned to Global. Community projection rows cannot change graph membership, truncation counts or continuation pages. A batched visibility/type read per discovered partition retains the existing traversal frontier. After releasing the traversal connection, the bounded node set uses `readSubjectSummaries`, allowing Access to prepare evidence through the pool. It receives the active release, the whole parsed language list and current related-subject authorization, including for representative editions. Each node carries `summary`; `type` and `label` copy `summary.type` and `summary.label.value` (an absent label copies as the empty string).
 - Bound: at most eight explicit properties, two directions, depth two, 25 rows per expansion and 500 emitted edges. The anchor plus at most 500 discovered nodes means at most 501 summary inputs, split into **at most two chunks of 256 ids**. The shared primitive still rejects more than 256 input ids. Graph traversal rows remain O(min(500, (p × l)²)); summary rows add O(i × (labels + 65)) for i ≤ 501, with the bounded image and representative probes in the [Cost table](#cost). Summary statements are O(fixed chunks × (subject partitions + edition partitions + media partitions)); access checks retain their separately documented evidence costs. Traversal and summary reads use the unforced planner. Cost is independent of graph size beyond these bounds.
@@ -2595,7 +2712,13 @@ The global Context is inserted once by migration; native Context reads and disco
 
 - Touches: per changed statement, `1 + distinct values across both filter qualifiers` rows and their counters in the target partition. The stable row identity includes the filter value; the partial present-row index orders `(route, subject_id, context_id, property, filter_value, order_key, source_subject_id, statement_id)`.
 - Bound: O(changed statements × (1 + values of both qualifiers)) per event. Key changes enqueue paged re-emission, with O(page) work per relay step and O(degree) work spread across steps. Tombstones retain source revision and security revision so replay cannot resurrect removed rows or double-count them. Merge pages carry all keys and resume through the filter value and Context. Global adoption reconciles the Contexts registered for that slot in the holder command. It pages native defaults and overlay intent by 64 keys, shares both disclosed Global views, and deduplicates replacement candidate reads within each page. Contexts inheriting both views without rejection produce no sparse diff. The command still emits and enrolls actual affected link and Source records.
-- Growth check: `test/semantic/growth-inverse-pages.test.ts`: `links projection work grows with changed links and stays flat in in-degree`, three projection rows per changed statement (base, role and arc), a measured loop over 10, 100 and 500 changed links and an in-degree check at scales `[64, 512, 4096]`.
+- Growth check: `test/semantic/growth-inverse-projection.test.ts`: `links projection work grows with changed links and stays flat in in-degree`, three projection rows per changed statement (base, role and arc), a measured loop over 10, 100 and 500 changed links and an in-degree check at scales `[64, 512, 4096]`.
+
+Each inbound receiving command [reads the latest redirect heads](read-link-redirects.sql) once for
+the distinct targets in its page of at most 100 changes. A null head restores the original target.
+The observation stays inside the serializable command and is repeated on retries, later pages and
+forwarding to another home. Each statement and filter retains its own source revision, suppression,
+authorization and erasure roles. A replay must preserve the receiving transactions already recorded.
 
 ### Adopted contribution evidence
 

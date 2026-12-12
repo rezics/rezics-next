@@ -434,11 +434,15 @@ test('bulk acknowledgement uses the owner-supplied through and retries that orig
     expect(seenCommands).toHaveLength(1);
     expect(seenCommands[0]?.through).toBe('displayed');
     expect(view.host.textContent).toContain(m.inbox_seen_unknown());
+    expect(view.host.textContent).toContain(m.rwnoticeseen_range());
     const original = seenCommands[0]!;
     await view.click(m.inbox_retry());
     await tick();
     expect(seenCommands).toHaveLength(2);
     expect(seenCommands[1]).toEqual(original);
+    expect(view.host.textContent).toContain(m.rwnoticeseen_remaining());
+    expect(view.host.textContent).not.toContain(m.inbox_triage_marked());
+    expect(view.host.querySelectorAll('[data-unread="true"][data-notice-id]')).toHaveLength(2);
   } finally {
     await view.unmount();
   }
@@ -997,9 +1001,9 @@ test('Inbox catches up on one exact conversation and acknowledges only the selec
   const view = await mountRouted(
     async (query) => {
       const rows = [
-        fromThread('chosen', 'thread'),
+        { ...fromThread('chosen', 'thread'), summary: 'New reading list' },
         fromThread('other-thread', 'different'),
-        fromThread('sibling', 'thread'),
+        { ...fromThread('sibling', 'thread'), summary: 'Updated reading order' },
         fromThread('private-outcome', 'thread', 'moderation_decision'),
         fromThread('board-update', 'thread', 'publication_activity'),
       ];
@@ -1017,7 +1021,10 @@ test('Inbox catches up on one exact conversation and acknowledges only the selec
     await view.settle(() => !!group());
     expect(view.host.querySelectorAll('details[data-inbox-conversation]')).toHaveLength(1);
     expect(group()?.open).toBe(false);
-    expect(group()?.querySelector('summary')?.textContent).toContain(m.inbox_unread_count({ count: '2' }));
+    const groupLabel = () => group()?.querySelector('summary')?.textContent;
+    expect(groupLabel()).toContain(m.inbox_unread_count({ count: '2' }));
+    expect(groupLabel()).toContain('New reading list');
+    expect(groupLabel()).not.toContain('Updated reading order');
     expect(
       [...group()!.querySelectorAll<HTMLElement>('[data-notice-id]')].map((element) => element.dataset.noticeId),
     ).toEqual(['chosen', 'sibling']);
@@ -1043,10 +1050,49 @@ test('Inbox catches up on one exact conversation and acknowledges only the selec
     expect(attempts.map(({ accountId, noticeId }) => [accountId, noticeId])).toEqual([['alice', 'chosen']]);
     expect(row('sibling')?.dataset.unread).toBe('true');
     expect(row('other-thread')?.dataset.unread).toBe('true');
-    expect(group()?.querySelector('summary')?.textContent).toContain(m.inbox_notice_unread());
+    expect(groupLabel()).toContain(m.inbox_notice_unread());
+    expect(groupLabel()).toContain('Updated reading order');
+    expect(groupLabel()).not.toContain('New reading list');
 
     await view.click(m.inbox_kind_mention());
     await view.settle(() => !row('chosen') && !group());
+  } finally {
+    await view.unmount();
+  }
+});
+
+test('locating an unconfirmed group member restores the exact retry without sending it', async () => {
+  const attempts: InboxNoticeSeenAttempt[] = [];
+  const view = await mountRouted(
+    (query) => resolvedThreadPage([threadNotice('sibling', 'thread'), threadNotice('chosen', 'thread')], null, query),
+    async (attempt) => {
+      attempts.push(attempt);
+      if (attempts.length === 1) throw new reads.InboxSeenError({ status: 503, retryable: true });
+    },
+  );
+  try {
+    await view.settle(() => !!view.host.querySelector('details[data-inbox-conversation]'));
+    const group = view.host.querySelector<HTMLDetailsElement>('details[data-inbox-conversation]')!;
+    const chosen = group.querySelector<HTMLElement>('[data-notice-id="chosen"]')!;
+    const sibling = group.querySelector<HTMLElement>('[data-notice-id="sibling"]')!;
+    group.open = true;
+    await act(async () => getByRole(chosen, 'button', { name: m.inbox_notice_mark_seen() }).click());
+    await view.settle(() => !!queryByRole(view.host, 'button', { name: m.rwnoticeseen_find() }));
+    group.open = false;
+    const find = getByRole(view.host, 'button', { name: m.rwnoticeseen_find() });
+    find.focus();
+    await act(async () => find.click());
+    expect(group.open).toBe(true);
+    const retry = getByRole(chosen, 'button', { name: m.inbox_notice_seen_retry() });
+    expect(document.activeElement).toBe(retry);
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0]?.noticeId).toBe('chosen');
+    expect(chosen.dataset.unread).toBe('true');
+    await act(async () => retry.click());
+    await view.settle(() => chosen.dataset.unread === 'false');
+    expect(attempts).toEqual([attempts[0], attempts[0]]);
+    expect(sibling.dataset.unread).toBe('true');
+    expect(queryByRole(view.host, 'button', { name: m.rwnoticeseen_find() })).toBeNull();
   } finally {
     await view.unmount();
   }
@@ -1081,7 +1127,9 @@ test('a grouped Inbox notice can read, set and clear the exact conversation mute
   const muteTransport = await import('../src/inbox/conversation-mute-transport');
   const preferencesTransport = await import('../src/settings/actions');
   let muted = false;
+  const muteReceipt = Promise.withResolvers<void>();
   const requestMute = spyOn(muteTransport, 'requestConversationMute').mockImplementation(async ({ data }) => {
+    if (data.muted === true) await muteReceipt.promise;
     muted = data.muted ?? muted;
     return { kind: 'current', muted };
   });
@@ -1108,10 +1156,24 @@ test('a grouped Inbox notice can read, set and clear the exact conversation mute
     });
     const choice = (name: string) => queryByRole(selected, 'button', { name });
     await view.settle(() => !!choice(m.inbox_conversation_mute()));
-    await act(async () => choice(m.inbox_conversation_mute())!.click());
+    const action = choice(m.inbox_conversation_mute())!;
+    const status = getByText(selected, m.rwmutevisit_unmuted());
+    expect(status.getAttribute('role')).toBe('status');
+    expect(action.getAttribute('aria-describedby')).toBe(status.id);
+    action.focus();
+    await act(async () => action.click());
+    expect(status.textContent).toBe(m.rwmutevisit_updating());
+    expect(action.getAttribute('aria-disabled')).toBe('true');
+    expect(choice(m.inbox_conversation_unmute())).toBeNull();
+    await act(async () => action.click());
+    await act(async () => muteReceipt.resolve());
     await view.settle(() => !!choice(m.inbox_conversation_unmute()));
+    expect(status.textContent).toBe(m.rwmutevisit_muted());
+    expect(document.activeElement).toBe(choice(m.inbox_conversation_unmute()));
     await act(async () => choice(m.inbox_conversation_unmute())!.click());
     await view.settle(() => !!choice(m.inbox_conversation_mute()));
+    expect(status.textContent).toBe(m.rwmutevisit_unmuted());
+    expect(document.activeElement).toBe(choice(m.inbox_conversation_mute()));
 
     expect(requestMute.mock.calls.map(([request]) => request.data)).toEqual([
       { viewerId: 'alice', threadId },
@@ -1284,11 +1346,13 @@ test('a validated receipt followed by failed page and count observations offers 
     expect(view.host.textContent).toContain(m.inbox_acknowledged_observation_stale());
     expect(view.host.textContent).not.toContain(m.inbox_notice_seen_retry());
     expect(view.host.textContent).not.toContain(m.inbox_unavailable());
-    await view.click(m.inbox_retry());
+    await view.click(m.rwnoticeseen_reload());
     await tick();
     expect(pages).toBe(3);
     expect(noticeAttempts).toHaveLength(1);
     expect(view.host.textContent).not.toContain(m.inbox_acknowledged_observation_unavailable());
+    expect(view.host.textContent).not.toContain(m.inbox_notice_marked_seen());
+    expect(view.host.querySelector('[data-notice-id="chosen"]')?.getAttribute('data-unread')).toBe('true');
   } finally {
     await view.unmount();
   }

@@ -45,9 +45,14 @@ test('the menu story demonstrates sheet and dropdown states in both themes', () 
   for (const state of ['PlainEntries', 'SubmenuPage', 'RadioEntries', 'DestructiveEntry'])
     expect(story).toContain(`export const ${state}: Story`);
   expect(story).toContain("sheetPresentation() ? 'dialog' : 'menu'");
-  expect(story).toContain("value: 'desktop1280'");
-  expect(story).toContain("value: 'phone390'");
-  expect(read('.storybook/preview.tsx')).toContain("items: ['light', 'dark']");
+  expect(story).toContain("window.matchMedia('(max-width: 767px)')");
+  expect(story).toContain("window.matchMedia('(pointer: coarse)')");
+  expect(story).not.toMatch(/globals:\s*\{[^}]*(?:viewport|theme):/);
+  const preview = read('.storybook/preview.tsx');
+  expect(preview).toMatch(/desktop1280:\s*\{[^\n]+width: '1280px'/);
+  expect(preview).toMatch(/phone390:\s*\{[^\n]+width: '390px'/);
+  expect(preview).toContain("items: ['light', 'dark']");
+  expect(preview).toContain('document.documentElement.classList.add(theme)');
 });
 
 test('menu callers document device, history, selection and destructive behaviour', () => {

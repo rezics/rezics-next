@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react';
+import { useState, type MouseEvent, type ReactNode } from 'react';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -74,17 +74,57 @@ export function WorkbenchAppealDetail({
   nativeSession?: string;
   onReturn?: (appealId: string, source: HTMLAnchorElement, event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
-  const originalTarget = appealTarget(appeal);
+  return (
+    <AppealReviewDetail
+      appeal={appeal}
+      originalTarget={appealTarget(appeal)}
+      {...(isCurrent ? { isCurrent } : {})}
+      {...(onUnresolvedChange ? { onUnresolvedChange } : {})}
+      {...(nativeSession ? { nativeSession } : {})}
+      returnControl={
+        <a
+          className={moderationLink}
+          href={queueHref}
+          onClick={(event) => onReturn?.(appeal.id, event.currentTarget, event)}
+        >
+          {m.moderation_workbench_history_return()}
+        </a>
+      }
+    />
+  );
+}
+
+export type AppealReview = Pick<
+  Appeal,
+  'id' | 'decisionId' | 'createdAt' | 'statement' | 'appellantIdentity' | 'canResolve' | 'targetContext' | 'resolution'
+> & {
+  decision: Pick<Appeal['decision'], 'statement' | 'appeal'>;
+};
+
+export function AppealReviewDetail({
+  appeal,
+  originalTarget,
+  returnControl,
+  isCurrent,
+  onUnresolvedChange,
+  onDraftChange,
+  nativeSession,
+}: {
+  appeal: AppealReview;
+  originalTarget: Appeal['decision']['target'] | { kind: 'manuscript'; id: string };
+  returnControl: ReactNode;
+  isCurrent?: () => boolean;
+  onUnresolvedChange?: (unresolved: boolean) => void;
+  onDraftChange?: (dirty: boolean) => void;
+  nativeSession?: string;
+}) {
+  const [confirmed, setConfirmed] = useState(false);
   const resolution = appeal.resolution !== undefined ? appeal.resolution : (appeal.decision.appeal ?? null);
+  const resolved = confirmed || Boolean(resolution);
+  const manuscript = originalTarget?.kind === 'manuscript';
   return (
     <article className="min-w-0 space-y-5 [overflow-wrap:anywhere]">
-      <a
-        className={moderationLink}
-        href={queueHref}
-        onClick={(event) => onReturn?.(appeal.id, event.currentTarget, event)}
-      >
-        {m.moderation_workbench_history_return()}
-      </a>
+      {returnControl}
       <header className="flex min-w-0 flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-2">
           <h2 className="text-2xl font-semibold">{m.moderation_appeals_tab()}</h2>
@@ -94,11 +134,16 @@ export function WorkbenchAppealDetail({
           </p>
         </div>
         <Badge variant="secondary">
-          {resolution ? m.moderation_filter_resolved() : m.moderation_appeal_resolution_pending()}
+          {resolved ? m.moderation_filter_resolved() : m.moderation_appeal_resolution_pending()}
         </Badge>
       </header>
-      <AppealEvidence appeal={appeal} currentTarget={<CurrentDestination context={appeal.targetContext} />} />
-      <ModerationActionRegion title={m.moderation_queue_review()}>
+      <AppealEvidence
+        appeal={appeal}
+        currentTarget={<CurrentDestination context={manuscript ? undefined : appeal.targetContext} />}
+      />
+      <ModerationActionRegion
+        title={manuscript ? m.moderation_manuscript_appeal_review() : m.moderation_queue_review()}
+      >
         {originalTarget ? (
           <ModerationActionTarget
             kind={targetKindLabel(originalTarget.kind)}
@@ -113,11 +158,16 @@ export function WorkbenchAppealDetail({
             {m.moderation_queue_resolved_at()} <AppealDate value={resolution.resolvedAt} />
           </p>
         ) : null}
+        {manuscript && !resolved && appeal.canResolve ? (
+          <p className="text-sm text-muted-foreground">{m.moderation_manuscript_appeal_erasure()}</p>
+        ) : null}
         <AppealResolution
           appealId={appeal.id}
+          {...(onDraftChange ? { onDraftChange } : {})}
           {...(nativeSession ? { nativeSession } : {})}
-          mayResolve={appeal.canResolve === true}
+          mayResolve={appeal.canResolve === true && (!manuscript || (!!nativeSession && appeal.resolution === null))}
           resolution={resolution}
+          onReceiptChange={setConfirmed}
           {...(isCurrent ? { isCurrent } : {})}
           {...(onUnresolvedChange ? { onUnresolvedChange } : {})}
         />
@@ -183,7 +233,8 @@ function CurrentDestination({ context }: { context: AppealTargetContext | undefi
   );
 }
 
-function targetKindLabel(kind: 'board' | 'thread' | 'post') {
+function targetKindLabel(kind: 'board' | 'thread' | 'post' | 'manuscript') {
+  if (kind === 'manuscript') return m.decision_manuscript();
   return kind === 'board'
     ? m.reporter_status_board()
     : kind === 'thread'

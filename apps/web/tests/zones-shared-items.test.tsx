@@ -197,7 +197,10 @@ test('shared owner items confirm deletion, retry the identical uncertain request
     outcome = await api.list({ deleted });
     await settle(render);
     expect(host.querySelector('li a')).toBeNull();
-    await settle(() => button(host, m.zones_owner_restore({}, options)).click());
+    const restore = button(host, m.zones_owner_restore({}, options));
+    expect(restore.disabled).toBe(false);
+    expect(Date.parse(host.querySelector('time')!.getAttribute('datetime')!)).toBeGreaterThan(Date.now());
+    await settle(() => restore.click());
     expect(api.calls.find((call) => call.path.endsWith(':restore'))).toMatchObject({ method: 'POST', match: '"4"' });
     expect(reloads).toBe(2);
     expect(host.textContent).toContain(m.zones_owner_restored({}, options));

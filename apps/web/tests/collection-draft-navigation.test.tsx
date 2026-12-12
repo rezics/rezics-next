@@ -35,12 +35,18 @@ test('curated draft departure preserves loaded edits and selection; revert, save
     window,
     document: window.document,
     navigator: window.navigator,
+    matchMedia: window.matchMedia.bind(window),
     scrollTo: window.scrollTo.bind(window),
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     ...Object.fromEntries(
       [
         'HTMLElement',
+        'HTMLButtonElement',
+        'HTMLInputElement',
+        'HTMLTextAreaElement',
+        'FormData',
+        'HTMLSelectElement',
         'HTMLAnchorElement',
         'HTMLFormElement',
         'Element',
@@ -49,6 +55,13 @@ test('curated draft departure preserves loaded edits and selection; revert, save
         'DocumentFragment',
         'MutationObserver',
         'ResizeObserver',
+        'ShadowRoot',
+        'NodeFilter',
+        'Event',
+        'FocusEvent',
+        'MouseEvent',
+        'KeyboardEvent',
+        'PointerEvent',
       ].map((key) => [key, window[key as keyof typeof window]]),
     ),
     getComputedStyle: window.getComputedStyle.bind(window),
@@ -56,7 +69,7 @@ test('curated draft departure preserves loaded edits and selection; revert, save
   };
   const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider, useQuery } = await import('@tanstack/react-query');
   const { createRouter, createRootRoute, createRoute, createMemoryHistory, RouterProvider, Outlet } =
@@ -160,8 +173,21 @@ test('curated draft departure preserves loaded edits and selection; revert, save
       await Bun.sleep(30);
     });
   const dialog = () => document.querySelector('[role="alertdialog"]');
-  const click = (label: string) =>
-    settle(() => [...dialog()!.querySelectorAll('button')].find((button) => button.textContent === label)!.click());
+  const waitForDialog = async (open: boolean) => {
+    for (let count = 0; count < 100 && Boolean(dialog()) !== open; count++) {
+      await act(async () => {
+        await Bun.sleep(10);
+      });
+    }
+    expect(Boolean(dialog())).toBe(open);
+  };
+  const click = async (label: string) => {
+    await waitForDialog(true);
+    await settle(() =>
+      [...dialog()!.querySelectorAll('button')].find((button) => button.textContent === label)!.click(),
+    );
+    await waitForDialog(false);
+  };
   const unload = () => {
     const event = new window.Event('beforeunload', { cancelable: true });
     window.dispatchEvent(event);
@@ -208,22 +234,54 @@ test('curated draft departure preserves loaded edits and selection; revert, save
     expect(unload()).toBe(false);
     await settle(() => members.onSelectionChange!(page.members[0]!.id, true));
     expect(unload()).toBe(false);
-    await settle(() => metadata.onTitleChange('Draft'));
+    const title = host.querySelector<HTMLInputElement>('#collection-edit-title')!;
+    const editTitle = (value: string) =>
+      settle(() => {
+        title.focus();
+        Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(title, value);
+        title.dispatchEvent(new window.Event('input', { bubbles: true }));
+      });
+    await settle(() => {
+      host.querySelector<HTMLDetailsElement>('[data-collection-details]')!.open = true;
+    });
+    await editTitle('Draft');
+    expect(metadata.title).toBe('Draft');
     expect(unload()).toBe(true);
     const rail = host.querySelector('[data-shell-context-navigation]')!;
     const back = [...rail.querySelectorAll('button')].find((button) => button.textContent === m.rw_collections_back())!;
-    await settle(() => back.click());
-    expect(dialog()).not.toBeNull();
+    expect(back.disabled).toBe(false);
+    await settle(() => {
+      back.focus();
+      back.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }));
+    });
+    await waitForDialog(true);
+    expect(dialog()!.textContent).toContain(m.library_collection_draft_navigation_title());
     await click(m.library_collection_draft_navigation_stay());
+    expect(title.value).toBe('Draft');
     expect(metadata.title).toBe('Draft');
     expect(unload()).toBe(true);
-    await settle(() => metadata.onTitleChange(page.title));
+    await editTitle(page.title);
     expect(unload()).toBe(false);
     await settle(() => members.onNoteChange!(page.members[0]!.id, 'Draft note'));
-    await settle(() => members.onMove!(page.members[1]!.id, null));
+    const first = page.members[0]!.id;
+    const positionTrigger = [...host.querySelectorAll<HTMLButtonElement>(`[data-member="${first}"] button`)].find(
+      (button) => button.getAttribute('aria-label')?.startsWith(m.rw_collections_move()),
+    )!;
+    await settle(() => positionTrigger.click());
+    const position = host.querySelector<HTMLInputElement>(`#position-${first}`)!;
+    expect(document.activeElement).toBe(position);
+    await settle(() => {
+      position.value = '2';
+      position.form!.requestSubmit();
+    });
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(positionTrigger);
+    expect(members.members.map((member) => member.id)).toEqual([page.members[1]!.id, first]);
+    expect(move).not.toHaveBeenCalled();
+    expect(unload()).toBe(true);
     const draft = members.members;
     await navigate('/en/collections/alpha?cursor=other');
-    expect(dialog()).not.toBeNull();
+    await waitForDialog(true);
     await click(m.library_collection_draft_navigation_stay());
     expect(router.state.location.searchStr).toBe('');
     expect(members.members).toEqual(draft);
@@ -233,12 +291,12 @@ test('curated draft departure preserves loaded edits and selection; revert, save
         .querySelector('[data-collection-members] a[href]')!
         .dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true }));
     });
-    expect(dialog()).not.toBeNull();
+    await waitForDialog(true);
     await click(m.library_collection_draft_navigation_stay());
     await settle(() => members.onMove!(page.members[0]!.id, null));
     await settle(() => members.onNoteChange!(page.members[0]!.id, page.members[0]!.note ?? ''));
     expect(unload()).toBe(false);
-    await settle(() => metadata.onTitleChange('Saved title'));
+    await editTitle('Saved title');
     let finish!: (value: CollectionWriteResult) => void;
     update
       .mockImplementationOnce(
@@ -248,10 +306,10 @@ test('curated draft departure preserves loaded edits and selection; revert, save
           }),
       )
       .mockResolvedValueOnce({ ok: true, id: 'alpha', revision: 8 });
-    const save = () =>
-      settle(() => metadata.onSubmit({ preventDefault() {} } as Parameters<typeof metadata.onSubmit>[0]));
+    const save = () => settle(() => title.form!.requestSubmit());
     await save();
     await navigate();
+    await waitForDialog(true);
     expect(dialog()!.textContent).toContain(m.library_collection_draft_navigation_pending());
     expect(
       [...dialog()!.querySelectorAll('button')].some(
@@ -261,6 +319,7 @@ test('curated draft departure preserves loaded edits and selection; revert, save
     await settle(() => finish({ ok: false, reason: 'unavailable' }));
     await click(m.library_collection_draft_navigation_stay());
     await navigate();
+    await waitForDialog(true);
     expect(dialog()!.textContent).toContain(m.library_collection_draft_navigation_pending());
     await click(m.library_collection_draft_navigation_stay());
     await save();
@@ -283,11 +342,11 @@ test('curated draft departure preserves loaded edits and selection; revert, save
     await begin();
     await settle(() => metadata.onDescriptionChange('Retiring draft'));
     await navigate();
-    expect(dialog()).not.toBeNull();
+    await waitForDialog(true);
     current = false;
     await settle(() => client.setQueryData(queryKey, { ...page }));
     expect(unload()).toBe(false);
-    expect(dialog()).toBeNull();
+    await waitForDialog(false);
     expect(router.state.location.pathname).toBe('/away');
   } finally {
     await act(async () => root.unmount());
@@ -315,6 +374,7 @@ test('presentation draft returns, cancels and hands off to the existing Save cap
     window,
     document: window.document,
     navigator: window.navigator,
+    matchMedia: window.matchMedia.bind(window),
     scrollTo: window.scrollTo.bind(window),
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),

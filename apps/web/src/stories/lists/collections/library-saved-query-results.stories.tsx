@@ -62,20 +62,121 @@ export const OwnerReady: Story = {
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
-    const title = await canvas.findByRole('heading', { level: 1, name: 'Saved query' });
-    const hero = context.canvasElement.querySelector<HTMLElement>('[data-slot="collection-hero"]')!;
-    await expect(title).toHaveAttribute('tabindex', '-1');
-    await expect(hero).toContainElement(title);
-    await expect(canvas.getByRole('link', { name: 'The Long Way to a Small, Quiet Library' })).toBeVisible();
-    const actions = within(hero.querySelector<HTMLElement>('[data-slot="collection-actions"]')!);
-    const edit = actions.getByRole('link', { name: m.library_rule_edit() });
-    await expect(edit).toBeVisible();
-    await expect(edit).toHaveAttribute('href', expect.stringMatching(/\/collections\/dynamic-saved\/rule$/));
+    const path = `/${getLocale()}/collections/dynamic-saved`;
+    const firstTitle = 'The Long Way to a Small, Quiet Library';
+    const laterTitle = 'A Room of One’s Own';
+    const first = `${path}?layout=list`;
+    const later = `${path}?${new URLSearchParams({ cursor: 'saved/next+1', layout: 'list' })}`;
+    // A public loader can briefly display the same book. Resolve all controls from the same owner render.
+    const ownerWindow = (address: string, bookTitle: string, expectFocus = true) =>
+      waitFor(async () => {
+        const title = canvas.getByRole('heading', { level: 1, name: 'Saved query' });
+        const actions = title
+          .closest('[data-slot="collection-hero"]')!
+          .querySelector<HTMLElement>('[data-slot="collection-actions"]')!;
+        const edit = within(actions).getByRole('link', { name: m.library_rule_edit() });
+        const directory = canvas.getByRole('link', { name: m.rwsavedrun_directory() });
+        await expect(directory).toHaveAttribute(
+          'href',
+          `/${getLocale()}/library/collections#saved-query-directory-heading`,
+        );
+        await expect(canvas.getByText(address === first ? m.rwsavedrun_first() : m.rwsavedrun_continued())).toBeVisible();
+        await expect(edit).toHaveAttribute('href', `${path}/rule?${new URLSearchParams({ returnTo: address })}`);
+        await expect(edit).toBeVisible();
+        const book = canvas.getByRole('link', { name: bookTitle });
+        await expect(book).toBeVisible();
+        await expect(title).toHaveAttribute('tabindex', '-1');
+        if (expectFocus) await expect(title).toHaveFocus();
+        return { edit, book };
+      });
+    const { edit, book } = await ownerWindow(first, firstTitle, false);
+    const tools = context.canvasElement.querySelector('[data-collection-reading-tools]')!;
+    await expect(book.compareDocumentPosition(tools) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(tools.querySelector('[data-collection-reading-disclosure="actions"]')).not.toHaveAttribute('open');
     edit.focus();
     await expect(edit).toHaveFocus();
     await expect(canvas.queryByText(m.library_collection_builtin_rule())).toBeNull();
+
+    const more = canvas.getByRole('link', { name: m.library_dynamic_page_reader_continue() });
+    more.focus();
+    await expect(more).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    const { edit: laterEdit } = await ownerWindow(later, laterTitle);
+    const previous = canvas.getByRole('link', { name: m.library_dynamic_page_reader_previous() });
+    await expect(new URL((previous as HTMLAnchorElement).href).searchParams.has('cursor')).toBe(false);
+    laterEdit.focus();
+    await expect(laterEdit).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('heading', { level: 1, name: m.library_rule_edit() })).toBeVisible();
+    const back = await canvas.findByRole('link', { name: m.library_rule_members() });
+    await expect(back).toHaveAttribute('href', later);
+    const tabs = context.canvasElement.querySelector('[data-phone-navigation]');
+    if (tabs?.getBoundingClientRect().height) {
+      const commands = context.canvasElement.querySelector('[data-collection-rule-commands]')!;
+      await waitFor(() =>
+        expect(commands.getBoundingClientRect().bottom).toBeLessThanOrEqual(tabs.getBoundingClientRect().top + 1),
+      );
+    }
+    await expect(canvas.getByRole('button', { name: m.library_rule_save_and_view_results() })).toBeEnabled();
+    await userEvent.click(canvas.getByRole('button', { name: m.condition_add_value() }));
+    await expect(await canvas.findByText(m.library_rule_review_draft())).toBeVisible();
+    const body = within(context.canvasElement.ownerDocument.body);
+    await userEvent.click(back);
+    const stay = within(await body.findByRole('alertdialog')).getByRole('button', {
+      name: m.library_rule_draft_navigation_stay(),
+    });
+    await waitFor(() => expect(stay).toHaveFocus());
+    await userEvent.click(stay);
+    await waitFor(() => expect(back).toHaveFocus());
+    await expect(canvas.getByText(m.library_rule_review_draft())).toBeVisible();
+    await userEvent.keyboard('{Enter}');
+    const leave = within(await body.findByRole('alertdialog')).getByRole('button', {
+      name: m.library_rule_draft_navigation_leave(),
+    });
+    await userEvent.click(leave);
+    await ownerWindow(later, laterTitle);
+    await expect(canvas.queryByRole('link', { name: m.library_dynamic_page_reader_previous() })).toBeNull();
+    const restart = canvas.getByRole('link', { name: m.library_dynamic_page_reader_first_page() });
+    await expect(restart).toHaveAttribute('href', first);
+    restart.focus();
+    await expect(restart).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await ownerWindow(first, firstTitle);
+    await expect(canvas.queryByRole('link', { name: laterTitle })).toBeNull();
   },
   render: () => <PageStory visitor="Signed In" path="/collections/dynamic-saved" />,
+};
+
+export const OwnerWithoutRuleGrant: Story = {
+  name: 'Owner can review but cannot edit the saved rule',
+  render: () => <PageStory visitor="Signed In" path="/collections/dynamic-saved-empty" />,
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    const summary = await canvas.findByText(m.library_rule_results_heading(), { selector: 'summary' });
+    await expect(canvas.getByRole('link', { name: m.rwsavedrun_directory() })).toBeVisible();
+    const disclosure = summary.closest('details')!;
+    await expect(disclosure).not.toHaveAttribute('open');
+    await expect(disclosure.querySelector('a')).toBeNull();
+    summary.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(disclosure).toHaveAttribute('open');
+    const review = await within(disclosure).findByRole('button', { name: m.library_rule_results_review() });
+    await expect(within(disclosure).getByRole('button', { name: m.saved_filter_review_open() })).toBeEnabled();
+    await expect(canvas.queryByRole('link', { name: m.library_rule_edit() })).toBeNull();
+    await userEvent.click(review);
+    await expect(await canvas.findByRole('button', { name: m.library_rule_results_close() })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: m.library_rule_edit() })).toBeNull();
+    const publish = canvas.getByRole('link', { name: m.library_publication_heading() });
+    await expect(publish).toBeVisible();
+    await expect(disclosure.contains(publish)).toBe(false);
+    await userEvent.click(within(disclosure).getByRole('button', { name: m.library_rule_results_close() }));
+    await expect(within(disclosure).getByRole('button', { name: m.library_rule_results_review() })).toBeVisible();
+    summary.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(disclosure).not.toHaveAttribute('open');
+    await expect(summary).toHaveFocus();
+  },
 };
 
 export const Empty: Story = {
@@ -84,6 +185,8 @@ export const Empty: Story = {
     await pageReady(context);
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByText(m.library_collection_empty())).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: m.rwsavedrun_directory() })).toBeNull();
+    await expect(canvas.queryByText(m.library_rule_results_heading(), { selector: 'summary' })).toBeNull();
     await expect(canvas.queryByText(m.library_dynamic_preparing())).toBeNull();
     await expect(canvas.queryByText(m.library_dynamic_unavailable())).toBeNull();
     await expect(canvas.queryByRole('link', { name: m.library_rule_edit() })).toBeNull();
@@ -108,6 +211,7 @@ export const Denied: Story = {
     await pageReady(context);
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByRole('heading', { name: m.not_found_heading() })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: m.rwsavedrun_directory() })).toBeNull();
     await expect(canvas.queryByRole('link', { name: m.library_rule_edit() })).toBeNull();
   },
   render: () => <PageStory visitor="Signed Out" path="/collections/dynamic-saved-private" />,
@@ -134,7 +238,16 @@ export const Recovery: Story = {
     first.focus();
     await expect(first).toHaveFocus();
     await userEvent.tab();
-    await expect(canvas.getByRole('link', { name: m.library_collection_more() })).toHaveFocus();
+    const more = canvas.getByRole('link', { name: m.library_dynamic_page_reader_continue() });
+    await expect(more).toHaveFocus();
+    const reset = new URL((first as HTMLAnchorElement).href).searchParams;
+    const next = new URL((more as HTMLAnchorElement).href).searchParams;
+    await expect(reset.has('cursor')).toBe(false);
+    await expect(next.get('cursor')).toBe(recovered.next);
+    for (const params of [reset, next]) {
+      await expect(params.get('type')).toBe('schema:Book');
+      await expect(params.get('f.schema:keywords')).toBe('concept-b');
+    }
     await expect(canvas.getByRole('link', { name: 'The Long Way to a Small, Quiet Library' })).toBeVisible();
   },
   render: () => (
@@ -174,6 +287,18 @@ export const MetadataAndDeleteReturn: Story = {
     await expect(await canvas.findByRole('heading', { level: 1, name: 'Weekend reading' })).toBeVisible();
     // The fixture illustrates metadata commands only; membership remains honestly unavailable.
     await expect(canvas.getByText(m.library_dynamic_unavailable())).toBeVisible();
+    const back = await canvas.findByRole('link', { name: m.rwsavedrun_directory() });
+    await expect(back).toHaveAttribute('href', `${directory}#saved-query-row-${savedQueryManagedId}`);
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => {
+      const returned = context.canvasElement.querySelector<HTMLElement>(
+        `[data-collection-row="${savedQueryManagedId}"]`,
+      )!;
+      expect(within(returned).getByRole('link', { name: 'Weekend reading' })).toHaveFocus();
+    });
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('heading', { level: 1, name: 'Weekend reading' })).toBeVisible();
     const manage = await canvas.findByRole('button', { name: m.library_saved_query_manage() });
     await userEvent.click(manage);
     const title = await canvas.findByRole('textbox', { name: m.library_collection_title() });

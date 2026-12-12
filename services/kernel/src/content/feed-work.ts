@@ -11,6 +11,7 @@ import { readPartition } from '../partition/partition.ts';
 import { partitionOf } from '../route/route.ts';
 import { authoritativeTimeValue, noEffect, runCommand } from '../command/command.ts';
 import { deadlineFor } from '../request/deadline.ts';
+import { FollowCountUnavailableError } from '../library/contract/index.ts';
 import { createFollowActivitySource } from '../library/follow-activity.ts';
 import { librarySemanticObservations } from '../library/semantic-observation.ts';
 import { feedSnapshot } from './feed-snapshot.ts';
@@ -25,7 +26,15 @@ import {
 import readOutboxEvent from './read-outbox-event-index.sql';
 import readThread from './read-thread.sql';
 import nextFeedRetentionHome from './feed-retention-due.sql';
-import { readRealmCategoryCandidate } from './realm-category-match.ts';
+import { readRealmCategoryCandidates } from './realm-category-match.ts';
+
+// Fanout and backfill may run before the cold Follow sweep covers their inverse.
+// Retry the same idempotent page. Absence, bad cursors and permanent failures retain their own handling.
+export const FOLLOW_ACTIVITY_PAGE_RETRIES = Object.freeze({
+  ...COMMAND_STEP_RETRIES,
+  shouldRetry: (error: unknown) =>
+    error instanceof FollowCountUnavailableError || COMMAND_STEP_RETRIES.shouldRetry(error),
+});
 
 export const FEED_FANOUT_WORKFLOW = 'content.feedFanout';
 const cleanupWorkflow = 'content.feedRetention';
@@ -123,9 +132,11 @@ async function eventActivities(context: WorkContext, event: CloudEvent): Promise
       const thread = await feedSnapshot(context.pool, threadRoute, deadline, (client) =>
         readThread.run(client, { route: threadRoute, id: threadId }),
       );
-      if (thread?.first_post_id !== itemId || thread.kind !== 'discussion') return [];
-      const category = await readRealmCategoryCandidate(context.pool, data.placeId as string, subjectIds, deadline);
-      if (category) targets.push({ type: 'realm_category', id: category.categoryId });
+      const placeId = data.placeId as string;
+      if (thread?.first_post_id !== itemId || thread.kind !== 'discussion' || thread.publication_place_id !== placeId)
+        return [];
+      const categoryIds = await readRealmCategoryCandidates(context.pool, placeId, subjectIds, deadline);
+      for (const id of categoryIds) targets.push({ type: 'realm_category', id });
     }
     if (!discussionCreated) targets.push(...subjectIds.map((id) => ({ type: 'subject' as const, id })));
     if (!publication) {
@@ -284,7 +295,7 @@ export async function registerFeedWork(context: WorkContext): Promise<void> {
         await activityStore.applyFollowingActivity({ accountId, reasonTarget: activity.target, activity }, deadline);
       return recipients.next;
     },
-    { name: 'content.feedFanoutPage', ...COMMAND_STEP_RETRIES },
+    { name: 'content.feedFanoutPage', ...FOLLOW_ACTIVITY_PAGE_RETRIES },
   );
   const continueFanout = DBOS.registerStep(enqueue, { name: 'content.feedFanoutContinue', ...COMMAND_STEP_RETRIES });
   DBOS.registerWorkflow(

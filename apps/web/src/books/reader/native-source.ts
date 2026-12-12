@@ -42,7 +42,6 @@ export function createNativeHostedBookSource(
 ): HostedBookSource {
   async function languageRead(
     address: import('./source').BookChapterAddress,
-    locale: string,
     operation: import('./native-languages').HostedBookLanguageInput['operation'],
     signal: AbortSignal,
   ) {
@@ -69,7 +68,7 @@ export function createNativeHostedBookSource(
   }
   const languages: BookLanguageSource = {
     async list(address, cursor, signal) {
-      const result = await languageRead(address, locale, { kind: 'list', cursor }, signal);
+      const result = await languageRead(address, { kind: 'list', cursor }, signal);
       return result.state !== 'ready'
         ? result
         : 'choices' in result.value
@@ -79,7 +78,6 @@ export function createNativeHostedBookSource(
     async select(address, preference, signal) {
       const result = await languageRead(
         address,
-        'en',
         {
           kind: 'select',
           preference: { language: preference.language, preferredLanguages: [...preference.preferredLanguages] },

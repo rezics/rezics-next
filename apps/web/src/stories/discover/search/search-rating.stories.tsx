@@ -1,12 +1,15 @@
 import { useCallback, useRef } from 'react';
 import { pickText } from '@rezics/composition';
+import { BOOK_CATALOGUE_TYPES } from '@rezics/definitions/contract';
 import definitions from '../../../kernel/recorded/definitions-release.json';
+import emptySearch from '../../../kernel/recorded/search-empty.json';
 import typedSearch from '../../../kernel/recorded/search-typed.json';
 import { chooseSelectValue, expectSelectValue } from '../../select-option';
 import { mixedResultKindNavigation, searchStoryPath, searchStoryResults } from './search-results-story';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { searchOverlayAt } from '../../../search/search-overlay-address';
+import { sessionQuery } from '../../../session/query';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import {
@@ -52,7 +55,18 @@ async function openFacetControls(context: { canvasElement: HTMLElement }, source
 
 export const SignedOut: Story = {
   name: 'Signed out',
-  play: searchReady,
+  play: async (context) => {
+    await searchReady(context);
+    const results = within(await searchStoryResults(context.canvasElement));
+    const about = results.getByText(m.search_context_about());
+    const details = about.closest('details')!;
+    await expect(details).not.toHaveAttribute('open');
+    await expect(results.queryByRole('navigation', { name: m.search_window_navigation() })).toBeNull();
+    await context.userEvent.click(about);
+    await expect(within(details).getByRole('heading', { name: m.search_reader_rating_help_title() })).toBeVisible();
+    await expect(within(details).getByRole('status')).toHaveTextContent(m.search_context_unavailable());
+    await context.userEvent.click(about);
+  },
   render: () => <SearchStoryPage visitor="Signed Out" path={pagePaths.search} />,
 };
 
@@ -68,47 +82,59 @@ export const Typed: Story = {
   render: () => <SearchStoryPage visitor="Signed Out" path={pagePaths['search-typed']} />,
 };
 
-const memberVisits = new WeakMap<HTMLDivElement, PageStoryContext>();
+const visits = new WeakMap<HTMLDivElement, PageStoryContext>();
 
-function MemberSearch() {
+function SearchVisit({ visitor, path }: { visitor: 'Signed In' | 'Signed Out'; path: string }) {
   const host = useRef<HTMLDivElement>(null);
   const onReady = useCallback((visit: PageStoryContext) => {
     const element = host.current;
     if (!element) return;
-    memberVisits.set(element, visit);
+    visits.set(element, visit);
     return () => {
-      memberVisits.delete(element);
+      visits.delete(element);
     };
   }, []);
   return (
-    <div ref={host} data-member-search>
-      <PageStory visitor="Signed In" path={searchStoryPath(pagePaths['search-typed'])} onReady={onReady} />
+    <div ref={host} data-search-visit>
+      <PageStory visitor={visitor} path={searchStoryPath(path)} onReady={onReady} />
     </div>
   );
 }
 
-export const MemberBookReturn: Story = {
-  render: () => <MemberSearch />,
-  play: async (context) => {
-    await searchTypedReady(context);
-    const { canvasElement, userEvent } = context;
-    const host = canvasElement.querySelector<HTMLDivElement>('[data-member-search]')!;
-    const { router } = memberVisits.get(host)!;
-    const origin = router.state.location.publicHref;
-    const name = pickText(typedSearch.subjects[0]!.labels, getLocale()).text;
-    const results = within(await searchStoryResults(canvasElement));
-    const title = results.getByRole('link', { name });
-    const href = title.getAttribute('href')!;
+function searchVisit(canvasElement: HTMLElement) {
+  const host = canvasElement.querySelector<HTMLDivElement>('[data-search-visit]');
+  const visit = host && visits.get(host);
+  if (!visit) throw new Error('The Search visit has not mounted.');
+  return visit;
+}
+
+async function openBookAndReturn(context: { canvasElement: HTMLElement }, activation: 'keyboard' | 'pointer') {
+  await searchTypedReady(context);
+  const { canvasElement } = context;
+  const { router } = searchVisit(canvasElement);
+  const origin = router.state.location.publicHref;
+  const name = pickText(typedSearch.subjects[0]!.labels, getLocale()).text;
+  const results = within(await searchStoryResults(canvasElement));
+  const title = results.getByRole('link', { name });
+  const href = title.getAttribute('href')!;
+  if (activation === 'keyboard') {
     title.focus();
     await userEvent.keyboard('{Enter}');
-    await expect(await within(canvasElement).findByRole('heading', { level: 1, name })).toBeVisible();
-    await expect(decodeURI(router.state.location.publicHref)).toBe(decodeURI(href));
-    router.history.back();
-    await waitFor(() => expect(router.state.location.publicHref).toBe(origin));
-    await searchTypedReady(context);
-    const dialog = within(canvasElement).getByRole('dialog', { name: m.search_label() });
-    await waitFor(() => expect(within(dialog).getByRole('combobox', { name: m.search_label() })).toHaveFocus());
-  },
+  } else await userEvent.click(title);
+  await expect(await within(canvasElement).findByRole('heading', { level: 1, name })).toBeVisible();
+  await expect(decodeURI(router.state.location.publicHref)).toBe(decodeURI(href));
+  router.history.back();
+  await waitFor(() => expect(router.state.location.publicHref).toBe(origin));
+  await searchTypedReady(context);
+  const dialog = within(within(canvasElement).getByRole('dialog', { name: m.search_label() }));
+  await expect(dialog.getByRole('combobox', { name: m.search_label() })).toHaveValue(typedSearch.query);
+  const returned = within(dialog.getByRole('region', { name: m.search_results() }));
+  await waitFor(() => expect(returned.getByRole('link', { name })).toHaveFocus());
+}
+
+export const MemberBookReturn: Story = {
+  render: () => <SearchVisit visitor="Signed In" path={pagePaths['search-typed']} />,
+  play: (context) => openBookAndReturn(context, 'keyboard'),
 };
 
 export const EmptyQuery: Story = {
@@ -122,10 +148,58 @@ export const EmptyQuery: Story = {
   render: () => <SearchStoryPage visitor="Signed Out" path={pagePaths['search-empty-query']} />,
 };
 
+async function emptyResults(context: { canvasElement: HTMLElement }) {
+  await searchEmptyReady(context);
+  const dialog = within(within(context.canvasElement).getByRole('dialog', { name: m.search_label() }));
+  const input = dialog.getByRole('combobox', { name: m.search_label() });
+  await expect(input).toHaveValue(emptySearch.query);
+  const results = within(dialog.getByRole('region', { name: m.search_results() }));
+  await expect(within(results.getByRole('status')).getByRole('heading', { name: m.search_no_results() })).toBeVisible();
+  await expect(dialog.queryByRole('link', { name: m.search_more() })).toBeNull();
+  return { input, results };
+}
+
 export const NoResults: Story = {
   name: 'No results',
-  play: searchEmptyReady,
+  play: async (context) => {
+    const { results } = await emptyResults(context);
+    await expect(results.queryByRole('link', { name: m.search_empty_book_family() })).toBeNull();
+  },
   render: () => <SearchStoryPage visitor="Signed Out" path={pagePaths['search-no-results']} />,
+};
+
+const emptyBookParams = new URLSearchParams({ type: typedSearch.filterType, q: emptySearch.query });
+
+export const MemberNoResults: Story = {
+  name: 'Member, broaden an empty Book search',
+  render: () => <SearchVisit visitor="Signed In" path={`/search?${emptyBookParams}`} />,
+  play: async (context) => {
+    const { results } = await emptyResults(context);
+    const { router, queryClient } = searchVisit(context.canvasElement);
+    await waitFor(() => expect(queryClient.getQueryData(sessionQuery.queryKey)?.state).toBe('signed-in'));
+    const origin = router.state.location.publicHref;
+    await expect(origin).toBe(`/${getLocale()}#search?${emptyBookParams}`);
+    const family = { name: m.search_empty_book_family() };
+    const broaden = results.getByRole('link', family);
+    const href = broaden.getAttribute('href')!;
+    const broader = new URLSearchParams();
+    for (const type of BOOK_CATALOGUE_TYPES) broader.append('f.type', type);
+    broader.set('q', emptySearch.query);
+    await expect(href).toBe(`/${getLocale()}#search?${broader}`);
+
+    broaden.focus();
+    await context.userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(router.state.location.publicHref).toBe(href));
+    const expanded = await emptyResults(context);
+    await waitFor(() => expect(expanded.input).toHaveFocus());
+    await expect(expanded.results.queryByRole('link', family)).toBeNull();
+
+    router.history.back();
+    await waitFor(() => expect(router.state.location.publicHref).toBe(origin));
+    const restored = await emptyResults(context);
+    await expect(restored.results.getByRole('link', family)).toHaveAttribute('href', href);
+    await waitFor(() => expect(restored.input).toHaveFocus());
+  },
 };
 
 export const Facets: Story = {
@@ -140,10 +214,10 @@ export const Facets: Story = {
 export const ActiveFacet: Story = {
   name: 'Fable facet selected',
   play: async (context) => {
-    await searchTypedReady(context);
+    await openBookAndReturn(context, 'pointer');
     await expect(await openFacetControls(context, 'selected')).toBeChecked();
   },
-  render: () => <SearchStoryPage visitor="Signed Out" path={pagePaths['search-facet-active']} />,
+  render: () => <SearchVisit visitor="Signed Out" path={pagePaths['search-facet-active']} />,
 };
 
 export const TopRated: Story = {

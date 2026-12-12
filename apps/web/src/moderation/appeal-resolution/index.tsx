@@ -32,6 +32,8 @@ type AppealResolutionProps = {
   onResolve?: ResolveAppeal;
   isCurrent?: () => boolean;
   onUnresolvedChange?: (unresolved: boolean) => void;
+  onReceiptChange?: (confirmed: boolean) => void;
+  onDraftChange?: (dirty: boolean) => void;
 };
 
 export function AppealResolution(props: AppealResolutionProps) {
@@ -50,6 +52,8 @@ function ResolutionForm({
   onResolve = resolveAppeal,
   isCurrent,
   onUnresolvedChange,
+  onDraftChange,
+  onReceiptChange,
 }: AppealResolutionProps) {
   const [intent] = useState(() => createAppealResolutionIntent(appealId, nativeSession));
   const [, redraw] = useReducer((version: number) => version + 1, 0);
@@ -136,12 +140,23 @@ function ResolutionForm({
   const terminal = intent.phase === 'settled';
   const response = intent.result;
   const result = appealResolutionObservation(intent.phase, response, resolution);
+  const confirmed = response?.state === 'resolved';
+  // Keep the review badge in sync through settlement and retirement without sharing private receipt text.
+  useLayoutEffect(() => {
+    onReceiptChange?.(confirmed);
+  }, [confirmed, onReceiptChange]);
   const count = Array.from(statement.trim()).length;
+  function discardDraft() {
+    if (current() && intent.edit('')) {
+      onDraftChange?.(false);
+      redraw();
+    }
+  }
   const departure = useAuthoringDeparture(
     () => mounted.current && isCurrent?.() !== false && !result && intent.needsDecision,
     () => intent.unresolved,
     JSON.stringify([appealId, statement, intent.phase]),
-    undefined,
+    onDraftChange ? discardDraft : undefined,
     () => {
       intent.retire();
       redraw();
@@ -152,7 +167,8 @@ function ResolutionForm({
       unsaved: m.moderation_resolution_leave_unsaved(),
       pending: m.moderation_resolution_leave_pending(),
     },
-    appealNavigationContext,
+    // Embedded drafts inherit the enclosing report's full navigation context.
+    onDraftChange ? undefined : appealNavigationContext,
   );
   const message = uncertain
     ? m.moderation_appeal_intent_uncertain()
@@ -284,11 +300,24 @@ function ResolutionForm({
               disabled={pending || uncertain || terminal || !admitted}
               aria-invalid={count > 2000}
               onChange={(event) => {
-                if (current() && admitted && intent.edit(event.target.value)) redraw();
+                if (current() && admitted && intent.edit(event.target.value)) {
+                  onDraftChange?.(intent.needsDecision);
+                  redraw();
+                }
               }}
             />
           </label>
           <p className="text-sm text-muted-foreground">{m.decision_appeal_count({ count })}</p>
+          {onDraftChange && intent.phase === 'draft' && intent.needsDecision ? (
+            <Button
+              type="button"
+              variant="outline"
+              className={moderationControl}
+              onClick={() => departure.requestDiscard(discardDraft)}
+            >
+              {m.authored_discard()}
+            </Button>
+          ) : null}
           {mayResolve && !terminal ? (
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
               <Button

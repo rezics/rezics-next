@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { actionCatalogue } from '../../src/http/request.ts';
 import { randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { compileViewerActionBindings } from '../../src/access/viewer-actions.ts';
@@ -59,7 +60,7 @@ test('the native Collection viewer producer recognizes only the accepted Book pr
     const runtime = {
       access: fixture.access,
       resources: subjectViewerActionResources(),
-      bindings: compileViewerActionBindings(fixture.app.routes),
+      bindings: compileViewerActionBindings(fixture.app.routes, actionCatalogue(fixture.app)),
       clock: () => new Date(),
     };
     const facts = await readViewerPersonalActionsPage(

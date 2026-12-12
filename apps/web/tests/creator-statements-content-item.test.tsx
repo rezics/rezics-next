@@ -100,11 +100,11 @@ test('Creator Statement shared summaries retain historical money month currency 
     const originalRows = rows();
     expect(originalRows).toHaveLength(4);
     const titles = ['October 2026 · USD', 'September 2026 · EUR', 'December 2024 · JPY', 'September 2025 · USD'];
-    const amounts = [
+    const amounts = ['-$3.15', '€6.75', '¥0', m.money_raw_minor_unknown_unit({ amount: '675', currency: 'USD' })];
+    const records = [
       m.money_formatted_recorded_minor({ display: '-$3.15', amount: '-315', currency: 'USD', exponent: '2' }),
       m.money_formatted_recorded_minor({ display: '€6.75', amount: '675', currency: 'EUR', exponent: '2' }),
       m.money_formatted_recorded_minor({ display: '¥0', amount: '0', currency: 'JPY', exponent: '0' }),
-      m.money_raw_minor_unknown_unit({ amount: '675', currency: 'USD' }),
     ];
     for (const [index, row] of originalRows.entries()) {
       const heading = row.querySelector('h2')!;
@@ -132,6 +132,15 @@ test('Creator Statement shared summaries retain historical money month currency 
         amounts[index]!,
       ]);
       expect(money.querySelector('.tabular-nums')?.textContent).toBe(amounts[index]!);
+      const details = money.querySelector('details');
+      if (index < records.length) {
+        expect(details?.open).toBe(false);
+        expect(details?.querySelector('summary')?.textContent).toBe(m.rwstatement_units());
+        expect(details?.querySelector('dt')?.textContent).toBe(m.statements_creator_share());
+        expect(details?.querySelector('dd')?.textContent).toBe(records[index]!);
+      } else {
+        expect(details).toBeNull();
+      }
       expect(money.closest('a, [aria-hidden="true"]')).toBeNull();
       expect(row.textContent).not.toMatch(/spendable|funds received|payment received|available balance|net receipts/i);
     }

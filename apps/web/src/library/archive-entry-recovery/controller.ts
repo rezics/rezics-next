@@ -103,7 +103,17 @@ export class ArchiveEntryRecoveryJourney {
       canReview: reviewOrdinals.size > 0,
       reviewCurrent: !!state?.review && !!preflight && this.#reviewPreflight === preflight,
       readback: state ? this.#readback : null,
-      uploadUncertain: this.#pendingUpload !== null,
+      canUpload:
+        !!state &&
+        !this.#busy &&
+        !this.#pendingUpload &&
+        !['applying', 'uncertain', 'recoverable', 'cancelling'].includes(state.phase),
+      uploadUncertain: !!state && this.#pendingUpload !== null,
+      // The retained bytes can outlive a failed replacement. Identify only a pending or admitted upload.
+      archiveName:
+        state && (this.#pendingUpload || state.upload) && this.#originalBytes
+          ? this.#originalName.split(/[\\/]/).pop() || null
+          : null,
       hasOriginalArchive: this.#originalBytes !== null,
       retryOriginal:
         !!state &&
@@ -186,7 +196,7 @@ export class ArchiveEntryRecoveryJourney {
 
   /** File size is checked before reading; native validation receives the original bytes. */
   async upload(file: File) {
-    if (!this.#current() || this.#busy || this.#pendingUpload || this.snapshot().retryOriginal) return;
+    if (!this.snapshot().canUpload) return;
     if (file.size > archiveUploadBytes) {
       this.#notice = 'file_too_large';
       this.#emit();
@@ -216,10 +226,12 @@ export class ArchiveEntryRecoveryJourney {
     });
   }
   async retryUpload() {
+    if (!this.#current() || this.#busy || !this.#pendingUpload) return;
     await this.#run(() => this.#sendUpload());
   }
   async #sendUpload() {
-    const original = this.#pendingUpload!;
+    const original = this.#pendingUpload;
+    if (!original || original.request.signal.aborted || !this.#current()) return;
     const reply = await this.#port.upload({ base64: original.base64 }, original.key, original.request.signal);
     if (!this.#current() || original !== this.#pendingUpload || original.request.signal.aborted) return;
     this.#feedback(reply);
@@ -531,7 +543,7 @@ export class ArchiveEntryRecoveryJourney {
     });
   }
   restart() {
-    if (this.#busy || this.snapshot().retryOriginal) return;
+    if (!this.snapshot().canUpload) return;
     this.#reviewed = [];
     this.#readback = null;
     this.#clearInspection();
@@ -543,7 +555,7 @@ export class ArchiveEntryRecoveryJourney {
     this.#emit();
   }
   async adoptOriginal() {
-    if (!this.#originalBytes || this.#busy || this.snapshot().retryOriginal) return;
+    if (!this.#originalBytes || !this.snapshot().canUpload) return;
     const file = new File([new Uint8Array(this.#originalBytes).buffer], this.#originalName, {
       type: 'application/json',
     });

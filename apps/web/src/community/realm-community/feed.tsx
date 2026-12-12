@@ -3,7 +3,7 @@ import { cn } from '@rezics/ui/utils';
 import { useId, useRef, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { FeedActionBar } from '../../features/feed/action-bar';
-import { ThreadCardMenu } from '../../features/feed/thread-card-menu';
+import { FeedCardHeader, ThreadCardMenu, ThreadCardSave } from '../../features/feed/thread-card-menu';
 import { FeedResults, type FeedItemPresentation } from '../../features/feed/feed-results';
 import type { VerificationConfig } from '../../report/turnstile';
 import { boardOpeningReaction, type BoardOpeningReactionOrigin } from '../../threads/board-opening';
@@ -47,13 +47,30 @@ export function realmDiscussionRow({
   const compact = context === undefined;
   const shareAllowed = origin.publicRealm && publicBoard && thread.engagement?.actions.share === 'available';
   const canonicalHref = shareAllowed ? threadLocation(locale, thread) : undefined;
+  const card = { threadId: thread.id, title, href, origin, reader: origin.reader };
   const guardLink = (event: MouseEvent<HTMLLIElement>) => {
     if (event.target instanceof Element && event.target.closest('a') && !origin.isCurrent()) event.preventDefault();
   };
   return {
     title,
     href,
-    context,
+    context: (
+      <FeedCardHeader
+        menu={
+          <>
+            {pinControl}
+            <ThreadCardMenu
+              key={origin.key}
+              {...card}
+              {...(canonicalHref ? { shareHref: canonicalHref } : {})}
+              {...(verification ? { verification } : {})}
+            />
+          </>
+        }
+      >
+        {context}
+      </FeedCardHeader>
+    ),
     'data-thread-id': thread.id,
     primaryLinkDataSlot: compact ? 'realm-board-recent-link' : 'realm-discussion-link',
     ...(compact ? { density: 'compact' as const } : {}),
@@ -74,22 +91,9 @@ export function realmDiscussionRow({
         reaction={thread.engagement ? boardOpeningReaction(thread.engagement, origin.signedIn, origin) : undefined}
         reply={{ href: threadCommentsHref(href), public: true }}
         replyCount={thread.comments.state === 'current' ? thread.comments : undefined}
-        shareUnavailable={!shareAllowed}
-        {...(canonicalHref ? { publicShareHref: canonicalHref } : {})}
-        allowGuestOverflow
-        overflow={
-          <ThreadCardMenu
-            threadId={thread.id}
-            title={title}
-            href={href}
-            origin={origin}
-            reader={origin.reader}
-            {...(canonicalHref ? { shareHref: canonicalHref } : {})}
-            {...(verification ? { verification } : {})}
-          />
-        }
-        moderation={pinControl}
-      />
+      >
+        <ThreadCardSave {...card} />
+      </FeedActionBar>
     ),
   } satisfies FeedItemPresentation & { 'data-thread-id': string };
 }
@@ -131,6 +135,7 @@ export function RealmDiscussionFeed({
   const pinVisit = useBoardPinVisit();
   const pins = useBoardPinPage({
     boardId: realm.id,
+    adviceGeneration: source.generation,
     threadIds: selected.map(({ threadId }) => threadId),
     ...(onPinsChanged && preview?.pinRevision && selected.length === preview.threads.length
       ? { adviceSelection: { selected, pinRevision: preview.pinRevision } }

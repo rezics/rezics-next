@@ -5,6 +5,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ZoneDirectoryError, ZoneDirectoryPage } from '../../zones/directory/page';
 import { directoryZoneSearch } from '../../zones/directory/role';
+import { ZoneRouteError, ZoneRouteNotFound } from '../../zones/selection-recovery';
 import { ZoneComposedPage, ZonePageSurface, ZoneReadBoundary, ZoneShell } from '../../zones/zone-shell';
 import { zonePageTitle } from '../../zones/zone-title';
 import { zoneReadSearch, zoneVisitSearch } from '../../zones/visit';
@@ -51,12 +52,14 @@ export const Route = createFileRoute('/zones/$id')({
     ],
   }),
   component: ZoneHomeRoute,
+  notFoundComponent: ZoneRouteNotFound,
+  errorComponent: ZoneRouteError,
 });
 
 function ZoneHomeRoute() {
   const { id } = Route.useParams();
   const search = Route.useSearch();
-  const { cursor, directoryCursor, primaryLanguage, sort = 'all' } = search;
+  const { directoryCursor, primaryLanguage, sort = 'all' } = search;
   const navigate = Route.useNavigate();
   const initial = Route.useLoaderData();
   const { credentialMode } = Route.useRouteContext();
@@ -75,7 +78,9 @@ function ZoneHomeRoute() {
         ...(primaryLanguage ? { directoryPrimaryLanguage: primaryLanguage } : {}),
       }}
     >
-      {({ page, directory }) => {
+      {({ page, directory, cursorRestarted }) => {
+        const location = zoneVisitSearch(search, cursorRestarted);
+        const { cursor } = location;
         if (!directory)
           return (
             <ZoneComposedPage
@@ -84,7 +89,7 @@ function ZoneHomeRoute() {
                 locale,
                 zoneId: id,
                 target: { kind: 'route', route: '' },
-                ...zoneVisitSearch(search),
+                ...location,
               }}
               {...(nonce !== undefined ? { nonce } : {})}
             />

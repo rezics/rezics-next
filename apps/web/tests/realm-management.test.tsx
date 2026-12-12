@@ -1,3 +1,4 @@
+import { catalogueContext, realmContinuity } from './helpers/realm-continuity';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { act, createContext, useContext, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -21,6 +22,7 @@ const globals = {
   ResizeObserver: window.ResizeObserver,
   HTMLInputElement: window.HTMLInputElement,
   MutationObserver: window.MutationObserver,
+  scrollTo: window.scrollTo.bind(window),
   getComputedStyle: window.getComputedStyle.bind(window),
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
@@ -121,11 +123,12 @@ const router = createRouter({
 await router.load();
 const cache = new QueryClient();
 let root: ReturnType<typeof createRoot> | undefined;
-function read(manage: boolean) {
+function read(manage: boolean, contextId: string | null = catalogueContext) {
   cache.setQueryData(sessionQuery.queryKey, session);
   const page: RealmPageData = {
     realm: {
       id: realmId,
+      continuity: realmContinuity(realmId, contextId),
       title: 'Reading circle',
       address: 'reading',
       visibility: 'public',
@@ -202,38 +205,71 @@ test('an ID workspace resolves a name under a fresh read and declines a reassign
   await expect(visit()).rejects.toMatchObject({ isNotFound: true });
 });
 
+function workspaceLinks() {
+  return [...host.querySelectorAll<HTMLAnchorElement>('[data-shell-context-navigation] a')].map((link) => {
+    const url = new URL(link.href);
+    if (url.pathname === `/realms/${realmId}/manage`) return url.searchParams.get('section') ?? 'overview';
+    return url.pathname;
+  });
+}
+
 test('direct member and narrower visits never mount setup or appearance, including after queue revocation', async () => {
   const source = read(false);
   await show(source, 'settings');
   expect(host.textContent).toContain(m.access_denied());
   expect(host.querySelector('a')?.getAttribute('href')).toBe('/en/realms/by-address/reading');
+  expect(workspaceLinks()).toEqual([]);
   advice = { ...none, targets: [target] };
   await show(source, 'moderation');
   expect(host.textContent).toContain('Realm reports');
+  expect(workspaceLinks()).toEqual(['overview', 'moderation']);
   expect(host.querySelector('a[href*="/insights/"]')).toBeNull();
   advice = { ...none, discussionRealmId: realmId };
   await show(source, 'moderation');
-  expect(host.querySelector(`a[href*="/insights/realms/${realmId}"]`)).not.toBeNull();
+  expect(workspaceLinks()).toEqual(['overview', 'moderation', `/insights/realms/${realmId}`]);
   expect(host.querySelector('a[href*="/insights/participation/"]')).toBeNull();
   expect(host.querySelector(`a[href*="place=${realmId}"]`)).not.toBeNull();
   advice = { ...none, banRealmId: realmId };
   await show(source, 'bans');
   expect(host.textContent).toContain('Private bans');
+  expect(workspaceLinks()).toEqual(['overview', 'bans']);
   expect(host.querySelector('a[href*="/insights/"]')).toBeNull();
   namedRealmId = realmId;
   advice = none;
   await show(source, 'bans');
   expect(host.textContent).not.toContain('Private bans');
+  expect(workspaceLinks()).toEqual([]);
   expect(host.textContent).toContain(m.access_denied());
   await show(source, 'appearance');
   expect(setupReads).toBe(0);
   expect(appearanceVisits).toBe(0);
 });
 
+test('only a manager can reach settings from an unconfigured publishing address', async () => {
+  await show(read(true, null), 'publishing');
+  expect(host.textContent).toContain(m.realm_catalogue_not_configured());
+  expect(host.querySelector('a[href*="section=settings"]')).not.toBeNull();
+  expect(host.querySelector('a[href*="view=publications"], a[href*="section=publishing"]')).toBeNull();
+  expect(setupReads).toBe(0);
+  await show(read(false, null), 'publishing');
+  expect(host.textContent).toContain(m.access_denied());
+  expect(host.querySelector('a[href*="section=settings"]')).toBeNull();
+  await show(read(true), 'publishing');
+  expect(host.querySelector('a[href*="view=publications"]')).not.toBeNull();
+});
+
 test('a manager keeps a draft across sections but loses it on an equal session replacement', async () => {
   const source = read(true);
   await show(source, 'overview');
-  expect(host.querySelector(`a[href*="/insights/participation/${realmId}"]`)).not.toBeNull();
+  expect(workspaceLinks()).toEqual([
+    'overview',
+    'community',
+    'publishing',
+    'settings',
+    'appearance',
+    'lifecycle',
+    `/insights/participation/${realmId}`,
+  ]);
   expect(host.querySelector('a[href*="/insights/realms/"]')).toBeNull();
   expect(appearanceVisits).toBe(0);
   await show(source, 'appearance');
@@ -287,4 +323,37 @@ test('both public links open one workspace with a scoped return and no setup rea
     expect(destination.searchParams.get('from')).toBe(href);
     expect(setupReads).toBe(0);
   }
+});
+
+test('each public address exposes only the entry granted to a narrow moderator', async () => {
+  const source = read(false);
+  for (const path of [`/en/realms/${realmId}`, '/en/realms/by-address/reading']) {
+    for (const scope of ['reports', 'discussions', 'bans', 'none'] as const) {
+      const href = `${path}?view=publications`;
+      await show(
+        source,
+        'overview',
+        <RealmManagementEntry
+          realm={source.page.realm}
+          href={href}
+          locale="en"
+          permissions={{
+            manage: false,
+            reports: scope === 'reports',
+            discussions: scope === 'discussions',
+            bans: scope === 'bans',
+          }}
+        />,
+      );
+      const links = host.querySelectorAll('a');
+      expect(links).toHaveLength(scope === 'none' ? 0 : 1);
+      if (scope === 'none') continue;
+      const url = new URL(links[0]!.href);
+      expect(url.pathname).toBe(`/realms/${realmId}/manage`);
+      expect(url.searchParams.get('from')).toBe(href);
+      expect(url.searchParams.get('section')).toBe(scope === 'bans' ? 'bans' : 'moderation');
+    }
+  }
+  expect(setupReads).toBe(0);
+  expect(appearanceVisits).toBe(0);
 });

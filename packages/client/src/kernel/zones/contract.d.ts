@@ -35,6 +35,7 @@ export declare function ZonePublicSchema(): import("typebox").TObject<{
         route: import("typebox").TString;
     }>>;
 }>;
+export declare const BOOK_CLASSIFICATION_LIMIT = 16;
 export declare function ZonePageRequestSchema(): import("typebox").TObject<{
     target: TUnion<[import("typebox").TObject<{
         route: import("typebox").TString;
@@ -43,6 +44,15 @@ export declare function ZonePageRequestSchema(): import("typebox").TObject<{
         view: TOptional<TUnion<[TLiteral<"overview">, TLiteral<"gallery">, TLiteral<"requirements">, TLiteral<"releases">, TLiteral<"editions">, TLiteral<"contents">, TLiteral<"characters">, TLiteral<"appearances">, TLiteral<"credits">, TLiteral<"works">, TLiteral<"relations">, TLiteral<"posts">, TLiteral<"reviews">, TLiteral<"discussion">, TLiteral<"lists">, TLiteral<"collections">, TLiteral<"details">]>>;
     }>]>;
     languages: TOptional<import("typebox").TArray<import("typebox").TString>>;
+    selection: TOptional<import("typebox").TObject<{
+        tabs: TOptional<import("typebox").TRecord<"^.*$", import("typebox").TString>>;
+        filters: TOptional<import("typebox").TArray<import("typebox").TObject<{
+            node: import("typebox").TString;
+            property: TUnion<[TLiteral<"schema:keywords">, TLiteral<"schema:genre">]>;
+            scheme: import("typebox").TString;
+            concept: import("typebox").TString;
+        }>>>;
+    }>>;
     geoClusters: TOptional<import("typebox").TObject<{
         viewport: import("typebox").TTuple<[import("typebox").TNumber, import("typebox").TNumber, import("typebox").TNumber, import("typebox").TNumber]>;
         zoom: import("typebox").TInteger;
@@ -185,6 +195,13 @@ export declare function ZonePageResponseSchema(): import("typebox").TObject<{
             route: import("typebox").TString;
         }>>;
     }>;
+    classifications: TOptional<import("typebox").TArray<import("typebox").TObject<{
+        node: import("typebox").TString;
+        property: TUnion<[TLiteral<"schema:keywords">, TLiteral<"schema:genre">]>;
+        scheme: import("typebox").TString;
+        concept: import("typebox").TString;
+        label: import("typebox").TString;
+    }>>>;
 }>;
 /** Complete create command input, before registry and saved-filter validation. */
 export declare function ZoneCreateInputSchema(): import("typebox").TObject<{

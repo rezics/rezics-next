@@ -2,7 +2,6 @@ import { afterAll, expect, spyOn, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { fromPlainText, type DocumentSnapshot } from '@rezics/document';
-import { editionDocumentDigest } from '../src/content-editions/edition-model';
 import type {
   ArticleReviewSnapshot,
   NativeDraftCreate,
@@ -19,7 +18,9 @@ import type { StudioDeviceDraftVault } from '../src/studio/device-draft-vault';
 import type { DeviceDraftStatus } from '../src/studio/device-draft-visit';
 import { installPostReadingDom } from './post-reading-dom';
 
+// The edition model imports localized prices. Paraglide captures browser availability on first import.
 const dom = installPostReadingDom();
+const { editionDocumentDigest } = await import('../src/content-editions/edition-model');
 const { StudioController } = await import('../src/studio/controller');
 const { mountAuthoringFixture, setAuthoringFixtureLocale } = await import('./helpers/authoring-mount');
 const { getByRole, getByText, queryByRole, waitFor } = await import('@testing-library/dom');
@@ -390,6 +391,8 @@ test('direct creation opens the existing composer once and honors its capability
       expect(Boolean(form)).toBe(canCreateDraft);
       expect(fixture.createCalls).toHaveLength(0);
       if (form) {
+        expect(getByRole(mounted.host, 'heading', { name: m.rw_studio_discussion_drafts() })).toBeTruthy();
+        expect(queryByRole(mounted.host, 'heading', { name: m.studio_workspace_articles() })).toBeNull();
         await act(async () => getByRole(mounted.host, 'button', { name: workbenchCopy.en.newDraft }).click());
         expect(getByRole(mounted.host, 'form', { name: m.studio_account_create() })).toBe(form);
       }
@@ -505,16 +508,9 @@ const structuredHtml =
   '<h2>First structured heading</h2><p>A <strong>formatted</strong> opening with a <a href="https://example.org/source">source</a>.</p><ul><li><p>First point</p></li><li><p>Second point</p></li></ul><table><tbody><tr><th><p>Column</p></th></tr><tr><td><p>Preserved cell</p></td></tr></tbody></table><pre><code>const draft = "unsaved";</code></pre>';
 
 async function mountComposer(fixture = port(), initialInput = input()) {
-  let activeInput = initialInput;
-  let activePort = fixture.value;
-  const content = () =>
-    createElement(StudioWorkspace, {
-      input: activeInput,
-      port: activePort,
-    });
-  const mounted = await mountAuthoringFixture(content());
+  const content = (input: StudioInput) => createElement(StudioWorkspace, { input, port: fixture.value });
+  const mounted = await mountAuthoringFixture(content(initialInput));
   const { host } = mounted;
-  const render = () => mounted.render(content());
   const enter = async () => {
     await act(async () => {
       const control = getByRole(host, 'button', { name: workbenchCopy[getLocale()].newDraft, exact: true });
@@ -604,10 +600,14 @@ async function mountComposer(fixture = port(), initialInput = input()) {
         expect(button(m.studio_account_create()).disabled).toBe(false);
       });
     },
-    replace: async (nextInput: StudioInput, nextPort = fixture.value) => {
-      activeInput = nextInput;
-      activePort = nextPort;
-      await render();
+    replace: async (reason: 'visit' | 'locale') => {
+      expect(getLocale()).toBe('en');
+      if (reason === 'locale') setAuthoringFixtureLocale('ja');
+      // Change only one owner of the composer lifetime at a time.
+      const next = reason === 'locale' ? initialInput : { ...initialInput, visitKey: 'replacement-visit' };
+      await mounted.render(content(next));
+      expect(getLocale()).toBe(reason === 'locale' ? 'ja' : 'en');
+      expect(queryByRole(host, 'form', { name: m.studio_account_create() })).toBeNull();
       await enter();
     },
     close: mounted.close,
@@ -740,24 +740,24 @@ test('pending and invalid editor snapshots cannot preview or submit a stale body
   }
 });
 
-test.each(['references', 'code'] as const)(
-  'unsent %s inspection retires on body, Write, visit and locale replacement without late copy focus',
-  async (panel) => {
-    const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
-    let finishCopy!: () => void;
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: {
-        writeText: () =>
-          new Promise<void>((resolve) => {
-            finishCopy = resolve;
-          }),
-      },
-    });
-    const outside = document.createElement('button');
-    document.body.append(outside);
-    try {
-      for (const departure of ['body', 'write', 'visit', 'locale'] as const) {
+for (const panel of ['references', 'code'] as const) {
+  for (const departure of ['body', 'write', 'visit', 'locale'] as const) {
+    test(`unsent ${panel} inspection retires on ${departure} replacement without late copy focus`, async () => {
+      const copied: string[] = [];
+      const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+      const copy = Promise.withResolvers<void>();
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: (text: string) => {
+            copied.push(text);
+            return copy.promise;
+          },
+        },
+      });
+      const outside = document.createElement('button');
+      document.body.append(outside);
+      try {
         const f = port();
         const v = await mountComposer(f);
         try {
@@ -777,31 +777,31 @@ test.each(['references', 'code'] as const)(
               exact: true,
             }).click(),
           );
+          expect(copied).toHaveLength(1);
+          expect(copied[0]).toContain(panel === 'references' ? 'https://example.org/source' : 'const draft');
           if (departure === 'write') await act(async () => write.click());
           else if (departure === 'body') await v.paste('<p>A newer working snapshot</p>', editor);
-          else {
-            if (departure === 'locale') setAuthoringFixtureLocale('ja');
-            await v.replace({ ...input(), visitKey: departure });
-          }
+          else await v.replace(departure);
           await waitFor(() => expect(queryByRole(document.body, 'dialog')).toBeNull());
           outside.focus();
-          await act(async () => finishCopy());
+          await act(async () => copy.resolve());
           expect(document.activeElement).toBe(outside);
           expect(v.host.textContent).not.toContain(m.post_references_copy_success({}, { locale: 'en' }));
           expect(v.host.textContent).not.toContain(m.wide_document_code_copied({}, { locale: 'en' }));
           expect(f.createCalls).toHaveLength(0);
         } finally {
           await v.close();
-          setAuthoringFixtureLocale('en');
         }
+      } finally {
+        copy.resolve();
+        setAuthoringFixtureLocale('en');
+        outside.remove();
+        if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
+        else Reflect.deleteProperty(navigator, 'clipboard');
       }
-    } finally {
-      outside.remove();
-      if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
-      else Reflect.deleteProperty(navigator, 'clipboard');
-    }
-  },
-);
+    });
+  }
+}
 
 test('unknown creation replays its original structured intent and preserves later local edits after acknowledgement', async () => {
   const f = port({ uncertainCreate: true });
@@ -866,38 +866,39 @@ test('definite failure retains the document and cancellation uses explicit disca
 });
 
 test('visit and locale replacement retire the unsent editor, old creation result and late focus', async () => {
-  for (const replacement of ['account-session-workspace', 'locale'] as const) {
+  for (const replacement of ['visit', 'locale'] as const) {
     const f = port();
     const create = f.value.createNativeDraft!;
-    let release!: () => void;
-    let signal: AbortSignal | undefined;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
+    const prepared = Promise.withResolvers<AbortSignal>();
+    const response = Promise.withResolvers<void>();
     f.value.createNativeDraft = async (command, request) => {
-      signal = request;
       const result = await create(command, request);
-      await gate;
+      prepared.resolve(request);
+      await response.promise;
       return result;
     };
     const v = await mountComposer(f);
     try {
       await v.fill();
       await v.click(m.studio_account_create());
-      if (replacement === 'locale') setAuthoringFixtureLocale('ja');
-      await v.replace({ ...input(), visitKey: replacement === 'locale' ? input().visitKey : 'replacement-visit' });
-      expect(signal?.aborted).toBe(true);
+      expect(f.createCalls).toHaveLength(1);
+      const signal = await prepared.promise;
+      expect(signal.aborted).toBe(false);
+      await v.replace(replacement);
+      expect(signal.aborted).toBe(true);
       const destination = v.field(m.studio_account_board());
-      destination.focus();
-      await act(async () => release());
+      await act(async () => {
+        destination.focus();
+        response.resolve();
+      });
       await waitFor(() =>
         expect(queryByRole(v.host, 'textbox', { name: m.studio_workspace_article_document() })).toBeNull(),
       );
-      expect((v.field(m.studio_account_title()) as HTMLInputElement).value).toBe('');
+      expect(v.field(m.studio_account_title())).toHaveProperty('value', '');
       expect(document.activeElement).toBe(destination);
       expect(v.warnsOnBrowserDeparture()).toBe(false);
     } finally {
-      release();
+      response.resolve();
       await v.close();
       setAuthoringFixtureLocale('en');
     }

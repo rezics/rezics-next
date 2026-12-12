@@ -14,6 +14,7 @@ import type { BrowserSession } from '../src/session/browser-state';
 const unavailable = { state: 'unavailable', subject: null, csrfToken: null } as const;
 let sessionRead: () => Promise<BrowserSession> = async () => unavailable;
 let historyRead: (input: unknown) => Promise<ChangesRead> = async () => ({ kind: 'unavailable' });
+let detailRead: (input: unknown) => Promise<DetailRead> = async () => ({ kind: 'unavailable' });
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -23,7 +24,7 @@ mock.module('../src/session/state', () => ({
 }));
 mock.module('../src/features/catalogue/subject-changes-actions', () => ({
   loadSubjectChanges: (input: unknown) => historyRead(input),
-  loadSubjectChange: async () => ({ kind: 'unavailable' }),
+  loadSubjectChange: (input: unknown) => detailRead(input),
 }));
 
 // Authored UNRUN: actual mounted presentation and generated-client seams. Happy DOM
@@ -49,6 +50,7 @@ test('the complete Subject history family keeps independent headings, bounded su
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { SubjectChanges, SubjectChangesPage } = await import('../src/features/catalogue/subject-changes-page');
+  const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { catalogueChangesFixture, changesCursor, changesLastCursor } =
     await import('../src/kernel/fake/catalogue-changes');
@@ -70,7 +72,13 @@ test('the complete Subject history family keeps independent headings, bounded su
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   client.setQueryData(['session'], { state: 'signed-out', subject: null, csrfToken: null });
   const render = async (node: ReactNode) => {
-    await act(async () => root.render(<QueryClientProvider client={client}>{node}</QueryClientProvider>));
+    await act(async () =>
+      root.render(
+        <QueryClientProvider client={client}>
+          <PageVisitBinding>{node}</PageVisitBinding>
+        </QueryClientProvider>,
+      ),
+    );
   };
   const settle = async () => {
     await act(async () => {
@@ -107,6 +115,8 @@ test('the complete Subject history family keeps independent headings, bounded su
     return () => callback();
   };
   const histories = () => [...host.querySelectorAll<HTMLElement>('[data-slot="subject-changes"]')];
+  const currentLink = (scope: Element) =>
+    scope.querySelector<HTMLAnchorElement>(`nav[aria-label="${m.changes_title()}"] a`)!;
   const revisions = (scope: Element) => scope.querySelector(`section[aria-label="${m.changes_revisions()}"]`)!;
   const explanation = (scope: Element) => scope.querySelector<HTMLElement>('section[aria-labelledby]')!;
   const associations = () => {
@@ -222,10 +232,10 @@ test('the complete Subject history family keeps independent headings, bounded su
     expect(calls).toEqual([{ operation: 'list', operand: undefined, session: undefined }]);
     expect(first.calls).toHaveLength(3);
     for (const page of [a, b]) authoredControls(page);
-    const currentHref = a.querySelector<HTMLAnchorElement>('nav a')!.getAttribute('href');
+    const currentHref = currentLink(a).getAttribute('href');
     const selectFive = m.changes_revision({ revision: '5' });
     await act(async () => {
-      a.querySelector<HTMLAnchorElement>('nav a')!.focus();
+      currentLink(a).focus();
       await user.tab();
     });
     expect(document.activeElement).toBe(revisions(a).querySelector('[role="checkbox"]'));
@@ -241,6 +251,10 @@ test('the complete Subject history family keeps independent headings, bounded su
     expect(button(a, selectFive).getAttribute('aria-pressed')).toBe('true');
     expect(button(a, selectFive).closest('li')?.contains(explanation(a))).toBe(true);
     expect(button(a, selectFive).getAttribute('aria-controls')).toBe(explanation(a).id);
+    const link = a.querySelector<HTMLAnchorElement>('a[href*="?revision="]');
+    expect(link?.textContent).toBe(m.rwhistref_link({ revision: '5' }));
+    expect(link?.getAttribute('href')).toBe(`${currentHref}/changes?revision=5`);
+    expect(b.querySelector('a[href*="?revision="]')).toBeNull();
     expect(button(b, selectFive).getAttribute('aria-pressed')).toBe('false');
     expect(explanation(b).textContent).toContain(m.changes_choose());
     expect(associations()).toEqual(ids);
@@ -266,7 +280,7 @@ test('the complete Subject history family keeps independent headings, bounded su
         .filter((call) => call.path === `/v1/subjects/${first.id}` && !call.includeViewerActions)
         .every((call) => call.authorization === null),
     ).toBe(true);
-    expect(a.querySelector('nav a')?.getAttribute('href')).toBe(currentHref);
+    expect(currentLink(a).getAttribute('href')).toBe(currentHref);
     expect(a.textContent).toContain(m.changes_current_notice());
     await click(b, selectFive);
     expect(document.activeElement).toBe(button(b, selectFive));
@@ -432,6 +446,7 @@ test('the complete Subject history family keeps independent headings, bounded su
     edgeFailure = 'detail';
     await press(host, selectFive);
     expect(document.activeElement).toBe(button(host, m.changes_retry_detail()));
+    expect(host.querySelector('a[href*="?revision="]')).toBeNull();
     await press(host, m.changes_retry());
     expect(document.activeElement?.textContent).toBe(
       m.subject_relation_completed_end({ label: m.changes_revisions(), count: '0' }),
@@ -754,7 +769,7 @@ test('the complete Subject history family keeps independent headings, bounded su
         headers: { 'X-CSRF-Token': 'fresh-csrf' },
       },
     ]);
-    expect(host.querySelector('nav a')?.getAttribute('href')).toBe(currentHref);
+    expect(currentLink(host).getAttribute('href')).toBe(currentHref);
     let pendingList = Promise.withResolvers<ChangesRead>();
     historyRead = async (input) => {
       requests.push(input);
@@ -773,6 +788,64 @@ test('the complete Subject history family keeps independent headings, bounded su
     expect(host.querySelector('article')?.getAttribute('aria-busy')).toBe('true');
     await act(async () => pendingList.resolve(await first.transport.list()));
     await until(() => !!host.querySelector('ol button'));
+
+    // The link names an older revision outside the first window. Only this reader's fresh
+    // list session can accompany the exact request, including after a failed detail.
+    const linkedLists: unknown[] = [];
+    const linkedDetails: unknown[] = [];
+    historyRead = async (input) => {
+      linkedLists.push(input);
+      return initial;
+    };
+    detailRead = async (input) => {
+      linkedDetails.push(input);
+      if (linkedDetails.length === 1) return { kind: 'unavailable' };
+      return { kind: 'ready', detail: { id: address.id, revision: 2, summary: terms } };
+    };
+    outside.focus();
+    await render(<SubjectChangesSession {...address} revision={2} />);
+    await until(() => host.textContent!.includes(m.changes_retry_detail()));
+    expect(document.activeElement).toBe(outside);
+    expect(host.querySelector('ol')).toBeNull();
+    expect(host.textContent).not.toContain(m.changes_terms());
+    expect(host.textContent).not.toContain(selectFive);
+    await press(host, m.changes_retry_detail());
+    expect(linkedLists).toHaveLength(1);
+    expect(linkedDetails).toHaveLength(2);
+    for (const request of linkedDetails) {
+      expect(request).toEqual({
+        data: { id: address.id, locale: 'en', revision: 2, session: initial.session, expectedReader: null },
+        headers: {},
+      });
+    }
+    expect(document.activeElement?.textContent).toBe(m.changes_revision({ revision: '2' }));
+    expect(host.textContent).toContain(m.changes_terms());
+    expect(host.textContent).toContain(m.changes_current_notice());
+    expect(host.innerHTML).not.toContain(changesCursor);
+    expect(host.innerHTML).not.toContain('changes-session');
+    expect(host.querySelector('a[href$="/changes"]')?.getAttribute('href')).toBe(`${initial.page.href}/changes`);
+    expect(currentLink(host).getAttribute('href')).toBe(initial.page.href);
+
+    // A different exact address retires the old response. A mismatch cannot become the selected detail.
+    const oldDetail = Promise.withResolvers<DetailRead>();
+    detailRead = () => oldDetail.promise;
+    await render(<SubjectChangesSession {...address} revision={3} />);
+    await until(() => host.textContent!.includes(m.changes_detail_loading()));
+    expect(host.textContent).not.toContain(m.changes_terms());
+    detailRead = async () => ({ kind: 'ready', detail: { id: address.id, revision: 3, summary: terms } });
+    await render(<SubjectChangesSession {...address} revision={4} />);
+    await until(() => host.textContent!.includes(m.changes_retry_detail()));
+    await act(async () => oldDetail.resolve({ kind: 'ready', detail: { id: address.id, revision: 3, summary: terms } }));
+    expect(host.textContent).toContain(m.changes_revision({ revision: '4' }));
+    expect(host.textContent).not.toContain(m.changes_terms());
+    expect(host.textContent).not.toContain(m.changes_revision({ revision: '3' }));
+    historyRead = async () => ({ kind: 'denied', scope: 'subject' });
+    const deniedDetail = mock(async (): Promise<DetailRead> => ({ kind: 'unavailable' }));
+    detailRead = deniedDetail;
+    await render(<SubjectChangesSession {...address} revision={5} />);
+    await until(() => host.textContent!.includes(m.changes_denied()));
+    expect(deniedDetail).not.toHaveBeenCalled();
+    expect(host.querySelector('a[href*="?revision="]')).toBeNull();
     expect(reload).not.toHaveBeenCalled();
   } finally {
     await act(async () => root.unmount());

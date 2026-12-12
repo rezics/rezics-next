@@ -15,8 +15,9 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { replaceReadingFragment } from '../shell/reading-history';
 import { acceptedAnswerLabel } from './accepted-answer-card';
+import { ConversationFind, type ConversationFindPage } from './conversation-find';
 import { ConversationInspection } from './conversation-presentation';
-import { threadLocation } from './thread-href';
+import { threadLocation, threadPostsHeadingId } from './thread-href';
 import {
   conversationDepth,
   conversationRowHidden,
@@ -34,14 +35,22 @@ export function useReplyParentNavigation() {
   return useContext(ParentNavigationContext);
 }
 
-type ReturnPoint = { index: number; element: HTMLElement | null };
+/** A null page position returns to the finder above the list. */
+type ReturnPoint = { index: number | null; element: HTMLElement | null };
 type BranchVisit = {
   scope: object;
+  generation: number;
   collapsed: ReadonlySet<number>;
   returns: readonly ReturnPoint[];
-  focus: { index: number; element: HTMLElement | null } | null;
+  focus: ReturnPoint | null;
 };
-const initialVisit = (scope: object): BranchVisit => ({ scope, collapsed: new Set(), returns: [], focus: null });
+const initialVisit = (scope: object, generation = 0): BranchVisit => ({
+  scope,
+  generation,
+  collapsed: new Set(),
+  returns: [],
+  focus: null,
+});
 
 /** Return the actual post item, rather than its presentation wrapper. IDs are compared as data. */
 export function conversationPostElement(list: HTMLOListElement | null, anchorId: string): HTMLElement | null {
@@ -68,6 +77,7 @@ export function conversationPostElement(list: HTMLOListElement | null, anchorId:
  */
 export function ConversationBranches({
   model,
+  findPage,
   thread,
   scope,
   current,
@@ -83,6 +93,7 @@ export function ConversationBranches({
   subjectReturn,
 }: {
   model: ConversationPageModel;
+  findPage?: ConversationFindPage | undefined;
   thread: { id: string; title: string | null };
   scope: object;
   current: boolean;
@@ -98,9 +109,10 @@ export function ConversationBranches({
   subjectReturn?: string | undefined;
 }) {
   const returnNavigation = useRef<HTMLElement>(null);
+  const findInput = useRef<HTMLInputElement>(null);
   const [stored, setVisit] = useState(() => initialVisit(scope));
-  // Reset presentation in place: keying the region would discard mounted post editors.
-  const visit = stored.scope === scope ? stored : initialVisit(scope);
+  // Only the finder is keyed by visit. Keying the region would discard mounted post editors.
+  const visit = stored.scope === scope ? stored : initialVisit(scope, stored.generation + 1);
   if (stored.scope !== scope) setVisit(visit);
   const live = useRef({ scope, current, isCurrent });
   live.current = { scope, current, isCurrent };
@@ -114,19 +126,27 @@ export function ConversationBranches({
     for (const ancestor of row.ancestors) next.delete(ancestor);
     return next;
   };
-  const setFragment = (row: ConversationRow) => {
+  const setFragment = (row: ConversationRow | null) => {
     const view = listRef.current?.ownerDocument.defaultView;
     // replaceState preserves the current opaque cursor and route. Following a page relation
     // does not start a router page read or create an authoring-departure transition.
-    if (view) replaceReadingFragment(view, `#${row.anchorId}`);
+    if (view) replaceReadingFragment(view, `#${row?.anchorId ?? threadPostsHeadingId}`);
   };
   useLayoutEffect(() => {
     if (!ownsVisit() || !visit.focus) return;
+    const origin = visit.focus.element;
+    if (visit.focus.index === null) {
+      const control = origin?.isConnected ? origin : findInput.current;
+      const disclosure = control?.closest('details');
+      if (disclosure) disclosure.open = true;
+      control?.scrollIntoView?.({ block: 'center' });
+      control?.focus({ preventScroll: true });
+      return;
+    }
     const row = model.rows[visit.focus.index];
     if (!row) return;
     const target = conversationPostElement(listRef.current, row.anchorId);
     if (!target) return;
-    const origin = visit.focus.element;
     const wrapper = target.closest<HTMLElement>('[data-conversation-row]');
     // On a long opening the originating answer link may be several screens below the post's start.
     if (origin?.isConnected && wrapper?.contains(origin)) {
@@ -154,7 +174,7 @@ export function ConversationBranches({
     );
   }, [hash, scope, model]);
 
-  function follow(event: MouseEvent, origin?: ConversationRow) {
+  function follow(event: MouseEvent, origin?: ConversationRow | 'matches') {
     if (
       event.defaultPrevented ||
       event.button !== 0 ||
@@ -177,16 +197,19 @@ export function ConversationBranches({
       return;
     }
     const destination = model.byId.get(id);
-    if (!destination || destination.index === origin?.index) return;
+    if (!destination || (origin === 'matches' ? !destination.readable : destination.index === origin?.index)) return;
     event.preventDefault();
     setVisit((previous) => {
       if (previous.scope !== scope || !ownsVisit()) return previous;
       return {
         ...previous,
         collapsed: reveal(previous.collapsed, destination),
-        returns: origin
-          ? [...previous.returns.slice(-(conversationDepth - 1)), { index: origin.index, element: link }]
-          : [],
+        returns:
+          origin === 'matches'
+            ? [{ index: null, element: link }]
+            : origin
+              ? [...previous.returns.slice(-(conversationDepth - 1)), { index: origin.index, element: link }]
+              : [],
         focus: { index: destination.index, element: null },
       };
     });
@@ -196,11 +219,12 @@ export function ConversationBranches({
   function returnToOrigin() {
     if (!ownsVisit()) return;
     const point = visit.returns.at(-1);
-    const row = point && model.rows[point.index];
-    if (!point || !row) return;
+    if (!point) return;
+    const row = point.index === null ? null : model.rows[point.index];
+    if (row === undefined) return;
     setVisit((previous) => ({
       ...previous,
-      collapsed: reveal(previous.collapsed, row),
+      collapsed: row ? reveal(previous.collapsed, row) : previous.collapsed,
       returns: previous.returns.slice(0, -1),
       focus: point,
     }));
@@ -252,6 +276,15 @@ export function ConversationBranches({
               ) : null}
             </nav>
           ) : null}
+          {first && findPage ? (
+            <ConversationFind
+              key={visit.generation}
+              model={model}
+              page={findPage}
+              inputRef={findInput}
+              onJump={(event) => follow(event, 'matches')}
+            />
+          ) : null}
           <ConversationInspection label={m.conversation_scope()} className="max-w-full open:basis-full">
             <p className="text-xs leading-relaxed text-muted-foreground">{m.thread_branch_scope()}</p>
           </ConversationInspection>
@@ -260,11 +293,13 @@ export function ConversationBranches({
           <nav
             ref={returnNavigation}
             data-slot="conversation-return-navigation"
-            aria-label={m.thread_branch_return_navigation()}
+            aria-label={returnPoint.index === null ? m.thread_find_return() : m.thread_branch_return_navigation()}
             className="sticky top-[var(--shell-header-height,4rem)] z-10 flex min-w-0 flex-wrap items-center gap-1 border-b bg-background py-1"
           >
             <Button type="button" variant="outline" className={controlClass} onClick={returnToOrigin}>
-              {m.thread_branch_return({ position: returnPoint.index + 1 })}
+              {returnPoint.index === null
+                ? m.thread_find_return()
+                : m.thread_branch_return({ position: returnPoint.index + 1 })}
             </Button>
           </nav>
         ) : null}

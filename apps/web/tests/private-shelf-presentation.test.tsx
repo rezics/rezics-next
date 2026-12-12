@@ -83,30 +83,35 @@ test('a custom state stays selected without borrowing the All count or publishin
   expect(html).toContain('href="/en/library"');
 });
 
-test('an empty independent label visit keeps its selected label and returns to the explicit view without its cursor', async () => {
-  const router = createRouter({
-    routeTree: createRootRoute({ component: () => null }),
-    history: createMemoryHistory({ initialEntries: ['/'] }),
-  });
-  await router.load();
-  const label = { id: '0192f3a0-6c1e-7b2a-9d4e-000000000801', name: 'Reading list' };
-  const html = renderToStaticMarkup(
-    <RouterContextProvider router={router}>
-      <LabelShelfPage
-        locale="en"
-        display={{ layout: 'list', size: 'l', layoutExplicit: true, sizeExplicit: true }}
-        currentCursor="label-private-cursor"
-        page={{ state: 'loaded', label, entries: [], next: null, csrfToken: null, undoKey: 'unused' }}
-      />
-    </RouterContextProvider>,
-  );
-  expect(html).toContain('data-shelf-selected-label');
-  expect(html).toContain(label.name);
-  expect(html).toContain(m.library_label_shelf_empty());
-  expect(html).toContain(m.library_shelf_label_scope());
-  expect(html).toContain('href="/en/library?layout=list&amp;size=l"');
-  expect(html).not.toContain('label-private-cursor');
-});
+test.each([false, true])(
+  'an empty label window keeps the selection and returns to the explicit view without its cursor (later page %s)',
+  async (later) => {
+    const router = createRouter({
+      routeTree: createRootRoute({ component: () => null }),
+      history: createMemoryHistory({ initialEntries: ['/'] }),
+    });
+    await router.load();
+    const label = { id: '0192f3a0-6c1e-7b2a-9d4e-000000000801', name: 'Reading list' };
+    const html = renderToStaticMarkup(
+      <RouterContextProvider router={router}>
+        <LabelShelfPage
+          locale="en"
+          display={{ layout: 'list', size: 'l', layoutExplicit: true, sizeExplicit: true }}
+          {...(later ? { currentCursor: 'label-private-cursor' } : {})}
+          page={{ state: 'loaded', label, entries: [], next: null, csrfToken: null, undoKey: 'unused' }}
+        />
+      </RouterContextProvider>,
+    );
+    expect(html).toContain('data-shelf-selected-label');
+    expect(html).toContain(label.name);
+    expect(html).toContain(later ? m.library_entries_page_empty() : m.library_label_shelf_empty());
+    expect(html).not.toContain(later ? m.library_label_shelf_empty() : m.library_entries_page_empty());
+    if (later) expect(html).toContain(`href="/en/library?label=${label.id}&amp;layout=list&amp;size=l"`);
+    expect(html).toContain(m.library_shelf_label_scope());
+    expect(html).toContain('href="/en/library?layout=list&amp;size=l"');
+    expect(html).not.toContain('label-private-cursor');
+  },
+);
 
 test('the review fixture supplies the same bounded population to layouts, native filters and independent label membership', () => {
   const fixture = createMemberShelfFixture();

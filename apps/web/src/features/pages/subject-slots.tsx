@@ -1,10 +1,11 @@
 import { createContext, useContext, useId, useSyncExternalStore, type ComponentType } from 'react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { cn } from '@rezics/ui/utils';
 import { useFeatureSlots } from '../../shell/feature-slots';
 import { useSession } from '../../session/query';
 import { m } from '../../paraglide/messages.js';
 import { candidateContext } from './visit-host-port';
-import { KnowledgeDiscoverySlot } from '../../knowledge/route';
+import { KnowledgeDiscoverySlot } from '../../knowledge/discovery-panel';
 import { graphPublicSourceReturnHref } from './graph-browser/public-visit';
 import { subjectHref } from '../../subject/subject-href';
 import { subjectVisitReturn } from './subject-visit-navigation';
@@ -80,7 +81,10 @@ export function SubjectPurchaseSlot({
 function CompanionLink({ href, label, describedBy }: { href: string; label: string; describedBy?: string }) {
   return (
     <a
-      className={buttonVariants({ variant: 'outline', size: 'sm' })}
+      className={cn(
+        buttonVariants({ variant: 'outline', size: 'sm' }),
+        'hitbox-y-[7px] h-auto min-h-8 min-w-0 max-w-full whitespace-normal wrap-anywhere',
+      )}
       href={href}
       {...(describedBy ? { 'aria-describedby': describedBy } : {})}
     >
@@ -195,13 +199,17 @@ export function SubjectExploreSlot({
         })
       : undefined;
   return (
-    <section data-slot="subject-explore" className="flex min-w-0 flex-wrap gap-2">
+    <section data-slot="subject-explore" className="flex min-w-0 flex-wrap gap-x-2 gap-y-3">
       <p className="w-full text-sm font-medium">{m.graph_explore_title({}, o)}</p>
       <CompanionLink href={graph.href} label={graph.label} />
       {quotations && 'href' in quotations ? (
         <CompanionLink href={quotations.href} label={quotations.label} />
       ) : quotations ? (
-        <div role="group" aria-label={quotations.label} className="flex min-w-0 flex-wrap items-center gap-2">
+        <div
+          role="group"
+          aria-label={quotations.label}
+          className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2 gap-y-3"
+        >
           <p id={unsupportedId} role="status" className="max-w-prose text-sm text-muted-foreground">
             {quotationUnsupportedText(quotations.unsupported, locale)}
           </p>

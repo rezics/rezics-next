@@ -1,6 +1,6 @@
 import { expect, setDefaultTimeout } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import type { Response } from 'playwright';
+import type { Page, Response } from 'playwright';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { openBookThroughEdition } from './book-catalogue-browser.ts';
 import {
@@ -38,6 +38,23 @@ nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 120_000, async () => {
 });
 nativeAfterAll(lifecycle, 180_000);
 
+function timing(step: string, elapsedMs: number) {
+  console.info('reader-step', JSON.stringify({ step, elapsedMs }));
+}
+
+// Record stage boundaries from the real login. Fixture and browser startup are
+// infrastructure time. The reader starts with the signed-out entry navigation.
+function signInTimings(device: 'phone' | 'desktop') {
+  let current: string | undefined;
+  let started = performance.now();
+  return (stage: string) => {
+    const now = performance.now();
+    if (current) timing(device + ' sign-in ' + current, now - started);
+    current = stage;
+    started = now;
+  };
+}
+
 async function openMemberBooks() {
   const returnTo = '/en/books';
   const entry = new URL(returnTo, stack.web);
@@ -47,8 +64,11 @@ async function openMemberBooks() {
   const runtimeErrors = new Set<string>();
   let detachEvents: (() => void) | undefined;
   try {
-    return await auth.signIn('bob', {
+    const onStage = signInTimings('phone');
+    const signedIn = await auth.signIn('bob', {
+      onStage,
       returnTo,
+      context: await auth.newContext('bob', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }),
       observePage: async (page) => {
         const observeResponse = (response: Response) => {
           if (
@@ -82,6 +102,8 @@ async function openMemberBooks() {
           });
       },
     });
+    onStage('ready');
+    return signedIn;
   } catch (cause) {
     const document = trace?.document;
     const modules = document?.snapshot();
@@ -152,22 +174,30 @@ nativeTest(
 
     const journey = await openMemberBooks();
     const books = journey.continueOnPage();
-    await books.setViewportSize({ width: 390, height: 844 });
-    const page = await openBookThroughEdition(books, stack.web, book, [first, revised]);
+    const page = await openBookThroughEdition(books, stack.web, book, [first, revised], timing);
     page.setDefaultTimeout(25_000);
 
+    let started = performance.now();
     await page.getByRole('link', { name: 'Read hosted books', exact: true }).click();
     await page.waitForURL(
       (url) => url.pathname === `/en/books/${book.id}/read` && url.searchParams.get('view') === 'catalogues',
     );
     console.info(`hosted-book-resume: selected Edition led to the exact Work chooser for ${book.id}`);
     const chooser = page.locator('[data-slot="hosted-book-catalogues"]');
-    await chooser.locator(`[data-book-catalogue="${fixture.catalogueId}"]`).click();
+    const chosen = chooser.locator(`[data-book-catalogue="${fixture.catalogueId}"]`);
+    await chosen.waitFor();
+    timing('Work to available catalogues', performance.now() - started);
+    started = performance.now();
+    const beforeChoice = stack.kernelRequests().length;
+    await chosen.click();
     const reader = page.locator('[data-slot="hosted-book-reader"]');
     const chapter = reader
       .locator(`[data-occurrence="${fixture.occurrenceId}"] a[href*="view=chapter"]`)
       .filter({ hasText: chapterTitle });
     try {
+      await chapter.waitFor();
+      timing('catalogue to chapter link', performance.now() - started);
+      started = performance.now();
       await chapter.click();
     } catch (error) {
       const root = await fixture.member.hostedCatalogues({ id: fixture.catalogueId }).children.get({
@@ -179,16 +209,27 @@ nativeTest(
         outline: document.querySelector('main [data-slot="book-outline"]') !== null,
         statuses: [...document.querySelectorAll('main [role="status"]')].map((element) => element.textContent?.trim()),
       }));
+      await stack.syncKernelRequests();
+      const requests = stack
+        .kernelRequests()
+        .slice(beforeChoice)
+        .filter(({ fixtureRequest }) => !fixtureRequest)
+        .map(({ url, responseStatus }) => ({ path: url.split('?')[0], status: responseStatus }));
       throw new Error(
-        `Cannot open the published chapter: ${JSON.stringify({ ...state, rootStatus: root.status, rootItems: root.data?.items.map(({ kind, availability }) => ({ kind, availability })) })}`,
+        `Cannot open the published chapter: ${JSON.stringify({ ...state, requests, rootStatus: root.status, rootItems: root.data?.items.map(({ kind, availability }) => ({ kind, availability })) })}`,
         { cause: error },
       );
     }
     const chapterHeading = page.getByRole('heading', { name: chapterTitle, exact: true });
     await chapterHeading.waitFor();
-    console.info('hosted-book-resume: member opened exact chapter through the work');
+    const article = page.locator('article.book-reading-display');
+    await article.getByText(paragraphs[0]!, { exact: true }).waitFor();
+    timing('chapter to first readable paragraph', performance.now() - started);
+    started = performance.now();
     await page.evaluate(() => history.back());
     await chapter.waitFor();
+    timing('Back to chapter list', performance.now() - started);
+    started = performance.now();
     await page.evaluate(() => history.forward());
     await chapterHeading.waitFor();
     const chapterAddress = new URL(page.url());
@@ -197,9 +238,9 @@ nativeTest(
     expect(chapterAddress.searchParams.get('occurrence')).toBe(fixture.occurrenceId);
     console.info('hosted-book-resume: browser Back and Forward restored the exact chapter');
 
-    const article = page.locator('article.book-reading-display');
     const target = article.getByText(targetText, { exact: true });
     await target.waitFor({ state: 'attached' });
+    timing('Forward to exact chapter', performance.now() - started);
     const blockId = await target.evaluate((node) => node.closest('[data-block-id]')?.getAttribute('data-block-id'));
     if (!blockId) throw new Error('The mid-chapter paragraph did not expose a stable block ID');
     expect(await article.locator('[data-block-id]').first().getAttribute('data-block-id')).not.toBe(blockId);
@@ -250,8 +291,11 @@ nativeTest(
         return button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
       }),
     ).toBe(true);
+    started = performance.now();
     await save.click();
     await page.getByText('Reading position saved.', { exact: true }).waitFor();
+    const acknowledged = performance.now();
+    timing('save to acknowledgement', acknowledged - started);
     const saved = await fixture.member.libraryHostedReading.metadata.get({ query: { subjectId: fixture.subjectId } });
     expect(saved.status).toBe(200);
     expect(saved.data).toMatchObject({
@@ -265,42 +309,76 @@ nativeTest(
         documentPosition: { blockId, offset: 0 },
       },
     });
-    console.info('hosted-book-resume: exact mid-chapter block saved and read back');
+    timing('acknowledgement to exact private readback', performance.now() - acknowledged);
 
-    // Use another tab in the same signed-in context, not the reader's in-memory state.
-    await page.close();
-    const resumed = await journey.context.newPage();
-    await resumed.setViewportSize({ width: 390, height: 844 });
-    resumed.setDefaultTimeout(25_000);
-    await resumed.goto(`${stack.web}/en/library/continue`, { waitUntil: 'domcontentloaded' });
-    await resumed.locator(`a[href*="occurrence=${fixture.occurrenceId}"]`).filter({ hasText: chapterTitle }).click();
-    await resumed.getByRole('heading', { name: chapterTitle, exact: true }).waitFor();
-    const url = new URL(resumed.url());
-    expect(url.pathname).toBe(chapterAddress.pathname);
-    for (const field of [
-      'subject',
-      'release',
-      'occurrence',
-      'bodyLanguage',
-      'bodyPost',
-      'bodyRevision',
-      'bodySha256',
-    ]) {
-      expect(url.searchParams.get(field), `restored chapter ${field}`).toBe(chapterAddress.searchParams.get(field));
-    }
-    expect(url.searchParams.get('bodyRevision')).toBe(fixture.chapter.revisionId);
-    expect(url.href).not.toContain(blockId);
-    await resumed.waitForFunction((id) => {
-      const block = [...document.querySelectorAll('article.book-reading-display [data-block-id]')].find(
-        (node) => node.getAttribute('data-block-id') === id,
+    async function checkResume(resumed: Page, visit: string) {
+      resumed.setDefaultTimeout(25_000);
+      const link = resumed.locator(`a[href*="occurrence=${fixture.occurrenceId}"]`).filter({ hasText: chapterTitle });
+      await link.waitFor();
+      const origin = performance.now();
+      timing(visit + ' to exact Continue link', origin - started);
+      await link.click();
+      await resumed.getByRole('heading', { name: chapterTitle, exact: true }).waitFor();
+      const url = new URL(resumed.url());
+      expect(url.pathname).toBe(chapterAddress.pathname);
+      for (const field of [
+        'subject',
+        'release',
+        'occurrence',
+        'bodyLanguage',
+        'bodyPost',
+        'bodyRevision',
+        'bodySha256',
+      ]) {
+        expect(url.searchParams.get(field), `restored chapter ${field}`).toBe(chapterAddress.searchParams.get(field));
+      }
+      expect(url.searchParams.get('bodyRevision')).toBe(fixture.chapter.revisionId);
+      expect(url.href).not.toContain(blockId);
+      // Check the actual saved text and its placement over consecutive animation frames.
+      await resumed.waitForFunction(
+        async ({ id, text }) => {
+          const block = [...document.querySelectorAll('article.book-reading-display [data-block-id]')].find(
+            (node) => node.getAttribute('data-block-id') === id,
+          );
+          const panel = document.querySelector('[data-slot="reading-position"]');
+          if (!block || !panel || block.textContent?.trim() !== text) return false;
+          const restored = () => {
+            const top = block.getBoundingClientRect().top;
+            const inset = panel.getBoundingClientRect().bottom;
+            return (
+              block.isConnected &&
+              panel.isConnected &&
+              window.scrollY > 0 &&
+              inset > 0 &&
+              top >= inset &&
+              top <= inset + 40 &&
+              top < window.innerHeight
+            );
+          };
+          if (!restored()) return false;
+          await new Promise(requestAnimationFrame);
+          return restored();
+        },
+        { id: blockId, text: targetText },
       );
-      const panel = document.querySelector('[data-slot="reading-position"]');
-      if (!block || !panel) return false;
-      const top = block.getBoundingClientRect().top;
-      const inset = panel.getBoundingClientRect().bottom;
-      return window.scrollY > 0 && inset > 0 && top >= inset && top <= inset + 40;
-    }, blockId);
-    console.info('hosted-book-resume: fresh tab Library Continue restored the exact block');
+      timing(visit + ' Continue to exact paragraph', performance.now() - origin);
+      await resumed.close();
+    }
+
+    await page.close();
+    const phone = await journey.context.newPage();
+    started = performance.now();
+    await phone.goto(`${stack.web}/en/library/continue`, { waitUntil: 'domcontentloaded' });
+    await checkResume(phone, 'new phone tab');
+
+    const desktop = await auth.newContext('bob', { viewport: { width: 1365, height: 800 } });
+    expect(desktop).not.toBe(journey.context);
+    expect(await desktop.cookies()).toHaveLength(0);
+    started = performance.now();
+    const onStage = signInTimings('desktop');
+    const signedIn = await auth.signIn('bob', { context: desktop, returnTo: '/en/library/continue', onStage });
+    onStage('ready');
+    await checkResume(signedIn.continueOnPage(), 'new desktop sign-in');
   },
   lifecycle,
 );

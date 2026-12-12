@@ -8,6 +8,7 @@ import type {
 import {
   catalogueReportsReadKey,
   type CatalogueAccountInspection,
+  type CatalogueManuscriptInspection,
   type CatalogueReport,
   type CatalogueReportsRead,
   type CatalogueReportsReader,
@@ -28,6 +29,7 @@ export type CatalogueReportsPageState =
       selectedId: string | null;
       subject: CatalogueSubjectState;
       account?: CatalogueAccountState;
+      manuscript?: CatalogueManuscriptState;
       reason: string;
       action: CatalogueReportsActionState;
       command?: CatalogueReportsCommandContext | null;
@@ -36,6 +38,9 @@ export type CatalogueSubjectState =
   | { state: 'idle' | 'loading' | 'unavailable' | 'error' }
   | { state: 'loaded'; subject: { id: string; label: string; description: string | null; type: string } }
   | { state: 'changed'; visibility: 'visible' | 'hidden' | 'taken_down' };
+type CatalogueManuscriptState =
+  | { state: 'idle' | 'loading' | 'error' }
+  | ({ state: 'loaded' } & CatalogueManuscriptInspection);
 type CatalogueAccountState =
   | { state: 'idle' | 'loading' | 'error' }
   | ({ state: 'loaded' } & CatalogueAccountInspection);
@@ -79,6 +84,7 @@ export function createCatalogueReportsJourney({
   let selectedId = reports[0]?.id ?? null;
   let subject: CatalogueSubjectState = { state: 'idle' };
   let account: CatalogueAccountState = { state: 'idle' };
+  let manuscript: CatalogueManuscriptState = { state: 'idle' };
   let reason = '';
   let actionState: CatalogueReportsActionState = { state: 'idle' };
   let command: CatalogueReportActionInput | null = null;
@@ -104,6 +110,7 @@ export function createCatalogueReportsJourney({
     selectedId = null;
     subject = { state: 'idle' };
     account = { state: 'idle' };
+    manuscript = { state: 'idle' };
     reason = '';
     command = null;
     commandContext = null;
@@ -130,6 +137,10 @@ export function createCatalogueReportsJourney({
       selectedId,
       subject,
       account,
+      manuscript:
+        manuscript.state === 'loaded' && !owner.canCommand()
+          ? { ...manuscript, canDismiss: false, canTakeDown: false }
+          : manuscript,
       reason,
       action: actionState,
       command: commandContext,
@@ -143,6 +154,7 @@ export function createCatalogueReportsJourney({
     selectedId = reports.find((report) => report.id === retainedReportId)?.id ?? reports[0]?.id ?? null;
     subject = { state: 'idle' };
     account = { state: 'idle' };
+    manuscript = { state: 'idle' };
     reason = '';
     command = null;
     commandContext = null;
@@ -160,7 +172,14 @@ export function createCatalogueReportsJourney({
       actionState.result.reportId === fresh.id;
     if (!confirmedDismissal)
       reports = reports.map((item) =>
-        item.id === fresh.id ? { ...item, outcome: fresh.outcome, resolvedAt: fresh.resolvedAt } : item,
+        item.id === fresh.id
+          ? {
+              ...item,
+              ...(fresh.target.kind === 'manuscript' ? { reason: fresh.reason, evidence: fresh.evidence } : {}),
+              outcome: fresh.outcome,
+              resolvedAt: fresh.resolvedAt,
+            }
+          : item,
       );
   }
 
@@ -171,40 +190,51 @@ export function createCatalogueReportsJourney({
     const attempt = ++selectionGeneration;
     const ticket = owner.ticket();
     selectedId = reportId;
-    const isAccount = report.target.kind === 'account';
-    subject = { state: isAccount ? 'idle' : 'loading' };
-    account = isAccount
-      ? report.accountInspection
-        ? { state: 'loaded', ...report.accountInspection }
-        : { state: 'loading' }
-      : { state: 'idle' };
+    const kind = report.target.kind;
+    subject = { state: kind === 'subject' ? 'loading' : 'idle' };
+    manuscript =
+      kind === 'manuscript'
+        ? report.manuscriptInspection && initialReportId === reportId
+          ? { state: 'loaded', ...report.manuscriptInspection }
+          : { state: 'loading' }
+        : { state: 'idle' };
+    account =
+      kind === 'account'
+        ? report.accountInspection
+          ? { state: 'loaded', ...report.accountInspection }
+          : { state: 'loading' }
+        : { state: 'idle' };
     reason = '';
     if (actionState.state === 'invalid') actionState = { state: 'idle' };
     identity.changed();
     publish();
-    if (isAccount && report.accountInspection) return;
+    if (account.state === 'loaded' || manuscript.state === 'loaded') return;
     try {
-      if (isAccount) {
-        const current = await readPage({ reportId, targetKind: 'account' });
+      if (kind === 'account' || kind === 'manuscript') {
+        const current = await readPage({ reportId, targetKind: kind });
         if (!owner.owns(ticket) || attempt !== selectionGeneration) return;
-        if (current.reportId !== reportId || current.targetKind !== 'account' || !(await owner.accepts(current)))
+        if (current.reportId !== reportId || current.targetKind !== kind || !(await owner.accepts(current)))
           return owner.retire();
         if (!owner.owns(ticket) || attempt !== selectionGeneration) return;
         if (current.result.state === 'error') {
-          account = { state: 'error' };
+          if (kind === 'account') account = { state: 'error' };
+          else manuscript = { state: 'error' };
         } else {
           const fresh = current.result.reports[0];
           if (
             current.result.state !== 'loaded' ||
             current.result.reports.length !== 1 ||
             fresh?.id !== reportId ||
-            fresh.target.kind !== 'account' ||
+            fresh.target.kind !== kind ||
             fresh.target.id !== report.target.id ||
-            !fresh.accountInspection
+            fresh.revisionId !== report.revisionId
           )
             return owner.retire();
+          if (kind === 'account' && fresh.accountInspection) account = { state: 'loaded', ...fresh.accountInspection };
+          else if (kind === 'manuscript' && fresh.manuscriptInspection)
+            manuscript = { state: 'loaded', ...fresh.manuscriptInspection };
+          else return owner.retire();
           mergeOutcome(fresh);
-          account = { state: 'loaded', ...fresh.accountInspection };
         }
       } else {
         const current = await readSubject(report.target.id, report.id);
@@ -216,7 +246,8 @@ export function createCatalogueReportsJourney({
       }
     } catch {
       if (owner.owns(ticket) && attempt === selectionGeneration) {
-        if (isAccount) account = { state: 'error' };
+        if (kind === 'account') account = { state: 'error' };
+        else if (kind === 'manuscript') manuscript = { state: 'error' };
         else subject = { state: 'error' };
       }
     }
@@ -232,6 +263,7 @@ export function createCatalogueReportsJourney({
     selectedId = null;
     subject = { state: 'idle' };
     account = { state: 'idle' };
+    manuscript = { state: 'idle' };
     reason = '';
     actionState = { state: 'idle' };
     command = null;
@@ -277,12 +309,23 @@ export function createCatalogueReportsJourney({
     if (!owner.owns(ticket) || attempt !== actionGeneration) return;
     if (outcome.ok) {
       const result = outcome.result;
-      if (result.kind === 'dismissed' && result.reportId === input.reportId) {
+      if (result.kind === 'dismissed' && input.action === 'dismiss' && result.reportId === input.reportId) {
         reports = reports.map((report) =>
           report.id === input.reportId ? { ...report, outcome: result.outcome } : report,
         );
         actionState = { state: 'confirmed', result };
-      } else if (result.kind === 'visibility' && input.action !== 'dismiss' && result.subjectId === input.subjectId) {
+      } else if (
+        result.kind === 'taken-down' &&
+        input.action === 'take-down' &&
+        result.documentId === input.documentId
+      ) {
+        // The security receipt does not confirm the report outcome. Refresh for its projection.
+        actionState = { state: 'confirmed', result };
+      } else if (
+        result.kind === 'visibility' &&
+        (input.action === 'hide' || input.action === 'restore') &&
+        result.subjectId === input.subjectId
+      ) {
         const selected = reports.find((report) => report.id === selectedId);
         if (selected?.target.id === result.subjectId) {
           selectionGeneration++;
@@ -347,7 +390,7 @@ export function createCatalogueReportsJourney({
       actionState = { state: 'idle' };
       publish();
     },
-    act(actionName: 'dismiss' | 'hide' | 'restore', reportId: string) {
+    act(actionName: CatalogueReportActionInput['action'], reportId: string) {
       if (
         !owner.isCurrent() ||
         retired ||
@@ -365,6 +408,15 @@ export function createCatalogueReportsJourney({
         (actionName !== 'dismiss' || account.state !== 'loaded' || !account.canDismiss)
       )
         return;
+      if (report.target.kind === 'manuscript') {
+        if (!owner.canCommand() || manuscript.state !== 'loaded' || !report.revisionId) return;
+        if (
+          actionName === 'dismiss'
+            ? !manuscript.canDismiss
+            : actionName !== 'take-down' || !manuscript.available || !manuscript.canTakeDown
+        )
+          return;
+      } else if (actionName === 'take-down') return;
       if (actionName === 'hide' && subject.state !== 'loaded') return;
       if (actionName !== 'dismiss' && (!reason.trim() || Array.from(reason.trim()).length > 1024)) {
         actionState = { state: 'invalid' };
@@ -378,7 +430,15 @@ export function createCatalogueReportsJourney({
               reportId: report.id,
               ...(report.target.kind === 'subject' ? { subjectId: report.target.id } : {}),
             }
-          : { action: actionName, reportId: report.id, subjectId: report.target.id, reason: reason.trim() };
+          : actionName === 'take-down'
+            ? {
+                action: actionName,
+                reportId: report.id,
+                documentId: report.target.id,
+                expectedRevisionId: report.revisionId!,
+                reason: reason.trim(),
+              }
+            : { action: actionName, reportId: report.id, subjectId: report.target.id, reason: reason.trim() };
       const idempotencyKey = identity.keyFor(intent);
       command = Object.freeze({ ...intent, idempotencyKey }) as CatalogueReportActionInput;
       commandContext = Object.freeze({

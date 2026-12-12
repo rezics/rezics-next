@@ -55,7 +55,7 @@ export function CollectionAuthoringWorkspace({
   return (
     <div
       ref={workspace}
-      className="min-w-0 space-y-4 [&_textarea]:scroll-mb-36 [&_input]:scroll-mb-36 [&_button]:scroll-mb-36"
+      className="min-w-0 space-y-4 [&_:is(textarea,input,button,summary)]:scroll-mb-[calc(9rem+var(--bottom-nav-height,0px))]"
       data-collection-authoring-workspace
       data-collection-workbench
     >
@@ -132,7 +132,7 @@ export function CollectionAuthoringWorkspace({
       ) : null}
       {saveActions ? (
         <div
-          className="sticky bottom-0 z-20 flex min-w-0 flex-wrap items-center justify-end gap-2 border-t border-border bg-background py-3 pb-[max(.75rem,env(safe-area-inset-bottom))]"
+          className="sticky bottom-[var(--bottom-nav-height,0px)] z-20 flex min-w-0 flex-wrap items-center justify-end gap-2 border-t border-border bg-background py-3"
           data-collection-save-actions-slot
         >
           {selectionSize > 0 ? (

@@ -6,8 +6,14 @@ The [Search owner](../search/README.md) retains authority over Search controls. 
 
 ## A community visit
 
-The community identity and participation remain in `RealmHomeHeader`. Complete catalogue explains the
-population and offers Browse all works and Explore rating options in scoped Search. The shared top bar
+Home takes the catalogue choice from the current Realm head. A null Context leaves discussions,
+membership, Realm following, About, Tags and admitted Polls available under their own rules. Neither
+address mounts scoped Search, its header preset, the reading preview, Publications or Categories.
+A direct catalogue link explains the missing configuration. Managers can open Settings with the
+same public return address. An empty shelf alone says nothing about configuration.
+
+For a configured Realm, Complete catalogue explains the population and offers Browse all works and
+Explore rating options in scoped Search. The shared top bar
 opens the current Realm search with its readable name and Avatar. Both public addresses use
 [contextual links](realm-page-lifetime.md#public-page-composition) to open Catalogue, Categories and
 Publications. The embedded page retains in-page section links and independent shelf positions.
@@ -41,11 +47,11 @@ Thread poll. The Thread offers a return only when its current Board belongs to t
 retains the platform grant. That return restores the exact status and cursor. Catalogue Search uses its own return
 allowlist and cursor.
 
-## Realm discussions and Characters
+## Realm discussions and categories
 
 Both Realm home addresses offer **All discussions** when the admitted preview is incomplete, including a
 sparse preview. The link opens `/realms/{id}/discussions` in the same locale. A complete, empty public home
-can still suggest Categories. An unavailable preview makes no claim about the list.
+can still suggest Categories when the Realm has a catalogue. An unavailable preview makes no claim about the list.
 
 The discussion page waits for the browser reader. It reads the active Realm identity and
 `/v1/publication-places/{id}/threads?kind=discussion` with the same credential. A signed-in request must
@@ -54,31 +60,61 @@ kind or a mismatched opening cannot supply a row. The page checks all rows befor
 makes at most one additional batch request for author identities. The first page admits up to five pins
 and each window admits up to twenty ordinary discussions. The route retains only the current window.
 
-Newest is the default. Hot uses `sort=hot`. Switching order resets the opaque cursor. A sparse window offers
-the next page and an expired cursor requires an explicit restart in the same order. Reader replacement,
-departure and locale changes retire the old result. Thread links use their canonical destinations. Browser
-Back reloads the same history entry and restores focus to the admitted opener or the list heading when
-that opener has disappeared. A reader change or a new focus choice cancels restoration.
+Newest is the default. Hot, Active and Oldest use native order. The
+[shared discussion filters](../threads/README.md#publication-reading-and-return) apply to this Realm alone.
+Changing the order or filters resets the opaque cursor. A sparse window offers the next page and an expired
+cursor requires an explicit restart with the same criteria. Reader replacement, departure and locale changes
+retire the old result. The Thread breadcrumb can return to the same list window and row. Browser Back restores
+focus to the admitted opener or the list heading if the opener has disappeared. A reader change or a new focus
+choice cancels restoration.
 
-The Categories URL (`?view=categories`) opens Characters directly, the only native category. A Character
-opens its Subject discussion in the Realm. Each link carries the [supplying shelf](realm-page-lifetime.md#selected-shelf-return).
-The category follow control requires the shelf's own target. **Latest in this Realm** uses the independent
-Home preview, with public reply counts only. A narrow layout places it after Characters. An empty,
-expired or unavailable category leaves these discussions usable. Neither list hydrates individual rows.
+A configured Realm offers **Categories** from Home and its discussions. The directory at
+`?view=categories` gives each category a purpose and up to three different names from the current Home
+publication window. It makes no shelf reads. A missing example says nothing about how many entries
+the category holds. The [native category contract](../../../../services/kernel/src/community/README.md#realm-home-publication-shelf)
+determines which published entries belong here.
+
+- **Characters** groups fictional characters. **Works** includes books, films, games and other released
+  subtypes of CreativeWork. **Concepts** groups encyclopedia entries about ideas and topics.
+- Each category opens its own [shelf](realm-page-lifetime.md#selected-shelf-return). Following requires
+  the identity on that category's current response. A sparse window can still offer a continuation.
+  The All categories link reopens the directory. Browser Back can restore the exact category link.
+- A row opens the Subject discussion in this Realm. Its return preserves the category, the native
+  cursor that supplied this Subject and the row. Cover disclosure remains independent of navigation.
+  Selecting a Concept here does not select the discussion tag with the same name.
+
+**Latest in this Realm** stays alongside the directory or the selected category and follows it on a
+narrow screen. It uses the independent Home preview, including disclosed reply counts. An empty, expired
+or unavailable category leaves those discussions usable. Neither list hydrates individual rows.
 
 ## Realm discussion tags
 
 The Tags URL (`?view=tags`) requires the current signed-in reader, the `realm.thread_tags` grant and
 a fresh [Realm tag read](../../../../services/kernel/src/content/README.md#realm-discussion-tags).
-The flat directory preserves native order and labels each disclosed count as a minimum. A window of up to
-six Concepts cannot establish a ranking across the directory. A tag selects up to twelve matching openings
-here. A separate link opens the Concept itself. Signed-out visitors can sign in and return to the same view.
+The flat directory preserves native order across each row. It uses at most two columns, dropping to one on
+a phone or beside results. Each link pairs the name with its localized minimum topic count. A window of
+up to six Concepts cannot establish a ranking across the directory. A tag selects up to twelve matching
+openings here. Show the selected discussions first, with the directory beside them or below on a phone.
+A separate link opens the Concept itself. Signed-out visitors can sign in and return to the same view.
+A reader without the grant sees neither a tag label nor any matching discussions.
+
+Filtering names is immediate and local to this directory window. **Find more concepts** explicitly
+asks for one bounded page of global suggestions and keeps only Concepts. Choosing one requests the
+exact Concept in this Realm. Only a current tag selection supplies a name, follow action, Concept
+destination and Copy link in the discussion pane. A suggested Concept can have no visible opening here.
+Search text stays in the local input. A copied address contains only the localized Realm path, Tags view
+and selected Concept. It confers no access and starts from the first page.
 
 Choosing another `tag` preserves `tagCursor` and starts its discussions from the beginning. Directory paging
 keeps the selection and `threadCursor`, even when the selected Concept leaves the visible directory.
-Discussion paging preserves the directory window. The producer reports cursor expiry for the combined
-read. Explicit restart keeps the selected Concept and clears both cursors. An absent selection discloses
-no label or follow target. The Catalogue and its Search return are independent.
+Discussion paging preserves the directory window. **Back to tags** clears the selection and its results
+cursor while keeping the current directory page. Selection and paging focus the corresponding heading
+through a Realm refresh or remount. The exact history entry, locale and reader must still match. A new
+history entry cancels the request even at the same URL, as does a deliberate change of focus.
+
+The producer reports cursor expiry for the combined read. Explicit restart keeps the selected Concept
+and clears both cursors. An absent selection discloses no label or follow target. The Catalogue and
+its Search return are independent.
 
 ## Rating meaning and unavailable seams
 

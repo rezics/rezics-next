@@ -70,7 +70,7 @@ async function phoneControls(canvasElement: HTMLElement) {
   const editor = canvasElement.querySelector('article')!;
   await expect(editor.scrollWidth).toBeLessThanOrEqual(editor.clientWidth);
   for (const control of editor.querySelectorAll<HTMLElement>(
-    'select, input:not([type="hidden"]), textarea, button, a',
+    'select, input:not([type="hidden"], [aria-hidden="true"]), textarea, button, a',
   )) {
     const bounds = control.getBoundingClientRect();
     await expect(bounds.height).toBeGreaterThanOrEqual(44);
@@ -151,7 +151,12 @@ export const StaleDraft: Story = {
     await expect(canvas.getByRole('button', { name: m.catalogue_create_add_language() })).toBeDisabled();
     await phoneControls(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_terms_compare() }));
-    expect(await canvas.findByText('Another editor’s title')).toBeVisible();
+    const decisions = await canvas.findByRole('button', { name: m.rwtermsresolve_decisions() });
+    await userEvent.click(decisions);
+    const resolution = within(canvas.getByRole('region', { name: m.catalogue_terms_resolve_title() }));
+    await expect(resolution.getByText('Another editor’s title')).toBeVisible();
+    await expect(resolution.getByText(m.rwtermsresolve_remaining({ count: '2' }))).toBeVisible();
+    await expect(resolution.getByRole('button', { name: m.catalogue_terms_review() })).toBeDisabled();
     await phoneControls(canvasElement);
     await chooseSelectValue(language, 'it');
     await expect(canvas.getByRole('textbox', { name: m.catalogue_create_aliases() })).toHaveValue('Primo\nSecondo');
@@ -165,14 +170,59 @@ export const StaleDraft: Story = {
       }),
       'draft',
     );
+    const italian = within(resolution.getByRole('group', { name: `it: ${m.catalogue_create_aliases()}` }));
+    await expect(italian.getByText(m.catalogue_terms_absent())).toBeVisible();
+    await expect(italian.getByText('Titolo provvisorio Prima edizione')).toHaveAttribute('lang', 'it');
+    await expect(italian.getByText('Primo Secondo')).toHaveAttribute('lang', 'it');
+    const jump = resolution.getByRole('button', { name: m.rwtermsresolve_jump() });
+    jump.focus();
+    await userEvent.keyboard('{Enter}');
+    const choice = italian.getByRole('combobox', { name: m.catalogue_terms_resolve_choice() });
+    await expect(choice).toHaveFocus();
+    await chooseSelectValue(choice, 'replacement');
+    const replacement = italian.getByRole('textbox', { name: m.catalogue_terms_replacement() });
+    await expect(replacement).toHaveValue('Primo\nSecondo');
+    await expect(resolution.getByRole('button', { name: m.catalogue_terms_review() })).toBeEnabled();
+    await userEvent.clear(replacement);
+    await expect(resolution.getByRole('button', { name: m.catalogue_terms_review() })).toBeDisabled();
+    await userEvent.click(resolution.getByRole('button', { name: m.rwtermsresolve_jump() }));
+    await expect(replacement).toHaveFocus();
+    await userEvent.type(replacement, 'Secondo{Enter}Primo');
+    await phoneControls(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_terms_review() }));
+    const patch = within(canvas.getByRole('region', { name: m.catalogue_terms_review_title() }));
+    await expect(patch.getByText('Corrected title')).toBeVisible();
+    await expect(patch.getByText('Secondo Primo')).toHaveAttribute('lang', 'it');
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_terms_confirm() }));
     expect(await canvas.findByText(m.catalogue_terms_saved())).toBeVisible();
+    await expect(canvas.getByText('Secondo Primo')).toHaveAttribute('lang', 'it');
     await expect(canvas.getByRole('link', { name: m.catalogue_create_open() })).toHaveAttribute(
       'href',
       expect.stringContaining(`/${getLocale()}/subjects/${termsSubjectId}/`),
     );
     await phoneControls(canvasElement);
+  },
+};
+export const KeepLatestTerms: Story = {
+  args: { scenario: 'stale' },
+  play: async ({ canvasElement }) => {
+    const canvas = await submit(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.catalogue_terms_compare() }));
+    const english = within(await canvas.findByRole('group', { name: `en: ${m.catalogue_create_label()}` }));
+    const decision = english.getByRole('combobox', { name: m.catalogue_terms_resolve_choice() });
+    await chooseSelectValue(decision, 'current');
+    const review = canvas.getByRole('button', { name: m.catalogue_terms_review() });
+    review.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByText(m.catalogue_terms_review_title())).toHaveFocus();
+    await expect(canvas.getByText(m.rwtermsresolve_unchanged())).toBeVisible();
+    const confirm = canvas.getByRole('button', { name: m.catalogue_terms_confirm() });
+    await expect(confirm).toBeDisabled();
+    await chooseSelectValue(decision, 'draft');
+    await expect(canvas.queryByText(m.rwtermsresolve_unchanged())).not.toBeInTheDocument();
+    await expect(confirm).toBeDisabled();
+    await userEvent.click(review);
+    await expect(confirm).toBeEnabled();
   },
 };
 export const Denied: Story = {
@@ -347,11 +397,31 @@ export const IndependentForms: Story = {
     await chooseSelectValue(aliases.getByRole('combobox'), 'set');
     await userEvent.type(aliases.getByRole('textbox'), 'Primo{Enter}Secondo');
     await expect(aliases.getByRole('textbox')).toHaveAccessibleDescription(m.catalogue_terms_alias_limits());
+    const description = within(a.getByRole('group', { name: m.catalogue_create_description() }));
+    await chooseSelectValue(description.getByRole('combobox'), 'set');
+    await userEvent.type(description.getByRole('textbox'), 'Film in due parti');
     await chooseSelectValue(a.getByRole('combobox', { name: m.catalogue_create_language() }), 'en');
     await expect(a.getByRole('textbox', { name: m.catalogue_create_label() })).toHaveValue('First independent draft');
+    const review = a.getByRole('button', { name: m.rwaliasentry_review() });
+    review.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(a.getByText(m.catalogue_terms_unsaved_languages())).toHaveFocus();
+    const summary = within(a.getByRole('region', { name: m.catalogue_terms_unsaved_languages() }));
+    await expect(summary.getByText('Film in due parti')).toHaveAttribute('lang', 'it');
+    const second = summary.getByRole('button', { name: `it ${m.rwaliasentry_line({ line: '2' })} Secondo` });
+    second.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(aliases.getByRole('textbox')).toHaveFocus();
+    await userEvent.keyboard('Seconda parte');
+    await expect(aliases.getByRole('textbox')).toHaveValue('Primo\nSeconda parte');
+    await expect(description.getByRole('textbox')).toHaveValue('Film in due parti');
+    await expect(b.getByRole('textbox', { name: m.catalogue_create_label() })).toHaveValue('Second independent draft');
+    await phoneControls(canvasElement);
     independentArticles(canvasElement);
     await userEvent.click(a.getByRole('button', { name: m.catalogue_terms_save() }));
     await expect(await a.findByText(m.catalogue_terms_saved())).toBeVisible();
+    await expect(a.getByText('Primo Seconda parte')).toHaveAttribute('lang', 'it');
+    await expect(a.getByText('Film in due parti')).toHaveAttribute('lang', 'it');
     await expect(b.getByRole('textbox', { name: m.catalogue_create_label() })).toHaveValue('Second independent draft');
     await expect(b.getByRole('button', { name: m.catalogue_terms_save() })).toBeEnabled();
   },

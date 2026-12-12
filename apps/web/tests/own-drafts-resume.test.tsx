@@ -1,6 +1,5 @@
-import { expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import { fromMarkdown, fromPlainText, withDocumentIds } from '@rezics/document';
 import { prepareWriting } from '../src/threads/local-writing-draft';
@@ -52,36 +51,26 @@ test('explicit selection reads one exact current draft; stale or concealed revis
   expect(calls).toHaveLength(2);
 });
 
+// Keep one document for the editor and its portalled dialogs. Unmount each visit before the next case.
+let fixture: Awaited<ReturnType<typeof mountOwnDrafts>>;
+beforeAll(async () => {
+  fixture = await mountOwnDrafts();
+});
+afterAll(async () => {
+  await fixture.close();
+});
+
+async function settle(ready: () => boolean) {
+  for (let n = 0; n < 120 && !ready(); n++) {
+    await act(async () => {
+      await new Promise<void>((resolve) => fixture.window.setTimeout(resolve, 10));
+    });
+  }
+  expect(ready()).toBe(true);
+}
+
 test('mounted inventory bounds selected reads and retires bodies, advice and late effects with their owner', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://site.test/en/drafts' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    HTMLFormElement: window.HTMLFormElement,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = Object.fromEntries(
-    Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-  );
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
-  const { createRoot } = await import('react-dom/client');
-  const { OwnDraftsPage } = await import('../src/threads/own-drafts/page');
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
-  const root = createRoot(host);
+  const { host, window } = fixture;
   const button = (label: string) => [...host.querySelectorAll('button')].find((node) => node.textContent === label)!;
   let reads = 0;
   let pages = 0;
@@ -114,9 +103,7 @@ test('mounted inventory bounds selected reads and retires bodies, advice and lat
     },
   });
   const render = async (source: OwnDraftReader, owner = identity, active = true) => {
-    await act(async () => {
-      root.render(createElement(OwnDraftsPage, { identity: owner, active, reader: source }));
-    });
+    await fixture.render({ identity: owner, active, reader: source });
   };
   const click = async (label: string) => {
     await act(async () => button(label).click());
@@ -168,12 +155,7 @@ test('mounted inventory bounds selected reads and retires bodies, advice and lat
       expect(host.querySelector('article')).toBeNull();
     }
   } finally {
-    await act(async () => root.unmount());
-    for (const [key, descriptor] of Object.entries(previous)) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
-    await window.happyDOM.close();
+    await fixture.renderComponent(null);
   }
 });
 
@@ -216,7 +198,6 @@ test('browser writing stays separate until the person names it as the editor sou
   let selectedReads = 0;
   let localReads = 0;
   const writes: unknown[] = [];
-  const fixture = await mountOwnDrafts();
   try {
     await fixture.render({
       identity: { ...identity, locale },
@@ -312,7 +293,7 @@ test('browser writing stays separate until the person names it as the editor sou
     expect(fixture.host.textContent).not.toContain('Server-saved body');
     expect(writes).toHaveLength(0);
   } finally {
-    await fixture.close();
+    await fixture.renderComponent(null);
   }
 });
 
@@ -337,11 +318,11 @@ test('Return to drafts keeps edited server and browser writing on Stay and disca
     list: async () => ({ state: 'ready', viewer: { accountId, authnEpoch: 2 }, drafts: [entry], next: null }),
     resume: async () => selected(entry, 'Server-saved body'),
   };
-  const fixture = await mountOwnDrafts();
   const { m } = await import('../src/paraglide/messages.js');
   const storybookRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
   const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
   const user = userEvent.setup({ document: fixture.window.document });
+  const prompt = () => fixture.window.document.querySelector('[role="alertdialog"]');
   const sourceLabel = (source: 'server' | 'browser') =>
     source === 'server' ? m.own_drafts_server_source() : m.own_drafts_browser_source();
   const editor = () =>
@@ -371,39 +352,63 @@ test('Return to drafts keeps edited server and browser writing on Stay and disca
       await fixture.click(source === 'server' ? 'Use server-saved body in editor' : 'Use browser-saved body in editor');
       const currentEditor = editor();
       expect(currentEditor).toBeDefined();
+      // Happy DOM has no native contenteditable insertion. Send a real transaction through the mounted editor.
+      const { view } = (
+        currentEditor as HTMLElement & {
+          editor: {
+            view: {
+              state: { doc: { content: { size: number } }; tr: { insertText(text: string, at: number): unknown } };
+              dispatch(transaction: unknown): void;
+            };
+          };
+        }
+      ).editor;
       await act(async () => {
         await user.click(currentEditor!);
-        await user.keyboard(' resumed changes');
+        view.dispatch(view.state.tr.insertText(' resumed changes', view.state.doc.content.size - 1));
         await user.tab();
       });
+      await settle(
+        () =>
+          editor()?.textContent?.includes('resumed changes') === true &&
+          [...fixture.host.querySelectorAll('button')].some(
+            (b) => b.textContent === m.thread_edit_save() && !b.disabled,
+          ),
+      );
       const exactMarkup = editor()?.innerHTML;
       const returnButton = [...fixture.host.querySelectorAll('button')].find(
         (node) => node.textContent === m.own_drafts_return({}, { locale: 'en' }),
       )!;
-      await act(async () => user.click(returnButton));
-      expect(fixture.window.document.querySelector('[role="alertdialog"]')?.textContent).toContain(
-        m.thread_authoring_leave_unsaved(),
-      );
+      await act(async () => {
+        returnButton.focus();
+        await user.keyboard('{Enter}');
+      });
+      await settle(() => prompt() !== null);
+      expect(prompt()?.textContent).toContain(m.thread_authoring_leave_unsaved());
       await fixture.click(m.thread_authoring_stay());
-      expect(fixture.window.document.activeElement).toBe(returnButton);
+      await settle(() => prompt() === null && fixture.window.document.activeElement === returnButton);
       expect(editor()?.innerHTML).toBe(exactMarkup);
       expect(fixture.host.textContent).toContain(sourceLabel(source));
       expect(editor()?.textContent).toContain('resumed changes');
 
       await act(async () => user.click(returnButton));
+      await settle(() => prompt() !== null);
+      expect(prompt()?.textContent).toContain(m.thread_authoring_leave_unsaved());
       await fixture.click(m.thread_authoring_leave());
+      await settle(
+        () => prompt() === null && fixture.window.document.activeElement?.textContent === 'Inspect draft privately',
+      );
       expect(editor()).toBeUndefined();
       expect(fixture.host.textContent).not.toContain('resumed changes');
       expect(fixture.window.document.activeElement?.textContent).toBe('Inspect draft privately');
     }
   } finally {
-    await fixture.close();
+    await fixture.renderComponent(null);
   }
 });
 
 test('comparison tables identify their draft source and remain keyboard focusable', async () => {
   const { OwnDraftBodyPreview } = await import('../src/threads/own-drafts/body-preview');
-  const fixture = await mountOwnDrafts();
   const table = () => ({
     type: 'table',
     attrs: { lang: 'ja' },
@@ -461,13 +466,12 @@ test('comparison tables identify their draft source and remain keyboard focusabl
       expect(fixture.window.document.activeElement).toBe(region);
     }
   } finally {
-    await fixture.close();
+    await fixture.renderComponent(null);
   }
 });
 
 test('equal preview replacement retires disclosure, a wide inspector and late clipboard focus', async () => {
   const { OwnDraftBodyPreview } = await import('../src/threads/own-drafts/body-preview');
-  const fixture = await mountOwnDrafts();
   const prose = fromMarkdown(
     '## Same supplied heading\n\nBefore >!Private conclusion!< after.\n\nSee [^Source-1].\n\n[^Source-1]: Private footnote\n\n```ts\nconst privateValue = 42;\n```',
     'blocks',
@@ -518,6 +522,7 @@ test('equal preview replacement retires disclosure, a wide inspector and late cl
     expect(fixture.host.textContent).toContain('Private footnote');
     const headingId = fixture.host.querySelector('h2')?.id;
     await fixture.click(m.wide_document_code_inspect());
+    await settle(() => fixture.window.document.querySelector('[role="dialog"]') !== null);
     const dialog = fixture.window.document.querySelector('[role="dialog"]');
     expect(dialog).not.toBeNull();
     const copy = [...dialog!.querySelectorAll('button')].find(
@@ -554,6 +559,6 @@ test('equal preview replacement retires disclosure, a wide inspector and late cl
   } finally {
     if (originalClipboard) Object.defineProperty(fixture.window.navigator, 'clipboard', originalClipboard);
     else Reflect.deleteProperty(fixture.window.navigator, 'clipboard');
-    await fixture.close();
+    await fixture.renderComponent(null);
   }
 });

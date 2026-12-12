@@ -8,6 +8,7 @@ import { RealmClaimControls } from '../community/realm-claim-controls';
 import type { RealmClaimStatus, RealmClaimStatusAdapter, RealmClaimStatusRead } from '../community/realm-claim-status';
 import { orphan, receipt, eligible } from './patterns/realm-claim/example';
 import { m } from '../paraglide/messages.js';
+import { localizeHref } from '../paraglide/runtime.js';
 
 export type StatusScenario =
   | 'withdrawal'
@@ -66,8 +67,17 @@ export function RealmClaimStatusExample({
     let current = read;
     let firstAttempt: string | undefined;
     const adapter: RealmClaimStatusAdapter = {
-      read: async () => current,
-      withdraw: async ({ idempotencyKey }) => {
+      read: async (input) =>
+        input.realmId === identity.realmId && input.requestId === identity.requestId ? current : { kind: 'denied' },
+      withdraw: async ({ realmId, requestId, idempotencyKey }) => {
+        if (
+          realmId !== identity.realmId ||
+          requestId !== identity.requestId ||
+          current.kind !== 'ready' ||
+          current.claimRequest?.state !== 'pending' ||
+          !current.claimRequest.currentEpisode
+        )
+          return { kind: 'denied' };
         if (scenario === 'withdrawal' && !firstAttempt) {
           firstAttempt = idempotencyKey;
           return { kind: 'unavailable' };
@@ -181,18 +191,23 @@ async function expectDates(canvas: HTMLElement, expected: (readonly [label: stri
 }
 
 async function expectWithheld(canvas: HTMLElement) {
-  await expect(canvas.querySelector('details, time')).toBeNull();
-  await expect(canvas).not.toHaveTextContent(receipt.requestId);
+  const article = await within(canvas).findByRole('article', { name: m.realm_claim_status_heading() });
+  await expect(article.querySelector('details, time')).toBeNull();
+  await expect(article).not.toHaveTextContent(receipt.requestId);
+  await expect(within(article).queryByRole('button', { name: m.realm_claim_withdraw() })).toBeNull();
 }
 
 async function observeReferenceDetails({ canvasElement, args }: Parameters<NonNullable<Story['play']>>[0]) {
-  const view = within(canvasElement);
+  const main = await within(canvasElement).findByRole('main');
+  const view = within(main);
   const summary = view.getByText(m.community_management_details_claim_summary(), { selector: 'summary' });
   const details = summary.closest('details')!;
   const reference = within(details).getByText(receipt.requestId);
+  const help = within(details).getByText(m.rwclaimvisit_reference_help());
   await expect(details.open).toBe(false);
   await expect(reference).not.toBeVisible();
-  await expectDates(canvasElement, [
+  await expect(help).not.toBeVisible();
+  await expectDates(main, [
     [m.realm_claim_orphaned_at(), receipt.orphanedAt],
     ...(args.scenario === 'pending' ? [[m.realm_claim_eligible_at(), orphan.claimEligibleAt!] as const] : []),
     [m.realm_claim_requested_at(), receipt.requestedAt],
@@ -217,47 +232,82 @@ async function observeReferenceDetails({ canvasElement, args }: Parameters<NonNu
     await userEvent.tab();
   }
   await expect(summary).toHaveFocus();
-  await userEvent.keyboard('{Enter}');
+  // Synthetic Enter does not perform the browser's native summary activation.
+  await userEvent.click(summary);
+  await expect(details).toHaveAttribute('open');
   await expect(reference).toBeVisible();
+  await expect(help).toBeVisible();
   await expect(summary).toHaveFocus();
 
   if (matchMedia('(max-width: 767px), (pointer: coarse)').matches) {
     for (const control of [back, summary, check]) {
-      control.scrollIntoView({ block: 'center' });
+      control.scrollIntoView({ block: 'center', behavior: 'instant' });
       const bounds = control.getBoundingClientRect();
       const centerX = (bounds.left + bounds.right) / 2;
       const centerY = (bounds.top + bounds.bottom) / 2;
       await expect(bounds.height).toBeGreaterThanOrEqual(44);
       await expect(bounds.width).toBeGreaterThanOrEqual(44);
-      for (const y of [centerY - 21.5, centerY + 21.5]) {
-        await expect(control.contains(control.ownerDocument.elementFromPoint(centerX, y))).toBe(true);
-      }
+      // Sample all 44 pixel rows. A half-pixel coordinate can round into the next control.
+      const first = Math.ceil(centerY - 22);
+      const hitRows = Array.from({ length: 44 }, (_, index) =>
+        control.contains(control.ownerDocument.elementFromPoint(centerX, first + index)),
+      );
+      await expect(hitRows.every(Boolean)).toBe(true);
     }
   }
   const page = back.closest('article')!;
   await expect(page.scrollWidth).toBeLessThanOrEqual(page.clientWidth + 1);
 }
 
+export async function checkPendingReceipt(container: HTMLElement) {
+  const article = await within(container).findByRole('article', { name: m.realm_claim_status_heading() });
+  const view = within(article);
+  const outcome = view.getByRole('article', { name: m.realm_claim_pending() });
+  await expect(within(outcome).getByRole('heading', { level: 2, name: m.realm_claim_pending() })).toBeVisible();
+  await expect(view.getByRole('link', { name: m.realm_claim_status_back() })).toHaveAttribute(
+    'href',
+    localizeHref(`/realms/${orphan.realmId}`),
+  );
+  await expect(view.queryByRole('button', { name: m.realm_review_review() })).toBeNull();
+  await expect(view.getByRole('button', { name: m.realm_claim_status_check_again() })).toBeEnabled();
+  const withdraw = view.getByRole('button', { name: m.realm_claim_withdraw() });
+  await expect(withdraw).toBeEnabled();
+  await userEvent.click(withdraw);
+  const cancel = await view.findByRole('button', { name: m.realm_claim_withdraw_cancel() });
+  await expect(cancel).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
+  await expect(view.getByRole('button', { name: m.realm_claim_withdraw() })).toHaveFocus();
+  await expect(outcome).toBeVisible();
+  for (const element of [article, outcome]) {
+    await expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth);
+  }
+}
+
 export const Pending: Story = {
   args: { scenario: 'pending' },
   play: async ({ canvasElement }) => {
-    const view = within(canvasElement);
-    await expect(view.getAllByRole('main')).toHaveLength(1);
-    await expect(view.getByRole('heading', { name: m.realm_claim_pending() })).toBeVisible();
-    await expect(view.getByRole('link', { name: m.realm_claim_status_back() })).toHaveAttribute(
-      'href',
-      expect.stringContaining(`/realms/${orphan.realmId}`),
-    );
+    const main = await within(canvasElement).findByRole('main');
+    await expect(within(canvasElement).getAllByRole('main')).toHaveLength(1);
+    await checkPendingReceipt(main);
   },
 };
 export const Approved: Story = { args: { scenario: 'approved' }, play: observeReferenceDetails };
 export const Unrelated: Story = {
   args: { scenario: 'unrelated' },
-  play: ({ canvasElement }) => expectWithheld(canvasElement),
+  play: async ({ canvasElement }) => {
+    const main = await within(canvasElement).findByRole('main');
+    await expectWithheld(main);
+    await expect(within(main).getByText(m.realm_claim_status_denied())).toBeVisible();
+    await expect(within(main).getByRole('link', { name: m.realms_heading() })).toHaveAttribute(
+      'href',
+      localizeHref('/realms'),
+    );
+    await expect(within(main).queryByRole('link', { name: m.realm_claim_status_back() })).toBeNull();
+  },
 };
 export const Unavailable: Story = {
   args: { scenario: 'unavailable' },
-  play: ({ canvasElement }) => expectWithheld(canvasElement),
+  play: async ({ canvasElement }) => expectWithheld(await within(canvasElement).findByRole('main')),
 };
 export const Reload: Story = {
   args: { scenario: 'reload' },
@@ -271,9 +321,9 @@ export const ObsoleteEpisode: Story = { args: { scenario: 'obsolete' }, play: ob
 export const SessionWithheld: Story = {
   args: { scenario: 'withheld' },
   play: async ({ canvasElement }) => {
-    const view = within(canvasElement);
-    await expect(view.getByRole('heading', { name: m.realm_claim_status_heading() })).toBeVisible();
-    await expectWithheld(canvasElement);
+    const main = await within(canvasElement).findByRole('main');
+    await expect(within(main).getByRole('heading', { name: m.realm_claim_status_heading() })).toBeVisible();
+    await expectWithheld(main);
   },
 };
 export const ReferenceDetails = {
@@ -309,17 +359,18 @@ export const RefreshBusy: Story = {
     </PatternStory>
   ),
   play: async ({ canvasElement }) => {
-    const view = within(canvasElement);
+    const main = await within(canvasElement).findByRole('main');
+    const view = within(main);
     await expect(await view.findByRole('button', { name: m.realm_claim_status_checking() })).toBeDisabled();
     await expect(view.getByRole('link', { name: m.realm_claim_status_back() })).toBeVisible();
-    await expectWithheld(canvasElement);
+    await expectWithheld(main);
   },
 };
 
 export const RecoverWithdrawal: Story = {
   args: { scenario: 'withdrawal' },
   play: async ({ canvasElement }) => {
-    const page = within(canvasElement);
+    const page = within(await within(canvasElement).findByRole('main'));
     const action = (name: string) => page.getByRole('button', { name });
     await userEvent.click(action(m.realm_claim_withdraw()));
     await expect(action(m.realm_claim_withdraw_cancel())).toHaveFocus();

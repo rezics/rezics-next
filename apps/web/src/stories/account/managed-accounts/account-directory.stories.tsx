@@ -11,7 +11,7 @@ import {
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
-import { ready, reviewParameters } from './support';
+import { directoryLinkName, ready, reviewParameters } from './support';
 const meta = {
   title: 'Account/Managed Accounts/Account Directory',
   id: 'pages-account-management-accounts',
@@ -39,7 +39,7 @@ export const Current: Story = {
     const main = within(within(context.canvasElement).getByRole('main'));
     await expect(await main.findByText(m.managed_current())).toBeVisible();
     await expect(await main.findByText(m.managed_reconciling())).toBeVisible();
-    await expect(main.getByRole('link', { name: 'Atlas Editors' })).toHaveAttribute(
+    await expect(main.getByRole('link', { name: directoryLinkName(organization) })).toHaveAttribute(
       'href',
       expect.stringContaining('/organizations/'),
     );
@@ -49,16 +49,20 @@ export const Current: Story = {
     );
     const membership = main.getByRole('heading', { level: 3, name: organization.displayName }).closest('li')!;
     await expect(membership).toHaveRole('listitem');
-    await expect(within(membership).getByRole('link', { name: organization.displayName })).toHaveAttribute(
+    const row = within(membership);
+    await expect(row.getByRole('link', { name: directoryLinkName(organization) })).toHaveAttribute(
       'href',
       `/${getLocale()}/organizations/${organization.id}`,
     );
+    const profile = row.getByRole('link', { name: `${m.acctdirectory_profile()} · @${organization.handle}` });
+    await expect(profile).toHaveAttribute('href', `/${getLocale()}/@${organization.handle}`);
+    expect(profile.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     await expect(membership.querySelector('[data-content-item-slot="metadata"]')).toHaveTextContent(
       `@${organization.handle}`,
     );
     await expect(membership.querySelector('[data-content-item-slot="state"]')).toHaveTextContent(m.managed_owner());
     await expect(main.getByRole('heading', { level: 3, name: automation.displayName })).toBeVisible();
-    await expect(main.getByRole('link', { name: automation.displayName })).toHaveAttribute(
+    await expect(main.getByRole('link', { name: directoryLinkName(automation) })).toHaveAttribute(
       'href',
       `/${getLocale()}/accounts/${automation.id}`,
     );
@@ -88,8 +92,11 @@ export const Member: Story = {
     const main = within(within(context.canvasElement).getByRole('main'));
     const group = main.getByRole('heading', { name: readingGroup.displayName }).closest('li')!;
     await expect(within(group).getByText(m.managed_member())).toBeVisible();
-    await expect(within(group).queryByRole('link', { name: readingGroup.displayName })).toBeNull();
-    await expect(within(group).getByRole('link', { name: `@${readingGroup.handle}` })).toBeVisible();
+    await expect(within(group).queryByRole('link', { name: directoryLinkName(readingGroup) })).toBeNull();
+    const profile = within(group).getByRole('link');
+    await expect(profile).toBeVisible();
+    await expect(profile).toHaveAccessibleName(`${m.acctdirectory_profile()} · @${readingGroup.handle}`);
+    await expect(profile).toHaveAttribute('href', `/${getLocale()}/@${readingGroup.handle}`);
   },
 };
 export const PendingTransfer: Story = {
@@ -100,8 +107,11 @@ export const PendingTransfer: Story = {
     const row = within(main.getByRole('heading', { name: archive.displayName }).closest('li')!);
     await expect(row.getByText(m.rw_account_pending())).toBeVisible();
     await expect(row.getByText(m.managed_reconciling())).toBeVisible();
-    await expect(row.queryByRole('link', { name: archive.displayName })).toBeNull();
-    await expect(row.getByRole('link', { name: `@${archive.handle}` })).toBeVisible();
+    await expect(row.queryByRole('link', { name: directoryLinkName(archive) })).toBeNull();
+    const profile = row.getByRole('link');
+    await expect(profile).toBeVisible();
+    await expect(profile).toHaveAccessibleName(`${m.acctdirectory_profile()} · @${archive.handle}`);
+    await expect(profile).toHaveAttribute('href', `/${getLocale()}/@${archive.handle}`);
   },
 };
 export const ReturnToSecondPage: Story = {
@@ -110,19 +120,61 @@ export const ReturnToSecondPage: Story = {
     await ready(context);
     const main = within(within(context.canvasElement).getByRole('main'));
     const next = (name: string) =>
-      within(main.getByRole('region', { name })).getByRole('link', { name: m.managed_next() });
+      within(main.getByRole('region', { name })).getByRole('link', { name: `${m.managed_next()} · ${name}` });
     await userEvent.click(next(m.managed_organizations_title()));
-    await main.findByRole('link', { name: readingGroup.displayName });
+    await main.findByRole('link', { name: directoryLinkName(readingGroup) });
     await expect(main.getByText(automation.displayName, { selector: 'h3' })).toBeVisible();
     await userEvent.click(next(m.managed_operated_title()));
-    await main.findByRole('link', { name: archive.displayName });
-    await userEvent.click(main.getByRole('link', { name: readingGroup.displayName }));
+    await main.findByRole('link', { name: directoryLinkName(archive) });
+    const group = main.getByRole('link', { name: directoryLinkName(readingGroup) });
+    group.focus();
+    await expect(group).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
     await expect(await main.findByText(m.managed_holders_denied())).toBeVisible();
     await userEvent.click(main.getByRole('link', { name: m.managed_back() }));
-    await expect(await main.findByRole('link', { name: readingGroup.displayName })).toBeVisible();
-    await expect(main.getByRole('link', { name: archive.displayName })).toBeVisible();
-    await expect(main.queryByRole('link', { name: m.prq_previous() })).toBeNull();
-    await expect(main.getAllByRole('link', { name: m.settings_managed_start_first_page() })).toHaveLength(2);
+    const returned = await main.findByRole('link', { name: directoryLinkName(readingGroup) });
+    await expect(returned).toBeVisible();
+    await expect(returned).toHaveFocus();
+    const operated = main.getByRole('link', { name: directoryLinkName(archive) });
+    await expect(operated).toBeVisible();
+    for (const name of [m.managed_organizations_title(), m.managed_operated_title()]) {
+      const section = within(main.getByRole('region', { name }));
+      await expect(section.queryByRole('link', { name: `${m.prq_previous()} · ${name}` })).toBeNull();
+      await expect(
+        section.getByRole('link', { name: `${m.settings_managed_start_first_page()} · ${name}` }),
+      ).toBeVisible();
+    }
+    await userEvent.click(operated);
+    await expect(await main.findByRole('heading', { name: m.managed_operator_title() })).toBeVisible();
+    const back = main.getByRole('link', { name: m.managed_back() });
+    await expect(back).toHaveAttribute(
+      'href',
+      `/${getLocale()}/accounts?organizationsCursor=groups-2&operatorsCursor=operators-2`,
+    );
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await main.findByRole('link', { name: directoryLinkName(archive) })).toHaveFocus();
+    await expect(main.getByRole('link', { name: directoryLinkName(readingGroup) })).toBeVisible();
+  },
+};
+export const ReturnDuringTransfer: Story = {
+  tags: ['interaction', '!dev'],
+  render: () => render('paged'),
+  play: async (context) => {
+    await ready(context);
+    const main = within(within(context.canvasElement).getByRole('main'));
+    const name = m.managed_operated_title();
+    await userEvent.click(main.getByRole('link', { name: `${m.managed_next()} · ${name}` }));
+    await userEvent.click(await main.findByRole('link', { name: directoryLinkName(archive) }));
+    await main.findByRole('heading', { name: m.managed_operator_title() });
+    selectManagementStory('transfer');
+    await userEvent.click(main.getByRole('link', { name: m.managed_back() }));
+    const section = await main.findByRole('region', { name });
+    await expect(section).toHaveFocus();
+    await expect(within(section).getByText(m.managed_reconciling())).toBeVisible();
+    await expect(within(section).queryByRole('link', { name: directoryLinkName(archive) })).toBeNull();
+    const profile = within(section).getByRole('link', { name: `${m.acctdirectory_profile()} · @${archive.handle}` });
+    await expect(profile).toHaveAttribute('href', `/${getLocale()}/@${archive.handle}`);
   },
 };
 export const Preparing: Story = {
@@ -163,7 +215,7 @@ async function directoryJourney({ canvasElement }: { canvasElement: HTMLElement 
     }
   };
   await inspect();
-  await userEvent.click(main.getByRole('link', { name: organization.displayName }));
+  await userEvent.click(main.getByRole('link', { name: directoryLinkName(organization) }));
   await expect(await main.findByRole('heading', { level: 2, name: m.managed_holders_title() })).toBeVisible();
   await inspect();
   await expect(main.getByRole('link', { name: m.managed_options() })).toHaveAttribute(
@@ -171,12 +223,12 @@ async function directoryJourney({ canvasElement }: { canvasElement: HTMLElement 
     `/${getLocale()}/settings?managedAccount=${organization.id}#account`,
   );
   await userEvent.click(main.getByRole('link', { name: m.managed_back() }));
-  await userEvent.click(await main.findByRole('link', { name: human.displayName }));
+  await userEvent.click(await main.findByRole('link', { name: directoryLinkName(human) }));
   await expect(await main.findByRole('link', { name: m.managed_delete_self() })).toBeVisible();
   await expect(main.getByText(m.managed_operation_status())).toBeVisible();
   await inspect();
   await userEvent.click(main.getByRole('link', { name: m.managed_back() }));
-  await userEvent.click(await main.findByRole('link', { name: automation.displayName }));
+  await userEvent.click(await main.findByRole('link', { name: directoryLinkName(automation) }));
   await expect(await main.findByText(m.managed_transfer_unavailable())).toBeVisible();
   selectManagementStory('unavailable');
   await userEvent.click(main.getByRole('button', { name: m.managed_refresh() }));

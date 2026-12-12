@@ -42,6 +42,12 @@ A session or thread replacement retires the poll visit and any pending result.
 
 ## New-thread destination and community rules
 
+The Global and Realm lists open the new-thread route for their exact publication place, retaining the current
+search window through sign-in. The link never preloads a composer or requires another read to list discussions.
+The signed-in route requires an active Realm and current participation in the same Home response it already
+uses for the destination. Reading, joining and following alone cannot authorize writing. If the check fails,
+the writer can return to the verified list without opening an editor. Content rechecks access on submission.
+
 The signed-in new-thread route projects the posting destination only from the current board response through
 `boardCommunitySource`. It does not request community details again. Global boards have no community source;
 missing or unavailable producers, an explicit no-rules result and an unavailable rules revision remain separate
@@ -57,10 +63,18 @@ reads.
 
 Decision: The expanded reader stays in page flow on phones and uses a bounded side panel beside writing on desktop.
 
-On an editable published discussion Board, the author can explicitly check one anonymous Board opening page for
-related discussions with public replies. The browser matches the current draft title and selected Subjects locally
-and shows up to four published threads with readable public openings. The check sends only the Board ID. Following
-a result opens a separate tab, and Continue writing returns focus to the title in the original composer.
+An author can check for related discussions before publishing an ordinary discussion or question. This
+explicit request supplies only the publication place ID and reads one anonymous Active window of up to twenty
+openings and five pins. The browser compares the draft title and selected Subjects locally and shows up to four
+readable public matches. An empty sample cannot rule out duplicates. Opening a result in a new tab keeps the
+draft in place. The author can also open this place's full discussion search with no draft terms, even if
+the sample failed. Continue writing returns focus to the title. Changing the comparison inputs retires the result.
+
+A reader entering from Global or a Realm can also choose a Subject from the discussion list. The picker
+appears on demand. Selecting a Subject leads to its [Questions page](../../../../docs/subject-pages.md#subject-discussion-and-questions)
+with the current publication place selected for writing. The list still covers the Subject. Its native
+authoring advice determines whether the reader can ask. Answer status filters remain specific to places
+that supply those statuses.
 
 ## Browser reader integration
 
@@ -114,16 +128,21 @@ defines admission and moderation.
 Global discussions open at `/discussions`. Realm discussions open from Realm Home. Both enter the ordinary
 Thread route. Following the [2026-12-12 forum observations](../../../../ref/web/reference-structure.md#outside-references),
 Global keeps the place and order visible above title, author and excerpt rows. On a phone the excerpt can wrap to
-two lines. Pinned discussions keep their own ordered group above the ordinary results. New and Hot request native
-order, reset the cursor on a switch and retain the previous selection and rows until the next window settles.
-One anonymous page supplies at most five pins and twenty ordinary results with one batched identity read.
-Only the optional native question statuses and Hot ranking time can augment those rows. Reply counts belong to
-the admitted Thread activity read.
+two lines. Both listings offer New, Hot, Active and Oldest, opening search and a question status selector
+when Content supplies that projection. Opening searches accept up to 256 UTF-16 code units. Changing the order
+retains the filters. Changing either restarts the native cursor. A sparse page can still have a next page.
+Global keeps the committed rows and selection together while loading. Its anonymous page supplies at most five
+first-page pins and twenty ordinary results with one batched identity read. Ranking time belongs to Active and
+Hot. Reply counts belong to the admitted Thread activity read.
 
-Opening a row carries its locale, sort and opaque cursor through the admitted publication return. The Global
-breadcrumb focuses the returning thread link, or the results if that row disappeared. An expired cursor offers
-a restart in the same order. Copy and Share omit return operands. Reply links keep the exact post locator.
-A matching Subject or Realm return still belongs to its own source.
+Both lists and the Thread header identify a readable question from the opening's explicit question flag.
+A question can belong to a place without answer selection. Only the configured place's separate status
+observation supplies the answer badge and filter.
+
+Opening a row carries its locale, publication place, order, filters and opaque cursor through the admitted
+return. The breadcrumb focuses the returning thread link or the results if that row disappeared. An expired
+cursor offers a restart with the same criteria. Copy and Share omit return operands. Reply links keep the
+exact post locator. A matching Subject or Realm home return still belongs to its own source.
 
 Read the opening before the accepted answer preview. The preview links to the selected revision even when the
 reply is on another page. Only a matching readable post and revision get the local jump and marker. First and
@@ -377,9 +396,22 @@ notification state, watches, follows, public activity or Library progress. The r
 account erasure. A single position read or update uses one account/thread key and bounded existing disclosure
 of the selected post and its ancestry.
 
+The Global discussion list and the Thread header offer the same private list of saved places. A signed-in reader
+can open it to resume a discussion or review across publication places. The list is opt-in and uses a current
+account read. A saved place grants no access. A hidden thread supplies no entry. If only the saved post is lost,
+the remaining entry leads back to the opening. A sparse page can still offer a next page. Opening the list
+neither saves a new position nor advances one. There are no unread counts or implied read receipts.
+
 ## Thread watch
 
-A signed-in reader can watch one currently readable thread for preference-governed in-app activity. Watching grants no
+A publication watch covers new discussions in the selected Realm or Global. A thread watch covers later published
+replies in that thread. Each has its own in-app notification preference and still requires readable activity.
+Both controls link to the localized Settings sections for managing watches and choosing notification preferences.
+Stopping one watch leaves the other intact. Publication changes use the original revision and command key for
+exact retries. The acknowledgement describes that operation. Only a current read supplies the displayed state and
+advice for a new action. A failed status read alone says nothing about whether a change was requested.
+
+A signed-in reader can watch one currently readable thread for replies. Watching grants no
 read access and sends no email. The default thread route shows the confirmed state beside its title and offers one
 explicit Watch or Stop action. The mounted control reads private state only for the current thread and viewer/session;
 it uses a no-store read outside SSR/shared caches and retires the result when its target, access or credentials change.
@@ -397,8 +429,10 @@ there is no polling, account inventory, browser watch registry or watch read dur
 Anonymous readers keep the page and receive sign-in guidance without a private watch read. Notification settings remain
 the authority for in-app preferences.
 
-Decision: Current-status recovery is available alongside exact retry, and a failed status read preserves the original
-uncertain action; only a successful current read or command response clears it.
+After an uncertain change, both controls name the requested action and show any freshly observed status separately.
+A status read alone keeps the exact retry and cannot authorize the opposite action. Failed reads drop the previous
+observation. When the thread status differs from the page baseline after a refusal or explicit discard, the reader
+can refresh the existing page guidance before making another change.
 
 The default adapter loads the existing server/client boundary and uses generated `threads({id}).watch.get/put/delete`
 with normal session authentication and CSRF protection. If those generated methods are absent, the unavailable seam
@@ -608,6 +642,10 @@ reply-selection callback and single composer. The model never sorts the canonica
 The existing native exact-post locator is used for missing parents; no new hierarchy producer or hydration seam is
 introduced. The priority post action and document renderer interfaces are unchanged.
 
+Find on this page matches readable post text outside spoilers and can narrow it by a disclosed participant.
+It includes collapsed replies on the loaded page, with numbered jumps and a return to matches. It never searches
+the editor, another page or private drafts. It makes no network request and writes no query into the URL.
+
 ## Local writing files
 
 Admitted signed-in new-thread and reply composers expose **Writing files** in the existing editor action row.
@@ -646,7 +684,10 @@ Inspecting a file never changes writing. **Replace unsent body** explicitly repl
 posting choices intact, resets a settled current-visit command key and returns keyboard focus to the editor.
 **Keep current writing**, Cancel and Escape retain the draft. A synchronous editor transaction, title/body change,
 normal recovery restore or upload-source replacement invalidates the pending preview/read. Confirmation compares the
-exact current draft revision again. A newer file selection or cancellation retires older callbacks. In-flight commands
+exact current draft revision again. The chooser captures that revision before opening, and Replace acts only on
+the displayed preview. If the projected body has no editor content, for example after removing an image without
+a description, the writer can keep the draft and choose another file or attach the image directly. An empty
+projection cannot replace the body. A newer file selection or cancellation retires older callbacks. In-flight commands
 and pending uploads suspend replacement. During uncertainty a confirmed replacement changes only the working body,
 retaining the original request and key; a file never changes that request or establishes its outcome.
 
@@ -657,7 +698,11 @@ is a projection and loses formatting. An editable confirmed snapshot remains exp
 this does not establish the command outcome. Pending snapshots cannot be exported as current writing. A failed editor
 snapshot blocks normal export and Send; **Download raw recovery** is visibly separate, carries only editor text and
 node structure without attributes or capabilities, and is explicitly neither portable nor submit-ready. Raw recovery
-is never offered as a valid document import.
+uses compact JSON to leave room for long documents and is never offered as a valid document import.
+
+A complete JSON or plain-text export can exceed the chooser's 1 MiB limit. The export panel warns when this
+happens and directs writers to copy passages from the plain-text export. The full download and manual copy
+remain available within the existing 2 MiB bound.
 
 Each visit retains one current preview and at most one object URL. Repeated export, changed writing, close and
 retirement revoke the prior URL. A download request reports only that the browser was asked, never that a file was
@@ -767,10 +812,28 @@ optional References visit cannot hydrate.
 ## Composed current thread page
 
 The existing visit consumes `KernelClient.threads({id})['reading-page'].get` and derives its page type from that method.
+A canonical opening uses the title on the current reading page. An exact reply first resolves its location, then
+uses the same title check. Both paths validate the returned Thread, target and viewer before disclosing a title or
+reading the publication context. An explicit cursor still requires a title check before consuming the cursor, so a
+renamed discussion keeps its redirect even if the former page has expired.
+
+The post continuation is signed for the reader, client and authentication epoch. Keep a public continuation
+in ordinary anonymous HTML. When the current browser reader becomes known, wait for that reader's admitted
+page before offering Next. Ordinary activation of a member continuation uses the existing router and page
+loader so the public server render does not consume an account cursor. Preserve modified clicks and the
+address, explicit invalid-cursor recovery and the original title check. Retiring an initial private read
+before its first result must leave a closed read state without mounting an empty page.
+
 The opening identity, bounded native reply order and opaque continuation stay intact. The composed author map contains
 only identities disclosed by available posts; unavailable authors remain unknown without a second account batch.
 Erased and withheld rows gain no author, date or document fields. Board/Realm context and unrelated editor adapters
-keep their existing readers; images, mentions, review context and activity come from this page response.
+keep their existing readers. Images, mentions, review context and activity come from this page response.
+
+The personal read still authenticates the current visitor on every request. A composed non-review page
+does not need a second thread read to discover that it has no author revision votes. Review pages and
+uncomposed readings request the existing proof. The server rechecks the thread ID, kind, author and available opening post
+before reading a single vote. Both read flags partition the personal query, along with the exact cursor
+and visible post IDs. A change of account or admission still retires the previous private result.
 
 Decision: the thread reader consumes installed root `ReadingPageResponse` projections `documentMedia`, `mentions`,
 `reviewContext` and `conversationActivity` directly. `receiveThreadDocumentMedia` binds only exact current-document

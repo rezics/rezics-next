@@ -24,6 +24,8 @@ import { useDraftEditPosition } from './draft-edit-position';
 import { DraftWordTargetSettings, maxDraftWordTarget, useDraftWordTarget } from './draft-word-target';
 import { workspaceEditorLabels, workspaceFailureMessage } from './workspace-language';
 import { BookOrganizer } from './book-organizer';
+import type { HostedOwnedBook } from './hosted-contract';
+import { bookDocumentCopy } from './book-document-copy';
 import { BookOutlineImport } from './book-outline-import-view';
 import { BookCatalogueSubjects } from './book-catalogue-subjects';
 import { outlineHeadingBlocks, type OutlineReviewRow } from './book-outline-import';
@@ -81,6 +83,7 @@ export type StudioWorkspaceProps = {
   input: StudioInput;
   port: StudioPort;
   bookPort?: BookOrganizerPort;
+  chapterLanguageOwner?: HostedOwnedBook;
   bookHistory?: HostedHistoryBinding;
   draftPicker?: HostedDraftPicker;
   hostedReleaseReader?: HostedReleaseReaderBinding;
@@ -144,6 +147,7 @@ function StudioWorkbenchVisit({
   input,
   port,
   bookHistory,
+  chapterLanguageOwner,
   draftPicker,
   hostedReleaseReader,
   bookStart,
@@ -229,12 +233,22 @@ function StudioWorkbenchVisit({
     [locale, editorPresentation?.labels],
   );
   const documentTitle = selected?.title.trim() || m.own_drafts_no_title({}, options);
+  const discussion = input.nativeDrafts && input.profile.kind === 'articles' && !input.profile.seriesTitle;
+  const creatingDiscussion = discussion && canvas === 'create';
   const workTitle = input.title.trim() || m.own_drafts_no_title({}, options);
+  const draftHeading =
+    input.profile.kind === 'book'
+      ? m.studio_workspace_drafts({}, options)
+      : discussion
+        ? m.rw_studio_discussion_drafts({}, options)
+        : m.studio_workspace_articles({}, options);
   const postId = selected?.source.revision.exact.postId ?? null;
   const previousPost = useRef(postId);
   const placedPosts = new Set(
     state.structure?.placements.flatMap((placement) =>
-      placement.target.kind === 'chapter' ? [placement.target.document.postId] : [],
+      placement.target.kind === 'chapter' && 'postId' in placement.target.document
+        ? [placement.target.document.postId]
+        : [],
     ),
   );
   const draftDocuments = state.documents.items.filter((document) => !placedPosts.has(document.postId));
@@ -680,14 +694,18 @@ function StudioWorkbenchVisit({
   if (!port.isCurrent()) return <p role="status">{m.studio_workspace_ended({}, { locale: getLocale() })}</p>;
   return (
     <section className="studio-workspace" aria-label={m.studio_workspace_region({ title: workTitle }, options)}>
-      <header className="studio-header">
-        <div className="studio-work-heading">
+      <header
+        className={creatingDiscussion ? 'mb-3 flex flex-wrap items-center justify-between gap-2' : 'studio-header'}
+      >
+        <div className={creatingDiscussion ? 'sr-only md:not-sr-only studio-work-heading' : 'studio-work-heading'}>
           <p className="studio-eyebrow">
             {input.profile.kind === 'book'
               ? m.studio_workspace_book_profile({}, options)
               : input.profile.seriesTitle
                 ? copy.column
-                : m.studio_workspace_articles({}, options)}
+                : discussion
+                  ? m.own_drafts_discussion({}, options)
+                  : m.studio_workspace_articles({}, options)}
           </p>
           <h1>{workTitle}</h1>
           {input.profile.kind === 'articles' && input.profile.seriesTitle ? (
@@ -706,6 +724,17 @@ function StudioWorkbenchVisit({
               {copy.newDraft}
             </Button>
           ) : null}
+          {creatingDiscussion ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-auto whitespace-normal"
+              disabled={startingBook}
+              onClick={returnToDocument}
+            >
+              {copy.returnToDocument}
+            </Button>
+          ) : null}
           {organization.draft ? (
             <Button
               type="button"
@@ -717,7 +746,7 @@ function StudioWorkbenchVisit({
             </Button>
           ) : null}
           <a
-            className="studio-skip"
+            className={creatingDiscussion ? 'sr-only focus:not-sr-only focus:underline' : 'studio-skip'}
             href={`#${id}-${canvas === 'create' ? 'creation' : canvas === 'organize' ? 'organization' : 'document'}`}
           >
             {m.studio_workspace_skip({}, options)}
@@ -838,23 +867,14 @@ function StudioWorkbenchVisit({
             />
           ) : null}
           {!chapterOnly ? (
-            <section
-              aria-label={
-                input.profile.kind === 'book'
-                  ? m.studio_workspace_drafts({}, options)
-                  : m.studio_workspace_articles({}, options)
-              }
-              className="studio-stack"
-            >
-              <h2>
-                {input.profile.kind === 'book'
-                  ? m.studio_workspace_drafts({}, options)
-                  : m.studio_workspace_articles({}, options)}
-              </h2>
+            <section aria-label={draftHeading} className="studio-stack">
+              <h2>{draftHeading}</h2>
               <p className="studio-help">
                 {input.profile.kind === 'book'
                   ? m.studio_workspace_book_drafts_help({}, options)
-                  : m.studio_workspace_article_drafts_help({}, options)}
+                  : discussion
+                    ? m.studio_account_intro({}, options)
+                    : m.studio_workspace_article_drafts_help({}, options)}
               </p>
               {input.nativeDrafts ? (
                 <div className="grid min-w-0 gap-2">
@@ -923,6 +943,7 @@ function StudioWorkbenchVisit({
             </Button>
             <BookOrganizationCanvas
               organization={organization}
+              chapterLanguageOwner={chapterLanguageOwner}
               active={canvas === 'organize' && !pendingOrganization && !pendingOpen}
               disabled={blocked || !controller.canOrganize()}
               onCancel={() => {
@@ -942,9 +963,11 @@ function StudioWorkbenchVisit({
             aria-label={copy.newDraft}
             className="studio-creation-canvas studio-stack"
           >
-            <Button type="button" variant="outline" onClick={returnToDocument}>
-              {copy.returnToDocument}
-            </Button>
+            {!discussion ? (
+              <Button type="button" variant="outline" onClick={returnToDocument}>
+                {copy.returnToDocument}
+              </Button>
+            ) : null}
             {input.nativeDrafts ? (
               <NativeDraftComposer
                 key={`${input.visitKey}:${locale}`}
@@ -986,7 +1009,9 @@ function StudioWorkbenchVisit({
                     ? postId === state.structure?.catalogueId
                       ? m.studio_workspace_book_profile({}, options)
                       : copy.chapter
-                    : copy.article}
+                    : discussion
+                      ? m.own_drafts_discussion({}, options)
+                      : copy.article}
                 </p>
                 <h2 ref={editorHeading} tabIndex={-1}>
                   {documentTitle}
@@ -1341,9 +1366,11 @@ function StudioWorkbenchVisit({
             <section className="studio-empty">
               <h2>{m.studio_workspace_empty_heading({}, options)}</h2>
               <p>
-                {input.canCreateDraft
-                  ? m.studio_workspace_empty_create({}, options)
-                  : m.studio_workspace_empty_open({}, options)}
+                {input.profile.kind === 'book' && input.profile.manuscript
+                  ? bookDocumentCopy[locale].edit
+                  : input.canCreateDraft
+                    ? m.studio_workspace_empty_create({}, options)
+                    : m.studio_workspace_empty_open({}, options)}
               </p>
             </section>
           )}

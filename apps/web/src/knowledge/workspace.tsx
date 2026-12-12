@@ -2,9 +2,10 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { ReactNode } from 'react';
 
 export const knowledgeControl =
-  'h-auto min-h-10 max-w-full whitespace-normal break-words text-start leading-snug [overflow-wrap:anywhere]';
+  'h-auto min-h-11 min-w-11 max-w-full whitespace-normal break-words text-start leading-snug [overflow-wrap:anywhere]';
 export const knowledgeLink =
   'inline-flex max-w-full items-center rounded-sm text-primary underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+export const knowledgeActionLink = `${knowledgeLink} ${knowledgeControl}`;
 export const knowledgeSummary =
   'min-h-11 cursor-pointer content-center rounded-sm py-2 text-sm font-medium hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
@@ -22,7 +23,7 @@ export function KnowledgeDetails({
     <details className="min-w-0 border-t border-border">
       <NativeDisclosureSummary
         className={knowledgeSummary}
-        onClick={(event) => {
+        onClickCapture={(event) => {
           if (locked && event.currentTarget.closest('details')?.open) event.preventDefault();
         }}
       >

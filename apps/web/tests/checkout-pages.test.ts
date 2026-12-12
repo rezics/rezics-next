@@ -220,7 +220,8 @@ test('selected order current access uses one associated point read and keeps fai
     });
     const [order, repeated] = await Promise.all([loadOrderPage(orderId, 'en'), loadOrderPage(orderId, 'en')]);
     expect(repeated).toEqual(order);
-    expect(credentials).toBe(1);
+    // Admission renews per invocation. Only the matching order and entitlement reads coalesce.
+    expect(credentials).toBe(2);
     expect(headers.get('cache-control')).toBe('private, no-store');
     expect(calls.map((call) => new URL(call.url).pathname + new URL(call.url).search)).toEqual([
       `/v1/orders/${orderId}?languages=en`,
@@ -283,7 +284,8 @@ test('selected order current access uses one associated point read and keeps fai
     expect(await status.json()).toEqual({ id: orderId, offerId, settlement: 'paid' });
     expect(status.headers.get('cache-control')).toBe('private, no-store');
     expect(calls.map((call) => new URL(call.url).pathname)).toEqual([`/v1/orders/${orderId}`]);
-    expect(credentials).toBe(1);
+    expect(credentials).toBe(3);
+    expect(calls[0]!.headers.get('authorization')).toBe(credential);
   } finally {
     fetcher.mockRestore();
   }

@@ -133,6 +133,7 @@ export function CollectionFilters({
   params,
   filterReleaseKey,
   viewerKey = 'anonymous',
+  inspectType = false,
   navigateReading,
   facetLoader,
 }: {
@@ -142,6 +143,7 @@ export function CollectionFilters({
   params: CollectionFilterParams;
   filterReleaseKey?: string;
   viewerKey?: string;
+  inspectType?: boolean;
   navigateReading?: ((href: string) => void) | undefined;
   facetLoader?: CollectionFacetLoader;
 }) {
@@ -155,7 +157,14 @@ export function CollectionFilters({
   };
   const showSaveQuery = hasSavedQueryInput(saveQueryInput);
   const saveQuerySelection = admitSavedQuerySelection(saveQueryInput);
-  const refinementProperties = properties.map((property): RefinementProperty => ({
+  const activeProperties =
+    params.document && !params.ignored.length && !params.issues?.length
+      ? properties.filter((property) => params.selected[property.id]?.length || params.ranges[property.id])
+      : [];
+  // The shared dialog initially renders one bounded set. Keep applied ranges editable alongside selected values.
+  const applied = new Set(activeProperties.map(({ id }) => id));
+  const ordered = [...activeProperties, ...properties.filter(({ id }) => !applied.has(id))];
+  const refinementProperties = ordered.map((property): RefinementProperty => ({
     property: property.id,
     labels: property.labels ?? { [locale]: property.label },
     mode:
@@ -205,10 +214,6 @@ export function CollectionFilters({
   const [rangeDraftState, setRangeDraftState] = useState<RangeDraftState>(() => createRangeDraftState(identity));
   const trigger = useRef<HTMLButtonElement>(null);
   const surfaceId = useId();
-  const activeProperties =
-    params.document && !params.ignored.length && !params.issues?.length
-      ? properties.filter((property) => params.selected[property.id]?.length || params.ranges[property.id])
-      : [];
   const clearAddress = collectionFilterAddress(locale, id, {}, {}, {}, type, new URLSearchParams(search));
   useEffect(() => {
     setDraftConditions(collectionConditions(params, refinementProperties));
@@ -516,7 +521,7 @@ export function CollectionFilters({
           </Exposure>
         ) : null}
       </div>
-      <CollectionFilterAddressState id={id} type={type} params={params} search={search} />
+      <CollectionFilterAddressState id={id} type={type} params={params} search={search} inspectType={inspectType} />
     </section>
   );
 }

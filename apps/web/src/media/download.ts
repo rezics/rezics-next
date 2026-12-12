@@ -1,3 +1,4 @@
+import { manuscriptMediaFromUrl, type ManuscriptMediaSelection } from './manuscript.ts';
 import { parseKnowledgeMediaQuery, type KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
 import { viewerCredential } from '../session/request.ts';
 import { authorizeDownload, mediaClient, notFound, problem, problemResponse } from './kernel.ts';
@@ -145,8 +146,11 @@ export async function download(request: Request, id: string, variant: string, en
     if (values.length === 1) query[key] = values[0]!;
   }
   let knowledge: KnowledgeMediaSelection | undefined;
+  let manuscript: ManuscriptMediaSelection | undefined;
   try {
     knowledge = parseKnowledgeMediaQuery(query);
+    manuscript = manuscriptMediaFromUrl(source);
+    if (knowledge && manuscript) throw notFound();
   } catch {
     throw notFound();
   }
@@ -156,6 +160,7 @@ export async function download(request: Request, id: string, variant: string, en
     variant,
     viewerCredential(request),
     knowledge,
+    manuscript,
   );
   if (decision.allowed !== true) throw notFound();
   const etag = `"${decision.sha256}"`;

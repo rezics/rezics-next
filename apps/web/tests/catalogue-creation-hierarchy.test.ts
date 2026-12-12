@@ -1,4 +1,5 @@
-import { chooseSelect, selectValue } from './support/select';
+import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
+import { selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, useState } from 'react';
@@ -13,30 +14,9 @@ import type { StatementInput } from '../src/features/catalogue/statement-editor'
 import type { ScreenRow } from '../src/features/catalogue/screen-profile-fields';
 
 // The production components and request-backed story fixtures run in a DOM, without native services or a browser.
+const { window, contributor } = installCatalogueCreationDom();
+
 test('A contributor can choose every standalone creator before starting a draft and review an arc without a duplicate heading', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://site.test/en/catalogue/new' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
@@ -55,7 +35,7 @@ test('A contributor can choose every standalone creator before starting a draft 
   window.document.body.append(host);
   const root = createRoot(host as unknown as HTMLElement);
   const canvas = within(host as unknown as HTMLElement);
-  const user = userEvent.setup({ document: window.document });
+  const user = userEvent.setup({ document: window.document, delay: null });
   const generic = catalogueIntakeFixture('ready', 'en');
   try {
     await act(async () => {
@@ -193,44 +173,15 @@ test('A contributor can choose every standalone creator before starting a draft 
     await act(async () => root.unmount());
     client.clear();
     host.remove();
-    await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
   }
 });
 
 // Authored production-form regressions; native/browser/SSR and visual acceptance remain separate.
 test('Creation corrections lead with current human fields, disclose exact failures, and retain recovery authority', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://site.test/en/catalogue/new' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
   const { within, waitFor } = await import(Bun.resolveSync('@testing-library/dom', storybook));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const pickerCallbacks = new Map<string, (items: EntityPickerSubject[]) => void>();
   const partChoice: EntityPickerSubject = {
@@ -277,14 +228,15 @@ test('Creation corrections lead with current human fields, disclose exact failur
   const { screenProfileFixture } = await import('../src/kernel/fake/catalogue-screen-profile');
   const { catalogueCreateFixture } = await import('../src/kernel/fake/catalogue-create');
   const { m } = await import('../src/paraglide/messages.js');
-  const { setLocale } = await import('../src/paraglide/runtime.js');
+  const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
+  const previousLocale = getLocale();
   setLocale('en', { reload: false });
   const host = window.document.createElement('main');
   window.document.body.append(host);
   const root = createRoot(host as unknown as HTMLElement);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   const canvas = within(host as unknown as HTMLElement);
-  const user = userEvent.setup({ document: window.document });
+  const { user, choose, type: typeText, clear } = contributor();
   let generation = 0;
   const mount = async (element: Parameters<typeof root.render>[0]) => {
     await act(async () =>
@@ -303,12 +255,22 @@ test('Creation corrections lead with current human fields, disclose exact failur
       if (!host.querySelector('#create-label-0')) throw new Error('Waiting for the production creation form');
     });
   };
+  const setName = async (input: HTMLInputElement, value: string) => {
+    if (input.value) await clear(input);
+    await typeText(input, value);
+    expect(input.value).toBe(value);
+  };
   const fill = async () => {
-    await act(async () => {
-      await user.type(canvas.getByRole('textbox', { name: m.catalogue_create_label() }), 'A new film');
-      const select = canvas.queryByRole('combobox', { name: m.catalogue_create_type() });
-      if (select && selectValue(select) !== 'schema:Movie') await chooseSelect(select, 'schema:Movie');
-    });
+    const select = canvas.queryByRole('combobox', { name: m.catalogue_create_type() });
+    if (select && selectValue(select) !== 'schema:Movie') await choose(select, typeLabel);
+    await setName(canvas.getByRole('textbox', { name: m.catalogue_create_label() }), 'A new film');
+  };
+  const addFact = async (name: string) => {
+    const selector = canvas.getByRole('combobox', { name: m.character_add_fact() });
+    await choose(selector, name);
+    const add = selector.closest('fieldset')!.querySelector(':scope > button')!;
+    expect(add.textContent).toBe(m.correction_add());
+    await act(async () => user.click(add));
   };
   const submit = async () => {
     await act(async () => {
@@ -316,11 +278,11 @@ test('Creation corrections lead with current human fields, disclose exact failur
     });
   };
   const codes = (region: Element) => Array.from(region.querySelectorAll('code'), (node) => node.textContent);
+  const fixture = catalogueCreateFixture();
+  const definitions = await fixture.transport.definitions();
+  if (!definitions.ok) throw new Error('Expected the admitted creation definitions');
+  const typeLabel = definitions.types.find((type) => type.id === 'schema:Movie')!.label;
   try {
-    const fixture = catalogueCreateFixture();
-    const definitions = await fixture.transport.definitions();
-    if (!definitions.ok) throw new Error('Expected the admitted creation definitions');
-    const typeLabel = definitions.types.find((type) => type.id === 'schema:Movie')!.label;
     await mount(
       createElement(CreateSubjectForm, {
         locale: 'en',
@@ -347,11 +309,12 @@ test('Creation corrections lead with current human fields, disclose exact failur
     expect(codes(typeDetails)).toEqual(['schema:Movie']);
     expect(typeDetails.querySelector('dt')!.textContent).toBe(m.catalogue_creation_type_id());
     await submit();
-    const alert = canvas.getByRole('alert');
+    const alert = canvas.getByText(m.catalogue_create_invalid()).closest('[role="alert"]')!;
     const link = within(alert).getByRole('link', { name: m.catalogue_create_label() });
     expect(link.getAttribute('href')).toBe('#create-label-0');
     const name = canvas.getByRole('textbox', { name: m.catalogue_create_label() });
     expect(name.getAttribute('aria-describedby')).toContain('create-label-0-error');
+    expect(canvas.getByText(m.catalogue_create_validation_name_required()).getAttribute('role')).toBe('alert');
     expect(name.getAttribute('aria-invalid')).toBe('true');
     await act(async () => {
       await user.click(link);
@@ -398,7 +361,7 @@ test('Creation corrections lead with current human fields, disclose exact failur
     expect(host.querySelector('#create-type')!.textContent).not.toContain('schema:Movie');
     expect(codes(host)).toEqual(['schema:Movie']);
 
-    // The real Screen producer has Profile.control, no errorLabel, and heading text from its admitted definition.
+    // Keep the exact Screen value target while its released heading and language refresh.
     const screen = screenProfileFixture();
     const read = await screen.transport.load();
     if (!read.ok) throw new Error('Expected the screen profile definitions');
@@ -415,25 +378,23 @@ test('Creation corrections lead with current human fields, disclose exact failur
       }),
     );
     await fill();
-    await act(async () => {
-      await chooseSelect(canvas.getByRole('combobox', { name: m.character_add_fact() }), 'schema:duration');
-      await user.click(canvas.getByRole('button', { name: m.correction_add() }));
-    });
+    await addFact(longLabel);
     await submit();
-    const screenAlert = canvas.getByRole('alert');
+    const screenAlert = canvas.getByText(m.catalogue_create_invalid()).closest('[role="alert"]')!;
     const correction = within(screenAlert).getByRole('link', { name: longLabel });
-    expect(correction.getAttribute('href')).toBe(`#${encodeURIComponent(screenFactId('schema:duration'))}`);
+    const row = canvas.getByRole('heading', { name: longLabel }).closest('section')!;
+    expect(row.id.startsWith(screenFactId('schema:duration') + '-')).toBe(true);
+    const field = window.document.getElementById(`${row.id}-fact-value`)!;
+    expect(row.contains(field)).toBe(true);
+    expect(correction.getAttribute('href')).toBe(`#${encodeURIComponent(field.id)}`);
     expect(correction.getAttribute('lang')).toBe('ja');
     expect(correction.classList.contains('[overflow-wrap:anywhere]')).toBe(true);
     expect(correction.textContent).not.toContain('/statements/');
     await act(async () => {
       await user.click(correction);
     });
-    const field = host.querySelector(`#${screenFactId('schema:duration').replaceAll('%', '\\%')}`)!;
     expect(field.contains(window.document.activeElement)).toBe(true);
-    await waitFor(() =>
-      expect(decodeURIComponent(window.location.hash.slice(1))).toBe(screenFactId('schema:duration')),
-    );
+    await waitFor(() => expect(decodeURIComponent(window.location.hash.slice(1))).toBe(field.id));
     expect(screen.creation.calls).toEqual([]);
     expect(codes(screenAlert).some((value) => value?.startsWith('/statements/schema:duration/'))).toBe(true);
     expect(Array.from(screenAlert.querySelectorAll('details')).every((details) => !details.open)).toBe(true);
@@ -441,16 +402,18 @@ test('Creation corrections lead with current human fields, disclose exact failur
     current = { ...read, release: structuredClone(read.release) };
     current.release.properties['schema:duration']!.labels = { en: updatedLabel };
     await act(async () => {
-      await user.click(canvas.getByRole('button', { name: m.correction_retry() }));
+      await client.invalidateQueries({ queryKey: ['screen-profile'] });
     });
     await waitFor(() => within(screenAlert).getByRole('link', { name: updatedLabel }));
+    expect(correction.getAttribute('lang')).toBe('en');
+    expect(correction.getAttribute('href')).toBe(`#${encodeURIComponent(field.id)}`);
     expect(within(screenAlert).queryByRole('link', { name: longLabel })).toBeNull();
     expect(canvas.getByRole('textbox', { name: m.catalogue_create_label() }).value).toBe('A new film');
     // This producer falls back to a property ID when its label is absent; that ID cannot lead the correction.
     current = { ...current, release: structuredClone(current.release) };
     current.release.properties['schema:duration']!.labels = {};
     await act(async () => {
-      await user.click(canvas.getByRole('button', { name: m.correction_retry() }));
+      await client.invalidateQueries({ queryKey: ['screen-profile'] });
     });
     await waitFor(() => within(screenAlert).getByRole('link', { name: m.catalogue_creation_field_unknown() }));
     expect(within(screenAlert).queryByRole('link', { name: 'schema:duration' })).toBeNull();
@@ -483,9 +446,9 @@ test('Creation corrections lead with current human fields, disclose exact failur
       );
       // The UI locale does not silently change the language in the user's retained terms.
       const formName = canvas.getByRole('textbox', { name: m.catalogue_create_label({}, o) });
+      await setName(formName, '映画 — A film');
+      await choose(canvas.getByRole('combobox', { name: m.catalogue_create_type({}, o) }), typeLabel);
       await act(async () => {
-        await user.type(formName, '映画 — A film');
-        await chooseSelect(canvas.getByRole('combobox', { name: m.catalogue_create_type({}, o) }), 'schema:Movie');
         await user.click(canvas.getByRole('button', { name: m.catalogue_create_submit({}, o) }));
       });
       const unknownAlert = canvas.getByRole('alert');
@@ -586,9 +549,8 @@ test('Creation corrections lead with current human fields, disclose exact failur
     expect(currentRows.map((row) => row.statement.property.id)).toEqual(['schema:isPartOf']);
     expect(currentRows[0]!.statement.value).toEqual({ type: 'value', content: partChoice.id });
 
+    await addFact(creditLabel);
     await act(async () => {
-      await chooseSelect(canvas.getByRole('combobox', { name: m.character_add_fact() }), 'wdt:P725');
-      await user.click(canvas.getByRole('button', { name: m.correction_add() }));
       oldCredit([retiredChoice]);
     });
     const newCredit = currentRows.find((row) => row.statement.property.id === 'wdt:P725')!;
@@ -602,10 +564,8 @@ test('Creation corrections lead with current human fields, disclose exact failur
       content: creditChoice.id,
     });
 
-    await act(async () => {
-      await user.type(canvas.getByRole('textbox', { name: m.catalogue_create_label() }), 'A new episode');
-      await user.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
-    });
+    await setName(canvas.getByRole('textbox', { name: m.catalogue_create_label() }), 'A new episode');
+    await submit();
     const sealed = structuredClone(screenCommands[0]!);
     const sealedStatements = (
       screenCommands[0]!.item as InitialSubject & { statements: Record<string, StatementInput[]> }
@@ -649,7 +609,10 @@ test('Creation corrections lead with current human fields, disclose exact failur
     await fill();
     await submit();
     expect(canvas.getByRole('alert').textContent).toContain(m.catalogue_create_uncertain());
-    expect(canvas.getByRole('textbox', { name: m.catalogue_create_label() }).disabled).toBe(true);
+    const lockedName = canvas.getByRole('textbox', { name: m.catalogue_create_label() });
+    expect(lockedName.closest('fieldset')!.disabled).toBe(true);
+    await act(async () => user.type(lockedName, ' forbidden edit'));
+    expect(lockedName.value).toBe('A new film');
     const original = structuredClone(uncertain.calls[0]);
     await act(async () => {
       await user.click(canvas.getByRole('button', { name: m.catalogue_create_retry() }));
@@ -722,14 +685,14 @@ test('Creation corrections lead with current human fields, disclose exact failur
       await submit();
       if (scenario === 'invalid') {
         expect(recovery.refreshes).toBe(1);
-        expect(canvas.getByRole('alert').textContent).toContain(m.catalogue_create_refresh());
+        expect(canvas.getByText(m.catalogue_create_invalid()).closest('[role="alert"]')!.textContent).toContain(
+          m.catalogue_create_refresh(),
+        );
         expect(selectValue(canvas.getByRole('combobox', { name: m.catalogue_create_type() }))).toBe('schema:Movie');
         const name = canvas.getByRole('textbox', { name: m.catalogue_create_label() });
         expect(name.value).toBe('A new film');
         const failedKey = recovery.calls[0]!.key;
-        await act(async () => {
-          await user.type(name, ' corrected');
-        });
+        await setName(name, name.value + ' corrected');
         expect(name.getAttribute('aria-invalid')).toBe('false');
         recovery.setScenario('ready');
         await submit();
@@ -757,10 +720,6 @@ test('Creation corrections lead with current human fields, disclose exact failur
     await act(async () => root.unmount());
     client.clear();
     host.remove();
-    await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    setLocale(previousLocale, { reload: false });
   }
 });

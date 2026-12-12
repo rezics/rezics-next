@@ -1,6 +1,6 @@
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import type { StudioFailure, StudioResult } from './contract';
-import type { HostedOwnerViewer, HostedTarget } from './hosted-contract';
+import { sameHostedTarget, type HostedOwnerViewer, type HostedPostTarget } from './hosted-contract';
 import type { SourceConsentReceipt, SourceConsentRequest } from './hosted-source-consent-contract';
 
 export type SourceConsentTransport = (
@@ -8,7 +8,7 @@ export type SourceConsentTransport = (
   signal: AbortSignal,
   csrfToken: string,
 ) => Promise<StudioResult<SourceConsentReceipt>>;
-export type SourceConsentSelection = Readonly<{ catalogueId: string; target: HostedTarget }>;
+export type SourceConsentSelection = Readonly<{ catalogueId: string; target: HostedPostTarget }>;
 export type SourceConsentState =
   | Readonly<{ kind: 'inactive' | 'ended' }>
   | Readonly<{
@@ -27,13 +27,7 @@ type Options = {
 
 function sameSelection(a: SourceConsentSelection | null, b: SourceConsentSelection | null): boolean {
   if (!a || !b) return a === b;
-  return (
-    a.catalogueId === b.catalogueId &&
-    a.target.threadId === b.target.threadId &&
-    a.target.postId === b.target.postId &&
-    a.target.revisionId === b.target.revisionId &&
-    a.target.sha256 === b.target.sha256
-  );
+  return a.catalogueId === b.catalogueId && sameHostedTarget(a.target, b.target);
 }
 
 /** One selected version and one receipt in memory. No lookup, list, URL, storage or publication side effect. */
@@ -114,7 +108,9 @@ export class HostedSourceConsentVisit {
     );
   };
   issue = async () => {
-    if (!this.current() || !this.selection || this.pending || this.receipt || this.request) return;
+    if (!this.current() || !this.selection || this.pending || this.request) return;
+    // Another visit may have revoked or replaced the grant. Only a fresh issue can confirm its current receipt.
+    this.receipt = null;
     this.pending = {
       kind: 'issue',
       body: { catalogueId: this.selection.catalogueId, target: { ...this.selection.target } },

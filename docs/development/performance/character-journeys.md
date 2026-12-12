@@ -1,0 +1,201 @@
+# One Character across communities
+
+## How much work should a credit page need?
+
+A guest reads 25 works by one author or follows a signed cursor to the middle of a translator's editions.
+The [mounted check](../../../services/kernel/test/semantic/growth-current-credit-pages.test.ts) retains
+the part filter, role qualifier, English label, statement, source, ordering and continuation. Grow the
+number of credited holders from 64 to 512 to 4,096 against 2,048 unrelated Books.
+
+For this fixture, 25 visible credits require at most 26 ordered incoming keys with lookahead. The summary
+set has at most 28 IDs, comprising the 25 holders, one Person and two shared qualifiers. If each summary
+selects up to 12 representative editions, the total selected keys `K` cannot exceed 336. The proposed
+[ordered read](../../../services/kernel/src/semantic/summaries-representative-editions.sql) needs at most
+28 range starts, `K` matching keys and `K` exact payload probes in a single SQL call. Only the last
+two terms count matched outbound rows. This bound excludes tree descent, selected facts, authorization,
+private overlays, redirections and pages with different qualifier fan-out.
+
+**Decision before the next trial.** At 512 credits, B `mxjpzxjn-760b055a` examined 84 unrelated outbound
+rows on the translator page. With no representatives, expect 609 − 84 = 525 rows and the same 26
+non-control SQL calls. For a plan examining `M` outbound rows, the two probes per selected key save
+examined rows only when `M > 2K` at equal per-row cost. At `M = 84` that means fewer than 42 keys.
+The actual break-even includes index descent and heap fetch cost. Compare blocks and rows independently.
+An already selective dense plan can lose. Require the unforced ordered index, the same physical bounds
+at every scale, exact pagination, [representative cover and language choice](../../../services/kernel/test/semantic/graph-summaries.test.ts)
+and rejection of a mismatched home. Stop on an order, authorization, freshness or evidence mismatch.
+
+B `mxjppv93-20357689` found 33,410 and 34,617 rows on the first two midpoint scales. At 512,
+20,569 were Subjects and 13,701 were revisions. Checking the supplied home against the requested
+route and the stored route against that exact key reduced those totals to 525 and 609 in
+`mxjpzxjn-760b055a`. The first author page used 525/525/525 rows, 1,572/1,574/1,602 blocks and
+26 calls. The midpoint still selected `outbound_link_source_rows` at 512, so that run failed.
+The [joint growth check](../../../services/kernel/test/semantic/growth-inverse-pages.test.ts) also adds
+500 unrelated Books per credit. B `mxjoi8mr-b06d8afb` exceeded 60 seconds on both attempts. Preparing
+the first 32,000 Books alone took 46.90 and 43.32 seconds. Large-data qualification remains open.
+
+B `mxjqkax0-bb4b21fa` then selected the ordered index, returned the correct pages and held at
+525 rows and 26 calls at every scale in both attempts. First-page blocks were 1,559/1,560/1,588
+and 1,552/1,554/1,582. Midpoint blocks were 1,619/1,671/1,775 and 1,605/1,664/1,775. Both midpoint
+series failed the constant-block bound. The first attempt spent 114 additional blocks in
+`semantic.fact`. There were no sequential scans of that table.
+
+**Decision before changing the fact reads.** A 3% interval at each endpoint allows differences
+of 101.82 and 101.4 blocks. The 156 and 170 observed differences exceed those by 54.18 and 68.6.
+Here 28 image and 25 date slots are empty. Their descriptive index does not grow with incoming
+credits. Both page validation and final reread also probe 25 identical slot and candidate heads.
+If the wider index adds one level, eliminating these descents saves `53 + 2m` blocks of growth
+for `m` matching heads, with separate proofs in the two snapshots. At `m = 25`, predict gaps
+of 53 and 67, at most 475 examined rows and 26 calls. Recompute the interval from measured blocks.
+At equal probe cost, reuse pays only when the saved descents exceed the extra cost of reading
+the head fields. Require the older same-slot candidate to survive, an expanded slot to retain
+editorial control and current cover withdrawal to remain immediate. Retain the original bound.
+
+**Verification boundary.** The last measured revision is `5660c4bc89be9`. The same B check
+passed source withdrawal, graph summaries, language selection and release cards. Setting up the
+101-tuple cover case stopped on a 429 before its read. The [fixture](../../../services/kernel/test/semantic/support/shared-summary-cover-fixture.ts)
+at `950fa565626e6` permits one delayed retry of an explicitly unapplied acceptance or adoption
+using the same key. The fact-read changes at `35aa205df61dc` and that fixture remain untested.
+The two failed midpoint series and interrupted cover setup remain open evidence.
+
+## What changes when a community forms?
+
+[Create the cited Character](../../../services/kernel/test/community/character-reuse-http.test.ts)
+before either Realm. Each adoption keeps the same Subject ID and Work link. A Realm's local selection
+survives a Global correction. Removing its adoption removes only its association. The
+[separate source test](../../../services/kernel/test/community/character-reuse-source-http.test.ts)
+checks current disclosure with the worker paused, including historical explanations. A historical
+citation cannot override a current takedown. A private discussion stays outside the public visit.
+The [membership checks](../../../services/kernel/test/community/membership.test.ts) require current
+consent after a competing join. Removing an implied follow on a ban requires the same Realm and
+publication transaction, including replay after lost acknowledgement.
+
+For `r = 0, 1, 2` visible adoptions the direct Character GET held at 18 SQL calls. The public directory
+medians fit `17 + 45r` then `17 + 20r` across 12 visits per width on C (`mxjicmxw-02221dbd` and
+`mxjk0klz-e439b398`). Reusing the Realm observed during final publication validation saves 25 calls
+per admitted row, 50 at two. Keep the Subject, publication head, exact container, current membership
+and ban checks. Skipped private rows and later cursor pages need separate measurement.
+
+The [fixed-width read](../../../services/kernel/test/community/growth-character-reuse.test.ts) in C
+`mxjnapnl-28607d97` used 229 calls in all 15 samples. It combined direct entry, one Realm, one Work
+and overview. Each axis added 64/512/4,096 adoptions, incoming references, revisions, posts or votes
+while retaining earlier axes. At 64 incoming references it still examined 41,070 rows, falling to
+1,558 at 512 and 4,096.
+
+## How does a wider page change the cost?
+
+C `mxjlt2fc-db63e09a` and `mxjmheg3-771ac8b0` measured 12 mounted visits per cell. The formulas
+fit median SQL counts for `w = 1, 8` linked works at a limit of 20 and the same two languages.
+They describe those widths only. Each additional work originally cost seven guest calls or nine
+signed calls. [Batching visibility and pending merges](../../../services/kernel/test/community/character-credit-http.test.ts)
+removed this slope while preserving current labels and immediate credit withdrawal.
+
+| Visit | Guest, zh-Hant | Signed, en |
+| --- | ---: | ---: |
+| Incoming works, original → batched | `40 + 7w` → 44 | `50 + 9w` → 53 |
+| Overview, original → batched | `232 + 7w` → 236 | `316 + 9w` → 319 |
+| Empty local relation preview, original → checked | 44 → 36 | 60 → 44 |
+
+For the [local preview](../../../services/kernel/test/community/character-context-http.test.ts),
+a negative check avoids eight ordered merges and, for the owner, eight private listings. A positive
+check can add one query when all properties need their original reads. If each SQL call costs the
+same and `p` is the fraction of empty visits, expected savings in this two-case model are
+`8p − (1 − p)` for guests and `16p − (1 − p)` for owners. Break-even is 1/9 and 1/17 respectively.
+Partially populated previews and unequal query costs need their own distribution.
+
+## What does an approved correction cost?
+
+The [editor race](../../../services/kernel/test/community/character-edit-race-http.test.ts) offers
+100 reads/s for 3.6 seconds with 12 reader permits under `REZICS_CHARACTER_READERSHIP=1` and
+`REZICS_CHARACTER_REALMS=adjacent`. Two editors submit against the same approved head
+after 1.2 seconds. The 100 ms arrival budget and equal mix are diagnostic. C `mxjmheg3-771ac8b0`
+placed the active Realm and Character on adjacent homes. Each cell gives p50/p95/p99 milliseconds
+for 120 original offers, including dispatch delay.
+
+| Additional adoptions and credits | Global guest | Inherited guest | Local owner | Timely |
+| ---: | ---: | ---: | ---: | ---: |
+| 0 | 9.25/20.12/41.13 | 13.26/23.61/43.09 | 17.25/36.63/42.34 | 360/360 |
+| 4,096 | 10.45/22.28/33.51 | 14.18/30.01/42.33 | 18.56/36.32/45.36 | 360/360 |
+
+At 4,096, one approval succeeded in 96.99 ms and the stale attempt returned 409 in 113.03 ms.
+The first post-acknowledgement reads finished after 31.6, 16.1 and 28.4 ms in column order. Global
+and inherited views showed the winner. The local view retained its own selection. After a separate
+review and adoption, both shared views changed again. The Character gained two revisions and two
+events. The other 4,099 revisions, 4,098 publications and 4,097 links were unchanged. Three views
+bound first observed visibility. They do not certify every dependent page.
+
+For one corrected fact with `h` inheriting views and `l` independently pinned views, `1 + h`
+selections change, including Global. All `l` pins keep their own selection. Here `h = l = 1`
+were observed. The two approvals each wrote one Character revision and emitted one Character
+event. The 4,096 additional pairs measure dependency breadth only.
+
+The two reader rounds including the competing commands used 12,595/12,599 foreground SQL calls,
+2,405/2,156 app CPU ms and 3,605/3,610 wall ms. The finite difference is `4 / 4096` SQL calls per
+added adoption and credit pair per round. The separate recovery approval used 88 calls at both
+sizes. Neither measurement includes the downstream work of publication. Peak readers were five.
+At 100 offers/s, 12 permits imply a mean service-time ceiling of 120 ms for steady throughput.
+The observed occupancy was only 11.6%/12.4%. Both user checkpoints settled in 1.44/2.00 seconds
+with two recurring maintenance jobs outstanding. At 4,096 the pending maintenance witnesses moved
+from 4,018 to 3,938. The 80 further direct wakes left the recorded frontier job count at one.
+
+For `D` validated direct Realm wakes and `S` distinct scope invalidations, the
+[discovery consumer](../../../services/kernel/test/community/realm-discovery-frontier-effects.test.ts)
+keeps `D + S` receipts. New workflow starts for that consumer fall from `D + S` to `S`. At
+`D = 2, S = 4` the four scope obligations survived checkpoint replay. Invalid payloads still
+reach validation. For 128 direct wakes alone on C (`mxjkvlwr-7bcb7b9d` and `mxjmheg3-771ac8b0`),
+dispatch took 168.2/58.0 ms, settlement 7,197.0/59.9 ms and app CPU 838.3/98.9 ms. The samples
+measure one batch pair per run. They do not bound the later dependency traversal of a scope.
+
+Host and placement matter. The earlier B run `mxjka322-9495e7d5` at 4,096 produced 257 timely,
+101 late and two unissued of 360. Across both scales C `mxjlt2fc-db63e09a` had 712 timely, seven
+late and one unissued out of 720. B `mxjm3xm1-72d2f2cc` had 692 timely, 24 late and four unissued.
+These runs establish no isolated wall-time speedup or public capacity.
+
+## What belongs to the links receiver?
+
+Each changed credit in the [projection check](../../../services/kernel/test/semantic/growth-inverse-projection.test.ts)
+has three rows for base, role and part. With one receiving home, no redirects and pages of 100,
+`n` credits require `ceil(3n / 100)` redirect reads when each command reads its own current heads.
+For `p = ceil(3n / 100)`, the measured non-control query counts fit `5 + 5p + 3n` before and
+`5 + 6p` after. The saving is `3n − p` because probes are shared only within each command.
+Forwarding and a retry each require a new check.
+
+B `mxjpf5ak-bd68a850` and `mxjppv93-20357689` processed the same 500-credit shape. Redirect probes
+fell from 1,500 to 15. That factor of 100 applies only to redirect probes. All non-control SQL fell
+from 1,580 to 95, plus 48 controls in both. Blocks were 140,979/140,983. Single instrumented elapsed
+samples were 1,915.58/1,619.63 ms. Both retained 212,601 examined rows and failed the linear row bound.
+Source commits, write bases and erasure provenance accounted for 198,540 of those rows.
+
+To separate the growth of those small tables, B `mxjpzxjn-760b055a` first applied 1,024 independent
+receiving commands in 18.52 s, consuming 6.89 app CPU s. At 10/100/500 credits the same limit
+then passed with 471/4,623/23,091 rows, 4,905/37,461/183,689 blocks and 11/23/95 calls. At constant
+input and growing in-degree it retained 471 rows and 11 calls. This isolates a ledger population
+effect. It leaves the original cold-ledger cost visible.
+
+## From a linked Work to an edition
+
+For [a Work followed by its editions](../../../services/kernel/test/semantic/relation-page-summaries.test.ts),
+the direct entry cost 13 SQL calls. At 4, 16 and 20 visible editions the original comparison fit
+`55 + 9n` calls. Batching membership checks, current fields and provenance reduced that to 53 at
+each tested width. Above 20, memberships remain visible and cards are explicitly unavailable.
+
+| Requested | Comparison SQL, original → batched | Original ms, first run | Original ms, retry | Batched ms |
+| ---: | ---: | ---: | ---: | ---: |
+| 4 | 91 → 53 | 50.47/75.00 | 45.88/75.42 | 56.80/77.73 |
+| 16 | 199 → 53 | 118.88/144.04 | 107.64/139.48 | 52.37/62.19 |
+| 20 | 235 → 53 | 117.53/180.74 | 117.76/163.50 | 51.63/74.09 |
+| 21 | unmeasured → 44 | — | — | 40.36/96.01 |
+| 64 | 44 → 44 | 29.44/47.50 | 29.47/44.82 | 70.02/127.45 |
+
+Each timed cell covers 12/12 mounted comparisons, p50 and max, where p95 and p99 both equal max.
+C `mxjnmesk-ed6fbfbc` and B `mxjpf5ak-bd68a850` had different host load. Only structural counts
+support attribution. B `mxjnc5xv-c27a81f7` first encountered an unsettled Work projection, with
+one failed and 11 unissued offers. Across the seven captured runs including intermediate changes
+and retries, 468 of 480 offered visits completed. Keep each response width separate.
+
+The original 4/16/64 mixed response still violated the block bound. The same-response checks passed.
+Summaries alone at 4/16/64 used 14 calls and 311/1,067/4,122 blocks. Available cards at 1/4/16 used
+20 calls and 140/373/1,306 blocks. These lower-level probes exclude the mounted route's other work.
+
+B `mxjppv93-20357689` found that withholding one developer still exposed the other through the
+card's shared summaries. B `mxjpzxjn-760b055a` verified that [the whole field stays private](../../../services/kernel/test/semantic/work-release-cards.test.ts)
+while the publisher and the visible developer's own page remain available.

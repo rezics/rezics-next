@@ -157,7 +157,7 @@ export function EditConflictRecovery({
         ref={focus.popup}
         className={
           presentation
-            ? 'min-w-0 max-w-6xl! grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden! text-start p-4 sm:p-6'
+            ? 'min-w-0 max-w-6xl! grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(min(12rem,40dvh),1fr)_auto] overflow-y-auto text-start p-4 sm:p-6'
             : 'min-w-0 max-w-lg grid-cols-[minmax(0,1fr)] text-start sm:max-w-xl'
         }
         initialFocus={keepButton}
@@ -168,10 +168,12 @@ export function EditConflictRecovery({
           <AlertDialogDescription>{m.thread_edit_replace_description()}</AlertDialogDescription>
         </AlertDialogHeader>
         {invalidation ? (
-          <p role="alert">{invalidationMessage(invalidation)}</p>
+          <p role="alert" className="min-h-0 overflow-y-auto">
+            {invalidationMessage(invalidation)}
+          </p>
         ) : draft ? (
           <div
-            className="min-h-0 min-w-0 overflow-y-auto overscroll-contain"
+            className="min-h-0 min-w-0 overflow-y-auto"
             onClickCapture={guardReading}
             onKeyDownCapture={guardReading}
             onPointerDownCapture={guardReading}

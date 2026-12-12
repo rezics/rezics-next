@@ -1,10 +1,12 @@
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
+import { ArrowLeft } from 'lucide-react';
 import { useEffect, useId, useRef, type MouseEvent } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { localizeHref } from '../../paraglide/runtime.js';
+import { realmHomePath } from '../../community/realm-destination';
 import { PageHeading } from '../../shell/page-heading';
 import type { ReportsBulkAction } from '../reports-bulk-action';
 import type { ReportQueueAction } from '../reports-view-action';
@@ -12,13 +14,14 @@ import { WorkbenchAppeal } from '../workbench-appeal';
 import { returnFromWorkbenchHistory, WorkbenchHistory } from '../workbench-history';
 import { WorkbenchReportSelect, WorkbenchSelection } from '../workbench-selection';
 import { WorkbenchTriageSummary, WorkbenchTriageDetails, workbenchTriageIdentity } from '../workbench-triage';
-import { ModerationScope, moderationControl } from '../presentation';
+import { ModerationScope, moderationControl, moderationLink } from '../presentation';
 import { BoardReturn, boardLabel } from '../board-moderation-header';
 import { WorkbenchNavigation, queueLabel } from './navigation';
 import {
   workbenchDirectorySearch,
   workbenchCaseHref,
   workbenchQueueHref,
+  workbenchReadKey,
   workbenchScope,
   workbenchSearch,
   workbenchWithoutContinuation,
@@ -35,6 +38,8 @@ import type { WorkbenchWindowMove, WorkbenchWindowRetry, WorkbenchWindowView } f
 import { WorkbenchWindowNavigation } from './window-navigation';
 
 const control = moderationControl;
+
+export type WorkbenchCaseActivation = WorkbenchCaseReference & { relatedAnchorId?: string };
 
 export type WorkbenchViewProps = {
   page: Pick<WorkbenchRead, 'state' | 'realms' | 'realmsNext' | 'boards' | 'boardsNext' | 'cases' | 'next' | 'search'> &
@@ -68,7 +73,7 @@ export type WorkbenchViewProps = {
   retryWindow?: WorkbenchWindowRetry;
   onWindowMove?: (move: WorkbenchWindowMove, source?: HTMLButtonElement, keyboard?: boolean) => void;
   onRetryWindow?: (source?: HTMLButtonElement, keyboard?: boolean) => void;
-  onOpenCase?: (item: WorkbenchCaseReference, href: string, source?: HTMLAnchorElement, keyboard?: boolean) => void;
+  onOpenCase?: (item: WorkbenchCaseActivation, href: string, source?: HTMLAnchorElement, keyboard?: boolean) => void;
   onReturnAppeal?: (appealId: string, source: HTMLAnchorElement, event: MouseEvent<HTMLAnchorElement>) => void;
 };
 
@@ -90,17 +95,17 @@ function CaseRow({
   number: number;
   showRelated: boolean;
   isCurrent?: () => boolean;
-  onOpenCase?: (item: WorkbenchCaseReference, href: string, source?: HTMLAnchorElement, keyboard?: boolean) => void;
+  onOpenCase?: WorkbenchViewProps['onOpenCase'];
   requestDeparture: (proceed: () => void) => void;
 }) {
   const scope = workbenchQueueScope(search);
   if (!scope) return null;
-  const caseLink = (record: WorkbenchCaseReference, inGroup = false) => {
+  const caseLink = (record: WorkbenchCaseActivation) => {
     const href = localizeHref(workbenchCaseHref(record, search));
     return (
       <a
         aria-label={
-          inGroup
+          record.relatedAnchorId
             ? m.moderation_workbench_related_case({ id: record.id })
             : m.moderation_workbench_open_case({ id: record.id })
         }
@@ -123,6 +128,9 @@ function CaseRow({
           }
         }}
         {...(record.kind === 'appeal' ? { 'data-workbench-appeal-activator': encodeURIComponent(record.id) } : {})}
+        {...(record.kind === 'report' && !record.relatedAnchorId
+          ? { 'data-workbench-report-activator': encodeURIComponent(record.id) }
+          : {})}
       >
         {m.moderation_case_open()}
       </a>
@@ -150,7 +158,7 @@ function CaseRow({
           reportId={item.id}
           search={search}
           {...(isCurrent ? { isCurrent } : {})}
-          caseLink={(id) => caseLink({ kind: 'report', id }, true)}
+          caseLink={(id) => caseLink({ kind: 'report', id, relatedAnchorId: item.id })}
         />
       ) : null}
     </li>
@@ -198,6 +206,11 @@ export function WorkbenchView({
   const unsupported = scope.kind === 'catalogue' && search.queue === 'appeals';
   const admitted = !unsupported && page.state === 'ready' && isCurrent?.() !== false;
   const place = boardId ?? (queueScope?.kind === 'container' ? queueScope.target.id : undefined);
+  // The destination checks its own permissions, including for reports-only moderators.
+  const realmModerationHref =
+    admitted && queueScope?.kind === 'container' && page.readKey === workbenchReadKey(search)
+      ? localizeHref(`${realmHomePath(queueScope.target.id)}/manage?section=moderation`)
+      : undefined;
   const headingId = search.history ? 'workbench-history-heading' : `workbench-queue-${search.queue}`;
   const navigate = (event: MouseEvent<HTMLAnchorElement>, href: string, next?: WorkbenchSearch) => {
     if (isCurrent?.() === false) {
@@ -281,7 +294,18 @@ export function WorkbenchView({
       className="mx-auto w-full min-w-0 max-w-5xl space-y-5 text-foreground [overflow-wrap:anywhere]"
     >
       <header className="min-w-0 space-y-3 border-b pb-4">
-        {place ? <BoardReturn boardId={place} onNavigate={navigate} /> : null}
+        {realmModerationHref ? (
+          <a
+            className={`${moderationLink} min-h-11`}
+            href={realmModerationHref}
+            onClick={(event) => navigate(event, realmModerationHref)}
+          >
+            <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+            {m.rw_insights_manage()}
+          </a>
+        ) : place ? (
+          <BoardReturn boardId={place} onNavigate={navigate} />
+        ) : null}
         <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           {queueScope ? (
             <>

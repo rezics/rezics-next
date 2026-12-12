@@ -31,7 +31,7 @@ const { Window } = await import(createRequire(require.resolve('@puckeditor/core'
 
 const title = `A community for careful reading — ${'UnbrokenRealmTitle'.repeat(12)}`;
 const description = `${'Read together and compare interpretations with care. '.repeat(20)}\n${'UnbrokenDescription'.repeat(24)}\nThe last supplied description sentence.`;
-const spaceSummary = `${'The carrying Space has its own introduction. '.repeat(16)}\nThe last supplied Space summary sentence.`;
+const otherDescription = `${'Another Realm has a different introduction. '.repeat(16)}\nA different Realm summary.`;
 const rulesText = `${'Mark spoilers and respect other readers. '.repeat(28)}\n${'UnbrokenRule'.repeat(24)}\nThe last supplied rule sentence.`;
 const avatar: RealmPresentationImage = {
   ...image,
@@ -55,6 +55,8 @@ type State =
   | 'available'
   | 'no-images'
   | 'optional-unavailable'
+  | 'foreign-media'
+  | 'different-description'
   | 'source-unavailable'
   | 'current-denied'
   | 'orphan-readable'
@@ -70,9 +72,13 @@ async function load(state: State = 'available', suppliedDescription = descriptio
           rules: { state: 'unavailable', value: null },
         }
       : state === 'no-images'
-        ? configured
+        ? { avatar: configured.avatar, banner: configured.banner, rules: configured.rules }
         : {
-            avatar: { state: 'available', value: avatar },
+            avatar: {
+              state: 'available',
+              value:
+                state === 'foreign-media' ? { ...avatar, containerId: '01a1a100-0000-7000-8000-000000000003' } : avatar,
+            },
             banner: { state: 'available', value: banner },
             rules: {
               state: 'available',
@@ -85,7 +91,7 @@ async function load(state: State = 'available', suppliedDescription = descriptio
     ...fields,
   };
   const calls: string[] = [];
-  let realmReads = 0;
+
   const client = createKernelClient('https://kernel.test', {
     fetch: Object.assign(
       async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -93,12 +99,10 @@ async function load(state: State = 'available', suppliedDescription = descriptio
         const path = new URL(request.url).pathname;
         calls.push(`${request.method} ${path}`);
         expect(request.headers.get('authorization')).toBeNull();
-        if (path === `/v1/realms/${available.realmId}`) {
-          realmReads++;
-          if (state === 'protected-denied') return Response.json({ code: 'not_found' }, { status: 404 });
-        }
-        if (path.endsWith('/presentation') && (state === 'source-unavailable' || state === 'current-denied'))
-          return new Response(null, { status: state === 'current-denied' ? 403 : 503 });
+        if (path.startsWith('/v1/realmAddresses/') && state === 'protected-denied')
+          return Response.json({ code: 'not_found' }, { status: 404 });
+        if (path.endsWith('/home') && (state === 'source-unavailable' || state === 'current-denied'))
+          return Response.json({ code: 'unavailable' }, { status: state === 'current-denied' ? 403 : 503 });
         const response = await appearanceRecording(request, snapshot);
         if (!response) throw new Error(`Unexpected header enrichment: ${request.method} ${path}`);
         if (response.realm && typeof response.realm === 'object')
@@ -113,12 +117,13 @@ async function load(state: State = 'available', suppliedDescription = descriptio
                   governanceReadOnly: true,
                 }
               : {}),
-            ...(state === 'removed' && realmReads > 1 ? { state: 'removed' } : {}),
+            ...(state === 'removed' ? { state: 'removed' } : {}),
           };
-        if (response.space && typeof response.space === 'object')
-          response.space = { ...response.space, title: 'Distinct Space identity', summary: spaceSummary };
-        if (response.community && typeof response.community === 'object')
-          response.community = { ...response.community, description: suppliedDescription };
+        if (response.presentation && typeof response.presentation === 'object')
+          response.presentation = {
+            ...response.presentation,
+            description: state === 'different-description' ? otherDescription : suppliedDescription,
+          };
         return Response.json(response);
       },
       { preconnect: fetch.preconnect },
@@ -215,12 +220,18 @@ test('routed identity keeps one member count and reserves artwork and credits fo
         about={<a href={`${appearancePath}?view=about`}>{m.realm_view_about()}</a>}
         participation={<button>{m.realm_join()}</button>}
       />
-      <RealmHomeDetails realm={page.realm} summary showBanner />
+      <RealmHomeDetails realm={page.realm} summary showBanner rulesTarget />
     </>,
   );
   try {
     const header = view.document.querySelector('[data-slot="realm-home-presentation"]')!;
     expect(header.querySelector('h1 a')?.getAttribute('href')).toBe(appearancePath);
+    const target = view.document.getElementById('realm-rules')!;
+    expect(target.textContent).toBe(m.board_community_rules());
+    expect(target.getAttribute('tabindex')).toBe('-1');
+    expect(target.closest('section')?.querySelector('a')?.getAttribute('href')).toBe(
+      `/${getLocale()}/posts/${available.presentation.rules!.postId}/revisions/${available.presentation.rules!.revisionId}`,
+    );
     expect(header.querySelector('h1')?.textContent).toBe(title);
     expect(header.querySelector('[data-slot="avatar"]')).not.toBeNull();
     expect(
@@ -237,7 +248,6 @@ test('routed identity keeps one member count and reserves artwork and credits fo
   }
 });
 
-// Authored UNRUN. These actual-header observations do not establish browser layout or native acceptance.
 test('same-Realm headers have independent associations and supplied children', async () => {
   const { page, calls } = await load();
   if (!page.realm) throw new Error('The recorded Realm is missing');
@@ -310,7 +320,7 @@ test('same-Realm headers have independent associations and supplied children', a
       }
     }
     expect(new Set(ids).size).toBe(6);
-    expect(headers[0]!.textContent).not.toContain(spaceSummary);
+    expect(headers[0]!.textContent).not.toContain(otherDescription);
     expect(headers[0]!.querySelector('h1 a')).toBeNull();
     expect(headers[1]!.querySelector('h1 a')).toBeNull();
     expect(headers[2]!.querySelector('h1 a')).toBeNull();
@@ -331,40 +341,39 @@ test('same-Realm headers have independent associations and supplied children', a
     ])
       expect(view.html).not.toContain(label);
     expect(calls).toEqual(before);
-    expect(calls).toHaveLength(8);
+    expect(calls).toEqual([`GET /v1/realmAddresses/${appearanceAddress}`, `GET /v1/realms/${available.realmId}/home`]);
     expect(calls.every((call) => call.startsWith('GET '))).toBe(true);
   } finally {
     await view.close();
   }
 });
 
-test('hidden presentation emits no DOM, identities, Space context, images, rules, credit or supplied child', async () => {
-  const { page } = await load('current-denied');
-  if (!page.realm) throw new Error('The denied presentation lost its enclosing public Realm');
-  expect(page.realm.presentation?.state).toBe('hidden');
+test('hidden presentation emits no identity, images, rules, credit or supplied child', async () => {
+  const { page } = await load();
+  const hidden = { ...page.realm, presentation: { state: 'hidden', value: null } as const };
   function MustNotMount() {
     throw new Error('A hidden participation child mounted');
   }
-  expect(renderToStaticMarkup(<RealmHomeHeader realm={page.realm} participation={<MustNotMount />} />)).toBe('');
+  expect(renderToStaticMarkup(<RealmHomeHeader realm={hidden} participation={<MustNotMount />} />)).toBe('');
 });
 
 test('native absent images, unavailable optional fields and unavailable public source remain distinct and fully readable', async () => {
-  for (const state of ['no-images', 'optional-unavailable', 'source-unavailable'] as const) {
+  for (const state of ['no-images', 'optional-unavailable', 'foreign-media'] as const) {
     const { page, calls } = await load(state);
     if (!page.realm) throw new Error('An optional source failure hid the public Realm');
-    expect(page.realm.presentation?.state).toBe(state === 'source-unavailable' ? 'unavailable' : 'available');
+    expect(page.realm.presentation?.state).toBe(state === 'foreign-media' ? 'unavailable' : 'available');
     const before = [...calls];
     const view = await render(<RealmHomeHeader realm={page.realm} />);
     try {
-      expect(view.document.querySelector('h2')?.textContent).toBe(title);
+      expect(view.document.querySelector('h1')?.textContent).toBe(title);
       expect(view.document.body.textContent).toContain(description);
-      expect(view.document.body.textContent).not.toContain(spaceSummary);
+      expect(view.document.body.textContent).not.toContain(otherDescription);
       expect(view.html).toContain(m.board_community_members_unknown());
       expect(view.html).not.toContain(m.board_community_members({ count: 0 }));
       expect(view.html).toContain(
         state === 'no-images' ? m.board_community_rules_none() : m.board_community_rules_unavailable(),
       );
-      if (state === 'source-unavailable')
+      if (state === 'foreign-media')
         expect(view.document.querySelector('[role="status"]')?.textContent).toBe(
           m.board_community_source_unavailable(),
         );
@@ -389,19 +398,12 @@ test('native absent images, unavailable optional fields and unavailable public s
   }
 });
 
-test('current denial, protected denial and removed sources disclose no header or cached presentation', async () => {
-  for (const state of ['current-denied', 'protected-denied', 'removed'] as const) {
-    const { page, calls } = await load(state);
-    if (state === 'protected-denied') expect(page.realm).toBeNull();
-    else {
-      expect(page.realm?.presentation).toEqual({ state: 'hidden', value: null });
-      expect(
-        renderToStaticMarkup(<RealmHomeHeader realm={page.realm!} participation={<p>Private participation</p>} />),
-      ).toBe('');
-    }
-    expect(calls.filter((call) => call.endsWith('/presentation'))).toHaveLength(state === 'protected-denied' ? 0 : 1);
-    expect(calls.every((call) => call.startsWith('GET '))).toBe(true);
-  }
+test('named visits reject lost access, removed Realms and unavailable Home without exposing a fallback', async () => {
+  for (const state of ['current-denied', 'protected-denied'] as const)
+    await expect(load(state)).rejects.toMatchObject({ isNotFound: true });
+  await expect(load('different-description')).rejects.toThrow('Realm home source changed');
+  await expect(load('removed')).rejects.toThrow('Realm home source changed');
+  await expect(load('source-unavailable')).rejects.toThrow('Kernel community read failed');
 });
 
 test('a readable orphan retains public content and no inferred join, management or appearance authority', async () => {

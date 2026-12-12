@@ -11,7 +11,8 @@ import {
   type HostedEpubBinding,
   type HostedEpubOffer,
 } from './epub-offer';
-import { createHostedCatalogueApi, type HostedPage, type HostedRead } from './native-api';
+import { createHostedCatalogueApi, sameHostedTarget, type HostedPage, type HostedRead } from './native-api';
+import { nativeBookSelection } from './languages';
 import { bookSelectionFromNative, decodeHostedBookDocument } from './native-mapper';
 
 const maxChapters = 8;
@@ -77,12 +78,14 @@ async function readExport(
     });
     if (result.status === 401 || result.status === 403 || result.status === 404) throw new ExportRefused(404);
     if (result.status !== 200 || result.error || !result.data) throw new ExportRefused(503);
+    const { viewer, item } = result.data;
+    const visibility = item.threadId === null ? item.visibility : item.postVisibility;
     if (
-      result.data.viewer.accountId !== authorId ||
-      result.data.item.catalogueId !== catalogueId ||
-      result.data.item.publicationId !== release ||
-      result.data.item.postVisibility !== 'published' ||
-      result.data.item.title?.trim() !== offer.title
+      viewer.accountId !== authorId ||
+      item.catalogueId !== catalogueId ||
+      item.publicationId !== release ||
+      visibility !== 'published' ||
+      item.title?.trim() !== offer.title
     )
       throw new ExportRefused(404);
   };
@@ -116,15 +119,12 @@ async function readExport(
       continue;
     }
 
-    const selection = bookSelectionFromNative(row);
+    const selection = bookSelectionFromNative(row, catalogueId);
     if (!selection) throw new ExportRefused(404);
     const exact = available(
       await body(catalogueId, row.occurrenceId, {
         ...query,
-        targetPostId: row.target.postId,
-        targetRevisionId: row.target.revisionId,
-        targetSha256: row.target.sha256,
-        ...(selection.bodyLanguage ? { language: selection.bodyLanguage } : {}),
+        ...nativeBookSelection(selection),
       }),
     );
     const { document, occurrence } = exact;
@@ -134,7 +134,7 @@ async function readExport(
       occurrence.kind !== 'chapter' ||
       occurrence.parentId !== row.parentId ||
       occurrence.position !== row.position ||
-      occurrence.target.threadId !== row.target.threadId ||
+      !sameHostedTarget(row.target, occurrence.target) ||
       occurrence.title !== row.title ||
       exact.selectedLanguage !== (selection.bodyLanguage ?? null) ||
       document?.authorId !== authorId ||

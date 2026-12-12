@@ -82,6 +82,14 @@ export const Route = createFileRoute('/studio')({
   component: StudioRoute,
 });
 
+// URLSearchParams and Router can enumerate the same search fields in different
+// orders after an in-place stage write. Keep the authoring visit keyed by values.
+function visitIdentity(search: StudioSearch) {
+  return Object.entries(search)
+    .filter(([key, value]) => key !== 'stageId' && value !== undefined)
+    .sort(([a], [b]) => a.localeCompare(b));
+}
+
 function StudioRoute() {
   const search = Route.useSearch();
   const book = Route.useLoaderData();
@@ -98,7 +106,7 @@ function StudioRoute() {
   return session.state === 'signed-in' ? (
     <Suspense fallback={<StudioPreparing />}>
       <StudioVisit
-        key={JSON.stringify([session.subject, locale, { ...search, stageId: undefined }])}
+        key={JSON.stringify([session.subject, locale, visitIdentity(search)])}
         search={search}
         owner={book?.ok ? book.value : undefined}
         accountId={session.subject ?? null}

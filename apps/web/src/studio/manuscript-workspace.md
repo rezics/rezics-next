@@ -1,0 +1,48 @@
+# Writing an original Book in Studio
+
+In **My Books**, choose **New book**, enter a title and opening text, and save the private Book. The metadata panel lets you change the
+default licence and choose optional Subject references. **Open book** uses the confirmed owner entry
+and leads to an empty outline. **Reopen your books** loads the inventory again after creation. If a recovered
+creation receipt refers to an opening that has since changed or become public, Studio directs you to reopen
+the Book to review its current state. The discussion composer and the option to start a Book from a saved
+discussion opening remain separate choices.
+
+## Chapter drafts and the outline
+
+**New chapter** saves a private working document. **Chapter drafts** lists the Book’s documents independently
+of the outline, including a chapter saved just before an interrupted placement. A page can be empty and still
+offer a continuation. Open a draft by title to edit its current saved version.
+
+**Review append** shows the exact saved text, version, digest and proposed chapter title before adding a new
+occurrence at the end of the outline. The placement title can differ from the private working title. Reopen the
+Book to organize the updated outline or open **Edit at outline anchors**.
+
+To change an existing placement, open its chapter from the outline. The editor shows the destination Book
+and the original placement title while you edit and review the latest working version. It identifies the version
+pinned to that occurrence. **Version history** reads an exact saved version without
+replacing the working copy. Saving an edit leaves every pin in place. **Review new pin** and **Pin this version**
+update just the selected occurrence after a fresh document check against the reviewed version and a conditional
+write against the observed outline revision. The return to the outline reads the current owner and outline page.
+A stale draft or outline requires a new review. Copy any unsaved text before discarding it.
+
+## Opening visibility and publication
+
+**Book opening** edits the title, opening text, licence and Subject references. **Review visibility** shows the
+saved version and explains the effect of the choice. Publishing the opening can restore access to previously
+eligible releases. To change a published opening, withdraw it first. This suspends public access while retaining
+the draft and releases. Each confirmed visibility decision advances the opening revision. Reopen the Book after
+changing visibility to continue with Studio’s separate chapter release review.
+
+## Recovery and private access
+
+The shared rich editor blocks saving a pending or invalid snapshot and waits for outstanding image uploads.
+An existing Book can reserve manuscript images. Saved images use the exact private revision and digest in
+both the editor and historical review. The shared departure guard covers unsaved changes, pending writes and
+unknown results. On an unknown result, retry in the same visit to send the same payload and key. Once a write
+is acknowledged, retrying the observation only reads the result. A new session, including one for the same
+account, retires pending reads, selections and retries. If the workspace ends, choose **Reopen your books**
+to load the current account’s inventory. Open the Book and choose **Chapter drafts** to recover a saved
+chapter that was never placed. Unsaved text does not transfer to another session.
+
+[Private manuscript operations](manuscript-contract.md) · [Command recovery cases](manuscript-editor-visit.test.ts) ·
+[Chapter history and departure](manuscript-workspace.test.tsx)

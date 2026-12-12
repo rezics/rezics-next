@@ -117,7 +117,9 @@ async function projectLinks(partition: number): Promise<void> {
   const projection = linkProjection(db.pool);
   for (let step = 0; step < 200; step++) {
     const result = await projection.run(partition);
-    if (result.status !== 'busy' && result.envelopes === 0) return;
+    if (result.status === 'stopped') throw new Error(`Link projection stopped on ${partition}: ${result.reason}`);
+    if (result.status === 'read' && result.envelopes === 0) return;
+    if (result.status === 'busy') await Bun.sleep(5);
   }
   throw new Error('Semantic link projection did not catch up');
 }
@@ -178,6 +180,13 @@ async function createFixed(
 
 function positionOf(name: string, ordinal: number): number {
   return 1_000_000_000 + createHash('sha256').update(name).digest().readUIntBE(0, 3) * 2_100_000 + ordinal * 128;
+}
+
+// Sparse synthetic positions cannot advance a home driven by real commands and the real link relay.
+// Both anchors still receive the full independent, same-partition semantic population at every scale.
+function sparseLabelRoute(route: number): number {
+  const home = route >>> 4;
+  return home === BOOK_PARTITION || home === HISTORY_PARTITION ? route + 1024 * 16 : route;
 }
 
 function subjectRows(name: string, ordinal: number, route: number): Record<string, readonly Record<string, unknown>[]> {
@@ -494,7 +503,7 @@ test('Batch label fill stays within its bound as its partition grows', async () 
     'semantic-growth-label-fill',
     LABEL_PARTITION,
     0.5,
-    (_ordinal, placed) => placed.route,
+    (_ordinal, placed) => sparseLabelRoute(placed.route),
   );
   const report = await checkGrowth(db, {
     name: 'Batch label fill stays within its bound as its partition grows',
@@ -785,9 +794,12 @@ test('semantic covering reads use unforced indexed access as their populations g
       after_source: start ? holder : nil,
     });
     expect(outbound.map((row) => row.order_key)).toEqual(expected);
-    expect(inbound.map((row) => row.order_key)).toEqual(expected);
+    expect(inbound).toHaveLength(expected.length + 1);
+    expect(inbound.at(-1)).toMatchObject({ metadata_only: true, scan_capped: false, subject: null, order_key: null });
+    const visible = inbound.filter((row) => !row.metadata_only);
+    expect(visible.map((row) => row.order_key)).toEqual(expected);
     expect(outbound.every((row) => row.target === target)).toBe(true);
-    expect(inbound.every((row) => row.subject === holder)).toBe(true);
+    expect(visible.every((row) => row.subject === holder)).toBe(true);
   };
   const indexedScales = new Set<number>();
   const report = await checkGrowth(db, {

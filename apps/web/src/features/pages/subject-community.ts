@@ -12,7 +12,6 @@ import type { KernelClient } from '@rezics/client';
 import {
   attachedDocumentPhotoAlts,
   checkDocument,
-  documentText,
   hasDocumentContent,
   type DocumentSnapshot,
 } from '@rezics/document';
@@ -26,7 +25,7 @@ import { subjectRead } from './subject-read';
 import type { SubjectPageLoad } from './subject-page-load';
 import { assertSubjectPageReadActive, type SubjectPageReadLifetime } from './subject-page-read-lifetime';
 import { isRecord } from './shared';
-import { documentExcerpt } from './document-excerpt';
+import { documentExcerpt, publicPostText } from './document-excerpt';
 import {
   COMMUNITY_POSITION_LIMIT,
   COMMUNITY_PROJECTED_BYTES,
@@ -385,7 +384,7 @@ function project(
     ? reviewBodyAdmitted
       ? documentExcerpt(post.body, 280).text
       : ''
-    : documentText(post.body).replace(/\s+/g, ' ').trim().slice(0, 280);
+    : publicPostText({ availability: post.availability, body: post.body }).replace(/\s+/g, ' ').trim().slice(0, 280);
   const projected: CommunityThread = {
     ...(reviewTarget ? { reviewTarget } : {}),
     ...(parentContext ? { parentContext } : {}),

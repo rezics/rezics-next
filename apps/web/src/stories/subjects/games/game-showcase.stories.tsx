@@ -1,8 +1,10 @@
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { revealSubjectView } from '../open-view';
+import { revealSubjectView, toggleSubjectDisclosure } from '../open-view';
 import accounts from '../../../kernel/recorded/accounts.json';
+import { setCopiesStoryMode } from '../../../kernel/fake/copies-page-stories';
+import { setLibraryProgressStoryMode } from '../../../kernel/fake/library-progress-story';
 import {
   game,
   gameAddOns,
@@ -54,7 +56,18 @@ function GameShowcase({
   const address = subjectHref({ id, label: summary.label.value }, locale);
   const signedIn = state !== 'sparse';
   const configure = useMemo(
-    () => () => prepareGameShowcase(state, signedIn ? artwork : undefined),
+    () => () => {
+      const release = prepareGameShowcase(state, signedIn ? artwork : undefined);
+      if (!signedIn) return release;
+      // This visitor has a Library state for the game, but no supplied copies or progress sessions.
+      setCopiesStoryMode('none');
+      setLibraryProgressStoryMode('none');
+      return () => {
+        setCopiesStoryMode('many');
+        setLibraryProgressStoryMode('recorded');
+        release();
+      };
+    },
     [state, signedIn, artwork],
   );
   const demo = useMemo<GameDemoBundles>(() => {
@@ -133,14 +146,58 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+async function libraryLinks(canvasElement: HTMLElement, id: string) {
+  const locale = getLocale();
+  const title = gameSummary(id, locale).label.value;
+  const group = await within(canvasElement).findByRole(
+    'navigation',
+    { name: m.library_subject_more_options() },
+    { timeout: 15_000 },
+  );
+  const actions = within(group);
+  const progress = actions.getByRole('link', { name: m.library_subject_start_progress() });
+  const copies = actions.getByRole('link', { name: m.library_subject_your_copies() });
+  await expect(progress).toHaveAttribute('href', `/${locale}/library/progress?subjectId=${id}`);
+  await expect(copies).toHaveAttribute('href', `/${locale}/library/copies?subjectId=${id}`);
+  await expect(progress.getBoundingClientRect().top).toBeCloseTo(copies.getBoundingClientRect().top, 0);
+  for (const link of [progress, copies]) {
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAccessibleDescription(title);
+    const bounds = link.getBoundingClientRect();
+    await expect(bounds.left).toBeGreaterThanOrEqual(0);
+    await expect(bounds.right).toBeLessThanOrEqual(canvasElement.ownerDocument.documentElement.clientWidth);
+    await expect(link.scrollWidth).toBeLessThanOrEqual(link.clientWidth);
+  }
+  return { progress, copies };
+}
+
 export const Main: Story = {
   name: 'Work Overview',
   play: async ({ canvasElement }) => {
+    await libraryLinks(canvasElement, game.id);
     const heading = await within(canvasElement).findByRole('link', { name: gameReviewTitles[0]! }, { timeout: 15_000 });
     const row = heading.closest('article')!;
     const content = within(row);
     await expect(row.querySelector('details[open]')).toBeNull();
-    await expect(content.getByText(m.subject_summary_expand(), { exact: true })).toBeVisible();
+    const about = canvasElement.querySelector<HTMLElement>('[data-slot="summary-disclosure"]')!;
+    await expect(within(about).getByText(m.subject_summary_expand())).toBeVisible();
+    const preview = row.querySelector('[data-slot="subject-review-excerpt"]');
+    const more = content.getByText(m.disclosure_show_more(), { exact: true });
+    const toggle = more.closest('summary')!;
+    const ending = () =>
+      within(toggle.closest('details')!).getByText(/The route clues are occasionally too easy to miss/);
+    await expect(more).toBeVisible();
+    await expect(preview).toBeVisible();
+    await expect(ending()).not.toBeVisible();
+    await toggleSubjectDisclosure(toggle, true);
+    await expect(content.getByText(m.disclosure_show_less())).toBeVisible();
+    await expect(preview).not.toBeVisible();
+    await expect(ending()).toBeVisible();
+    await toggleSubjectDisclosure(toggle, false);
+    await expect(more).toBeVisible();
+    await expect(preview).toBeVisible();
+    await expect(ending()).not.toBeVisible();
+    await expect(about.querySelector('details')).not.toHaveAttribute('open');
     const profile = row.querySelector<HTMLElement>('[data-slot="community-native-author"]')!;
     await expect(within(profile).getByRole('link', { name: harbourShowcaseReviewer.displayName })).toBeVisible();
     await expect(
@@ -152,6 +209,14 @@ export const Main: Story = {
     const reactions = bar?.querySelector('[data-slot="feed-reaction-cluster"]');
     await expect(reactions!.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await expect(row.querySelector('[data-slot="subject-review-metadata"] time')).toBeVisible();
+
+    // Leave this overview at the work itself after exercising a review further down the page.
+    const main = within(canvasElement).getByRole('main');
+    main.focus({ preventScroll: true });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    const title = within(main).getByRole('heading', { level: 1 }).getBoundingClientRect();
+    await expect(title.bottom).toBeGreaterThan(0);
+    await expect(title.top).toBeLessThan(window.innerHeight);
   },
   parameters: {
     docs: {
@@ -162,9 +227,36 @@ export const Main: Story = {
     },
   },
 };
+export const LibraryDestinations: Story = {
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const { progress } = await libraryLinks(canvasElement, game.id);
+    progress.focus();
+    await expect(progress).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    const back = await page.findByRole('link', { name: m.library_progress_return_to_subject() }, { timeout: 15_000 });
+    const title = gameSummary(game.id, getLocale()).label.value;
+    await expect(back).toHaveAttribute('href', subjectHref({ id: game.id, label: title }, getLocale()).href);
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    const current = await libraryLinks(canvasElement, game.id);
+    current.progress.focus();
+    await userEvent.tab();
+    await expect(current.copies).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    const filtered = await page.findByText(m.library_copy_filtered_heading({ title }), {}, { timeout: 15_000 });
+    await expect(filtered).toBeVisible();
+    await expect(await page.findByText(m.library_copy_filtered_empty())).toBeVisible();
+  },
+};
 export const SubjectTabJourney: Story = {
   parameters: {
-    docs: { description: { story: 'Use More to inspect artwork, requirements, credits and editions, then open Reviews and return.' } },
+    docs: {
+      description: {
+        story: 'Use More to inspect artwork, requirements, credits and editions, then open Reviews and return.',
+      },
+    },
   },
   play: async ({ canvasElement }) => {
     const tab = (view: string) =>
@@ -205,6 +297,12 @@ export const ExactReleaseReturn: Story = {
 };
 export const Sparse: Story = {
   args: { state: 'sparse' },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    await page.findByRole('heading', { level: 1, name: gameSparse.label }, { timeout: 15_000 });
+    await expect(page.queryByRole('link', { name: m.library_subject_start_progress() })).toBeNull();
+    await expect(page.queryByRole('link', { name: m.library_subject_your_copies() })).toBeNull();
+  },
   parameters: {
     docs: {
       description: {
@@ -216,6 +314,9 @@ export const Sparse: Story = {
 };
 export const ShortAbout: Story = {
   args: { entry: 'short' },
+  play: async ({ canvasElement }) => {
+    await libraryLinks(canvasElement, gameRelated[0]!.id);
+  },
   parameters: {
     docs: {
       description: {

@@ -3,7 +3,6 @@ types:
   wd:Q2620972: 'arc narratif'
   schema:Person: 'personne'
   schema:Organization: 'organisation'
-  schema:SoftwareApplication: 'application logicielle'
   schema:ProductModel: Modèle d’appareil
   rezics:ReleaseGroup: 'groupe de diffusion'
   schema:Place: 'lieu'
@@ -121,7 +120,6 @@ typeDescriptions:
   wd:Q2620972: 'Une suite nommée et ordonnée d’épisodes ou de chapitres d’une œuvre, délimitée par ses premiers et derniers numéros.'
   schema:Person: 'Une personne réelle identifiée dans le catalogue, par exemple un auteur ; les personnages fictifs ont un autre type.'
   schema:Organization: 'Une organisation ou un groupe crédité, par exemple une maison d’édition ou un studio.'
-  schema:SoftwareApplication: 'Une application identifiable, comme un logiciel de lecture ; les jeux et leurs éditions ont des types distincts.'
   rezics:ReleaseGroup: 'Un groupe source identifié par AniDB et associé aux fichiers qu’il diffuse. Son identité reste distincte de chaque fichier et de chaque publication.'
   schema:Place: 'Un lieu géographique ou construit précis, distinct des événements qui s’y déroulent.'
   schema:AdministrativeArea: 'Une région administrative nommée représentée comme un lieu, distincte d’un établissement qui s’y trouve.'

@@ -12,6 +12,7 @@ import {
 } from './patterns/realm-claim-review/example';
 import { confirmReview } from './patterns/realm-claim-review/realm-claim-review.stories';
 import { m } from '../paraglide/messages.js';
+import { localizeHref } from '../paraglide/runtime.js';
 import { RealmClaimReviewView } from '../community/realm-claim-review-page';
 import type { RealmClaimReviewAdapter, RealmClaimReviewRead } from '../community/realm-claim-review';
 
@@ -39,7 +40,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Illustrative response fixtures, not native approval proof. Full UUID references are the longest identifier shape admitted by the production reader; no longer synthetic identifier is passed off as a native result. Inspect these same states at 390 and 1280 pixels, in both directions and locale/theme globals. Interaction assertions are authored and unrun in this delivery.',
+          'Illustrative response fixtures, not native approval proof. Full UUID references are the longest identifier shape admitted by the production reader; no longer synthetic identifier is passed off as a native result. Inspect these same states at 390 and 1280 pixels, in both directions and locale/theme globals.',
       },
     },
   },
@@ -49,10 +50,25 @@ type Story = StoryObj<typeof meta>;
 export const Pending: Story = {
   args: { scenario: 'pending' },
   play: async ({ canvasElement }) => {
-    const view = within(canvasElement);
-    await expect(view.getAllByRole('main')).toHaveLength(1);
-    await expect(await view.findByRole('heading', { name: m.realm_review_heading() })).toBeVisible();
+    const view = within(await within(canvasElement).findByRole('main'));
+    await expect(within(canvasElement).getAllByRole('main')).toHaveLength(1);
+    await expect(view.getByRole('heading', { level: 1, name: m.realm_review_heading() })).toBeVisible();
+    const back = view.getByRole('link', { name: m.realms_heading() });
+    await expect(back).toHaveAttribute('href', localizeHref('/realms'));
+    const queue = view.getByRole('list', { name: m.realm_review_queue() });
+    await expect(within(queue).getByText(reviewRequest.claimantAccountId)).toBeVisible();
     await expect(view.queryByRole('button', { name: m.realm_review_confirm() })).toBeNull();
+    await expect(view.queryByRole('button', { name: m.realm_claim_withdraw() })).toBeNull();
+    await userEvent.click(within(queue).getByRole('button', { name: m.realm_review_review() }));
+    const confirmation = await view.findByRole('region', { name: m.realm_review_confirm_heading() });
+    await expect(
+      within(confirmation)
+        .getAllByText(reviewRequest.realmId)
+        .find((element) => !element.closest('details')),
+    ).toBeVisible();
+    await userEvent.click(within(confirmation).getByRole('button', { name: m.realm_review_cancel() }));
+    await expect(view.getByRole('button', { name: m.realm_review_review() })).toHaveFocus();
+    await expect(back).toHaveAttribute('href', localizeHref('/realms'));
   },
 };
 export const Empty: Story = { args: { scenario: 'empty' } };
@@ -60,16 +76,43 @@ export const Sparse: Story = { args: { scenario: 'sparse' } };
 export const SessionWithheld: Story = {
   args: { scenario: 'withheld' },
   play: async ({ canvasElement }) => {
-    const view = within(canvasElement);
+    const view = within(await within(canvasElement).findByRole('main'));
     await expect(view.getByRole('heading', { name: m.realm_review_heading() })).toBeVisible();
     await expect(view.queryByText(reviewRequest.claimantAccountId)).toBeNull();
     await expect(view.queryByRole('button', { name: m.realm_review_confirm() })).toBeNull();
   },
 };
-export const Denied: Story = { args: { scenario: 'denied' } };
+export const Denied: Story = {
+  args: { scenario: 'denied' },
+  play: async ({ canvasElement }) => {
+    const main = await within(canvasElement).findByRole('main');
+    const view = within(main);
+    await expect(view.getByText(m.realm_review_denied())).toBeVisible();
+    await expect(view.getByRole('link', { name: m.realms_heading() })).toHaveAttribute('href', localizeHref('/realms'));
+    await expect(main).not.toHaveTextContent(reviewRequest.claimantAccountId);
+    await expect(view.queryByRole('button', { name: m.realm_review_review() })).toBeNull();
+    await expect(view.queryByRole('button', { name: m.realm_review_confirm() })).toBeNull();
+  },
+};
 export const Conflict: Story = { args: { scenario: 'conflict' }, play: confirmReview };
 export const UncertainRetry: Story = { args: { scenario: 'uncertain' }, play: confirmReview };
-export const Success: Story = { args: { scenario: 'success' }, play: confirmReview };
+export const Success: Story = {
+  args: { scenario: 'success' },
+  play: async (context) => {
+    await confirmReview(context);
+    const view = within(await within(context.canvasElement).findByRole('main'));
+    const receipt = await view.findByRole('status', { name: m.realm_review_success() });
+    await expect(within(receipt).getByText(reviewRequest.claimantAccountId)).toBeVisible();
+    await expect(receipt.scrollWidth).toBeLessThanOrEqual(receipt.clientWidth);
+    const resume = await view.findByRole('button', { name: m.realm_review_review_current() });
+    resume.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await view.findByText(m.realm_review_empty())).toBeVisible();
+    await expect(view.getByRole('heading', { name: m.realm_review_queue() })).toHaveFocus();
+    await expect(view.queryByRole('status', { name: m.realm_review_success() })).toBeNull();
+    await expect(view.queryByRole('button', { name: m.realm_review_confirm() })).toBeNull();
+  },
+};
 
 // Additional page projections use the same declared request and approval response fixtures.
 function ProjectionPage({
@@ -108,7 +151,7 @@ const withheldProjections = (['unavailable', 'signed-out', 'closed'] as const).m
 export const Confirmation: Story = {
   args: { scenario: 'pending' },
   play: async ({ canvasElement }) => {
-    const view = within(canvasElement);
+    const view = within(await within(canvasElement).findByRole('main'));
     await userEvent.click(await view.findByRole('button', { name: m.realm_review_review() }));
     const confirmation = await view.findByRole('region', { name: m.realm_review_confirm_heading() });
     await expect(within(confirmation).getByText(reviewRequest.claimantAccountId)).toBeVisible();
@@ -134,16 +177,19 @@ export const SignedOut: Story = { render: () => <ProjectionPage {...withheldProj
 export const Closed: Story = { render: () => <ProjectionPage {...withheldProjections[2]!} /> };
 
 async function exactReferences({ canvasElement }: { canvasElement: HTMLElement }) {
-  const view = within(canvasElement);
+  const view = within(await within(canvasElement).findByRole('main'));
   const queue = await view.findByRole('list', { name: m.realm_review_queue() });
   await expect(within(queue).getByRole('heading', { level: 3 })).toHaveTextContent(reviewRequest.claimant!.label);
   await expect(within(queue).getByText(reviewRequest.claimantAccountId)).toBeVisible();
   const details = queue.querySelector('details')!;
   const summary = details.querySelector('summary')!;
-  summary.focus();
+  within(queue).getByRole('button', { name: m.realm_review_review() }).focus();
+  await userEvent.tab();
   await expect(summary).toHaveFocus();
-  await userEvent.keyboard('{Enter}');
+  // Synthetic Enter does not perform the browser's native summary activation.
+  await userEvent.click(summary);
   await expect(details).toHaveAttribute('open');
+  await expect(summary).toHaveFocus();
   for (const value of [reviewRequest.requestId, reviewRequest.realmId]) {
     const reference = within(details).getByText(value, { exact: true });
     await expect(reference).toBeVisible();

@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
+import { useLocation } from '@tanstack/react-router';
+import { setStoryRequestContext, storySessionCsrfToken } from '../../../../.storybook/react-start';
+import { getLocale } from '../../../paraglide/runtime.js';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { expect, within, userEvent, waitFor } from 'storybook/test';
@@ -36,17 +39,48 @@ function longRecoveryIO(): ManagedAccountsIO {
   };
 }
 
-function SettingsExample({ recovery = false, longRecovery = false }: { recovery?: boolean; longRecovery?: boolean }) {
+function useInventoryViewer() {
   const client = useQueryClient();
-  const [io] = useState(() => {
-    // This page's illustrative inventory and browser session share one immutable viewer.
+  const url = useLocation({ select: (location) => location.publicHref });
+  const [ready, setReady] = useState(false);
+  // A document resume checks the story session again. Keep it aligned with the mounted inventory.
+  useLayoutEffect(() => {
+    setStoryRequestContext({ visitor: 'Signed In', accountId: managedViewer, url });
     client.setQueryData(sessionQuery.queryKey, {
       state: 'signed-in',
-      csrfToken: 'story-csrf-token',
+      csrfToken: storySessionCsrfToken(),
       subject: managedViewer,
     });
-    return longRecovery ? longRecoveryIO() : managedAccountsIO();
-  });
+    setReady(true);
+    return () => setStoryRequestContext({ visitor: 'Signed In', url });
+  }, [client, url]);
+  return { client, ready };
+}
+
+function settingsInventory(): ManagedAccountsIO {
+  const read = managedAccountsIO();
+  return async (cursors, signal) => {
+    const result = await read(cursors, signal);
+    if (result.ok && !cursors.organizationsCursor) {
+      result.page.organizations.items.push({
+        account: {
+          id: '019a0000-0000-7000-8000-000000000008',
+          kind: 'organization',
+          handle: null,
+          displayName: 'Archive Volunteers',
+        },
+        role: 'member',
+        navigation: { state: 'unavailable' },
+      });
+    }
+    return result;
+  };
+}
+
+function SettingsExample({ recovery = false, longRecovery = false }: { recovery?: boolean; longRecovery?: boolean }) {
+  const { client, ready } = useInventoryViewer();
+  const [io] = useState(() => (longRecovery ? longRecoveryIO() : settingsInventory()));
+  if (!ready) return null;
   return (
     <AppShell>
       {recovery ? (
@@ -65,7 +99,7 @@ function SettingsExample({ recovery = false, longRecovery = false }: { recovery?
             onClick={() =>
               client.setQueryData(sessionQuery.queryKey, {
                 state: 'signed-in',
-                csrfToken: 'story-csrf-token',
+                csrfToken: storySessionCsrfToken(),
                 subject: managedViewer,
               })
             }
@@ -105,9 +139,16 @@ export const Default: Story = {
     await account.findByRole('list', { name: m.managed_your_account() });
     await expect(account.queryByRole('link', { name: m.account_security_settings() })).toBeNull();
     await expect(account.getByRole('heading', { level: 4, name: 'Independent Reading Group' })).toBeVisible();
-    await expect(account.queryByRole('link', { name: 'Independent Reading Group' })).toBeNull();
-    await expect(account.getByText(m.settings_managed_navigation_unavailable())).toBeVisible();
-    await expect(account.getByText(m.managed_member())).toBeVisible();
+    const group = account.getByRole('link', { name: 'Independent Reading Group' });
+    await expect(group).toHaveAttribute(
+      'href',
+      `/${getLocale()}/settings?panel=compact&managedAccount=019a0000-0000-7000-8000-000000000003#account`,
+    );
+    const restricted = account.getByRole('heading', { level: 4, name: 'Archive Volunteers' }).closest('li');
+    if (!restricted) throw new Error('Missing organization row');
+    await expect(within(restricted).queryByRole('link')).toBeNull();
+    await expect(within(restricted).getByText(m.settings_managed_navigation_unavailable())).toBeVisible();
+    await expect(within(restricted).getByText(m.managed_member())).toBeVisible();
     await expect(account.getByText(m.managed_reconciling())).toBeVisible();
   },
 };
@@ -243,15 +284,11 @@ function inventoryJourney(scenario: InventoryScenario): ManagedAccountsIO {
 }
 
 function InventoryJourneyExample({ scenario, multiple = false }: { scenario: InventoryScenario; multiple?: boolean }) {
-  const client = useQueryClient();
+  const { ready } = useInventoryViewer();
   const [sources] = useState(() => {
-    client.setQueryData(sessionQuery.queryKey, {
-      state: 'signed-in',
-      csrfToken: 'story-csrf-token',
-      subject: managedViewer,
-    });
     return [inventoryJourney(scenario), inventoryJourney('recovery')] as const;
   });
+  if (!ready) return null;
   return (
     <AppShell>
       <ManagedAccountsSection io={sources[0]} initials={settingsContent.initials} />

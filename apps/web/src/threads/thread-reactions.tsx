@@ -1,5 +1,6 @@
 import { websiteSignInHref } from '../session/return-target';
-import { Reactions, voteKinds, type ReactionKind } from '@rezics/ui/reactions';
+import { ENABLED_CONTENT_VOTES, isEnabledContentVote } from '@rezics/client';
+import { Reactions, type ReactionKind } from '@rezics/ui/reactions';
 import { QueryClientContext } from '@tanstack/react-query';
 import {
   useContext,
@@ -14,7 +15,7 @@ import {
 import { flushSync } from 'react-dom';
 import { m } from '../paraglide/messages.js';
 import { getLocale, type Locale } from '../paraglide/runtime.js';
-import { csrfHeaders } from './composer';
+import { sessionCsrfToken } from '../reader/lifetime/index';
 import { changeReaction, readReaction } from './reactions';
 import {
   subjectReactionKinds,
@@ -116,7 +117,7 @@ export function ThreadReactions(props: ThreadReactionsProps) {
   const originCurrent = props.reactionOrigin
     ? props.reactionOrigin.isCurrent() && props.reactionOrigin.reader === expectedReader
     : true;
-  const readOnly = props.readOnly || props.target.kind === 'subject';
+  const readOnly = props.readOnly === true || (props.target.kind === 'subject' && !props.allowedKinds);
   const admitted =
     !readOnly && hydrated && props.signedIn && (props.personalReady ?? true) && sessionReady && originCurrent;
   const key = JSON.stringify([
@@ -231,7 +232,7 @@ function ReactionCaller({
   // A later controlled page read replaces the point read; ordinary rerenders retain it.
   if (resolved && (resolved.sourceCounts !== counts || resolved.sourceValue !== value)) setResolved(null);
   const live = useRef(false);
-  const [headers] = useState(() => (csrfToken === null ? csrfHeaders() : { 'X-CSRF-Token': csrfToken }));
+  const [headers] = useState(() => ({ 'X-CSRF-Token': csrfToken ?? sessionCsrfToken() ?? '' }));
   useLayoutEffect(() => {
     live.current = true;
     return () => {
@@ -375,8 +376,7 @@ function ReactionCaller({
 
   async function onChange(kind: ReactionKind | null) {
     if (!canStart || !current() || discarded || generation !== epoch.current || unresolved.current) return;
-    if (kind !== null && (!voteKinds.some((vote) => vote === kind) || (allowedKinds && !allowedKinds.includes(kind))))
-      return;
+    if (kind !== null && (!isEnabledContentVote(kind) || (allowedKinds && !allowedKinds.includes(kind)))) return;
     const commandId = crypto.randomUUID();
     const focus = keyboardFocus.current;
     if (focus?.stage === 'selection') {
@@ -482,17 +482,17 @@ function ReactionCaller({
         completeCounts={completeCounts}
         disabled={disabled || !canStart || discarded || recovery !== null || recovering}
         {...(allowedKinds ? { allowedKinds } : {})}
-        kinds={target.kind === 'subject' ? subjectReactionKinds : voteKinds}
+        kinds={target.kind === 'subject' && !allowedKinds ? subjectReactionKinds : ENABLED_CONTENT_VOTES}
         labels={labels}
         locale={displayLocale}
-        presentation={target.kind === 'subject' ? 'chips' : 'vote'}
+        presentation={target.kind === 'subject' && !allowedKinds ? 'chips' : 'vote'}
         readOnly={readOnly}
         optimistic={optimistic}
         onChange={onChange}
         value={selection}
         {...(signedIn || readOnly || signInAllowed === false ? {} : { signInHref: websiteSignInHref(returnTo) })}
       />
-      {readOnly && selection && (target.kind === 'subject' || voteKinds.some((kind) => kind === selection)) ? (
+      {readOnly && selection && (target.kind === 'subject' || isEnabledContentVote(selection)) ? (
         <p className="text-sm text-muted-foreground">
           {m.subject_community_your_reaction({ reaction: labels[selection] }, options)}
         </p>

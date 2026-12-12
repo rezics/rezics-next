@@ -21,7 +21,7 @@ export declare function selectHostedCatalogue(deps: HostedDependencies, catalogu
             epoch: number;
             position: bigint;
         }>;
-        post: Readonly<{
+        opening: Readonly<{
             id: string;
             threadId: string;
             revisionId: string;
@@ -33,8 +33,23 @@ export declare function selectHostedCatalogue(deps: HostedDependencies, catalogu
             documentKind: 'opening' | 'reply';
             title: string | null;
             subjectIds: readonly string[];
-        }>;
+        }> | {
+            authorId: string;
+            licence: string;
+            revisionId: string;
+            sha256: string;
+            title: string;
+            visibility: 'draft' | 'published';
+        };
     }>;
+    point: {
+        value: OrderedHostedPlacement;
+        anchor: Readonly<{
+            partition: import("../partition/partition.ts").Partition;
+            epoch: number;
+            position: bigint;
+        }>;
+    } | undefined;
 }>;
 export declare function readHostedCatalogue(deps: HostedDependencies, catalogueId: string, selection: HostedCatalogueReadSelection, context: ReadContext, releaseAuthor?: string): Promise<{
     value: {
@@ -49,6 +64,7 @@ export declare function readHostedCatalogue(deps: HostedDependencies, catalogueI
         epoch: number;
         position: bigint;
     }>[];
+    openingRevisionId?: string;
     currentReleaseAt?: string;
 }>;
 /**
@@ -94,7 +110,7 @@ export declare function readHostedOccurrenceSelection(deps: HostedDependencies, 
                 epoch: number;
                 position: bigint;
             }>;
-            post: Readonly<{
+            opening: Readonly<{
                 id: string;
                 threadId: string;
                 revisionId: string;
@@ -106,8 +122,23 @@ export declare function readHostedOccurrenceSelection(deps: HostedDependencies, 
                 documentKind: 'opening' | 'reply';
                 title: string | null;
                 subjectIds: readonly string[];
-            }>;
+            }> | {
+                authorId: string;
+                licence: string;
+                revisionId: string;
+                sha256: string;
+                title: string;
+                visibility: 'draft' | 'published';
+            };
         }>;
+        point: {
+            value: OrderedHostedPlacement;
+            anchor: Readonly<{
+                partition: import("../partition/partition.ts").Partition;
+                epoch: number;
+                position: bigint;
+            }>;
+        } | undefined;
     };
     placement: OrderedHostedPlacement;
     anchor: Readonly<{
@@ -166,6 +197,7 @@ export declare function resolveHostedOccurrenceMetadata(deps: HostedDependencies
         epoch: number;
         position: bigint;
     }>[];
+    chapterRole?: import("./hosted-chapters-model.ts").HostedChapterRole;
 }>;
 export declare function listHostedChildren(deps: HostedDependencies, catalogueId: string, input: HostedChildrenInput, context: ReadContext): Promise<{
     value: HostedPageView;
@@ -195,7 +227,9 @@ export declare function navigateHostedChapters(deps: HostedDependencies, catalog
 }>;
 type HostedChapterPlacement = Extract<OrderedHostedPlacement, {
     kind: 'chapter';
-}>;
+}> & {
+    selectedLanguage?: string | null;
+};
 type HostedPageTargetGuard = Readonly<{
     final(): Promise<Readonly<{
         anchor: AnchoredPosition;

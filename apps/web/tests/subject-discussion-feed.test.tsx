@@ -102,6 +102,8 @@ test('mixed Subject community deduplicates cards, carries independent continuati
       locale="en"
     />,
   );
+  expect(html).toMatch(/<h1[^>]*>Discussion<\/h1>/);
+  expect(html).not.toContain(`href="${visitHref.replaceAll('&', '&amp;')}"`);
   expect(html).toContain('href="#subject-community-realms"');
   expect(html.indexOf('data-feed-kind="discussion"')).toBeLessThan(html.indexOf('id="subject-community-realms"'));
   expect(html).toContain(`href="${address}/questions"`);
@@ -144,8 +146,9 @@ test('Questions asks only for directly related questions and preserves the selec
       locale="en"
     />,
   );
-  expect(html).toContain(`href="${visitHref}" aria-current="page"`);
-  expect(html).toContain(`href="${address}/discussion"`);
+  expect(html).toMatch(/<h1[^>]*>Questions<\/h1>/);
+  expect(html).not.toContain(`href="${visitHref}"`);
+  expect(html).not.toContain('aria-current="page"');
   expect(html).not.toContain('id="subject-community-realms"');
   const returnHref = `${visitHref}#subject-community-feed`;
   expect(html).toContain(`/publish/${realm.id}/question?returnTo=${encodeURIComponent(returnHref)}`);
@@ -181,8 +184,10 @@ test('Questions keeps the current filter window without assuming permission to a
   );
   expect(html).not.toContain('/publish/');
   expect(html).toContain(`href="${address}/questions?communityCursor=second"`);
-  expect(html).toContain(`href="${address}/questions?realm=${realm.id}&amp;communityCursor=second" aria-current="page"`);
-  expect(html).toContain(`href="${address}/questions?realm=${realm.id}&amp;communityCursor=later#subject-community-feed"`);
+  expect(html).not.toContain(`href="${visitHref.replaceAll('&', '&amp;')}"`);
+  expect(html).toContain(
+    `href="${address}/questions?realm=${realm.id}&amp;communityCursor=later#subject-community-feed"`,
+  );
   expect(html).toContain(`subjectReturn=${encodeURIComponent(`${visitHref}#subject-question-${question.id}`)}`);
 });
 

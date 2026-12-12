@@ -14,6 +14,7 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: { PUBLIC_ORIGIN: 'https://rezics.test' } }));
 const { CollectionReadMembers, CollectionReadingTools } = await import('../src/library/collection-reading');
+const { copyCollectionMemberReference } = await import('../src/library/collection-member-details');
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const search = { type: 'work', 'f.genre': 'fiction', 'l.genre': 'Fiction' };
 const directoryReturn = '/en/library/collections?cursor=directory-next&layout=previews';
@@ -107,9 +108,7 @@ for (const layout of ['list', 'grid'] as const) {
             returnSource,
             listPresentations: presentations,
             comparisonDefinitions: { creator: { labels: { en: 'Full supplied property label' } } },
-            onCopy: async (member) => {
-              copied.push(member.subject!.id);
-            },
+            onCopy: copyCollectionMemberReference,
           }),
         ),
       );
@@ -245,7 +244,8 @@ for (const layout of ['list', 'grid'] as const) {
         expect(subjectVisitReturn(viaAddress, 'en')).toBe(viaAddress);
         const copy = detail()!.querySelector<HTMLButtonElement>(`[data-copy-reference="${id(10 + index)}"]`)!;
         await act(async () => copy.click());
-        expect(copied.at(-1)).toBe(link.href);
+        expect(copied.at(-1)).toBe(url.origin + url.pathname);
+        expect(link.href).toBe(url.href);
         expect(copy.parentElement!.textContent).toContain(m.collection_reading_copy_done());
       }
       failCopy = true;
@@ -261,6 +261,23 @@ for (const layout of ['list', 'grid'] as const) {
       expect(host.querySelectorAll('[data-slot="member-reading-detail"]')).toHaveLength(1);
       expect(detail()!.textContent).toContain('Second occurrence note');
       expect(detail()!.textContent).not.toContain(note);
+      const secondVia = collectionMemberReturnAddress(currentHref, id(3))!;
+      const secondFact = detail()!.querySelector<HTMLAnchorElement>('[data-comparison-reference]')!;
+      const secondSubject = detail()!.querySelector<HTMLAnchorElement>(`a[href*="/subjects/${id(4)}/"]`)!;
+      const canonicalSubject = secondSubject.origin + secondSubject.pathname;
+      const duplicateTargets = [
+        [id(10), secondFact],
+        [id(4), secondSubject],
+      ] as const;
+      for (const [targetId, link] of duplicateTargets) {
+        const target = new URL(link.href);
+        expect(target.searchParams.get('via')).toBe(secondVia);
+        expect(target.pathname).toContain(`/en/subjects/${targetId}/`);
+        const button = detail()!.querySelector<HTMLButtonElement>(`[data-copy-reference="${targetId}"]`)!;
+        await act(async () => button.click());
+        expect(copied.at(-1)).toBe(target.origin + target.pathname);
+        expect(link.href).toBe(target.href);
+      }
       detail()!.querySelector<HTMLButtonElement>('button')!.focus();
       await act(async () =>
         detail()!.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })),
@@ -327,6 +344,11 @@ for (const layout of ['list', 'grid'] as const) {
       const projectionVia = new URL(projectionViaAddress, 'https://rezics.test');
       expect(projectionVia.searchParams.get('returnTo')).toBe(directoryReturn);
       expect(projectionVia.hash).toBe('');
+      delayCopy = false;
+      const previousWrites = copied.length;
+      await act(async () => detail()!.querySelector<HTMLButtonElement>(`[data-copy-reference="${id(4)}"]`)!.click());
+      expect(copied).toHaveLength(previousWrites + 1);
+      expect(copied.at(-1)).toBe(canonicalSubject);
       expect(detail()!.querySelector('[data-slot="collection-member-note"]')).toBeNull();
 
       const returnHost = window.document.createElement('main');

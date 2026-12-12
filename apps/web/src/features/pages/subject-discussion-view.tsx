@@ -1,7 +1,8 @@
 import { ContentItem } from '@rezics/ui/content-item';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { CircleHelp, Quote, UsersRound } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { subjectCompanionHref } from '../../subject/subject-href';
 import { threadLocation } from '../../threads/thread-href';
@@ -25,7 +26,7 @@ const sectionClass = 'min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+2r
 const linkClass =
   'w-fit max-w-full wrap-anywhere text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const destinationClass =
-  'inline-flex min-h-11 max-w-full items-center border-b-2 border-transparent px-1 text-sm font-medium wrap-anywhere text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:border-primary aria-[current=page]:text-foreground';
+  'inline-flex min-h-11 min-w-0 max-w-full items-center gap-1.5 text-sm font-medium wrap-anywhere text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-primary focus-visible:outline-2 focus-visible:outline-ring';
 const actionClass = cn(
   buttonVariants({ variant: 'outline' }),
   'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere',
@@ -47,6 +48,46 @@ function globalQuestionsHref(visitHref: string) {
 
 function realmHref(locale: string, realmId: string) {
   return `/${locale}/realms/${encodeURIComponent(realmId)}`;
+}
+
+function RealmPublicationNotice({
+  failure,
+  locale,
+  onRetry,
+}: {
+  failure: NonNullable<SubjectDiscussionRead['realmFailure']>;
+  locale: string;
+  onRetry?: (() => Promise<void>) | undefined;
+}) {
+  const options = { locale: locale as never };
+  const [retrying, setRetrying] = useState(false);
+  async function retry() {
+    if (!onRetry || retrying) return;
+    setRetrying(true);
+    try {
+      await onRetry();
+    } catch {
+      // Keep the failed check visible and retryable on the same Questions window.
+    } finally {
+      setRetrying(false);
+    }
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+      <p role="status" className="min-w-0 wrap-anywhere text-muted-foreground">
+        {failure.state === 'denied'
+          ? m.subject_question_realm_denied({ realm: failure.title }, options)
+          : failure.state === 'unreadable'
+            ? m.subject_question_realm_unreadable({}, options)
+            : m.subject_question_realm_unavailable({}, options)}
+      </p>
+      {failure.state === 'unavailable' && onRetry && (
+        <Button type="button" variant="outline" size="sm" disabled={retrying} onClick={retry}>
+          {retrying ? m.status_retrying({}, options) : m.subject_section_retry({}, options)}
+        </Button>
+      )}
+    </div>
+  );
 }
 
 function WindowStatus({
@@ -237,7 +278,13 @@ export function SubjectDiscussionView({
   const questions = view === 'questions';
   const title = questions ? m.subject_questions({}, options) : m.subject_discussion({}, options);
   const feedTitle = questions ? title : m.subject_discussion_feed({}, options);
-  const { authoring, feed, realms } = read;
+  const { feed, realms } = read;
+  const authoring =
+    !selectedRealm || (read.authoring?.kind === 'realm' && read.authoring.id === selectedRealm)
+      ? read.authoring
+      : null;
+  const failure =
+    read.realmFailure?.state === 'denied' && read.realmFailure.id !== selectedRealm ? undefined : read.realmFailure;
   const returnHref = `${visitHref}#${feedAnchor}`;
   const section = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -268,16 +315,20 @@ export function SubjectDiscussionView({
       })
     : undefined;
   return (
-    <div className="@container flex min-w-0 flex-col gap-5">
+    <div className="@container flex min-w-0 flex-col gap-4">
       {frame}
       <div className="space-y-2">
         <ViewHeadingActions
           label={title}
+          headingClassName="text-2xl sm:text-4xl"
           actions={
             (publishHref || selectedRealm) && (
               <>
                 {publishHref && authoring && (
-                  <a className={actionClass} href={publishHref}>
+                  <a
+                    className={cn(buttonVariants(), 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere')}
+                    href={publishHref}
+                  >
                     {authoring.kind === 'realm'
                       ? m.subject_question_ask_realm({ realm: authoring.title }, options)
                       : questions
@@ -286,7 +337,10 @@ export function SubjectDiscussionView({
                   </a>
                 )}
                 {selectedRealm && (
-                  <a className={cn(linkClass, 'inline-flex min-h-11 items-center')} href={globalQuestionsHref(visitHref)}>
+                  <a
+                    className={cn(linkClass, 'inline-flex min-h-11 items-center')}
+                    href={globalQuestionsHref(visitHref)}
+                  >
                     {m.subject_question_ask_global({}, options)}
                   </a>
                 )}
@@ -294,35 +348,30 @@ export function SubjectDiscussionView({
             )
           }
         />
-        <nav
-          aria-label={m.subject_community_views({}, options)}
-          className="flex flex-wrap items-center gap-x-4 border-b border-border"
-        >
-          <a
-            className={destinationClass}
-            href={questions ? `${base}/discussion` : visitHref}
-            aria-current={!questions ? 'page' : undefined}
+        {questions && selectedRealm && !authoring && failure && (
+          <RealmPublicationNotice key={visitHref} failure={failure} locale={locale} onRetry={onRetry} />
+        )}
+        {!questions && (
+          <nav
+            aria-label={m.subject_community_views({}, options)}
+            className="flex min-w-0 items-center gap-x-3 @sm:gap-x-5"
           >
-            {m.subject_discussion({}, options)}
-          </a>
-          <a
-            className={destinationClass}
-            href={questions ? visitHref : `${base}/questions`}
-            aria-current={questions ? 'page' : undefined}
-          >
-            {m.subject_questions({}, options)}
-          </a>
-          {!questions && (
+            <a className={destinationClass} href={`${base}/questions`}>
+              <CircleHelp aria-hidden="true" className="hidden size-4 shrink-0 @sm:block" />
+              {m.subject_questions({}, options)}
+            </a>
             <a className={destinationClass} href={`${base}/quotations`}>
+              <Quote aria-hidden="true" className="hidden size-4 shrink-0 @sm:block" />
               {m.quotation_title({}, options)}
             </a>
-          )}
-          {realms && (
-            <a className={cn(linkClass, 'inline-flex min-h-11 items-center @3xl:hidden')} href={`#${realmsAnchor}`}>
-              {m.subject_discussion_realms({}, options)}
-            </a>
-          )}
-        </nav>
+            {realms && (
+              <a className={cn(destinationClass, '@3xl:hidden')} href={`#${realmsAnchor}`}>
+                <UsersRound aria-hidden="true" className="hidden size-4 shrink-0 @sm:block" />
+                {m.subject_discussion_realms({}, options)}
+              </a>
+            )}
+          </nav>
+        )}
       </div>
       <div className={cn('grid min-w-0 items-start gap-8', realms && '@3xl:grid-cols-[minmax(0,1fr)_18rem]')}>
         <section
@@ -335,7 +384,8 @@ export function SubjectDiscussionView({
           {feed.state === 'ready' && feed.items.length > 0 && (
             <FeedRows as="ol">
               {feed.items.map((item) => {
-                const anchor = questions && item.kind === 'question' ? subjectQuestionAnchor(item.thread.id) : undefined;
+                const anchor =
+                  questions && item.kind === 'question' ? subjectQuestionAnchor(item.thread.id) : undefined;
                 return (
                   <DiscussionRow
                     key={item.kind === 'quotation' ? item.id : item.thread.id}

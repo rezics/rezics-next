@@ -32,6 +32,8 @@ export type CreditVisit = {
   labels?: Readonly<Record<string, string>>;
   definition?: string;
   realm?: string | undefined;
+  /** Untrusted until the installed navigation slot admits it for this locale. */
+  previous?: string;
 };
 
 export function creditVisit(
@@ -60,8 +62,20 @@ export function creditVisit(
       if (label && label !== part.property.id) labels[part.property.id] = label;
     }
   }
+  const route = value.currentHref?.startsWith(`/${value.locale}/subjects/${value.subject}/`)
+    ? new URL(value.currentHref, 'https://rezics.invalid')
+    : undefined;
+  const previous =
+    route?.pathname.endsWith('/works') &&
+    route.pathname.split('/').length === 6 &&
+    route.pathname.split('/')[3] === value.subject &&
+    (route.searchParams.get('realm') ?? undefined) === value.realm &&
+    route.searchParams.getAll('via').length === 1
+      ? route.searchParams.get('via')
+      : undefined;
   return {
     person: value.subject,
+    ...(previous?.startsWith('/') && !previous.startsWith('//') && previous.length <= 32768 ? { previous } : {}),
     node,
     stream: section.read,
     context: value.context?.id ?? candidateContext,

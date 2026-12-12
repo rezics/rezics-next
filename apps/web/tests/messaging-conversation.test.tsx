@@ -3,6 +3,71 @@ import { act } from 'react';
 import type { ChatHistoryProps } from '../src/messaging/conversation';
 import { installPostReadingDom } from './post-reading-dom';
 
+test('a lost decision response requires a status read and never replays the decision', async () => {
+  const dom = installPostReadingDom();
+  const { createRoot } = await import('react-dom/client');
+  const { MessagingRequest, messagingRequestCopy } = await import('../src/messaging/directory');
+  const copy = messagingRequestCopy();
+  const host = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(host);
+  const decisions: string[] = [];
+  let reads = 0;
+  const button = (label: string) => [...host.querySelectorAll('button')].find((item) => item.textContent === label);
+  try {
+    await act(async () => {
+      root.render(
+        <MessagingRequest
+          conversation={{
+            id: 'private-conversation',
+            membershipId: 'current-membership',
+            kind: 'direct',
+            title: 'Sam',
+            membership: 'invited',
+            ownerAccountId: null,
+            updatedAt: '2026-11-30T11:00:00Z',
+            unreadCount: 0,
+            readThroughMessageId: null,
+            canSend: false,
+            canReadHistory: false,
+            requestBody: 'Can we compare notes?',
+          }}
+          resolve={async (decision) => {
+            decisions.push(decision);
+            return decisions.length > 1;
+          }}
+          checkStatus={async () => ++reads > 1}
+        />,
+      );
+    });
+    expect(host.textContent).toContain('Can we compare notes?');
+    await act(async () => button(copy.decline)!.click());
+    expect(decisions).toEqual(['reject']);
+    expect(reads).toBe(0);
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(copy.uncertain);
+    expect(host.textContent).not.toContain('Can we compare notes?');
+    expect(button(copy.accept)).toBeUndefined();
+    expect(button(copy.decline)).toBeUndefined();
+    await act(async () => button(copy.check)!.click());
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe(copy.checkFailed);
+    expect(button(copy.accept)).toBeUndefined();
+    expect(button(copy.decline)).toBeUndefined();
+    await act(async () => button(copy.check)!.click());
+    expect(reads).toBe(2);
+    expect(decisions).toEqual(['reject']);
+    expect(host.textContent).toContain('Can we compare notes?');
+    await act(async () => button(copy.accept)!.click());
+    await act(async () => button(copy.check)!.click());
+    expect(decisions).toEqual(['reject', 'accept']);
+    expect(button(copy.accept)).toBeUndefined();
+    expect(button(copy.decline)).toBeUndefined();
+    expect(host.querySelector('textarea')).toBeNull();
+    expect(host.textContent).not.toContain('current-membership');
+  } finally {
+    await act(async () => root.unmount());
+    await dom.restore();
+  }
+});
+
 const history: ChatHistoryProps = {
   conversationId: 'thread',
   viewerAccountId: 'reader',

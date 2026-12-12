@@ -112,6 +112,17 @@ test('resumes and replays 513 source entries in bounded pages without changing l
         const replay = await transaction(fixture, (tx) => applyHostedVersionBuilderPage(tx, page));
         expect(replay.replayed).toBe(true);
         expect(replay.application).toBeNull();
+        const substitute = {
+          ...result,
+          items: result.items.map((item) =>
+            item.kind === 'chapter' && item.availability === 'available'
+              ? { ...item, target: { ...item.target, revisionId: fixture.newOccurrenceId() } }
+              : item,
+          ),
+        };
+        await expect(
+          transaction(fixture, (tx) => applyHostedVersionBuilderPage(tx, { ...page, result: substitute })),
+        ).rejects.toMatchObject({ code: 'stale-frontier' });
       }
       fromFrontier = result.frontier;
       if (result.coverage.complete) finalPage = page;

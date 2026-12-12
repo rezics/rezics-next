@@ -359,7 +359,7 @@ async function runMixedHomeJourney() {
     expect(anonymous.sources).toEqual({ discovery: 'ready', following: 'not_requested', continue: 'not_requested' });
     expect(anonymous.feedItems.every((item) => item.source === 'discovery' && !('continue' in item))).toBe(true);
     const anonymousSubject = anonymous.feedItems.find((item) => item.key.id === book)!;
-    expect(subjectReactions(anonymousSubject)).toMatchObject({ action: 'denied', counts: { state: 'available' } });
+    expect(subjectReactions(anonymousSubject)).toMatchObject({ action: 'sign_in', counts: { state: 'available' } });
     expect(subjectReactions(anonymousSubject)).not.toHaveProperty('viewer');
     const mixed = await eventually(async () => {
       const result = await page(viewer);
@@ -393,12 +393,12 @@ async function runMixedHomeJourney() {
     expect(subjectReactions(continuedSubject)).toMatchObject({
       counts: { state: 'available', values: { love: 1 } },
       viewer: { state: 'available', kind: 'love' },
-      action: 'denied',
+      action: 'allowed',
     });
     const following = await eventually(async () => {
       const result = await page(viewer, 'following');
       const row = result.feedItems.find((item) => item.source === 'following' && item.key.id === book);
-      const expectedAction = subjectReactions(row)?.action === 'denied';
+      const expectedAction = subjectReactions(row)?.action === 'allowed';
       observe('Following', {
         following: result.sources.following,
         bookPresent: row !== undefined,
@@ -409,7 +409,7 @@ async function runMixedHomeJourney() {
     expect(subjectReactions(following.feedItems.find((item) => item.key.id === book))).toMatchObject({
       counts: { state: 'available', values: { love: 1 } },
       viewer: { state: 'available', kind: 'love' },
-      action: 'denied',
+      action: 'allowed',
     });
     observe('current disclosure checks');
     const unfollow = await driver.fixtures.send(viewer, 'DELETE', `/v1/follows/${collectionId}`, undefined, key());

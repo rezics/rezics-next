@@ -19,22 +19,17 @@ test('BottomSheet centralizes the handle, title row, localized Done close and sa
   expect(source).toContain("'zh-Hant':");
 });
 
-test('BottomSheet stories cover short, long and Back-slot content in English and Japanese, light and dark', () => {
+test('short, scrollable and Back sheets follow the preview locale and theme', () => {
   const story = read('src/components/bottom-sheet.stories.tsx');
-  for (const name of [
-    'ShortEnglish',
-    'ShortEnglishDark',
-    'ShortJapanese',
-    'ShortJapaneseDark',
-    'TallEnglish',
-    'TallEnglishDark',
-    'TallJapanese',
-    'TallJapaneseDark',
-    'BackEnglish',
-    'BackEnglishDark',
-    'BackJapanese',
-    'BackJapaneseDark',
-  ])
-    expect(story).toContain(name);
-  expect(story).toContain("globals: { theme, locale, viewport: { value: 'phone', isRotated: false } }");
+  for (const kind of ['short', 'tall', 'back']) expect(story).toContain(`= story('${kind}')`);
+  expect(story).not.toMatch(/globals:\s*\{[^}]*(?:viewport|locale|theme):/);
+  expect(story).toContain("copy[locale === 'ja' ? 'ja' : 'en']");
+  expect(story).toContain("globals.theme === 'dark' ? 'dark' : 'light'");
+  expect(story).toContain('toHaveAccessibleName(labels.done)');
+  expect(story).toContain('name: labels.back');
+  expect(story).toContain('body.scrollHeight).toBeGreaterThan(body.clientHeight)');
+  const preview = read('.storybook/preview.tsx');
+  expect(preview).toMatch(/items: \['en',[^\n]*'ja'/);
+  expect(preview).toContain("items: ['light', 'dark']");
+  expect(preview).toContain('<LocaleProvider locale={locale}>');
 });

@@ -1,0 +1,159 @@
+import { useLayoutEffect, useMemo, useRef, useSyncExternalStore, type MouseEvent } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { Button } from '@rezics/ui/shadcn/button';
+import { m } from '../paraglide/messages.js';
+import { AppealDate } from './appeal-evidence';
+import { AppealReviewDetail } from './workbench-appeal';
+import { moderationControl, ModerationReadNotice } from './presentation';
+import { loadManuscriptAppeals } from './manuscript-appeal-read';
+import { manuscriptAppealVisit } from './manuscript-appeal-visit';
+import type { ManuscriptAppealsProps } from './manuscript-appeals';
+
+export default function ManuscriptAppealPanel({
+  reportId,
+  documentId,
+  readerOrigin,
+  onUnresolvedChange,
+  onClose,
+}: ManuscriptAppealsProps & { onClose: () => void }) {
+  const cache = useQueryClient();
+  const visit = useMemo(
+    () =>
+      manuscriptAppealVisit(
+        cache,
+        {
+          reportId,
+          documentId,
+          readerOrigin,
+          ...(onUnresolvedChange ? { onUnresolvedChange } : {}),
+        },
+        (data, signal) => loadManuscriptAppeals({ data, signal }),
+      ),
+    [cache, reportId, documentId, readerOrigin, onUnresolvedChange],
+  );
+  const { page, generation, address, locked } = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
+  useLayoutEffect(() => visit.start(), [visit]);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const returning = useRef<string | undefined>(undefined);
+  const rowButton = useRef<HTMLButtonElement>(null);
+  function navigate(event: MouseEvent<HTMLButtonElement>, run: () => unknown, returnId?: string) {
+    returning.current = undefined;
+    if (event.detail === 0 && event.currentTarget === document.activeElement) {
+      heading.current?.focus();
+      returning.current = returnId;
+    }
+    void run();
+  }
+  useLayoutEffect(() => {
+    if (page.state === 'loading' || !returning.current) return;
+    if (page.state === 'ready' && document.activeElement === heading.current) rowButton.current?.focus();
+    returning.current = undefined;
+  }, [page]);
+  const action = { type: 'button', className: moderationControl, variant: 'outline', disabled: locked } as const;
+  const lock = (value: boolean) => visit.lock(generation, value);
+  const back = (
+    <Button {...action} onClick={(event) => navigate(event, visit.queue, address.selection?.id)}>
+      {m.moderation_workbench_history_return()}
+    </Button>
+  );
+  return (
+    <section
+      aria-label={m.moderation_appeals_heading()}
+      onPointerDownCapture={() => {
+        returning.current = undefined;
+      }}
+      className="min-w-0 space-y-4 border-t pt-5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 ref={heading} tabIndex={-1} className="font-semibold">
+          {m.decision_manuscript()} · {m.moderation_appeals_tab()}
+        </h3>
+        <Button {...action} onClick={onClose}>
+          {m.moderation_history_close_receipt()}
+        </Button>
+      </div>
+      {page.state === 'loading' ? (
+        <p role="status">{m.moderation_appeals_read_loading()}</p>
+      ) : page.state === 'selected' ? (
+        <AppealReviewDetail
+          key={generation}
+          appeal={page.appeal}
+          originalTarget={{ kind: 'manuscript', id: documentId }}
+          returnControl={back}
+          nativeSession={page.nativeSession}
+          isCurrent={() => visit.canCommand(generation)}
+          onUnresolvedChange={lock}
+          onDraftChange={lock}
+        />
+      ) : page.state === 'ready' ? (
+        <>
+          <h4 className="text-sm font-medium">{m.moderation_workbench_queue_appeals()}</h4>
+          {page.appeals.length ? (
+            <ol className="divide-y">
+              {page.appeals.map((row) => (
+                <li key={row.id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3">
+                  <div className="min-w-0 text-sm">
+                    <p>
+                      {m.moderation_queue_submitted()} <AppealDate value={row.createdAt} />
+                    </p>
+                    <code className="break-all text-xs text-muted-foreground">{row.id}</code>
+                  </div>
+                  <Button
+                    {...action}
+                    aria-label={m.moderation_workbench_open_case({ id: row.id })}
+                    ref={returning.current === row.id ? rowButton : undefined}
+                    onClick={(event) => navigate(event, () => visit.inspect(row.id))}
+                  >
+                    {m.moderation_manuscript_appeal_review()}
+                  </Button>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p role="status">{page.next ? m.moderation_appeals_read_sparse() : m.moderation_appeals_empty()}</p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {address.cursor ? (
+              <Button {...action} onClick={(event) => navigate(event, visit.restart)}>
+                {m.moderation_appeals_read_restart()}
+              </Button>
+            ) : null}
+            {page.next ? (
+              <Button {...action} onClick={(event) => navigate(event, visit.next)}>
+                {m.threads_next_page()}
+              </Button>
+            ) : null}
+          </div>
+        </>
+      ) : (
+        <ModerationReadNotice
+          role="alert"
+          message={
+            page.state === 'stale'
+              ? m.moderation_appeals_read_stale()
+              : page.state === 'closed'
+                ? m.moderation_appeals_read_closed()
+                : m.moderation_appeals_read_unavailable()
+          }
+        >
+          {page.state === 'stale' ? (
+            <Button {...action} onClick={(event) => navigate(event, visit.restart)}>
+              {m.moderation_appeals_read_restart()}
+            </Button>
+          ) : null}
+          {page.state === 'unavailable' ? (
+            <Button {...action} onClick={(event) => navigate(event, visit.refresh)}>
+              {m.moderation_appeals_read_retry()}
+            </Button>
+          ) : null}
+          {address.selection && page.state !== 'stale' ? back : null}
+        </ModerationReadNotice>
+      )}
+      {page.state === 'ready' || page.state === 'selected' ? (
+        <Button {...action} onClick={(event) => navigate(event, visit.refresh)}>
+          {m.moderation_queue_refresh()}
+        </Button>
+      ) : null}
+    </section>
+  );
+}

@@ -109,9 +109,9 @@ test('the native decoder rejects a foreign page, concealed target data, duplicat
   }
 });
 
-async function mount(io: MutedDiscussionsIO) {
+async function mount(io: MutedDiscussionsIO, csrfToken: string | null = 'csrf-alice') {
   const client = new QueryClient();
-  client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: alice, csrfToken: 'csrf-alice' });
+  client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: alice, csrfToken });
   const base = createRootRoute();
   const settings = createRoute({
     getParentRoute: () => base,
@@ -206,6 +206,38 @@ test('Settings Watches finds saved mutes on a fresh mount and pages and clears a
       { accountId: alice, cursor },
       { accountId: alice, cursor: null },
     ]);
+  } finally {
+    await mounted.close();
+  }
+});
+
+test('read-only mutes explain the disabled action and keep an unnamed discussion reachable', async () => {
+  const clears: string[] = [];
+  const mounted = await mount(
+    {
+      read: async (accountId) => ({
+        kind: 'page',
+        page: { accountId, items: [{ id: firstMute, target: { title: '   ', href: firstHref } }], next: null },
+      }),
+      clear: async (_accountId, muteId) => {
+        clears.push(muteId);
+        return 'denied';
+      },
+    },
+    null,
+  );
+  try {
+    await mounted.click(m.settings_muted_discussions_show());
+    const region = mounted.region()!;
+    expect(region.textContent).toContain(m.rwmutevisit_read_only());
+    const link = region.querySelector('a');
+    expect(link?.textContent).toBe(m.threads_untitled());
+    expect(link?.getAttribute('href')).toBe(firstHref);
+    const action = region.querySelector<HTMLButtonElement>('li button')!;
+    expect(action.textContent).toBe(m.settings_muted_discussions_unmute());
+    expect(action.disabled).toBe(true);
+    await act(async () => action.click());
+    expect(clears).toEqual([]);
   } finally {
     await mounted.close();
   }

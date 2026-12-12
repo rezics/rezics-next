@@ -9,6 +9,7 @@ import {
   checkMediaImportRequest,
   checkMediaImportStatus,
 } from '@rezics/definitions/media-import';
+import { MAX_LANGUAGE_KEY_LENGTH } from '@rezics/definitions/language';
 import { DocumentSnapshotSchema, type DocumentSnapshot } from '@rezics/document';
 import { t } from 'elysia';
 import type { Static, TSchema, TProperties } from 'typebox';
@@ -129,6 +130,7 @@ const reportTarget = t.Object(
 
       t.Literal('realm'),
       t.Literal('account'),
+      t.Literal('manuscript'),
     ]),
     id: ContentIdSchema,
   },
@@ -142,12 +144,34 @@ const reportReason = t.Union([
   t.Literal('other'),
 ]);
 const reportCreationTarget = t.Object(
-    { ...reportTarget.properties, kind: t.Union([t.Literal('thread'), t.Literal('post'), t.Literal('subject'), t.Literal('realm'), t.Literal('account')]) },
-    closed,
-  );
+  {
+    ...reportTarget.properties,
+    kind: t.Union([
+      t.Literal('thread'),
+      t.Literal('post'),
+      t.Literal('subject'),
+      t.Literal('realm'),
+      t.Literal('account'),
+      t.Literal('manuscript'),
+    ]),
+  },
+  closed,
+);
 const reportInput = {
   target: reportTarget,
   revisionId: t.Optional(ContentIdSchema),
+  manuscript: t.Optional(
+    t.Object(
+      {
+        catalogueId: ContentIdSchema,
+        sha256: t.String({ pattern: '^[a-f0-9]{64}$' }),
+        publicationId: t.Optional(ContentIdSchema),
+        occurrenceId: t.Optional(ContentIdSchema),
+        language: t.Optional(t.String({ minLength: 1, maxLength: MAX_LANGUAGE_KEY_LENGTH })),
+      },
+      closed,
+    ),
+  ),
   profileVersion: t.Optional(t.String({ pattern: '^[a-f0-9]{64}$' })),
   botToken: t.Optional(t.String({ minLength: 1, maxLength: 2048 })),
 };
@@ -161,6 +185,11 @@ export const ReportInputSchema = t.Object(
   {
     ...closed,
     allOf: [
+      {
+        if: { properties: { target: { properties: { kind: { const: 'manuscript' } } } } },
+        then: { required: ['manuscript', 'revisionId'] },
+        else: { not: { required: ['manuscript'] } },
+      },
       {
         if: { properties: { target: { properties: { kind: { const: 'account' } } } } },
         then: { required: ['profileVersion'], not: { required: ['revisionId'] } },
@@ -326,7 +355,7 @@ function reactionKind() {
     t.Unsafe<ViewerReactionKind>(t.Union(REACTION_KINDS.map((kind) => t.Literal(kind)))),
   );
 }
-const subjectReactionKinds = ['like', 'love', 'laugh', 'insightful', 'sad'] as const;
+const subjectReactionKinds = REACTION_KINDS;
 const subjectReactionKind = t.Unsafe<(typeof subjectReactionKinds)[number]>(
   t.Union(subjectReactionKinds.map((kind) => t.Literal(kind))),
 );
@@ -1830,9 +1859,29 @@ export const KnowledgeMediaSelectionSchema = t.Union([
     closed,
   ),
 ]);
+const manuscriptTarget = {
+  catalogueId: ContentIdSchema,
+  documentId: ContentIdSchema,
+  revisionId: ContentIdSchema,
+  sha256: mediaDigest,
+};
+const manuscriptLanguage = t.String({ minLength: 1, maxLength: MAX_LANGUAGE_KEY_LENGTH });
+const manuscriptMediaSelection = t.Union([
+  t.Object(manuscriptTarget, closed),
+  t.Object(
+    {
+      ...manuscriptTarget,
+      publicationId: ContentIdSchema,
+      occurrenceId: ContentIdSchema,
+      language: t.Optional(manuscriptLanguage),
+    },
+    closed,
+  ),
+]);
 export const DocumentMediaInputSchema = t.Object(
   {
     knowledge: t.Optional(KnowledgeMediaSelectionSchema),
+    manuscript: t.Optional(manuscriptMediaSelection),
     ids: t.Array(t.Intersect([ContentIdSchema, t.String({ minLength: 36, maxLength: 36 })]), {
       minItems: 1,
       maxItems: 32,
@@ -1918,7 +1967,12 @@ export const MediaReservationInputSchema = t.Union([
   t.Object(
     {
       containerId: ContentIdSchema,
-      purpose: t.Union([t.Literal('post-image'), t.Literal('knowledge-image'), t.Literal('avatar')]),
+      purpose: t.Union([
+        t.Literal('post-image'),
+        t.Literal('knowledge-image'),
+        t.Literal('manuscript-image'),
+        t.Literal('avatar'),
+      ]),
       ...mediaReservationFields,
     },
     closed,
@@ -1985,6 +2039,7 @@ export const MediaReservationResponseSchema = t.Object(
           ...mediaReservationMetadata.properties,
           purpose: t.Union([
             t.Literal('knowledge-image'),
+            t.Literal('manuscript-image'),
             t.Literal('avatar'),
             t.Literal('realm-icon'),
             t.Literal('realm-banner'),
@@ -2011,6 +2066,13 @@ export const MediaDownloadQuerySchema = t.Object(
     knowledgeRevisionId: t.Optional(ContentIdSchema),
     knowledgeSourceSha256: t.Optional(mediaDigest),
     knowledgePublicationId: t.Optional(ContentIdSchema),
+    manuscriptCatalogueId: t.Optional(ContentIdSchema),
+    manuscriptDocumentId: t.Optional(ContentIdSchema),
+    manuscriptRevisionId: t.Optional(ContentIdSchema),
+    manuscriptSha256: t.Optional(mediaDigest),
+    manuscriptPublicationId: t.Optional(ContentIdSchema),
+    manuscriptOccurrenceId: t.Optional(ContentIdSchema),
+    manuscriptLanguage: t.Optional(manuscriptLanguage),
   },
   closed,
 );
@@ -2065,6 +2127,7 @@ export const OwnMediaInventoryEntrySchema = t.Object(
     purpose: t.Union([
       t.Literal('post-image'),
       t.Literal('knowledge-image'),
+      t.Literal('manuscript-image'),
       t.Literal('avatar'),
       t.Literal('realm-icon'),
       t.Literal('realm-banner'),
@@ -2180,7 +2243,7 @@ export const ReportPageResponseSchema = t.Object(
 export const CatalogueReportPageQuerySchema = t.Object(
   {
     ...ReportPageQuerySchema.properties,
-    targetKind: t.Optional(t.Union([...ReportPageQuerySchema.properties.targetKind.anyOf, t.Literal('account')])),
+    targetKind: t.Optional(t.Union([...ReportPageQuerySchema.properties.targetKind.anyOf, t.Literal('account'), t.Literal('manuscript')])),
     limit: t.Optional(t.Numeric({ minimum: 1, maximum: 50, multipleOf: 1 })),
   },
   closed,

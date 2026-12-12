@@ -5,7 +5,8 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { pageHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
-import { insightsSearch, ReadingInsightsPage } from '../../library/reading-insights/route';
+import { insightsSearch } from '../../library/reading-insights/address';
+import { ReadingInsightsPage } from '../../library/reading-insights/page';
 
 export const Route = createFileRoute('/library/insights')({
   beforeLoad: async (context) => {

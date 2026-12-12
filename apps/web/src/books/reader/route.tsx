@@ -4,6 +4,7 @@ import type { AnyRouter } from '@tanstack/react-router';
 import { readerSessionSource } from '../../reader/lifetime';
 import type { ReadCredentialMode } from '../../reader/lifetime/contract';
 import { createBookContentsNavigation } from './contents-navigation';
+import { sameBookLanguagePreference, type BookLanguagePreference } from './languages';
 import { bookCatalogueReturn, createBookCatalogueNavigation, withBookCatalogueReturn } from './catalogue-navigation';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, Download, GitBranch, Printer } from 'lucide-react';
@@ -16,8 +17,10 @@ import type { Locale } from '../../paraglide/runtime.js';
 import { NativeHostedBookReader } from './native-hosted-book-reader';
 import { NativeBookDownload, offlineChapterHref } from './native-offline';
 import { offlineBookHref } from './offline-source';
+import { ChapterReport } from './chapter-report';
 import { HostedBookDiscussion } from './discussion';
 import {
+  bodySearch,
   bookWorkReturn,
   hostedBookAddressHref,
   hostedBookHref,
@@ -25,6 +28,7 @@ import {
   hostedBookSubjectHref,
   type HostedBookSearch,
 } from './address';
+import { checkpointBody } from './checkpoint-api';
 import { HostedBookCheckpoint } from './checkpoint';
 import { AccountPassageBookmarks } from './account-passage-bookmarks';
 import { passageBookmarkChapterOf } from './passage-bookmarks';
@@ -55,7 +59,7 @@ export function createHostedBookNavigation() {
   const contents = createBookContentsNavigation();
   const catalogues = createBookCatalogueNavigation();
   const passage = createPassageReopen();
-  let scope: string | null = null;
+  let scope: { identity: string; preference: BookLanguagePreference | undefined } | null = null;
   let pendingFocus: HostedBookReaderProps['focusOnRead'];
   let pendingChooserOpen = false;
   let catalogueFocus: { owner: Element | null; catalogueId: string | null } | undefined;
@@ -89,12 +93,14 @@ export function createHostedBookNavigation() {
       const focusOwner = document.activeElement;
       passage.stage(owner, address, href, (cancel) => watchFocus(focusOwner, cancel));
     },
-    bind(identity: string) {
-      const replaced = scope !== null && scope !== identity;
-      scope = identity;
-      if (replaced) {
+    bind(identity: string, preference?: BookLanguagePreference) {
+      const replaced = scope !== null && scope.identity !== identity;
+      // The Router keeps outline rows across pending remounts. Their targets and cursors depend on preference.
+      const languageChanged = scope !== null && !sameBookLanguagePreference(scope.preference, preference);
+      scope = { identity, preference };
+      if (replaced || languageChanged) {
         contents.retire();
-        cancelFocus();
+        if (replaced) cancelFocus();
         return contents.generation();
       }
     },
@@ -130,7 +136,7 @@ export function createHostedBookNavigation() {
       stopFocus = watchFocus(owner, cancelFocus);
     },
     focusOnRead: (identity?: string) =>
-      scope === null || identity === undefined || scope === identity ? pendingFocus : undefined,
+      scope === null || identity === undefined || scope.identity === identity ? pendingFocus : undefined,
     catalogueFocusOnRead: () => catalogueFocus,
     cancelFocus,
   };
@@ -229,9 +235,10 @@ export function HostedBookVisitView({
       viewer.kind === 'anonymous' ? session.publicReadSnapshot() : session.snapshot(),
     ]);
   })();
+  const preference = visit.state === 'ready' ? visit.address.languagePreference : undefined;
   const prepareContentsScope = useCallback(
-    () => (readingScope === null ? undefined : coordinates.bind(readingScope)),
-    [coordinates, readingScope],
+    () => (readingScope === null ? undefined : coordinates.bind(readingScope, preference)),
+    [coordinates, readingScope, preference],
   );
   useLayoutEffect(() => {
     if (readingScope === null) coordinates.retireReading();
@@ -549,6 +556,19 @@ export function HostedBookVisitView({
   const origin = visit.address.kind === 'contents' ? visit.address : visit.contentsReturn;
   const subjectId = visit.subjectId;
   const viewer = visit.admission.viewer;
+  // Resolve the current publication at activation. Only the reading preference crosses releases.
+  const { language, preferred } = hostedBookSearch(visit.address);
+  const currentContentsHref = withBookCatalogueReturn(
+    hostedBookHref(visit.address.publication.id, locale, {
+      view: 'contents',
+      language,
+      preferred,
+      subject: subjectId,
+      workReturn,
+    }),
+    catalogueReturn,
+  );
+  const reportVerification = visit.reportVerification;
   const downloadHref = location && offlineChapterHref({ ...location, locale });
   const action = cn(
     buttonVariants({ variant: 'ghost' }),
@@ -598,6 +618,30 @@ export function HostedBookVisitView({
       <NativeHostedBookReader
         address={visit.address}
         publicationActions={publicationActions}
+        currentPublicationLink={
+          <a
+            href={currentContentsHref}
+            className={cn(linkClass, 'underline')}
+            onClick={(event) => {
+              if (!ordinaryActivation(event)) return;
+              event.preventDefault();
+              navigate(currentContentsHref);
+            }}
+          >
+            {m.knowledge_current_open({}, options)}
+          </a>
+        }
+        renderReport={(page, isCurrent) =>
+          reportVerification ? (
+            <ChapterReport
+              page={page}
+              viewer={viewer}
+              verification={reportVerification}
+              isCurrent={isCurrent}
+              locale={locale}
+            />
+          ) : null
+        }
         contentsReturn={visit.contentsReturn}
         admission={admission}
         locale={locale}
@@ -674,9 +718,7 @@ export function HostedBookVisitView({
                                   release: address.publicationRevisionId,
                                   occurrence: address.occurrenceId,
                                   bodyLanguage: address.bodyLanguage,
-                                  bodyPost: address.targetPostId,
-                                  bodyRevision: address.targetRevisionId,
-                                  bodySha256: address.targetSha256,
+                                  ...bodySearch(checkpointBody(address)),
                                   language,
                                   preferred,
                                   workReturn,

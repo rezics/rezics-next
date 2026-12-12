@@ -15,6 +15,7 @@ import { loadMineCollectionsForOwner } from '../src/library/mine-collections';
 import type { CollectionMember } from '../src/library/reads';
 import { routes as filterRoutes, collectionFilterStoryId } from '../src/kernel/fake/collection-filters';
 import { routes, setCollectionStoryMode } from '../src/kernel/fake/collection-page-stories';
+import { collectionStoryMembers } from '../src/kernel/fake/collection-stories';
 import type { FakeRoute } from '../src/kernel/fake-modules';
 import type { KernelRecording } from '../src/kernel/fake';
 import recording from '../src/kernel/recorded/library-collection.json';
@@ -80,6 +81,11 @@ test('at-rest member rows retain real Type, links and notes without exposing edi
     createElement(CollectionMemberList, {
       members: [...members, { id: 'hidden-occurrence', note: 'Must remain concealed', subject: null, addedAt: stamp }],
       editing: false,
+      typeRatios: { 'schema:Book': '3:4', 'schema:Movie': '5:7' },
+      listPresentations: {
+        'schema:Movie': { imageAspect: 'landscape', keyFacts: [] },
+        'schema:MusicAlbum': { imageAspect: 'square', keyFacts: [] },
+      },
       firstPage: true,
       onCopy: () => {},
     }),
@@ -156,13 +162,15 @@ test('browse rows preserve the native total and privacy while previewing only th
 });
 
 test('presentation uses exact actual Types and the current valid coverRatio fallback without guessing a vertical', () => {
-  expect(collectionMemberRatio({ type: 'schema:Movie' }, { 'schema:Movie': '5:7' })).toBe('16:9');
-  expect(collectionMemberRatio({ type: 'bf:Instance' })).toBe('3:4');
-  expect(collectionMemberRatio({ type: 'schema:MusicAlbum' })).toBe('1:1');
-  expect(collectionMemberRatio({ type: 'custom:BookMovie' })).toBe('1:1');
+  const presentations = { 'schema:Movie': { imageAspect: 'landscape', keyFacts: [] } } as const;
+  expect(collectionMemberRatio({ type: 'schema:Movie' }, { 'schema:Movie': '5:7' }, presentations)).toBe('16:9');
+  expect(collectionMemberRatio({ type: 'schema:Movie' }, { 'schema:Movie': '5:7' })).toBe('5:7');
+  expect(collectionMemberRatio({ type: 'bf:Instance' }, { 'bf:Instance': '3:4' })).toBe('3:4');
+  expect(collectionMemberRatio({ type: 'schema:MusicAlbum' })).toBe('5:7');
+  expect(collectionMemberRatio({ type: 'custom:BookMovie' }, {}, presentations)).toBe('5:7');
   expect(collectionMemberRatio({ type: 'custom:Artwork' }, { 'custom:Artwork': '4:3' })).toBe('4:3');
-  expect(collectionMemberRatio({ type: 'custom:Artwork' }, { 'custom:Artwork': 'broken' })).toBe('1:1');
-  expect(collectionMemberRatio(null)).toBe('1:1');
+  expect(collectionMemberRatio({ type: 'custom:Artwork' }, { 'custom:Artwork': 'broken' })).toBe('5:7');
+  expect(collectionMemberRatio(null)).toBe('5:7');
 });
 
 test('Cancel can discard an immutable draft including selection removal, reordering and notes without any native write', () => {
@@ -225,7 +233,8 @@ test('the five-member filter fixture cannot intercept the four-member recorded C
   const header = await dispatch(request(id), candidates);
   const page = await dispatch(request(`${id}/members`), candidates);
   expect(header?.collection.memberCount).toBe(recordedMembers.members.length);
-  expect(page?.members).toEqual(recordedMembers.members);
+  expect(page?.members).toEqual(collectionStoryMembers);
+  expect(collectionStoryMembers.map(({ id }) => id)).toEqual(recordedMembers.members.map(({ id }) => id));
   expect(header?.collection.memberCount).toBe(4);
   const filteredHeader = await dispatch(request(collectionFilterStoryId), candidates);
   const filteredMembers = await dispatch(request(`${collectionFilterStoryId}/members`), candidates);
@@ -242,16 +251,20 @@ test('stateful fake saves only supported commands, replays receipts, and refuses
   const member = recordedMembers.members[0]!;
   expect((await dispatch(request(`${id}/members/${member.id}`, 'PATCH', { note: 'Saved note' })))?.status).toBe(200);
   expect((await dispatch(request(`${id}/members`)))?.members[0].note).toBe('Saved note');
-  expect(
-    (
-      await dispatch(
-        request(id, 'PATCH', { revision: 1, title: 'Revised', description: '', visibility: 'public' }, 'metadata'),
-      )
-    )?.status,
-  ).toBe(200);
-  expect((await dispatch(request(id, 'PATCH', { revision: 1, title: 'Stale' }, 'stale')))?.status).toBe(409);
-  expect((await dispatch(request(`${id}/members/${member.id}`, 'DELETE', undefined, 'remove')))?.status).toBe(204);
-  expect((await dispatch(request(`${id}/members/${member.id}`, 'DELETE', undefined, 'remove')))?.status).toBe(204);
+  const afterNote = recording.collection.revision + 1;
+  expect(await dispatch(request(id))).toMatchObject({ collection: { revision: afterNote } });
+  const metadata = { revision: afterNote, title: 'Revised', description: '', visibility: 'public' };
+  const saved = await dispatch(request(id, 'PATCH', metadata, 'metadata'));
+  const afterMetadata = afterNote + 1;
+  expect(saved).toMatchObject({ status: 200, collection: { revision: afterMetadata } });
+  expect((await dispatch(request(id, 'PATCH', { revision: afterNote, title: 'Stale' }, 'stale')))?.status).toBe(409);
+  const remove = (revision: number, key: string) =>
+    dispatch(request(`${id}/members/${member.id}?revision=${revision}`, 'DELETE', undefined, key));
+  expect((await remove(afterNote, 'stale-remove'))?.status).toBe(409);
+  expect((await dispatch(request(id)))?.collection.memberCount).toBe(4);
+  const removed = await remove(afterMetadata, 'remove');
+  expect(removed?.status).toBe(204);
+  expect(await remove(afterMetadata, 'remove')).toEqual(removed);
   expect((await dispatch(request(id)))?.collection.memberCount).toBe(3);
   expect((await dispatch(request(id)))?.collection.title).toBe('Revised');
   setCollectionStoryMode('failed-save');
@@ -299,7 +312,10 @@ test('a visitor total is withheld on partial or filtered pages and concealed sub
           calls.push(url.pathname);
           return url.pathname.endsWith('/members')
             ? Response.json({
-                members: [...members, { id: 'hidden', note: 'Secret', subject: null, addedAt: stamp }],
+                members: [
+                  { id: 'hidden', subjectId: 'concealed', note: 'Secret', subject: null, addedAt: stamp },
+                  ...members.map((member) => ({ ...member, subjectId: member.subject!.id })),
+                ],
                 next,
               })
             : Response.json({ collection: { ...recording.collection, memberCount: 900, membershipKind: 'curated' } });
@@ -317,7 +333,15 @@ test('a visitor total is withheld on partial or filtered pages and concealed sub
       );
       if ('preparing' in result) throw new Error('Expected curated Collection');
       expect(result.memberCount).toBe(next || filtered ? null : 4);
-      expect(result.members).toHaveLength(4);
+      const visible = filtered ? result.filteredMembers : result.members;
+      expect(visible?.map((row) => row.subject?.id)).toEqual(members.map((member) => member.subject!.id));
+      expect(JSON.stringify(visible)).not.toContain('Secret');
+      if (filtered) {
+        expect(result.members).toEqual([]);
+        expect(result.filteredMembers?.map((row) => row.viewerRowKey)).toEqual(['1', '2', '3', '4']);
+        expect(result.filteredMembers?.[0]).not.toHaveProperty('id');
+        expect(result.filteredMembers?.[0]).not.toHaveProperty('note');
+      }
       expect(result.visibility).toBeNull();
       expect(result.disclosedVisibility).toBe('public');
       expect(calls.sort()).toEqual([`/v1/collections/${id}`, `/v1/collections/${id}/members`].sort());

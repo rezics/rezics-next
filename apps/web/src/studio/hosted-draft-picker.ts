@@ -4,7 +4,7 @@ import type { HistoricalReaderSource } from '../threads/historical-reader-proven
 import type { Locale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import type { ExactDocument, StudioResult, StudioSelection } from './contract';
-import type { HostedOwnerViewer, HostedTarget } from './hosted-contract';
+import type { HostedOwnerViewer, HostedPostTarget } from './hosted-contract';
 
 type ReadFailure = 'unavailable' | 'denied' | 'concealed' | 'stale';
 type PickerPage = Readonly<{
@@ -129,7 +129,7 @@ export class HostedDraftPicker {
       ? { postId: selection.revision.exact.postId, threadId: selection.native.threadId }
       : null;
   };
-  target = (document: ExactDocument): HostedTarget | null =>
+  target = (document: ExactDocument): HostedPostTarget | null =>
     this.isCurrent() && this.candidate?.postId === document.postId
       ? { ...document, threadId: this.candidate.threadId }
       : null;

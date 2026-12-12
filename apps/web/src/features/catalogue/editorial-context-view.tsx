@@ -30,7 +30,7 @@ import { CapturedSettings, ContextLabelRows, SettingsPicker, SettingsReview } fr
 
 const actionControlClass = 'h-auto min-h-11 min-w-11 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]';
 
-/** Private, short-lived reading. A known tombstone exists only after this workspace's native delete response. */
+/** Private, short-lived reading. Only native lifecycle metadata can supply a tombstone. */
 export const EditorialContextWorkspace = catalogueEditor(EditorialContextWorkspaceLive);
 
 function EditorialContextWorkspaceLive({
@@ -74,6 +74,8 @@ function EditorialContextWorkspaceLive({
   const active = reading?.ok ? (reading.context ?? undefined) : undefined;
   const nativeLifecycle = reading?.ok ? reading.lifecycle : null;
   const displayedContext = active ?? (nativeLifecycle?.state === 'deleted' ? nativeLifecycle : undefined);
+  const name = displayedContext && pickText(displayedContext.labels, locale);
+  const review = active && !busy && !pending && reviewHref?.(active.id);
   const action = reading?.ok ? lifecycleOperation(reading) : null;
   const eligibleAttempt = !!action && !restoreBlocked && !!reading?.ok && admits(reading.actions, action);
   const createAllowed = !!creation && admits(creation, 'create');
@@ -355,14 +357,31 @@ function EditorialContextWorkspaceLive({
         unsettled={commandUnsettled}
         onLeave={lifetime.retire}
       />
-      <ContentItemFrame as="div" className="min-w-0 space-y-6 p-4 [overflow-wrap:anywhere] sm:p-6" data-editorial-panel>
-        <header className="space-y-2">
-          <ContentItemHeading level={2} className="text-2xl font-semibold">
-            {displayedContext
-              ? pickText(displayedContext.labels, locale).text || m.context_unnamed({}, o)
-              : m.editorial_title({}, o)}
+      <ContentItemFrame as="div" className="min-w-0 space-y-4 [overflow-wrap:anywhere]" data-editorial-panel>
+        <header className="min-w-0 space-y-1">
+          {displayedContext && (
+            <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm text-muted-foreground">
+              <span>{displayedContext.kind === 'global' ? m.ctxw_global({}, o) : m.ctxw_community({}, o)}</span>
+              {active && nativeLifecycle?.state === 'active' && (
+                <span className="font-medium text-foreground">{m.rwcontextselect_active({}, o)}</span>
+              )}
+            </p>
+          )}
+          <ContentItemHeading
+            level={2}
+            id={`${fieldId}-title`}
+            dir="auto"
+            lang={name?.lang ?? undefined}
+            className="text-xl leading-snug font-semibold"
+          >
+            {displayedContext ? name?.text || m.context_unnamed({}, o) : m.editorial_title({}, o)}
           </ContentItemHeading>
-          <p className="text-sm text-muted-foreground">{m.editorial_intro({}, o)}</p>
+          {!currentId && <p className="text-sm text-muted-foreground">{m.editorial_intro({}, o)}</p>}
+          {active && reading?.ok && reading.lifecycleUnavailable && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {m.rwcontextselect_partial({}, o)}
+            </p>
+          )}
         </header>
         <div
           ref={commandFocus.result}
@@ -373,7 +392,7 @@ function EditorialContextWorkspaceLive({
           hidden={!(busy || notice || nativeLifecycle?.state === 'deleted' || failure || (reading && !reading.ok))}
           data-editorial-result
         >
-          <div id={`${fieldId}-result`} className="space-y-6">
+          <div id={`${fieldId}-result`} className="space-y-3">
             {busy && <p role="status">{m.candidate_loading({}, o)}</p>}
             {notice && !(notice === 'delete' && nativeLifecycle?.state === 'deleted') && (
               <p role="status">
@@ -386,7 +405,13 @@ function EditorialContextWorkspaceLive({
             )}
             {nativeLifecycle?.state === 'deleted' && !active && (
               <div role="status" className="space-y-2">
-                <Tombstone shape="row" reason="deleted" labels={{ deleted: m.editorial_deleted({}, o) }} />
+                <Tombstone
+                  shape="row"
+                  reason="deleted"
+                  labels={{
+                    deleted: notice === 'delete' ? m.editorial_deleted({}, o) : m.rwcontextselect_deleted({}, o),
+                  }}
+                />
                 <p>{m.ctxw_deleted_help({}, o)}</p>
                 {nativeLifecycle.deletedAt ? (
                   <p>
@@ -404,7 +429,15 @@ function EditorialContextWorkspaceLive({
               </div>
             )}
             {failure && <p role="alert">{errorText(failure.reason)}</p>}
-            {reading && !reading.ok && <p role="status">{errorText(reading.reason)}</p>}
+            {reading && !reading.ok && (
+              <p role="status">
+                {reading.reason === 'unavailable'
+                  ? m.ctxw_unavailable({}, o)
+                  : reading.reason === 'denied'
+                    ? m.ctxw_denied({}, o)
+                    : errorText(reading.reason)}
+              </p>
+            )}
           </div>
         </div>
         {!currentId && (
@@ -504,6 +537,27 @@ function EditorialContextWorkspaceLive({
             )}
           </form>
         )}
+        {review && (
+          <div
+            className="grid min-w-0 items-center gap-3 sm:grid-cols-[auto_minmax(0,1fr)]"
+            data-editorial-action-row
+          >
+            <a
+              href={review}
+              aria-describedby={`${fieldId}-title ${fieldId}-review`}
+              className={buttonVariants({ className: actionControlClass })}
+              data-editorial-control
+              onClick={(event) => {
+                if (!admitted()) event.preventDefault();
+              }}
+            >
+              {m.editorial_review({}, o)}
+            </a>
+            <p id={`${fieldId}-review`} className="text-sm text-muted-foreground">
+              {m.rwcontextselect_review_help({}, o)}
+            </p>
+          </div>
+        )}
         {active?.kind === 'global' && <p>{m.editorial_global({}, o)}</p>}
         {active && (
           <CapturedSettings
@@ -515,41 +569,19 @@ function EditorialContextWorkspaceLive({
             mismatch={!!preview.current && notice === 'create' && !capturedMatches(preview.current, active)}
           />
         )}
-        {active && (
-          <div className="flex flex-wrap gap-3" data-editorial-action-row>
-            {reviewHref && (
-              <a
-                className={buttonVariants({ variant: 'outline', className: actionControlClass })}
-                data-editorial-control
-                href={reviewHref(active.id)}
-              >
-                {m.editorial_review({}, o)}
-              </a>
-            )}
-            <a
-              className={buttonVariants({ variant: 'outline', className: actionControlClass })}
-              data-editorial-control
-              href={`/${locale}/contexts/${encodeURIComponent(active.id)}${createHref?.includes('?') ? createHref.slice(createHref.indexOf('?')) : ''}`}
-            >
-              {m.editorial_open({}, o)}
-            </a>
-          </div>
-        )}
-        {currentId && !pending && (
-          <a
-            className={buttonVariants({ variant: 'outline', className: actionControlClass })}
-            data-editorial-control
-            href={createHref ?? `/${locale}/contexts/new`}
-          >
-            {m.editorial_create({}, o)}
-          </a>
-        )}
         {(currentId || pending) && (
-          <div className="min-w-0 space-y-3" data-content-item-slot="state">
+          <div
+            role="group"
+            aria-labelledby={currentId ? `${fieldId}-status` : undefined}
+            className="min-w-0 space-y-3 border-t pt-4"
+            data-content-item-slot="state"
+          >
+            {currentId && (
+              <ContentItemHeading id={`${fieldId}-status`} level={3} className="text-base font-semibold">
+                {m.rwcontextselect_status({}, o)}
+              </ContentItemHeading>
+            )}
             {currentId && <p className="text-sm text-muted-foreground">{m.editorial_authority({}, o)}</p>}
-            {currentId && reading?.ok && reading.lifecycleUnavailable ? (
-              <p role="status">{m.ctxw_lifecycle_unavailable({}, o)}</p>
-            ) : null}
             {currentId && reading?.ok && reading.actions.kind !== 'ready' ? (
               <p role="status">
                 {reading.actions.kind === 'denied' || reading.actions.kind === 'signed-out'
@@ -573,7 +605,6 @@ function EditorialContextWorkspaceLive({
             ) : null}
             {currentId &&
             reading?.ok &&
-            !reading.lifecycleUnavailable &&
             reading.actions.kind === 'ready' &&
             !eligibleAttempt &&
             !restoreBlocked &&
@@ -679,6 +710,26 @@ function EditorialContextWorkspaceLive({
                 </Button>
               )}
             </div>
+          </div>
+        )}
+        {currentId && !pending && (
+          <div className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 border-t pt-2" data-editorial-action-row>
+            {active && (!id || children) && (
+              <a
+                className={buttonVariants({ variant: 'link', className: `${actionControlClass} px-0 underline` })}
+                data-editorial-control
+                href={`/${locale}/contexts/${encodeURIComponent(active.id)}${createHref?.includes('?') ? createHref.slice(createHref.indexOf('?')) : ''}`}
+              >
+                {m.editorial_open({}, o)}
+              </a>
+            )}
+            <a
+              className={buttonVariants({ variant: 'link', className: `${actionControlClass} px-0 underline` })}
+              data-editorial-control
+              href={createHref ?? `/${locale}/contexts/new`}
+            >
+              {m.editorial_create({}, o)}
+            </a>
           </div>
         )}
       </ContentItemFrame>

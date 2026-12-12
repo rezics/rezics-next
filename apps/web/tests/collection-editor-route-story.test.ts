@@ -27,7 +27,7 @@ test('the owner Collection editor joins the browse route in AppShell and keeps p
   expect(scenarios.OwnerEdit).toContain('m.library_collection_title()');
   expect(scenarios.OwnerEdit).toContain('m.library_collection_cancel()');
   expect(scenarios.OwnerEdit).toContain("findByRole('main')");
-  expect(scenarios.OwnerEdit).toContain('m.account_menu()');
+  expect(scenarios.OwnerEdit).toContain('phone ? m.shell_you() : m.account_menu()');
   expect(scenarios.OwnerEdit).not.toContain('<PatternStory');
   expect(scenarios.OwnerEdit).not.toContain('<CollectionPage');
   expect(scenarios.Details).toContain('renderEditor()');

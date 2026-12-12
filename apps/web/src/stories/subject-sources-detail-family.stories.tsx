@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
-import { useState, type ComponentProps } from 'react';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { useId, useState, type ComponentProps } from 'react';
 import { SubjectSourcesPage } from '../features/catalogue/subject-sources-page';
 import { explainSubjectSources, readSubjectSources, type SourcesPageData } from '../features/catalogue/subject-sources';
 import {
@@ -123,6 +123,7 @@ function Reader({
   coverUnknown: boolean;
 }) {
   const locale = getLocale();
+  const readerHeadingId = useId();
   const [fixture] = useState(() =>
     catalogueSourcesFixture(scenario === 'loading' || scenario === 'missing' ? 'selected-facts' : scenario),
   );
@@ -149,6 +150,7 @@ function Reader({
   const [busy, setBusy] = useState(false);
   return (
     <SubjectSourcesPage
+      readerHeadingId={readerHeadingId}
       result={result}
       locale={locale}
       busy={busy}
@@ -218,10 +220,17 @@ type Story = StoryObj<typeof meta>;
 
 export const IndependentReaders: Story = {
   play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() =>
+      expect(canvas.getAllByRole('heading', { level: 2, name: m.sources_selected() })).toHaveLength(2),
+    );
     const readers = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="subject-sources-detail"]')];
     expect(readers).toHaveLength(2);
     const ids: string[] = [];
     for (const reader of readers) {
+      const title = within(reader).getByRole('heading', { level: 1, name: m.subject_sources() });
+      expect(title.ownerDocument.getElementById(title.id)).toBe(title);
+      ids.push(title.id);
       const selected = within(reader).getByRole('heading', { level: 2, name: m.sources_selected() });
       expect(selected.closest('section')).toHaveAttribute('aria-labelledby', selected.id);
       const groups = [...reader.querySelectorAll<HTMLElement>('[data-slot="source-property"]')];
@@ -246,11 +255,13 @@ export const IndependentReaders: Story = {
     }
     expect(within(readers[1]!).queryByRole('navigation', { name: m.candidate_choose_field() })).toBeNull();
     const value = within(first).getByRole('heading', { level: 4, name: japanese });
-    const row = value.closest('[data-slot="source-statement"]') as HTMLElement;
+    const row = value.closest<HTMLElement>('[data-slot="source-statement"]')!;
+    expect(within(value).getByRole('link', { name: japanese }).closest('[lang]')).toHaveAttribute('lang', 'ja');
     expect(within(first).getByRole('heading', { level: 3, name: arabic })).toHaveAttribute('lang', 'ar');
     expect(row.querySelectorAll('ol > li')).toHaveLength(3);
     expect(row.querySelector('a a, a button')).toBeNull();
     const links = within(row).getAllByRole('link');
+    expect(links).toHaveLength(5);
     links[0]!.focus();
     for (const [index, link] of links.entries()) {
       await expect(link).toHaveFocus();
@@ -266,15 +277,95 @@ export const IndependentReaders: Story = {
       'href',
       'https://rezics.com',
     );
+    expect(index.getAllByText(m.wikievidence_cited())).toHaveLength(2);
+    expect(index.getByText(m.wikievidence_none())).toBeVisible();
+    const search = within(first).getByRole('searchbox', { name: m.wikievidence_find() });
+    const control = (name: string) => within(first).getByRole('button', { name });
+    const targets = (links: HTMLElement[]) => links.map((link) => link.getAttribute('href'));
+    await userEvent.click(control(m.rwsourcepick_every()));
+    expect(targets(index.getAllByRole('link'))).toEqual(targets(linksToFields.slice(0, 2)));
+    expect(value).toBeVisible();
+    await userEvent.click(control(m.wikievidence_none()));
+    expect(index.getByRole('link')).toHaveAttribute('href', linksToFields[3]!.getAttribute('href')!);
+    expect(index.getByRole('link')).toHaveAccessibleDescription(m.wikievidence_none());
+    expect(first.querySelectorAll('[data-slot="source-property"]')).toHaveLength(linksToFields.length);
+    await userEvent.click(control(m.rwsourcepick_partial()));
+    expect(index.getByRole('link')).toHaveAccessibleName(arabic);
+    expect(control(m.rwsourcepick_partial())).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.type(search, 'no match');
+    expect(index.getByRole('status')).toHaveTextContent(m.search_no_results());
+    expect(value).toBeVisible();
+    await userEvent.clear(search);
+    await userEvent.type(search, 'المؤلف');
+    const match = index.getByRole('link', { name: arabic });
+    expect(match).toHaveAccessibleDescription(m.wikievidence_partial());
+    await userEvent.tab();
+    expect(match).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    const field = within(first).getByRole('heading', { level: 3, name: arabic });
+    expect(field).toHaveFocus();
+    await userEvent.tab();
+    const jump = within(field.closest('section')!).getByRole('button', { name: m.wikievidence_providers() });
+    expect(jump).toHaveFocus();
+    expect(jump).toHaveAccessibleDescription(arabic);
+    await userEvent.keyboard('{Enter}');
+    const providers = within(first).getByRole('group', { name: m.sources_metadata() });
+    expect(providers).toHaveFocus();
+    expect(providers).toHaveAccessibleDescription(m.sources_rights_scope());
+    expect(within(providers).getAllByRole('link', { name: 'Reviewed bibliography' })).toHaveLength(2);
+    await userEvent.tab();
+    const back = within(providers).getByRole('button', { name: `${m.wikievidence_return()} ${arabic}` });
+    expect(back).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(field).toHaveFocus();
+    expect(search).toHaveValue('المؤلف');
+    const returnToIndex = within(field.closest('section')!).getByRole('button', { name: m.rwsourcepick_return() });
+    expect(returnToIndex).toHaveAccessibleDescription(arabic);
+    returnToIndex.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(match).toHaveFocus();
+    expect(control(m.rwsourcepick_partial())).toHaveAttribute('aria-pressed', 'true');
+    expect(search).toHaveValue('المؤلف');
+    await userEvent.click(control(m.wikievidence_none()));
+    expect(index.getByRole('status')).toHaveTextContent(m.search_no_results());
+    expect(field).toBeVisible();
+    await userEvent.click(control(m.refinement_clear()));
+    expect(search).toHaveFocus();
+    expect(search).toHaveValue('');
+    expect(control(m.rwsourcepick_all())).toHaveAttribute('aria-pressed', 'true');
+    expect(index.getAllByRole('link')).toHaveLength(linksToFields.length);
+    expect(first.scrollWidth).toBeLessThanOrEqual(first.clientWidth + 1);
   },
 };
 
-export const NoCitations: Story = { args: { scenario: 'no-citations' } };
-export const PartialMetadata: Story = { args: { scenario: 'partial-metadata' } };
+export const NoCitations: Story = {
+  args: { scenario: 'no-citations' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() => expect(canvas.getAllByText(m.sources_no_citations())).toHaveLength(4));
+    expect(canvas.queryByRole('button', { name: m.wikievidence_providers() })).toBeNull();
+    expect(canvas.getAllByText(m.sources_metadata_unavailable())).toHaveLength(2);
+  },
+};
+export const PartialMetadata: Story = {
+  args: { scenario: 'partial-metadata' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const groups = await canvas.findAllByRole('group', { name: m.sources_metadata() });
+    for (const group of groups) {
+      expect(group).toHaveTextContent(m.sources_licence_unknown());
+      expect(group).toHaveTextContent(m.sources_attribution_unknown());
+      expect(within(group).getByRole('link', { name: 'Reviewed bibliography' })).toHaveAttribute('href', citationUrl);
+    }
+  },
+};
 export const UnknownCoverRights: Story = { args: { scenario: 'partial-metadata', coverUnknown: true } };
 export const AllRecordedAttribution: Story = {
   args: { allRecords: true },
   play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(within(canvasElement).getAllByRole('heading', { name: m.sources_selected() })).toHaveLength(2),
+    );
     const reader = within(canvasElement.querySelector<HTMLElement>('[data-reader="second"]')!);
     const sources = within(reader.getByRole('region', { name: m.sources_metadata() }));
     expect(sources.getByRole('link', { name: 'CC-BY-4.0' })).toHaveAttribute(
@@ -295,6 +386,9 @@ export const Conflict: Story = { args: { scenario: 'conflict' } };
 export const IndependentRetries: Story = {
   args: { scenario: 'unavailable' },
   play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(within(canvasElement).getAllByRole('button', { name: m.sources_retry() })).toHaveLength(2),
+    );
     const first = within(canvasElement.querySelector<HTMLElement>('[data-reader="first"]')!);
     const second = within(canvasElement.querySelector<HTMLElement>('[data-reader="second"]')!);
     await userEvent.click(first.getByRole('button', { name: m.sources_retry() }));

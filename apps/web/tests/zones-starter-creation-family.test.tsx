@@ -4,15 +4,8 @@
 import { afterAll, expect, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRoute as defineRoute,
-  createRouter,
-  Outlet,
-  RouterProvider,
-} from '@tanstack/react-router';
 import { pickText, pickZoneName, UI_LOCALES } from '@rezics/composition';
+import type { Locale } from '../src/paraglide/runtime.js';
 import type { CreateProps } from '../src/features/zones/manage/create';
 import type { CommandOutcome, CreateCommand } from '../src/features/zones/manage/model';
 import type { OwnerCapture } from '../src/features/zones/editor/owner-lifetime';
@@ -24,6 +17,7 @@ const window = new Window({ url: 'https://site.test/en/my/zones/new' });
 const frames: FrameRequestCallback[] = [];
 const globals = {
   window,
+  scrollTo: window.scrollTo.bind(window),
   document: window.document,
   navigator: window.navigator,
   HTMLElement: window.HTMLElement,
@@ -34,6 +28,7 @@ const globals = {
   Document: window.Document,
   ShadowRoot: window.ShadowRoot,
   Event: window.Event,
+  EventTarget: window.EventTarget,
   KeyboardEvent: window.KeyboardEvent,
   FocusEvent: window.FocusEvent,
   MouseEvent: window.MouseEvent,
@@ -53,6 +48,8 @@ const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPr
 for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 const { createRoot } = await import('react-dom/client');
+const { createMemoryHistory, createRootRoute, createRoute: defineRoute, createRouter, Outlet, RouterProvider } =
+  await import('@tanstack/react-router');
 const { userEvent, within } = await import('storybook/test');
 const { QueryClient, notifyManager } = await import('@tanstack/react-query');
 const { OwnerLifetime } = await import('../src/features/zones/editor/owner-lifetime');
@@ -166,8 +163,8 @@ function byLabel<T extends HTMLInputElement | HTMLButtonElement>(host: HTMLEleme
   if (!control) throw new Error(`Missing own control: ${text}`);
   return control;
 }
-function starter(host: HTMLElement, locale = 'en') {
-  return byLabel<HTMLButtonElement>(host, m.zones_create_starter({}, { locale: locale as never }));
+function starter(host: HTMLElement, locale: Locale = 'en') {
+  return byLabel<HTMLButtonElement>(host, m.zones_create_starter({}, { locale }));
 }
 function button(host: HTMLElement, text: string) {
   const control = [...host.querySelectorAll('button')].find((item) => item.textContent?.trim() === text);
@@ -180,32 +177,53 @@ function change(control: HTMLInputElement, value: string) {
   setter.call(control, value);
   control.dispatchEvent(new window.Event('input', { bubbles: true }));
 }
-async function selectOption(trigger: HTMLElement, label: string) {
-  await settle(() => userEvent.click(trigger));
-  const choice = await within(document.body).findByRole('option', { name: label });
-  await settle(() => userEvent.click(choice));
+async function openOptions(trigger: HTMLElement) {
+  // Open from an already focused trigger. The mounted DOM has no pointer geometry.
+  await settle(async () => {
+    trigger.focus();
+    await userEvent.keyboard('{ArrowDown}');
+  });
+  await focusFrame();
+  const list = await within(trigger.ownerDocument.body).findByRole('listbox');
+  expect(trigger.getAttribute('aria-expanded')).toBe('true');
+  expect(trigger.getAttribute('aria-controls')).toBe(list.id);
+  return within(list);
 }
-const choose = (host: HTMLElement, value = 'book', locale = 'en') =>
+async function selectOption(trigger: HTMLElement, label: string) {
+  const options = await openOptions(trigger);
+  const choice = options.getByRole('option', { name: label });
+  await settle(() => userEvent.click(choice));
+  await focusFrame();
+  expect(trigger.getAttribute('aria-expanded')).toBe('false');
+}
+const choose = (host: HTMLElement, value = 'book', locale: Locale = 'en') =>
   selectOption(
     starter(host, locale),
     value
       ? pickText(starterChoices.find((choice) => choice.id === value)!.labels, locale).text
-      : m.zones_create_choose({}, { locale: locale as never }),
+      : m.zones_create_choose({}, { locale }),
   );
 const selectLanguage = (host: HTMLElement, label: string, language: string) =>
   selectOption(byLabel(host, label), new Intl.DisplayNames(['en'], { type: 'language' }).of(language)!);
-const name = (host: HTMLElement, value: string, locale = 'en') =>
-  settle(() => change(byLabel<HTMLInputElement>(host, m.zone_name_primary({}, { locale: locale as never })), value));
-const submit = (host: HTMLElement, locale = 'en') =>
-  settle(() => button(host, m.zones_create_submit({}, { locale: locale as never })).click());
-function association(host: HTMLElement, locale: string) {
+const name = (host: HTMLElement, value: string, locale: Locale = 'en') =>
+  settle(() => change(byLabel<HTMLInputElement>(host, m.zone_name_primary({}, { locale })), value));
+const submit = (host: HTMLElement, locale: Locale = 'en') =>
+  settle(() => button(host, m.zones_create_submit({}, { locale })).click());
+// Exercise the form guard independently of the absent or disabled Create action.
+const requestInvalidSubmit = (host: HTMLElement) =>
+  settle(() => {
+    const form = host.querySelector('form')!;
+    form.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    form.requestSubmit();
+  });
+function association(host: HTMLElement, locale: Locale) {
   const control = starter(host, locale);
   const label = [...host.querySelectorAll('label')].find((item) => item.htmlFor === control.id)!;
   expect(label.control).toBe(control);
   expect(document.getElementById(label.htmlFor)).toBe(control);
   const help = document.getElementById(control.getAttribute('aria-describedby')!)!;
   expect(host.contains(help)).toBe(true);
-  expect(help.textContent).toBe(m.zones_create_starter_help({}, { locale: locale as never }));
+  expect(help.textContent).toBe(m.zones_create_starter_help({}, { locale }));
   expect(control.getAttribute('role')).toBe('combobox');
   expect(control.tabIndex).toBe(0);
   return { label, control, help };
@@ -223,12 +241,13 @@ test('independent visits associate only their own localized starter label/help a
     expect(first.host.querySelector('form')?.noValidate).toBe(true);
     expect(second.host.querySelector('form')?.noValidate).toBe(true);
     expect(first.host.querySelectorAll('input[id^="zone-label-"]')).toHaveLength(0);
-    await submit(second.host, 'de');
+    expect(second.host.querySelector('button[type="submit"]')).toBeNull();
+    await requestInvalidSubmit(second.host);
     await focusFrame();
     expect(document.activeElement).toBe(b.control);
     expect(b.control.getAttribute('aria-invalid')).toBe('true');
     expect(a.control.getAttribute('aria-invalid')).toBe('false');
-    const preview = within(first.host).getByText(m.zones_create_intro()).closest('[aria-live="polite"]')!;
+    const preview = within(first.host).getByText(m.rwzonestart_guide()).closest('[aria-live="polite"]')!;
     expect(preview.getAttribute('aria-atomic')).toBe('true');
     await choose(first.host);
     expect([...preview.querySelectorAll('li')].map((page) => page.textContent)).toEqual([
@@ -306,7 +325,8 @@ test('primary language and optional translations preserve authored drafts, revea
     expect(visit.host.querySelectorAll('input[id^="zone-label-"]')).toHaveLength(1);
     for (const invalid of ['', ' ', '<script>', 'x'.repeat(81)]) {
       await name(visit.host, invalid);
-      await submit(visit.host);
+      expect(button(visit.host, m.zones_create_submit()).disabled).toBe(true);
+      await requestInvalidSubmit(visit.host);
       await focusFrame();
       expect(primary().getAttribute('aria-invalid')).toBe('true');
       expect(document.activeElement?.getAttribute('tabindex')).toBe('-1');
@@ -314,23 +334,35 @@ test('primary language and optional translations preserve authored drafts, revea
       expect(visit.native.calls).toHaveLength(0);
     }
     await name(visit.host, 'English authored name');
+    expect(button(visit.host, m.zones_create_submit()).disabled).toBe(false);
     await selectLanguage(visit.host, m.zone_name_language(), 'ja');
     expect(primary().value).toBe('');
+    expect(button(visit.host, m.zones_create_submit()).disabled).toBe(true);
     expect(primary().lang).toBe('ja');
     await name(visit.host, '私の本棚');
+    await choose(visit.host, '');
+    expect(visit.host.textContent).toContain(m.rwzonestart_resume());
+    expect(within(visit.host).queryByRole('textbox', { name: m.zone_name_primary() })).toBeNull();
+    expect(visit.host.querySelector('button[type="submit"]')).toBeNull();
+    expect(visit.native.calls).toHaveLength(0);
     await choose(visit.host, 'manga');
     expect(primary().value).toBe('私の本棚');
+    expect(primary().lang).toBe('ja');
     const details = visit.host.querySelector('details')!;
     details.open = true;
     await selectLanguage(visit.host, m.zone_name_add(), 'de');
     const german = new Intl.DisplayNames(['en'], { type: 'language' }).of('de')!;
     expect(byLabel<HTMLInputElement>(visit.host, german).value).toBe('');
     details.open = false;
-    await submit(visit.host);
+    expect(button(visit.host, m.zones_create_submit()).disabled).toBe(true);
+    await settle(() => button(visit.host, m.rwzonestart_review()).click());
+    await focusFrame();
     expect(details.open).toBe(true);
     expect(byLabel(visit.host, german).getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(byLabel(visit.host, german));
     expect(visit.native.calls).toHaveLength(0);
     await settle(() => button(visit.host, m.zone_name_remove({ language: german })).click());
+    expect(button(visit.host, m.zones_create_submit()).disabled).toBe(false);
     await selectLanguage(visit.host, m.zone_name_language(), 'en');
     expect(primary().value).toBe('English authored name');
     await selectLanguage(visit.host, m.zone_name_language(), 'ja');
@@ -375,7 +407,12 @@ test('creation departure keeps the multilingual draft on Stay, leaves once on ch
       byLabel<HTMLInputElement>(visit.host, m.zone_name_primary()).value,
       byLabel<HTMLInputElement>(visit.host, 'English').value,
       byLabel<HTMLButtonElement>(visit.host, m.zone_name_language()).textContent,
-    ]).toEqual(['Books', 'Mein Regal', 'My shelf', 'German']);
+    ]).toEqual([
+      pickText(starterChoices.find((choice) => choice.id === 'book')!.labels, 'en').text,
+      'Mein Regal',
+      'My shelf',
+      german,
+    ]);
 
     await settle(() => void visit.router.navigate({ to: '/away' }));
     await settle(() => button(visit.host, m.zone_editor_discard()).click());
@@ -418,8 +455,10 @@ test('an unresolved create warns on departure and Stay keeps the sealed command 
     expect(visit.host.textContent).toContain(m.zones_create_uncertain());
     await settle(() => button(visit.host, m.zone_editor_stay()).click());
 
-    first.resolve({ kind: 'unavailable' });
-    await settle(async () => first.promise);
+    await settle(async () => {
+      first.resolve({ kind: 'unavailable' });
+      await first.promise;
+    });
     await settle(() => button(visit.host, m.zones_owner_retry()).click());
     expect(commands).toHaveLength(2);
     expect(commands[1]).toEqual(commands[0]);
@@ -430,8 +469,10 @@ test('an unresolved create warns on departure and Stay keeps the sealed command 
     expect(visit.router.state.location.pathname).toBe('/away');
     expect(visit.arrivals).toHaveLength(1);
     expect(commands).toHaveLength(2);
-    second.resolve({ kind: 'saved', zone: fixtureZone });
-    await settle(async () => second.promise);
+    await settle(async () => {
+      second.resolve({ kind: 'saved', zone: fixtureZone() });
+      await second.promise;
+    });
     expect(visit.navigations).toHaveLength(0);
     expect(visit.arrivals).toHaveLength(1);
   } finally {
@@ -534,7 +575,11 @@ test('conflict review unlocks the retained draft, focuses its own starter and al
     expect(visit.host.querySelector('[role="alert"]')?.textContent).toContain(m.zones_owner_conflict());
     expect(starter(visit.host).disabled).toBe(true);
     expect(native.calls).toHaveLength(1);
-    await settle(() => button(visit.host, m.zones_create_review()).click());
+    await settle(async () => {
+      button(visit.host, m.zones_create_review()).focus();
+      await userEvent.keyboard('{Enter}');
+    });
+    await focusFrame();
     expect(document.activeElement).toBe(starter(visit.host));
     expect(starter(visit.host).disabled).toBe(false);
     expect(byLabel<HTMLInputElement>(visit.host, m.zone_name_primary()).value).toBe('Keep this draft');
@@ -594,6 +639,13 @@ for (const scenario of ['denied', 'actor', 'closed', 'missing', 'invalid', 'unav
       expect(visit.navigations).toHaveLength(0);
       expect(native.calls).toHaveLength(1);
       expect(starter(visit.host).disabled).toBe(scenario === 'unavailable');
+      if (scenario === 'invalid') {
+        expect(button(visit.host, m.zones_create_submit()).disabled).toBe(true);
+        await requestInvalidSubmit(visit.host);
+        expect(native.calls).toHaveLength(1);
+        await name(visit.host, 'Edited name');
+        expect(button(visit.host, m.zones_create_submit()).disabled).toBe(false);
+      }
     } finally {
       await visit.close();
     }
@@ -715,8 +767,8 @@ test('all supplied locales retain complete starter/help text and actual bounded 
     visit.host.dir = 'rtl';
     try {
       const { control, help } = association(visit.host, locale);
-      await settle(() => userEvent.click(control));
-      const choices = await within(document.body).findAllByRole('option');
+      const options = await openOptions(control);
+      const choices = options.getAllByRole('option');
       expect(choices).toHaveLength(starterChoices.length + 1);
       for (const choice of starterChoices) {
         const picked = pickText(choice.labels, locale);
@@ -726,6 +778,9 @@ test('all supplied locales retain complete starter/help text and actual bounded 
         expect(option.dir).toBe('auto');
       }
       await settle(() => userEvent.keyboard('{Escape}'));
+      await focusFrame();
+      expect(control.getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(control);
       expect(help.textContent).toBe(m.zones_create_starter_help({}, { locale }));
       expect(visit.host.textContent).toContain(m.zones_create_visibility({}, { locale }));
       expect(visit.host.querySelector('a')?.getAttribute('href')).toBe(`/${locale}/my/zones`);

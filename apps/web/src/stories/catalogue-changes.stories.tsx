@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useMemo } from 'react';
 import { SubjectChanges, SubjectChangesPage } from '../features/catalogue/subject-changes-page';
+import type { ChangeSummary } from '../features/catalogue/subject-changes';
 import { catalogueChangesFixture, type ChangesScenario } from '../kernel/fake/catalogue-changes';
 import { pagePaths, PatternStory } from './page';
 import { AppShell } from '../shell/shell';
@@ -10,16 +11,45 @@ import { m } from '../paraglide/messages.js';
 import { pageText } from '../features/pages/shared';
 import { sourceDefinitions } from '../kernel/fake/catalogue-sources';
 import { languageName } from '../subject/language';
+import { subjectHref } from '../subject/subject-href';
+
+const explanations: Partial<Record<number, ChangeSummary>> = {
+  2: {
+    kind: 'terms',
+    fields: [
+      { field: 'labels', languages: ['fr'] },
+      { field: 'descriptions', languages: ['en'] },
+    ],
+  },
+  4: {
+    kind: 'decision',
+    decision: 'accept',
+    head: 1,
+    candidate: '00000000-0000-8000-8000-000000000004',
+    property: 'schema:datePublished',
+    context: '00000000-0000-8000-8000-000000000007',
+    reading: { decision: { head: 2, verdict: 'reject', revision: 6 }, selected: false, rank: null },
+  },
+  5: {
+    kind: 'candidate',
+    candidate: '00000000-0000-8000-8000-000000000005',
+    property: 'schema:datePublished',
+  },
+};
 
 /** Isolated presentation samples use the delivered terms field/language structure, without native proof. */
 function ChangesStory({
   scenario = 'ready',
   limited = false,
   detailLoading = false,
+  timeline = false,
+  revision,
 }: {
   scenario?: ChangesScenario;
   limited?: boolean;
   detailLoading?: boolean;
+  timeline?: boolean;
+  revision?: number;
 }) {
   const locale = getLocale();
   const fixture = useMemo(
@@ -32,24 +62,10 @@ function ChangesStory({
               detail: {
                 id: input.id,
                 revision: input.revision,
-                ...(input.revision !== 2 && !limited
+                ...(!limited && (input.revision === 4 || input.revision === 5)
                   ? { propertyLabel: pageText(sourceDefinitions.properties['schema:datePublished']?.labels, locale) }
                   : {}),
-                summary: limited
-                  ? { kind: 'limited' }
-                  : input.revision === 2
-                    ? {
-                        kind: 'terms',
-                        fields: [
-                          { field: 'labels', languages: ['fr'] },
-                          { field: 'descriptions', languages: ['en'] },
-                        ],
-                      }
-                    : {
-                        kind: 'candidate',
-                        candidate: '00000000-0000-8000-8000-000000000005',
-                        property: 'schema:datePublished',
-                      },
+                summary: limited ? { kind: 'limited' } : (explanations[input.revision] ?? { kind: 'limited' }),
               },
             },
       ),
@@ -61,6 +77,20 @@ function ChangesStory({
       list: async (...args: Parameters<typeof fixture.transport.list>) => {
         const result = await fixture.transport.list(...args);
         if (result.kind !== 'ready') fixture.recover();
+        // Supply a mixed final window after the fixture's empty continuation.
+        if (timeline && result.kind === 'ready' && result.page.next === null && result.page.revisions.length) {
+          return {
+            ...result,
+            page: {
+              ...result.page,
+              revisions: [
+                { revision: 3, kind: 'reject' },
+                ...result.page.revisions,
+                { revision: 1, kind: 'adopt' },
+              ],
+            },
+          };
+        }
         return result;
       },
       detail: async (...args: Parameters<typeof fixture.transport.detail>) => {
@@ -69,16 +99,18 @@ function ChangesStory({
         return result;
       },
     }),
-    [fixture],
+    [fixture, timeline],
   );
+  const path = `${pagePaths.subject}/changes${revision === undefined ? '' : `?revision=${revision}`}`;
   return (
-    <PatternStory path={`${pagePaths.subject}/changes`} visitor="Signed Out">
+    <PatternStory key={path} path={path} visitor="Signed Out">
       <AppShell>
         <SubjectChanges
-          key={`${locale}:${scenario}:${limited}:${detailLoading}`}
+          key={`${locale}:${scenario}:${limited}:${detailLoading}:${timeline}`}
           locale={locale}
           transport={transport}
           currentHref={`/${locale}/subjects/${fixture.id}`}
+          {...(revision === undefined ? {} : { exact: { id: fixture.id, revision } })}
         />
       </AppShell>
     </PatternStory>
@@ -103,6 +135,61 @@ const select = async (canvasElement: HTMLElement, revision: number) => {
   return canvas;
 };
 export const Revisions: Story = {};
+export const FilterLoadedHistory: Story = {
+  args: { timeline: true },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const region = await canvas.findByRole('region', { name: m.changes_revisions() });
+    const history = within(region);
+    const controls = within(history.getByRole('toolbar', { name: m.wikitimeline_filter() }));
+    const adoptions = controls.getByRole('checkbox', { name: m.changes_adoptions_only() });
+    const proposals = controls.getByRole('button', { name: m.wikitimeline_proposals() });
+    const reviews = controls.getByRole('button', { name: m.wikitimeline_reviews() });
+    const more = () => history.getByRole('button', { name: m.changes_more() });
+    const selected = m.changes_revision({ revision: '5' });
+    const forward = region.matches(':dir(rtl)') ? '{ArrowLeft}' : '{ArrowRight}';
+    adoptions.focus();
+    await userEvent.keyboard(forward);
+    expect(proposals).toHaveFocus();
+    await userEvent.keyboard(' ');
+    expect(proposals).toHaveAttribute('aria-pressed', 'true');
+    expect(history.getAllByRole('listitem')).toHaveLength(1);
+    const proposal = history.getByRole('button', { name: (name: string) => name.includes(selected) });
+    proposal.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(await history.findByText(m.changes_proposal_detail())).toBeVisible();
+    expect(history.getByRole('heading', { name: selected })).toHaveFocus();
+
+    await userEvent.click(adoptions);
+    expect(history.queryByRole('region', { name: selected })).toBeNull();
+    expect(history.getByText(m.changes_adoptions_empty_page())).toBeVisible();
+    expect(history.queryByText(m.changes_empty())).toBeNull();
+    more().focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(region.querySelector('[data-changes-focus="batch"]')).toHaveFocus());
+    expect(history.queryByRole('listitem')).toBeNull();
+    expect(more()).toBeEnabled();
+
+    await userEvent.click(reviews);
+    expect(adoptions).not.toBeChecked();
+    expect(history.getByText(m.changes_acceptance())).toBeVisible();
+    more().focus();
+    await userEvent.keyboard('{Enter}');
+    const rejection = await history.findByText(m.changes_rejection());
+    expect(rejection.closest('li')?.querySelector('[data-changes-focus="batch"]')).toHaveFocus();
+    expect(history.getAllByRole('listitem')).toHaveLength(2);
+    expect(history.queryByRole('button', { name: m.changes_more() })).toBeNull();
+    await userEvent.click(adoptions);
+    expect(history.getAllByRole('listitem')).toHaveLength(1);
+    expect(history.getByText(m.changes_adoption())).toBeVisible();
+    history.getByRole('button', { name: m.wikitimeline_reset() }).focus();
+    await userEvent.keyboard('{Enter}');
+    expect(adoptions).toHaveFocus();
+    expect(history.getAllByRole('listitem')).toHaveLength(5);
+    expect(history.getByRole('region', { name: selected })).toBeVisible();
+    expect(region.scrollWidth).toBeLessThanOrEqual(region.clientWidth + 1);
+  },
+};
 export const ContinueAndExplain: Story = {
   parameters: {
     docs: {
@@ -129,6 +216,7 @@ export const ContinueAndExplain: Story = {
       contained(page);
       for (const target of [
         ...revisions.getAllByRole('button'),
+        ...revisions.queryAllByRole('link'),
         canvas.getByRole('link', { name: m.changes_current() }),
       ]) {
         contained(target);
@@ -177,7 +265,13 @@ export const ContinueAndExplain: Story = {
       languageName('en', getLocale())!,
     );
     expect(detail.getByText(m.changes_current_notice())).toBeTruthy();
-    expect(canvas.getByRole('link', { name: m.changes_current() }).getAttribute('href')).toContain('/subjects/');
+    expect(detail.getByText(m.rwdecisionpath_current())).toBeVisible();
+    const current = canvas.getByRole('link', { name: m.changes_current() }).getAttribute('href');
+    expect(current).toContain('/subjects/');
+    const permalink = revisions.getByRole('link', { name: m.rwhistref_link({ revision: '2' }) });
+    expect(permalink).toHaveAttribute('href', `${current}/changes?revision=2`);
+    expect(revision.closest('li')).toContainElement(permalink);
+    contained(permalink);
     const panel = canvas.getByRole('region', { name: m.changes_revision({ revision: '2' }) });
     contained(panel);
     expect(revision.closest('li')).toContainElement(panel);
@@ -187,14 +281,69 @@ export const ContinueAndExplain: Story = {
     await userEvent.click(filter);
     expect(revisions.getByText(m.changes_adoptions_empty_page())).toBeVisible();
     expect(revisions.queryByRole('region', { name: m.changes_revision({ revision: '2' }) })).toBeNull();
+    expect(revisions.queryByRole('link', { name: m.rwhistref_link({ revision: '2' }) })).toBeNull();
     await userEvent.click(filter);
     expect(revisions.getByRole('region', { name: m.changes_revision({ revision: '2' }) })).toBeVisible();
+  },
+};
+export const LinkedRevision: Story = {
+  args: { revision: 2 },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const linked = await canvas.findByRole('region', { name: m.changes_revision({ revision: '2' }) });
+    expect(await within(linked).findByText(m.changes_terms())).toBeVisible();
+    expect(within(linked).getByText(m.changes_current_notice())).toBeVisible();
+    const current = canvas.getByRole('link', { name: m.changes_current() });
+    const back = canvas.getByRole('link', { name: m.changes_return_to_changes() });
+    expect(back).toHaveAttribute('href', `${current.getAttribute('href')}/changes`);
+    current.focus();
+    await userEvent.tab();
+    expect(back).toHaveFocus();
+    expect(canvas.queryByRole('button', { name: m.changes_more() })).toBeNull();
+    expect(canvas.queryByRole('region', { name: m.changes_revisions() })).toBeNull();
+    expect(linked.scrollWidth).toBeLessThanOrEqual(linked.clientWidth + 1);
+  },
+};
+export const LinkedRevisionRetry: Story = {
+  args: { revision: 2, scenario: 'detail-retry' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const retry = await canvas.findByRole('button', { name: m.changes_retry_detail() });
+    expect(canvas.getByRole('alert')).toHaveTextContent(m.changes_unavailable());
+    expect(canvas.queryByText(m.changes_terms())).toBeNull();
+    retry.focus();
+    await userEvent.keyboard('{Enter}');
+    expect(await canvas.findByText(m.changes_terms())).toBeVisible();
+    expect(canvas.getByRole('heading', { name: m.changes_revision({ revision: '2' }) })).toHaveFocus();
   },
 };
 export const Proposal: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await select(canvasElement, 5);
     expect(await canvas.findByText(m.changes_proposal_detail())).toBeTruthy();
+  },
+};
+export const ContextDecision: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = await select(canvasElement, 4);
+    await expect(await canvas.findByText(m.changes_accepted_detail())).toBeVisible();
+    const current = within(canvas.getByRole('region', { name: m.changes_current() }));
+    await expect(current.getByText(m.candidate_rejected_state())).toBeVisible();
+    await expect(current.getByText(m.value_not_selected())).toBeVisible();
+    const overview = canvas.getByRole('link', { name: m.changes_current() }).getAttribute('href')!;
+    const detail = within(canvas.getByRole('region', { name: m.changes_revision({ revision: '4' }) }));
+    const sources = detail.getByRole('link', { name: m.subject_sources() });
+    const discussion = detail.getByRole('link', { name: m.subject_discussion() });
+    await expect(sources).toHaveAttribute('href', encodeURI(`${overview}/sources`));
+    await expect(discussion).toHaveAttribute('href', encodeURI(`${overview}/discussion`));
+    await expect(sources).toHaveAccessibleDescription(m.rwdecisionpath_context());
+    await expect(discussion).toHaveAccessibleDescription(m.rwdecisionpath_context());
+    sources.focus();
+    await userEvent.tab();
+    await expect(discussion).toHaveFocus();
+    await userEvent.click(canvas.getByRole('button', { name: new RegExp(m.changes_revision({ revision: '5' })) }));
+    await expect(await canvas.findByText(m.changes_proposal_detail())).toBeVisible();
+    await expect(canvas.queryByText(m.rwdecisionpath_context())).toBeNull();
   },
 };
 export const LimitedSafeDetail: Story = {
@@ -248,6 +397,7 @@ export const CurrentReading: Story = {
   render: () => {
     const locale = getLocale();
     const { id, read } = catalogueChangesFixture();
+    const title = pageText(read.subject.labels, locale);
     return (
       <PatternStory path="/" visitor="Signed Out">
         <AppShell>
@@ -256,9 +406,9 @@ export const CurrentReading: Story = {
             state={{
               page: {
                 id,
-                title: pageText(read.subject.labels, locale),
+                title,
                 typeLabel: pageText(sourceDefinitions.types[read.subject.type]?.labels, locale),
-                href: `/${locale}/subjects/${id}`,
+                href: subjectHref({ id, label: title.text }, locale).href,
                 revisions: [{ revision: 5, kind: 'propose' }],
                 next: null,
               },
@@ -289,11 +439,20 @@ export const CurrentReading: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const current = within(canvas.getByRole('region', { name: m.changes_current() }));
+    const current = within(await canvas.findByRole('region', { name: m.changes_current() }));
     await expect(current.getByText(m.context_accepted())).toBeVisible();
     await expect(current.getByText(m.context_selected())).toBeVisible();
     await expect(current.getByText(new RegExp(m.candidate_rank_preferred()))).toBeVisible();
     expect(canvas.queryByText(m.changes_current_notice())).toBeNull();
+    const history = within(canvas.getByRole('region', { name: m.changes_revisions() }));
+    await userEvent.click(history.getByRole('button', { name: m.wikitimeline_reviews() }));
+    expect(history.getByText(m.wikitimeline_empty())).toBeVisible();
+    expect(history.queryByText(m.changes_empty())).toBeNull();
+    expect(history.queryByRole('region', { name: m.changes_current() })).toBeNull();
+    await userEvent.click(history.getByRole('button', { name: m.wikitimeline_proposals() }));
+    expect(history.getByText(m.changes_proposal())).toBeVisible();
+    expect(history.getByText(m.context_accepted())).toBeVisible();
+    expect(history.getByText(m.context_selected())).toBeVisible();
   },
 };
 
@@ -312,6 +471,8 @@ export const LimitedEvidence: Story = {
     await expect(await canvas.findByText(m.changes_limited())).toBeVisible();
     await expect(canvas.getByText(m.changes_current_notice())).toBeVisible();
     expect(canvas.queryByRole('region', { name: m.changes_current() })).toBeNull();
+    expect(canvas.queryByRole('link', { name: m.subject_sources() })).toBeNull();
+    expect(canvas.queryByRole('link', { name: m.subject_discussion() })).toBeNull();
     expect(canvas.getByRole('link', { name: m.changes_current() }).getAttribute('href')).toContain('/subjects/');
   },
 };
@@ -391,7 +552,9 @@ function assertHistoryGeometry(page: HTMLElement) {
   for (const target of [...page.querySelectorAll<HTMLElement>('button, a')].filter(
     (node) =>
       (node.tagName === 'BUTTON' && !node.closest('[data-slot="subject-frame"]')) ||
-      node.textContent === m.changes_current(),
+      node.textContent === m.changes_current() ||
+      node.textContent === m.subject_sources() ||
+      node.textContent === m.subject_discussion(),
   )) {
     contained(target);
     const bounds = target.getBoundingClientRect();
@@ -480,11 +643,12 @@ export const LongRevisionCurrentAndFields: Story = {
     const locale = getLocale();
     const fixture = catalogueChangesFixture();
     const revision = 2147483647;
+    const label = `星の旅 — رحلة طويلة ${'Complete supplied title '.repeat(12)}`;
     const page = {
       id: fixture.id,
-      title: { text: `星の旅 — رحلة طويلة ${'Complete supplied title '.repeat(12)}`, lang: 'en' },
+      title: { text: label, lang: 'en' },
       typeLabel: pageText(sourceDefinitions.types[fixture.read.subject.type]?.labels, locale),
-      href: `/${locale}/subjects/${fixture.id}`,
+      href: subjectHref({ id: fixture.id, label }, locale).href,
       revisions: [{ revision, kind: 'terms' }],
       next: null,
     };

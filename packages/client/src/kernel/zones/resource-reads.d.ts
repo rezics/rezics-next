@@ -1,5 +1,6 @@
+import { type CompositionDocument } from '@rezics/composition';
 import type { Pool } from 'pg';
-import type { ZoneOwned } from './contract.ts';
+import type { ZoneOwned, ZonePageRequest } from './contract.ts';
 import { type ZoneHead } from './resource-store.ts';
 import { type ZoneAccessHandle, type ZoneAccountActor, type ZoneActor, type ZoneQueryClient, type ZoneResourceAccessPort, type ZoneResourceRuntimeDependencies } from './resource-access-port.ts';
 export { zonePublic } from './resource-projection.ts';
@@ -159,7 +160,7 @@ export declare function createZoneReads(dependencies: ZoneReadDependencies): {
         }[];
         next: string | null;
     }>;
-    page: (actor: ZoneActor, id: string, route: string | null, deadline: number, expectedRevision?: string) => Promise<{
+    page: (actor: ZoneActor, id: string, route: string | null, deadline: number, expectedRevision?: string, selection?: ZonePageRequest['selection']) => Promise<{
         zone: {
             id: string;
             revision: string;
@@ -189,7 +190,12 @@ export declare function createZoneReads(dependencies: ZoneReadDependencies): {
                 route: string;
             }[];
         };
-        document: import("@rezics/composition").CompositionDocument | null;
+        document: CompositionDocument | null;
+        bookContinuation: {
+            section: string;
+            node: string;
+            route: string;
+        } | undefined;
         sources: {
             scopes: string[];
             mounts: string[];

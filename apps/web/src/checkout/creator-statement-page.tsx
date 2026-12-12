@@ -14,6 +14,7 @@ import { StatementAccountingSummaryFrame, StatementLineHistoryFrame } from './cr
 import { recordedMoneyUnit } from './money-schema';
 import {
   StatementAmount,
+  StatementAmountDetails,
   StatementNotice,
   StatementPayment,
   StatementTime,
@@ -35,6 +36,15 @@ function lineKind(kind: CreatorStatementLine['kind']): string {
     case 'dispute_reversal':
       return m.statements_dispute_reversal();
   }
+}
+
+function lineAmounts(line: CreatorStatementLine) {
+  return [
+    [m.statements_gross(), line.grossMinor],
+    [m.statements_tax(), line.taxMinor],
+    [m.statements_fee(), line.feeMinor],
+    [m.statements_dispute_fee(), line.disputeFeeMinor],
+  ] as const;
 }
 
 export function CreatorStatementPage({
@@ -67,6 +77,12 @@ export function CreatorStatementPage({
     ...(onMovement ? { onMovement } : {}),
   };
   const statement = page.kind === 'ready' ? page.statement : undefined;
+  const royalties = statement
+    ? ([
+        [m.statements_creator_share(), statement.creatorShareMinor],
+        [m.statements_net(), statement.netReceiptsMinor],
+      ] as const)
+    : [];
   const summary = statement
     ? ([
         [m.statements_gross(), statement.grossMinor],
@@ -96,7 +112,7 @@ export function CreatorStatementPage({
         preload={false}
         to="/creator/statements"
         search={from ? { cursor: from } : {}}
-        className="inline-flex items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+        className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:min-h-9"
       >
         {m.statements_back()}
       </Link>
@@ -125,10 +141,18 @@ export function CreatorStatementPage({
       ) : (
         <>
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium">
-            <a className="inline-flex min-h-10 items-center underline underline-offset-4" href="#statement-payment">
+            <a
+              className="inline-flex min-h-10 items-center underline underline-offset-4"
+              href="#statement-payment"
+              target="_self"
+            >
               {m.statements_payment_heading()}
             </a>
-            <a className="inline-flex min-h-10 items-center underline underline-offset-4" href="#statement-lines">
+            <a
+              className="inline-flex min-h-10 items-center underline underline-offset-4"
+              href="#statement-lines"
+              target="_self"
+            >
               {m.statements_lines()}
             </a>
           </div>
@@ -138,15 +162,10 @@ export function CreatorStatementPage({
                 <h2 id="statement-summary" className="text-lg font-semibold">
                   {m.statements_summary()}
                 </h2>
-                <dl className="space-y-4">
-                  {(
-                    [
-                      [m.statements_creator_share(), page.statement.creatorShareMinor],
-                      [m.statements_net(), page.statement.netReceiptsMinor],
-                    ] as const
-                  ).map(([label, value]) => (
-                    <div key={label} className="space-y-1">
-                      <dt className="text-sm font-medium">{label}</dt>
+                <dl className="grid min-w-0 gap-3 @min-[48rem]/statement:grid-cols-2">
+                  {royalties.map(([label, value]) => (
+                    <div key={label} className="flex min-w-0 flex-col justify-between gap-1">
+                      <dt className="text-sm font-medium text-muted-foreground">{label}</dt>
                       <dd>
                         <StatementAmount
                           emphasize
@@ -159,34 +178,42 @@ export function CreatorStatementPage({
                     </div>
                   ))}
                 </dl>
-                <p className="text-sm leading-relaxed text-muted-foreground">{m.statements_amount_note()}</p>
-                <NativeDisclosure label={m.rw_creator_breakdown()}>
-                  <dl className="min-w-0 divide-y text-sm">
-                    {summary.map(([label, value]) => (
-                      <div
-                        key={label}
-                        className="grid min-w-0 gap-1 py-3 @min-[30rem]/statement:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
-                      >
-                        <dt className="text-muted-foreground">{label}</dt>
-                        <dd className="min-w-0 @min-[30rem]/statement:text-end">
-                          <StatementAmount
-                            value={value}
-                            currency={page.statement.currency}
-                            moneyUnit={recordedMoneyUnit(page.statement)}
-                            locale={locale}
-                          />
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </NativeDisclosure>
+                <p className="text-sm leading-relaxed">{m.statements_amount_note()}</p>
+                <div className="divide-y border-y">
+                  <NativeDisclosure label={m.rw_creator_breakdown()}>
+                    <dl className="min-w-0 divide-y text-sm">
+                      {summary.map(([label, value]) => (
+                        <div key={label} className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 py-2">
+                          <dt className="text-muted-foreground">{label}</dt>
+                          <dd className="ms-auto min-w-0 text-end font-medium">
+                            <StatementAmount
+                              value={value}
+                              currency={page.statement.currency}
+                              moneyUnit={recordedMoneyUnit(page.statement)}
+                              locale={locale}
+                            />
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </NativeDisclosure>
+                  <StatementAmountDetails
+                    source={page.statement}
+                    entries={[...royalties, ...summary]}
+                    locale={locale}
+                  />
+                </div>
                 <p className="text-sm leading-relaxed text-muted-foreground">{m.statements_accounting_note()}</p>
               </StatementAccountingSummaryFrame>
             </section>
             <div className="min-w-0">{payment ?? <StatementPayment statement={page.statement} locale={locale} />}</div>
           </div>
           <section className="min-w-0 space-y-3 border-t pt-5" aria-labelledby="statement-lines">
-            <h2 id="statement-lines" tabIndex={-1} className="scroll-mt-24 text-xl font-semibold">
+            <h2
+              id="statement-lines"
+              tabIndex={-1}
+              className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] text-xl font-semibold"
+            >
               {m.statements_lines()}
             </h2>
             <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.statements_lines_note()}</p>
@@ -266,14 +293,7 @@ export function CreatorStatementPage({
                                         <StatementTime value={line.created} locale={locale} />
                                       </dd>
                                     </div>
-                                    {(
-                                      [
-                                        [m.statements_gross(), line.grossMinor],
-                                        [m.statements_tax(), line.taxMinor],
-                                        [m.statements_fee(), line.feeMinor],
-                                        [m.statements_dispute_fee(), line.disputeFeeMinor],
-                                      ] satisfies readonly (readonly [string, number])[]
-                                    ).map(([label, value]) => (
+                                    {lineAmounts(line).map(([label, value]) => (
                                       <div key={label} className="min-w-0">
                                         <dt className="text-muted-foreground">{label}</dt>
                                         <dd className="break-words tabular-nums">
@@ -287,6 +307,11 @@ export function CreatorStatementPage({
                                       </div>
                                     ))}
                                   </dl>
+                                  <StatementAmountDetails
+                                    source={line}
+                                    entries={[[m.statements_net(), line.netReceiptsMinor], ...lineAmounts(line)]}
+                                    locale={locale}
+                                  />
                                   <dl className="mt-4 grid min-w-0 gap-3 border-t pt-4 text-sm sm:grid-cols-2">
                                     {[
                                       [m.statements_transaction(), line.balanceTransactionId],

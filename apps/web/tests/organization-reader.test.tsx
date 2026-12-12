@@ -176,7 +176,7 @@ test('history inspection follows the exact disclosed identity, returns focus, an
     delete read.public.related[target];
     source = {};
     await show();
-    expect(host.textContent).toContain(m.people_biography_unreadable());
+    expect(host.textContent).toContain(m.subject_relation_unavailable());
     expect([...host.querySelectorAll('a')].some((link) => link.href.includes(target))).toBe(false);
     await settle(() => client.setQueryData(['session'], { state: 'signed-out', csrfToken: null }));
     expect(host.querySelectorAll('button')).toHaveLength(0);
@@ -316,11 +316,17 @@ test('authorized historical documents follow exact statement, identity, digest, 
     expect(render(mismatch)).not.toContain('Mira directs independent films.');
   }
   expect(render({})).not.toContain('Mira directs independent films.');
-  const alternative = { ...statement, id: target, rank: 'preferred' as const };
+  // Public assertion IDs identify inspection controls. Keep them distinct from the withheld destination.
+  const alternative = { ...statement, id: '00000000-0000-4000-8000-00000000d303', rank: 'preferred' as const };
   read.public.subject.statements['schema:abstract'] = [alternative, statement];
-  expect(render()).not.toContain('Mira directs independent films.');
-  delete read.public.related['00000000-0000-4000-8000-00000000d301'];
-  expect(render()).not.toContain('00000000-0000-4000-8000-00000000d301');
+  const preferred = render();
+  expect(preferred).not.toContain('Mira directs independent films.');
+  expect(preferred).toContain(`/subjects/${target}/`);
+  delete read.public.related[target];
+  const withheld = render();
+  expect(withheld).toContain(`data-organization-candidate="${alternative.id}"`);
+  expect(withheld).not.toContain(target);
+  expect(withheld).not.toContain('Earlier Studio');
   statement.qualifiers = [
     {
       property: { id: 'rezics:spoilerLevel', data_type: 'quantity' },

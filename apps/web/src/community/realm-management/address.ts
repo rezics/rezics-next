@@ -71,7 +71,11 @@ export function managementOrigin(value: unknown, realm: Identity, locale: string
 
 export type RealmPermissions = { manage: boolean; bans: boolean; reports: boolean; discussions: boolean };
 
-export function permittedSections(permissions: RealmPermissions, hasSchedule: boolean): Section[] {
+export function permittedSections(
+  permissions: RealmPermissions,
+  hasSchedule: boolean,
+  hasCatalogue: boolean,
+): Section[] {
   const { manage, bans, reports, discussions } = permissions;
   if (!manage && !bans && !reports && !discussions) return [];
   return sections.filter((section) => {
@@ -82,6 +86,8 @@ export function permittedSections(permissions: RealmPermissions, hasSchedule: bo
         return bans;
       case 'moderation':
         return reports || discussions;
+      case 'publishing':
+        return manage && hasCatalogue;
       case 'schedule':
         return manage && hasSchedule;
       default:

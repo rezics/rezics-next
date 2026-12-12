@@ -74,7 +74,7 @@ export function FollowingWorkspace({
                     ? m.following_kind_realm()
                     : value === 'zone'
                       ? m.following_kind_zone()
-                      : m.subject_characters();
+                      : m.rwcatfollow_categories();
           const variant = kind === value ? 'secondary' : 'ghost';
           return kindChangeDisabled ? (
             <Button
@@ -90,6 +90,7 @@ export function FollowingWorkspace({
             <Link
               key={value}
               to="/library/following"
+              activeOptions={{ exact: true }}
               search={value === 'all' ? {} : { kind: value }}
               aria-current={kind === value ? 'page' : undefined}
               className={buttonVariants({ variant, className: filterClass })}

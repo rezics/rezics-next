@@ -6,8 +6,9 @@ import { Menu } from '@rezics/ui/menu';
 import { EllipsisIcon } from 'lucide-react';
 import type { ReactNode, Ref } from 'react';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
 import type { PageAuthors } from '../identity/read';
-import { Byline } from './byline';
+import { Byline, fullDateTime } from './byline';
 import { ExistingReviewNotice } from './write-prompts';
 import type { ThreadPost } from './reads';
 
@@ -117,7 +118,11 @@ export function RemovedPost({
               unavailable: m.thread_post_unavailable(),
               deleted: authorErased ? m.thread_post_erased() : m.thread_post_deleted(),
               restore: m.thread_post_restore(),
-              restoreUntil: (relative) => m.thread_post_restore_until({ relative }),
+              // A rounded countdown can overstate the time left to restore by almost a day.
+              restoreUntil: (relative) =>
+                m.thread_post_restore_until({
+                  relative: ownedRestorableUntil ? fullDateTime(ownedRestorableUntil, getLocale()) : relative,
+                }),
             }}
           />
           {owner && deleted && restorableUntil ? (

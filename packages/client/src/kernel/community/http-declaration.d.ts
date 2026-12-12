@@ -8214,7 +8214,7 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                         address: string | null;
                                         state: "active";
                                         visibility: "protected" | "public";
-                                        contextId: string;
+                                        contextId: string | null;
                                         ownershipState: "orphaned" | "owned";
                                         orphanedAt: string | null;
                                         claimEligibleAt: string | null;
@@ -8462,7 +8462,7 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                         title: string;
                         summary?: string;
                         visibility: "protected" | "public";
-                        contextId: string;
+                        contextId?: string;
                         votes?: {
                             upvote?: -1 | 1;
                             downvote?: -1 | 1;
@@ -8485,7 +8485,7 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                 address: string | null;
                                 state: 'active';
                                 visibility: 'public' | 'protected';
-                                contextId: string;
+                                contextId: string | null;
                                 ownershipState: "orphaned" | "owned";
                                 orphanedAt: string | null;
                                 claimEligibleAt: string | null;
@@ -8515,7 +8515,7 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                 address: string | null;
                                 state: "active";
                                 visibility: "protected" | "public";
-                                contextId: string;
+                                contextId: string | null;
                                 ownershipState: "orphaned" | "owned";
                                 orphanedAt: string | null;
                                 claimEligibleAt: string | null;
@@ -8669,7 +8669,7 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                     address: string | null;
                                     state: "active";
                                     visibility: "protected" | "public";
-                                    contextId: string;
+                                    contextId: string | null;
                                     ownershipState: "orphaned" | "owned";
                                     orphanedAt: string | null;
                                     claimEligibleAt: string | null;
@@ -8798,7 +8798,7 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                         address: string | null;
                                         state: "active";
                                         visibility: "protected" | "public";
-                                        contextId: string;
+                                        contextId: string | null;
                                         ownershipState: "orphaned" | "owned";
                                         orphanedAt: string | null;
                                         claimEligibleAt: string | null;
@@ -8831,7 +8831,7 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                     };
                                     presentation: {
                                         realmId: string;
-                                        contextId: string;
+                                        contextId: string | null;
                                         name: string;
                                         description: string;
                                         avatar: {
@@ -9085,7 +9085,7 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                         next: string | null;
                                         category?: {
                                             id: string;
-                                            key: "characters";
+                                            key: "characters" | "concepts" | "works";
                                         };
                                     };
                                     viewer: {
@@ -9247,7 +9247,7 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                         address: string | null;
                                         title: string;
                                         summary: string;
-                                        contextId: string;
+                                        contextId: string | null;
                                         visibility: "protected" | "public";
                                         state: "active";
                                         ownershipState: "orphaned" | "owned";
@@ -9633,7 +9633,7 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                 200: {
                                     community: {
                                         realmId: string;
-                                        contextId: string;
+                                        contextId: string | null;
                                         name: string;
                                         description: string;
                                         avatar: {
@@ -10807,7 +10807,7 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                     address: string | null;
                                     state: "active";
                                     visibility: "protected" | "public";
-                                    contextId: string;
+                                    contextId: string | null;
                                     ownershipState: "orphaned" | "owned";
                                     orphanedAt: string | null;
                                     claimEligibleAt: string | null;
@@ -11593,7 +11593,7 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                             query: {
                                 cursor?: string;
                                 languages?: string[];
-                                category?: "characters";
+                                category?: "characters" | "concepts" | "works";
                             };
                             headers: unknown;
                             response: {
@@ -11647,7 +11647,7 @@ export declare function createCommunityHttpDeclaration(ambient: CommunityAmbient
                                     next: string | null;
                                     category?: {
                                         id: string;
-                                        key: "characters";
+                                        key: "characters" | "concepts" | "works";
                                     };
                                 };
                                 400: Response | {

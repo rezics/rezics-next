@@ -1,30 +1,102 @@
 import { useSyncExternalStore } from 'react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
-import { hostedBookHref } from '../books/reader/address';
-import { sameExact, type ExactDocument, type PublicationRecord } from './contract';
+import { bodySearch, hostedBookHref } from '../books/reader/address';
+import { sameBookDocument, type BookDocument, type PublicationRecord } from './contract';
+import { hostedBookDocument, hostedChapterFor, sameHostedSource, sameHostedTarget } from './hosted-contract';
+import type { PublicationPointState } from './hosted-publication-point';
 import { HostedBookReaderLink } from '../books/reader/link';
 import { m } from '../paraglide/messages.js';
 import { getLocale, type Locale } from '../paraglide/runtime.js';
-import type { HostedReleaseReaderBinding } from './hosted-release-reader-link';
+import {
+  publishedChapterEntries,
+  type HostedReleaseReaderAddress,
+  type HostedReleaseReaderBinding,
+} from './hosted-release-reader-link';
 import { PublicationIndexStatus } from './publication-index-status';
+
+type Point = Extract<PublicationPointState, { kind: 'active' }>;
+type Chapter = PublicationRecord['entries'][number];
+
+/** A point receipt pins the reviewed occurrence even when it is beyond the current outline page. */
+function pointChapter(address: HostedReleaseReaderAddress, point: Point): Chapter | undefined {
+  const { receipt, intent, chapter, replacement, observation } = point;
+  if (
+    point.phase !== 'acknowledged' ||
+    point.readbackError ||
+    receipt?.catalogueId !== address.catalogueId ||
+    receipt.revisionId !== address.releaseRevisionId ||
+    intent?.request.catalogueId !== address.catalogueId ||
+    chapter?.item.kind !== 'chapter'
+  )
+    return;
+  const { kind, body } = intent.request;
+  if (
+    chapter.observation !== observation ||
+    chapter.revisionId !== body.expectedRevisionId ||
+    chapter.item.occurrenceId !== body.occurrenceId ||
+    !hostedChapterFor(address.catalogueId, body.target) ||
+    !sameHostedTarget(chapter.item.target, body.target)
+  )
+    return;
+  // A correction keeps the public title but commits the reviewed draft target and its language namespace.
+  let title = chapter.item.title;
+  if (kind === 'replace') {
+    if (
+      replacement?.item.kind !== 'chapter' ||
+      replacement.observation !== observation ||
+      replacement.revisionId !== body.expectedPublicationId ||
+      replacement.item.occurrenceId !== body.occurrenceId ||
+      !sameHostedSource(replacement.item.target, body.target)
+    )
+      return;
+    title = replacement.item.title;
+  }
+  return {
+    occurrenceId: body.occurrenceId,
+    title,
+    document: hostedBookDocument(body.target),
+    ...(chapter.item.selectedLanguage ? { bodyLanguage: chapter.item.selectedLanguage } : {}),
+  };
+}
+
+function manifestChapter(
+  entries: PublicationRecord['entries'],
+  selected: BookDocument | undefined,
+  occurrenceId: string | undefined,
+): Chapter | undefined {
+  const matches = entries.filter(
+    (entry) =>
+      (occurrenceId === undefined || entry.occurrenceId === occurrenceId) &&
+      (!selected || sameBookDocument(entry.document, selected)),
+  );
+  return matches.length === 1 ? matches[0] : undefined;
+}
 
 /** The destination always performs ordinary reader admission; this action conveys only exact coordinates. */
 export function HostedReleaseReaderLink({
   binding,
   publication,
   selected,
+  selectedOccurrenceId,
+  point,
   locale = getLocale(),
 }: {
   binding: HostedReleaseReaderBinding;
   publication?: PublicationRecord | null;
-  selected?: ExactDocument | undefined;
+  selected?: BookDocument | undefined;
+  selectedOccurrenceId?: string | undefined;
+  point?: Point;
   locale?: Locale;
 }) {
   const address = useSyncExternalStore(binding.subscribe, binding.snapshot, binding.snapshot);
   if (!address) return null;
-  const entries =
-    publication?.state === 'published' && publication.revision === address.releaseRevisionId ? publication.entries : [];
-  const chapter = entries.find(({ document }) => selected && sameExact(document, selected)) ?? entries[0];
+  const chapter = point
+    ? pointChapter(address, point)
+    : manifestChapter(
+        publishedChapterEntries(address.catalogueId, address.releaseRevisionId, publication),
+        selected,
+        selectedOccurrenceId,
+      );
   return (
     <div className="studio-stack">
       <div className="studio-action-row">
@@ -43,9 +115,7 @@ export function HostedReleaseReaderLink({
               occurrence: chapter.occurrenceId,
               view: 'chapter',
               ...(chapter.bodyLanguage ? { bodyLanguage: chapter.bodyLanguage } : {}),
-              bodyPost: chapter.document.postId,
-              bodyRevision: chapter.document.revisionId,
-              bodySha256: chapter.document.sha256,
+              ...bodySearch(chapter.document),
             })}
             target="_blank"
             rel="noopener"

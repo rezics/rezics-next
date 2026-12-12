@@ -10,7 +10,7 @@ import permissionTime from '../../src/access/permission-time.sql';
 import { subjectDetailEligibilityClockSql } from '../../src/semantic/eligibility.ts';
 import anonymousPermission from '../../src/access/permission-check-anonymous.sql';
 import type { CloudEvent } from '../../src/events/log.ts';
-import { routeOf } from '../../src/route/route.ts';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createSemanticCopyWorkEvidencePort } from '../../src/search/composition.ts';
 import { beginSemanticErasure, stepSemanticErasure } from '../../src/semantic/account-erasure.ts';
 import { openPublishedBookCards, prepareBookCardMembership } from '../../src/semantic/book-card-publication.ts';
@@ -125,6 +125,7 @@ test('native Book card delivery warms locale changes and statement visibility be
         return {
           response,
           statements: records.length,
+          transactions: records.filter(({ statement }) => /^BEGIN\b/i.test(statement)).length,
           reconstructed: nativeBookRead.length,
           published: records.filter(({ statement }) => statement.includes(" - 'result' AS variant")).length,
           closingInputs: records.filter(({ statement }) => statement.includes(' AS lookahead_ready')).length,
@@ -404,6 +405,15 @@ test('native Book card delivery warms locale changes and statement visibility be
     expect(rebuilt?.incarnation).not.toBe(first?.incarnation);
     await readPublishedBookCards.discard(fixture.pool, old);
     expect((await read([retained])).get(retained)?.summary.label?.value).toBe('Retained native Book');
+
+    // An unrelated term changes the home revision without selecting a new Book value.
+    await fixture.db.admin.query('SELECT semantic.bump_title_input_home_revision($1)', [partitionOf(routeOf(book)!)]);
+    const advanced = await detail();
+    expect(advanced.response).toEqual(publishedDetail.response);
+    expect(advanced.published).toBe(1);
+    expect(advanced.closingInputs).toBe(1);
+    expect(advanced.reconstructed).toBe(1);
+    expect(advanced.transactions).toBe(publishedDetail.transactions);
 
     const edited = await fixture.call(
       'PATCH',

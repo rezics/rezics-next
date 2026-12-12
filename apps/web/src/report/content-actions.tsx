@@ -5,7 +5,7 @@ import { FormActions } from '@rezics/ui/form-layout';
 import type { MenuEntry } from '@rezics/ui/menu';
 import { Input } from '@rezics/ui/shadcn/input';
 import type { ReportDialogLabels, ReportSubmission } from '@rezics/ui/report-dialog';
-import { FlagIcon } from 'lucide-react';
+import { FlagIcon, Share2Icon } from 'lucide-react';
 import {
   useCallback,
   useContext,
@@ -23,7 +23,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
 import { sessionQuery } from '../session/query';
 import { sendReport } from './actions';
-import type { ReportTarget } from './draft';
+import { parseManuscriptSelection, type ManuscriptSelection, type ReportTarget } from './draft';
 import type { ReportResult } from './submit.server';
 import { Verification, type VerificationConfig } from './turnstile';
 import type { OperationLease } from '../reader/lease';
@@ -114,6 +114,7 @@ type RetainedReport = {
   target: ReportTarget;
   revisionId?: string;
   profileVersion?: string;
+  manuscript?: ManuscriptSelection;
   reason: ReportSubmission['reason'];
   details: string;
   token: string;
@@ -130,6 +131,7 @@ function retainedReportData(attempt: RetainedReport) {
     target: attempt.target,
     ...(attempt.revisionId !== undefined ? { revisionId: attempt.revisionId } : {}),
     ...(attempt.profileVersion !== undefined ? { profileVersion: attempt.profileVersion } : {}),
+    ...(attempt.manuscript ? { manuscript: { ...attempt.manuscript } } : {}),
     reason: attempt.reason,
     ...(attempt.details ? { evidence: attempt.details } : {}),
     botToken: attempt.token,
@@ -239,10 +241,12 @@ export function ResourceMoreActions({
   target,
   revisionId,
   profileVersion,
+  manuscript: selection,
   verification: reportVerification,
   extraEntries,
   reportEntry,
   canonicalHref,
+  shareTitle,
   showCopyLink = true,
   commandLease,
   labels: actionLabels,
@@ -254,12 +258,14 @@ export function ResourceMoreActions({
   target: ResourceActionTarget;
   revisionId?: string;
   profileVersion?: string;
+  manuscript?: ManuscriptSelection;
   verification?: VerificationConfig | undefined;
   extraEntries?: MenuEntry[];
   /** An additional report with fixed evidence about the exact resource shown. */
   reportEntry?: ReportEntry;
   /** The admitted share destination for this target. */
   canonicalHref?: string;
+  shareTitle?: string | undefined;
   showCopyLink?: boolean;
   /** Optional original native operation lease for a mounted contribution action. */
   commandLease?: OperationLease<'report'>;
@@ -271,8 +277,11 @@ export function ResourceMoreActions({
   /** Current native advice gates new reports while an admitted uncertain report keeps its owner. */
   canStartReport?: boolean;
 }) {
+  // Parse a detached selection before capturing the form, proof and any uncertain retry.
+  const manuscript = target.kind === 'manuscript' ? parseManuscriptSelection(target.id, revisionId, selection) : null;
   const verification =
     reportVerification?.sitekey &&
+    (target.kind === 'manuscript' ? manuscript && profileVersion === undefined : selection === undefined) &&
     target.kind !== 'zone' &&
     target.kind !== 'collection' &&
     (target.kind !== 'account' || profileVersion)
@@ -290,8 +299,10 @@ export function ResourceMoreActions({
     target.id,
     revisionId ?? null,
     profileVersion ?? null,
+    manuscript,
     reportEntry?.evidence ?? null,
     canonicalHref ?? null,
+    shareTitle ?? null,
     showCopyLink,
     verification?.sitekey ?? null,
     verification?.scriptUrl ?? null,
@@ -323,8 +334,10 @@ export function ResourceMoreActions({
       target={target}
       {...(revisionId !== undefined ? { revisionId } : {})}
       {...(profileVersion !== undefined ? { profileVersion } : {})}
+      {...(manuscript ? { manuscript } : {})}
       verification={verification}
       showCopyLink={showCopyLink}
+      shareTitle={shareTitle}
       canStartReport={canStartReport}
       actionLabels={actionLabels}
       outlinedTrigger={outlinedTrigger}
@@ -346,11 +359,13 @@ function ReportActionsVisit({
   target,
   revisionId,
   profileVersion,
+  manuscript,
   verification,
   canStartReport,
   extraEntries,
   reportEntry,
   canonicalHref,
+  shareTitle,
   showCopyLink,
   commandLease,
   actionLabels,
@@ -365,6 +380,7 @@ function ReportActionsVisit({
   target: ResourceActionTarget;
   revisionId?: string;
   profileVersion?: string;
+  manuscript?: ManuscriptSelection;
   verification: VerificationConfig | undefined;
   canStartReport: boolean;
   actionLabels: { moreActions: string; report: string } | undefined;
@@ -373,6 +389,7 @@ function ReportActionsVisit({
   extraEntries?: MenuEntry[];
   reportEntry?: ReportEntry;
   canonicalHref?: string;
+  shareTitle?: string | undefined;
   showCopyLink: boolean;
   commandLease?: OperationLease<'report'>;
 }) {
@@ -453,8 +470,8 @@ function ReportActionsVisit({
     const target = event.target;
     if (!(target instanceof Element)) return;
     const menuItem = target.closest('[role="menuitem"], button');
-    if ((menuItem?.getAttribute('aria-label') ?? menuItem?.textContent?.trim()) === m.report_copy())
-      armKeyboardCopyIntent();
+    const label = menuItem?.getAttribute('aria-label') ?? menuItem?.textContent?.trim();
+    if (label === m.report_copy() || (shareTitle && label === m.thread_reading_share())) armKeyboardCopyIntent();
   };
 
   useClientLayoutEffect(() => {
@@ -679,6 +696,7 @@ function ReportActionsVisit({
         target: admittedTarget,
         ...(admittedRevision !== undefined ? { revisionId: admittedRevision } : {}),
         ...(profileVersion !== undefined ? { profileVersion } : {}),
+        ...(manuscript ? { manuscript } : {}),
         reason,
         details: evidence,
         token: submittedToken,
@@ -727,6 +745,7 @@ function ReportActionsVisit({
       reportKind,
       reportTargetId,
       profileVersion,
+      manuscript,
       renderIncarnation,
       revisionId,
       sessionRevision,
@@ -734,7 +753,7 @@ function ReportActionsVisit({
     ],
   );
 
-  const copyLink = async () => {
+  const sendLink = async (native: boolean) => {
     const activation = keyboardCopyActivation.current;
     keyboardCopyActivation.current = null;
     const focusIntent =
@@ -757,6 +776,18 @@ function ReportActionsVisit({
     if (!isCurrent()) return;
     setCopyResult(null);
     try {
+      if (native && shareTitle && navigator.share) {
+        try {
+          await navigator.share({ title: shareTitle, url });
+          if (focusIntent) cancelCopyFocusIntent(focusIntent);
+          return;
+        } catch (error) {
+          if (!isCurrent() || (error instanceof Error && error.name === 'AbortError')) {
+            if (focusIntent) cancelCopyFocusIntent(focusIntent);
+            return;
+          }
+        }
+      }
       await navigator.clipboard.writeText(url);
       if (isCurrent()) setCopyResult({ kind: 'copied' });
       if (focusIntent) cancelCopyFocusIntent(focusIntent);
@@ -773,6 +804,14 @@ function ReportActionsVisit({
   };
 
   const entries = [...(extraEntries ?? [])];
+  if (shareTitle && canonicalHref && showCopyLink) {
+    entries.unshift({
+      type: 'item',
+      label: m.thread_reading_share(),
+      icon: <Share2Icon />,
+      onSelect: () => void sendLink(true),
+    });
+  }
   if (showReport && reportEntry && reportEntry.evidence.length + evidenceSeparator.length < reportEvidenceLimit) {
     entries.push({
       type: 'item',
@@ -796,7 +835,7 @@ function ReportActionsVisit({
           key={ceremony}
           ownsContent={false}
           extraEntries={entries}
-          onCopyLink={copyLink}
+          onCopyLink={() => sendLink(false)}
           showCopyLink={showCopyLink}
           showReport={showReport}
           closeOnNavigation

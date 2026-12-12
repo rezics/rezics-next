@@ -25,20 +25,19 @@ import {
   VerificationDeparture,
   VerificationDecisions,
   VerificationLink,
+  verificationButtonClass,
   useVerificationNavigation,
 } from './operation';
 
-const linkClass = 'font-medium text-primary underline underline-offset-4 break-words';
+const linkClass =
+  'inline-flex min-h-11 max-w-full items-center font-medium text-primary underline underline-offset-4 wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 function Frame({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mx-auto w-full max-w-4xl min-w-0 space-y-5 pb-8 wrap-anywhere">
       <header className="space-y-1 border-b border-border pb-4">
-        <VerificationLink
-          className={`${linkClass} inline-flex min-h-10 items-center gap-1 text-sm`}
-          href={`/${getLocale()}/accounts`}
-        >
-          <ChevronLeft aria-hidden="true" size={16} />
+        <VerificationLink className={`${linkClass} gap-1 text-sm`} href={`/${getLocale()}/accounts`}>
+          <ChevronLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
           {m.av_accounts()}
         </VerificationLink>
         <PageHeading>{title}</PageHeading>
@@ -68,7 +67,13 @@ export function PageState({
     <div className="space-y-3" aria-busy={state === 'loading'}>
       <p role={state === 'unavailable' || state === 'invalid' ? 'alert' : 'status'}>{message}</p>
       {retry && state !== 'loading' && (
-        <Button type="button" variant="outline" onClick={retry} {...retryButtonProps}>
+        <Button
+          className={verificationButtonClass}
+          type="button"
+          variant="outline"
+          onClick={retry}
+          {...retryButtonProps}
+        >
           {m.av_refresh()}
         </Button>
       )}
@@ -275,6 +280,7 @@ function ReviewPageViewContent({
                     />
                     {page.state !== 'loading' && (
                       <Button
+                        className={verificationButtonClass}
                         type="button"
                         variant="ghost"
                         onClick={() => move((origin) => first(origin))}
@@ -289,6 +295,7 @@ function ReviewPageViewContent({
                     <div className="flex flex-wrap gap-3">
                       {canPrevious && previous && (
                         <Button
+                          className={verificationButtonClass}
                           type="button"
                           variant="outline"
                           onClick={() => move((origin) => previous(origin))}
@@ -297,10 +304,11 @@ function ReviewPageViewContent({
                           {m.av_previous_page()}
                         </Button>
                       )}
-                      <Button type="button" variant="outline" onClick={refresh}>
+                      <Button className={verificationButtonClass} type="button" variant="outline" onClick={refresh}>
                         {m.av_refresh()}
                       </Button>
                       <Button
+                        className={verificationButtonClass}
                         type="button"
                         variant="ghost"
                         onClick={() => move((origin) => first(origin))}
@@ -343,7 +351,7 @@ function ReviewPageViewContent({
                           </ContentSectionHeader>
                           <ContentSectionBody className="space-y-5">
                             <details className="space-y-4">
-                              <NativeDisclosureSummary className="cursor-pointer py-2 font-medium text-primary">
+                              <NativeDisclosureSummary className="min-h-11 cursor-pointer py-2.5 font-medium text-primary">
                                 {m.av_evidence()}
                               </NativeDisclosureSummary>
                               <Evidence request={request} showState={false} />
@@ -370,6 +378,7 @@ function ReviewPageViewContent({
                     </div>
                     {page.value.next && (
                       <Button
+                        className={verificationButtonClass}
                         type="button"
                         variant="outline"
                         onClick={() => move((origin) => next(page.value.next!, origin))}
@@ -454,7 +463,7 @@ function AccountVerificationPageViewContent({
           ) : (
             <AccountReference account={null} />
           )}
-          <Button type="button" variant="outline" onClick={refresh}>
+          <Button className={verificationButtonClass} type="button" variant="outline" onClick={refresh}>
             {m.av_refresh()}
           </Button>
         </div>

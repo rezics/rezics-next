@@ -1,6 +1,4 @@
-// UNRUN: mounted controls, recovery and reader-retirement assertions authored for integration.
-// Phone geometry, painted focus, native acceptance, SSR and full growth verification remain deferred.
-import { expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -9,7 +7,7 @@ import type { PublishInput, PublishResult } from '../src/features/pages/curate';
 import type { CurationRead } from '../src/features/pages/curate-actions';
 import type { CurationEditorTransport } from '../src/features/pages/curate-view-editor';
 
-const longType = `schema:${'LongTemplate'.repeat(16)}`;
+const longType = `schema:${'LongTemplate'.repeat(10)}X`; // Full 128-character CURIE limit.
 const longRoute = `/${'long-route-key-'.repeat(14)}end`;
 const addedRoute = `/independent-${'a'.repeat(180)}`;
 const empty: CompositionDocument = { root: { props: {} }, content: [] };
@@ -37,43 +35,60 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
+// Base UI captures the document on import. Keep it alive across all portal interactions.
+const { Window } = await import(
+  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
+);
+const window = new Window({ url: 'https://site.test/en/curate/presentation', width: 390, height: 844 });
+// Happy DOM has no layout for the editor’s drag hit testing.
+Object.defineProperty(window.document, 'elementsFromPoint', { value: () => [] });
+const globals = {
+  window,
+  document: window.document,
+  navigator: window.navigator,
+  localStorage: window.localStorage,
+  HTMLElement: window.HTMLElement,
+  HTMLButtonElement: window.HTMLButtonElement,
+  ShadowRoot: window.ShadowRoot,
+  CSS: window.CSS,
+  NodeFilter: window.NodeFilter,
+  FocusEvent: window.FocusEvent,
+  HTMLInputElement: window.HTMLInputElement,
+  HTMLSelectElement: window.HTMLSelectElement,
+  PointerEvent: window.PointerEvent,
+  Event: window.Event,
+  MouseEvent: window.MouseEvent,
+  KeyboardEvent: window.KeyboardEvent,
+  HTMLTextAreaElement: window.HTMLTextAreaElement,
+  HTMLIFrameElement: window.HTMLIFrameElement,
+  Element: window.Element,
+  Node: window.Node,
+  Document: window.Document,
+  DocumentFragment: window.DocumentFragment,
+  MutationObserver: window.MutationObserver,
+  ResizeObserver: window.ResizeObserver,
+  getComputedStyle: window.getComputedStyle.bind(window),
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
+  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  matchMedia: window.matchMedia.bind(window),
+  scrollTo: window.scrollTo.bind(window),
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+for (const [key, value] of Object.entries(globals))
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+mock.module('cloudflare:workers', () => ({ env: {} }));
+
+afterAll(async () => {
+  mock.restore();
+  await window.happyDOM.close();
+  for (const [key, descriptor] of previous) {
+    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+    else Reflect.deleteProperty(globalThis, key);
+  }
+});
+
 async function mountedEditors() {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://site.test/en/curate/presentation', width: 390, height: 844 });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    localStorage: window.localStorage,
-    HTMLElement: window.HTMLElement,
-    HTMLButtonElement: window.HTMLButtonElement,
-    HTMLInputElement: window.HTMLInputElement,
-    HTMLSelectElement: window.HTMLSelectElement,
-    PointerEvent: window.PointerEvent,
-    Event: window.Event,
-    MouseEvent: window.MouseEvent,
-    KeyboardEvent: window.KeyboardEvent,
-    HTMLTextAreaElement: window.HTMLTextAreaElement,
-    HTMLIFrameElement: window.HTMLIFrameElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    matchMedia: window.matchMedia.bind(window),
-    scrollTo: window.scrollTo.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-  mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { PresentationViewEditor } = await import('../src/features/pages/curate-view-editor');
   const { m } = await import('../src/paraglide/messages.js');
@@ -97,6 +112,11 @@ async function mountedEditors() {
     outcome: 'unknown',
   }));
   const transports: CurationEditorTransport[] = initial.map((_, panel) => ({
+    readOpening: async (subject, signal) => {
+      signal.throwIfAborted();
+      reads.push({ panel, reader: subject });
+      return readResults[panel]!(subject);
+    },
     read: async (subject) => {
       reads.push({ panel, reader: subject });
       return readResults[panel]!(subject);
@@ -130,8 +150,12 @@ async function mountedEditors() {
         ? [...panel(index).querySelectorAll('section')].find(
             (node) => node.getAttribute('aria-label') === m.curation_templates(),
           )!
-        : panel(index).querySelector('form')!;
-    const labels = [...region.querySelectorAll('label')].filter((node) => node.textContent === name);
+        : [...panel(index).querySelectorAll('form')].find(
+            (node) => node.querySelector('h2')?.textContent === m.curation_add(),
+          )!;
+    const labels = [...region.querySelectorAll('label')].filter(
+      (node) => node.textContent === name && node.closest('section, form') === region,
+    );
     expect(labels).toHaveLength(1);
     const label = labels[0]!;
     const field = window.document.getElementById(label.htmlFor)!;
@@ -147,8 +171,12 @@ async function mountedEditors() {
   };
   const click = (node: Parameters<typeof user.click>[0]) => act(async () => user.click(node));
   const options = async (index: number, name: string, choose?: string) => {
-    await click(control(index, name));
-    const items = () => [...window.document.querySelectorAll('[role="option"]')];
+    const trigger = control(index, name);
+    await click(trigger);
+    const items = () => [
+      ...(window.document.getElementById(trigger.getAttribute('aria-controls')!)?.querySelectorAll('[role="option"]') ??
+        []),
+    ];
     await settle(() => items().length > 0);
     const labels = items().map((item) => item.textContent?.trim());
     if (choose) {
@@ -156,9 +184,11 @@ async function mountedEditors() {
       expect(match, choose).toBeDefined();
       await click(match!);
     } else await act(async () => user.keyboard('{Escape}'));
-    await settle(() => !items().length);
+    await settle(() => trigger.getAttribute('aria-expanded') === 'false' && !items().length);
     return labels;
   };
+  const selectedLabel = (index: number, name: string) =>
+    control(index, name).querySelector('[data-slot="select-value"]')!.textContent;
   const select = (index: number, name: string, label: string) => options(index, name, label);
   const type = (index: number, value: string) => act(async () => user.type(control(index, m.curation_key()), value));
   const settle = async (ready: () => boolean) => {
@@ -169,7 +199,7 @@ async function mountedEditors() {
     expect(ready()).toBe(true);
   };
   const ids = () => [...host.querySelectorAll('[id]')].map((node) => node.id);
-  const uniqueIds = () => expect(new Set(ids()).size).toBe(ids().length);
+  const uniqueIds = () => expect(ids().filter((id, index, all) => all.indexOf(id) !== index)).toEqual([]);
   const closeEditor = async (index: number) => {
     await settle(() =>
       [...panel(index).querySelectorAll('button')].some((node) => node.textContent?.trim() === m.curation_close()),
@@ -197,6 +227,7 @@ async function mountedEditors() {
     button,
     click,
     select,
+    selectedLabel,
     options,
     type,
     settle,
@@ -206,12 +237,7 @@ async function mountedEditors() {
     async cleanup() {
       await act(async () => root.unmount());
       runtime.setLocale(originalLocale, { reload: false });
-      mock.restore();
-      await window.happyDOM.close();
-      for (const [key, descriptor] of previous) {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
-      }
+      host.remove();
     },
   };
 }
@@ -232,8 +258,8 @@ test('simultaneous presentation editors own their labels, exact choices, keyboar
       expect(h.control(index, m.curation_view()).getAttribute('role')).toBe('combobox');
       expect(h.control(index, m.curation_scope()).getAttribute('role')).toBe('combobox');
       expect(h.control(index, m.curation_key()).tagName).toBe('INPUT');
-      expect(h.control(index, m.curation_template()).textContent).toBe(m.curation_generic());
-      expect(h.control(index, m.curation_view()).textContent).toBe(m.subject_overview());
+      expect(h.selectedLabel(index, m.curation_template())).toBe(m.curation_generic());
+      expect(h.selectedLabel(index, m.curation_view())).toBe(m.subject_overview());
       expect(h.panel(index).textContent).toContain(m.curation_saved());
       expect(h.panel(index).querySelector('[role="alert"]')).toBeNull();
       expect(h.button(index, m.rw_editions_edit_view()).disabled).toBe(false);
@@ -259,27 +285,27 @@ test('simultaneous presentation editors own their labels, exact choices, keyboar
 
     await h.select(0, m.curation_template(), `${m.curation_type()}: ${longType}`);
     await h.select(0, m.curation_view(), m.subject_details());
-    expect(h.control(0, m.curation_template()).textContent).toBe(`${m.curation_type()}: ${longType}`);
-    expect(h.control(0, m.curation_view()).textContent).toBe(m.subject_details());
+    expect(h.selectedLabel(0, m.curation_template())).toBe(`${m.curation_type()}: ${longType}`);
+    expect(h.selectedLabel(0, m.curation_view())).toBe(m.subject_details());
     const template = h.control(0, m.curation_template());
     const description = h.window.document.getElementById(template.getAttribute('aria-describedby')!)!;
     expect(description.textContent).toBe(`${m.curation_type()}: ${longType}`);
     expect(description.closest('details')).toBeNull();
     expect(description.className).toContain('[overflow-wrap:anywhere]');
-    expect(h.control(1, m.curation_template()).textContent).toBe(m.curation_generic());
-    expect(h.control(1, m.curation_view()).textContent).toBe(m.subject_overview());
+    expect(h.selectedLabel(1, m.curation_template())).toBe(m.curation_generic());
+    expect(h.selectedLabel(1, m.curation_view())).toBe(m.subject_overview());
     await h.closeEditor(0);
     expect(h.button(0, m.rw_editions_edit_view()).className).toContain('whitespace-normal');
 
     await h.select(1, m.curation_template(), `${m.curation_route()}: ${longRoute}`);
-    expect(h.control(1, m.curation_template()).textContent).toBe(`${m.curation_route()}: ${longRoute}`);
+    expect(h.selectedLabel(1, m.curation_template())).toBe(`${m.curation_route()}: ${longRoute}`);
     expect(await h.options(1, m.curation_view())).toEqual([m.subject_overview()]);
     await h.closeEditor(1);
     await h.select(1, m.curation_scope(), m.curation_route());
-    expect(h.control(1, m.curation_scope()).textContent).toBe(m.curation_route());
+    expect(h.selectedLabel(1, m.curation_scope())).toBe(m.curation_route());
     await h.type(1, addedRoute);
     expect(h.control(1, m.curation_key()).value).toBe(addedRoute);
-    expect(h.control(0, m.curation_scope()).textContent).toBe(m.curation_type());
+    expect(h.selectedLabel(0, m.curation_scope())).toBe(m.curation_type());
     expect(h.control(0, m.curation_key()).value).toBe('');
     const keyDescription = h.control(1, m.curation_key()).getAttribute('aria-describedby')!.split(' ').at(-1)!;
     expect(h.window.document.getElementById(keyDescription)!.textContent).toBe(addedRoute);
@@ -287,18 +313,19 @@ test('simultaneous presentation editors own their labels, exact choices, keyboar
     add.focus();
     expect(h.window.document.activeElement).toBe(add);
     await act(async () => h.user.keyboard('{Enter}'));
-    expect(h.control(1, m.curation_template()).textContent).toBe(`${m.curation_route()}: ${addedRoute}`);
+    expect(h.selectedLabel(1, m.curation_template())).toBe(`${m.curation_route()}: ${addedRoute}`);
     expect(h.control(1, m.curation_key()).value).toBe('');
     expect(await h.options(1, m.curation_scope())).toEqual([m.curation_base(), m.curation_type(), m.curation_route()]);
     await h.select(1, m.curation_scope(), m.curation_base());
     await h.type(1, 'schema:Thing');
     await h.click(h.button(1, m.curation_add()));
-    expect(h.control(1, m.curation_template()).textContent).toBe(`${m.curation_base()}: schema:Thing`);
+    expect(h.selectedLabel(1, m.curation_template())).toBe(`${m.curation_base()}: schema:Thing`);
     expect(await h.options(1, m.curation_template())).toContain(`${m.curation_base()}: schema:Thing`);
     expect(await h.options(0, m.curation_template())).not.toContain(`${m.curation_route()}: ${addedRoute}`);
-    expect(h.control(0, m.curation_view()).textContent).toBe(m.subject_details());
+    expect(h.selectedLabel(0, m.curation_view())).toBe(m.subject_details());
     await h.closeEditor(1);
     await h.select(1, m.curation_template(), `${m.curation_route()}: ${addedRoute}`);
+    await h.settle(() => !!h.panel(1).querySelector('select'));
     h.uniqueIds();
     for (const index of [0, 1])
       expect(
@@ -326,7 +353,7 @@ test('simultaneous presentation editors own their labels, exact choices, keyboar
     keep.focus();
     await act(async () => h.user.keyboard(' '));
     await h.settle(() => !h.window.document.querySelector('[role="alertdialog"]'));
-    expect(h.control(1, m.curation_template()).textContent).toBe(`${m.curation_route()}: ${addedRoute}`);
+    expect(h.selectedLabel(1, m.curation_template())).toBe(`${m.curation_route()}: ${addedRoute}`);
     h.readResults[1] = async () => ({ ok: false, reason: 'unavailable' });
     await h.click(h.button(1, m.curation_reload()));
     await h.settle(() => !!h.window.document.querySelector('[role="alertdialog"]'));
@@ -356,7 +383,12 @@ test('simultaneous presentation editors own their labels, exact choices, keyboar
     await h.click(h.button(1, m.curation_publish()));
     expect(h.panel(1).textContent).toContain(m.curation_unknown());
     expect(h.panel(1).textContent).not.toContain(m.curation_invalid_retained());
-    expect(h.button(1, m.curation_retry_original()).disabled).toBe(false);
+    // The automatic permission check also failed. Inspecting rights again must not replay publication.
+    expect(h.button(1, m.curation_retry_original()).disabled).toBe(true);
+    expect(h.reads).toEqual(Array(2).fill({ panel: 1, reader: reader(2) }));
+    h.readResults[1] = async () => h.initial[1]!;
+    await h.click(h.button(1, m.curation_advice_refresh()));
+    await h.settle(() => !h.button(1, m.curation_retry_original()).disabled);
     const recovery = [...h.panel(1).querySelectorAll('section')].find(
       (node) => node.getAttribute('aria-label') === m.curation_recovery(),
     )!;
@@ -377,10 +409,10 @@ test('simultaneous presentation editors own their labels, exact choices, keyboar
       { panel: 0, subject: reader(1), head: 7 },
       { panel: 1, subject: reader(2), head: 7 },
     ]);
-    expect(h.publishes[0]!.input.profile.types.map(({ type }) => type)).toEqual([longType, 'schema:Article']);
+    expect(h.publishes[0]!.input.profile.types.map(({ type }) => type)).toEqual(['schema:Article', longType]);
     expect(h.publishes[1]!.input.profile.routes.map((item) => item.route)).toContain(addedRoute);
     expect(h.publishes[1]!.input.profile.bases.map(({ base }) => base)).toEqual(['schema:Thing']);
-    expect(h.reads).toHaveLength(1);
+    expect(h.reads).toEqual(Array(3).fill({ panel: 1, reader: reader(2) }));
     h.uniqueIds();
   } finally {
     await h.cleanup();
@@ -425,7 +457,7 @@ test('retiring one editor drops its draft and late publication without disturbin
     expect(h.panel(0).textContent).not.toContain(m.presentation_editor_published());
     expect(h.panel(0).textContent).not.toContain(m.curation_unknown());
     expect(h.panel(0).textContent).toContain(m.curation_saved());
-    expect(h.control(1, m.curation_template()).textContent).toBe(m.curation_generic());
+    expect(h.selectedLabel(1, m.curation_template())).toBe(m.curation_generic());
     expect([...h.panel(1).querySelectorAll('[id]')].map((node) => node.id)).toEqual(otherIds);
     expect(h.reads).toHaveLength(1);
     expect(h.publishes).toHaveLength(1);
@@ -448,7 +480,7 @@ test('removing a selected keyed template requires confirmation and explicit publ
     expect(dialog.textContent).toContain(m.curation_remove_title({ template: `${m.curation_type()}: ${longType}` }));
     await h.click([...dialog.querySelectorAll('button')].find((button) => button.textContent === m.action_cancel())!);
     await h.settle(() => !h.window.document.querySelector('[role="alertdialog"]'));
-    expect(h.control(0, m.curation_template()).textContent).toBe(selected);
+    expect(h.selectedLabel(0, m.curation_template())).toBe(selected);
     expect(h.publishes).toEqual([]);
 
     await h.click(h.button(0, m.curation_remove()));
@@ -456,7 +488,7 @@ test('removing a selected keyed template requires confirmation and explicit publ
     dialog = h.window.document.querySelector('[role="alertdialog"]')!;
     await h.click([...dialog.querySelectorAll('button')].find((button) => button.textContent === m.curation_remove())!);
     await h.settle(() => !h.window.document.querySelector('[role="alertdialog"]'));
-    expect(h.control(0, m.curation_template()).textContent).toBe(m.curation_generic());
+    expect(h.selectedLabel(0, m.curation_template())).toBe(m.curation_generic());
     expect(h.publishes).toEqual([]);
     h.publishResults[0] = async () => ({
       ok: true,

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { chooseLabel } from '@rezics/definitions/language';
-import { summaryLanguageProofKeys } from '../../src/semantic/summary-language-proof.ts';
+import { boundedLabelLanguages, summaryLanguageProofKeys } from '../../src/semantic/summary-language-proof.ts';
 
 test('a matching explicit range makes the original language irrelevant to the public label and edition choice', () => {
   for (const languages of [['zh-Hant', 'en'], ['fr-CA'], ['en-u-ca-gregory'], ['de', 'ja']]) {
@@ -22,6 +22,27 @@ test('an original can beat the implicit English fallback when explicit ranges mi
     expect(chooseLabel(labels, languages, 'fr')?.language).toBe('fr');
     expect(chooseLabel(labels, languages, null)?.language).toBe('en');
   }
+});
+
+test('bounded observation keys preserve exact scripts, regions and their lookup fallbacks', () => {
+  const labels = { en: 'Family', 'zh-Hant': '家庭', 'zh-Hans': '亲属', 'fr-CA': 'Parenté', fr: 'Famille' };
+  for (const languages of [['zh-Hant'], ['zh-hant-TW'], ['ZH-tw'], ['FR-ca'], ['zh-CN'], ['fr-CH'], ['*']]) {
+    const keys = boundedLabelLanguages(languages);
+    const visible = Object.fromEntries(Object.entries(labels).filter(([tag]) => keys.includes(tag)));
+    expect(chooseLabel(visible, languages)).toEqual(chooseLabel(labels, languages));
+  }
+  const stored = { en: 'History', 'pt-br': 'História' };
+  for (const languages of [['pt-BR'], ['PT-br'], ['pt-BR-x-local']]) {
+    const keys = boundedLabelLanguages(languages);
+    const visible = Object.fromEntries(Object.entries(stored).filter(([tag]) => keys.includes(tag)));
+    expect(chooseLabel(visible, languages)).toEqual(chooseLabel(stored, languages));
+    expect(keys).toContain('pt-br');
+  }
+  const many = Array.from({ length: 15 }, (_, n) => `fr-CA-x-key-${n}-xtra-test`);
+  const keys = boundedLabelLanguages([...many, 'zh-Hant', 'ja']);
+  expect(keys).toContain('zh-Hant');
+  expect(keys).not.toContain('ja');
+  expect(keys.length).toBeLessThanOrEqual(64);
 });
 
 test('requested-language SQL preserves the ordinary fallback, addressed Subjects and display choices', () => {

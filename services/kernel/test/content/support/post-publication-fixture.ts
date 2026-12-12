@@ -39,6 +39,14 @@ export async function postPublicationFixture() {
   );
   const pool = system.database.pool;
   const author = system.actors.author;
+  // Setup identities carry their own request deadline. Direct commands need fresh admission.
+  async function authenticate(name: 'author' | 'other' | 'moderator', deadline: number) {
+    const credential = system.actors[name];
+    const actor = await system.access.authenticate(credential.bearer, { pool, deadline });
+    if (actor.kind !== 'account' || actor.accountId !== credential.actor.accountId)
+      throw new Error('Unexpected publication actor');
+    return actor;
+  }
   async function call(
     method: string,
     path: string,
@@ -102,12 +110,14 @@ export async function postPublicationFixture() {
   try {
     await bootstrapRelease(pool, bundledRelease);
     const { realm } = await command('/v1/realms', {
-
       title: 'Publication',
       visibility: 'public',
       contextId: GLOBAL_CONTEXT,
     });
-    async function thread(visibility: 'draft' | 'published' = 'published', body = fromPlainText('Opening')) {
+    async function thread(
+      visibility: 'draft' | 'published' | 'protected' = 'published',
+      body = fromPlainText('Opening'),
+    ) {
       const { thread } = await command('/v1/threads', {
         title: 'Publication',
         body,
@@ -154,6 +164,7 @@ export async function postPublicationFixture() {
       system,
       pool,
       author,
+      authenticate,
       realm,
       call,
       command,

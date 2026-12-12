@@ -9,11 +9,12 @@ import {
   type NativePostMetadata,
   type RetainContentRead,
 } from './reads.ts';
-import type { HostedChapterTarget, HostedDependencies } from './hosted-chapters-model.ts';
+import { prepareManuscriptTarget } from './manuscript-disclosure.ts';
+import type { HostedChapterTarget, HostedDependencies, HostedPostTarget } from './hosted-chapters-model.ts';
 
 type TargetIdentity = Pick<NativePostMetadata, 'id' | 'threadId' | 'revisionId' | 'sha256'>;
 
-function matches(value: TargetIdentity | null, target: HostedChapterTarget): boolean {
+function matches(value: TargetIdentity | null, target: HostedPostTarget): boolean {
   return (
     value !== null &&
     value.id === target.postId &&
@@ -23,9 +24,20 @@ function matches(value: TargetIdentity | null, target: HostedChapterTarget): boo
   );
 }
 
-/** A different thread must never borrow a valid placement's disclosure. */
-export function hostedTargetKey(target: HostedChapterTarget): string {
-  return `${target.threadId}/${target.postId}/${target.revisionId}/${target.sha256}`;
+export { hostedTargetKey } from './hosted-target.ts';
+
+export async function prepareHostedPostOpening(
+  deps: HostedDependencies,
+  catalogueId: string,
+  threadId: string,
+  context: ReadContext,
+) {
+  const observation: { current?: Parameters<RetainContentRead<NativePostMetadata>>[0] } = {};
+  const initial = await readPostMetadata(deps, threadId, catalogueId, context, undefined, (current) => {
+    observation.current = current;
+  });
+  if (!initial.value || !observation.current) throw new ContentNotFoundError();
+  return { value: initial.value, anchor: initial.anchor, current: observation.current };
 }
 
 /** Retain the original native source and prepared ancestry/Access checks across
@@ -36,6 +48,7 @@ export async function prepareHostedTargetMetadata(
   target: HostedChapterTarget,
   context: ReadContext,
 ) {
+  if ('documentId' in target) return prepareManuscriptTarget(deps, target, context, false);
   const observation: { current?: Parameters<RetainContentRead<NativePostMetadata>>[0] } = {};
   try {
     const initial = await readPostMetadata(
@@ -75,29 +88,54 @@ export async function prepareHostedTargetMetadata(
   }
 }
 
-/** Exact opening fetches one document through ordinary Post disclosure, then
- * closes the original metadata observation. Metadata alone never proves bytes. */
+/**
+ * Select the body through ordinary Post disclosure and close its original
+ * authority after checking the bytes. The final projection is metadata only.
+ */
 export async function prepareHostedTarget(deps: HostedDependencies, target: HostedChapterTarget, context: ReadContext) {
-  const guard = await prepareHostedTargetMetadata(deps, target, context);
-  if (!guard) return null;
-  return {
-    async final() {
-      try {
-        const result = await readPost(deps, target.threadId, target.postId, context, target.revisionId);
-        const post = result.value;
-        if (post?.availability !== 'available' || !matches(post, target)) return null;
-        const bytes = Buffer.from(serializeDocument(post.body), 'utf8');
-        if (bytes.length > MAX_DOCUMENT_BYTES || createHash('sha256').update(bytes).digest('hex') !== target.sha256)
-          return null;
-        const current = await guard.final();
-        if (!current || post.authorId !== current.authorId || post.licence !== current.licence) return null;
-        return { ...current, canonicalBytes: bytes.toString('base64') };
-      } catch (error) {
-        if (error instanceof ContentNotFoundError) return null;
-        throw error;
-      }
-    },
-  };
+  if ('documentId' in target) return prepareManuscriptTarget(deps, target, context, true);
+  const observation: { current?: Parameters<RetainContentRead<NativePostMetadata>>[0] } = {};
+  try {
+    const opened = await readPost(deps, target.threadId, target.postId, context, target.revisionId, {
+      expectedSha256: target.sha256,
+      close(current) {
+        observation.current = current;
+      },
+    });
+    const post = opened.value;
+    if (post?.availability !== 'available' || !matches(post, target) || !observation.current) return null;
+    const retained = observation.current;
+    const bytes = Buffer.from(serializeDocument(post.body), 'utf8');
+    if (bytes.length > MAX_DOCUMENT_BYTES || createHash('sha256').update(bytes).digest('hex') !== target.sha256)
+      return null;
+    return {
+      async final() {
+        try {
+          const current = await retained();
+          if (
+            !current.value ||
+            !matches(current.value, target) ||
+            current.value.authorId !== post.authorId ||
+            current.value.licence !== post.licence ||
+            current.anchor.epoch !== opened.anchor.epoch
+          )
+            return null;
+          return {
+            authorId: post.authorId,
+            licence: post.licence,
+            anchor: current.anchor,
+            canonicalBytes: bytes.toString('base64'),
+          };
+        } catch (error) {
+          if (error instanceof ContentNotFoundError) return null;
+          throw error;
+        }
+      },
+    };
+  } catch (error) {
+    if (error instanceof ContentNotFoundError) return null;
+    throw error;
+  }
 }
 
 /** Library checkpoints and occurrence metadata share the page disclosure contract. */

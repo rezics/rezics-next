@@ -135,7 +135,7 @@ function DestinationList({
           key={entry.id}
           data-library-destination={entry.id}
           data-library-pin={entry.pin?.collectionId}
-          className="min-w-0 rounded-md p-0 aria-[current=page]:bg-muted"
+          className="min-w-0 rounded-md p-0 before:inset-0 aria-[current=page]:bg-muted"
           aria-current={entry.current && !entry.href ? 'page' : undefined}
         >
           <div
@@ -154,7 +154,7 @@ function DestinationList({
               href={entry.href}
               aria-current={entry.current ? 'page' : undefined}
               aria-describedby={entry.id === 'collections' && collectionsCount ? countId : undefined}
-              className="inset-0 min-w-0"
+              className="inset-0 min-w-0 focus-visible:-outline-offset-2"
             >
               {entry.label}
             </ListRowLink>

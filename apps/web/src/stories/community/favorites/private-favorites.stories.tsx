@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useState } from 'react';
 import type { FavoriteEntry, FavoriteSort } from '@rezics/client';
 import { PageStory, PatternStory } from '../../page';
@@ -121,11 +121,25 @@ export const PrivateList: Story = {
     await expect(ownEntry.queryByRole('link')).toBeNull();
     await expect(ownEntry.getByText('Review my notes next week.')).toBeVisible();
 
-    await userEvent.click(ownEntry.getByRole('button', { name: m.favorites_edit_note() }));
-    const note = ownEntry.getByRole('textbox', { name: m.favorites_private_note() });
+    const edit = ownEntry.getByRole('button', { name: m.favorites_edit_note() });
+    await userEvent.click(edit);
+    const note = await ownEntry.findByRole('textbox', { name: m.favorites_private_note() });
+    await expect(note).toHaveValue('Review my notes next week.');
     await userEvent.clear(note);
     await userEvent.type(note, 'Keep for my next visit.');
     await userEvent.click(ownEntry.getByRole('button', { name: m.favorites_save_note() }));
+    await waitFor(() => expect(edit).toHaveFocus());
+    await expect(note).not.toBeInTheDocument();
+    await expect(edit).toHaveAttribute('aria-expanded', 'false');
+    await expect(ownEntry.getByText('Keep for my next visit.')).toBeVisible();
+    await expect(ownEntry.queryByRole('link')).toBeNull();
+    await userEvent.keyboard('{Enter}');
+    const reopened = await ownEntry.findByRole('textbox', { name: m.favorites_private_note() });
+    await expect(reopened).toHaveValue('Keep for my next visit.');
+    await userEvent.clear(reopened);
+    await userEvent.click(ownEntry.getByRole('button', { name: m.action_cancel() }));
+    await expect(edit).toHaveFocus();
+    await expect(reopened).not.toBeInTheDocument();
     await expect(ownEntry.getByText('Keep for my next visit.')).toBeVisible();
 
     await userEvent.click(ownEntry.getByRole('button', { name: m.favorites_move_first() }));

@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Suspense } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { CollectionFilterFeedback } from '../../../library/collection-filters';
 import { CollectionPage } from '../../../library/collection-page';
 import { collectionPageQuery } from '../../../library/collection-queries';
@@ -84,7 +84,7 @@ async function regionReady(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await userEvent.click(await canvas.findByRole('button', { name: m.collection_filters() }));
   const dialog = await within(document.body).findByRole('dialog', { name: m.collection_filters() });
-  await expect(dialog).toBeVisible();
+  await waitFor(() => expect(dialog).toBeVisible());
   return { canvas, fields: within(dialog) };
 }
 
@@ -94,19 +94,23 @@ async function selectedState(
 ) {
   const { canvas, fields } = await regionReady(canvasElement);
   if (kind === 'concept' || kind === 'combined' || kind === 'noMatch' || kind === 'preparing') {
-    const label =
-      kind === 'preparing'
-        ? getLocale() === 'zh-Hans'
-          ? '准备中'
-          : 'Preparing'
-        : getLocale() === 'zh-Hans'
-          ? '后宫'
-          : 'Harem';
-    await expect(await fields.findByDisplayValue(label)).toBeVisible();
+    const label = states[kind]['l.schema:keywords'];
+    const selected = await fields.findByRole('checkbox', { name: label });
+    await expect(selected).toBeVisible();
+    await expect(selected).toBeChecked();
+    await expect(selected).toHaveAttribute('value', states[kind]['f.schema:keywords']);
   }
-  if (kind === 'range' || kind === 'combined') await expect(await fields.findByDisplayValue('1000001')).toBeVisible();
+  if (kind === 'range' || kind === 'combined') {
+    const lower = await fields.findByDisplayValue('1000001');
+    await expect(lower).toBeVisible();
+    await expect(lower).toBeEnabled();
+    await expect(lower).toHaveAttribute('name', 'range.from.schema:wordCount');
+  }
   if (kind === 'noMatch') await expect(await canvas.findByText(m.collection_filter_no_match())).toBeVisible();
-  if (kind === 'preparing') await expect(await canvas.findByText(m.collection_filter_preparing())).toBeVisible();
+  if (kind === 'preparing')
+    await expect(
+      await canvas.findByText(`${m.collection_filter_preparing()} ${m.collection_filter_retry_later()}`),
+    ).toBeVisible();
   if (kind === 'reference')
     await expect(fields.getByRole('button', { name: m.collection_filter_apply() })).toBeVisible();
 }
@@ -155,7 +159,10 @@ export const ActualCombined: Story = {
     await expect(canvas.queryByRole('combobox', { name: m.rw_collections_page_order() })).toBeNull();
     await selectedState(canvasElement, 'combined');
     const fields = within(await within(document.body).findByRole('dialog', { name: m.collection_filters() }));
-    await expect(await fields.findByDisplayValue('999999999999999')).toBeVisible();
+    const upper = await fields.findByDisplayValue('999999999999999');
+    await expect(upper).toBeVisible();
+    await expect(upper).toBeEnabled();
+    await expect(upper).toHaveAttribute('name', 'range.to.schema:wordCount');
     await expect(fields.getByRole('button', { name: m.collection_filter_apply() })).toBeVisible();
     await expect(fields.getByRole('link', { name: m.collection_filter_clear() })).toBeVisible();
   },

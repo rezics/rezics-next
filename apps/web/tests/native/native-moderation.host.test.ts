@@ -831,16 +831,19 @@ nativeTest(
     const author = await current.auth.signIn('moderation-author');
     const authorPage = pageFor(author);
     const decisionUrl = `${current.stack.web}/en/moderation/decisions/${decisionId}`;
-    const noticeRow = authorPage.locator(`[data-notice-id="${noticeId}"][data-kind="moderation_decision"]`);
-    const noticeLink = noticeRow.locator('[data-content-item-slot="title"] a');
-    await visitReportRoute(authorPage, `${current.stack.web}/en/inbox`, noticeLink);
-    const renderedNotice = await noticeRow.innerHTML();
-    for (const withheld of [current.threadId, current.postId, 'Visible moderation report target', reportEvidence])
-      bunExpect(renderedNotice).not.toContain(withheld);
-    bunExpect(await noticeLink.getAttribute('href')).toBe(`/en/moderation/decisions/${decisionId}`);
-    await visitReportRoute(authorPage, decisionUrl, authorPage.getByText(decisionReason, { exact: true }), {
-      link: noticeLink,
-    });
+    const openAuthorNotice = async (page: Page) => {
+      const noticeRow = page.locator(`[data-notice-id="${noticeId}"][data-kind="moderation_decision"]`);
+      const noticeLink = noticeRow.locator('[data-content-item-slot="title"] a');
+      await visitReportRoute(page, `${current.stack.web}/en/inbox`, noticeLink);
+      const renderedNotice = await noticeRow.innerHTML();
+      for (const withheld of [current.threadId, current.postId, 'Visible moderation report target', reportEvidence])
+        bunExpect(renderedNotice).not.toContain(withheld);
+      bunExpect(await noticeLink.getAttribute('href')).toBe(`/en/moderation/decisions/${decisionId}`);
+      await visitReportRoute(page, decisionUrl, page.getByText(decisionReason, { exact: true }), {
+        link: noticeLink,
+      });
+    };
+    await openAuthorNotice(authorPage);
     await expect(authorPage.locator('body')).toContainText('The affected item is hidden.');
     const privatePage = await authorPage.locator('body').textContent();
     bunExpect(privatePage).not.toContain('A visible reply that Alice can report.');
@@ -864,8 +867,13 @@ nativeTest(
     );
     await withheldReaderPage.close();
 
-    const staleAuthorPage = await (await current.auth.context('moderation-author')).newPage();
-    await visit(staleAuthorPage, decisionUrl);
+    // Prepare both drafts while the decision still permits appeals. Hydration alone does not admit a form.
+    const staleAuthorPage = await author.context.newPage();
+    await openAuthorNotice(staleAuthorPage);
+    const duplicate = { id: decisionId, statement: 'A duplicate appeal attempt.' };
+    await staleAuthorPage.getByLabel('Explain why you are appealing', { exact: true }).fill(duplicate.statement);
+    const submitDuplicate = staleAuthorPage.getByRole('button', { name: 'Submit appeal', exact: true });
+    await submitDuplicate.and(staleAuthorPage.locator(':enabled')).waitFor({ state: 'visible' });
     await authorPage.getByLabel('Explain why you are appealing', { exact: true }).fill(appealStatement);
     const beforeAppeal = (await current.stack.sampleKernelRequests()).length;
     const appealSubmission = await submitModerationCommand(
@@ -883,14 +891,9 @@ nativeTest(
     const submittedAppealId = appealSubmission.readback.decision.appeal.id;
     await checkBrowserCommand(current, beforeAppeal, `${decisionPath}:appeal`, 201);
     await verifyPendingAppeal(authorPage, false);
-    const duplicate = { id: decisionId, statement: 'A duplicate appeal attempt.' };
-    await staleAuthorPage.getByLabel('Explain why you are appealing', { exact: true }).fill(duplicate.statement);
+    console.info('W32 accepted appeal', JSON.stringify({ decisionId, appealId: submittedAppealId }));
     const beforeDuplicate = (await current.stack.sampleKernelRequests()).length;
-    const conflict = await submitModerationCommand(
-      staleAuthorPage,
-      staleAuthorPage.getByRole('button', { name: 'Submit appeal', exact: true }),
-      duplicate,
-    );
+    const conflict = await submitModerationCommand(staleAuthorPage, submitDuplicate, duplicate);
     bunExpect(conflict).toMatchObject({
       state: 'conflict',
       readback: { state: 'available', decision: { id: decisionId, appeal: { id: submittedAppealId, outcome: null } } },
@@ -905,7 +908,7 @@ nativeTest(
     );
     bunExpect(pendingDecision).toMatchObject({ id: decisionId, appeal: { id: submittedAppealId, outcome: null } });
     const appealId = pendingDecision.appeal.id;
-    console.info('W32 pending appeal', JSON.stringify({ reportId, decisionId, appealId }));
+    console.info('W32 rejected duplicate appeal', JSON.stringify({ reportId, decisionId, appealId }));
 
     // The deciding moderator can inspect the appeal but cannot resolve their own decision.
     const appealQueuePath = discussionQueue(current.realmId, 'appeals');
@@ -954,7 +957,7 @@ nativeTest(
     // Select the independent reviewer's exact appeal, not just the pending page containing its row.
     const appealModeratorPage = await appealModerator.context.newPage();
     await visitReportRoute(appealModeratorPage, workbench);
-    await appealModeratorPage.getByRole('button', { name: 'Pending appeals', exact: true }).click();
+    await appealModeratorPage.getByRole('link', { name: 'Pending appeals', exact: true }).click();
     const openAppeal = caseLink(appealModeratorPage, appealId);
     const appealCard = (page: Page) =>
       page.locator('[data-workbench-frame]').getByRole('article').filter({ hasText: appealId });
@@ -1032,6 +1035,10 @@ nativeTest(
 
     const staleAppealPage = await appealModerator.context.newPage();
     await visit(staleAppealPage, appealModeratorPage.url());
+    const staleAppeal = appealCard(staleAppealPage);
+    await staleAppeal.getByLabel('Statement to the author', { exact: true }).fill('A second stale appeal resolution.');
+    const staleReverse = staleAppeal.getByRole('button', { name: 'Reverse', exact: true });
+    await staleReverse.and(staleAppealPage.locator(':enabled')).waitFor({ state: 'visible' });
     await selectedAppeal.getByLabel('Statement to the author', { exact: true }).fill(resolutionStatement);
     const reverseDecision = selectedAppeal.getByRole('button', { name: 'Reverse', exact: true });
     const beforeResolution = (await current.stack.sampleKernelRequests()).length;
@@ -1044,9 +1051,6 @@ nativeTest(
     await expect(appealModeratorPage.locator('body')).toContainText('There are no cases on this page.');
     await expect(appealModeratorPage.locator('body')).not.toContainText(appealStatement);
     await appealModeratorPage.close();
-    const staleAppeal = appealCard(staleAppealPage);
-    await staleAppeal.getByLabel('Statement to the author', { exact: true }).fill('A second stale appeal resolution.');
-    const staleReverse = staleAppeal.getByRole('button', { name: 'Reverse', exact: true });
     const beforeStaleResolution = (await current.stack.sampleKernelRequests()).length;
     await staleReverse.click();
     await expect(staleAppeal.getByRole('alert')).toContainText('This appeal was already resolved.');

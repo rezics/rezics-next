@@ -11,7 +11,9 @@ a character, join a discussion about that character and return to the same parag
 - **Where are we talking?** A discussion lives in the general forum or in one **Realm**. Its home determines
   who can participate and who moderates it. A post can refer to several Subjects or none at all.
 - **How did I find it?** A **Zone** can bring works and communities together for a particular audience.
-  A Realm category groups Subjects. A discussion tag points to a Concept referenced by the opening post.
+  A Realm with an encyclopedia groups its selected Subjects under [Characters, Works and Concepts](../apps/web/src/community/realm-catalogue-navigation.md#realm-discussions-and-categories).
+  A discussion tag points to a Concept referenced by the opening post. A Realm can host that discussion
+  even if its editors have never selected the Concept for the encyclopedia.
   Finding a discussion through a different path leaves its home and access rules intact.
 - **Where do I work?** Readers keep their place in **Library**. Authors prepare and publish in **Studio**.
   Organizers run a Realm through its management tools. Reading a work, joining a Realm and having permission
@@ -36,8 +38,9 @@ the exchange understandable as new replies arrive.
 
 **Run a community.** The workshop has a **Realm**, a community with its own home, membership, and
 rules. Organizers decide who may join. Moderators review reports and handle appeals. Following the
-workshop alone gives no access to members-only discussions. The workshop can run without adopting
-any encyclopedia entry. Discussions can also take place outside a Realm in the general forum.
+workshop alone gives no access to members-only discussions. The organizer can open the workshop
+without choosing an encyclopedia view. If the group later wants a shared character catalogue, a manager
+can enable it in Settings. Discussions can also take place outside a Realm in the general forum.
 
 **React to a post.** Where voting is enabled, a reader can vote, change their choice, or clear it.
 Their own confirmed choice and the public total answer different questions. A retry must preserve
@@ -68,15 +71,19 @@ The same model works across fields. Two recordings of one composition can credit
 
 ## Reading and publishing
 
-An author prepares a novel in Studio, revises a chapter, and publishes a release. Readers can discover
-the book and start reading without joining a group or editing a page. The author can keep working on
-the next draft while readers use the published text.
+An author starts *Night Train* in Studio, saves a private chapter and chooses which revision goes in
+the outline. They can publish the book without opening a discussion. When they correct a paragraph,
+readers keep seeing the published text until the author selects and releases the correction.
+
+The author can also include a Post from the workshop. Its author keeps control over that text. Withdrawing
+permission for a private Post hides it even in an older release. The original chapters remain readable.
 
 A reader chooses a translation, adds it to their **Library**, and stops midway through a chapter.
 Continue brings them back to the saved paragraph in that edition. A different translation or a film
 adaptation has a separate identity. The reader's place belongs to them, even when thousands of readers
 are following the same release.
 
+[Write an original book](../apps/web/src/studio/manuscript-workspace.md) ·
 [Hosted books](../services/kernel/src/content/README.md#hosted-book-profile-of-studio) ·
 [Library and Collections](library-and-collections.md) · [Continue reading](library-continue.md)
 

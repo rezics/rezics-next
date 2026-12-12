@@ -37,12 +37,17 @@ separate states. Expiry removes labels and controls at the exclusive native hori
 A changed native source during recovery requires restart. Directory failure never clears an independently admitted
 exact queue. Case return uses only validated local operands and keeps report, target, decision and appeal IDs distinct.
 
-The first report for each exact target on an admitted Board, Space or Realm queue page offers a related-case read.
+The first report for each exact target on an admitted Board or Realm queue page offers a related-case read.
 Opening it rereads the same queue window to admit the selected report and requests related summaries during its exact
 native inspection. Current target readability and scope still govern disclosure. The group keeps admitted same-page
-cases and adds up to ten native related cases, each with its own outcome and exact scoped link. Reporter references
-come only from the current queue window. The queue keeps its order and continuation, and each case keeps its own
-command authority.
+cases and adds up to ten native related cases, each with its own visible report ID, outcome and exact scoped link.
+Reporter references come only from the current queue window. The queue keeps its order and continuation, and each
+case keeps its own command authority.
+
+Opening a related report uses its exact ID even when the report is outside the current filter or page. The original
+row ID stays in memory solely for focus. After the captured queue is read again, return focuses that row's Related
+reports button if still present, then falls back to the inspected report's own link or the queue heading. The group
+stays closed until the moderator requests a fresh read.
 
 Keyboard recovery focuses the current retry control or current Workbench boundary only while the original focus
 handoff remains owned. Announcements describe the current page, and long labels wrap on narrow screens.
@@ -50,12 +55,13 @@ handoff remains owned. Announcements describe the current page, and long labels 
 ### Touches, bound and growth
 
 The private return chain stores only queue identity, up to eight previous cursor addresses plus the current address,
-the independent directory cursor/filter, the private reader fence, and one report ID during a case excursion. At the
-field limits this is at most 83,192 bytes of UTF-16 string payload including nine 4,096-character queue cursors, one 4,096-
-character directory cursor, four 128-character identity/report values, two UUIDs, the seven-character locale, and
-bounded queue/filter/order/mode/transition labels plus the optional six-character `review` kind. This excludes
-JavaScript object overhead and the short-lived focus control reference. No queue rows, action advice, credentials, command drafts or predecessor list enters URLs, shared
-hydration or persistent storage.
+the independent directory cursor/filter, the private reader fence, the inspected report ID and an optional related
+group's row ID during a case visit. At the field limits this is at most 83,448 bytes of UTF-16 string payload including
+nine 4,096-character queue cursors, one 4,096-character directory cursor, five 128-character identity/report values,
+two UUIDs, the seven-character locale, bounded queue/filter/order/mode/transition labels and the optional
+six-character `review` kind. This excludes JavaScript object overhead and the short-lived focus control reference.
+No queue rows, action advice, credentials, command drafts or predecessor list enters URLs, shared hydration or
+persistent storage.
 
 One native page read of at most 20 rows backs each explicit Next, Previous, current-window Refresh, First or Retry.
 Case inspection performs its existing one exact report read; returning performs one captured queue read before current

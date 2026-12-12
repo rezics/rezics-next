@@ -25,7 +25,7 @@ import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../t
 import type { KeyRing } from '../tokens/seal.ts';
 import type { RealmDependencies } from './realm.ts';
 import type { CommunityAmbient } from './ambient.ts';
-import { allowRealmRead, realmReadEligibility } from './realm-read.ts';
+import { allowRealmRead, prepareRealmHeadRead, realmReadEligibility } from './realm-read.ts';
 import { readContainerBinding, revalidateContainerBinding } from './container-lifecycle.ts';
 import { realmGovernanceAuthorization } from './realm-governance.ts';
 import type { RealmCategory } from './realm-categories.ts';
@@ -339,10 +339,21 @@ export async function readPublication(
   subjectId: string,
   context: PublicationReadContext,
 ): Promise<PublicationHead | null> {
+  return (await readAdoptedRealm(deps, realmId, subjectId, context))?.publication ?? null;
+}
+
+/** Read the publication and its Realm title under the same native disclosure checks.
+ * An observed title cannot escape before the final Realm and publication fences.
+ */
+export async function readAdoptedRealm(
+  deps: PublicationDependencies,
+  realmId: string,
+  subjectId: string,
+  context: PublicationReadContext,
+) {
   const route = routeOf(realmId);
   if (route === null || routeOf(subjectId) === null || !open(context.deadline, deps.deadlineNow)) return null;
-  const realmCheck = await prepareRealm(deps, context.actor, realmId, context.deadline);
-  if (!realmCheck) return null;
+  const realmHead = await prepareRealmHeadRead(deps, context.actor, { route, id: realmId }, context.deadline);
   const before = await withBoundedReadConnection(
     deps.pool,
     context.deadline,
@@ -353,10 +364,10 @@ export async function readPublication(
     },
     boundedReadOptions(),
   );
-  if (!before || before.publicationId === null) return null;
+  if (!before || before.contextId === null || before.publicationId === null) return null;
   const subjectCheck = await prepareSubject(deps, context.actor, subjectId, context.deadline);
   const result = await snapshot(deps.pool, context.deadline, async (client) => {
-    if (!(await allowRealmRead(realmCheck, client))) return null;
+    if (!(await realmHead(client))) return null;
     const head = await readHead.run(client, { route, realm: realmId, subject: subjectId });
     if (!head?.publishedAt || !(await allowRealmRead(subjectCheck, client))) return null;
     return view(realmId, subjectId, head.publicationId, head.publishedAt);
@@ -369,9 +380,14 @@ export async function readPublication(
     async (raw) => {
       const client = raw as AccessClient;
       const at = await mintReadTime(client, deps.clock);
-      if (!(await allowRealmRead(realmCheck, client, at)) || !(await revalidateContainerBinding(client, before, at)))
+      const current = await realmHead(client, at);
+      if (
+        !current ||
+        current.head_revision_id !== before.realmHead ||
+        !(await revalidateContainerBinding(client, before, at))
+      )
         return null;
-      return result;
+      return { publication: result, title: current.title };
     },
     boundedReadOptions(),
   );
@@ -452,14 +468,18 @@ export async function preparePublicationPage(
     },
     boundedReadOptions(),
   );
-  if (!before) return null;
-  // One keyset seek chooses the window. Disclosure then revalidates each head at T.
-  const fetched = await withBoundedReadConnection(
-    deps.pool,
-    context.deadline,
-    (client) => page(client as AccessClient, route, realmId, afterAt, afterSubject, limit + 1),
-    boundedReadOptions(),
-  );
+  if (!before || (before.contextId === null && category !== undefined)) return null;
+  // A social-only Realm has no catalogue. Preserve Realm admission, cursor and
+  // final head checks even for an empty list, without selecting Subject keys.
+  const fetched =
+    before.contextId === null
+      ? []
+      : await withBoundedReadConnection(
+          deps.pool,
+          context.deadline,
+          (client) => page(client as AccessClient, route, realmId, afterAt, afterSubject, limit + 1),
+          boundedReadOptions(),
+        );
   const window = (fetched as PageRow[]).slice(0, limit);
   const more = fetched.length > limit;
   const subjects = new Map<string, AccessCheck>();

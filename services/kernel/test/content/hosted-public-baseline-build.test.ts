@@ -75,7 +75,7 @@ test('resumes exact public ordinal pages and seals the old manifest beside a new
         body: fromPlainText('Private target body'),
         licence: 'MIT',
         subjectIds: [],
-        boardId: fixture.native.board.id,
+        placeId: fixture.native.realm.realmId,
         visibility: 'protected',
       },
       { other: true },
@@ -145,6 +145,21 @@ test('resumes exact public ordinal pages and seals the old manifest beside a new
     );
     expect(firstPage.items.map((item) => item.occurrenceId)).toEqual([partId, availableId]);
     const firstBuildPage = { buildId: state.buildId, fromFrontier: state.frontier, result: firstPage };
+    const changed = {
+      ...firstBuildPage,
+      result: {
+        ...firstPage,
+        items: firstPage.items.map((item) =>
+          item.kind === 'chapter' && item.availability === 'available'
+            ? { ...item, target: { ...item.target, sha256: '0'.repeat(64) } }
+            : item,
+        ),
+      },
+    };
+    // A changed pin must not advance the retained frontier, even on the first attempt.
+    await expect(transaction(fixture, (tx) => applyHostedPublicBaselineBuildPage(tx, changed))).rejects.toMatchObject({
+      code: 'source-mismatch',
+    });
     const appliedFirst = await transaction(fixture, (tx) => applyHostedPublicBaselineBuildPage(tx, firstBuildPage));
     expect(appliedFirst.replayed).toBe(false);
     expect(appliedFirst.application?.logicalWork.pointFactsWritten).toBe(2);
@@ -154,6 +169,9 @@ test('resumes exact public ordinal pages and seals the old manifest beside a new
     expect(state.frontier).toEqual({ afterOrdinal: 1 });
     const replay = await transaction(fixture, (tx) => applyHostedPublicBaselineBuildPage(tx, firstBuildPage));
     expect(replay.replayed).toBe(true);
+    await expect(transaction(fixture, (tx) => applyHostedPublicBaselineBuildPage(tx, changed))).rejects.toMatchObject({
+      code: 'stale-frontier',
+    });
     expect(replay.state.frontier).toEqual({ afterOrdinal: 1 });
 
     const finalPage = await readHostedPublicBaselineInputPage(

@@ -1,4 +1,4 @@
-import { selectTrigger, selectValue, chooseSelect } from './support/select';
+import { selectTrigger, chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, StrictMode } from 'react';
@@ -14,7 +14,7 @@ import {
   type VerificationSnapshot,
 } from '../src/settings/verification-recovery';
 import { performanceAmbientTree } from './performance-ambient';
-import { readingMutation, sendReading } from '../src/settings/reading-preferences';
+import { readingAdviceFor, readingMutation, sendReading } from '../src/settings/reading-preferences';
 import type {
   CollectionVisibilityWrite,
   OwnedCollection,
@@ -38,6 +38,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 const { AccountsQueryProvider: QueryClientProvider } = await import('./fixtures/accounts-composition');
 const { sessionQuery, exposureQuery } = await import('../src/session/query');
 const { SettingsSessionOwner } = await import('../src/settings/settings-session-owner');
+const { createSettingsShellPort, SettingsShellProvider } = await import('../src/settings/adapters/shell');
 const { accountPreferenceIO, SettingsPageView } = await import('../src/settings/settings-page');
 const { settingsContent } = await import('../src/settings/adapters/presentation');
 const { collectionPrivacyIO } = await import('../src/settings/collection-privacy');
@@ -46,7 +47,13 @@ const { SettingsNavigationDrafts } = await import('../src/settings/reading-navig
 const { m } = await import('../src/paraglide/messages.js');
 
 const identity = { state: 'signed-in' as const, subject: 'alice', csrfToken: 'original-token' };
-const notifications = { reply: true, mention: false, thread_watch: true, publication_activity: true };
+const notifications = {
+  reply: true,
+  mention: false,
+  thread_watch: true,
+  publication_activity: true,
+  geo_subscription: true,
+};
 const page = {
   signedIn: true as const,
   accountId: 'alice',
@@ -70,6 +77,22 @@ const empty: VerificationSnapshot = {
   viewerActions: [{ action: 'account:update', operations: ['account.request_verification'] }],
   subjectTitle: null,
 };
+// Retiring a notification editor erases private data, including any command awaiting a receipt.
+function expectRetiredNotifications(editor: NotificationEditor) {
+  expect(editor.snapshot()).toEqual({
+    known: { notifications: {}, version: 0, page: { version: 0, kinds: [], actions: [] } },
+    currentAdvice: null,
+    draft: {},
+    pending: null,
+    confirmedReceipt: null,
+    intent: undefined,
+    phase: 'failed',
+    readOrigin: null,
+    readRetryAt: 0,
+    commandRetryAt: 0,
+  });
+}
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((yes) => {
@@ -230,7 +253,7 @@ for (const [name, transition] of Object.entries(transitions)) {
         preferences.notifications.confirmed(99);
         expect(dispatches).toBe(0);
         expect(confirmed).toBe(4);
-        expect(notification.snapshot().draft).toEqual(page.notifications);
+        expectRetiredNotifications(notification);
         expect(row.snapshot().attempt).toBeNull();
         expect(drafts.needsDecision()).toBe(false);
         h.client.setQueryData(sessionQuery.queryKey, identity);
@@ -283,7 +306,7 @@ test('late Reading and Notifications receipts cannot confirm versions; exact dis
   const sending = editor.edit('reply', false, 4);
   const attempt = editor.snapshot().pending!;
   const frozen = JSON.stringify(attempt);
-  const before = editor.snapshot();
+  expect(editor.snapshot().phase).toBe('saving');
   try {
     transitions['token rotation and back'](h.client);
     reading.resolve({ ok: true, preferences: { spoilerLevel: 1, suitability: 'blur', version: 5 } });
@@ -295,10 +318,11 @@ test('late Reading and Notifications receipts cannot confirm versions; exact dis
     });
     expect(await result).toMatchObject({ kind: 'uncertain' });
     await sending;
+    expectRetiredNotifications(editor);
+    const retired = editor.snapshot();
     await editor.retry();
     editor.useCurrent();
-    expect(editor.snapshot()).toBe(before);
-    expect(editor.snapshot().pending).toBe(attempt);
+    expect(editor.snapshot()).toBe(retired);
     expect(JSON.stringify(attempt)).toBe(frozen);
     expect(Object.isFrozen(attempt.input)).toBe(true);
     expect(Object.isFrozen(attempt.input.notifications)).toBe(true);
@@ -341,16 +365,18 @@ test('late preference and privacy page reads cannot replace old snapshots or rel
   const reload = editor.reload();
   const pager = new CollectionPrivacyPager(() => list.promise, settingsAmbient, h.owner.isCurrent);
   const load = pager.load();
-  const before = editor.snapshot();
+  expect(editor.snapshot().phase).toBe('reloading');
   const beforeList = pager.snapshot();
   try {
     transitions['retained data on query error'](h.client);
     read.resolve({ ...page, notifications: { reply: false }, preferences: { ...page.preferences, version: 20 } });
     list.resolve({ ok: true, value: { collections: [collection], next: 'private-cursor' } });
     await Promise.all([reload, load]);
+    expectRetiredNotifications(editor);
+    const retired = editor.snapshot();
     await editor.reload();
     await pager.restart();
-    expect(editor.snapshot()).toBe(before);
+    expect(editor.snapshot()).toBe(retired);
     expect(pager.snapshot()).toBe(beforeList);
     expect(reads).toBe(1);
   } finally {
@@ -442,6 +468,12 @@ test('Verification original request remains immutable and a retired query cannot
     });
     const attempt = controller.snapshot().attempt!;
     const bytes = JSON.stringify(attempt);
+    // A lost response clears the grant. Only a fresh observation may admit the exact retry.
+    expect(controller.snapshot().current).toBeNull();
+    await controller.retry();
+    expect(sent).toHaveLength(1);
+    await controller.reload();
+    expect(controller.snapshot().attempt).toBe(attempt);
     await controller.retry();
     expect(sent[1]).toBe(sent[0]);
     expect(Object.isFrozen(attempt.input)).toBe(true);
@@ -543,7 +575,7 @@ test('the StrictMode Settings page retires synchronous away/back callbacks and r
   });
   const router = createRouter({
     routeTree: route,
-    history: createMemoryHistory({ initialEntries: ['/en/settings#notifications'] }),
+    history: createMemoryHistory({ initialEntries: ['/en/settings?managedAccount=invalid&source=email#notifications'] }),
   });
   await router.load();
   const host = window.document.createElement('div');
@@ -557,11 +589,11 @@ test('the StrictMode Settings page retires synchronous away/back callbacks and r
         createElement(
           StrictMode,
           null,
-          createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })),
+          performanceAmbientTree(createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router }))),
         ),
       );
     });
-    const toggle = host.querySelector('[role="switch"]');
+    const toggle = host.querySelector('#notifications [role="switch"]');
     expect(toggle).not.toBeNull();
     await act(async () => {
       toggle!.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
@@ -574,16 +606,24 @@ test('the StrictMode Settings page retires synchronous away/back callbacks and r
     expect(writes).toBe(1);
     expect(host.textContent).toContain(m.settings_session_unavailable());
     expect(host.querySelector('[data-settings-panel]')).toBeNull();
-    expect(host.querySelector('#display')).not.toBeNull();
+    expect(host.querySelector('#display [data-slot="editor-preferences"]')).not.toBeNull();
+    const back = host.querySelector('#account a');
+    expect(back?.getAttribute('href')).toBe('/en/accounts?source=email');
+    expect(back?.textContent).toBe(m.managed_back());
+    expect(host.querySelector('#account + #display')).not.toBeNull();
+    expect(host.querySelector('#notifications')).toBeNull();
     // A new mounted page can use the same successful observation; no old attempt is replayed.
     await act(async () => {
       root.render(null);
     });
     await act(async () => {
-      root.render(createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })));
+      root.render(
+        performanceAmbientTree(createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router }))),
+      );
     });
-    const fresh = host.querySelector('[role="switch"]');
+    const fresh = host.querySelector('#notifications [role="switch"]');
     expect(fresh).not.toBeNull();
+    expect(fresh).not.toBe(toggle);
     await act(async () => {
       fresh!.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
     });
@@ -692,7 +732,8 @@ test('Reading production recovery retries the identical frozen command with its 
   const calls: unknown[] = [];
   const tokens: string[] = [];
   let reads = 0;
-  const receipt = { spoilerLevel: 1 as const, suitability: 'blur' as const, version: 5 };
+  const values = { spoilerLevel: 1 as const, suitability: 'blur' as const };
+  const receipt = { ...values, version: 5, advice: readingAdviceFor(values) };
   const io = accountPreferenceIO('alice', h.owner.credential, () => {}, {
     read: async () => {
       reads++;
@@ -777,6 +818,12 @@ test('Verification withdrawal uses the original explicit token and keeps its exa
     await controller.withdraw(true);
     const attempt = controller.snapshot().attempt!;
     const bytes = JSON.stringify(attempt);
+    // A lost response clears the grant. Only a fresh observation may admit the exact retry.
+    expect(controller.snapshot().current).toBeNull();
+    await controller.retry();
+    expect(sent).toHaveLength(1);
+    await controller.reload();
+    expect(controller.snapshot().attempt).toBe(attempt);
     await controller.retry();
     expect(sent[1]).toBe(sent[0]);
     expect(attempt.requestId).toBe('original-request');
@@ -1008,7 +1055,8 @@ for (const [name, transition] of Object.entries(transitions)) {
       h.owner.isCurrent,
     );
     const loading = [notices.reload(), row.reload(), pager.load(), verification.reload()];
-    const before = [notices.snapshot(), row.snapshot(), pager.snapshot(), verification.snapshot()];
+    expect(notices.snapshot().phase).toBe('reloading');
+    const before = [row.snapshot(), pager.snapshot(), verification.snapshot()];
     try {
       // Do not reuse the token-bearing fixture's retained-data assertion for this null-token observation.
       if (name === 'retained data on query error') {
@@ -1025,12 +1073,15 @@ for (const [name, transition] of Object.entries(transitions)) {
       pendingList.resolve({ ok: true, value: { collections: [collection], next: null } });
       pendingVerification.resolve(empty);
       await Promise.all(loading);
+      expectRetiredNotifications(notices);
+      const retired = notices.snapshot();
       await notices.reload();
       await row.reload();
       await pager.restart();
       await verification.reload();
       preferences.notifications.confirmed(40);
-      expect([notices.snapshot(), row.snapshot(), pager.snapshot(), verification.snapshot()]).toEqual(before);
+      expect(notices.snapshot()).toBe(retired);
+      expect([row.snapshot(), pager.snapshot(), verification.snapshot()]).toEqual(before);
       expect(dispatched).toBe(4);
       expect(confirmed).toBe(0);
       expect(h.client.getQueryState(verificationQueryKey('alice'))).toBeUndefined();
@@ -1175,7 +1226,7 @@ async function mountedSettingsExample(
       host: host as unknown as HTMLElement,
       render: async (node) => {
         await act(async () => {
-          root.render(createElement(StrictMode, null, node));
+          root.render(createElement(StrictMode, null, performanceAmbientTree(node)));
         });
       },
       click: async (node) => {
@@ -1224,7 +1275,7 @@ test('read-only Settings keeps reloads, exposes one section and leaves the manag
     const route = createRootRoute({
       component: () =>
         createElement(SettingsPageView, {
-          page,
+          page: { ...page, preferences: { ...page.preferences, advice: readingAdviceFor(page.preferences) } },
           csrfToken: null,
           content: settingsContent,
           preferenceIO,
@@ -1240,17 +1291,20 @@ test('read-only Settings keeps reloads, exposes one section and leaves the manag
       expect(host.querySelector('#settings-reading-heading')).not.toBeNull();
       expect(host.textContent).not.toContain(m.settings_session_unavailable());
       expect(host.querySelectorAll('[role="radio"]')).toHaveLength(3);
-      expect(
-        [...host.querySelectorAll<HTMLButtonElement>('[role="radio"], [role="switch"]')].every((node) => node.disabled),
-      ).toBe(true);
+      const reading = host.querySelector('#reading')!;
+      expect(reading.querySelectorAll('[role="radio"][aria-disabled="true"]')).toHaveLength(3);
+      expect(reading.querySelectorAll('[role="switch"][aria-disabled="true"]')).toHaveLength(1);
+      expect(reading.querySelector('input:not([disabled])')).toBeNull();
       expect(reads).toBe(0); // The installed loader supplies Reading's current snapshot.
       await act(async () => {
         await router.navigate({ hash: 'notifications' });
       });
       const notices = host.querySelector('[data-settings-panel="notifications"]')!;
-      expect([...notices.querySelectorAll<HTMLButtonElement>('[role="switch"]')].every((node) => node.disabled)).toBe(
-        true,
+      expect(notices.querySelectorAll('[role="switch"][aria-disabled="true"]')).toHaveLength(
+        page.page.kinds.filter((kind) => kind.optional).length,
       );
+      expect(notices.querySelector('[role="switch"]:not([aria-disabled="true"])')).toBeNull();
+      expect(notices.querySelector('input[type="checkbox"]:not([disabled])')).toBeNull();
       const noticeReload = [...notices.querySelectorAll('button')].find(
         (node) => node.textContent === m.settings_reload(),
       )!;
@@ -1326,12 +1380,12 @@ test('standalone injected CollectionRow has usable controls, exact uncertain ret
       },
     };
     await render(createElement('ul', null, createElement(CollectionRow, { collection, io })));
-    const select = selectTrigger(host)!;
+    const select = selectTrigger(host);
     expect(select.disabled).toBe(false);
-    await choose(select, 'public');
+    await choose(select, m.settings_privacy_public());
     const original = calls[0];
     const bytes = JSON.stringify(original);
-    await choose(select, 'unlisted');
+    await choose(select, m.settings_privacy_unlisted());
     expect(calls).toHaveLength(1);
     const retry = [...host.querySelectorAll('button')].find(
       (node) => node.textContent === m.settings_privacy_retry_original(),
@@ -1343,10 +1397,12 @@ test('standalone injected CollectionRow has usable controls, exact uncertain ret
     expect(JSON.stringify(calls[1])).toBe(bytes);
     expect(Object.isFrozen(original)).toBe(true);
     expect(reads).toBe(1);
-    expect(selectValue(select)).toBe('unlisted');
+    expect(select.textContent).toBe(m.settings_privacy_unlisted());
+    expect(host.textContent).toContain(m.settings_privacy_current({ visibility: m.settings_privacy_public() }));
     expect(host.textContent).toContain(m.settings_privacy_review_title());
     await render(null);
-    await choose(select, 'private');
+    expect(select.isConnected).toBe(false);
+    await click(select);
     await click(retry);
     expect(calls).toHaveLength(2);
     expect(reads).toBe(1);
@@ -1359,7 +1415,10 @@ for (const invalid of ['null-token', 'query-error', 'retired', 'missing-query', 
     const { SettingsSessionContext } = await import('../src/settings/settings-session-owner');
     await mountedSettingsExample(async ({ host, render, choose }) => {
       const h = invalid === 'null-token' ? readOnlySetup() : setup();
-      h.client.setQueryData(exposureQuery.queryKey, ['collections']);
+      // Exercise session ownership even when the feature itself admits both operations.
+      const port = createSettingsShellPort({
+        useOperation: (operation) => operation === 'collection.get' || operation === 'collection.update',
+      });
       if (invalid === 'query-error') transitions['retained data on query error'](h.client);
       if (invalid === 'retired') transitions['synchronous subject away and back'](h.client);
       if (invalid === 'missing-query') h.client.removeQueries({ queryKey: sessionQuery.queryKey, exact: true });
@@ -1386,21 +1445,33 @@ for (const invalid of ['null-token', 'query-error', 'retired', 'missing-query', 
             : createElement(
                 QueryClientProvider,
                 { client: h.client },
-                invalid === 'missing-query'
-                  ? row
-                  : createElement(SettingsSessionContext.Provider, { value: h.owner }, row),
+                createElement(
+                  SettingsShellProvider,
+                  { port },
+                  invalid === 'missing-query'
+                    ? row
+                    : createElement(SettingsSessionContext.Provider, { value: h.owner }, row),
+                ),
               ),
         );
-        const select = selectTrigger(host)!;
-        expect(select.disabled).toBe(true);
-        await choose(select, 'public'); // Even an injected DOM change cannot start a command.
+        if (invalid === 'null-token') {
+          // This viewer may still see the collection, but cannot change it.
+          const select = selectTrigger(host);
+          expect(select.disabled).toBe(true);
+          expect(select.textContent).toBe(m.settings_privacy_private());
+          await choose(select, m.settings_privacy_public());
+        } else {
+          expect(host.querySelector('[role="combobox"]')).toBeNull();
+          expect(host.textContent).not.toContain(collection.title);
+        }
         expect(calls).toBe(0);
         if (invalid === 'missing-query') {
           await act(async () => {
             h.client.setQueryData(sessionQuery.queryKey, identity);
           });
-          await choose(select, 'unlisted');
-          expect(select.disabled).toBe(true); // Installing an observation cannot revive this unowned mount.
+          // Installing a later observation cannot revive the original unowned mount.
+          expect(host.querySelector('[role="combobox"]')).toBeNull();
+          expect(host.textContent).not.toContain(collection.title);
           expect(calls).toBe(0);
         }
       } finally {
@@ -1437,7 +1508,7 @@ test('standalone row teardown drops a late replay receipt before it can start re
         }),
       ),
     );
-    await choose(selectTrigger(host)!, 'public');
+    await choose(selectTrigger(host), m.settings_privacy_public());
     const retry = [...host.querySelectorAll('button')].find(
       (node) => node.textContent === m.settings_privacy_retry_original(),
     )!;
@@ -1500,7 +1571,7 @@ test('read-only Reading composition preserves exported writer predicates and rej
 test('a standalone injected row still obeys an inherited owner without a QueryClient provider', async () => {
   const { CollectionRow } = await import('../src/settings/collection-privacy');
   const { SettingsSessionContext } = await import('../src/settings/settings-session-owner');
-  await mountedSettingsExample(async ({ host, render, choose }) => {
+  await mountedSettingsExample(async ({ host, render, choose, click }) => {
     const h = setup();
     let writes = 0;
     const io = {
@@ -1518,15 +1589,17 @@ test('a standalone injected row still obeys an inherited owner without a QueryCl
           createElement('ul', null, createElement(CollectionRow, { collection, io })),
         ),
       );
-      const select = selectTrigger(host)!;
+      const select = selectTrigger(host);
       expect(select.disabled).toBe(false);
-      await choose(select, 'public');
+      await choose(select, m.settings_privacy_public());
       expect(writes).toBe(1);
       await act(async () => {
         transitions['synchronous subject away and back'](h.client);
       });
-      expect(select.disabled).toBe(true);
-      await choose(select, 'unlisted');
+      expect(select.isConnected).toBe(false);
+      expect(host.querySelector('[role="combobox"]')).toBeNull();
+      expect(host.textContent).not.toContain(collection.title);
+      await click(select);
       expect(writes).toBe(1);
     } finally {
       await render(null);

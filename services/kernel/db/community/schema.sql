@@ -262,6 +262,9 @@ BEGIN
      IS DISTINCT FROM ROW(OLD.route, OLD.realm_id, OLD.created_at, OLD.creator) THEN
     RAISE EXCEPTION 'Realm identity and creation provenance are immutable' USING ERRCODE = '23514';
   END IF;
+  IF OLD.context_id IS NOT NULL AND NEW.context_id IS NULL THEN
+    RAISE EXCEPTION 'A Realm catalogue cannot be cleared' USING ERRCODE = '23514';
+  END IF;
   RETURN NEW;
 END;
 $$;
@@ -677,8 +680,10 @@ BEGIN
       ON v.route=h.route AND v.realm_id=h.realm_id AND v.revision_id=h.head_revision_id
     WHERE h.route=r AND h.realm_id=id;
   IF FOUND THEN
-    dependencies := array_append(dependencies,
-      jsonb_build_object('kind','context','id',carried.context_id));
+    IF carried.context_id IS NOT NULL THEN
+      dependencies := array_append(dependencies,
+        jsonb_build_object('kind','context','id',carried.context_id));
+    END IF;
     IF carried.presentation->>'avatarMediaId' IS NOT NULL THEN
       dependencies := array_append(dependencies,
         jsonb_build_object('kind','media','id',carried.presentation->>'avatarMediaId'));
@@ -1207,7 +1212,8 @@ CREATE TABLE community.realm (
     realm_id uuid NOT NULL,
     state text NOT NULL,
     visibility text NOT NULL,
-    context_id uuid NOT NULL,
+    context_id uuid,
+    context_key uuid[] GENERATED ALWAYS AS (ARRAY[context_id]) STORED NOT NULL,
     head_revision_id uuid NOT NULL,
     created_at timestamp with time zone NOT NULL,
     creator uuid NOT NULL,
@@ -1290,7 +1296,7 @@ CREATE TABLE community.realm_category (
     category_id uuid NOT NULL,
     realm_id uuid NOT NULL,
     category_key text NOT NULL,
-    CONSTRAINT realm_category_category_key_check CHECK ((category_key = 'characters'::text)),
+    CONSTRAINT realm_category_category_key_check CHECK ((category_key = ANY (ARRAY['characters'::text, 'works'::text, 'concepts'::text]))),
     CONSTRAINT realm_category_check CHECK ((route = ((get_byte(uuid_send(category_id), 10) * 256) + get_byte(uuid_send(category_id), 11))))
 );
 
@@ -1851,7 +1857,8 @@ CREATE TABLE community.realm_revision (
     title text NOT NULL,
     summary text NOT NULL,
     visibility text NOT NULL,
-    context_id uuid NOT NULL,
+    context_id uuid,
+    context_key uuid[] GENERATED ALWAYS AS (ARRAY[context_id]) STORED NOT NULL,
     created_at timestamp with time zone NOT NULL,
     author uuid NOT NULL,
     address text,
@@ -2361,7 +2368,7 @@ ALTER TABLE ONLY community.realm_revision
 --
 
 ALTER TABLE ONLY community.realm_revision
-    ADD CONSTRAINT realm_revision_route_realm_id_revision_id_visibility_contex_key UNIQUE (route, realm_id, revision_id, visibility, context_id);
+    ADD CONSTRAINT realm_revision_route_realm_id_revision_id_visibility_contex_key UNIQUE (route, realm_id, revision_id, visibility, context_key);
 
 
 --
@@ -3018,7 +3025,7 @@ ALTER TABLE ONLY community.realm_discovery_tuple_work
 --
 
 ALTER TABLE ONLY community.realm
-    ADD CONSTRAINT realm_head_revision_fk FOREIGN KEY (route, realm_id, head_revision_id, visibility, context_id) REFERENCES community.realm_revision(route, realm_id, revision_id, visibility, context_id) DEFERRABLE INITIALLY DEFERRED;
+    ADD CONSTRAINT realm_head_revision_fk FOREIGN KEY (route, realm_id, head_revision_id, visibility, context_key) REFERENCES community.realm_revision(route, realm_id, revision_id, visibility, context_key) DEFERRABLE INITIALLY DEFERRED;
 
 
 --

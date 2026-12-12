@@ -52,7 +52,7 @@ import {
 import { QueryClientContext, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { m } from '../paraglide/messages.js';
 import { deLocalizeUrl, extractLocaleFromUrl, getLocale } from '../paraglide/runtime.js';
-import { threadPageQuery, threadPersonalQuery } from './thread-queries';
+import { needsThreadReviewVotes, threadPageQuery, threadPersonalQuery } from './thread-queries';
 import {
   rememberThreadSlug,
   threadCommentsHref,
@@ -64,6 +64,7 @@ import {
 import { PublicationContext } from './thread-context';
 import { ThreadSubjects } from './thread-subjects';
 import { ThreadReading, type ThreadPageRefreshReason, type ThreadReadingPage } from './thread-reading';
+import { SavedDiscussions } from './saved-discussions';
 import { DiscussionPositionEntry, DiscussionPositionProvider, SaveDiscussionPosition } from './thread-reading-position';
 import { threadPageOperation, threadPageViewerMatches } from './thread-page-advice';
 import type { ThreadPageObservation } from './thread-page';
@@ -93,14 +94,17 @@ const Route = getRouteApi('/threads/$id_/$slug');
 
 export function ThreadRouteError(props: ErrorComponentProps) {
   const { id } = Route.useParams();
-  const { placeReturn } = Route.useSearch();
+  const { placeReturn, post } = Route.useSearch();
+  // A replacement credential can retire the first load before any page has been admitted.
+  const loaded = Route.useLoaderData();
   if (
-    props.error instanceof ThreadPageCallerRetired ||
-    (props.error instanceof Error && props.error.name === 'CancelledError')
+    loaded &&
+    (props.error instanceof ThreadPageCallerRetired ||
+      (props.error instanceof Error && props.error.name === 'CancelledError'))
   )
     return <ThreadPage />;
   return isThreadPageCursorError(props.error) ? (
-    <ThreadPageError threadId={id} placeReturn={placeReturn} />
+    <ThreadPageError threadId={id} post={post} placeReturn={placeReturn} />
   ) : (
     <ClosedErrorPage {...props} />
   );
@@ -137,10 +141,17 @@ export function ThreadReadingHeader({
         <PublicationContext
           realm={page.realm}
           global={publication?.kind === 'global'}
-          returnHref={origin && publication?.kind === 'global' ? `${origin}#discussion-${page.thread.id}` : origin}
+          returnHref={
+            origin && origin.split('?', 1)[0]?.endsWith('/discussions')
+              ? `${origin}#discussion-${page.thread.id}`
+              : origin
+          }
           prominent
         />
-        <ConversationKind kind={page.thread.kind} />
+        <ConversationKind
+          kind={page.thread.kind}
+          question={page.thread.firstPost.availability === 'available' && page.thread.question === true}
+        />
         {subjectReturn ? (
           <a
             data-slot="thread-subject-return"
@@ -186,6 +197,9 @@ export function ThreadReadingHeader({
             <FavoriteButton />
           ) : null}
           <DiscussionPositionEntry thread={{ id: page.thread.id, title }} placeReturn={origin} />
+          {publicationReturnCurrent ? (
+            <SavedDiscussions returnFor={(id) => (id === page.thread.id ? origin : undefined)} />
+          ) : null}
         </div>
       </div>
       <div data-slot="conversation-subject-context" className="min-w-0 space-y-3 empty:hidden">
@@ -330,7 +344,11 @@ export function ThreadPage() {
     void router.invalidate({ filter: (match) => match.routeId === Route.id });
   }, [activeAdmission.id, rereadForSession, routeLoading, router]);
   const page = activePage;
-  const personalOptions = useMemo(() => threadPersonalQuery(id, cursor, postIds), [id, cursor, postIds]);
+  const readReviewVotes = needsThreadReviewVotes(page);
+  const personalOptions = useMemo(
+    () => threadPersonalQuery(id, cursor, postIds, { readReviewVotes }),
+    [id, cursor, postIds, readReviewVotes],
+  );
   const personalAttempt = useMemo(() => {
     if (!caller || caller.isRetired()) return undefined;
     try {
@@ -668,6 +686,9 @@ export function ThreadPage() {
             pageCurrent={!currentPageUnavailable}
             pageCallbackRevision={callbackRevision}
             isPageCallbackCurrent={isCallbackCurrent}
+            onNextPage={(href) => {
+              void router.navigate({ href });
+            }}
             returnTo={returnTo}
             renderHeader={(title, visiblePage) => (
               <ThreadReadingHeader
@@ -827,7 +848,9 @@ export function ThreadReadingPost({
     (composedViewerCurrent &&
       threadPageOperation(composed, target, `${target.kind}.set_reaction`, post) === 'available' &&
       threadPageOperation(composed, target, `${target.kind}.clear_reaction`, post) === 'available');
-  const reactionsAvailable = reactionFieldsAvailable && (!composed || composed.currentness.reactions === 'current');
+  const countsAvailable = reactionFieldsAvailable && (!composed || composed.currentness.reactions === 'current');
+  // The member slot can be known before any public total exists. A private vote never establishes a score.
+  const privateVote = signedIn && composed?.viewer.kind === 'account' && canReact && reactionViewerAvailable;
   const [editing, setEditing] = useState(false);
   const [editSelectionLocked, setEditSelectionLocked] = useState(false);
   const [editCitations, setEditCitations] = useState<VoteCitation[] | undefined>();
@@ -1311,10 +1334,11 @@ export function ThreadReadingPost({
           layout="detail"
           origin={{ key: String(lifetime.id), isCurrent: () => current() }}
           reaction={
-            reactionsAvailable
+            countsAvailable || privateVote
               ? {
                   target,
-                  counts,
+                  counts: countsAvailable ? counts : {},
+                  completeCounts: countsAvailable,
                   value,
                   onMutation,
                   personalReady: personalReady && canReact && reactionViewerAvailable,

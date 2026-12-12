@@ -83,6 +83,12 @@ destination. Sales, payouts and gated formats stay under their existing scope.
 
 ## Discovery
 
+**Find an encyclopedia entry.** In Discover, open [Encyclopedia](../../apps/web/src/features/catalogue/README.md#encyclopedia).
+Readers can look up an entry by name, inspect the public selection and open the corresponding discussion.
+Contributors can check the history against current proposals, inspect a cited field and compare Global with
+the selection in a particular Context. The import queue is scoped to a source and a Context. Don't use its
+counts as an estimate of pending contributions across the encyclopedia.
+
 1. **Continue a discussion list.** After the three-item home preview,
    offer All discussions in the same Realm, with newest and hot order, continuation, exact thread links and
    return to the same result. Reuse the row design from [Global](../../apps/web/src/threads/publication-discussions.ts).
@@ -91,13 +97,15 @@ destination. Sales, payouts and gated formats stay under their existing scope.
 2. **Browse by category.** Place categories beside Latest in this Realm. Use a name,
    brief purpose, representative Subjects and a follow action where supported. The phone stacks the directory
    before Latest. Open a category to browse its Subjects, then a Subject to read or start a discussion here.
-   With [Characters alone](../../services/kernel/src/community/realm-categories.ts), link straight to Characters.
-   Add the directory when there are distinct populations. Keep the discussion list usable with none.
+   The [directory](../../apps/web/src/community/realm-catalogue-navigation.md#realm-discussions-and-categories)
+   covers Characters, Works and Concepts. Keep Latest usable when the selected category is empty or unavailable.
+   Leave the discussion list available in Realms that have yet to choose an encyclopedia Context.
 3. **Browse by tag.** Start with the [admitted Concept directory](../../services/kernel/src/content/README.md#realm-discussion-tags).
    A tag opens matching discussions here. A distinct link can open the Concept itself. Retain independent
    directory and result cursors, restart expired selections explicitly and label lower bounds as “at least”.
-   Group labels only with an actual grouping source. Add search, name and count order across the full population
-   when the producer supports them. Never rank a six-tag window as the complete directory.
+   A reader can filter names on this page or look up another Concept. Check the chosen Concept against the
+   current Realm before displaying a tag or matching discussion. Keep group labels and directory-wide sorting
+   for a source that provides them. Never rank a six-tag window as the complete directory.
 
 Keep Global, the Realm directory, [Zone filters](../../docs/zone-sections.md#discovery-sources) and private
 Library labels distinct. Cross-Realm tag rankings, a combined category and tag query, and category-specific

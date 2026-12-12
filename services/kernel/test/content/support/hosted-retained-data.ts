@@ -96,7 +96,7 @@ export function retainedHostedData(fixture: Fixture) {
       });
     },
     async structure(input: readonly unknown[]) {
-      const placements = orderHostedPlacements(route, input as readonly HostedPlacement[]);
+      const placements = orderHostedPlacements(catalogueId, input as readonly HostedPlacement[]);
       const revisionId = newId(route);
       await transaction(async (tx) => {
         await tx.query(
@@ -154,7 +154,7 @@ export function retainedHostedData(fixture: Fixture) {
         await ensureHostedOccurrenceIdentities(
           tx,
           catalogueId,
-          orderHostedPlacements(route, [{ ...input, parentId: null, position: 0, kind: 'chapter' }]),
+          orderHostedPlacements(catalogueId, [{ ...input, parentId: null, position: 0, kind: 'chapter' }]),
         );
         await tx.query(
           `INSERT INTO content.hosted_append(route,catalogue_id,stream_id,append_offset,revision_id,occurrence_id,title,target_revision_id,body_sha256)

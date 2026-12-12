@@ -36,7 +36,7 @@ test('Realm catalogue subject links retain the same scoped Search intent and ret
 });
 
 test('Realm page work links retain separate shelf and Search cursors and reject a different Realm scope', () => {
-  const visit = `/en/realms/${realm}?node=boards&cursor=shelf%2Fnext%2Bopaque&q=Mira&filter=${encodeURIComponent(
+  const visit = `/en/realms/${realm}?node=publications&cursor=shelf%2Fnext%2Bopaque&q=Mira&filter=${encodeURIComponent(
     JSON.stringify({ realm: { id: realm } }),
   )}&searchCursor=search%2Fnext%2Bopaque&f.schema%3Agenre=mystery`;
   const expected = `${visit}#search-results`;
@@ -56,11 +56,14 @@ test('Connections returns to the current Realm overlay and keeps the two indepen
     filter: JSON.stringify({ realm: { id: realm } }),
     cursor: 'works/next+opaque',
   });
-  const host = `/en/realms/${realm}?node=boards&cursor=shelf%2Fnext%2Bopaque`;
+  const host = `/en/realms/${realm}?node=publications&cursor=shelf%2Fnext%2Bopaque`;
   const expected = searchOverlayHref(host, filters);
   const href = realmCatalogueSubjectHref({ id: subject, label: 'Mira' }, 'en', searchOverlayHref(host, filters, true));
   const via = new URL(href, 'https://rezics.invalid').searchParams.get('via');
 
+  expect(
+    realmCatalogueReturnHref(searchOverlayHref(host.replace('node=publications', 'node=boards'), filters), 'en'),
+  ).toBeUndefined();
   expect(via).toBe(expected);
   expect(subjectVisitReturn(via, 'en')).toBe(expected);
   expect(realmCatalogueReturnHref(searchOverlayHref('/en', filters), 'en')).toBe(searchOverlayHref('/en', filters));
@@ -70,7 +73,7 @@ test('Connections returns to the current Realm overlay and keeps the two indepen
   ).toBeUndefined();
   expect(
     realmCatalogueReturnHref(
-      searchOverlayHref(`/en/realms/by-address/anime?node=boards&node=publications`, filters),
+      searchOverlayHref(`/en/realms/by-address/anime?node=characters&node=publications`, filters),
       'en',
     ),
   ).toBeUndefined();
@@ -86,7 +89,7 @@ test('Connections returns to the current Realm overlay and keeps the two indepen
 
 test('Realm route preserves Search query state beside its independent shelf cursor', () => {
   const parsed = realmCatalogueSearchLoaderDeps({
-    node: 'boards',
+    node: 'publications',
     cursor: 'shelf/next+opaque',
     searchCursor: 'search/next+opaque',
     q: 'Mira',
@@ -180,18 +183,18 @@ test('sort submission stays on the Realm visit and keeps the independent shelf c
       locale: 'en',
       query: 'Mira',
       facets: { 'schema:genre': ['mystery'] },
-      formAction: `/en/realms/${realm}?node=boards&cursor=shelf`,
+      formAction: `/en/realms/${realm}?node=publications&cursor=shelf`,
     }),
   );
   expect(html).toContain(`action="/en/realms/${realm}"`);
   expect(html).toContain('name="node"');
-  expect(html).toContain('value="boards"');
+  expect(html).toContain('value="publications"');
   expect(html).toContain('name="cursor"');
   expect(html).toContain('value="shelf"');
 });
 
-test('canonical Space returns retain the Realm predicate and independent shelf/works cursors', () => {
-  const visit = `/en/realms/by-address/anime?filter=${encodeURIComponent(JSON.stringify({ realm: { id: realm } }))}&node=boards&cursor=shelf&searchCursor=works&kinds=schema%3AVisualNovel`;
+test('named Realm returns retain the Realm predicate and independent shelf/works cursors', () => {
+  const visit = `/en/realms/by-address/anime?filter=${encodeURIComponent(JSON.stringify({ realm: { id: realm } }))}&node=publications&cursor=shelf&searchCursor=works&kinds=schema%3AVisualNovel`;
   expect(realmCatalogueReturnHref(visit, 'en')).toBe(`${visit}#search-results`);
   expect(realmCatalogueReturnHref('/en/realms/by-address/anime?searchCursor=works', 'en')).toBeUndefined();
   expect(realmCatalogueReturnHref(visit.replace('/en/', '/ja/'), 'en')).toBeUndefined();

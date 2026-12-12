@@ -60,6 +60,11 @@ test('mounted Check-in grants make both tracks independently usable and isolate 
       contextId: GLOBAL_CONTEXT.id,
     });
     const realmB = second.realmId as string;
+    const { realm: workshop } = await fixture.command('/v1/realms', {
+      title: 'Workshop without catalogue publication',
+      visibility: 'public',
+    });
+    const workshopPath = realmPath(workshop.realmId);
 
     async function setGrants(grants: readonly string[]) {
       await pool.query(
@@ -130,6 +135,10 @@ test('mounted Check-in grants make both tracks independently usable and isolate 
     await setGrants([realmGrant]);
     await call(xpPath(globalPath), 403);
     await call(xpPath(globalPath), 403, claim);
+    // A qualifying Global adoption cannot stand in for an unconfigured Realm.
+    expect(await call(workshopPath, 200, attend)).toMatchObject({ checkedIn: true });
+    await call(xpPath(workshopPath), 422, claim);
+    expect(await call(workshopPath, 200)).toMatchObject({ checkedIn: true });
     for (const scope of [realmA, realmB])
       expect(await call(realmPath(scope), 200, attend)).toMatchObject({ checkedIn: true });
     expect(await call(xpPath(realmPath(realmA)), 200)).toEqual(xp('realm_publication', 0));

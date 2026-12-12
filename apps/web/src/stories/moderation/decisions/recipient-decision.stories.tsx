@@ -58,7 +58,8 @@ type Story = StoryObj<typeof meta>;
 export const Open: Story = {
   ...pattern.Open,
   play: async (context) => {
-    await expect(within(context.canvasElement).getAllByRole('main')).toHaveLength(1);
+    const main = await within(context.canvasElement).findByRole('main');
+    await expect(await within(main).findByRole('heading', { name: m.decision_heading(), level: 1 })).toBeVisible();
     await pattern.Open.play!(context);
   },
 };

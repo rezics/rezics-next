@@ -6,6 +6,17 @@ not permission. The result must match both the selected parent and thread exactl
 current author, bounded spoiler-free excerpt, licence and exact revision link; refusals, erasure, withholding and
 failed reads share the existing generic unavailable state.
 
+An available off-page preview opens the live post in a separate tab even when no revision ID was supplied.
+The link uses only the locale, verified thread ID and exact post locator with its matching fragment. The ID
+route resolves the current slug and the destination admits the reader and locates the post on its own page.
+No source cursor or return context travels with the link. Closing the tab leaves the original reply window
+and unsent writing in place. The ordinary same-tab parent jump remains available before opening a preview.
+
+The composer keeps the local post jump and offers the exact revision of the disclosed target when supplied.
+That link and the recovered off-page revision link open in a separate tab under the destination's own admission.
+The writing tab keeps its mounted editor and selection. Choosing another post or cancelling changes the target
+without copying excerpts into the draft. The reply command still addresses the post, never a pinned revision.
+
 `ThreadReading` binds its shared `ReplyParentReader` to the original thread, page read authority, disclosed posts
 and authors, page admission and reader account, and the existing QueryClient's browser session observation. The
 observation reads the public session cache and subscribes to its notifications, without fetching a session or
@@ -46,6 +57,9 @@ changing its cursor. Each row retains its supplied position. Unique current-thre
 addresses and unrelated threads do not. A linear functional-graph pass rejects every cycle member, including self
 parents and cycles longer than the display bound. Withheld or erased rows terminate ancestry without exposing body
 or author details. A missing parent ends the supplied path, never establishes a root.
+
+The exact off-page destination is a native anchor. It carries the parent ID in both the reading-page request and
+the post fragment, independently of the optional preview. Opening the preview never replaces that anchor.
 
 Each projection follows at most eight admitted parent links. The next exact parent at the bound remains a link.
 The index uses O(N) time and space; bounded paths, related-row lists and total rendering use O(8N). Counts always mean

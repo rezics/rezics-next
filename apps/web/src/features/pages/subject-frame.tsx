@@ -38,7 +38,7 @@ import { conceptPublicReturnHref, mangaObservedOrigin } from './subject-page-com
 import type { AuthoredPublicOrigin } from './semantic-render-port';
 import { VIEWS, type View } from '@rezics/composition';
 import type { ComponentProps, ReactNode } from 'react';
-import { ChevronDown, Compass } from 'lucide-react';
+import { ArrowLeft, Ellipsis, MessagesSquare } from 'lucide-react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { Cover, type CoverLabels, type CoverRatio } from '@rezics/ui/cover';
@@ -52,7 +52,7 @@ import { linkClass, linkColor, isRecord, PlainLink, type PageLink } from './shar
 import { SubjectPage } from './subject';
 import { literaryGrain } from '../catalogue/literary-reader/model';
 import { catalogueDetailView, SubjectCatalogueDetail } from './catalogue-detail-view';
-import { ViewTabs, type ViewTabLabels } from './view-tabs';
+import { SubjectViewDirectory, viewNavigationHref, type ViewTabLabels } from './view-tabs';
 import type { ViewTab } from './views';
 import { contextHref } from './context-navigation';
 import { withSubjectVisitReturn, zoneVisitReturn } from './subject-visit-navigation';
@@ -69,10 +69,7 @@ function withCurrent(tabs: readonly ViewTab[], view: View): readonly ViewTab[] {
   return [...tabs, { view }].sort((a, b) => order(a) - order(b));
 }
 
-/**
- * The compact header every subject view starts with, and the view tabs under it: which subject the reader is on, and
- * the way to every other view. Ordinary reader hosts may supply the shared Library leaf; companion editors omit it.
- */
+/** Named views lead with a linked identity. Keep the reader's tools mounted under one native disclosure. */
 export function SubjectFrame({
   frame,
   locale,
@@ -162,21 +159,19 @@ export function SubjectFrame({
   const libraryActions = library ? (
     <div
       data-slot="subject-library"
-      className="min-w-0 [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:wrap-anywhere [&_button]:h-auto [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:wrap-anywhere"
+      className="min-w-0 [&_[data-library-sign-in]]:hitbox-y-[5px] [&_[data-library-sign-in]]:min-h-9 [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:wrap-anywhere [&_button]:h-auto [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:wrap-anywhere"
     >
+      {book && <p className="mb-2 text-sm font-medium">{m.library_subject_heading({}, { locale: locale as never })}</p>}
       {library}
     </div>
   ) : null;
 
+  const destinations = { base: viewBase, locale, realm, returnTo, labels: tabLabels, tabs: withCurrent(tabs, view) };
+  const questions = activeTab === 'questions';
+  const toolsLabel = m.rw_subject_nav_tools({}, { locale: locale as never });
   return (
-    <div data-slot="subject-frame" className={cn('flex min-w-0 flex-col gap-4', book && 'gap-5')}>
-      <header
-        data-slot="subject-header"
-        className={cn(
-          'flex min-w-0 flex-wrap items-center gap-3',
-          book && 'rounded-xl border border-border/70 bg-muted/35 px-4 py-3 sm:px-5',
-        )}
-      >
+    <div data-slot="subject-frame" className="group/frame @container relative min-w-0 border-b border-border pb-3">
+      <header data-slot="subject-header" className="flex min-h-11 min-w-0 items-center gap-[10px] pe-[52px]">
         <Cover
           subject={coverSubject(frame.id, title, frame.summary ?? undefined, frame.type)}
           cover={coverOf(frame.summary ?? undefined)}
@@ -187,36 +182,68 @@ export function SubjectFrame({
           {...(coverLabels ? { labels: coverLabels } : {})}
           ratio={ratio ?? '5:7'}
         />
-        <div className="min-w-0 flex-1 space-y-0.5">
-          <p className="flex min-w-0 flex-wrap items-baseline gap-x-3">
-            <span
-              id="subject-heading"
-              tabIndex={-1}
-              className={`${linkClass} ${frame.title.text ? linkColor : 'text-muted-foreground'} min-w-0 max-w-full text-lg font-semibold wrap-anywhere ${book ? 'font-work-title sm:text-xl' : 'font-sans'}`}
+        <div className="min-w-0 flex-1">
+          <div id="subject-heading" tabIndex={-1}>
+            <Link
+              href={contextHref(withSubjectVisitReturn(viewBase, returnTo ?? '', locale), realm)}
+              className={cn(
+                linkClass,
+                frame.title.text ? linkColor : 'text-muted-foreground',
+                'flex min-h-11 w-fit max-w-full items-center gap-[8px] font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                book && 'font-work-title text-lg',
+              )}
+              {...(frame.title.lang ? { lang: frame.title.lang } : {})}
             >
-              <Link
-                href={contextHref(withSubjectVisitReturn(viewBase, returnTo ?? '', locale), realm)}
-                className="inline-flex max-w-full items-center whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-ring"
-                {...(frame.title.lang ? { lang: frame.title.lang } : {})}
-              >
+              <ArrowLeft aria-hidden="true" className="size-[16px] shrink-0 rtl:rotate-180" />
+              <span className="line-clamp-2 min-w-0 whitespace-normal wrap-anywhere group-has-[[data-slot=subject-tools][open]]/frame:line-clamp-none">
                 {title}
-              </Link>
-            </span>
+              </span>
+            </Link>
+          </div>
+          {questions && (
+            <a
+              data-slot="subject-discussion-return"
+              href={viewNavigationHref(destinations, 'discussion')}
+              className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-medium wrap-anywhere text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <MessagesSquare aria-hidden="true" className="size-4 shrink-0" />
+              {tabLabels.names.discussion}
+            </a>
+          )}
+        </div>
+      </header>
+      <details
+        key={JSON.stringify([viewBase, activeTab ?? view, realm, observedContext])}
+        data-slot="subject-tools"
+        className="group/tools min-w-0 space-y-4 open:mt-3 open:border-t open:border-border open:pt-3"
+        onKeyDown={(event) => {
+          if (event.defaultPrevented || event.key !== 'Escape' || !(event.target instanceof Element)) return;
+          const panel = event.currentTarget;
+          if (!panel.open || event.target.closest('details[open]') !== panel) return;
+          event.preventDefault();
+          panel.open = false;
+          panel.querySelector('summary')?.focus();
+        }}
+      >
+        <NativeDisclosureSummary
+          className="absolute end-0 top-0 flex size-[44px] cursor-pointer list-none items-center justify-center rounded-full text-foreground no-underline marker:content-none hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring group-open/tools:bg-muted"
+          title={toolsLabel}
+        >
+          <Ellipsis aria-hidden="true" className="size-[20px]" />
+          <span className="sr-only">{toolsLabel}</span>
+        </NativeDisclosureSummary>
+        {(frame.original || facts.length > 0) && (
+          <div className="min-w-0 space-y-1 text-sm wrap-anywhere text-muted-foreground">
             {frame.original && (
-              <span
-                lang={frame.original.lang}
-                className="min-w-0 max-w-full text-sm wrap-anywhere text-muted-foreground"
-              >
+              <span lang={frame.original.lang} className="block">
                 {frame.original.text}
               </span>
             )}
-          </p>
-          {facts.length > 0 && (
-            <p className="text-sm text-muted-foreground">
-              <MetaLine items={facts} />
-            </p>
-          )}
-        </div>
+            {facts.length > 0 && <MetaLine items={facts} />}
+          </div>
+        )}
+        {!navigation && <SubjectViewDirectory {...destinations} active={activeTab ?? view} />}
+        {libraryActions}
         {!realm && (
           <div data-slot="actions">
             <EditorialEntry id={frame.id} label={title} locale={locale} context={observedContext} realm={realm}>
@@ -302,17 +329,7 @@ export function SubjectFrame({
         {realm && view === 'contents' && (
           <WorkPartsEntry id={frame.id} label={title} locale={locale} context={observedContext} realm={realm} />
         )}
-      </header>
-      <details className="group/explore min-w-0 border-y border-border/70">
-        <NativeDisclosureSummary className="no-underline flex min-h-10 cursor-pointer list-none items-center gap-2 py-2 text-sm font-medium marker:content-none focus-visible:outline-2 focus-visible:outline-ring">
-          <Compass aria-hidden="true" className="size-4 text-muted-foreground" />
-          {m.literary_reader_explore({}, { locale: locale as never })}
-          <ChevronDown
-            aria-hidden="true"
-            className="ms-auto size-4 text-muted-foreground group-open/explore:rotate-180"
-          />
-        </NativeDisclosureSummary>
-        <div className="grid min-w-0 gap-4 border-t border-border/60 py-4">
+        <div className="grid min-w-0 gap-4 empty:hidden">
           <OrganizationHistorySlot subjectId={frame.id} subjectType={frame.type} label={title} locale={locale} />
           <SubjectKnowledgeSlot
             subjectId={frame.id}
@@ -342,29 +359,7 @@ export function SubjectFrame({
           <CatalogueFileSlot subjectId={frame.id} subjectType={frame.type} label={title} locale={locale} />
         </div>
       </details>
-      {book && libraryActions ? (
-        <details className="group/library min-w-0">
-          <NativeDisclosureSummary className="no-underline flex min-h-9 w-fit cursor-pointer list-none items-center gap-2 rounded-sm text-sm font-medium marker:content-none focus-visible:outline-2 focus-visible:outline-ring">
-            {m.library_subject_heading({}, { locale: locale as never })}
-            <ChevronDown aria-hidden="true" className="size-3.5 text-muted-foreground group-open/library:rotate-180" />
-          </NativeDisclosureSummary>
-          <div className="pt-3">{libraryActions}</div>
-        </details>
-      ) : (
-        libraryActions
-      )}
-      {navigation ?? (
-        <ViewTabs
-          tabs={withCurrent(tabs, view)}
-          active={activeTab ?? view}
-          book={book}
-          locale={locale}
-          base={viewBase}
-          labels={tabLabels}
-          realm={realm}
-          {...(returnTo ? { returnTo } : {})}
-        />
-      )}
+      {navigation}
       {returnTo ? (
         <a
           href={returnTo}
@@ -437,7 +432,7 @@ export function SubjectViewPage({
   const ownHeading = visibleStreams.length === 1 && !bookContents && !literaryEditions && !catalogueDetail;
   const ownContinuation = streams.length > 0 && catalogueDetail !== 'requirements';
   return (
-    <div className="flex w-full min-w-0 flex-col gap-8">
+    <div className="flex w-full min-w-0 flex-col gap-8 [&_#write-review>a]:hitbox-y-[5px] [&_#write-review>a]:min-h-9">
       {frame}
       {!catalogueDetail && (
         <SubjectStreamDirectory

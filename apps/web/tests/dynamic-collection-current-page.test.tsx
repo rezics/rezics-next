@@ -39,10 +39,15 @@ for (const [key, value] of Object.entries(globals))
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-const { admitSavedQueryResultsWindow, savedQueryResultsWindowBase, stageSavedQueryResultsWindowMove } =
-  await import('../src/library/saved-query-results-windows');
+const {
+  admitSavedQueryResultsWindow,
+  readSavedQueryResultsWindow,
+  savedQueryResultsWindowBase,
+  stageSavedQueryResultsWindowMove,
+} = await import('../src/library/saved-query-results-windows');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
+const { LibraryApplicationBoundary } = await import('../src/session/library-application');
 const { DynamicCollectionPage } = await import('../src/library/dynamic-collection-page');
 const { savedQueryResultsAddress, savedQueryRuleReturn, RuleEditLink } =
   await import('../src/library/saved-query-results');
@@ -168,16 +173,18 @@ async function mount() {
         <StrictMode>
           <QueryClientProvider client={client}>
             <RouterContextProvider router={router}>
-              {p ? (
-                <DynamicCollectionPage
-                  page={p}
-                  readMembers={readMembers}
-                  viewerId={viewerId}
-                  search={{ type: 'schema:Book' }}
-                  {...(readRule ? { readRule } : {})}
-                  {...(windowNavigation ? { windowNavigation } : {})}
-                />
-              ) : null}
+              <LibraryApplicationBoundary>
+                {p ? (
+                  <DynamicCollectionPage
+                    page={p}
+                    readMembers={readMembers}
+                    viewerId={viewerId}
+                    search={{ type: 'schema:Book' }}
+                    {...(readRule ? { readRule } : {})}
+                    {...(windowNavigation ? { windowNavigation } : {})}
+                  />
+                ) : null}
+              </LibraryApplicationBoundary>
               <CommitSnapshot
                 observe={() => {
                   commits.push(host.textContent ?? '');
@@ -398,6 +405,59 @@ test('A saved result target is admitted only after its exact preparing reader be
     expect(h.host.textContent).toContain('Admitted member');
   } finally {
     await h.close();
+  }
+});
+
+test('rule return hands shell focus to the admitted owner heading without taking focus from another control', async () => {
+  const h = await mount();
+  const main = document.createElement('main');
+  main.id = 'main-content';
+  main.tabIndex = -1;
+  const other = document.createElement('button');
+  document.body.append(main, other);
+  main.append(h.host);
+  const results = page('saved', {
+    builtinKind: undefined,
+    curatorAccountId: 'alice',
+    cursor: 'saved/next+1',
+    preparing: false,
+    members: [
+      {
+        subject: { id: 'room', type: 'schema:Book', types: ['schema:Book'], label: 'A Room of One’s Own', cover: null },
+      },
+    ],
+  });
+  const reader = h.reader('saved');
+  let visit = 'first';
+  const navigation = (
+    mode: 'anonymous' | 'session',
+  ): NonNullable<Parameters<typeof DynamicCollectionPage>[0]['windowNavigation']> => ({
+    view: (current) => readSavedQueryResultsWindow(h.client, visit, mode, mode, current.cursor),
+    admit: (current) => admitSavedQueryResultsWindow(h.client, visit, mode, mode, current.cursor, false),
+    move: () => false,
+    fail: () => false,
+    retireReplacement: () => undefined,
+  });
+  try {
+    main.focus();
+    await h.render(results, reader, null, undefined, navigation('anonymous'));
+    expect(document.activeElement).toBe(main);
+    const loaderHeading = h.host.querySelector('h1')!;
+    await h.authorize('alice');
+    await h.render({ ...results }, reader, 'alice', undefined, navigation('session'));
+    expect(loaderHeading.isConnected).toBe(false);
+    expect(document.activeElement).toBe(h.host.querySelector('h1'));
+
+    await h.render(null);
+    visit = 'second';
+    await h.render(results, reader, null, undefined, navigation('anonymous'));
+    other.focus();
+    await h.render({ ...results }, reader, 'alice', undefined, navigation('session'));
+    expect(document.activeElement).toBe(other);
+  } finally {
+    await h.close();
+    main.remove();
+    other.remove();
   }
 });
 
@@ -646,6 +706,8 @@ test('Owner results join a current private rule basis and retire it on sign-out'
     await h.render(currentPage, h.reader('saved'), 'alice', readRule);
     await h.authorize('alice');
     expect(h.host.textContent).not.toContain('Alice private label');
+    await act(async () => h.host.querySelector<HTMLElement>('[data-saved-query-review] > summary')!.click());
+    expect(reads).toHaveLength(0);
     await h.click(m.library_rule_results_review());
     expect(reads).toHaveLength(1);
     expect(reads[0]!.id).toBe(id);
@@ -675,6 +737,7 @@ test('Owner results join a current private rule basis and retire it on sign-out'
     expect(h.host.textContent).not.toContain(m.library_rule_results_heading());
     await h.authorize('alice');
     await h.render(currentPage, h.reader('saved'), 'alice', readRule);
+    await act(async () => h.host.querySelector<HTMLElement>('[data-saved-query-review] > summary')!.click());
     await h.click(m.library_rule_results_review());
     const mismatched = { ...basis, viewerId: 'bob' };
     await act(async () => {

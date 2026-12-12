@@ -1,6 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { recordedDayLabel } from '../library/private-diary/timeline';
 import { ReportedYearPanel } from '../library/private-diary/year-summary';
 import type { ReportedYearSummary } from '../library/private-diary/native';
 import { PageStory, PatternStory } from './page';
@@ -83,9 +85,46 @@ export const ReadingTimeline: Story = {
   ...diaryRoute(
     'reading',
     '/library/history',
-    'Recorded UTC days group adjacent native occurrences. Two rows share a day; an active visit, a completed visit and an abandoned visit retain their supplied order. Open an occurrence for private writing and native amount history. Next opens the older window; Previous retains the admitted frontier.',
+    'Choose an entry from November 13 UTC, review its recording and return to the same choice. The completed entry reports a November 14 finish. The session returns to the recorded start day, keeping the exact occurrence focused.',
   ),
   name: 'History · dates and varied occurrences',
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const back = m.rwdiaryspot_back({ date: recordedDayLabel('2026-11-13', getLocale()) });
+    const toggle = (await canvas.findByText(m.rwdiaryspot_choose())).closest('summary')!;
+    const chooser = toggle.closest('details')!;
+    await userEvent.click(toggle);
+    const choices = within(chooser).getAllByRole('button');
+    await expect(choices).toHaveLength(2);
+    await expect(choices[0]).toHaveTextContent('文庫版 · 2024');
+    await expect(choices[1]).toHaveTextContent('The listening room');
+    await userEvent.tab();
+    await expect(choices[0]).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    const review = canvasElement.ownerDocument.getElementById(choices[0]!.getAttribute('aria-controls')!)!;
+    await expect(review).toHaveAttribute('open');
+    await expect(review.querySelector('summary')).toHaveFocus();
+    await expect(review).toHaveTextContent('2026-11-14');
+    await expect(review).toHaveTextContent('2026-11-13T18:30:00.000Z');
+    await userEvent.click(within(review).getByRole('button', { name: back }));
+    await expect(choices[0]).toHaveFocus();
+    await expect(review).not.toHaveAttribute('open');
+    await userEvent.click(choices[0]!);
+    const entry = within(review.closest('li')!).getByRole('link', { name: m.library_diary_open_occurrence() });
+    await userEvent.click(entry);
+    await userEvent.click(await canvas.findByRole('link', { name: back }));
+    const returned = await canvas.findByText(m.rwdiaryspot_choose());
+    await expect(returned.closest('details')).not.toHaveAttribute('open');
+    const opening = canvasElement.querySelector<HTMLElement>('#diary-occurrence-' + diarySessionId)!;
+    await waitFor(() => expect(opening).toHaveFocus());
+    await userEvent.tab();
+    const toDay = within(opening.closest('li')!).getByRole('button', { name: back });
+    await expect(toDay).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    const sameDay = returned.closest('details')!;
+    await expect(sameDay).toHaveAttribute('open');
+    await expect(within(sameDay).getAllByRole('button')[0]).toHaveFocus();
+  },
 };
 export const NovemberJournal: Story = {
   ...diaryRoute(
@@ -98,14 +137,22 @@ export const NovemberJournal: Story = {
     const canvas = within(canvasElement);
     const occurrence = await canvas.findByRole('link', { name: m.library_diary_open_occurrence() });
     const compare = canvas.getByText(m.rw_progress_compare_months(), { selector: 'summary' });
+    const comparison = compare.closest('details')!;
+    await expect(comparison).not.toHaveAttribute('open');
     compare.focus();
-    await userEvent.keyboard('{Enter}');
-    const table = canvasElement.querySelector('[data-reported-months]')!;
+    await expect(compare).toHaveFocus();
+    await userEvent.click(compare);
+    await expect(comparison).toHaveAttribute('open');
+    const table = within(comparison).getByRole('table');
+    await expect(table).toBeVisible();
     await expect(table.querySelector('a[aria-current="page"]')).toHaveAttribute(
       'href',
       expect.stringContaining('month=11'),
     );
     await expect(table.scrollWidth).toBeLessThanOrEqual(table.parentElement!.clientWidth + 1);
+    await userEvent.click(compare);
+    await expect(comparison).not.toHaveAttribute('open');
+    await expect(table).not.toBeVisible();
     await expect(occurrence).toHaveAttribute('id', 'diary-occurrence-' + diarySessionId);
     const returnPath = new URL((occurrence as HTMLAnchorElement).href).searchParams.get('history')!;
     await expect(returnPath).toContain('year=2026&month=11');
@@ -121,10 +168,9 @@ export const NovemberJournal: Story = {
     const back = canvas.getByRole('link', { name: m.library_diary_heading() });
     await expect(back).toHaveAttribute('href', expect.stringContaining('month=11'));
     await userEvent.click(back);
-    await expect(await canvas.findByRole('link', { name: m.library_diary_open_occurrence() })).toHaveAttribute(
-      'id',
-      'diary-occurrence-' + diarySessionId,
-    );
+    const returned = await canvas.findByRole('link', { name: m.library_diary_open_occurrence() });
+    await expect(returned).toHaveAttribute('id', 'diary-occurrence-' + diarySessionId);
+    await expect(returned).toHaveFocus();
   },
 };
 export const PrivateWriting: Story = {

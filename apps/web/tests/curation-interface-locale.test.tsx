@@ -1,3 +1,4 @@
+import './support/ensure-document';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement } from 'react';
@@ -62,6 +63,10 @@ test('editor controls, view labels and both departure warnings follow an explici
     HTMLIFrameElement: window.HTMLIFrameElement,
     Element: window.Element,
     Node: window.Node,
+    NodeFilter: window.NodeFilter,
+    Document: window.Document,
+    DocumentFragment: window.DocumentFragment,
+    ShadowRoot: window.ShadowRoot,
     MutationObserver: window.MutationObserver,
     ResizeObserver: window.ResizeObserver,
     getComputedStyle: window.getComputedStyle.bind(window),
@@ -116,6 +121,7 @@ test('editor controls, view labels and both departure warnings follow an explici
         createElement(Link, { to: '/search' }, 'Search destination'),
         createElement(PresentationViewEditor, {
           initial: read,
+          observedSession: { state: 'signed-in', subject: read.reader },
           locale: 'ja',
           transport: {
             read: async () => read,
@@ -186,11 +192,15 @@ test('editor controls, view labels and both departure warnings follow an explici
       field.blur();
     });
     await settle(() => host.textContent?.includes(m.curation_unsaved({}, ja)) === true);
-    const draftDialog = await leave(m.curation_leave_warning({}, ja), m.curation_leave_warning());
+    await leave(m.curation_leave_warning({}, ja), m.curation_leave_warning());
     await act(async () => button(m.curation_stay({}, ja)).click());
     await settle(() => !window.document.querySelector('[role="alertdialog"]'));
+    await act(async () => button(m.curation_close({}, ja)).click());
+    await settle(() => !!button(m.curation_publish({}, ja)));
+    expect(button(m.curation_publish({}, ja)).disabled).toBe(false);
     await act(async () => button(m.curation_publish({}, ja)).click());
-    await settle(() => host.textContent?.includes(m.curation_unknown()) === true);
+    await settle(() => host.textContent?.includes(m.curation_unknown({}, ja)) === true);
+    expect(host.textContent).not.toContain(m.curation_unknown());
     await leave(m.curation_leave_recovery({}, ja), m.curation_leave_recovery());
   } finally {
     await act(async () => root.unmount());

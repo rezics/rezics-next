@@ -479,7 +479,9 @@ test('uncertain delete replays the exact request and a fresh trash read restores
     outcome = await api.list({ deleted });
     await view.show(render());
     const time = view.host.querySelector('time')!;
-    expect(time.getAttribute('datetime')).toBe('2026-11-30T12:00:00.000Z');
+    if (outcome.kind !== 'ready' || !outcome.page.zones[0]?.deletedAt) throw new Error('Missing deletion receipt');
+    const deletedAt = Date.parse(outcome.page.zones[0].deletedAt);
+    expect(time.getAttribute('datetime')).toBe(new Date(deletedAt + 30 * 86_400_000).toISOString());
     expect(view.host.querySelector('li a')).toBeNull();
     await settle(() => view.user.click(button(view.host, m.zones_owner_restore({}, options))));
     expect(api.calls.at(-2)).toMatchObject({

@@ -65,7 +65,20 @@ test('the mounted finished-books switch keeps numbering and resets with the curr
     window,
     document: window.document,
     navigator: window.navigator,
+    requestAnimationFrame: window.requestAnimationFrame.bind(window),
+    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+    scrollTo: window.scrollTo.bind(window),
     HTMLElement: window.HTMLElement,
+    HTMLInputElement: window.HTMLInputElement,
+    HTMLFormElement: window.HTMLFormElement,
+    Document: window.Document,
+    ShadowRoot: window.ShadowRoot,
+    Event: window.Event,
+    MouseEvent: window.MouseEvent,
+    PointerEvent: window.PointerEvent,
+    KeyboardEvent: window.KeyboardEvent,
+    FocusEvent: window.FocusEvent,
+    NodeFilter: window.NodeFilter,
     HTMLButtonElement: window.HTMLButtonElement,
     Element: window.Element,
     Node: window.Node,
@@ -77,6 +90,9 @@ test('the mounted finished-books switch keeps numbering and resets with the curr
   const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   for (const [key, value] of Object.entries(globals))
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
+  const user = userEvent.setup({ document });
   const { createRoot } = await import('react-dom/client');
   const { CollectionReadMembers } = await import('../src/library/collection-reading');
   const { m } = await import('../src/paraglide/messages.js');
@@ -101,17 +117,24 @@ test('the mounted finished-books switch keeps numbering and resets with the curr
       );
     });
   };
-  const toggle = () => host.querySelector<HTMLElement>('[role=checkbox]')!;
+  const toggle = () => within(host).getByRole('checkbox', { name: m.library_collection_hide_finished_books() });
   try {
     const observation = {};
     await render(observation);
     expect(toggle().getAttribute('aria-checked')).toBe('false');
     expect(host.textContent).toContain('Finished book');
-    await act(() => toggle().click());
+    await act(async () => user.click(toggle()));
     expect(toggle().getAttribute('aria-checked')).toBe('true');
     expect(host.textContent).not.toContain('Finished book');
     expect(host.textContent).toContain('Visible book');
     expect(host.textContent).toContain(m.library_collection_position_on_page({ position: 2 }));
+    expect(document.activeElement).toBe(toggle());
+    await act(async () => user.keyboard(' '));
+    expect(toggle().getAttribute('aria-checked')).toBe('false');
+    expect(host.textContent).toContain('Finished book');
+    await act(async () => user.click(within(host).getByText(m.library_collection_hide_finished_books())));
+    expect(toggle().getAttribute('aria-checked')).toBe('true');
+    expect(host.textContent).not.toContain('Finished book');
     await render(observation, [...rows]);
     expect(toggle().getAttribute('aria-checked')).toBe('false');
     expect(host.textContent).toContain('Finished book');

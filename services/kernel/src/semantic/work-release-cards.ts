@@ -1,17 +1,18 @@
 import type { Release } from '@rezics/definitions';
-import { partitionReadClient } from '../database/read-snapshot.ts';
+import { partitionReadClients } from '../database/read-snapshot.ts';
 import type { CommandTransaction } from '../command/command.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { currentRelationFacts, currentRelationKey, type CurrentRelationCandidate } from './current-relations.ts';
 import { readSubjectSummaries, type SubjectSummary } from './summaries.ts';
-import { effectiveSlotFacts } from './slots.ts';
+import { effectiveGlobalSlotFactsBatch, effectiveSlotFacts } from './slots.ts';
 import { pendingRelationRanges } from './relation-receiver-coverage.ts';
+import readReleaseRelations from './work-release-card-relations.sql';
 import listOutboundLinks from './list-outbound-links-by-property.sql';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { factDataTypes, isRelationProperty, resolveItem, type FactRow, type Statement } from './item.ts';
 import { withReadTransaction } from './read.ts';
 import { applyWorkReleaseCardFieldFences } from './work-release-card-field-fences.ts';
-import { waitForSubjectLinks } from './link-freshness.ts';
+import { waitForReleaseCardLinks } from './link-freshness.ts';
 import type { WorkReleaseCardsInput } from './copy-work-reader-port.ts';
 import {
   workReleaseCardFieldLimit,
@@ -60,6 +61,42 @@ type CardSource = {
 };
 type RelationKey = { id: string; property: string; candidate: CurrentRelationCandidate };
 const NIL_UUID = '00000000-0000-0000-0000-000000000000';
+
+type CardSlot = { subject: string; property: string };
+type Locator = {
+  statement: string;
+  slot: string;
+  target: string | null;
+  external: string | null;
+  value: CurrentRelationCandidate['value'];
+};
+
+async function readGlobalCardRelations(client: CommandTransaction, slots: readonly CardSlot[]) {
+  const fields = slots.map(() => [] as Locator[]);
+  if (!slots.length) return fields;
+  const rows = (await readReleaseRelations.run(client, {
+    routes: slots.map(({ subject }) => routeOf(subject)!),
+    subjects: slots.map(({ subject }) => subject),
+    properties: slots.map(({ property }) => property),
+    page_limit: workReleaseCardFieldLimit + 1,
+  })) as (Locator & { ordinal: number })[];
+  for (const row of rows) fields[row.ordinal - 1]!.push(row);
+  return fields;
+}
+
+async function readLocalCardRelation(client: CommandTransaction, context: string, slot: CardSlot) {
+  return (await listOutboundLinks.run(client, {
+    context_id: context,
+    route: routeOf(slot.subject)!,
+    subject_id: slot.subject,
+    property: slot.property,
+    filter_value: NIL_UUID,
+    after_order: '',
+    after_target: NIL_UUID,
+    after_statement: NIL_UUID,
+    page_limit: workReleaseCardFieldLimit + 1,
+  })) as Locator[];
+}
 
 function statementBytes(statement: Statement): number {
   return new TextEncoder().encode(JSON.stringify(statement)).byteLength;
@@ -173,8 +210,7 @@ export async function readNativeWorkReleaseCards(input: WorkReleaseCardsInput): 
 
   try {
     const ids = [...new Set(memberships.map(({ id }) => id))];
-    const ready = await Promise.all(ids.map((id) => waitForSubjectLinks(input.pool, input.seen, id, input.deadline)));
-    if (ready.some((caughtUp) => !caughtUp)) return { state: 'unavailable' };
+    if (!(await waitForReleaseCardLinks(input.pool, input.seen, ids, input.deadline))) return { state: 'unavailable' };
     const requested = new Map<string, string[]>();
     for (const { id, type } of memberships) {
       const admitted = input.release.types[type]?.properties ?? [];
@@ -186,136 +222,107 @@ export async function readNativeWorkReleaseCards(input: WorkReleaseCardsInput): 
       );
     }
 
-    const relationCandidatesByPartition = new Map<number, RelationKey[]>();
-    const relationFacts = new Map<string, FactRow>();
-    const scalarFields: { subject: string; property: string; field: SelectedField }[] = [];
-    const clientsByHome = new Map<number, CommandTransaction>();
+    const slots = ids.flatMap((subject) => (requested.get(subject) ?? []).map((property) => ({ subject, property })));
+    const scalarSlots = slots.filter(({ property }) => !isRelationProperty(input.release, property));
+    const relationSlots = slots.filter(({ property }) => isRelationProperty(input.release, property));
+    for (const id of ids) selected.set(id, new Map());
+    const global = context === GLOBAL_CONTEXT;
     const typeById = new Map(memberships.map(({ id, type }) => [id, type]));
+    const relationCandidates: RelationKey[] = [];
+    const relationFacts = new Map<string, FactRow>();
     await withReadTransaction(
       input.pool,
       async (client) => {
-        const homes = new Map<number, string[]>();
-        for (const id of ids) {
-          const home = routeById.get(id)!;
-          const batch = homes.get(home) ?? [];
-          batch.push(id);
-          homes.set(home, batch);
-        }
-        for (const [home, batch] of homes) {
-          const local = await partitionReadClient(client, home);
-          clientsByHome.set(home, local);
-          const pending = new Set(
-            (context === GLOBAL_CONTEXT
-              ? []
-              : await pendingRelationRanges(
-                  local,
-                  batch.flatMap((subject) =>
-                    (requested.get(subject) ?? [])
-                      .filter((property) => isRelationProperty(input.release, property))
-                      .map((property) => ({ route: routeOf(subject)!, subject, inbound: false, property })),
-                  ),
-                )
-            ).map(({ subject, property }) => `${subject}\0${property}`),
-          );
-          for (const id of batch) {
-            const fields = new Map<string, SelectedField>();
-            for (const property of requested.get(id) ?? []) {
-              if (isRelationProperty(input.release, property)) {
-                if (pending.has(`${id}\0${property}`)) {
-                  fields.set(property, { facts: [], withheld: false, unavailable: true });
-                  continue;
-                }
-                const rows = (await listOutboundLinks.run(local, {
-                  context_id: context,
-                  route: routeOf(id)!,
-                  subject_id: id,
+        // All logical homes must be present and bound on this same snapshot.
+        const clientsByHome = await partitionReadClients(client, [...new Set(routeById.values())]);
+        const local = (id: string) => clientsByHome.get(routeById.get(id)!)!;
+        const pending = new Set(
+          (global
+            ? []
+            : await pendingRelationRanges(
+                client,
+                relationSlots.map(({ subject, property }) => ({
+                  route: routeOf(subject)!,
+                  subject,
+                  inbound: false,
                   property,
-                  filter_value: NIL_UUID,
-                  after_order: '',
-                  after_target: NIL_UUID,
-                  after_statement: NIL_UUID,
-                  page_limit: workReleaseCardFieldLimit + 1,
-                })) as {
-                  statement: string;
-                  slot: string;
-                  target: string | null;
-                  external: string | null;
-                  value: CurrentRelationCandidate['value'];
-                }[];
-                if (rows.length > workReleaseCardFieldLimit) {
-                  fields.set(property, { facts: [], withheld: false, unavailable: true });
-                  continue;
-                }
-                fields.set(property, { facts: [], withheld: false });
-                const relationFilter = input.release.properties[property]?.relation?.filter;
-                const candidates = relationCandidatesByPartition.get(home) ?? [];
-                for (const row of rows) {
-                  if (row.value === undefined) {
-                    fields.set(property, { facts: [], withheld: false, unavailable: true });
-                    continue;
-                  }
-                  candidates.push({
-                    id,
-                    property,
-                    candidate: {
-                      subject: id,
-                      property,
-                      candidate: row.statement,
-                      target: row.target,
-                      external: row.external,
-                      value: row.value,
-                      context,
-                      defaults,
-                      slot: row.slot,
-                      ...(relationFilter === undefined
-                        ? {}
-                        : { filterProperties: Array.isArray(relationFilter) ? relationFilter : [relationFilter] }),
-                      requireRelation: true,
-                    },
-                  });
-                }
-                relationCandidatesByPartition.set(home, candidates);
-                continue;
-              }
-              const view = await effectiveSlotFacts(local, id, property, context, defaults);
-              const facts = view.facts.filter((fact) => fact.kind === 'statement');
-              const field = { facts: [...facts], withheld: !!view.resolution };
-              fields.set(property, field);
-              scalarFields.push({ subject: id, property, field });
-            }
-            selected.set(id, fields);
-          }
+                })),
+              )
+          ).map(({ subject, property }) => `${subject}\0${property}`),
+        );
+        const scalarFields: { subject: string; property: string; field: SelectedField }[] = [];
+        const scalars = global ? await effectiveGlobalSlotFactsBatch(client, scalarSlots) : undefined;
+        for (const [index, { subject, property }] of scalarSlots.entries()) {
+          const view = scalars
+            ? scalars[index]!
+            : await effectiveSlotFacts(local(subject), subject, property, context, defaults);
+          const field = {
+            facts: view.facts.filter((fact) => fact.kind === 'statement'),
+            withheld: 'resolution' in view && !!view.resolution,
+          };
+          selected.get(subject)!.set(property, field);
+          scalarFields.push({ subject, property, field });
         }
-
         await applyWorkReleaseCardFieldFences(client, input.routeKey, clientsByHome, scalarFields);
 
-        for (const [home, candidates] of relationCandidatesByPartition) {
-          const local = await partitionReadClient(client, home);
-          for (let offset = 0; offset < candidates.length; offset += 500) {
-            const batch = candidates.slice(offset, offset + 500);
-            const current = await currentRelationFacts(
-              local,
-              input.routeKey,
-              batch.map(({ candidate }) => candidate),
-            );
-            for (const [key, fact] of current) relationFacts.set(key, fact);
+        const relations = global ? await readGlobalCardRelations(client, relationSlots) : undefined;
+        for (const [index, slot] of relationSlots.entries()) {
+          const { subject: id, property } = slot;
+          const fields = selected.get(id)!;
+          if (pending.has(`${id}\0${property}`)) {
+            fields.set(property, { facts: [], withheld: false, unavailable: true });
+            continue;
           }
+          const rows = relations ? relations[index]! : await readLocalCardRelation(local(id), context, slot);
+          if (
+            rows.length > workReleaseCardFieldLimit ||
+            !rows.every((row): row is Locator & { value: NonNullable<Locator['value']> } => row.value != null)
+          ) {
+            fields.set(property, { facts: [], withheld: false, unavailable: true });
+            continue;
+          }
+          fields.set(property, { facts: [], withheld: false });
+          const relationFilter = input.release.properties[property]?.relation?.filter;
+          for (const row of rows) {
+            relationCandidates.push({
+              id,
+              property,
+              candidate: {
+                subject: id,
+                property,
+                candidate: row.statement,
+                target: row.target,
+                external: row.external,
+                value: row.value,
+                context,
+                defaults,
+                slot: row.slot,
+                ...(relationFilter === undefined
+                  ? {}
+                  : { filterProperties: Array.isArray(relationFilter) ? relationFilter : [relationFilter] }),
+                requireRelation: true,
+              },
+            });
+          }
+        }
+        for (let offset = 0; offset < relationCandidates.length; offset += 500) {
+          const batch = relationCandidates.slice(offset, offset + 500);
+          const current = await currentRelationFacts(
+            client,
+            input.routeKey,
+            batch.map(({ candidate }) => candidate),
+          );
+          for (const [key, fact] of current) relationFacts.set(key, fact);
         }
       },
       input.deadline,
     );
 
-    for (const candidates of relationCandidatesByPartition.values()) {
-      for (const { id, property, candidate } of candidates) {
-        const fields = selected.get(id);
-        const field = fields?.get(property);
-        if (!fields || !field || field.unavailable) continue;
-        const current = relationFacts.get(currentRelationKey(candidate));
-        fields.set(property, {
-          facts: current ? [...field.facts, current] : field.facts,
-          withheld: field.withheld || !current,
-        });
-      }
+    for (const { id, property, candidate } of relationCandidates) {
+      const field = selected.get(id)!.get(property)!;
+      const current = relationFacts.get(currentRelationKey(candidate));
+      if (current) field.facts.push(current);
+      else field.withheld = true;
     }
 
     const projected = new Map<string, Map<string, WorkReleaseCardFactProjection>>();
@@ -409,10 +416,12 @@ export async function readNativeWorkReleaseCards(input: WorkReleaseCardsInput): 
               break;
             }
             fieldRelated[statement.value.content] = relatedSummary;
-            cardRelated[statement.value.content] = relatedSummary;
           }
           statements.push(statement);
         }
+        // Do not reveal a visible prefix of a withheld relationship through
+        // the card's shared summaries. Other disclosed fields keep their own.
+        if (!withheld) Object.assign(cardRelated, fieldRelated);
         fields[property] = withheld
           ? { state: 'withheld' }
           : statements.length

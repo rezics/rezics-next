@@ -1,14 +1,19 @@
-import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
+import { HostedBookSubjectReaderLink } from '../books/reader/link';
 import { subjectVisitReturnHref } from '../features/pages/subject-visit-return';
 import { CalendarDayField } from '../library/calendar-day-field';
 import { m } from '../paraglide/messages.js';
 import { searchConditionEntities } from '../search/condition-entity';
 import type { CommunityVisitApplication } from './contract/visit';
-import { realmReadingReturn, realmReadingScheduleHeading } from './realm-reading-return';
+import {
+  isRealmReadingScheduleHash,
+  realmReadingMeetingAnchor,
+  realmReadingReturn,
+  realmReadingScheduleHeading,
+} from './realm-reading-return';
 import { saveRealmReadingSchedule } from './reading-schedule-action';
 import {
   maxReadingMeetings,
@@ -19,7 +24,6 @@ import {
 } from './reading-schedule';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { useRealmPageLifetime } from './realm-page-lifetime';
-import { realmPageQuery, addressedRealmQuery } from './realm-queries';
 
 export function ReadingScheduleView({
   schedule,
@@ -30,16 +34,30 @@ export function ReadingScheduleView({
   locale: string;
   currentHref: string;
 }) {
+  const router = useRouter({ warn: false });
+  const lifetime = useRealmPageLifetime();
   const heading = useRef<HTMLHeadingElement>(null);
-  const returnHref = `${currentHref.split(/[?#]/u, 1)[0]}#${realmReadingScheduleHeading}`;
-  const returnedToSchedule = realmReadingReturn(currentHref, locale) === returnHref;
+  const meeting = useRef<HTMLLIElement>(null);
+  const path = currentHref.split(/[?#]/u, 1)[0];
+  const hash = realmReadingReturn(currentHref, locale)?.split('#')[1];
+  const selected = schedule?.find(({ id }) => realmReadingMeetingAnchor(id) === hash)?.id;
   useEffect(() => {
-    if (!returnedToSchedule) return;
-    heading.current?.focus({ preventScroll: true });
-    heading.current?.scrollIntoView({ block: 'start' });
-  }, [returnedToSchedule]);
+    if (!hash || !isRealmReadingScheduleHash(`#${hash}`)) return;
+    const target = selected ? meeting.current : heading.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'start' });
+  }, [hash, selected]);
+
+  function guard(event: MouseEvent<HTMLAnchorElement>) {
+    if (lifetime && !lifetime.current()) event.preventDefault();
+  }
 
   const format = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' });
+  const dates = schedule?.map(({ date }) => date).sort();
+  const first = dates?.at(0);
+  const last = dates?.at(-1);
+  const missing = schedule !== null && hash?.startsWith(`${realmReadingScheduleHeading}-`) && !selected;
+  if (schedule?.length === 0 && !missing) return null;
   return (
     <section aria-labelledby={realmReadingScheduleHeading} className="min-w-0 space-y-3">
       <h2
@@ -50,34 +68,72 @@ export function ReadingScheduleView({
       >
         {m.realm_reading_schedule_heading()}
       </h2>
+      {first && last && first !== last && (
+        <p className="text-sm text-muted-foreground">{format.formatRange(new Date(first), new Date(last))}</p>
+      )}
+      {missing && <p role="status">{m.realm_reading_schedule_missing()}</p>}
       {schedule === null ? (
         <p role="status" className="text-sm text-muted-foreground">
           {m.realm_reading_schedule_unavailable()}
         </p>
       ) : (
         <ul className="divide-y">
-          {schedule.map(({ id, date, edition, reading }) => (
-            <li key={id} className="grid min-w-0 gap-x-4 gap-y-1 py-3 sm:grid-cols-[11rem_1fr]">
-              <time dateTime={date} className="text-sm font-medium">
-                {format.format(new Date(`${date}T00:00:00Z`))}
-              </time>
-              <div className="min-w-0 space-y-1">
-                {edition ? (
+          {schedule.map(({ id, date, edition, reading }) => {
+            const anchor = realmReadingMeetingAnchor(id);
+            const meetingHref = realmReadingReturn(`${path}#${anchor}`, locale);
+            const editionHref = edition
+              ? subjectVisitReturnHref({ id: edition.id, label: edition.label ?? '' }, locale, `${path}#${anchor}`)
+              : undefined;
+            return (
+              <li
+                key={id}
+                id={anchor}
+                ref={id === selected ? meeting : undefined}
+                tabIndex={-1}
+                className="grid min-w-0 scroll-mt-24 gap-x-4 gap-y-1 py-3 focus-visible:outline-2 focus-visible:outline-ring sm:grid-cols-[11rem_1fr]"
+              >
+                <div className="flex flex-col items-start gap-1 text-sm font-medium">
+                  {id === selected && <span className="text-primary">{m.realm_reading_schedule_selected()}</span>}
                   <a
-                    className="font-medium text-primary underline underline-offset-4"
-                    href={subjectVisitReturnHref({ id: edition.id, label: edition.label ?? '' }, locale, returnHref)}
+                    href={meetingHref}
+                    aria-current={id === selected ? 'location' : undefined}
+                    aria-describedby={`${anchor}-assignment`}
+                    className="inline-flex min-h-10 items-center underline underline-offset-4 pointer-coarse:min-h-11"
+                    onAuxClick={guard}
+                    onContextMenu={guard}
+                    onClick={(event) => {
+                      guard(event);
+                      if (!router || !meetingHref || event.defaultPrevented || event.button) return;
+                      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+                      event.preventDefault();
+                      void router.navigate({ href: meetingHref });
+                    }}
                   >
-                    {edition.label || m.realm_reading_schedule_edition()}
+                    <time dateTime={date}>{format.format(new Date(date))}</time>
                   </a>
-                ) : (
-                  <span className="text-sm text-muted-foreground">
-                    {m.realm_reading_schedule_edition_unavailable()}
-                  </span>
-                )}
-                {reading ? <p className="whitespace-pre-wrap text-sm text-muted-foreground">{reading}</p> : null}
-              </div>
-            </li>
-          ))}
+                </div>
+                <div id={`${anchor}-assignment`} className="grid min-w-0 justify-items-start gap-1 wrap-anywhere">
+                  {edition && editionHref ? (
+                    <a className="font-medium text-primary underline underline-offset-4" href={editionHref}>
+                      {edition.label || m.realm_reading_schedule_edition()}
+                    </a>
+                  ) : (
+                    <span className="text-sm text-muted-foreground">
+                      {m.realm_reading_schedule_edition_unavailable()}
+                    </span>
+                  )}
+                  {reading ? <p className="whitespace-pre-wrap text-sm text-muted-foreground">{reading}</p> : null}
+                  {edition && editionHref ? (
+                    <HostedBookSubjectReaderLink
+                      subjectId={edition.id}
+                      locale={locale}
+                      workReturn={`${editionHref}#literary-reader`}
+                    />
+                  ) : null}
+                </div>
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>
@@ -129,7 +185,6 @@ export function ReadingScheduleEditor({
 }) {
   const heading = useId();
   const lifetime = useRealmPageLifetime();
-  const queryClient = useQueryClient();
   const router = useRouter();
   const { subject, csrfToken } = application.session;
   const { locale } = application;
@@ -138,6 +193,8 @@ export function ReadingScheduleEditor({
   const [result, setResult] = useState<ReadingScheduleSave | null>(null);
   const mounted = useRef(false);
   const writing = useRef(false);
+  const refreshing = useRef(false);
+  const [readback, setReadback] = useState<'idle' | 'loading' | 'failed'>('idle');
   const pending = useRef<ReadingScheduleCommand | null>(null);
   const search = useMemo<EntityPickerSearch>(
     () => async (text, signal) =>
@@ -188,20 +245,37 @@ export function ReadingScheduleEditor({
     setResult(null);
   }
 
+  const current = () => mounted.current && (lifetime?.current() ?? true);
+
   async function refresh() {
-    const target = lifetime?.admission.target;
-    const query =
-      target?.kind === 'address'
-        ? addressedRealmQuery(target.address, locale, 'session')
-        : realmPageQuery(realmId, locale, 'session');
-    await queryClient.invalidateQueries({ queryKey: query.queryKey, exact: true });
-    await router.invalidate();
+    if (refreshing.current || writing.current || pending.current || !current()) return;
+    refreshing.current = true;
+    setReadback('loading');
+    try {
+      // The management loader already forces a fresh admitted read, including any named Realm redirect.
+      const ownsRead = (data: unknown) =>
+        !!data && typeof data === 'object' && 'admission' in data && data.admission === lifetime?.admission;
+      const previous = router.state.matches.find(
+        (match) => match.routeId === '/realms/$id_/manage' && ownsRead(match.loaderData),
+      );
+      if (previous) {
+        await router.invalidate({ sync: true, filter: (match) => match.id === previous.id });
+        if (!current()) return;
+        // A resolved invalidation can leave the original loader data in place.
+        const next = router.state.matches.find((match) => match.id === previous.id);
+        if (next?.status === 'success' && next.loaderData && !ownsRead(next.loaderData)) return;
+      }
+    } catch {
+      // Keep the write outcome and the draft while this visit still owns the editor.
+    } finally {
+      refreshing.current = false;
+    }
+    if (current()) setReadback('failed');
   }
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const current = () => mounted.current && (lifetime?.current() ?? true);
-    if (writing.current || !current() || !csrfToken || !subject) return;
+    if (writing.current || refreshing.current || !current() || !csrfToken || !subject) return;
     let command = pending.current;
     if (!command) {
       if (locked || !ready || !changed) return;
@@ -228,7 +302,7 @@ export function ReadingScheduleEditor({
     if (outcome !== 'unavailable') pending.current = null;
     setBusy(false);
     setResult(outcome);
-    if (outcome === 'saved') void refresh().catch(() => {});
+    if (outcome === 'saved') void refresh();
   }
 
   return (
@@ -282,12 +356,14 @@ export function ReadingScheduleEditor({
       {result ? (
         <p role="status" className="text-sm">
           {feedback[result]()}
+          {readback === 'loading' ? ` ${m.rm_calendar_loading()}` : null}
+          {readback === 'failed' ? ` ${m.rm_calendar_failed()}` : null}
         </p>
       ) : null}
       <div className="flex flex-wrap gap-2">
         {result === 'conflict' || result === 'saved' ? (
-          <Button type="button" variant="outline" onClick={() => void refresh().catch(() => {})}>
-            {m.realm_reading_schedule_reload()}
+          <Button type="button" variant="outline" disabled={readback === 'loading'} onClick={() => void refresh()}>
+            {result === 'conflict' ? m.rm_calendar_discard_reload() : m.realm_reading_schedule_reload()}
           </Button>
         ) : (
           <>

@@ -3,6 +3,8 @@ import { expect, mock, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { AccountProfileEditor } from '../src/accounts/profile-editor/editor';
+import type { ProfilePage } from '../src/accounts/profile-editor/data';
+import { closedProfileEditing } from '../src/settings/ports/profile-editor';
 import type { ProfileAttempt } from '../src/settings/profile-write';
 import type { ProfileValues, ProfileSaveResult } from '../src/settings/profile-model';
 import { EditableProfileReadError } from '../src/settings/editable-profile-source';
@@ -255,6 +257,53 @@ test('each review shows only its own command, including removals and disabled pu
   expect(lists).not.toContain(draft.biography);
 });
 
+test('a saved handoff only accepts the matching read even if the account ID and field grants are unchanged', async () => {
+  mock.module('cloudflare:workers', () => ({ env: {} }));
+  const { AccountProfileView } = await import('../src/accounts/profile-editor/page');
+  const viewerId = '00000000-0000-7000-8000-000000000001';
+  const read = (displayName: string, publishedHandle?: string) => ({
+    state: 'ready' as const,
+    viewerId,
+    profile: {
+      ...profile,
+      displayName,
+      editing: closedProfileEditing({ id: profile.accountId, kind: profile.kind }, viewerId),
+    },
+    ...(publishedHandle ? { publishedHandle } : {}),
+  });
+  const original = read('Atlas Editors', 'atlas-editors');
+  const renamed = read('Atlas Editions', 'night-train-press');
+  const editor = new AccountProfileEditor({
+    ambient: settingsAmbient,
+    read: async () => renamed.profile,
+    save: async () => ({ ok: true, profile: original.profile }),
+  });
+  const render = (page: ProfilePage) =>
+    renderToStaticMarkup(
+      performanceAmbientTree(
+        <AccountProfileView accountId={profile.accountId} presentation={profilePresentation} editor={editor} page={page} />,
+      ),
+    );
+  editor.receive(original.profile);
+  expect(render(original)).toContain('/@atlas-editors');
+  editor.edit({ displayName: renamed.profile.displayName });
+  await editor.submit('profile');
+  await editor.confirm();
+  expect(editor.snapshot().phase).toBe('saved');
+  expect(render(original)).not.toContain('atlas-editors');
+  expect(render(read('Atlas Editions', 'earlier-handle'))).not.toContain('/@earlier-handle');
+  const current = render(renamed);
+  expect(current).toContain(m.rwprofileview_open());
+  expect(current.match(/\/@night-train-press"/g)).toHaveLength(1);
+  expect(render({ ...renamed, viewerId: profile.accountId })).not.toContain('night-train-press');
+  editor.edit({ biography: 'Another revision' });
+  expect(render(renamed)).not.toContain(m.rwprofileview_open());
+  const handleless = read('Atlas Editions');
+  editor.receive(handleless.profile);
+  expect(render(handleless)).toContain(m.managed_handleless());
+  expect(render(renamed)).not.toContain('night-train-press');
+});
+
 test('an expired read cannot leave a stale address, preview or original change visible', async () => {
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { AccountProfileView } = await import('../src/accounts/profile-editor/page');
@@ -286,6 +335,7 @@ test('an expired read cannot leave a stale address, preview or original change v
   expect(html).not.toContain('private draft');
   expect(html).not.toContain(profile.displayName!);
   expect(html).not.toContain('atlas-editors');
+  expect(html).not.toContain(m.rwprofileview_open());
   expect(html).not.toContain(m.settings_profile_visitor_preview());
   expect(html).not.toContain(m.rw_identity_original());
   expect(editor.snapshot().attempt?.patch.biography).toBe('Original private draft');

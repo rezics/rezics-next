@@ -16,7 +16,15 @@ import type { PreferenceChange, ReadingPreferences } from './preferences';
 import { sameReading, type ReadingValues } from './reading-preferences';
 import { SettingsSessionContext, useSettingsCurrent, useSettingsSessionOwner } from './settings-session-owner';
 
-type DraftKind = 'watches' | 'reading' | 'profile' | 'notifications' | 'collection-privacy' | 'verification' | 'shelf';
+export type DraftKind =
+  | 'watches'
+  | 'reading'
+  | 'profile'
+  | 'public-activity'
+  | 'notifications'
+  | 'collection-privacy'
+  | 'verification'
+  | 'shelf';
 type Draft = { kind: DraftKind; needsDecision: () => boolean };
 
 export function readingNeedsNavigationDecision(state: {
@@ -35,6 +43,7 @@ export class SettingsNavigationDrafts {
   private resolve: ((stay: boolean) => void) | null = null;
   private departureCommit: (() => void) | null = null;
   private active = true;
+  private signingOut = false;
   snapshot = () => this.revision;
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -47,6 +56,18 @@ export class SettingsNavigationDrafts {
       ? new Set([...this.drafts].filter((draft) => draft.needsDecision()).map((draft) => draft.kind))
       : new Set<DraftKind>();
   needsDecision = () => this.kinds().size > 0;
+  // Allow only the native sign-out departure. Keep all draft decisions live if the page stays open.
+  beginSignOut = () => {
+    this.signingOut = true;
+  };
+  cancelSignOut = () => {
+    this.signingOut = false;
+  };
+  warnOnUnload = () => {
+    if (!this.signingOut) return this.needsDecision();
+    this.cancelSignOut();
+    return false;
+  };
   get blocked() {
     return this.resolve !== null;
   }
@@ -114,6 +135,7 @@ export class SettingsNavigationDrafts {
     this.refresh();
   };
   deactivate = () => {
+    this.cancelSignOut();
     this.active = false;
     this.settle(false, false);
   };
@@ -146,8 +168,43 @@ export function useSettingsNavigationDraft(
   useLayoutEffect(() => navigation?.refresh(), [dirty, navigation]);
 }
 
+const leaveTitles = {
+  reading: m.settings_reading_leave_title,
+  profile: m.settings_profile_leave_title,
+  'public-activity': m.rwunsavedprefs_activity_leave,
+  watches: m.settings_watches_leave_title,
+  notifications: m.settings_notifications_leave_title,
+  'collection-privacy': m.settings_privacy_leave_title,
+  shelf: m.settings_shelf_leave_title,
+  verification: m.settings_verification_leave_title,
+} satisfies Record<DraftKind, () => string>;
+
+function departureCopy(kinds: ReadonlySet<DraftKind>) {
+  if (kinds.size === 2 && kinds.has('reading') && kinds.has('profile'))
+    return { title: m.settings_drafts_leave_title(), description: m.settings_drafts_leave_description() };
+  const [kind] = kinds;
+  if (!kind || kinds.size > 1)
+    return { title: m.settings_all_drafts_leave_title(), description: m.settings_other_drafts_leave_description() };
+  const descriptions: Partial<Record<DraftKind, () => string>> = {
+    reading: m.settings_reading_leave_description,
+    profile: m.settings_profile_leave_description,
+    shelf: m.settings_shelf_leave_description,
+    watches: m.settings_watches_leave_description,
+  };
+  return {
+    title: leaveTitles[kind](),
+    description: (descriptions[kind] ?? m.settings_other_drafts_leave_description)(),
+  };
+}
+
 /** One router blocker and one accessible decision cover every mounted Settings editor. */
-export function SettingsNavigationProvider({ children }: { children: ReactNode }) {
+export function SettingsNavigationProvider({
+  children,
+  fallbackFocus,
+}: {
+  children: ReactNode;
+  fallbackFocus?: () => HTMLElement | null;
+}) {
   const [navigation] = useState(() => new SettingsNavigationDrafts());
   const sessionOwner = useContext(SettingsSessionContext);
   useLayoutEffect(
@@ -159,67 +216,42 @@ export function SettingsNavigationProvider({ children }: { children: ReactNode }
   );
   useSyncExternalStore(navigation.subscribe, navigation.snapshot, navigation.snapshot);
   const returnFocus = useRef<HTMLElement | null>(null);
+  const cancelled = useRef(false);
   const shouldBlockFn = useCallback<ShouldBlockFn>(
     ({ current, next }) => {
       const focused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const result = navigation.block(current.pathname, next.pathname);
-      if (result instanceof Promise) returnFocus.current = focused;
+      if (result instanceof Promise) {
+        cancelled.current = false;
+        returnFocus.current = focused;
+      }
       return result;
     },
     [navigation],
   );
   // Own the resolver synchronously: teardown can release even between shouldBlockFn and the router's await.
-  useBlocker({ shouldBlockFn, withResolver: false, enableBeforeUnload: navigation.needsDecision });
+  useBlocker({ shouldBlockFn, withResolver: false, enableBeforeUnload: navigation.warnOnUnload });
   useLayoutEffect(() => {
     navigation.activate();
-    // Native sign-out must never wait for a draft decision or a beforeunload prompt.
+    // The shell uses an ordinary POST. The Account card submits directly after checking its live credential.
     const signingOut = (event: SubmitEvent) => {
       const form = event.target;
       if (event.defaultPrevented || !(form instanceof HTMLFormElement) || form.method.toLowerCase() !== 'post') return;
       const action = new URL(form.action);
-      if (action.origin === window.location.origin && action.pathname === '/auth/sign-out') navigation.deactivate();
+      if (action.origin === window.location.origin && action.pathname === '/auth/sign-out') navigation.beginSignOut();
     };
     document.addEventListener('submit', signingOut);
+    document.addEventListener('pointerdown', navigation.cancelSignOut, true);
+    document.addEventListener('keydown', navigation.cancelSignOut, true);
     return () => {
       document.removeEventListener('submit', signingOut);
+      document.removeEventListener('pointerdown', navigation.cancelSignOut, true);
+      document.removeEventListener('keydown', navigation.cancelSignOut, true);
       navigation.deactivate();
     };
   }, [navigation]);
   const kinds = navigation.kinds();
-  const reading = kinds.has('reading');
-  const combined = reading && kinds.has('profile');
-  const watches = kinds.has('watches');
-  const shelf = kinds.has('shelf');
-  const additional =
-    watches || shelf || kinds.has('notifications') || kinds.has('collection-privacy') || kinds.has('verification');
-  const title = additional
-    ? kinds.size > 1
-      ? m.settings_all_drafts_leave_title()
-      : watches
-        ? m.settings_watches_leave_title()
-        : kinds.has('notifications')
-          ? m.settings_notifications_leave_title()
-          : kinds.has('collection-privacy')
-            ? m.settings_privacy_leave_title()
-            : shelf
-              ? m.settings_shelf_leave_title()
-              : m.settings_verification_leave_title()
-    : combined
-      ? m.settings_drafts_leave_title()
-      : reading
-        ? m.settings_reading_leave_title()
-        : m.settings_profile_leave_title();
-  const description = additional
-    ? watches && kinds.size === 1
-      ? m.settings_watches_leave_description()
-      : shelf && kinds.size === 1
-        ? m.settings_shelf_leave_description()
-        : m.settings_other_drafts_leave_description()
-    : combined
-      ? m.settings_drafts_leave_description()
-      : reading
-        ? m.settings_reading_leave_description()
-        : m.settings_profile_leave_description();
+  const { title, description } = departureCopy(kinds);
   return (
     <DraftsContext.Provider value={navigation}>
       {children}
@@ -229,9 +261,18 @@ export function SettingsNavigationProvider({ children }: { children: ReactNode }
         description={description}
         cancelLabel={m.settings_profile_stay()}
         confirmLabel={m.settings_profile_leave()}
-        onCancel={navigation.stay}
+        onCancel={() => {
+          cancelled.current = true;
+          navigation.stay();
+        }}
         onConfirm={navigation.leave}
-        finalFocus={returnFocus}
+        finalFocus={() => {
+          if (!cancelled.current || (sessionOwner && !sessionOwner.readCurrent())) return false;
+          const trigger = returnFocus.current;
+          if (trigger?.isConnected && trigger !== document.body && !trigger.closest('[hidden], :disabled'))
+            return trigger;
+          return fallbackFocus?.() ?? false;
+        }}
       />
     </DraftsContext.Provider>
   );

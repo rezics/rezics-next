@@ -1,15 +1,19 @@
 import type { AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { RevisionPreconditionError } from './commands.ts';
+import { hostedCatalogue } from './hosted-chapters-store.ts';
 import {
   InvalidHostedStructureError,
   type HostedChapterTarget,
   type HostedChapterLanguages,
 } from './hosted-chapters-model.ts';
+import { validateHostedTarget } from './hosted-target.ts';
+import { assertHostedRepin } from './hosted-version-target.ts';
 import type { HostedVersionPointValue } from './hosted-version-draft-write.ts';
 import {
   HostedVersionHeadChangedError,
   InvalidHostedVersionIdentityError,
+  type HostedVersionIndexKind,
   type HostedVersionSnapshot,
 } from './hosted-version-model.ts';
 import {
@@ -25,11 +29,9 @@ import {
   readHostedVersionSiblingRoot,
   readHostedVersionSnapshot,
   stageHostedVersionOccurrence,
+  type HostedVersionWrite,
 } from './hosted-version-store.ts';
-import {
-  rankVersionedOutlineSequenceNode,
-  type VersionedOutlineSequenceReadWriteSet,
-} from './versioned-outline-sequence.ts';
+import { rankVersionedOutlineSequenceNode } from './versioned-outline-sequence.ts';
 
 export type HostedVersionDraftUpdateWrite = Readonly<{
   revisionId: string;
@@ -43,12 +45,6 @@ export type HostedVersionDraftUpdateWrite = Readonly<{
   bodyLanguages?: HostedChapterLanguages;
 }>;
 
-type HostedOccurrenceIdentity = Readonly<{
-  kind: 'part' | 'chapter';
-  thread_id: string | null;
-  post_id: string | null;
-}>;
-
 function updateError(error: unknown): never {
   if (error instanceof HostedVersionHeadChangedError || error instanceof HostedVersionRevisionPointerChangedError)
     throw new RevisionPreconditionError();
@@ -59,47 +55,32 @@ function updateError(error: unknown): never {
 
 function nextPointValue(
   current: HostedVersionPointValue,
-  identity: HostedOccurrenceIdentity,
   title: string,
   target: HostedChapterTarget | null,
 ): HostedVersionPointValue {
-  if (identity.kind !== current.kind) throw new Error('Hosted draft update identity kind changed');
   if (current.kind === 'part') {
-    if (current.target !== null || identity.thread_id !== null || identity.post_id !== null) {
-      throw new Error('Hosted draft update part identity is inconsistent');
-    }
-    if (target !== null) {
-      throw new InvalidHostedStructureError('Invalid hosted draft point anchor');
-    }
+    if (target !== null) throw new InvalidHostedStructureError('Invalid hosted draft point anchor');
     return { ...current, title };
   }
-  if (
-    current.target === null ||
-    identity.thread_id === null ||
-    identity.post_id === null ||
-    current.target.threadId !== identity.thread_id ||
-    current.target.postId !== identity.post_id
-  ) {
-    throw new Error('Hosted draft update chapter identity is inconsistent');
-  }
-  if (target === null) {
+  if (current.target === null || target === null)
     throw new InvalidHostedStructureError('Invalid hosted draft point anchor');
-  }
-  if (identity.thread_id !== target.threadId || identity.post_id !== target.postId) {
-    throw new InvalidHostedStructureError('Invalid hosted draft point anchor');
-  }
+  assertHostedRepin(current.target, target);
   return { ...current, title, target };
 }
 
 async function replaceIndexValue(
-  access: VersionedOutlineSequenceReadWriteSet<HostedVersionPointValue>,
+  write: HostedVersionWrite<HostedVersionPointValue>,
+  indexKind: HostedVersionIndexKind,
   rootId: string | null,
   occurrenceId: string,
   value: HostedVersionPointValue,
 ): Promise<void> {
+  const access = hostedVersionSequence(write, indexKind);
   const node = await access.readNode(occurrenceId);
   if (node === null) throw new Error('Hosted draft update occurrence is missing from an index');
   if ((await rankVersionedOutlineSequenceNode(access, rootId, occurrenceId)) === null) {
+    // Removing a part detaches its preorder range while retaining descendant rows for history.
+    if (indexKind === 'preorder') throw new InvalidHostedStructureError('Invalid hosted draft point anchor');
     throw new Error('Hosted draft update occurrence is outside its selected index root');
   }
   access.writeNode({ ...node, value });
@@ -112,6 +93,10 @@ export async function commitHostedVersionDraftUpdate(
   write: HostedVersionDraftUpdateWrite,
 ): Promise<HostedVersionSnapshot> {
   try {
+    // An older outline may predate the occurrence. Only the current draft can establish an invalid anchor.
+    const current = await hostedCatalogue(client, catalogueId);
+    if (current?.head_revision_id !== write.expectedRevisionId) throw new RevisionPreconditionError();
+
     const descriptor = await resolveHostedVersionRevision(client, catalogueId, write.expectedRevisionId);
     if (
       descriptor.kind !== 'ordered' ||
@@ -144,16 +129,9 @@ export async function commitHostedVersionDraftUpdate(
     }
     const occurrence = await readHostedVersionOccurrence<HostedVersionPointValue>(client, snapshot, write.occurrenceId);
     if (!occurrence) throw new InvalidHostedStructureError('Invalid hosted draft point anchor');
-    const identity = (
-      await client.query<HostedOccurrenceIdentity>(
-        `SELECT kind,thread_id,post_id FROM content.hosted_occurrence
-         WHERE route=$1 AND catalogue_id=$2 AND occurrence_id=$3`,
-        [route, catalogueId, write.occurrenceId],
-      )
-    ).rows[0];
-    if (!identity) throw new Error('Hosted draft update occurrence has no permanent identity');
+    if (write.target !== null) validateHostedTarget(write.target, catalogueId);
     const value = {
-      ...nextPointValue(occurrence.value, identity, write.title, write.target),
+      ...nextPointValue(occurrence.value, write.title, write.target),
       ...(write.bodyLanguages === undefined ? {} : { bodyLanguages: write.bodyLanguages }),
     };
 
@@ -163,18 +141,11 @@ export async function commitHostedVersionDraftUpdate(
       else value.chapterRole = write.chapterRole;
     }
     const storeWrite = createHostedVersionWrite<HostedVersionPointValue>(client, snapshot);
-    const siblings = hostedVersionSequence(storeWrite, 'sibling');
-    const preorder = hostedVersionSequence(storeWrite, 'preorder');
+    await replaceIndexValue(storeWrite, 'preorder', snapshot.preorderRootId, write.occurrenceId, value);
     const siblingRoot = await readHostedVersionSiblingRoot(client, snapshot, occurrence.parentOccurrenceId);
-    await replaceIndexValue(siblings, siblingRoot?.rootNodeId ?? null, write.occurrenceId, value);
-    await replaceIndexValue(preorder, snapshot.preorderRootId, write.occurrenceId, value);
+    await replaceIndexValue(storeWrite, 'sibling', siblingRoot?.rootNodeId ?? null, write.occurrenceId, value);
     if (occurrence.value.kind === 'chapter') {
-      await replaceIndexValue(
-        hostedVersionSequence(storeWrite, 'chapter'),
-        snapshot.chapterRootId,
-        write.occurrenceId,
-        value,
-      );
+      await replaceIndexValue(storeWrite, 'chapter', snapshot.chapterRootId, write.occurrenceId, value);
     }
 
     stageHostedVersionOccurrence(storeWrite, write.occurrenceId, {

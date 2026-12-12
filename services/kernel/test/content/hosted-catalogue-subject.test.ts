@@ -1,19 +1,23 @@
+import { fromPlainText } from '@rezics/document';
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import type { Pool } from 'pg';
+import { setNativePartitionEpochForFixture } from '../support/native-partition-epoch.ts';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 import { listHostedCataloguesForSubject } from '../../src/content/hosted-catalogue-subject.ts';
 import type { HostedDependencies } from '../../src/content/hosted-chapters-model.ts';
-import {
-  hostedSubjectPageLimit,
-  isCurrentPublicCatalogueCandidate,
-} from '../../src/content/hosted-catalogue-subject-model.ts';
+import { hostedSubjectPageLimit } from '../../src/content/hosted-catalogue-subject-model.ts';
 import { hostedSubjectCursorBinding } from '../../src/content/hosted-catalogue-subject-cursor.ts';
 import { hostedReadingPositionIsBounded, hostedReadingSelectionShape } from '../../src/content/hosted-reading-shape.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import type { Actor } from '../../src/request/access.ts';
 
 const pageSql = readFileSync(new URL('../../src/content/hosted-catalogue-subject-page.sql', import.meta.url), 'utf8');
+const associationSql = readFileSync(
+  new URL('../../src/content/hosted-reading-association.sql', import.meta.url),
+  'utf8',
+);
+const postSql = readFileSync(new URL('../../src/content/hosted-catalogue-subject-post.sql', import.meta.url), 'utf8');
 const subjectId = '00000000-0000-7000-8000-000000000001';
 
 setDefaultTimeout(180_000);
@@ -62,7 +66,7 @@ function readDependencies(pool: Pool = fixture.native.pool): HostedDependencies 
   };
 }
 
-function bumpAfterExactPublicationRead(pool: Pool, catalogueId: string, partition: number): Pool {
+function bumpAfterExactPublicationRead(pool: Pool, catalogueId: string, partition: number, currentEpoch: number): Pool {
   let bumped = false;
   return new Proxy(pool, {
     get(target, property) {
@@ -84,7 +88,7 @@ function bumpAfterExactPublicationRead(pool: Pool, catalogueId: string, partitio
           return Promise.resolve(Reflect.apply(query, client, args)).then(async (result) => {
             if (!bumped && sql.includes('content.hosted_structure_revision') && values.includes(catalogueId)) {
               bumped = true;
-              await pool.query('UPDATE core.partition SET epoch=epoch+1 WHERE partition_no=$1', [partition]);
+              await setNativePartitionEpochForFixture({ admin: pool }, partition, currentEpoch + 1);
             }
             return result;
           });
@@ -95,25 +99,6 @@ function bumpAfterExactPublicationRead(pool: Pool, catalogueId: string, partitio
   });
 }
 
-test('current public candidates require a publication pointer', () => {
-  expect(
-    isCurrentPublicCatalogueCandidate({
-      route: 1,
-      catalogue_id: subjectId,
-      thread_id: subjectId,
-      publication_id: subjectId,
-    }),
-  ).toBe(true);
-  expect(
-    isCurrentPublicCatalogueCandidate({
-      route: 1,
-      catalogue_id: subjectId,
-      thread_id: subjectId,
-      publication_id: '',
-    }),
-  ).toBe(false);
-});
-
 test('subject catalogue pages stay inside the hosted twenty-item bound', () => {
   expect(hostedSubjectPageLimit(undefined)).toBe(20);
   expect(hostedSubjectPageLimit(1)).toBe(1);
@@ -122,12 +107,18 @@ test('subject catalogue pages stay inside the hosted twenty-item bound', () => {
   expect(hostedSubjectPageLimit(21)).toBe(-1);
 });
 
-test('subject discovery SQL seeks indexed threads and same-route post subject ids', () => {
+test('Subject locators are bounded separately from exact Book-home publication and source checks', () => {
   expect(pageSql).toContain('content.subject_thread');
-  expect(pageSql).toContain('hosted_catalogue');
-  expect(pageSql).toContain('= ANY (r.subject_ids)');
-  expect(pageSql).toContain('hosted_placement');
-  expect(pageSql).toContain("p.visibility = 'published'");
+  expect(pageSql).toContain('content.hosted_post_subject');
+  expect(pageSql).toContain('content.hosted_catalogue_subject');
+  expect(pageSql).not.toContain('content.hosted_catalogue ');
+  expect(pageSql.match(/LIMIT /g)).toHaveLength(4);
+  expect(postSql).toContain('= ANY (r.subject_ids)');
+  expect(postSql).toContain("p.visibility = 'published'");
+  expect(associationSql).toContain('snapshot.placement_count > 0');
+  expect(associationSql).toContain('m.head_revision_id');
+  expect(associationSql).toContain('ANY(opening.subject_ids)');
+  expect(associationSql).not.toContain('content.subject_thread');
 });
 
 test('continuations bind the subject, limit and viewer without catalogue bytes', () => {
@@ -140,11 +131,12 @@ test('continuations bind the subject, limit and viewer without catalogue bytes',
     scopes: ['post:read'],
   };
   const binding = hostedSubjectCursorBinding(subjectId, { actor, deadline: Date.now() + 1000 }, 20);
-  expect(binding.operation).toBe('content.hosted-catalogue.for-subject');
-  expect(binding.parameters).toMatchObject({ subjectId, limit: 20 });
-  expect(Object.keys(binding.parameters)).toEqual(['subjectId', 'limit', 'viewer']);
-  expect(hostedSubjectCursorBinding(subjectId, { actor, deadline: Date.now() + 1000 }, 20, true).parameters).toEqual({
-    ...binding.parameters,
+  expect(binding.viewer).toBe(actor.accountId);
+  expect(binding.route).toBe('content.hosted-catalogue.for-subject');
+  expect(binding.query).toMatchObject({ subjectId, limit: 20 });
+  expect(Object.keys(binding.query)).toEqual(['subjectId', 'limit', 'viewer']);
+  expect(hostedSubjectCursorBinding(subjectId, { actor, deadline: Date.now() + 1000 }, 20, true).query).toEqual({
+    ...binding.query,
     includeTitle: true,
   });
   expect(JSON.stringify(binding)).not.toContain('canonicalBytes');
@@ -158,7 +150,7 @@ test('hosted reading selections keep digest and bounded document position', () =
       publicationRevisionId: subjectId,
       occurrenceId: subjectId,
       targetPostId: fixture.catalogueId,
-      targetRevisionId: subjectId,
+      targetRevisionId: fixture.newOccurrenceId(),
       targetSha256: digest,
       documentPosition: { blockId: 'block-1', offset: 12 },
     }),
@@ -172,7 +164,7 @@ test('hosted reading selections keep digest and bounded document position', () =
       publicationRevisionId: subjectId,
       occurrenceId: subjectId,
       targetPostId: fixture.catalogueId,
-      targetRevisionId: subjectId,
+      targetRevisionId: fixture.newOccurrenceId(),
       targetSha256: 'not-a-digest',
       documentPosition: null,
     }),
@@ -193,10 +185,7 @@ test('for-subject discovers a public catalogue when Subject and catalogue epochs
   const catalogueEpoch = states.rows.find((row) => row.partition_no === cataloguePartition)!.epoch;
   const subjectEpoch = Math.max(originalSubjectEpoch, catalogueEpoch) + 1;
   try {
-    await fixture.native.pool.query('UPDATE core.partition SET epoch=$2 WHERE partition_no=$1', [
-      subjectPartition,
-      subjectEpoch,
-    ]);
+    await setNativePartitionEpochForFixture({ admin: fixture.native.pool }, subjectPartition, subjectEpoch);
     const page = await fixture.native.call('GET', `/v1/subjects/${subject}/hostedCatalogues`, undefined, {
       anonymous: true,
     });
@@ -209,10 +198,7 @@ test('for-subject discovers a public catalogue when Subject and catalogue epochs
       threadId: catalogue.threadId,
     });
   } finally {
-    await fixture.native.pool.query('UPDATE core.partition SET epoch=$2 WHERE partition_no=$1', [
-      subjectPartition,
-      originalSubjectEpoch,
-    ]);
+    await setNativePartitionEpochForFixture({ admin: fixture.native.pool }, subjectPartition, originalSubjectEpoch);
   }
 });
 
@@ -220,7 +206,7 @@ test('a catalogue epoch change suppresses its row while raw cursor progress reac
   const subject = await fixture.subjectOutsidePartition(partitionOf(routeOf(fixture.catalogueId)!));
   const first = await publishedCatalogue(subject);
   const second = await publishedCatalogue(subject);
-  const candidates = [first, second].sort((left, right) => left.catalogueId.localeCompare(right.catalogueId));
+  const candidates = [first, second].sort((left, right) => left.threadId.localeCompare(right.threadId));
   const subjectPartition = partitionOf(routeOf(subject)!);
   const cataloguePartitions = [...new Set(candidates.map((candidate) => partitionOf(routeOf(candidate.catalogueId)!)))];
   const states = await fixture.native.pool.query<{ partition_no: number; epoch: number }>(
@@ -235,12 +221,16 @@ test('a catalogue epoch change suppresses its row while raw cursor progress reac
   const target = candidates[0]!;
   const targetPartition = partitionOf(routeOf(target.catalogueId)!);
   try {
-    await fixture.native.pool.query('UPDATE core.partition SET epoch=$2 WHERE partition_no=$1', [
-      subjectPartition,
-      selectedSubjectEpoch,
-    ]);
+    await setNativePartitionEpochForFixture({ admin: fixture.native.pool }, subjectPartition, selectedSubjectEpoch);
     const firstPage = await listHostedCataloguesForSubject(
-      readDependencies(bumpAfterExactPublicationRead(fixture.native.pool, target.catalogueId, targetPartition)),
+      readDependencies(
+        bumpAfterExactPublicationRead(
+          fixture.native.pool,
+          target.catalogueId,
+          targetPartition,
+          originalEpochs.get(targetPartition)!,
+        ),
+      ),
       subject,
       { limit: 1 },
       context,
@@ -258,7 +248,7 @@ test('a catalogue epoch change suppresses its row while raw cursor progress reac
     expect(secondPage.value.nextCursor).toBeNull();
   } finally {
     for (const [partition, epoch] of originalEpochs)
-      await fixture.native.pool.query('UPDATE core.partition SET epoch=$2 WHERE partition_no=$1', [partition, epoch]);
+      await setNativePartitionEpochForFixture({ admin: fixture.native.pool }, partition, epoch);
   }
 });
 
@@ -281,4 +271,47 @@ test('withdrawing the current TOC removes its catalogue from Subject discovery',
   });
   expect(current.status).toBe(200);
   expect(current.value.items).toEqual([]);
+});
+
+test('Subject continuation retains a second catalogue in the same projected Thread', async () => {
+  const subject = await fixture.subjectOutsidePartition(partitionOf(routeOf(fixture.catalogueId)!));
+  const opening = await publishedCatalogue(subject);
+  const { post } = await fixture.native.command(`/v1/threads/${opening.threadId}/posts`, {
+    body: fromPlainText('Another catalogue'),
+    licence: 'MIT',
+    subjectIds: [],
+    visibility: 'published',
+  });
+  const occurrenceId = fixture.newOccurrenceIdFor(post.id);
+  const structure = await fixture.native.command('/v1/hostedCatalogues', {
+    postId: post.id,
+    threadId: opening.threadId,
+    placements: [{ occurrenceId, parentId: null, position: 0, kind: 'part', title: 'Other contents' }],
+  });
+  await fixture.native.command(
+    `/v1/hostedCatalogues/${post.id}:publish`,
+    {
+      expectedRevisionId: structure.revisionId,
+      expectedPublicationId: null,
+      occurrenceIds: [occurrenceId],
+    },
+    200,
+  );
+
+  const context = { actor: fixture.native.author.actor, deadline: Date.now() + 60_000 };
+  const { value: first } = await listHostedCataloguesForSubject(readDependencies(), subject, { limit: 1 }, context);
+  const ids = [opening.catalogueId, post.id].sort();
+  expect(first.items.map((item) => item.catalogueId)).toEqual([ids[0]]);
+  expect(first.nextCursor).toEqual(expect.any(String));
+  const decoded = Buffer.from(first.nextCursor!, 'base64url').toString('utf8');
+  expect(decoded).not.toContain(opening.threadId);
+  expect(decoded).not.toContain(post.id);
+  const { value: second } = await listHostedCataloguesForSubject(
+    readDependencies(),
+    subject,
+    { limit: 1, cursor: first.nextCursor! },
+    context,
+  );
+  expect(second.items.map((item) => item.catalogueId)).toEqual([ids[1]]);
+  expect(second.nextCursor).toBeNull();
 });

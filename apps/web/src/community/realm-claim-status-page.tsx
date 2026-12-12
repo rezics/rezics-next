@@ -111,7 +111,7 @@ export function RealmClaimStatusView({
           className="space-y-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
         >
           {receipt ? (
-            <ContentItemFrame as="article" aria-labelledby={`${id}-case`} className="min-w-0 space-y-2">
+            <ContentItemFrame as="article" aria-labelledby={`${id}-case`} className="min-w-0 space-y-2 before:inset-0">
               <ContentItemHeading
                 level={2}
                 id={`${id}-case`}
@@ -228,9 +228,13 @@ export function RealmClaimStatusView({
               withdrawnAt={withdrawn ? receipt.withdrawnAt : undefined}
             />
             <ManagementReferences label={m.community_management_details_claim_summary()}>
-              <ManagementField label={m.realm_claim_reference()}>
-                <ManagementReference>{receipt.requestId}</ManagementReference>
-              </ManagementField>
+              <div className="min-w-0 space-y-1">
+                <dt className="text-xs font-medium text-muted-foreground">{m.realm_claim_reference()}</dt>
+                <dd>
+                  <ManagementReference>{receipt.requestId}</ManagementReference>
+                </dd>
+                <dd className="leading-relaxed text-muted-foreground">{m.rwclaimvisit_reference_help()}</dd>
+              </div>
               <ManagementField label={m.realm_review_realm()}>
                 <ManagementReference>{receipt.realmId}</ManagementReference>
               </ManagementField>

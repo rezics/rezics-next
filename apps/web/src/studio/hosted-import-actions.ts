@@ -4,8 +4,22 @@ import { checkDocument, serializeDocument, type DocumentSnapshot } from '@rezics
 import * as v from 'valibot';
 import type { SessionEnv } from '../session/client';
 import type { StudioResult } from './contract';
-import { hostedId, hostedKey, hostedOwnerViewer, hostedRootAppendRequest } from './hosted-contract';
-import { hostedImportDraftBytes, type HostedImportAddress, type HostedImportTransport } from './hosted-import-write';
+import {
+  hostedDocumentTarget,
+  hostedId,
+  hostedKey,
+  hostedOpeningVisibility,
+  hostedOwnerViewer,
+  hostedRootAppendRequest,
+} from './hosted-contract';
+import {
+  hostedImportDraftBytes,
+  matchesImportTarget,
+  type HostedImportAddress,
+  type HostedImportTransport,
+} from './hosted-import-write';
+import { manuscriptImport } from './hosted-import-manuscript';
+import { createManuscriptNative } from './manuscript-native';
 import { hostedOccurrenceId } from './hosted-structure';
 import { studioAuthoringGrant } from './authoring-admission';
 import { createHostedBookNative, hostedFailure } from './hosted-native';
@@ -37,16 +51,22 @@ const requireImport = createServerOnlyFn(async (input: HostedImportAddress, muta
   const client = kernelClient(undefined, credential);
   const native = createHostedBookNative(client);
   const owner = await native.readOwn(accountId, input.catalogueId, request.signal, input.expectedViewer);
-  if (!owner.ok) return owner;
-  if (owner.value.item.postVisibility !== 'draft')
+  if (!owner.ok) return owner.error.kind === 'stale' ? hostedFailure('unavailable', readIssue) : owner;
+  if (hostedOpeningVisibility(owner.value.item) !== 'draft')
     return hostedFailure('denied', 'Chapter import is available for private Book drafts.');
-  return { ok: true as const, value: { request, env, client, native, book: owner.value.item } };
+  const { item: book, viewer } = owner.value;
+  const manuscript =
+    book.threadId === null
+      ? manuscriptImport(createManuscriptNative(client, viewer), owner.value, request.signal)
+      : null;
+  return { ok: true as const, value: { request, env, client, native, book, manuscript } };
 });
 
 async function currentDestination(
-  { book, client, request }: Extract<Awaited<ReturnType<typeof requireImport>>, { ok: true }>['value'],
+  { book, client, request, manuscript }: Extract<Awaited<ReturnType<typeof requireImport>>, { ok: true }>['value'],
   viewerId: string,
 ): Promise<Awaited<ReturnType<HostedImportTransport['destination']>>> {
+  if (book.threadId === null) return manuscript ? manuscript.destination() : hostedFailure('unavailable', readIssue);
   const result = await client.threads({ id: book.threadId }).get({
     fetch: { signal: request.signal, cache: 'no-store' },
   });
@@ -79,11 +99,35 @@ async function currentDestination(
 }
 
 const readDestination = createServerFn({ method: 'GET' })
-  .validator((input: unknown) => v.parse(v.strictObject(address), input))
+  .validator((input: unknown) =>
+    v.parse(
+      v.strictObject({
+        ...address,
+        resume: v.exactOptional(
+          v.strictObject({
+            target: hostedDocumentTarget,
+            page: v.nullable(
+              v.strictObject({
+                headRevisionId: hostedId,
+                cursor: v.pipe(v.string(), v.minLength(1), v.maxLength(4096)),
+              }),
+            ),
+          }),
+        ),
+      }),
+      input,
+    ),
+  )
   .handler(async ({ data }): Promise<Awaited<ReturnType<HostedImportTransport['destination']>>> => {
     try {
       const admitted = await requireImport(data);
-      return admitted.ok ? await currentDestination(admitted.value, data.expectedViewer.accountId) : admitted;
+      if (!admitted.ok) return admitted;
+      if (data.resume) {
+        const { manuscript, native } = admitted.value;
+        if (!manuscript) return hostedFailure('denied', readIssue);
+        return await manuscript.resume(native, data.resume);
+      }
+      return await currentDestination(admitted.value, data.expectedViewer.accountId);
     } catch {
       return hostedFailure('unavailable', readIssue);
     }
@@ -94,7 +138,7 @@ const createChapter = createServerFn({ method: 'POST' })
     v.parse(
       v.strictObject({
         ...address,
-        placeId: hostedId,
+        placeId: v.nullable(hostedId),
         title: v.pipe(v.string(), v.maxLength(512)),
         document: v.custom<DocumentSnapshot>(checkDocument),
         licence: v.pipe(v.string(), v.minLength(1), v.maxLength(128)),
@@ -120,6 +164,8 @@ const createChapter = createServerFn({ method: 'POST' })
         destination.value.subjectIds.some((id, index) => id !== data.subjectIds[index])
       )
         return hostedFailure('denied', 'The chapter destination no longer matches this Book.');
+      if (admitted.value.manuscript) return await admitted.value.manuscript.create(data);
+      if (data.placeId === null) return hostedFailure('denied', 'The Book has no discussion destination.');
       const { startThreadRequest, threadWriteRefusal } = await import('../threads/studio-document');
       const { editionDocumentDigest } = await import('../content-editions/edition-model');
       const result = await startThreadRequest(
@@ -179,10 +225,20 @@ const placeChapter = createServerFn({ method: 'POST' })
     try {
       const admitted = await requireImport(data, true);
       if (!admitted.ok) return admitted;
-      const { client, native, request } = admitted.value;
+      const { client, native, request, book, manuscript } = admitted.value;
       const { target, occurrenceId } = data.body;
       if ((await hostedOccurrenceId(data.catalogueId, data.idempotencyKey)) !== occurrenceId)
         return hostedFailure('invalid', 'The placement address is invalid.');
+      if (!matchesImportTarget(book, target))
+        return hostedFailure('invalid', 'The chapter does not belong to this import.');
+      if ('documentId' in target) {
+        if (!manuscript) return hostedFailure('denied', readIssue);
+        const confirmed = await manuscript.confirm(target);
+        // A failed read says nothing about an earlier append whose response was lost.
+        if (!confirmed.ok)
+          return confirmed.error.kind === 'stale' ? hostedFailure('unavailable', readIssue) : confirmed;
+        return await native.appendRootChapter(data, request.signal);
+      }
       const exact = await client
         .posts({ id: target.postId })
         .revisions({ revisionId: target.revisionId })

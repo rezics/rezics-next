@@ -17,6 +17,7 @@ import {
 export const fixtureId = '018f1234-5678-7000-8000-000000000021';
 export type Scenario =
   | 'directory'
+  | 'directory-review'
   | 'empty'
   | 'deleted'
   | 'active'
@@ -70,20 +71,25 @@ export function contextFixture(scenario: Scenario = 'directory') {
       ? unavailable
       : {
           kind: 'ready',
-          value: scenario === 'read-only' || scenario === 'create-denied' ? [] : allActions,
+          value:
+            scenario === 'read-only' || scenario === 'directory-review' || scenario === 'create-denied' ? [] : allActions,
         };
   const page = (input: DirectoryInput): Result<DirectoryPage> => {
     if (denied) return { kind: 'missing' };
     if (scenario === 'unavailable') return unavailable;
     if (scenario === 'stale') return { kind: 'stale' };
+    const onPage = scenario === 'directory-review' ? input.cursor === 'opaque+/page==' : !input.cursor;
     const matches =
       !input.query ||
       Object.values(labels).some((label) => label.toLocaleLowerCase().includes(input.query!.toLocaleLowerCase()));
     return {
       kind: 'ready',
       value: {
-        contexts: scenario === 'empty' || !matches || input.deleted !== deleted || !!input.cursor ? [] : [entry()],
-        next: scenario === 'directory' && !input.cursor ? 'opaque+/page==' : null,
+        contexts:
+          (scenario === 'empty' && !createdPolicy) || !matches || input.deleted !== deleted || !onPage
+            ? []
+            : [entry()],
+        next: (scenario === 'directory' || scenario === 'directory-review') && !input.cursor ? 'opaque+/page==' : null,
       },
     };
   };

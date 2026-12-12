@@ -61,8 +61,9 @@ what qualifies an item for each tab. The four familiar tab labels alone supply n
 The ten `packages/definitions/presentation/*/zone.json` starters are a separate inventory.
 Anime, Books, Character, City, Games, Manga, Recipe, Series and Visual Novel use name order
 on their home TypeList. [Music](../packages/definitions/presentation/music/zone.json) uses
-geographic distance. The [Anime](../packages/definitions/presentation/anime/zone.json) releases page and Books works
-page also declare name-ordered TypeLists. None of these declarations supplies ranked tags.
+geographic distance. The [Anime](../packages/definitions/presentation/anime/zone.json) releases page and the
+[Books](../packages/definitions/presentation/book/zone.json) works and editions pages also declare
+name-ordered TypeLists. None of these declarations supplies ranked tags.
 Keep geography, game compatibility and software release relationships as typed facts. Do not
 turn them into keywords to fill a shared control. No expansion of public scope follows from this inventory.
 
@@ -85,6 +86,15 @@ heading must not change the link, route, query, section ID or cursor.
 
 ## Preview and continuation
 
+On a configured Zone page with at least two authored sections or level-two headings, **On this page**
+lists their localized titles in document order. A jump focuses the heading. A same-tab visit from the
+body records the enclosing section or preceding heading even when there is no index. A link inside a
+TypeList or Members block records that block instead, keyed by its authored node rather than the shared
+read or translated label. Back focuses the current heading only when the same localized Zone address
+and cursor resolve to a newly admitted page with that block still readable and mounted. The index
+leaves source continuation and return URLs unchanged.
+Books keep their own reading controls.
+
 A curated Explore section builds a short view and routes to its separate configured page with a
 standard `Section` block. Its localized title and child content can be edited; the optional
 `moreRoute` selector works only under a host that can resolve the exact currently disclosed
@@ -99,6 +109,12 @@ or fake totals when evidence is unavailable. Different sibling lists do not shar
 Zone can curate “Mystery”, resolve a category's actual label, or offer a true date-based “New this
 week” section without changing the component. The list predicates must account for the chosen title
 and respect the existing source gate on all paths.
+
+For a filtered Books preview, the Zone reader compares the declared section and list with
+the paged destination on the same current head. Only a matching preview can offer “More”
+for those filters. Copy that list's terms into the destination and start at its first page.
+The preview cursor, sibling choices and earlier row focus belong to the source page.
+Without a matching destination, keep the selected preview and omit the misleading shortcut.
 
 ## Public palette and private extensions
 

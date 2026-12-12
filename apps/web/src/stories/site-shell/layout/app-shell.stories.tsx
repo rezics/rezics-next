@@ -282,6 +282,10 @@ export const FoldedCommunities: Story = {
       'href',
       `/${getLocale()}/discussions`,
     );
+    await expect(discover.getByRole('link', { name: m.wikidesk_title() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/catalogue`,
+    );
     await expect(discover.getByRole('link', { name: m.realm_directory_heading() })).toHaveAttribute(
       'href',
       `/${getLocale()}/realms/directory`,

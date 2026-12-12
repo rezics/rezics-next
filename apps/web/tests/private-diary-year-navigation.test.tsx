@@ -15,7 +15,11 @@ import {
 } from '../src/library/private-diary/native';
 import type { PrivateDiaryLoad } from '../src/library/private-diary/server';
 
-mock.module('../src/kernel/exposure', () => ({ useOperation: () => true }));
+let sessionRead = true;
+mock.module('../src/library/application', () => ({
+  useOperation: (operation: string) =>
+    operation === 'progress_session.list' || (operation === 'progress_session.read' && sessionRead),
+}));
 let nativeClient: ReturnType<typeof createKernelClient>;
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => ({
@@ -47,6 +51,7 @@ const names = [
   'Document',
   'Event',
   'MouseEvent',
+  'FormData',
   'MutationObserver',
   'IS_REACT_ACT_ENVIRONMENT',
 ];
@@ -117,7 +122,7 @@ const periodSummary: ReportedYearSummary = {
     ...bucket('0', '0', '0', { year: '0', month: '0', day: '0' }),
     month: i + 1,
   })).map((value) =>
-    value.month === 2 ? { ...bucket('5', '2', '3', { year: '1', month: '2', day: '2' }), month: 2 } : value,
+    value.month === 2 ? { ...bucket('5', '2', '3', { year: '0', month: '3', day: '2' }), month: 2 } : value,
   ),
   monthUnallocated: bucket('2', '1', '1', { year: '2', month: '0', day: '0' }),
   currentness: { state: 'snapshot', revision: 'period-revision' },
@@ -329,6 +334,14 @@ test('mounted year counts keep year-only separate, open exact buckets and remove
   try {
     await h.show();
     expect(h.host.textContent).toContain('9,007,199,254,740,993');
+    const comparison = h.host.querySelector('[data-reported-months]')!.closest('details')!;
+    const toggle = comparison.querySelector('summary')!;
+    expect(toggle.textContent).toBe(m.rw_progress_compare_months());
+    expect(comparison.open).toBe(false);
+    toggle.focus();
+    toggle.click();
+    expect(document.activeElement).toBe(toggle);
+    expect(comparison.open).toBe(true);
     const buckets = h.host.querySelectorAll<HTMLAnchorElement>('[data-reported-months] a');
     expect(buckets).toHaveLength(13);
     expect(new URL(buckets[1]!.href).searchParams.get('month')).toBe('2');
@@ -436,7 +449,10 @@ test('active period reads native all-time, year, month and unallocated counts wi
     expect(h.host.querySelector('#library-diary-active-period')?.textContent).toBe(
       m.library_diary_period_month({ month: 'February', year: 2020 }),
     );
-    expect(h.host.textContent).toContain(m.library_diary_year_precision_counts({ year: '1', month: '2', day: '2' }));
+    const activePeriod = h.host.querySelector('#library-diary-active-period')!.closest('section')!;
+    expect(activePeriod.textContent).toContain(
+      m.library_diary_year_precision_counts({ year: '0', month: '3', day: '2' }),
+    );
 
     await h.navigate({ year: 2020, month: 'unallocated' });
     await h.show({ ...yearLoad, address: { year: 2020, month: 'unallocated' } });
@@ -446,13 +462,45 @@ test('active period reads native all-time, year, month and unallocated counts wi
     expect(h.host.querySelector('#library-diary-active-period')?.textContent).toBe(
       m.library_diary_period_unallocated({ year: 2020 }),
     );
-    expect(h.host.textContent).toContain(m.library_diary_year_precision_counts({ year: '2', month: '0', day: '0' }));
+    const unallocated = h.host.querySelector('#library-diary-active-period')!.closest('section')!;
+    expect(unallocated.textContent).toContain(
+      m.library_diary_year_precision_counts({ year: '2', month: '0', day: '0' }),
+    );
 
     await h.navigate({});
     await h.show({ ...allTimeLoad, summary: { kind: 'unavailable' } });
     expect(h.host.textContent).toContain(m.library_diary_statistics_unavailable());
     expect(h.host.textContent).toContain(m.library_diary_page_empty());
     expect(h.host.textContent).not.toContain('9,007,199,254,740,993');
+  } finally {
+    await h.close();
+  }
+});
+
+test('Selecting a reported year keeps the caller and drops the previous month, frontier and focus', async () => {
+  const returnTo = '/en/library/insights?year=2020';
+  const address = { year: 2020, month: 2, cursor: 'old-window', snapshot: 'opaque', focus: 'old-entry', returnTo };
+  const h = await mount(address);
+  try {
+    await h.show(diaryLoad(address, null, null));
+    const form = h.host.querySelector<HTMLFormElement>('form[method="get"]')!;
+    const input = form.querySelector<HTMLInputElement>('input[name="year"]')!;
+    expect(form.getAttribute('action')).toBe('/en/library/history');
+    expect(input.closest('label')?.textContent).toContain(m.library_diary_year_select());
+    expect(input.getAttribute('inputmode')).toBe('numeric');
+    expect(input.value).toBe('2020');
+    const compare = h.host.querySelector('[data-reported-months]')!.closest('details')!;
+    compare.querySelector('summary')!.click();
+    expect(compare.open).toBe(true);
+    input.value = '2021';
+    expect(new FormData(form).get('returnTo')).toBe(returnTo);
+    await clickPageButton(h.host, m.library_diary_year_show());
+    expect(h.currentAddress()).toEqual({ year: 2021, returnTo });
+    await h.show(diaryLoad(h.currentAddress(), null, null, 'new-year'));
+    expect(h.host.querySelector('[data-reported-months]')!.closest('details')!.open).toBe(false);
+    expect(h.host.querySelector('#library-diary-active-period')?.textContent).toBe(
+      m.library_diary_period_year({ year: 2021 }),
+    );
   } finally {
     await h.close();
   }
@@ -553,9 +601,11 @@ test('received occurrences keep repeated identity, supplied labels, date precisi
     for (const [index, id] of [firstId, secondId, thirdId].entries()) {
       const item = items[index]!;
       const details = item.querySelector('details')!;
-      details.open = true;
+      const summary = details.querySelector('summary')!;
+      expect(summary.textContent).toBe(m.library_diary_review_details());
+      summary.click();
       expect(details.open).toBe(true);
-      details.open = false;
+      summary.click();
       expect(details.open).toBe(false);
       const editor = item.querySelector<HTMLAnchorElement>('[id="diary-occurrence-' + id + '"]')!;
       expect(new URL(editor.href).pathname).toBe('/library/progress/' + id);
@@ -999,11 +1049,39 @@ test('history groups supplied occurrences by recorded day and distinguishes spar
     ]);
     expect(h.host.querySelectorAll('time[datetime="2026-11-13"]')).toHaveLength(1);
     expect(h.host.querySelectorAll('time[datetime="2026-11-02"]')).toHaveLength(1);
-    expect(h.host.querySelector('h3')?.lang).toBe('ja');
+    expect(h.host.querySelector<HTMLHeadingElement>('ol > li h3')?.lang).toBe('ja');
     expect([...h.host.querySelectorAll('details')].every((detail) => !detail.open)).toBe(true);
     expect(h.host.querySelector('textarea')).toBeNull();
+    const chooser = h.host.querySelector('time[datetime="2026-11-13"]')!.closest('details')!;
+    chooser.querySelector('summary')!.click();
+    const choices = [...chooser.querySelectorAll('button')];
+    expect(choices.map((choice) => choice.querySelector('time')?.getAttribute('datetime'))).toEqual([
+      row.recordedStartedAt,
+      '2026-11-13T08:00:00Z',
+    ]);
+    expect(choices.map((choice) => choice.querySelector('bdi')?.textContent)).toEqual(['夜の記録', '夜の記録']);
+    choices[1]!.click();
+    const reviews = h.host.querySelectorAll<HTMLDetailsElement>('ol > li details');
+    expect([...reviews].map((review) => review.open)).toEqual([false, true, false]);
+    expect(chooser.open).toBe(false);
+    expect(document.activeElement).toBe(reviews[1]!.querySelector('summary'));
+    expect(reviews[1]!.textContent).toContain('00000000-0000-4000-8000-000000000012');
+    reviews[1]!.querySelector('button')!.click();
+    expect(chooser.open).toBe(true);
+    expect(document.activeElement).toBe(choices[1]!);
+    expect(reviews[1]!.open).toBe(false);
+
+    sessionRead = false;
+    await h.show(value);
+    expect(h.host.querySelector('ol a')).toBeNull();
+    choices[0]!.click();
+    expect(reviews[0]!.open).toBe(true);
+    expect(reviews[0]!.textContent).toContain(row.recordedStartedAt);
+    expect(reviews[0]!.textContent).toContain(m.library_diary_reported_not_reported());
     const page = value.diary.kind === 'ready' ? value.diary.page : null;
     await h.show({ ...value, diary: { kind: 'ready', page: { ...page!, occurrences: [] } } });
+    expect(h.host.textContent).not.toContain(m.rwdiaryspot_choose());
+    expect(h.host.textContent).not.toContain('夜の記録');
     expect(h.host.textContent).not.toContain(m.library_history_first_use());
     expect([...h.host.querySelectorAll('button')].some((button) => button.textContent === m.library_diary_next())).toBe(
       true,
@@ -1014,6 +1092,7 @@ test('history groups supplied occurrences by recorded day and distinguishes spar
       [...h.host.querySelectorAll('a')].some((link) => link.textContent === m.library_history_open_library()),
     ).toBe(true);
   } finally {
+    sessionRead = true;
     await h.close();
   }
 });

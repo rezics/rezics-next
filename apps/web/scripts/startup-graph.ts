@@ -1,0 +1,83 @@
+import type { Plugin } from 'vite';
+
+const roots = [
+  ['overview', '/routes/subjects/-overview.tsx'],
+  ['subject', '/features/pages/subject.tsx'],
+  ['thread', '/threads/thread-reading.tsx'],
+  ['knowledge', '/knowledge/private-page.tsx'],
+  ['home', '/features/pages/home-route-view.tsx'],
+  ['books', '/books/catalogue/route.tsx'],
+  ['results', '/search/search.tsx'],
+  ['catalogue', '/features/pages/home-catalogue.tsx'],
+] as const;
+
+const groups = {
+  presentationEditor: /\/features\/pages\/curate-view-editor\.tsx$/,
+  candidateReview: /\/subject\/candidate-review\.tsx$/,
+  privateDocument: /\/knowledge\/private-page\.tsx$/,
+  discoverySlot: /\/knowledge\/discovery-panel\.tsx$/,
+  preferredEditor: /\/editor\/preferred-rich-text-editor\.tsx$/,
+  tiptap: /\/@tiptap\//,
+  editor: /\/(@tiptap|prosemirror-[^/]+|packages\/editor)\//,
+  typebox: /\/typebox\//,
+  document: /\/packages\/document\/src\//,
+  rating: /\/kernel\/rating\/question-management-schemas\.ts$/,
+  elysia: /\/elysia\//,
+  definitions: /\/definitions\/.*\.json$/,
+  fullRelease: /\/definitions\/release\/rezics\.json$/,
+  display: /\/definitions\/release\/display\.json$/,
+  insights: /\/reading-insights\/page\.tsx$/,
+  reports: /\/moderation\/catalogue-reports-page\.tsx$/,
+  catalogue: /\/features\/pages\/home-catalogue\.tsx$/,
+};
+
+/** Measure each static import closure without adding browser instrumentation to the production artifact. */
+export function startupGraph(): Plugin {
+  return {
+    name: 'web-startup-graph',
+    apply: 'build',
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      if (this.environment.name !== 'client') return;
+      for (const entry of Object.values(bundle)) {
+        if (entry.type !== 'chunk') continue;
+        const root = entry.isEntry
+          ? 'entry'
+          : roots.find(([, suffix]) => entry.moduleIds.some((id) => id.endsWith(suffix)))?.[0];
+        if (!root) continue;
+        const files = new Set([entry.fileName]);
+        const importers = new Set<string>();
+        let bytes = 0;
+        const modules: Record<string, number> = {};
+        for (const file of files) {
+          const chunk = bundle[file];
+          if (chunk?.type !== 'chunk') continue;
+          bytes += Buffer.byteLength(chunk.code);
+          for (const dependency of chunk.imports) files.add(dependency);
+          for (const [id, part] of Object.entries(chunk.modules)) {
+            if (root === 'entry' && part.renderedLength) {
+              const imported = this.getModuleInfo(id)?.importedIds ?? [];
+              for (const [name, test] of [
+                ['document', groups.document],
+                ['typebox', groups.typebox],
+              ] as const) {
+                if (!test.test(id) && imported.some((module) => test.test(module))) {
+                  const file = id.match(/\/((?:apps|packages)\/[^?]+)(?:\?.*)?$/)?.[1];
+                  if (file) importers.add(name + ' ' + file);
+                }
+              }
+            }
+            for (const [key, match] of Object.entries(groups)) {
+              if (match.test(id)) modules[key] = (modules[key] ?? 0) + part.renderedLength;
+            }
+          }
+        }
+        if (importers.size) console.info('search-startup-importers', JSON.stringify([...importers].sort()));
+        console.info(
+          'search-startup-graph',
+          JSON.stringify({ root, name: entry.fileName, files: files.size, bytes, modules }),
+        );
+      }
+    },
+  };
+}

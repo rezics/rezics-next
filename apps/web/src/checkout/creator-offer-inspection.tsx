@@ -3,8 +3,8 @@ import { m } from '../paraglide/messages.js';
 import type { CreatorOffer } from './creator-offers';
 import type { CreatorOfferReading } from './creator-offer-reading';
 import { CapturedOfferReferences, CapturedOfferTerms } from './creator-offer-review/captured-terms';
-import { ChangedOfferReview } from './creator-offer-review/changed-offer';
-import { sameOfferObservation } from './creator-offer-review/observation';
+import { ChangedOfferReview, OfferObservationSummary } from './creator-offer-review/changed-offer';
+import { offerDifferences } from './creator-offer-review/observation';
 import { formatMinorAmount } from './money';
 import { recordedMoneyUnit, recordedTaxBehavior } from './money-schema';
 import { CreatorOfferWorkspaceDisclosure, CreatorOfferWorkspacePanel } from './creator-offer-workspace';
@@ -14,7 +14,10 @@ function InspectionContents({ reading }: { reading: CreatorOfferReading }) {
   function focus(part: string) {
     if (!reading.current()) return;
     const target = document.getElementById(`${reading.inspectionId}-${part}`);
-    if (target?.isConnected) target.focus();
+    if (!target?.isConnected) return;
+    const references = part === 'references' ? target.closest('details') : null;
+    if (references) references.open = true;
+    target.focus();
   }
   return (
     <nav aria-label={m.creator_inspect_contents()} className="flex flex-wrap gap-2 border-t pt-4">
@@ -113,16 +116,19 @@ export function CreatorOfferInspection({
   const offer = reading.observed;
   const status = reading.status;
   if (!offer || !status || !reading.current()) return null;
-  const originalCommand = retained && !sameOfferObservation(retained, offer) ? retained : null;
+  const retainedDifferences = retained?.id === offer.id ? offerDifferences(retained, offer) : [];
+  const originalCommand = retainedDifferences.length ? retained : null;
   // Public navigation is offered only for an unchanged active observation of this received page.
   const publicHref =
     offerPageAvailable && status.kind === 'same' && offer.state === 'active' ? `/${locale}/offers/${offer.id}` : null;
-  const canManage = managementAvailable && (retained ?? offer).state === 'active';
+  // Untouched controls follow the received row. A draft or retry keeps its own exact observation.
+  const managementOffer = retained ?? (status.kind === 'same' ? offer : null);
+  const canManage = managementAvailable && managementOffer?.state === 'active';
   return (
     <section
       id={reading.inspectionId}
       aria-labelledby={`${reading.inspectionId}-heading`}
-      className="min-w-0 border-t pt-5 xl:border-s xl:border-t-0 xl:ps-6 xl:pt-0"
+      className="min-w-0 border-t pt-5 xl:border-s xl:border-t-0 xl:ps-6 xl:pt-0 [&_h3]:scroll-mt-24 [&_summary]:scroll-mt-24"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) {
           event.preventDefault();
@@ -188,8 +194,7 @@ export function CreatorOfferInspection({
           </h3>
           <p className="text-xl font-semibold tabular-nums">
             {formatMinorAmount(locale, offer.currency, offer.unitAmountMinor, recordedMoneyUnit(offer)) ??
-              m.creator_offers_amount_unavailable()}{' '}
-            <span className="text-sm">{offer.currency.toUpperCase()}</span>
+              `${m.creator_offers_amount_unavailable()} ${offer.currency.toUpperCase()}`}
           </p>
           <p className="text-sm">
             {recordedTaxBehavior(offer) === 'exclusive' ? m.commerce_before_tax() : m.commerce_tax_unknown()}
@@ -216,84 +221,67 @@ export function CreatorOfferInspection({
             {m.creator_inspect_return_heading()}
           </h3>
           {originalCommand ? (
-            <div className="min-w-0 space-y-3">
+            <div className="@container/summary min-w-0 space-y-3">
               <p className="font-medium">{m.creator_inspect_command_original()}</p>
               <p className="max-w-prose text-sm leading-relaxed">{m.creator_inspect_command_original_meaning()}</p>
-              <dl className="min-w-0 space-y-2 text-sm [&_dt]:font-medium [&_dd]:mt-1">
-                <div>
-                  <dt>{m.creator_inspect_title_label()}</dt>
-                  <dd className="break-words">{originalCommand.title}</dd>
-                </div>
-                <div>
-                  <dt>{m.creator_offers_offer_id()}</dt>
-                  <dd className="break-all">
-                    <code>{originalCommand.id}</code>
-                  </dd>
-                </div>
-                <div>
-                  <dt>{m.creator_inspect_command_revision()}</dt>
-                  <dd>{originalCommand.revision}</dd>
-                </div>
-              </dl>
+              <OfferObservationSummary
+                offer={originalCommand}
+                locale={locale}
+                original
+                differences={retainedDifferences}
+              />
+              <CapturedOfferReferences offer={originalCommand} />
               <CreatorOfferWorkspaceDisclosure title={m.creator_inspect_command_terms()}>
                 <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
                   {m.creator_inspect_command_terms_notice()}
                 </p>
-                <dl className="space-y-3 text-sm [&_dt]:font-medium [&_dd]:mt-1">
-                  <div>
-                    <dt>{m.creator_inspect_status_label()}</dt>
-                    <dd>
-                      {originalCommand.state === 'active' ? m.creator_offers_active() : m.creator_offers_delisted()}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>{m.creator_inspect_price_label()}</dt>
-                    <dd>
-                      {formatMinorAmount(
-                        locale,
-                        originalCommand.currency,
-                        originalCommand.unitAmountMinor,
-                        recordedMoneyUnit(originalCommand),
-                      ) ?? m.creator_offers_amount_unavailable()}{' '}
-                      {originalCommand.currency.toUpperCase()}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>{m.creator_inspect_command_tax()}</dt>
-                    <dd>
-                      {recordedTaxBehavior(originalCommand) === 'exclusive'
-                        ? m.commerce_before_tax()
-                        : m.commerce_tax_unknown()}
-                    </dd>
-                  </div>
-                </dl>
                 <CapturedOfferTerms offer={originalCommand} />
-                <CapturedOfferReferences offer={originalCommand} />
               </CreatorOfferWorkspaceDisclosure>
             </div>
+          ) : !retained && status.kind === 'changed' ? (
+            <p className="max-w-prose text-sm leading-relaxed">
+              {managementAvailable && status.current.state === 'active'
+                ? m.rwpriceproof_changed()
+                : m.creator_inspect_changed_meaning()}
+            </p>
+          ) : !retained && status.kind === 'missing' ? (
+            <a href={restartHref} className={buttonVariants({ variant: 'outline' })}>
+              {m.creator_offers_restart()}
+            </a>
           ) : (
             <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
               {m.creator_inspect_management_meaning()}
             </p>
           )}
           <div className="flex flex-wrap gap-3">
+            {!retained && status.kind === 'changed' && (
+              <Button
+                type="button"
+                className="h-auto min-h-11 max-w-full whitespace-normal text-start sm:min-h-9"
+                onClick={reading.reviewCurrent}
+              >
+                {m.rwpriceproof_review({ revision: status.current.revision })}
+              </Button>
+            )}
             {canManage && (
               <Button
                 type="button"
-                className="h-auto min-h-7 whitespace-normal text-start"
+                className="h-auto min-h-11 max-w-full whitespace-normal text-start sm:min-h-9"
                 onClick={reading.focusManagement}
               >
                 {m.creator_inspect_go_management()}
               </Button>
             )}
-            <Button
-              type="button"
-              variant="outline"
-              className="h-auto min-h-7 whitespace-normal text-start"
-              onClick={() => reading.close()}
-            >
-              {m.creator_inspect_back_row()}
-            </Button>
+            {(retained || status.kind !== 'missing') && (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-auto min-h-11 max-w-full whitespace-normal text-start sm:min-h-9"
+                onClick={() => reading.close()}
+              >
+                {m.creator_inspect_back_row()}
+              </Button>
+            )}
           </div>
           {offer.state === 'delisted' && (
             <p className="max-w-prose text-sm leading-relaxed">{m.creator_inspect_delisted_meaning()}</p>

@@ -31,23 +31,32 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// Authored receipt evidence interactions remain UNRUN at this source boundary.
 async function orderMain(canvasElement: HTMLElement) {
   await pageReady({ canvasElement });
   return within(within(canvasElement).getByRole('main'));
 }
 async function receiptDetails(canvasElement: HTMLElement, id: string, taxCode?: string) {
   const canvas = await orderMain(canvasElement);
-  const summary = await canvas.findByText(m.order_technical_details());
-  const details = summary.closest('details')!;
-  await expect(details).not.toHaveAttribute('open');
-  const reference = within(details).getByText(id);
-  await expect(reference).not.toBeVisible();
-  summary.focus();
-  await userEvent.keyboard('{Enter}');
-  await expect(details).toHaveAttribute('open');
-  await expect(reference).toBeVisible();
-  if (taxCode) await expect(within(details).getByText(taxCode)).toBeVisible();
+  // Admission can replace the initial receipt. Activate each mounted summary at most once.
+  let activated: HTMLElement | undefined;
+  await waitFor(async () => {
+    const summary = canvas.getByText(m.order_technical_details(), { selector: 'summary' });
+    const details = summary.closest('details')!;
+    const reference = within(details).getByText(id);
+    if (activated !== summary) {
+      await expect(details).not.toHaveAttribute('open');
+      await expect(reference).not.toBeVisible();
+      summary.focus();
+      await expect(summary).toHaveFocus();
+      // Synthetic key events cannot invoke a browser's native summary activation.
+      activated = summary;
+      await userEvent.click(summary);
+    }
+    await expect(details).toBeInTheDocument();
+    await expect(details).toHaveAttribute('open');
+    await expect(reference).toBeVisible();
+    if (taxCode) await expect(within(details).getByText(taxCode)).toBeVisible();
+  });
 }
 
 export const Paid: Story = {
@@ -55,6 +64,18 @@ export const Paid: Story = {
   tags: ['interaction'],
   async play(context) {
     await orderPaidReady(context);
+    const main = await orderMain(context.canvasElement);
+    await expect(await main.findByRole('link', { name: m.nav_orders() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/orders`,
+    );
+    await expect(main.getByRole('link', { name: m.entitlements_detail_heading() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/entitlements/${paidRecording.order.entitlementId}`,
+    );
+    main.getByRole('link', { name: m.order_back() }).focus();
+    await userEvent.tab();
+    await expect(main.getByText(m.order_technical_details(), { selector: 'summary' })).toHaveFocus();
     await receiptDetails(context.canvasElement, paidRecording.order.id);
   },
   render: () => <PageStory visitor="Signed In" path={pagePaths['order-paid']} />,

@@ -210,15 +210,36 @@ charges those windows, current Source and Access work, and the closing proof. Ex
 - **Touches:** compose selected Home/Subject references, both activity snapshots, all page hydration and final
   source/place/Realm/viewer disclosure. Charge existing native batch helpers, Semantic, Accounts, Access, media,
   citation and reaction callees, every participating pool/control/runner phase, full-body reads and serialized bytes.
-- **Bound:** derive from selected T <= 20 native thread keys, represented homes H <= T, fixed page budgets and the
-  installed producer limits. Preserve physical-prefix bounds for initial/final observations. Include duplicate keys,
+- **Bound:** derive from selected T <= 20 native thread keys, up to T thread and T policy homes, fixed page budgets
+  and the [native activity batch](../services/kernel/src/content/README.md#cost-selected-batch-and-native-confirmation).
+  Selection and confirmation each use a separate snapshot with at most six statements on the current database.
+  Preserve physical-prefix bounds for initial/final observations. Include duplicate keys,
   known-zero/lower-bound/withheld, sparse, guest/private, dependency-failure and exact retry branches. Output length
   alone cannot bound authority/history work.
-- **Growth check:** independently grow unrelated threads/posts, selected removed/contribution history, account/
-  authority history and source repair backlog at 256/1024/4096 while T, H, page limits and admitted bytes stay fixed.
+- **Growth check:** independently grow unrelated threads and posts, selected contribution history, account
+  authority history, source repair backlog, signed-in watch history and other follow records at 256/1024/4096.
+  Keep T, H, page limits and admitted bytes fixed.
   Measure the complete consumer operation, including strict indexed plans, actual examined rows/blocks, SQL/control
   work, retained/materialized/serialized UTF-8 bytes and all owner phases. Keep producer repair measurements with
-  its original owner; this journey measures how page consumers call it.
+  its original owner. This journey measures how page consumers call it.
+  The [native growth fixture](../services/kernel/test/content/conversation-card-growth.test.ts) follows discussions
+  about a Character. It measures Home's seven Following slots, a full twenty-item Following page and twenty
+  Subject discussions. It holds 1,024 completed policy frontiers on an adjacent route while growing pending
+  frontiers on the selected policy route. The setup consumes native source events outside the measured reads.
+  The database pass charges each plan and retains the index evidence for activity, support, watch and Subject queries.
+  An equivalent second pass counts application JSON operations and bytes without the database diagnostic notices.
+  The two passes must return the same keys and payload sizes. The fixture also charges the first visit to
+  each page and six visits at a fixed population before scaling. Commands use native database time.
+  The setup verifies that the selected resources have no future-dated grants and each fixed visit checks
+  the same indexed role-grant work. Across all scales, 4,096 other readers
+  watch the same selected discussion. Another reader's 4,096 follow records and a neighboring resource's
+  4,096 expired role assignments also stay fixed. The page must retain identical application statements, control counts,
+  selected query byte sizes, selected relation rows and complete application payload sizes. Total examined
+  rows and blocks may rise by at most 24 and 36 respectively. All protocol bytes, including live timestamps,
+  statement preparation and schema refresh, remain subject to native constant-byte and catalogue checks.
+  Absolute ceilings on the three-request fixture include 4,096 queries, 65,536 examined rows and blocks
+  each, 4 MiB of database requests and 1 MiB of database results. The application pass also caps JSON work
+  at 16,384 serializations totaling 16 MiB and 1,024 parses totaling 512 KiB.
 
 ## Activity, delivery and current authority
 
@@ -243,11 +264,31 @@ still rechecked. The HTTP composite cursor supplies the viewer/session lifetime.
 `createFollowActivitySource({pool,clock?,tokens,workClient,activityStore})` exports
 `pageRecipients(target,{cursor?,limit?},deadline)` returning `{recipients:[{accountId}],next}`,
 and `checkCurrentFollowSupport(actor,{targets},deadline)` returning
-`[{target,status:'following'|'not_following'|'unavailable'}]`, with at most three targets.
-Subject, Collection, Realm and Realm category are supported. A Characters category matches exact opening
-references to readable Characters currently adopted by the same Realm. Following stores one category
-subscription and rechecks membership, opening and Realm authority at disclosure. Recipient keysets advance on examined
-inverse candidates, including stale/ineligible accounts. The indexed positive inverse
+`[{target,status:'following'|'not_following'|'unavailable'}]`. A request containing only Realm
+targets accepts up to twenty. All other requests retain the three-target limit.
+Subject, Collection, Realm and Realm category are supported. A category subscription belongs to one configured
+Realm. Its first-publication activity requires an exact opening reference to a current adoption in that Realm.
+Community defines [category membership](../services/kernel/src/community/realm-categories.ts). Characters require
+`wd:Q95074`, Concepts require `skos:Concept`, and Works include `schema:CreativeWork` and types whose released
+bases include it. A discussion can reach all three subscriptions. Multiple members of one category supply one
+reason. Following still presents the discussion once.
+
+For one published opening, Content intersects at most 128 distinct references with current adoption heads by
+Realm and Subject key. An empty intersection skips Semantic. Otherwise one active release observation supplies
+the type vocabulary. Each participating Subject home reads the referenced states and visible, nonredirected
+types in one snapshot. The same pass matches all categories, followed by at most three exact Community identity
+reads. This yields at most 131 inventory writes and fanout starts per opening publication event, including
+the original 128 Subject reasons. Replies and later edits create no category activity.
+
+At disclosure, Content checks the stored category identity against the opening's place. Reasons for the same
+opening share one membership observation within a single hydration or final check. Each observation reopens
+Realm authority, intersects the exact keys, reads at most two Semantic batches of up to 100 originals each,
+verifies their current disclosure, then rechecks matching heads and the Realm revision. Only a still-adopted,
+readable original can support its own category. Final checks also reopen the exact opening revision and renew
+follow support. Losing one reason leaves independently valid reasons eligible. The [native publication journey](../services/kernel/test/content/feed-subject-publication.test.ts)
+covers mixed categories, cross-Realm exclusions, delivery and withdrawal.
+
+Recipient keysets advance on examined inverse candidates, including stale/ineligible accounts. The indexed positive inverse
 and its current terminal/epoch/readiness are candidate support only. Every positive
 disclosure independently reads current actor-home follows, explicit negatives, lifecycle
 and identity. Redirected support is positive only with a complete bounded native witness;
@@ -259,7 +300,13 @@ changed restarts its bounded inverse walk; idempotent inbox writes absorb repeat
 Each fanout step reads at most 128 inverse candidates, releases the source home, and
 delivers to one viewer home per transaction. Work is O(targets × recipients) overall,
 O(128 log R) per step. Inventory commit and durable fanout enqueue both precede effect
-success. Idempotent source-derived IDs make retries safe. Library registers follow-change
+success. Idempotent source-derived IDs make retries safe. When Follow coverage is temporarily unavailable
+during cold startup or an inverse change, only the fanout and backfill page steps add that failure to the
+normal command retry policy. Both repeat the same page under the existing eight-attempt limit and
+exponential backoff. Exhaustion remains a visible failure. A missing target, a moved home or an invalid
+cursor cannot be reclassified as pending coverage. [Cold delivery, independent fanout completion and
+withdrawal](../services/kernel/test/content/realm-follow-journey.test.ts) exercise the native worker.
+Library registers follow-change
 backfill beside its existing work. Before reading recent inventory it delivers the
 existing native follow-count replacement and confirms candidate coverage, closing the
 race between new-follow backfill and concurrent activity fanout. Backfill delivers at
@@ -279,6 +326,45 @@ authorization remain with their original readers. Removed, erased, hidden or rev
 objects are omitted according to that current authority. No projection supplies an allow.
 One retained reference supplies one checked reason; multiple reasons deduplicate by
 canonical object and no reason count or hidden target is exposed.
+
+### Cost of checking current follows
+
+The native feed adapter groups exact subscription reasons by their original type and ID within **one** observation.
+For a page of Realm reasons, Library checks up to twenty distinct IDs in one viewer-home snapshot. Each
+query binds the exact viewer route, account ID and a bounded array of target IDs on the follow primary key.
+All other groups retain at most three reasons per query. The adapter verifies each returned identity before use.
+An unavailable or mismatched batch withholds Following at its input frontier. A negative result removes only the
+affected activities. The adapter neither substitutes a redirected ID nor retains an allow across observations.
+
+Each page load checks support before opening candidate sources and again after reading authors.
+A reason already withdrawn when the page opens consumes its original position without opening the thread or
+Subject. The selected activities get a fresh check after enrichment and current category checks. Loss of
+support at this later check removes the affected items and rewinds Following to its exact input position. Reopening selected keys for Home or a Collection
+curator repeats the two load observations. The final context check also renews the selected Realm and
+Realm-category reasons. Each observation with R distinct reasons from P candidates runs
+one initial owner snapshot for a nonempty Realm-only page and at most ceil(R / 3) otherwise, with R ≤ P ≤ 20.
+Each snapshot checks the partition and active account
+and reads the bounded follow keys. Subject identity, alias and final actor-home checks remain additional Library
+work per distinct Subject. The empty-target admission runs once. The complete page still pays for every raw candidate,
+supported native disclosure and conversation observation.
+
+[Realm Following checks](../services/kernel/test/content/feed-realm.test.ts) exercise a full twenty-thread page on
+one subscription, four distinct subscriptions on continuation, withdrawal during enrichment and failures in each
+reaction query. Set `REZICS_DISCUSSION_TIMING=1` on the admitted Kernel command to record HTTP-handler timings
+including response consumption. Setup, SQL tracing and correctness assertions stay outside the repeated Following
+timing window. Each of six rounds replays the same feed and first discussion concurrently three times per case.
+The second actor remains idle, votes on the displayed thread, or votes on one of six other threads on the page.
+Votes cycle through set, change and clear with aggregate delivery held back. This closed-loop comparison measures
+foreground interaction only. The registered relay has its own convergence and recovery checks.
+The native delivery check remains in [Realm follow](../services/kernel/test/content/realm-follow-journey.test.ts).
+
+The [board distribution check](../services/kernel/test/content/feed-board-distribution.test.ts) compares
+twenty openings from one board with twenty openings from separate boards. Both requests use the same reader,
+author, page width and cursor shape. An earlier page and an older item keep both measured intervals in the
+middle of the feed. The repeated reads alternate their order. The pressure run then loads the same followed
+interval and checks every reply of one full discussion page during all three vote patterns. Withdrawing one
+of the twenty subscriptions during enrichment must leave exactly nineteen items. The next request must replay
+those nineteen. Its continuation and the stable original interval must reach the same older item.
 
 ## Retention and recovery
 
@@ -418,6 +504,33 @@ never returns a partial count/slot summary. Existing admission refusals remain t
 Decision: keep reaction-summary failure lane-local and retryable by withholding the whole Following page, so mixed
 source positions cannot skip a content card or expose partial viewer state.
 
+The [native discussion and vote journey](../services/kernel/test/content/discussion-vote-journey.test.ts)
+opens the exact edited reply, visits its off-page parent and returns with the same cursor. It records a successful
+write acknowledgement separately from the first subsequent reader response that contains the acknowledged revision.
+A stalled count or viewer query must let another reader finish. A refused exact post read remains retryable.
+With the same failure the reading page retains its text and cursor, marks reactions unavailable and omits private
+reaction state.
+
+For two accounts, the journey sets, changes and clears votes on one reply, then on two different posts. It retries
+each original key and checks the actor slot, receipt and committed event before allowing aggregate delivery.
+Under `REZICS_DISCUSSION_TIMING=1`, personal visibility runs from the vote acknowledgement through the actor's
+next read. Public visibility starts at the first vote acknowledgement for each target, includes deliberate relay lag
+and retry checks, and ends when the guest observes the correct total. Recovery runs from relay resume through both
+workflow results and source checkpoints. These elapsed times include handler dispatch, polling and process messaging.
+A second comparison holds 32 accepted changes from the same two actors on one reply or on four replies.
+Before release, a delayed retry of the oldest command must leave the most recent slot intact. After release, each
+workflow and source checkpoint must finish. Guest reads must show exactly two downvotes on every selected reply,
+even after an old event is redelivered. The measured drain includes workflow polling in groups of four.
+A separate restart probe clears one actor's choice while paused. A new worker must deliver the queued clear,
+retain the other actor's downvote and keep both private slots out of the guest result.
+Neither backlog establishes an arrival-rate or throughput limit.
+
+The publication handler adds the board candidate before acknowledging a new discussion. The same journey
+keeps the worker running and immediately requests the Realm's newest discussions as another eligible reader.
+The interval from acknowledgement through that first response includes a single board read. The check matches
+the opening ID, revision and body, retries the original publication key and verifies the guest board independently.
+The write acknowledgement never waits for projection or notification delivery.
+
 ### Cost: Content reaction summaries
 
 Let `P` be emitted rows (at most 20), `T` the distinct eligible Content target IDs among those rows, `B` the existing raw candidate reservation (160), and `K=7` the installed `REACTION_KINDS` count.
@@ -455,12 +568,13 @@ frontier on dependency failure. It does not replace `projectFeedReactions` or it
 Only the three feed-local Semantic summary variants admit optional `subjectReactions: FeedSubjectReactions`.
 Semantic's `SubjectSummarySchema` and shared public summaries remain unchanged. `target` uses the native
 `{targetKind:'subject',targetId}` operand. `counts` is `{state:'available',values,asOf}` or `{state:'unavailable'}`;
-`values` admits only positive like/love/laugh/insightful/sad counts. A covered zero is an available empty map.
+`values` admits positive vote and retained reaction counts. A covered zero is an available empty map.
 `asOf` uses the native target's oldest count-row watermark and admits null without claiming source convergence.
 Missing aggregate coverage carries no values or watermark. A successful authenticated `viewer` is
 `{state:'available',kind:<native kind or null>}`; unavailable slots use `{state:'unavailable'}`. Anonymous reads omit
-`viewer` entirely. The mounted product marks `action: 'denied'` for every Subject while new non-vote reactions are
-paused. Existing counts, viewer slots and authorized clears retain their native meaning.
+`viewer` entirely. Guests receive `sign_in`. Members need a current viewer slot and the Global Context
+`reaction:set` grant to set or clear a vote. A first vote can be cast before aggregate coverage exists.
+The score remains unknown until totals arrive. Subject ratings remain independent.
 
 Decision: an exact selected Subject ID that redirects, changes type or loses readability is withheld without refill;
 its reaction slot is never rebound to a survivor card.
@@ -482,15 +596,15 @@ Access preparation releases its connections before the page snapshots. Include i
 
 The initial and final repeatable-read snapshots each bind the represented partitions in one read, then seek
 all selected Subject identities and latest redirects in one query. Each snapshot evaluates one Subject
-permission page. Public eligibility requires a matching
-preparation revision. Each snapshot includes its own checkout, transaction control and authoritative decision
+permission page. Accounts add partition zero and one Global Context reaction permission check per
+snapshot, shared across the selected Subjects. Public eligibility requires a matching preparation revision. Each snapshot includes its own checkout, transaction control and authoritative decision
 reads. Adapters that expose point authorization prepare and verify per Subject. Every identity query seeks at
 most one Subject and one latest redirect per selected key, independent of merge history.
 
 Between snapshots, one count query seeks every selected `(route,target_id)` pair, examining at most seven native
-kind rows and returning the five admitted Subject kinds. An account adds one viewer-slot query on its own partition.
+kind rows and returning the admitted votes and historical kinds. An account adds one viewer-slot query on its own partition.
 Final disclosure requires the original identity and revision. Concealed or redirected rows consume their slots.
-Copies of selected summaries, identities, watermarks, viewer slots and sparse five-kind results stay bounded
+Copies of selected summaries, identities, watermarks, viewer slots and sparse seven-kind results stay bounded
 by the displayed page. A same-input retry repeats the reads and confirmation.
 
 - **Growth check:** the mounted-page acceptance must hold S, H, limits and admitted bytes fixed while

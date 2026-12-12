@@ -25,6 +25,12 @@ unsupported treatment, complete metadata and explicit status read remain in an e
 and replacement use separate disclosures. Choosing a replacement explicitly ends this visit's drafts; acknowledged
 effects remain. Restart and reuse of the original file retain their existing native meaning.
 
+Show only the local basename for a pending or admitted archive in the current private visit. Never copy it into
+the address, a request or persistent storage. Derive the next step from that visit's selection, conflict check,
+current review and apply phase. Changing the visible area or reading results cannot advance an unresolved apply.
+Failed page reads point back to their own retry. An uncertain upload keeps its original retry outside the file
+disclosure. Closing the page ends the visit, so a returning reader should inspect the Library before uploading again.
+
 Mapping, selected review/confirmation and results share one visible working area. Navigation exposes already retained
 content and submits nothing. A newly admitted native review leads to confirmation; a newly observed result page leads
 to results, including sparse pages. Result reads and continuation remain explicit and independent of preview paging.
@@ -51,6 +57,11 @@ The signed-in route prepares exposure, sets `private, no-store`, keeps no privat
 The mounted visit captures the existing encrypted original-sender credential before accepting a file. Every server
 function admits the expected current viewer and credential epoch before opening that credential. The browser keeps
 it only with the mounted visit; an uncertain command never swaps to a newly captured sender.
+
+The chooser is present while the sender is being prepared. The file field and archive reuse share the mounted
+journey's upload eligibility. A pending file read or upload blocks replacement and parallel retry. When an upload
+receipt is uncertain, only the original upload can be retried, once per explicit action. A retired reader cannot
+retry. The routed Upload Ready story waits for the enabled field and checks keyboard access to recovery scope.
 
 The file control admits an original file up to 34 MiB before reading its bytes. Original canonical v1 bytes travel
 through a base64 server-function envelope and a JSON Blob to the generated native upload. Only the native decoder

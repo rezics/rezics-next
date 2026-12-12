@@ -59,6 +59,13 @@ const load = (source: CreatorEditionsApi, cursor?: string) =>
 test('Creator editions return journey with real native draft and publication destinations', async () => {
   const page = await load(api({ editions: [draft, published, withdrawn], next: null }));
   const html = renderToStaticMarkup(createElement(CreatorEditionsView, { page }));
+  // Creation, draft resume, publication, offer creation and refresh all remain native destinations.
+  const links = html.match(/<a\b[^>]*>/g) ?? [];
+  expect(links).toHaveLength(5);
+  for (const link of links) {
+    expect(link).toContain('href=');
+    expect(link).not.toMatch(/\srole=|\stabindex=/);
+  }
   for (const edition of [draft, published, withdrawn]) {
     expect(html).toContain(edition.editionId);
     expect(html).toContain(edition.revisionId);
@@ -126,10 +133,11 @@ test('route transport errors retain the current continuation for retry alongside
   const router = createRouter({
     routeTree: root.addChildren([route]),
     history: createMemoryHistory({
-      initialEntries: ['/editions/?cursor=opaque%2F%2B%3D'],
+      initialEntries: ['/editions?cursor=opaque%2F%2B%3D'],
     }),
   });
   await router.load();
+  expect(router.state.matches.at(-1)?.status).toBe('error');
   const html = renderToStaticMarkup(createElement(RouterProvider, { router }));
   expect(html).toContain(`href="${creatorEditionsHref('opaque/+=')}"`);
   expect(html).toContain(`href="${creatorEditionsContinuationHref()}"`);
@@ -307,7 +315,9 @@ test('A creator recognizes a bounded edition list item by authorized document or
   expect(controller.snapshot().edition?.revisionId).toBe(revisionId);
   expect(controller.snapshot().edition?.editionRevision).toBe('2');
   expect(review()).toContain('夜の航路');
-  expect(review()).not.toContain('checked=""');
+  const confirmation = review().match(/<[^>]*role="checkbox"[^>]*>/g);
+  expect(confirmation).toHaveLength(1);
+  expect(confirmation?.[0]).toContain('aria-checked="false"');
 
   fixture.failPublicationRead();
   await controller.publish();

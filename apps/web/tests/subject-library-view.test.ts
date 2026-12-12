@@ -4,6 +4,7 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createKernelClient } from '@rezics/client';
+import { visitorLibraryMarkup } from './subject-library-view.fixture';
 import * as start from '../.storybook/react-start';
 import { createFakeKernelFetch } from '../src/kernel/fake';
 import fixtures from '../src/kernel/fixtures.json';
@@ -32,7 +33,7 @@ const { subjectTabs } = await import('../src/features/pages/views');
 
 type Session = ReturnType<typeof useSession>;
 const signedOut: Session = { state: 'signed-out', subject: null, csrfToken: null };
-const viewer: Session = { state: 'signed-in', subject: 'reader-a', csrfToken: 'session-a' };
+const viewer = { state: 'signed-in', subject: 'reader-a', csrfToken: 'session-a' } satisfies Session;
 const sent: string[] = [];
 const native = createFakeKernelFetch(fixtures as never);
 const kernel = createKernelClient('https://kernel.invalid', {
@@ -49,6 +50,7 @@ if (!frame) throw new Error('Expected the current subject frame');
 const canonical = subjectHref({ id: frame.id, label: frame.title.text }, 'en').href;
 const current = `${canonical}/credits?realm=${qualifiedRealm}&node=cast&cursor=cast-next`;
 const personal: SubjectLibrarySlotData = {
+  provenance: { viewer: viewer.subject, csrfToken: viewer.csrfToken, subjectId: frame.id, readId: crypto.randomUUID() },
   session: 'signed-in',
   csrfToken: viewer.csrfToken,
   entryAvailable: true,
@@ -74,20 +76,27 @@ function frameElement(session?: Session) {
   });
 }
 
-async function readerMarkup(session: Session, client = new QueryClient(), path = current) {
-  client.setQueryData(['exposure', 'anonymous'], ['personal_library']);
+async function readerMarkup(
+  session: Session | undefined,
+  client: QueryClient,
+  path = current,
+  visitorOperations?: readonly string[],
+) {
   const root = createRootRoute({
     component: () =>
-      createElement(SubjectViewPage, {
-        page: loaded.page,
-        subjectLabel: frame.title.text,
-        locale: 'en',
-        messages: subjectPageMessages(),
-        view: 'credits',
-        frame: frameElement(session),
-        label: 'Credits',
-        renderJsonLd: false,
-      }),
+      session
+        ? createElement(SubjectViewPage, {
+            page: loaded.page,
+            subjectLabel: frame.title.text,
+            currentHref: path,
+            locale: 'en',
+            messages: subjectPageMessages(),
+            view: 'credits',
+            frame: frameElement(session),
+            label: 'Credits',
+            renderJsonLd: false,
+          })
+        : frameElement(),
   });
   const router = createRouter({
     routeTree: root,
@@ -98,9 +107,10 @@ async function readerMarkup(session: Session, client = new QueryClient(), path =
     },
   });
   await router.load();
-  const html = renderToStaticMarkup(
-    createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })),
-  );
+  const tree = createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router }));
+  const html = visitorOperations !== undefined
+    ? await visitorLibraryMarkup(tree, client, path, visitorOperations)
+    : renderToStaticMarkup(tree);
   if (!html) throw new Error(JSON.stringify(router.state.matches.map(({ status, error }) => ({ status, error }))));
   return html;
 }
@@ -110,9 +120,15 @@ describe('An ordinary non-overview subject view can use the same Library leaf fo
     const client = new QueryClient();
     sent.length = 0;
     try {
-      const html = await readerMarkup(signedOut, client);
+      const document = await readerMarkup(signedOut, client);
+      expect(document.match(/data-slot="subject-library"/g)).toHaveLength(1);
+      expect(client.getQueryCache().findAll({ queryKey: ['subject-library'] })).toHaveLength(1);
+      const html = await readerMarkup(signedOut, client, current, ['personal_library']);
       expect(html.match(/data-slot="subject-library"/g)).toHaveLength(1);
-      expect(html.match(/data-library-sign-in/g)).toHaveLength(1);
+      expect(html).toMatch(
+        /<details[^>]*data-slot="subject-tools"[^>]*><summary[^>]*>[\s\S]+?data-slot="subject-library"/,
+      );
+      expect(html.match(/<a\b[^>]*\sdata-library-sign-in\b/g)).toHaveLength(1);
       expect(html).toContain(`href="/auth/sign-in?return_to=${encodeURIComponent(current)}"`);
       expect(html).toContain('data-slot="subject-header"');
       expect(html).toContain('data-slot="view-tabs"');
@@ -121,7 +137,6 @@ describe('An ordinary non-overview subject view can use the same Library leaf fo
       expect(html).not.toContain('private-state');
       expect(html).not.toContain('name="csrf_token"');
       expect(sent).toEqual([]);
-      expect(client.getQueryCache().findAll({ queryKey: ['subject-library'] })).toHaveLength(1);
     } finally {
       client.clear();
     }
@@ -130,7 +145,9 @@ describe('An ordinary non-overview subject view can use the same Library leaf fo
   test('unrelated router contexts retain the existing canonical fallback for the actual current subject', async () => {
     const client = new QueryClient();
     try {
-      const html = await readerMarkup(signedOut, client, '/en/search?realm=borrowed&return_to=https%3A%2F%2Fevil.test');
+      const html = await readerMarkup(signedOut, client, '/en/search?realm=borrowed&return_to=https%3A%2F%2Fevil.test', [
+        'personal_library',
+      ]);
       expect(html).toContain(`href="/auth/sign-in?return_to=${encodeURIComponent(canonical)}"`);
       expect(html).not.toContain('return_to=https');
     } finally {
@@ -138,11 +155,20 @@ describe('An ordinary non-overview subject view can use the same Library leaf fo
     }
   });
 
-  test('plain companion frames still render without query or router context and make no personal read', () => {
-    const html = renderToStaticMarkup(frameElement());
-    expect(html).toContain('data-slot="subject-header"');
-    expect(html).toContain('data-slot="view-tabs"');
-    expect(html).not.toContain('data-slot="subject-library"');
+  test('a routed companion without a Library leaf offers navigation without starting any Library read', async () => {
+    const client = new QueryClient();
+    sent.length = 0;
+    try {
+      const html = await readerMarkup(undefined, client);
+      expect(html).toContain('data-slot="subject-header"');
+      expect(html).toContain('data-slot="subject-tools"');
+      expect(html).toContain('data-slot="view-tabs"');
+      expect(html).not.toContain('data-slot="subject-library"');
+      expect(client.getQueryCache().findAll({ queryKey: ['subject-library'] })).toHaveLength(0);
+      expect(sent).toEqual([]);
+    } finally {
+      client.clear();
+    }
   });
 
   test('unknown, unavailable and SSR viewers reserve space without sign-in flash or cached personal hydration', async () => {
@@ -161,13 +187,19 @@ describe('An ordinary non-overview subject view can use the same Library leaf fo
       ]) {
         const html = await readerMarkup(session, client);
         expect(html).toContain('min-h-9');
-        expect(html).not.toContain('data-library-sign-in');
+        expect(html).not.toMatch(/<a\b[^>]*\sdata-library-sign-in\b/);
         expect(html).not.toContain('Private reader state');
         expect(html).not.toContain('private-state');
       }
-      const html = await readerMarkup(signedOut, client);
-      expect(html).toContain('data-library-sign-in');
-      expect(html).not.toContain('private-state');
+      const guest = await readerMarkup(signedOut, client);
+      expect(guest).not.toMatch(/<a\b[^>]*\sdata-library-sign-in\b/);
+      expect(guest).not.toContain('private-state');
+      const denied = await readerMarkup(signedOut, client, current, []);
+      expect(denied).not.toMatch(/<a\b[^>]*\sdata-library-sign-in\b/);
+      expect(denied).not.toContain('private-state');
+      const admitted = await readerMarkup(signedOut, client, current, ['personal_library']);
+      expect(admitted).toMatch(/<a\b[^>]*\sdata-library-sign-in\b/);
+      expect(admitted).not.toContain('private-state');
     } finally {
       client.clear();
     }
@@ -189,9 +221,27 @@ describe('An ordinary non-overview subject view can use the same Library leaf fo
     }
     for (const csrfToken of [null, 'new-session-a']) {
       const read = subjectLibraryLeafQuery(frame, 'en', { ...viewer, csrfToken });
-      expect(read.enabled).toBe(true);
-      expect(read.select(personal)).toBe(personal);
+      // The server can inspect cache partitioning, but cannot initiate a personal read.
+      expect(read.enabled).toBe(false);
+      expect(read.queryKey).not.toEqual(query.queryKey);
+      const fresh = {
+        ...personal,
+        csrfToken,
+        provenance: { ...personal.provenance!, csrfToken, readId: crypto.randomUUID() },
+      };
+      expect(read.select(fresh)).toBe(fresh);
     }
+    const mounted = { lifetime: 'credits', admitted: true, isCurrent: () => true };
+    const active = subjectLibraryLeafQuery(frame, 'en', viewer, mounted);
+    const { provenance: _missing, ...unproven } = personal;
+    expect(active.select(personal)).toBe(personal);
+    expect(active.select(unproven).session).toBe('unavailable');
+    const denied = subjectLibraryLeafQuery(frame, 'en', viewer, { ...mounted, admitted: false });
+    expect(denied.select(personal).entry).toBeNull();
+    const retired = subjectLibraryLeafQuery(frame, 'en', viewer, { ...mounted, isCurrent: () => false });
+    expect(retired.select(personal).entry).toBeNull();
+    const replacement = subjectLibraryLeafQuery(frame, 'en', viewer, { ...mounted, lifetime: 'other-visit' });
+    expect(replacement.queryKey).not.toEqual(active.queryKey);
     const otherSubject = { ...frame, id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e99' };
     expect(subjectLibraryLeafQuery(otherSubject, 'en', viewer).select(personal).entry).toBeNull();
     expect(query.select({ ...personal, session: 'unavailable' }).session).toBe('unavailable');
@@ -211,7 +261,7 @@ describe('An ordinary non-overview subject view can use the same Library leaf fo
 
   test('concurrent reads deduplicate and a response from another session never enters the viewer cache', async () => {
     let reads = 0;
-    // Substitute only the personal transport result to exercise a session change while a request is in flight.
+    // Return the first reader's response to both requests, leaving admission and cache ownership intact.
     const source = spyOn(queries, 'subjectLibraryQuery').mockImplementation((...args) => ({
       ...subjectLibraryQuery(...args),
       queryFn: async () => {
@@ -221,15 +271,17 @@ describe('An ordinary non-overview subject view can use the same Library leaf fo
     }));
     const client = new QueryClient();
     try {
-      const owner = subjectLibraryLeafQuery(frame, 'en', viewer);
+      const mounted = { lifetime: 'credits', admitted: true, isCurrent: () => true };
+      const owner = subjectLibraryLeafQuery(frame, 'en', viewer, mounted);
       const result = await Promise.all([client.fetchQuery(owner), client.fetchQuery(owner)]);
       expect(result).toEqual([personal, personal]);
       expect(reads).toBe(1);
-      const changed = subjectLibraryLeafQuery(frame, 'en', {
-        state: 'signed-in',
-        subject: 'reader-b',
-        csrfToken: 'session-b',
-      });
+      const changed = subjectLibraryLeafQuery(
+        frame,
+        'en',
+        { state: 'signed-in', subject: 'reader-b', csrfToken: 'session-b' },
+        mounted,
+      );
       expect((await client.fetchQuery(changed)).session).toBe('unavailable');
       expect(client.getQueryData(changed.queryKey)?.entry).toBeNull();
       expect(JSON.stringify(client.getQueryData(changed.queryKey))).not.toContain('private-state');

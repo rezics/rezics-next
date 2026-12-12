@@ -9,6 +9,13 @@ import { fromPlainText } from '@rezics/document';
 import type { RevisedPost, WriteFailure } from '../../../threads/actions';
 import { sessionQueryKey } from '../../../reader/lifetime/index';
 import { PageStory, pagePaths, newThreadReady } from '../../page';
+import {
+  conversationDiscussion,
+  conversationFailure,
+  resetConversationExamples,
+} from '../../../kernel/fake/board-conversation';
+import { threadHref } from '../../../threads/thread-href';
+import { mountedReplyEditor } from '../threads/reply-editor-interaction';
 import { m } from '../../../paraglide/messages.js';
 import type { DocumentSnapshot } from '@rezics/document';
 import { InlinePostEditor, PostComposer } from '../../../threads/composer';
@@ -27,27 +34,44 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const reply = () => <PageStory visitor="Signed In" path={pagePaths['thread']} />;
+const reply = () => (
+  <PageStory visitor="Signed In" credentialMode="session" path={threadHref(conversationDiscussion)} />
+);
 const newThread = () => <PageStory visitor="Signed In" credentialMode="session" path={pagePaths['discussion-new']} />;
 let subjectQueries: string[] = [];
 let releaseLateSubjects: (() => void) | undefined;
+
+async function replyControls(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  const region = await canvas.findByRole('region', { name: m.thread_reply_label() });
+  const composer = within(region);
+  const editor = await mountedReplyEditor(composer);
+  const send = await composer.findByRole('button', { name: m.thread_write_send() });
+  await expect(send).toBeDisabled();
+  return { canvas, composer, editor, send };
+}
+
 const emptyReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
-  const view = within(canvasElement);
-  const send = await view.findByRole('button', { name: m.thread_write_send() });
+  const { canvas, editor, send } = await replyControls(canvasElement);
+  const write = canvas.getByRole('button', { name: m.conversation_write_reply() });
+  write.focus();
+  await userEvent.keyboard('{Enter}');
+  await waitFor(() => expect(editor).toHaveFocus());
   await expect(send).toBeDisabled();
 };
 const textReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
-  const view = within(canvasElement);
-  const editor = await view.findByRole('textbox', { name: m.thread_reply_label() });
+  const { editor, send } = await replyControls(canvasElement);
   await userEvent.click(editor);
-  await userEvent.keyboard('A thoughtful reply with a few lines.');
+  await userEvent.keyboard('The first time I followed the journey.{Enter}This time I listened for the pauses.');
+  await expect(editor).toHaveTextContent('The first time I followed the journey.');
+  await expect(editor).toHaveTextContent('This time I listened for the pauses.');
+  await waitFor(() => expect(send).toBeEnabled());
 };
 const imageReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
-  const view = within(canvasElement);
-  const editor = await view.findByRole('textbox', { name: m.thread_reply_label() });
+  const { composer, editor } = await replyControls(canvasElement);
   await userEvent.click(editor);
-  await userEvent.click(await view.findByRole('button', { name: m.editor_image() }));
-  const dialog = await view.findByRole('dialog', { name: m.editor_image() });
+  await userEvent.click(await composer.findByRole('button', { name: m.editor_image() }));
+  const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.editor_image() });
   await userEvent.upload(
     within(dialog).getByLabelText(m.editor_upload_file()),
     new File(
@@ -65,13 +89,15 @@ const imageReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => 
   await userEvent.click(within(dialog).getByRole('button', { name: m.editor_insert_image() }));
 };
 const refusalPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
-  const view = within(canvasElement);
-  const editor = await view.findByRole('textbox', { name: m.thread_reply_label() });
+  const { composer, editor, send } = await replyControls(canvasElement);
+  const response = 'I have a printing with a different illustration on that page.';
   await userEvent.click(editor);
-  await userEvent.keyboard('A reply that the story will refuse to send.');
-  await waitFor(async () => expect(await view.findByRole('button', { name: m.thread_write_send() })).toBeEnabled());
-  await userEvent.click(await view.findByRole('button', { name: m.thread_write_send() }));
-  await view.findByRole('alert');
+  await userEvent.keyboard(response);
+  await waitFor(() => expect(send).toBeEnabled());
+  await userEvent.click(send);
+  await expect(await composer.findByRole('alert')).toHaveTextContent(m.thread_write_unavailable());
+  await expect(editor).toHaveTextContent(response);
+  await expect(composer.getByRole('button', { name: m.thread_recovery_retry_original() })).toBeEnabled();
 };
 const longThreadPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
   const view = within(canvasElement);
@@ -181,7 +207,12 @@ export const ReplyWithText: Story = {
   play: textReplyPlay,
 };
 export const ReplyWithImage: Story = { name: 'Reply / With image', play: imageReplyPlay, render: reply };
-export const ReplyRefusal: Story = { name: 'Reply / Refusal', play: refusalPlay, render: reply };
+export const ReplyRefusal: Story = {
+  name: 'Reply / Refusal',
+  beforeEach: resetConversationExamples,
+  render: () => <PageStory visitor="Signed In" credentialMode="session" path={threadHref(conversationFailure)} />,
+  play: refusalPlay,
+};
 export const NewThreadEmpty: Story = { name: 'New thread / Empty', play: newThreadReady, render: newThread };
 export const NewThreadLong: Story = {
   tags: ['interaction'],
@@ -261,11 +292,13 @@ export const NewThreadDeparture: Story = {
     const view = within(canvasElement);
     const title = await view.findByLabelText(m.thread_title_label());
     await userEvent.type(title, 'An opening that is not saved yet');
-    const destination = view.getByRole('link', { name: m.board_directory_discussion() });
+    const destination = within(view.getByRole('article')).getByRole('link', { name: m.board_directory_discussion() });
+    await expect(destination).toHaveAttribute('href', `/${getLocale()}/discussions`);
     await userEvent.click(destination);
     let dialog = await screen.findByRole('alertdialog', { name: m.thread_authoring_leave_title() });
     await expect(dialog).toHaveTextContent(m.thread_authoring_leave_unsaved());
     await userEvent.click(within(dialog).getByRole('button', { name: m.thread_authoring_stay() }));
+    await waitFor(() => expect(destination).toHaveFocus());
     await expect(title).toHaveValue('An opening that is not saved yet');
     await userEvent.click(destination);
     dialog = await screen.findByRole('alertdialog', { name: m.thread_authoring_leave_title() });

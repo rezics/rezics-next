@@ -49,6 +49,15 @@ export type ZoneCollectionReadDependencies = {
 };
 export type ZoneCollectionReads = {
     readCollection(actor: Actor, id: string, deadline: number): Promise<ZoneCollectionProjection>;
+    listMembers(actor: Actor, id: string, options: {
+        limit: number;
+    }, deadline: number): Promise<{
+        members: readonly {
+            id: string;
+            subjectId: string;
+            note: string | null;
+        }[];
+    }>;
     projectPublic(value: ZoneCollectionProjection): ZoneCollectionPublicView;
     isConcealed(error: unknown): boolean;
 };

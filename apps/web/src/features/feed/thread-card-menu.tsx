@@ -1,7 +1,9 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { BookmarkIcon, BellIcon } from 'lucide-react';
 import type { MenuEntry } from '@rezics/ui/menu';
-import { Button } from '@rezics/ui/shadcn/button';
+import { pillClass } from './action-bar';
+import { cn } from '@rezics/ui/utils';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { FavoriteButton, ThreadFavoriteProvider } from '../../favorites/entry';
 import { m } from '../../paraglide/messages.js';
@@ -24,7 +26,79 @@ type Props = {
   extraEntries?: MenuEntry[];
 };
 
-/** Private point controls mount only for the card action the reader activates. */
+export function FeedCardHeader({ children, menu }: { children?: ReactNode; menu: ReactNode }) {
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-slot="feed-card-header">
+      <div className="min-w-0 flex-1">{children}</div>
+      <div
+        className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-2 self-start"
+        data-slot="feed-card-menu"
+      >
+        {menu}
+      </div>
+    </div>
+  );
+}
+
+/** Load the personal slot only when the reader asks to save this exact post or thread. */
+export function ThreadCardSave({ threadId, postId, title, href, reader, origin }: Props) {
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const label = m.favorites_save();
+  if (!reader)
+    return (
+      <a
+        data-slot="feed-save"
+        href={websiteSignInHref(href)}
+        aria-label={label}
+        title={label}
+        className={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), pillClass)}
+      >
+        <BookmarkIcon aria-hidden />
+      </a>
+    );
+  return (
+    <>
+      <Button
+        data-slot="feed-save"
+        ref={trigger}
+        type="button"
+        variant="ghost"
+        size="sm"
+        className={pillClass}
+        title={label}
+        aria-label={label}
+        aria-haspopup="dialog"
+        onClick={() => {
+          if (origin.isCurrent()) setOpen(true);
+        }}
+      >
+        <BookmarkIcon aria-hidden />
+      </Button>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent showCloseButton={false} finalFocus={trigger}>
+          <DialogTitle>{m.favorites_heading()}</DialogTitle>
+          <DialogDescription>{title}</DialogDescription>
+          {open && (
+            <ThreadFavoriteProvider
+              threadId={threadId}
+              postIds={postId ? [postId] : []}
+              pageReady
+              pageOwner={origin.key}
+              isCurrent={origin.isCurrent}
+            >
+              <FavoriteButton showStatus {...(postId ? { postId } : {})} />
+            </ThreadFavoriteProvider>
+          )}
+          <DialogClose render={<Button type="button" variant="outline" />}>
+            {m.report_copy_recovery_close()}
+          </DialogClose>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 export function ThreadCardMenu({
   threadId,
   postId,
@@ -38,78 +112,53 @@ export function ThreadCardMenu({
   watch,
   extraEntries = [],
 }: Props) {
-  const [selected, setSelected] = useState<'favorite' | 'watch' | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const host = useRef<HTMLDivElement>(null);
-  const favoriteLabel = m.favorites_heading();
+
   const watchLabel = m.thread_watch_watch();
   const signIn = websiteSignInHref(href);
-  const personalEntry = (action: 'favorite' | 'watch', label: string, icon: ReactNode): MenuEntry =>
-    reader
-      ? {
-          type: 'item',
-          label,
-          icon,
-          onSelect: () => {
-            if (origin.isCurrent()) {
-              setSelected(action);
-              setDialogOpen(true);
-            }
-          },
-        }
-      : { type: 'link', label, icon, href: signIn };
-  const entries = [
-    personalEntry('favorite', favoriteLabel, <BookmarkIcon />),
-    ...(watch === false ? [] : [personalEntry('watch', watchLabel, <BellIcon />)]),
-    ...extraEntries,
-  ];
-
+  const watchEntry: MenuEntry = reader
+    ? {
+        type: 'item',
+        label: watchLabel,
+        icon: <BellIcon />,
+        onSelect: () => {
+          if (origin.isCurrent()) {
+            setDialogOpen(true);
+          }
+        },
+      }
+    : { type: 'link', label: watchLabel, icon: <BellIcon />, href: signIn };
+  const entries = watch === false ? extraEntries : [watchEntry, ...extraEntries];
   return (
-    <div ref={host} data-slot="thread-card-menu" className="min-w-0 max-w-full">
+    <div ref={host} data-slot="thread-card-menu" className="contents">
       <ResourceMoreActions
         target={postId ? { kind: 'post', id: postId } : { kind: 'thread', id: threadId }}
         verification={verification}
         extraEntries={entries}
+        shareTitle={title}
         showCopyLink={shareHref !== undefined}
         {...(shareHref ? { canonicalHref: shareHref } : {})}
         sourceIsCurrent={sourceIsCurrent}
       />
-      {selected && reader ? (
-        <Dialog
-          open={dialogOpen}
-          onOpenChange={setDialogOpen}
-          onOpenChangeComplete={(open) => {
-            if (!open) setSelected(null);
-          }}
-        >
+      {reader && watch !== false ? (
+        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogContent finalFocus={() => host.current?.querySelector('button') ?? undefined} showCloseButton={false}>
             <div className="min-w-0 space-y-2 break-words">
-              <DialogTitle>{selected === 'favorite' ? favoriteLabel : watchLabel}</DialogTitle>
+              <DialogTitle>{watchLabel}</DialogTitle>
               <DialogDescription>{title}</DialogDescription>
             </div>
-            {selected === 'favorite' ? (
-              <ThreadFavoriteProvider
+            {watch || (
+              <ThreadWatch
                 threadId={threadId}
-                postIds={postId ? [postId] : []}
-                pageReady
-                pageOwner={origin.key}
+                session="signed-in"
+                sessionKnown
+                viewerId={reader}
+                sessionStamp={origin.key}
+                admitted
+                returnTo={href}
                 isCurrent={origin.isCurrent}
-              >
-                <FavoriteButton showStatus {...(postId ? { postId } : {})} />
-              </ThreadFavoriteProvider>
-            ) : (
-              watch || (
-                <ThreadWatch
-                  threadId={threadId}
-                  session="signed-in"
-                  sessionKnown
-                  viewerId={reader}
-                  sessionStamp={origin.key}
-                  admitted
-                  returnTo={href}
-                  isCurrent={origin.isCurrent}
-                />
-              )
+              />
             )}
             <DialogClose render={<Button type="button" variant="outline" />}>
               {m.report_copy_recovery_close()}

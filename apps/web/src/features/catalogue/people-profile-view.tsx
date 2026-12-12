@@ -40,6 +40,8 @@ type Session = 'unknown' | 'signed-in' | 'signed-out' | 'unavailable';
 type CorrectionReloadIntent = { opener: HTMLButtonElement; scope: string; completed: boolean };
 
 const peopleActionTarget = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const creditTarget = 'min-h-11 min-w-11 md:pointer-fine:min-h-8';
+const creditActionTarget = `h-auto ${creditTarget} max-w-full whitespace-normal [overflow-wrap:anywhere]`;
 const peopleLinkTarget =
   'inline-flex max-w-full items-center whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
@@ -155,7 +157,7 @@ function ProfileIntro({
               <ContentItemTitleLink
                 stretch={false}
                 lang={workTitle.lang ?? undefined}
-                className={peopleLinkTarget + ' underline underline-offset-4'}
+                className={`${peopleLinkTarget} ${creditTarget} underline underline-offset-4`}
                 href={subjectHref({ id: work.id, label: workTitle.text }, locale).href}
               >
                 {workTitle.text || m.subject_value_unlabelled({}, o)}
@@ -164,7 +166,7 @@ function ProfileIntro({
             <p>{m.people_profile_credit_help({}, o)}</p>
             {read.credits.length ? (
               <a
-                className={buttonVariants({ variant: 'outline', className: peopleActionTarget + ' self-start' })}
+                className={buttonVariants({ variant: 'outline', className: creditActionTarget + ' self-start' })}
                 href={`${subjectHref({ id: work.id, label: workTitle.text }, locale).href}/relation-edit`}
               >
                 {m.relation_title({}, o)}
@@ -178,7 +180,7 @@ function ProfileIntro({
             >
               <NativeDisclosureSummary
                 className={
-                  peopleActionTarget +
+                  creditActionTarget +
                   ' cursor-pointer content-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
                 }
               >

@@ -41,6 +41,8 @@ test('a withheld favorite keeps the private note and no source destination, with
   expect(html).toContain(m.favorites_remove());
   expect(html).not.toContain(m.rw_personal_confirm());
   const editable = render([entry], { edit: true });
+  expect(editable).toContain(entry.note!);
+  expect(editable).not.toContain('<textarea');
   expect(editable).toContain(m.favorites_edit_note());
   expect(editable).not.toContain(m.favorites_remove());
 });

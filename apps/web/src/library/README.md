@@ -45,11 +45,20 @@ confirmation, affected identity, warnings and truthful outcomes together inside 
 native ordering explanations use About this Collection view. Member-read failures and viewer-action availability
 remain at their reading locations. The editing organizer keeps its separate canvas and owner controls.
 
+Filtered curated results expose subjects without editable occurrence IDs or notes. Visitor pages omit concealed
+subjects and retain each visible row's original response index for binding viewer facts. The collection total
+stays withheld on filtered and partial visitor pages.
+
 An exhausted empty first members page shows the Collection or filter empty state. An empty continuing or
 later page reports page-local absence and retains the available continuation. A later page can restart at
 the first members page while preserving layout and accepted filters. Preparing, failed and unavailable reads
 have their own status and recovery. An owned collection window filled with saved queries shows those queries
 through the owner directory.
+
+On a multi-item reading page with a first or next page link, **Page links** moves focus to the members navigation.
+It repeats the Collection title and explains which page the item positions refer to. Tab reaches the existing links
+first, then **Back to list controls** returns to the first enabled reading control. Neither jump changes the address,
+selection, item return, sort or filter. Empty pages keep their existing recovery links without a skip control.
 
 Disclosures add no reads, scans, hydration or command paths. Signed-out readers can browse without entering the
 bulk forms; opening a form never grants authority or replaces native unavailable text. Closing and reopening retains
@@ -122,9 +131,14 @@ replacing the reader, authorization, locale or route visit cancels the pending h
 
 Available metadata supplies chapter titles. Withheld metadata becomes a neutral unavailable row without a title,
 address or open action. Available links use the hosted reader's public `hostedBookHref` with the exact saved Subject,
-Catalogue, publication revision and occurrence; no latest-publication or latest-chapter fallback is allowed. The
-mounted reader independently rechecks access. External response decoding checks the complete native metadata shape
-and rejects mismatched occurrence or target revision/digest associations before showing titles.
+Catalogue, publication revision, occurrence and saved language. The mounted reader independently rechecks access.
+A saved chapter and a Progress session identify either an original document in that Catalogue (`bodyDocument`)
+or a reused Post (`bodyPost`), together with the exact body revision and digest. The Catalogue opening cannot
+serve as a chapter. Before showing a title, Continue matches the disclosed metadata to the saved source kind,
+document or Post ID, occurrence, revision and digest. For an original it also checks the Catalogue ID.
+A mismatched or incomplete address never falls back to the latest release, another source or another language.
+The checkpoint carries the paragraph position. Progress omits it. Passage notebooks use the same chapter
+address with a required block ID and a zero offset.
 
 The native owner is [hosted-reading](../../../../services/kernel/src/library/contract/hosted-reading.ts).
 Decision: saved Books use the installed generated `client.libraryHostedReading.checkpoints.get(options)` operation
@@ -164,6 +178,9 @@ The curated reader uses its existing actions submenu and the dynamic reader uses
 
 Each Collection identity occurs once within navigation. A state Collection becomes a shortcut only by pinning.
 An unavailable pin keeps its position without a link. The directory owns pin management and pagination.
+An empty first page puts the single admitted New collection action beside its guidance. A populated page
+or sparse continuation keeps creation and layout in the header. Search remains in the shell. Library list
+and preview requests use the FULL view, distinct from the Settings privacy inventory on the same endpoint.
 Each Collection row has one primary link named for its title. A chevron marks the destination. Sign-in rows
 also name the required action and carry the return address. Pin, copy and rule actions stay independent.
 [Saved queries](saved-query-directory.md) share the same window and pager as the ordinary directory rows.
@@ -179,7 +196,16 @@ supplies counts. The Collection count accompanies All Collections under its own 
 and retries remain visible outside the selector. Changing a state starts on page one with the other explicit
 choices intact. The pre-hydration disclosure uses the same GET links. The Type or independent label stays visible.
 Sort details and saved display preferences expand in place.
-First use has one Browse action and only offers imports admitted for their registered preview operations.
+The summary reads again when Entry-list admission arrives or its dispatch credentials change. A response
+from an earlier grant cannot install counts for the current visit. Only admitted, unfiltered first-page rows
+and a matching zero total establish first use. That view keeps the state and type filters, hides sort and
+layout controls, and offers one Browse action plus imports admitted for their registered preview operations.
+Every successful empty page omits sorting and display controls. Without a confirmed zero, an exhausted,
+unfiltered first page describes only that page and offers Browse and admitted imports. Filtered views keep
+their clear actions. A later empty page keeps its return to the first page and any supplied continuation.
+Collection shortcuts have their own loading and failure feedback. Retry reads only Collections under the
+current viewer and address, keeping the shelf and pins in place. Show the Collection count only when both
+the shortcut read and summary are available.
 
 Continue follows the shelf. Layout and column changes retain the installed page, cursor and selection. Shared
 shelf primitives keep their existing interfaces. Missing progress meaning and finish history use explicit text,
@@ -467,6 +493,14 @@ by the production Collection read. Successful empty grants stay current. Decisio
 controls remain unavailable; undocumented object fields and visible Entry/vote facts never grant navigation or
 dispatch. Preserve occurrence row keys and original Subjects while the producer delivers its typed closure.
 
+## Private label choices on a subject
+
+An existing picker choice opens the same member shelf as its label directory link, using the catalogue ID.
+Proposed names have no shelf. Only a matching received label ID can lead to the existing removal review.
+Keep returns focus to the initiating control. Confirmation still requires the current assignment ID, revision
+and private read. The inline Undo identifies the removed label by its name at confirmation when available.
+That name stays with the private receipt and never selects a restore target.
+
 ## Label catalogue cursor windows
 
 Decision: Labels retains at most eight admitted predecessor cursors plus the current coordinate in the existing
@@ -560,6 +594,8 @@ focus keeps its current target. The session's explicit return uses its existing 
 Decision: put the ordered occurrence canvas before secondary metadata and presentation, keep one visible save area,
 and pair publication candidates with an explicit review and confirmation; preserve the existing writers and lifetimes.
 The current page alone supplies selection and positions. Repeated Subjects keep separate occurrence IDs and notes.
+Submitting a new position edits only the current draft, even with unsaved metadata or notes. Focus follows the
+moved occurrence's position control. Leaving the page still requires review until the draft is saved or discarded.
 Transfer tools are a labelled disclosure; the captured source/destination, revisions, exact anchor and every selected
 occurrence stay visible in review. Cancel opens the tools before returning focus to the destination heading, even if
 the tools were collapsed during review. Recovery keeps independent source and destination observations and immutable

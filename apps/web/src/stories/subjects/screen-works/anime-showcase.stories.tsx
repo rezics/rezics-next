@@ -1,8 +1,8 @@
-import { useLayoutEffect, useState } from 'react';
+import { useCallback } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { View } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { revealSubjectView } from '../open-view';
+import { revealSubjectView, toggleSubjectDisclosure } from '../open-view';
 import { WorkRatingSourcesContext } from '../../../features/pages/work-rating-sources';
 import { animeWorkRatingSources } from '../../work-rating-sources';
 import { m } from '../../../paraglide/messages.js';
@@ -18,13 +18,14 @@ import {
   animeSeasons,
   animeSpecial,
   animeSummary,
+  animeSynopsisDocument,
   filmCastSize,
   filmClips,
   filmStills,
 } from '../../../kernel/fixtures/anime-showcase';
 import { selectAnimeShowcase, type AnimeScenario } from '../../../kernel/fake/anime-showcase';
 import { screenEpisodeSubjectHref } from '../../../features/catalogue/screen-episode-reader/navigation';
-import { subjectVisitReturn } from '../../../features/pages/subject-visit-navigation';
+import { subjectVisitReturn, summaryReadingReturn } from '../../../features/pages/subject-visit-navigation';
 import { subjectHref, subjectViewHref } from '../../../subject/subject-href';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
@@ -89,13 +90,10 @@ function AnimeStory({
   realm?: boolean;
 }) {
   const locale = getLocale();
-  const [ready, setReady] = useState(false);
-  useLayoutEffect(() => {
+  const prepareFixture = useCallback(() => {
     selectAnimeShowcase(scenario);
-    setReady(true);
     return () => selectAnimeShowcase();
-  }, [scenario, locale, member, entry, realm]);
-  if (!ready) return null;
+  }, [scenario]);
   return (
     <WorkRatingSourcesContext.Provider
       value={
@@ -106,6 +104,7 @@ function AnimeStory({
     >
       <PageStory
         key={`${locale}:${member}:${entry}:${view}:${scenario}:${realm}`}
+        prepareFixture={prepareFixture}
         previewNewTabs
         visitor={member ? 'Signed In' : 'Signed Out'}
         accountId={member ? accounts.accounts[0]!.id : undefined}
@@ -139,6 +138,23 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+async function seriesReadsReady(canvasElement: HTMLElement) {
+  const page = within(canvasElement);
+  await waitFor(() => {
+    const counts = page.getByRole('group', { name: m.subject_reaction_counts_group() });
+    expect(counts).toHaveAttribute('aria-busy', 'false');
+    expect(counts.querySelector('[data-slot="reactions"]')).toHaveAccessibleName(m.reaction_reactions());
+    expect(within(counts).queryByRole('button')).toBeNull();
+    expect(page.queryByText(m.subject_reaction_recovery_failure())).toBeNull();
+    expect(page.queryByText(m.subject_reaction_recovery_pending())).toBeNull();
+    expect(page.queryByText(m.subject_purchase_pending())).toBeNull();
+    expect(page.queryByText(m.subject_purchase_unavailable())).toBeNull();
+    expect(page.queryByText(m.subject_purchase_denied())).toBeNull();
+    expect(page.queryByRole('button', { name: m.subject_purchase_retry() })).toBeNull();
+    expect(canvasElement.querySelector('[data-slot="subject-public-offers"]')).toBeNull();
+  });
+}
+
 export const Series: Story = {
   name: 'Anime · series',
   render: () => <AnimeStory />,
@@ -146,6 +162,7 @@ export const Series: Story = {
     const locale = getLocale();
     const slot = (name: string) => canvasElement.querySelector(`[data-slot="${name}"]`);
     await waitFor(() => expect(slot('screen-credit-highlights')).toBeVisible());
+    await seriesReadsReady(canvasElement);
     const highlights = slot('screen-credit-highlights') as HTMLElement;
     const directors = highlights.querySelector('[data-screen-field="schema:director"] dd') as HTMLElement;
     await expect(
@@ -160,13 +177,38 @@ export const Series: Story = {
       'href',
       subjectHref(animeCharacter, locale).href,
     );
-    const synopsis = within(slot('summary-disclosure') as HTMLElement);
-    const thirdParagraph = /The first season follows a year of departures and reunions/;
-    await expect(synopsis.getByText(thirdParagraph)).not.toBeVisible();
-    await userEvent.click(synopsis.getByText(m.subject_summary_expand()));
-    await expect(synopsis.getByText(thirdParagraph)).toBeVisible();
-    await userEvent.click(synopsis.getByText(m.subject_summary_collapse()));
-    await expect(synopsis.getByText(thirdParagraph)).not.toBeVisible();
+    const passage = canvasElement.querySelector<HTMLElement>('[data-slot="summary-disclosure"]')!;
+    const synopsis = within(passage);
+    const preview = () => passage.querySelector('[data-disclosure-preview]');
+    // The expanded document installs new block nodes. Always inspect the currently mounted paragraph.
+    const thirdParagraph = () => synopsis.getByText(/The first season follows a year of departures and reunions/);
+    const more = synopsis.getByText(m.subject_summary_expand());
+    const toggle = more.closest('summary')!;
+    const evidence = () =>
+      within(canvasElement).getByRole<HTMLAnchorElement>('link', { name: m.subject_synopsis_evidence() });
+    const returnSelection = () => {
+      const via = new URL(evidence().href).searchParams.get('via');
+      return via ? summaryReadingReturn(new URL(via, document.baseURI).hash) : undefined;
+    };
+    const { id: documentId, candidateId, digest } = animeSynopsisDocument();
+    const selection = { documentId, candidateId, digest, locale, focus: 'evidence' };
+    await expect(more).toBeVisible();
+    await expect(preview()).toBeVisible();
+    await expect(thirdParagraph()).not.toBeVisible();
+    await expect(evidence()).toBeVisible();
+    await expect(returnSelection()).toMatchObject(selection);
+    await expect(returnSelection()?.expanded).toBeUndefined();
+    await toggleSubjectDisclosure(toggle, true);
+    await waitFor(() => expect(returnSelection()).toMatchObject({ ...selection, expanded: true }));
+    await expect(synopsis.getByText(m.subject_summary_collapse())).toBeVisible();
+    await expect(preview()).not.toBeVisible();
+    await waitFor(() => expect(thirdParagraph()).toBeVisible());
+    await toggleSubjectDisclosure(toggle, false);
+    await waitFor(() => expect(returnSelection()?.expanded).toBeUndefined());
+    await expect(returnSelection()).toMatchObject(selection);
+    await expect(more).toBeVisible();
+    await expect(preview()).toBeVisible();
+    await expect(thirdParagraph()).not.toBeVisible();
 
     const episodes = canvasElement.querySelector('[data-screen-episode-list]')!;
     const metadata = slot('screen-metadata')!;
@@ -183,10 +225,12 @@ export const Series: Story = {
     credits.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(activeTab('credits')).toHaveAttribute('aria-current', 'page'));
-    const overview = activeTab('overview')!;
+    const overview = canvasElement.querySelector<HTMLAnchorElement>('[data-slot="subject-header"] #subject-heading a')!;
+    await expect(overview.href).toBe(activeTab('overview')!.href);
     overview.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => expect(activeTab('overview')).toHaveAttribute('aria-current', 'page'));
+    await seriesReadsReady(canvasElement);
   },
 };
 export const Film: Story = {
@@ -208,7 +252,9 @@ export const FilmInteractions: Story = {
     const coverViewer = await within(canvasElement.ownerDocument.body).findByRole('dialog', {
       name: animeSpecial.label,
     });
-    await expect(within(coverViewer).getByRole('link', { name: 'Authored Observatory artwork' })).toBeVisible();
+    await waitFor(() =>
+      expect(within(coverViewer).getByRole('link', { name: 'Authored Observatory artwork' })).toBeVisible(),
+    );
     await userEvent.click(within(coverViewer).getByRole('button', { name: m.subject_cover_close() }));
     await waitFor(() => expect(showCover).toHaveFocus());
     const facts = canvasElement.querySelector('[data-slot="screen-metadata"]')!;
@@ -259,7 +305,7 @@ export const FilmInteractions: Story = {
       ),
     );
     await userEvent.click(
-      canvasElement.querySelector<HTMLAnchorElement>('[data-slot="view-tabs"] [data-view="overview"]')!,
+      canvasElement.querySelector<HTMLAnchorElement>('[data-slot="subject-header"] #subject-heading a')!,
     );
     await waitFor(() =>
       expect(canvasElement.querySelector('[data-slot="view-tabs"] [data-view="overview"]')).toHaveAttribute(
@@ -344,7 +390,10 @@ export const RatingSources: Story = {
     await expect(ratings.getByText(m.subject_ratings_provenance())).not.toBeVisible();
   },
 };
-export const SignedOut: Story = { render: () => <AnimeStory member={false} /> };
+export const SignedOut: Story = {
+  render: () => <AnimeStory member={false} />,
+  play: ({ canvasElement }) => seriesReadsReady(canvasElement),
+};
 export const Contents: Story = { render: () => <AnimeStory view="contents" /> };
 export const Characters: Story = { render: () => <AnimeStory view="characters" /> };
 export const Credits: Story = { render: () => <AnimeStory view="credits" /> };
@@ -366,6 +415,31 @@ export const SparseSeason: Story = {
     for (const slot of ['screen-credit-highlights', 'profile-group-cast', 'profile-group-credits', 'screen-metadata']) {
       await expect(canvasElement.querySelector(`[data-slot="${slot}"]`)).toBeNull();
     }
+  },
+};
+// Keep each failure visible until the reader chooses its own recovery action.
+export const FailedReactionCounts: Story = {
+  render: () => <AnimeStory scenario="failed-counts" />,
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    await expect(await page.findByText(m.subject_reactions_unavailable())).toBeVisible();
+    await expect(page.getByRole('button', { name: m.subject_reaction_counts_retry() })).toBeEnabled();
+  },
+};
+export const FailedOwnReaction: Story = {
+  render: () => <AnimeStory scenario="failed-own-reaction" />,
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    await expect(await page.findByText(m.subject_reaction_recovery_failure())).toBeVisible();
+    await expect(page.getByRole('button', { name: m.subject_reaction_recovery_retry() })).toBeEnabled();
+  },
+};
+export const FailedListings: Story = {
+  render: () => <AnimeStory scenario="failed-listings" />,
+  async play({ canvasElement }) {
+    const page = within(canvasElement);
+    await expect(await page.findByText(m.subject_purchase_unavailable())).toBeVisible();
+    await expect(page.getByRole('button', { name: m.subject_purchase_retry() })).toBeEnabled();
   },
 };
 export const FailedEpisodeRetry: Story = {

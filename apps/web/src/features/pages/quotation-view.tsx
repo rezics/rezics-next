@@ -1,6 +1,7 @@
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { ArrowUp, ExternalLink } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { pageLanguageName } from './locale-presentation';
 import { correctionProposalAvailability } from '../catalogue/statement-edit-application';
@@ -29,7 +30,7 @@ import { webUrl } from './shared';
 
 const actionClass = 'h-auto min-h-11 md:pointer-fine:min-h-8 max-w-full whitespace-normal wrap-anywhere';
 const linkClass =
-  'inline-flex min-h-11 md:pointer-fine:min-h-8 max-w-full items-center whitespace-normal underline decoration-border underline-offset-4 hover:decoration-current [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'inline-flex min-h-11 md:pointer-fine:min-h-8 max-w-full scroll-mt-24 scroll-mb-24 items-center gap-1.5 whitespace-normal underline decoration-border underline-offset-4 hover:decoration-current [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 export type QuotationTransport = {
   read: (input: {
@@ -155,40 +156,63 @@ function textStatus(text: QuotationText, locale: string) {
   return m.quotation_unavailable({}, o);
 }
 
+function publicSource(href: string) {
+  if (!webUrl(href) || !/^https?:\/\//i.test(href) || /[\\\u0000-\u001f\u007f]/u.test(href)) return;
+  const url = new URL(href);
+  if (!url.username && !url.password) return href;
+}
+
 function SourcePart({
   part,
+  position,
   locale,
   returnTo,
   context,
 }: {
   part: QuotationPart;
+  position: string;
   locale: string;
   returnTo: string;
   context: string;
 }) {
-  const status = partStatus(part, locale);
-  const value = part.value ?? part.id;
+  const description = useId();
+  const externalHref = part.status === 'current' && part.href ? publicSource(part.href) : undefined;
+  const status =
+    partStatus(part, locale) ?? (part.href && !externalHref ? m.quotation_unsupported({}, option(locale)) : undefined);
   const internalHref =
     part.status === 'current' && part.id && part.value
       ? subjectHref({ id: part.id, label: part.value }, locale).href
       : undefined;
-  const externalHref = part.status === 'current' && part.href && webUrl(part.href) ? part.href : undefined;
-  const internalReturnHref = internalHref && contextualVisitHref(internalHref, context, returnTo, locale);
   return (
     <li className="min-w-0 text-sm leading-relaxed wrap-anywhere">
-      <span className="me-2 text-muted-foreground">{part.label}:</span>
+      <span id={description} className="me-2 text-muted-foreground">
+        {part.label}
+        {externalHref && <span className="sr-only"> {m.catalogue_context_new_tab({}, option(locale))}</span>}
+      </span>
       {status ? (
         <span>{status}</span>
       ) : externalHref ? (
-        <a className={linkClass} href={externalHref} target="_blank" rel="noopener noreferrer">
-          {value}
+        <a
+          aria-describedby={description}
+          className={linkClass}
+          href={externalHref}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          <bdi className="min-w-0">{externalHref}</bdi>
+          <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
         </a>
       ) : internalHref ? (
-        <a className={linkClass} href={internalReturnHref}>
-          {value}
+        <a
+          className={linkClass}
+          aria-describedby={description}
+          data-quotation-place={JSON.stringify([position, part.property, part.id])}
+          href={contextualVisitHref(internalHref, context, returnTo, locale)}
+        >
+          <bdi>{part.value}</bdi>
         </a>
       ) : (
-        <span lang={part.language}>{value}</span>
+        <span lang={part.language}>{part.value}</span>
       )}
     </li>
   );
@@ -276,7 +300,14 @@ function Evidence({
       {qualifiers.length > 0 && (
         <ul className="space-y-2 text-sm">
           {qualifiers.map((part, index) => (
-            <SourcePart key={index} part={part} locale={locale} returnTo={returnTo} context={context} />
+            <SourcePart
+              key={index}
+              position={`qualifier:${index}`}
+              part={part}
+              locale={locale}
+              returnTo={returnTo}
+              context={context}
+            />
           ))}
         </ul>
       )}
@@ -298,8 +329,15 @@ function Evidence({
                 </p>
                 {reference.parts.length ? (
                   <ul className="space-y-1">
-                    {reference.parts.map((part, index) => (
-                      <SourcePart key={index} part={part} locale={locale} returnTo={returnTo} context={context} />
+                    {reference.parts.map((part, partIndex) => (
+                      <SourcePart
+                        key={partIndex}
+                        position={`reference:${index}:${partIndex}`}
+                        part={part}
+                        locale={locale}
+                        returnTo={returnTo}
+                        context={context}
+                      />
                     ))}
                   </ul>
                 ) : (
@@ -347,6 +385,7 @@ function QuotationStatement({
           className="min-w-0 space-y-4"
           data-statement-id={text.statementId}
           data-quotation-version={text.statementId}
+          data-quotation-owner={text.statementId && JSON.stringify(['text', text.property, text.statementId])}
         >
           {unavailable ? (
             <p role="status">{unavailable}</p>
@@ -390,14 +429,27 @@ function ContextAssertion({
   returnTo: string;
   readingContext: string;
 }) {
+  const role = useId();
   return (
     <li className="grid min-w-0 items-baseline gap-x-5 gap-y-1 py-3 wrap-anywhere sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]">
-      <h3 className="text-sm font-medium text-muted-foreground">{contextRole(context.kind, locale)}</h3>
+      <h3 id={role} className="text-sm font-medium text-muted-foreground">
+        {contextRole(context.kind, locale)}
+      </h3>
       <AssertionGate spoiler={context.spoiler} locale={locale}>
-        <div className="space-y-2" data-statement-id={context.statementId}>
+        <div
+          className="space-y-2"
+          data-statement-id={context.statementId}
+          data-quotation-owner={
+            context.status === 'current' && context.statementId
+              ? JSON.stringify([context.kind, context.property, context.statementId])
+              : undefined
+          }
+        >
           {context.status === 'current' && context.id && context.label ? (
             <a
               className={linkClass}
+              aria-describedby={role}
+              data-quotation-place={context.id}
               href={contextualVisitHref(
                 subjectHref({ id: context.id, label: context.label }, locale).href,
                 readingContext,
@@ -573,6 +625,7 @@ function QuotationVisitView({
   }, [error]);
   const title = pickText(read?.public.subject.labels ?? {}, locale);
   const selected = read?.selected;
+  const ordinal = selected && read ? read.rows.findIndex((row) => row.id === selected.id) + 1 : 0;
   const readingContext =
     selected?.statements.find((text) => text.assertion)?.assertion?.context ??
     read?.public.subject.context ??
@@ -683,7 +736,6 @@ function QuotationVisitView({
             <section
               key={`${visit.observation}:${selected.id}:${selected.observation}`}
               onClickCapture={visit.depart}
-              onAuxClickCapture={visit.depart}
               aria-label={m.quotation_text({}, o)}
               className="min-w-0 space-y-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
               data-quotation-id={selected.id}
@@ -694,7 +746,7 @@ function QuotationVisitView({
                 tabIndex={-1}
                 className="scroll-mt-24 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
               >
-                {m.quotation_selected({ id: String(read.rows.findIndex((row) => row.id === selected.id) + 1) }, o)}
+                {m.quotation_selected({ id: String(ordinal) }, o)}
               </h2>
               {selected.statements.length === 0 && <p role="status">{m.quotation_unavailable({}, o)}</p>}
               {selected.statements.some((text) => text.status === 'unavailable') && (
@@ -725,6 +777,20 @@ function QuotationVisitView({
             </section>
           )}
           <div className="flex flex-wrap gap-3 border-t border-border pt-3">
+            {selected && ordinal > 0 && (
+              <Button
+                type="button"
+                variant="ghost"
+                className={`${actionClass} me-auto`}
+                onClick={() => {
+                  selectedRef.current?.scrollIntoView({ block: 'start' });
+                  selectedRef.current?.focus({ preventScroll: true });
+                }}
+              >
+                <ArrowUp aria-hidden="true" className="size-4 shrink-0" />
+                {m.rwquoteplace_back({ number: ordinal }, o)}
+              </Button>
+            )}
             <Button type="button" variant="outline" className={actionClass} onClick={() => void visit.refresh()}>
               {m.quotation_refresh({}, o)}
             </Button>

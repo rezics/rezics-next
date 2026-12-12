@@ -110,7 +110,7 @@ function ConflictDocumentReading({
     <section
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-description`}
-      className="min-w-0 max-w-full space-y-4 md:max-h-[55dvh] md:overflow-y-auto md:overscroll-contain rounded-xl bg-muted/40 p-3 sm:p-4 [overflow-wrap:anywhere]"
+      className="min-w-0 max-w-full space-y-4 md:max-h-[55dvh] md:overflow-y-auto rounded-xl bg-muted/40 p-3 sm:p-4 [overflow-wrap:anywhere]"
       data-conflict-reading=""
     >
       <header className="min-w-0 space-y-2">

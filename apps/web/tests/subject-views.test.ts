@@ -376,11 +376,11 @@ test('the host keeps secondary destinations and their counts in More beside the 
   expect(text(bar)).toContain('Details');
   expect(text(bar)).not.toContain('Reviews');
   expect(text(bar)).not.toContain('Discussion');
-  // Keep the narrow reading links on one line below the shell header.
-  expect(bar).toContain('overflow-x-auto');
-  expect(bar).toContain('flex-nowrap');
-  expect(bar).not.toContain('flex-wrap');
-  expect(bar).toContain('whitespace-nowrap');
+  // Overview keeps a sticky handoff. Each reader link can reflow inside the available width.
+  expect(bar).not.toContain('overflow-x-auto');
+  expect(bar).not.toContain('whitespace-nowrap');
+  expect(bar).toContain('min-w-0 flex-auto');
+  expect(bar).toContain('wrap-anywhere');
   expect(bar).toContain('sticky top-[var(--shell-header-height,4rem)]');
   const more = bar.slice(bar.indexOf('data-slot="subject-other-views"'));
   expect([...more.matchAll(/data-view="([^"]+)"/g)].map((match) => match[1])).toEqual([

@@ -90,7 +90,7 @@ export function libraryStateOptions(release: Release, type: string, locale: stri
   return states.map((state) => ({
     id: state.id,
     label:
-      localizedLabel(state.labels, locale) ??
+      localizedLibraryLabel(state.labels, locale) ??
       libraryStateLabel(release, type, state.id, locale) ??
       ({ text: m.library_other({}, { locale: locale as Locale }), lang: locale } satisfies LibraryLabel),
   }));
@@ -143,7 +143,10 @@ function currentThenLegacy<T>(
   return legacy ? lookup(legacy) : undefined;
 }
 
-function localizedLabel(labels: Record<string, string> | undefined, locale: string): LibraryLabel | undefined {
+export function localizedLibraryLabel(
+  labels: Record<string, string> | undefined,
+  locale: string,
+): LibraryLabel | undefined {
   if (!labels) return undefined;
   const selected = pickText(labels, locale);
   if (!selected.text || selected.lang === null) return undefined;
@@ -158,7 +161,7 @@ export function libraryStateLabel(
   locale: string,
 ): LibraryLabel | undefined {
   const state = currentThenLegacy(release, type, (profile) => index(profile).states.get(stateId));
-  return state ? localizedLabel(state.labels, locale) : undefined;
+  return state ? localizedLibraryLabel(state.labels, locale) : undefined;
 }
 
 /** Resolve a filter title without a subject type by searching released profiles, then the fixed legacy vocabulary. */
@@ -168,19 +171,19 @@ export function libraryAnyStateLabel(release: Release, stateId: string, locale: 
   for (const [id, profile] of Object.entries(profiles)) {
     if (id === 'legacy-fixed-v1') continue;
     const state = index(profile).states.get(stateId);
-    const label = state ? localizedLabel(state.labels, locale) : undefined;
+    const label = state ? localizedLibraryLabel(state.labels, locale) : undefined;
     if (label) return label;
   }
   const legacy = profiles['legacy-fixed-v1'];
   const state = legacy ? index(legacy).states.get(stateId) : undefined;
-  return state ? localizedLabel(state.labels, locale) : undefined;
+  return state ? localizedLibraryLabel(state.labels, locale) : undefined;
 }
 
 /** Resolve a legacy value when its subject type is unavailable. */
 export function libraryLegacyStateLabel(release: Release, stateId: string, locale: string): LibraryLabel | undefined {
   const profile = legacyProfile(release);
   const state = profile ? index(profile).states.get(stateId) : undefined;
-  return state ? localizedLabel(state.labels, locale) : undefined;
+  return state ? localizedLibraryLabel(state.labels, locale) : undefined;
 }
 
 /** Return the declared semantic role for a stored state ID; IDs without a role remain roleless. */
@@ -210,7 +213,7 @@ export function libraryUnitPresentation(
 ): LibraryUnitPresentation | undefined {
   const unit = currentThenLegacy(release, type, (profile) => index(profile).units.get(mode)?.get(unitId));
   if (!unit) return undefined;
-  const label = localizedLabel(unit.labels, locale);
+  const label = localizedLibraryLabel(unit.labels, locale);
   const labelLanguage = label?.lang;
   const supportedLanguage = labelLanguage
     ? (Object.keys(unit.labels) as (keyof LibraryLabels)[]).find((language) => language === labelLanguage)
@@ -232,7 +235,7 @@ export function libraryCopyKindLabel(
   locale: string,
 ): LibraryLabel | undefined {
   const kind = currentThenLegacy(release, type, (profile) => index(profile).kinds.get(kindId));
-  return kind ? localizedLabel(kind.labels, locale) : undefined;
+  return kind ? localizedLibraryLabel(kind.labels, locale) : undefined;
 }
 
 /** Resolve a status only within the requested kind, then retry that same pair in legacy-fixed-v1. */
@@ -244,7 +247,7 @@ export function libraryCopyStatusLabel(
   locale: string,
 ): LibraryLabel | undefined {
   const status = currentThenLegacy(release, type, (profile) => index(profile).statuses.get(kindId)?.get(statusId));
-  return status ? localizedLabel(status.labels, locale) : undefined;
+  return status ? localizedLibraryLabel(status.labels, locale) : undefined;
 }
 
 export type LibraryDescriptor =

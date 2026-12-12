@@ -16,6 +16,7 @@ import {
 import { sameExact, type BookStructureChange, type ExactDocument } from './contract';
 import type { StudioController, StudioState } from './controller';
 import { BookChapterLanguageAssociation } from './book-chapter-language-association';
+import type { HostedOwnedBook } from './hosted-contract';
 
 export type BookOrganizationRequest =
   | { kind: 'add' }
@@ -201,11 +202,13 @@ function rowLabel(row: BookTocRow, outline: BookTocIndex) {
 /** One central canvas owns all Book organization fields; hidden forms cannot receive commands or keyboard focus. */
 export function BookOrganizationCanvas({
   organization,
+  chapterLanguageOwner,
   active,
   disabled,
   onCancel,
 }: {
   organization: BookOrganization;
+  chapterLanguageOwner?: HostedOwnedBook | undefined;
   active: boolean;
   disabled: boolean;
   onCancel: () => void;
@@ -219,10 +222,12 @@ export function BookOrganizationCanvas({
   const { draft, outline, edit } = organization;
   if (!draft) return null;
   const { request } = draft;
-  if (request.kind === 'language')
+  if (request.kind === 'language') {
+    const viewer = chapterLanguageOwner?.viewer;
     return (
       <BookChapterLanguageAssociation
-        key={`${draft.catalogueId}:${request.occurrenceId}`}
+        key={JSON.stringify([draft.catalogueId, request.occurrenceId, viewer?.accountId, viewer?.authnEpoch])}
+        owner={chapterLanguageOwner}
         controller={organization.controller}
         state={organization.state}
         occurrenceId={request.occurrenceId}
@@ -232,6 +237,7 @@ export function BookOrganizationCanvas({
         onCancel={onCancel}
       />
     );
+  }
   const row = request.kind === 'add' ? null : outline?.byId.get(request.occurrenceId);
   const unavailable = !outline || (request.kind !== 'add' && !row);
   const fieldsDisabled = !active || unavailable || (disabled && !organization.pending);

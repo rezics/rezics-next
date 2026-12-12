@@ -1,0 +1,320 @@
+# Cost of reading, publishing and voting
+
+[Shared Subjects](shared-subject-journeys.md) · [Feed guarantees](../../feeds.md) · [Acceptance](../../goals/performance.md#acceptance)
+
+A Character can anchor separate discussions in several Realms. A reader needs the right reply, current access
+and a reliable return position. A voter needs their own choice immediately after acknowledgement.
+Other readers can see an older, explicitly dated total while the count worker catches up. No delivery
+deadline for a live chat stream enters these measurements.
+
+## Screen the candidate before another load test
+
+The expensive repeat operation is a signed-in discussion page. It still costs 1,421 pool statements,
+including 84 buyer lookups. A signed-in Character list of twenty discussions costs another 1,339.
+**The measured changes cannot support a 100× capacity claim.** Keeping the 84 lookups alone
+would exceed the 14.21 allowed by a 100× reduction from 1,421.
+A statement reduction is only one part of service demand.
+
+These are synthetic native diagnostics with real Kernel handlers, Auth and durable PostgreSQL.
+Each timing includes reading and decoding the response. Process CPU deltas include concurrent runtime
+tasks and exclude PostgreSQL and separate workers. The client is in process. Pool observations include
+transaction controls and run separately from timings. Body sizes are UTF-8 bytes. Times in tables are
+milliseconds. Quantiles use nearest rank. Managed hosts B and C were shared. Their elapsed and CPU
+costs are inputs for sensitivity analysis, with no qualification of host A.
+
+| Response                                        | Timed requests | Mean process CPU | Mean elapsed | Statements | Body bytes | p50 / p95 / p99             |
+| ----------------------------------------------- | -------------: | ---------------: | -----------: | ---------: | ---------: | --------------------------- |
+| Following, 20 quiet boards                      |          24/24 |           35.483 |       55.159 |        104 |     15,747 | 46.063 / 88.220 / 130.785   |
+| Following, one busy board                       |          24/24 |           47.422 |       46.969 |        104 |     15,744 | 41.610 / 64.482 / 110.163   |
+| Guest, opening and 20 replies                   |          24/24 |           64.144 |      131.573 |        348 |    133,121 | 127.111 / 151.785 / 153.916 |
+| Member, opening and 20 replies                  |          12/12 |          207.772 |      523.037 |      1,421 |    125,853 | 523.682 / 550.873 / 550.873 |
+| Member, selected nested reply with known cursor |          12/12 |           91.924 |      255.731 |        637 |     15,119 | 249.972 / 271.411 / 271.411 |
+| Character, member viewing 20 discussions        |          24/24 |          231.209 |      367.480 |      1,339 |    171,247 | 368.021 / 425.712 / 462.668 |
+
+The first five rows come from C `418e0c465cf13`, run `mxjn1wfh-507b91cd`. The last comes
+from B `7d021d93b71a2`, run `mxjokel7-26c5caef`. Both used test-only comparison overlays.
+The latter run failed two separate diagnostic setups, accounted for below.
+
+### Conditional operating envelope
+
+Use the [feasible design](feasible-design.md) example of 12 CPU cores and 32 normal permits. Let
+`r_i` denote completed operations/s of each shape, `c_i` mean CPU-ms per operation and `a_i`
+actual mean permit-ms. For 20% headroom require `sum(r_i × c_i) + other_cpu ≤ 9,600` and
+`sum(r_i × a_i) + other_permits ≤ 25,600`. Count database, command, retry, relay and failed work.
+Replace the budgets with the actual available quota on each host. No permit holds were measured here.
+
+- One signed-in example combines one quiet Following, one member page and one selected return.
+  It costs 335.179 process CPU-ms, 833.926 elapsed-ms, 2,162 statements and 156,719 bytes. A fresh
+  deep link adds 125 statements to locate the reply. Reading the off-page parent is a separate call.
+  At twelve triples/s, unchanged costs give 4.02 CPU cores of process work, 25,944 statements/s,
+  1.88 MB/s of bodies and 10.01 requests in flight on average. This excludes think time and retries.
+- At that CPU cost the example allows at most 28.64 triples/s before other work. Reserving the
+  example Book mix's 7.70 cores leaves 1.90, or 5.67 triples/s before the rest. Holding a permit
+  throughout every measured request would allow 30.70 triples/s alone or 5.82 beside the example
+  Book allocation of 20.75 permits. Elapsed time only supports this hypothetical hold model.
+- Adding one independent guest page gives an equal-weight four-operation sensitivity, 399.323 CPU-ms,
+  965.499 elapsed-ms, 2,510 statements and 289,840 bytes. At 1,000, 5,000 and 20,000 such page
+  responses/s, even the entire example CPU budget allows just 9.60, 1.92 and 0.48 CPU-ms per response.
+  The current mean of 99.831 would need **10.40×, 52.00× and 207.98×** reductions respectively.
+  At 5,000/s the same shapes would also ask for 3.14 million pool statements/s and 362 MB/s
+  of response bodies. This illustrative mix has no standing as the Book acceptance workload.
+
+The first structural candidate is an exact bounded batch of buyer facts on a selected home at each
+required observation. For 20 replies the current four observations of 21 keys require 84 calls.
+With one home, four calls would save 80 of 1,421 statements, only 5.6%. Reject any loss of current
+buyer entitlement, withdrawal, author or off-page ancestry evidence. To approach the CPU envelope,
+price a whole-page disclosure design that shares preparation within each observation and retains
+an independent final confirmation. Measure CPU and allocation cost per stage before assuming that
+removing calls removes proportional work.
+
+### Allocation and database traffic
+
+The [three-page growth check](../../../services/kernel/test/content/conversation-card-growth.test.ts)
+reads Home, Following and a Character's discussions, with a page limit of 20 and seven Following
+slots on personal Home. B `4a8667b26746f`, `mxjoeb7e-5f517b2f`, passed all three files.
+Cold use cost 1,727 statements, 26,440 examined rows, 21,748 blocks and 1,480,744 outbound plus
+539,190 inbound pool bytes. Six further fixed-population visits were charged before growth.
+All 162 selected grants had started at database time.
+
+All 18 points at 256, 1,024 and 4,096 entries along six independent axes passed. The axes were
+unrelated content, selected history, account authority, repair backlog, other follows and watch
+history. Each point retained 1,356 application statements, 362 controls, 0–6 catalogue probes,
+4,212 examined rows, 30,863–30,866 shared blocks and 211,677 combined HTTP request and response
+bytes. The two pool directions together cost 1,842,655–1,851,797 bytes per point.
+
+A separate JSON meter on the same inputs counted 6,502–6,505 serializations of 7,153,692–7,154,000
+bytes and 396–400 parses of 260,913–266,875 bytes. Serialized volume was **33.8×** the HTTP volume.
+At 100 triples/s this shape would process up to 715.4 MB/s serialized, 26.7 MB/s parsed and
+185.2 MB/s of pool traffic for 21.2 MB/s of HTTP traffic. These are decimal byte flows.
+An additional live copy of that serialized traffic lasting 10 ms would average about 7.15 MB.
+Actual object allocations, simultaneous live copies, GC, retained heap and database I/O need separate
+measurement. The entire native command, including setup, used 379.119 CPU seconds in 376.452 s
+and peaked at 6,267 MiB.
+
+## F1 and F2 measured changes
+
+- [Following](../../../services/kernel/test/content/feed-realm.test.ts) groups the same viewer's
+  exact Realm IDs at each observation. On C the 24 quiet-board pairs fell from 22 to four support
+  queries and 194 to 104 total statements. The control p50/p95/p99 was 54.580/169.531/183.949 ms.
+  The candidate won 18 of 24 pairs. The busy-board control already used 104 statements. It measured
+  41.667/67.196/76.903 ms with 36.685 mean process CPU-ms. Its candidate won only 12 pairs and
+  increased both mean CPU and p99. There is no demonstrated busy-board win.
+- C `cfc92a5932bac`, `mxjke679-f8e77285`, returned 24/24 first pages and 24/24 continuations
+  in 36.288/39.401/50.017 and 27.909/31.771/32.579 ms. A late withdrawal in the subsequent B
+  control rewound the original interval. Retry returned 19 items and the next cursor still reached
+  the same older item. Both count and private slot faults withheld Following at its incoming cursor.
+- [Discussion reads](../../../services/kernel/test/content/discussion-vote-journey.test.ts) keep
+  the same opening, exact reply, revision and ancestor checks. C `77dbd1a33c669` with the earlier
+  point reader, `mxjkf4zv-0cfa1dbf`, and `d1abb8c416e34`, `mxjl5jl7-98dcc585`, returned 12/12
+  member pages per arm. The complete member interval fell from 4,583 to 1,421 statements and
+  1,696.759/1,925.154/1,925.154 to 491.810/552.762/552.762 ms. All 84 buyer checks remained.
+  A later within-run guest comparison on C removed repeated guest preparation, 592 to 348
+  statements. The old p50/p95/p99 was 256.120/276.589/286.276 ms. All 24 pairs improved.
+- The Character list reads the viewer's exact watch keys twice over the selected interval. In
+  the B comparison above this reduced personal queries from 40 to two, and all statements from
+  3,344 to 1,339. The previous mean CPU was 594.134 ms and elapsed p50/p95/p99 was
+  1,326.866/1,495.860/1,502.655 ms. All 24 pairs improved, with a median paired ratio of 3.583.
+  Full responses matched after comparing presence of the opaque continuation. A separate clean
+  check passed 13 adverse steps, including two viewers, a guest, unwatch during disclosure,
+  faults in each personal read, changed reply ordering, independent unfollow and withdrawal.
+  A stale withdrawal returned no card or cursor. Retry read the new order without the withdrawn item.
+- B `dccbf0bd48cb4`, `mxjp3cxy-05b9460e`, compared prepared generic and custom plans.
+  The earlier generic array query discarded 4,096 unrelated watches and hit 91 blocks for a
+  dense viewer. Both new plans made 20 unique-key probes, discarded zero rows and hit 41 blocks.
+  A sparse viewer paid 42 blocks instead of four. Its paired plan executions rose from
+  0.010/0.007 to 0.041/0.040 ms. The selection stays independent of other viewers watching a
+  popular thread. The original row and block growth allowances still apply.
+
+### Publication, visibility and deferred work
+
+C `9e0c48c70ba37`, `mxjmlb8l-91108ad5`, returned the expected status on 211/211 main requests
+and 36/36 repeated reads. Visibility starts at acknowledgement and includes the next eligible GET.
+One sample gives a single observation. Every timed ordinary reply had a corresponding confirmation.
+
+| Action            |   n | Durable ACK p50 / p95 / p99   | ACK to eligible reader p50 / p95 / p99 |
+| ----------------- | --: | ----------------------------- | -------------------------------------- |
+| Open discussion   |   1 | 156.281                       | 52.790                                 |
+| Ordinary reply    |  20 | 111.835 / 202.223 / 1,532.771 | 52.359 / 75.547 / 302.353              |
+| Nested reply      |   1 | 116.526                       | 110.339                                |
+| Edit nested reply |   1 | 492.782                       | 111.937                                |
+| Board opening     |   1 | 159.621                       | 47.683                                 |
+
+Original keys replayed the opening, nested reply and edit. The author read the edited revision too.
+The board returned the acknowledged opening and revision. Replaying the command took 71.480 ms
+and a guest refresh took 16.164 ms. Eventual Following delivery and notices have separate clocks.
+
+For ordinary published [commands](../../../services/kernel/src/content/commands.ts), let `t`, `p`
+and `e` be new discussions, new replies and edits of already published replies per second.
+The domain rows include `t` threads, `t+p` posts, `t+p+e` immutable revisions and `e` head updates.
+Each fresh command needs its receipt. Creation and first publication emit two events together,
+so these paths emit `2(t+p)+e` base events/s before any extra discovery effects. With just one
+new reply/s this generates 86,400 posts, revisions and original receipts each per day and 172,800
+base events. Each revision carries the canonical body, 32-byte digest, search text and metadata.
+At 2,048 body bytes per revision, bodies and digests alone total 179.7 MB/day. This is logical
+generation before retention, compression, grants, index maintenance, WAL and retries.
+The 20 ordinary reply ACKs averaged 191.418 ms, followed by 69.016 ms to readback. At ten
+reply-and-confirm pairs/s and the same mean times, budget 2.60 concurrent requests on average.
+A provisional allocation of one CPU core for those pairs would require less than 100 CPU-ms
+per pair including background work. The elapsed measurements alone cannot validate that cost.
+
+The [feed worker](../../../services/kernel/src/content/feed-work.ts) stores one inventory entry
+and enqueues work per admitted activity target. Budget each applicable Realm, Subject and category
+reason separately. For `f_i` pushed recipient edges per target, delivery can attempt `sum(f_i)`
+viewer applications in batches of at most 128. A single pushed target with 1,024 recipients needs
+at least eight recipient pages and 1,024 applications. Pull-only or withheld targets need their
+own accounting. Watch and reply notices are separate. Stable ranges of `w` eligible thread-watch
+keys and `b` board-watch keys take `floor(w/100)+1` and `floor(b/20)+1` page reads respectively
+when drained to exhaustion, including an empty final read on exact multiples. Current disclosure
+can still suppress each delivery. A reply can target a parent or opening author and suppresses self.
+
+B `b91ee4896c0c2`, `mxjpsx2u-91e89612`, measured 1,046.036, 1,020.940 and 1,015.739 ms to durable
+confirmation of one opening-author notice, one parent-author notice and zero self notices.
+All nine disallowed deliveries and all nine replays after recovery produced zero notices.
+One separately measured watcher received one notice by 68.046 ms in B `mxjokel7-26c5caef`.
+The former ran the registered workflow with polling. The latter invoked the effect directly.
+Both start from an already committed dispatch and exclude waiting for dispatch. There is no
+isolated CPU or WAL sample for a publication or notice in these receipts.
+
+## R1 independent votes
+
+A signed-in reader of a new reply can have a confirmed null choice while the public count is
+unavailable. The reading page preserves an authorized body across a reaction fault. A failed
+private read withholds the choice, and missing aggregate rows never become invented zeroes.
+Guests have no private field. A direct Post read can still fail with 503. Following retains its
+whole-lane retry. A held read did not block the independent parent read. A forbidden like returned 403. These behaviors keep votes, ratings, follows and watches separate.
+
+C `mxjmlb8l-91108ad5` ran two voters through upvote, switch and clear together and on separate
+posts. Both private confirmation and eventual public confirmation start at ACK. The latter includes
+deliberate lag, retry checks and a resumed consumer. A public target shared by both voters uses
+its first ACK. Browser feedback is an independent [Web observation](shared-subject-journeys.md).
+
+| Operation                                | Observed / planned | p50 / p95 / p99 ms          |
+| ---------------------------------------- | -----------------: | --------------------------- |
+| Set, switch, clear ACK                   |              12/12 | 39.856 / 73.224 / 73.224    |
+| Same-key retry after losing the response |              12/12 | 25.054 / 66.019 / 66.019    |
+| Confirmed private choice                 |              12/12 | 108.937 / 127.491 / 127.491 |
+| Confirmed public total                   |                9/9 | 625.095 / 829.286 / 829.286 |
+| Hot backlog ACK, one post                |              32/32 | 34.953 / 69.145 / 4,004.630 |
+| Spread backlog ACK, four posts           |              32/32 | 32.172 / 44.935 / 54.515    |
+
+The 4,004.630 ms HTTP 200 is late. This receipt alone cannot attribute it to contention. Exact
+retry preserved the original receipt, slot and event, even after later writes. Public convergence
+survived stale replay. A queued clear survived a worker restart taking 19,223.184 ms, followed by
+21.514 ms to finish the effect.
+
+### Cost of one real change
+
+The [actor command](../../../services/kernel/src/content/reactions.ts) reauthorizes before replay.
+A fresh same-state command retains its own receipt and emits no event. An actual change mutates
+one actor-home slot, records the receipt and emits one event. With `K` targets, `P` contributing
+source partitions and two enabled kinds, the normal count projection needs at most `2KP`
+partition counts and `2K` totals. The actor stores active pairs. The target retains a contribution
+per touched actor-target pair, including cleared tombstones to fence older events.
+
+After cutover, [one ordinary Post or Thread effect](../../../services/kernel/src/content/reaction-projection.ts)
+reads the baseline, begins a transaction, checks the target partition, conditionally updates the
+contribution, applies each kind to the partition count and total, then commits. With `d` touched
+kinds, that is `5+2d` direct statements and `1+2d` target row mutations on success. A fresh set or
+clear has `d=1`, a switch has `d=2`. The stale-event fence can stop before counter changes.
+This excludes checkpointing, transport, framework bookkeeping, retries and Subject-only work.
+
+For 32 changes by two actors starting empty, let `H` be the number of distinct pairs. With every
+event applied in order, `H` are fresh sets and the rest switches. This yields `288−2H` statements
+and `160−2H` target mutations. The relay may instead see a later event first. The table shows the
+in-order model alongside finite drains measured once per shape per run, after the consumer resumed.
+
+| Targets |   H | Direct SQL | Target mutations | C mxjmlb8l drain ms | C mxjn1wfh drain ms | Implied changes/s |
+| ------: | --: | ---------: | ---------------: | ------------------: | ------------------: | ----------------- |
+|       1 |   2 |        284 |              156 |           1,791.058 |           2,682.104 | 11.93–17.87       |
+|       4 |   8 |        272 |              144 |           1,772.741 |           2,189.948 | 14.61–18.05       |
+
+A hot aggregate key with rate `r` changes/s and mean serialized hold `h` ms requires
+`r × h < 1,000`. At 1,000 switches/s a single hot key has under 1 ms, four equally loaded
+targets under 4 ms each. No lock duration was measured. At steady processing rate `μ` above
+incoming rate `λ`, a backlog of 32 requires about `32/(μ−λ)` seconds. If the slower observed
+drain rates persisted while ten new changes/s arrived, recovery would take 16.57 s hot or
+6.94 s spread. At or above service rate the queue cannot recover. These finite bursts give
+no sustainable arrival rate or measured CPU cost for each vote. For example, 1,000 switches/s
+in order imply 9,000 direct projection statements/s and 5,000 target row mutations/s in addition
+to the 1,000 private commands. One allocated core would allow 1 CPU-ms per change across both
+sides, less than 0.112 CPU-ms per projection statement even with zero foreground cost.
+
+### Same readers under vote traffic
+
+C `mxjn1wfh-507b91cd` ran 18 closed-loop waves per condition, repeating a full twenty-item feed
+and the same member discussion. The voting waves added one accepted change on that thread or
+one of six other threads. All 144 requests reached their expected status. With 18 observations
+per cell, p95 and p99 both select the maximum.
+
+| Condition | Following p50 / max ms | Member page p50 / max ms | Vote ACK p50 / max ms |
+| --------- | ---------------------- | ------------------------ | --------------------- |
+| Idle      | 44.94 / 70.65          | 538.03 / 637.63          | No vote               |
+| Hot       | 45.21 / 55.18          | 537.00 / 603.05          | 33.60 / 813.89        |
+| Spread    | 46.04 / 62.39          | 538.34 / 601.37          | 33.35 / 633.50        |
+
+The largest reader median shift here was +1.10 ms on Following. B `mxjms7ex-c53745b4` also
+returned 144/144 expected outcomes, with Following medians of 61.44, 71.21 and 70.77 ms.
+Equal counts in a closed loop cannot establish isolation under equal sustained arrival rates.
+
+## J7 participation and return
+
+The [17 first-public cases](../../../apps/web/scripts/first-public-journeys-paths.ts) still require
+the [integrated Goal walk](../../goals/performance.capabilities.md#first-public-journey-evidence).
+The registered B attempt `mxjqeggp-9393a7c4` used source
+`653f84765c7d36e37c52dcba60a0a93335cf8c70` with dev at
+`899053053a7eb70eac4f9cca278acf7f5225ac63`. The launcher rejected the missing Goal worker
+brief before any seed, persona or viewport. **All 17 were unstarted.** The native exit was 1.
+The wrapper also lacked prepared source evidence. The check used 45.269 CPU seconds over
+64.380 s, peaking at 5,875 MiB. Neither the launcher requirements nor exposure gates changed.
+
+An independent diagnostic on the same candidate with a test-only Playwright host probe,
+B `mxjqegq6-2b2082e8`, recorded 34/34 signed-in entry observations on the bundled client.
+It used dev reference `a9e5cf0ca81f8edf610f32aede3e6d99c25c7f45`. Desktop was 1280×860 and
+phone 390×844. Sign-in including persona renewal took 11,670 and 31,377 ms respectively.
+The complete command used 572.533 CPU seconds over 405.808 s and peaked at 8,192 MiB.
+
+Each cell below is a **single entry observation**, in ms from navigation through hydration and
+the requested section check. The section could still be loading. P08 includes an unsuccessful
+five-second wait. A fragment reused the current document and provided no new HTTP response.
+Required mutations, uncertain-response recovery, viewer comparisons and exact Back assertions
+remain untested here. They cannot pass a walk case.
+
+| Case | Entry checked          | Desktop / phone ms | Response | Remaining checkpoint or observed boundary                                                                       |
+| ---- | ---------------------- | -----------------: | -------- | --------------------------------------------------------------------------------------------------------------- |
+| P01  | Settings Profile       |            62 / 53 | Fragment | Save, private readback, draft and focus                                                                         |
+| P02  | Public activity        |           107 / 43 | Fragment | Public fields and flags across three viewers                                                                    |
+| P03  | Settings account query |          988 / 900 | 200      | Account panel only. Start the directory case in [Accounts](../../../apps/web/src/accounts/management/pages.tsx) |
+| P04  | Account                |      1,420 / 1,194 | 200      | Native security and session return                                                                              |
+| P05  | Account                |           160 / 49 | Fragment | Rename and current identity                                                                                     |
+| P06  | Account                |            55 / 49 | Fragment | Deletion and recovery                                                                                           |
+| P07  | Home                   |      1,379 / 1,385 | 200      | Feed closed. Logout and lost response untested                                                                  |
+| P08  | Settings verification  |      6,146 / 7,005 | 200      | Missing section. Reading shown instead                                                                          |
+| P09  | Notifications          |           98 / 169 | Fragment | Save, reset and compulsory kinds                                                                                |
+| P10  | Reading                |            77 / 66 | Fragment | Suitability, spoilers and reset                                                                                 |
+| P11  | Display                |          191 / 207 | Fragment | Type override and removal                                                                                       |
+| P12  | Privacy                |           99 / 114 | Fragment | Collection inventory, conflict and recovery                                                                     |
+| P13  | Inbox                  |          567 / 494 | 200      | Empty inbox, changed URL. No notice to follow or acknowledge                                                    |
+| P14  | Library Following      |          391 / 594 | 403      | Access closed. Separate from the Following feed                                                                 |
+| P15  | Labels                 |          690 / 523 | 200      | Labels closed                                                                                                   |
+| P16  | Continue               |          746 / 702 | 200      | Shelf unavailable                                                                                               |
+| P17  | My published logs      |          424 / 500 | 200      | No access to published logs                                                                                     |
+
+## Accounting limits
+
+The F1/F2/R1 diagnostic ledger includes 28 check attempts, with 47 passed, 29 failed and five
+retry-pending **file attempts** across revisions. Three placements were cancelled before admission
+and one snapshot failed packing. Those four attempts produced no reports for 15 requested files.
+The named timing probes in 30 file attempts scheduled 4,768 calls, with 3,794 observations,
+754 unissued calls and 220 unobserved timings. Of those 220, transport recovery lost 208 timing
+objects in a file whose status assertions passed. The other 12 had no per-step timing record.
+Observed calls included 32 deliberately adverse statuses, one unexpected ordinary-reply 503
+and two calls over two seconds. This denominator excludes setup, SQL-only probes and worker polls.
+No latency is imputed to missing observations.
+
+Early runs exposed stale fixture identities, a genuine failure on late parent withdrawal, a
+future-dated grant population and an array plan that grew with unrelated watches. Retesting used
+the exact revision, actual publication place, database authority time and unique watch keys.
+The B watch comparison on `7d021d93b71a2` also failed a plan-text extraction and a separate notice
+workflow setup. The clean reader and subsequent notice receipts cover those gaps independently.
+Passing focused tests neither removes those attempts nor qualifies the public, mixed or large-data
+workloads.

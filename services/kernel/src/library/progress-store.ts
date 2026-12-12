@@ -318,7 +318,9 @@ export async function readSessionFact(
     ? {
         session: asSession(row),
         pin: decodeLibraryProfilePin(row.libraryProfilePin),
-        ...(row.hostedSource == null ? {} : { hostedSource: validateHostedProgressSource(row.hostedSource) }),
+        ...(row.hostedSource == null
+          ? {}
+          : { hostedSource: validateHostedProgressSource(row.hostedSource, 'dependency_unavailable') }),
       }
     : null;
 }

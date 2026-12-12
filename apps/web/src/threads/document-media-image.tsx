@@ -1,6 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
-import { coverSrc } from '../media/cover-src';
+import { documentImageSrc } from '../media/manuscript';
 import { m } from '../paraglide/messages.js';
 import type { DocumentImagePresentation } from './document-media';
 import { DocumentImageInspector } from './document-image-inspector';
@@ -15,6 +15,7 @@ type DocumentImageProps = {
   /** Callers without a mounted disclosed-reader lifetime can leave inspection disabled. */
   inspectable?: boolean;
   feedHref?: string;
+  tile?: boolean;
   occurrence?: DocumentImageOccurrence;
   /** Fit the admitted pixels into a bounded carousel stage and move controls onto that stage. */
   stage?: boolean;
@@ -25,7 +26,7 @@ export function NativeDocumentImage(props: DocumentImageProps) {
   const { image, occurrence } = props;
   const alt = occurrence?.alt ?? props.alt;
   // Replacing any supplied presentation fact or its alternative retires the image and inspector callbacks.
-  const identity = JSON.stringify([image, alt, occurrence?.decorative]);
+  const identity = JSON.stringify([image, alt, occurrence?.decorative, occurrence?.title]);
   return <DocumentImageDisclosure key={identity} {...props} alt={alt} />;
 }
 
@@ -37,6 +38,7 @@ function DocumentImageDisclosure({
   occurrence,
   inspectable = true,
   feedHref,
+  tile = false,
   stage = false,
 }: DocumentImageProps) {
   const [phase, setPhase] = useState<'initial' | 'ready' | 'failed' | 'retrying'>('initial');
@@ -46,6 +48,8 @@ function DocumentImageDisclosure({
   const options = { locale: locale as never };
   const unavailable = m.content_edition_image_unavailable({}, options);
   const decorative = occurrence?.decorative === true;
+  const title = occurrence?.title?.trim();
+  const description = !feedHref && !stage && !decorative ? title || alt : undefined;
   const imageAlt = occurrence && !decorative && !alt ? m.thread_attachment_image({}, options) : alt;
   const settle = useCallback((element: HTMLImageElement, result: 'ready' | 'failed') => {
     // Detached attempts cannot reveal credit or fail a later attempt. Failure is terminal until Retry.
@@ -70,13 +74,13 @@ function DocumentImageDisclosure({
   const admitted = image !== null && fallback !== null;
   const recovering = phase === 'retrying';
   const available = admitted && phase !== 'failed' && !recovering;
-  const sizes = stage
-    ? '(min-width: 56rem) 960px, calc(100vw - 2rem)'
-    : '(min-width: 48rem) 65ch, calc(100vw - 3.5rem)';
+  const sizes = tile
+    ? '(min-width: 48rem) 32ch, 50vw'
+    : stage
+      ? '(min-width: 56rem) 960px, calc(100vw - 2rem)'
+      : '(min-width: 48rem) 65ch, calc(100vw - 3.5rem)';
   const srcSet = (values: typeof variants) =>
-    image
-      ? values.map((variant) => `${coverSrc(image.id, variant.format, variant.width)} ${variant.width}w`).join(', ')
-      : '';
+    image ? values.map((variant) => `${documentImageSrc(image, variant)} ${variant.width}w`).join(', ') : '';
   // A failed derivative may reflect a newer disclosure decision than the page summary. Do not keep
   // source metadata visible once the image itself is unavailable.
   const credit = available ? (image?.credit ?? null) : null;
@@ -111,13 +115,16 @@ function DocumentImageDisclosure({
         {avif.length ? <source type="image/avif" srcSet={srcSet(avif)} sizes={sizes} /> : null}
         <img
           ref={track}
-          src={coverSrc(image.id, fallback.format, fallback.width)}
+          src={documentImageSrc(image, fallback)}
           srcSet={srcSet(webp.length ? webp : avif)}
           sizes={sizes}
           width={occurrence?.width ?? fallback.width}
           height={occurrence?.height ?? fallback.height}
           title={occurrence?.title ?? undefined}
           style={{
+            ...(tile && image.focalPoint
+              ? { objectPosition: `${image.focalPoint.x * 100}% ${image.focalPoint.y * 100}%` }
+              : {}),
             ...(occurrence?.width ? { width: occurrence.width } : {}),
             ...(occurrence?.height ? { height: occurrence.height } : {}),
           }}
@@ -126,11 +133,13 @@ function DocumentImageDisclosure({
           loading={recovering ? 'eager' : 'lazy'}
           decoding="async"
           className={
-            stage
-              ? 'block size-full object-contain'
-              : feedHref
+            tile
+              ? 'block size-full object-cover'
+              : stage
                 ? 'block size-full object-contain'
-                : 'block h-auto max-w-full rounded-xl'
+                : feedHref
+                  ? 'block size-full object-contain'
+                  : 'block h-auto max-w-full rounded-xl'
           }
           onLoad={(event) => settle(event.currentTarget, 'ready')}
           onError={(event) => settle(event.currentTarget, 'failed')}
@@ -144,14 +153,16 @@ function DocumentImageDisclosure({
       data-media-id={admitted ? image.id : mediaId}
       data-state={available ? 'ready' : 'unavailable'}
       aria-busy={recovering || undefined}
-      aria-label={!available && !decorative ? unavailable : undefined}
+      aria-label={!available && !decorative ? (description ? `${unavailable} — ${description}` : unavailable) : undefined}
       tabIndex={-1}
       className={
-        stage
-          ? 'relative m-0 size-full min-w-0 focus-visible:outline-2 focus-visible:outline-ring'
-          : feedHref
-            ? 'm-0 min-w-0 space-y-1.5'
-            : 'my-5 min-w-0 max-w-full space-y-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
+        tile
+          ? 'relative m-0 size-full min-w-0 overflow-auto bg-muted'
+          : stage
+            ? 'relative m-0 size-full min-w-0 focus-visible:outline-2 focus-visible:outline-ring'
+            : feedHref
+              ? 'm-0 min-w-0 space-y-1.5'
+              : 'my-5 min-w-0 max-w-full space-y-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
       }
     >
       {admitted && phase !== 'failed' ? (
@@ -159,7 +170,11 @@ function DocumentImageDisclosure({
           <a
             href={feedHref}
             aria-label={alt || m.feed_photo_open({}, options)}
-            className="flex w-full aspect-[var(--feed-image-ratio)] max-h-[min(68svh,32rem)] items-center justify-center overflow-hidden rounded-xl bg-muted"
+            className={
+              tile
+                ? 'block size-full overflow-hidden focus-visible:outline-2 focus-visible:-outline-offset-2! focus-visible:outline-ring'
+                : 'flex w-full aspect-[var(--feed-image-ratio)] max-h-[min(68svh,32rem)] items-center justify-center overflow-hidden rounded-2xl bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
+            }
           >
             {picture}
           </a>
@@ -183,6 +198,7 @@ function DocumentImageDisclosure({
               type="button"
               variant="link"
               size="sm"
+              aria-label={description ? `${m.document_image_retry({}, options)} — ${description}` : undefined}
               onClick={(event) => retry(event.currentTarget)}
               disabled={recovering}
             >
@@ -196,6 +212,8 @@ function DocumentImageDisclosure({
           image={image}
           alt={alt}
           locale={locale}
+          title={title}
+          description={description}
           onUnavailable={failInspection}
           stage={stage}
           stageImage={stage && !feedHref ? picture : null}
@@ -204,11 +222,13 @@ function DocumentImageDisclosure({
       {credit ? (
         <figcaption
           className={
-            stage
-              ? 'absolute start-0 bottom-0 max-w-[80%] rounded-md bg-background/90 px-2 py-1 text-xs text-muted-foreground [overflow-wrap:anywhere]'
-              : feedHref
-                ? 'max-w-full text-xs text-muted-foreground [overflow-wrap:anywhere]'
-                : 'max-w-full break-words text-sm text-muted-foreground [overflow-wrap:anywhere]'
+            tile
+              ? 'absolute inset-x-0 bottom-0 z-40 max-h-1/2 overflow-auto bg-background/90 px-1 text-xs wrap-anywhere'
+              : stage
+                ? 'absolute start-0 bottom-0 max-w-[80%] rounded-md bg-background/90 px-2 py-1 text-xs text-muted-foreground [overflow-wrap:anywhere]'
+                : feedHref
+                  ? 'max-w-full text-xs text-muted-foreground [overflow-wrap:anywhere]'
+                  : 'max-w-full break-words text-sm text-muted-foreground [overflow-wrap:anywhere]'
           }
           aria-label={m.document_image_credit({}, options)}
         >

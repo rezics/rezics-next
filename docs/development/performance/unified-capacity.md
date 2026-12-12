@@ -1,0 +1,353 @@
+# Choosing a design before increasing load
+
+Use this model to decide which native change to test. Two independent inputs serve different purposes.
+The first prices actual visits around a shared Subject. The second asks what a fixed Book control
+would cost on A. An admissible budget is a candidate for engineering. Only a measured run can establish
+[acceptance](../../goals/performance.md#acceptance).
+
+## From product actions to work
+
+A person may open a Character before any Realm exists, follow a credit, read a discussion or return to
+a saved chapter. Global knowledge is reusable. Authority, exact revision, locale and personal selections
+still belong to each read. Preserve the first page, proof and withdrawal at the final observation.
+A vote has its own personal receipt, later aggregate, retries and recovery. A post needs a durable receipt
+and visibility to the next eligible reader. No live stream is assumed.
+
+For a vector of original arrivals λ, let V count required visits per original and H be service demand
+per visit. The mean demand at resource k is
+
+```text
+D[k] = fixed[k] + Σ_i λ[i] Σ_j V[i,j] H[j,k]
+D[k] ≤ budget × capacity[k]
+```
+
+Use seconds per visit for held slots, core-seconds for CPU, equivalent serial service for a device
+and statements for SQL work. Charge failures, retransmission, visibility probes and background work
+on their own rows. A held slot can include a network wait. It cannot be added to CPU time to obtain
+latency. At fixed prices and mix the smallest resource limit bounds the offer. Prices can change with
+load and placement. This follows the operational laws in
+[Denning and Buzen](https://cs.uwaterloo.ca/~ijdavis/teaching/2016winter/cs446/p225-denning.pdf).
+[Google SRE](https://sre.google/sre-book/handling-overload/) describes why request counts alone
+obscure different service costs.
+
+### A check against separate product observations
+
+The [native M1 driver](../../../services/kernel/test/performance/shared-subject-http.test.ts)
+uses a three-second arrival schedule on B, real authentication, durable actions and active workers.
+It raises fixture write limits and omits OpenSearch. Each active lane contributes twelve original
+arrivals at 250 ms intervals. Forum alternates Following and a 20-post page, encyclopedia alternates
+entry and links, reading alternates chapter and private resume. The two voters serialize only their
+own changes and personal readbacks. For the release case also submit a chapter, reply and cited
+correction together at 750 ms. Compare shared identities with distinct identities in both orders.
+The 250 ms and 1,000 ms budgets for ordinary and additional actions respectively are provisional.
+
+[Measured samples](models/shared_demand.csv) include the application observer's statements and
+process CPU between first dispatch scheduling and completion, followed by a separate drain.
+[The arithmetic](models/shared_demand.py) fits each read or vote price from the solo phases only.
+Each row below combines both orders. Times for all originals are in the
+[journey evidence](shared-subject-journeys.md).
+
+| Revision on B | Correct / offered | Late | Forum SQL / visit | Encyclopedia | Reading | Vote |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 364faf842524a | 588 / 588 | 138 | 139.5 | 31 | 277 | 244.25 |
+| 432d1de63f177 | 588 / 588 | 126 | 139.5 | 31 | 277 | 244.25 |
+| 54f427599a6ee | 588 / 588 | 79 | 139.5 | 31 | 200.5 | 244.25 |
+
+The ordinary combined prediction is 12 × (139.5 + 31 + 200.5 + 244.25) = **7,383** statements.
+All four combined observations on the last revision recorded 7,380. Across the three revisions,
+two orders, both vote placements and both four-lane placements the maximum absolute error divided by
+observed statements is **0.0652%**. The maximum relative error for the same additive CPU model
+is **119.34%**. Reject that CPU predictor. Statement counts alone cannot predict queue waits,
+CPU, service rates or tails. Repeated fixtures and operations limit the scope of this check.
+
+A harder test uses the mean old incremental charge of **2,529** statements for the three extra actions.
+The last revision then projects 9,912. It observed 9,528 and 9,561 on the same Subject, 9,665 and
+9,353 on separate Subjects. Maximum error is **5.98%**. Both groups had 24 late originals out of 102.
+A shared identity alone does not explain these delays. At the tested mix the last solo vote and
+reading terms account for **72.3%** of the four-lane statement prediction. Removing half the vote
+work could save 1,465.5 statements per phase, removing all encyclopedia work only 372. Keep the
+exact confirmed personal choice and independent count recovery in the next vote experiment.
+
+### Shared knowledge and dependent work
+
+The [Character evidence](character-journeys.md) gives 18 SQL calls for the direct visit and
+17 + 20r for the directory at r = 0, 1, 2 visible adoptions, down from 17 + 45r.
+For h eligible inheritors and l independent local selections a single Global correction changes
+one Global selection and h inherited selections. Preserve all l pins and old citations. If v additional
+copies or indexes require publication, charge their actual writes and settlement. Do not infer v from
+the number of pages whose displayed value changes. For a correction frequency e and measured
+per-destination work c, a full propagation strategy costs e × v × c per second. A shared authoritative
+selection checked at read time instead costs the eligible read rate times the additional check.
+Pay every privacy and withdrawal check either way.
+
+[MediaWiki's job queue](https://www.mediawiki.org/wiki/Manual:Job_queue) motivates measuring indirect
+updates separately. [TAO](https://files.usenix.org/s3fs-public/cdn/atc13-bronson.pdf) gives a precedent
+for keyed, ordered association lists. Use bounded key and tie seeks where the owner can prove complete
+coverage. An independently authorized, verified fill can prevent duplicate rebuilding as in
+[Scaling Memcache at Facebook](https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170.pdf).
+A late fill cannot supersede a withdrawal. Never use a stale positive assertion for authorization.
+
+## Book control on one A
+
+A complete ranked visit in the [mounted issuer](../../../scripts/performance/mixed-api.js)
+is two sequential ordered pages with evidence, then a linked Detail with its own full digest.
+Its linked read earns no extra original. The required D / S / C visit rates of 750 / 150 / 100
+therefore require **900 Detail calls, 300 Search page calls and 100 Create calls per second** before
+probes, failed work and retries. The older [single-A model](single-a-executable-model.md) uses
+different fixtures and release paths.
+
+### What the current service would cost at frozen prices
+
+The [reduced observations](models/single_a_demand.csv) come from three 20-second full-mix
+arms at 32c29d0557f3a with the 24-Book corpus. The arm named candidate is the stock all-lanes
+arm following the masks. Both control arms are stock readers from the summary grouping trial.
+Each run used 400 virtual users, 40 data connections, four bearer permits and 32 normal permits.
+All 20,000 originals per full arm remain in the issuer counts. The issuer and service traces have
+different boundaries. Count a permit intersecting the window only for its actual overlap.
+For the following price extrapolation use full holds of successful HTTP starts inside the window,
+including any tail after the end. Count one leader's normal hold once, even when several identical
+visitors share its work. Keep bearer occupancy separate. HTTP success alone cannot qualify content.
+
+| Arm | D / S page / C mean normal ms per successful HTTP | Normal slots occupied | Slots at target with observed sharing | Per-leader prices without sharing | Data sessions at target |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| candidate | 135.43 / 302.29 / 839.62 | 31.96 | 296.54 | 532.56 | 255.98 |
+| control | 144.63 / 314.13 / 824.48 | 31.96 | 306.85 | 561.18 | 263.68 |
+| control2 | 147.03 / 319.51 / 869.33 | 31.95 | 315.11 | 582.12 | 267.70 |
+
+The first arm's components are 121.89 + 90.69 + 83.96. Even eliminating Detail entirely leaves
+**174.65** normal slots at these prices. No one route fix closes the gap. These are saturated,
+success-conditioned averages. At lower utilization holds may fall substantially. Failed admissions,
+additional probes, wrong answers and the cost of preserving a distinct result for each visitor can
+raise costs. The extrapolation identifies a required change in work or waiting. It does not imply
+that installing 297 slots is sufficient.
+
+### A falsifiable budget for the replacement
+
+The following numbers are design requirements chosen for sensitivity analysis. They have no measured
+hit-rate or service-time guarantee. Try a separate 1,050/s offer for 60 s to allow for end effects,
+while retaining the original 1,000/s diagnostic. The budget uses 80% of each resource. One listener
+owns all its allocations. For two or four listeners allow the busiest to receive 1.1 times an equal
+share. Preserve each aggregate cap. A second process can divide the listener work. It does not divide
+the SQL or device work or preserve cross-process in-flight sharing automatically.
+
+| Service budget per HTTP call | D | S page | C |
+| --- | ---: | ---: | ---: |
+| Serial native exchanges | 3 | 6 | 8 |
+| Other normal hold, ms | 3 | 6 | 36 |
+| Normal hold with 2 ms per exchange | 9 | 18 | 52 |
+| Data lease, ms | 6 | 13 | 47 |
+| Bearer hold, ms | 0 | 0.5 | 2 |
+| Listener CPU / total foreground CPU, ms | 0.65 / 2 | 1.2 / 6.2 | 2 / 8.8 |
+| 8 KiB miss / data write / WAL pages / sync | 1 / 0 / 0 / 0 | 4 / 0 / 0 / 0 | 8 / 20 / 12 / 1 |
+| Additional normal hold on stock fall-through, ms | 281.78 | 805.28 | 869.33 |
+
+The fast case pays for all exchanges and still pays the entire slow surcharge on an assumed 0.5%
+of calls. The normal and data surcharges take the largest observed successful leader mean for each
+route across the three windows. The other CPU and device surcharges are explicit hypotheses in
+[Design](models/unified_capacity.py). Charge 1.25 fixed cores inside an 11-core envelope and
+60 device-ms/s of background work. The 35 / 79 / 220 µs read, write or WAL, and sync prices are
+conditional serial equivalents from the earlier model. The database-only control is separate.
+Replace probe and competitor allowances with measured simultaneous demand before qualification.
+
+At this point the busiest listener requires **24.96 / 32** equivalent normal slots,
+18.97 / 40 sessions, 0.42 / 4 bearer permits and 0.743 listener cores. Combined CPU is 7.26 / 11.
+The device uses 69.52%. At 1,000/s with no slow path or skew, normal cost must fall to the proposed
+8.1 + 5.4 + 5.2 = 18.7 slots. There is no evidence that the existing owners achieve these prices.
+
+| Vary one assumption | Largest offer inside the budget, originals/s | First constraint |
+| --- | ---: | --- |
+| 1 listener | 621.64 | Listener CPU |
+| 2 or 4 listeners | 1,076.91 | Normal permits |
+| No slow cases | 1,142.86 | Discovery publication share |
+| 1% slow cases | 949.08 | Normal permits |
+| 5% slow cases | 486.81 | Normal permits |
+| 250 µs uncached reads | 537.29 | Device |
+| Three additional misses per Detail | 1,057.90 | Device |
+| One retained context for 300 s per Search | 5.33 | Search contexts |
+
+At 1,050/s change **one** price at a time. The exchange limit is 2.105 ms, common slow fraction
+0.5951%, device read service 62.77 µs, or 3.17 extra misses per Detail. Spending all limits
+simultaneously is invalid. With every other route always fast, the permit-only slow fractions
+are 1.366% for D, 1.434% for an S page and 3.985% for C. Even a single equally frequent unsupported
+Detail out of 24 would exceed that first budget. A high hit ratio on one selected title is inadequate.
+
+### A finite queue counterexample and a bounded alternative
+
+The [discrete replay](models/book_schedule.py) uses the actual 20-slot order, 150 VUs, 60 s,
+two listeners, seed 27 and independent random placement with shares 55% and 45%. Hold one VU
+until the original's last step. Charge all three steps to its process, releasing and reacquiring a
+normal permit at each boundary. Each process has a FIFO queue and 16 permits. Every issued step
+is assumed to return the exact correct response. No network time, additional CPU or storage queues,
+timeouts, independent publication delay or user think time are simulated here. Check those separately.
+A result is timely only strictly before the end. Rounding each service component up to a microsecond
+avoids a credit for fractional work.
+
+| Calendar | Peak VUs | Dropped originals | Timely D / S / C | Correct but late D / S / C | Complete Search p50 / p95 / p99 ms on issued work |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Even slow calls | 37 | 0 | 47,242 / 9,442 / 6,294 | 8 / 8 / 6 | 45 / 47.86 / 331.02 |
+| Independent 0.5% | 46 | 0 | 47,242 / 9,441 / 6,294 | 8 / 9 / 6 | 45 / 50.19 / 326.79 |
+| Contiguous slow calls by route | 150 | 5,833 | 42,869 / 8,566 / 5,712 | 7 / 7 / 6 | 45 / 45 / 511.82 |
+| Uniform work per route | 34 | 0 | 47,242 / 9,441 / 6,294 | 8 / 9 / 6 | 54.46 / 56.30 / 61.00 |
+
+The even and contiguous cases spend the same **283 / 94 / 31** slow calls, counted on issued
+steps by route. Contiguous means a fixed number of costly requests, independent of elapsed time.
+Dropped originals extend the calendar. The issued-only p95 masks those losses. In the contiguous
+case just 8,478 of the original 9,450 first Search pages meet 200 ms. The uniform alternative
+assigns the same expected surcharge to every call, with normal holds capped at
+**10.409 / 22.027 / 56.347 ms**. This is a replacement cost target. A cache cannot obtain that
+bound simply by averaging its misses.
+
+An independent periodic construction cycles listeners separately within each original type.
+The input and assignment repeat every 40 offers on two processes. Include all jobs still active from
+preceding periods. Holding the same permit continuously across the complete Search gives peak loads
+of **13 and 13**. The four-process analogue needs 7 / 8 / 8 / 7, leaving no local reserve on two
+processes. This is a normal-permit scheduling witness. The deployed socket policy makes no such
+assignment guarantee. At exactly 1,000/s for 20 s even the dispersed model finishes only
+14,992 / 2,993 / 1,995 in time. Preserve this result and every late original.
+
+### What survives the native paths
+
+The first budget is a target for a redesigned protocol. The current normal Detail has distinct
+visibility and security preparation, authorized holder and coverage, exact summary, and related
+keyword observations. See [eligibility](../../../services/kernel/src/semantic/eligibility.ts),
+[reading](../../../services/kernel/src/semantic/subject-reading-application.ts) and
+[closing the summary](../../../services/kernel/src/semantic/book-card-publication-store.ts).
+The ordinary new Book also has keyword and quantity claims. The single-label birth specialization
+cannot price the Create lane. The [sensitivity calculation](models/native_screen.py) varies only
+the count of serial exchanges. The last row substitutes observed mean SQL counts per successful
+leader, a proxy that need not equal network exchanges.
+
+| D / S page / C exchanges | Limit at 2 ms, originals/s | Largest mean exchange ms at 1,050/s |
+| --- | ---: | ---: |
+| 3 / 6 / 8 | 1,076.91 | 2.1045 |
+| 4 / 6 / 8 | 994.11 | 1.7990 |
+| 4 / 6 / 20 | 901.67 | 1.5073 |
+| 4 / 6 / 28 | 849.04 | 1.3602 |
+| 13.71 / 39.14 / 56.78 | 329.96 | 0.3748 |
+
+At 105 births/s and 40% on a single home the lock can consume at most 19.05 ms on average
+with the same reserve. Even 22 submissions inside that interval require **0.866 ms or less**
+per submission with zero remaining work. The 20-exchange design requires an actual replacement.
+Move immutable work ahead of lock acquisition, coalesce bounded dependent facts, retain exact
+authority and durable replay and measure the residual interval. [PostgreSQL pipeline mode](https://www.postgresql.org/docs/18/libpq-pipeline-mode.html)
+can overlap independent commands. Commands depending on earlier results still need a decision
+boundary. The native driver must actually support the protocol. Counting concurrently created
+promises provides no submission saving. An idle SELECT cannot by itself
+price the conditions inside a saturated writer.
+
+Checking an unrelated new Book in the same home can also lose a previously valid published
+summary. Model a set of fresh summaries with no subsequent repair. For n equally spaced writes
+and probability p of writing the reader's home, a read after i writes sees an unchanged home with
+probability (1 − p)^i. Average over i from zero through n − 1.
+
+```text
+exposure(n, p) = 1 − [1 − (1 − p)^n] / (n p)
+```
+
+Uniform placement across 4,096 homes gives 0.38%, 20.87% and 48.95% after averaging over
+32, 2,000 and 6,300 writes respectively. With 40% of writes in one home and the rest spread
+uniformly, the final average is 99.96% for readers of that home and 34.70% for each other home.
+Weight by actual reader placement. A changed stamp does not prove a changed fact. A single extra
+2 ms observation at 48.95% of 945 Detail calls/s with 1.1 skew costs **1.02** equivalent permits
+against only 0.64 remaining in the first budget. The [summary implementation](../../../services/kernel/src/semantic/book-card-publication.ts)
+rechecks the selected inputs inside the closing repeatable-read snapshot after a home change.
+A different selection, authority, media proof or release still has to prevent stale disclosure.
+The model gives the exposure, not how often a recheck will succeed.
+
+### Repricing on different processes
+
+The [six independent arms](shared-subject-journeys.md#process-count-at-fixed-total-resources)
+were held out from the original three-window prices. Use the median successful HTTP hold per
+route from the original three arms. Given each held-out arm's exact successful HTTP counts,
+multiply by those prices and compare to the full measured holds of those successes. Signed
+errors are (estimate − observed) / observed. The last column is the full charge for requests
+starting inside the window, divided by duration. Some of their work ends after the cutoff.
+
+| Arm | Estimated successful permit-s | Observed successful permit-s | Error | Mean equivalent permits spent on HTTP errors |
+| --- | ---: | ---: | ---: | ---: |
+| p1 | 296.47 | 448.23 | -33.9% | 10.89 |
+| p2 | 332.24 | 475.26 | -30.1% | 9.57 |
+| p4 | 414.84 | 455.65 | -9.0% | 9.67 |
+| p4r | 276.77 | 465.41 | -40.5% | 9.98 |
+| p2r | 554.25 | 542.94 | +2.1% | 5.55 |
+| p1r | 475.46 | 534.01 | -11.0% | 5.84 |
+
+Three arms miss a 20% engineering tolerance even with the successful HTTP counts supplied.
+Reject transferring those prices across loads or process counts. Keep them only as a stress
+surcharge. A replacement must report the fraction of work shared, time per database submission,
+active listener delay, work spent on rejected calls and each publisher's lag separately.
+
+### Independent publication, storage and visibility limits
+
+At 105 durable creates/s each active search family must settle at least 105 Books/s. Use a provisional
+3 / 2 / 4 grant allocation for Subject, Discovery and competitors within the nine shared grants of a
+ten-session worker pool. The [native scheduler](../../../services/kernel/src/events/relays.ts) does
+not promise those slices. Price 14 grant-ms, 12 session-ms, 4.15 CPU-ms, three read pages, seven
+writes, three WAL pages and one sync per new Book **per family**. Evenly charged Discovery allows
+at most 15.24 grant-ms with headroom. At 28 ms the modeled mix limit drops to 571.43/s.
+For 40% of creates on one true home, a serial interval must stay below 19.05 ms at the budget.
+Charge 10 ms for the writer and 14 ms per ordered family. Prove any packing on actual ready groups.
+
+A 30-second pause accumulates 3,150 obligations on each family. With continued arrivals the fastest
+possible drain under these shares takes 28.82 s and 83.21 s respectively, using backlog divided by
+service minus arrivals. Failure to exceed new arrivals gives no finite drain. Require independent
+exact-ID visibility, oldest pending age and actual checkpoint movement, including after restart.
+
+For a point-in-time reader count the actual shard contexts on the limiting node. Under uniform
+arrivals the stock is opening rate times mean lifetime. [OpenSearch 3.10](https://docs.opensearch.org/3.10/search-plugins/searching-data/point-in-time/)
+documents a default of 300 per node. At six incremental contexts/s with no expiry or close in the
+first minute, that implies exhaustion at 50 s. The separate public-read experiment must establish
+its actual settings, initial inventory and net retention. The replacement budget charges 0.1 context-s
+per Search plus 0.003 residual contexts lasting 300 s. At 157.5 Searches/s only 0.004746 residual
+contexts per visit fit after the transient charge. Keep exact continuation and replay guarantees.
+
+[OpenSearch PIT](https://docs.opensearch.org/latest/search-plugins/point-in-time/) permits different queries
+on a single frozen dataset. Reuse would need the same exact native cut and a physical owner that
+keeps the reader until the last live reference is gone. Retain separate cursor state, request
+limits, replay, coverage, current authorization and withdrawals on every visit. Never infer a
+common cut from a shared title, Realm, query or time interval alone.
+
+The [mixed placement floor](shared-subject-journeys.md#placement-rejection) alone rejects the current
+ten-billion-object layout on a nominal 1 TiB. Even a 20% free-space reserve would leave just 87.96
+bytes per logical object at that population, before secondary indexes, both search copies, payloads
+and maintenance. The fixed fields already require 208.04. Neither the warm model nor the 1B and
+3B lower bounds establish any physical deployment result.
+
+## Decisions to verify
+
+1. Semantic and Content should first try one addressed operation returning the required current
+   facts, evidence and bounded card data, including an eligibility proof for absent fields. Preserve
+   the user's language and any local selection. A concurrent change must choose a new authorized
+   answer or reject the observation. Reject a duplicated full traversal at every cache expiration.
+2. Search should test the cost of the first page, repeatable ordered continuation and final linked
+   Detail independently. Count the open contexts per owner. Do not close a reader still required by
+   a valid previous cursor or assume an unrelated publication cannot affect ranking.
+3. Command should prepare immutable input before the true home lock, then check live authority,
+   replay, exact identity, ordered events and synchronous durability. Distinct originals need
+   independently recoverable receipts. Measure failed work and the two active publication queues.
+4. Treat process count as an experiment with 32 aggregate normal permits, 40 data sessions, four
+   bearer permits and unchanged durability. Prefer two only when it improves measured useful
+   completions and preserves every other lane. Reject a gain that relies on multiplying pools,
+   reheating data, weaker proofs or unfinished workers. Compare 1 / 2 / 4 / 4 / 2 / 1 in that order.
+
+## Reproduction
+
+Run from the repository root with standard Python 3.11 or later. The tools are offline.
+
+```sh
+cd docs/development/performance/models
+python3 -B shared_demand.py
+python3 -B native_screen.py
+python3 -B unified_capacity.py --rate 1000
+python3 -B unified_capacity.py --rate 1050 --json
+python3 -B book_schedule.py
+python3 -B book_schedule.py --rate 1000 --seconds 20 --vus 400
+python3 -B -c 'import book_schedule as b; print(b.recurring_peaks(b.sample_table()))'
+python3 -B -m unittest test_unified_capacity
+```
+
+[The reducer](models/single_a_demand.py) accepts one or more RUN,MASK,DIRECTORY inputs.
+Each directory contains the issuer report, server summary and the request-work ledger or the
+complete listener collection. Its name identifies the arm. Refuse a truncated ledger, changed
+durability, missing listener or unreconciled schedule drops before replacing the calibration.
+The original counts remain in the [measured record](shared-subject-journeys.md).

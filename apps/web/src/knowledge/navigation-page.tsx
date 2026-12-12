@@ -80,7 +80,12 @@ function NavigationFrame({
     >
       <header className="min-w-0 space-y-3">
         {outline && (
-          <Link to="/knowledge" preload={false} className={`${knowledgeNavigationLink} min-h-10 text-sm`}>
+          <Link
+            to="/knowledge"
+            activeOptions={{ exact: true }}
+            preload={false}
+            className={`${knowledgeNavigationLink} min-h-10 text-sm`}
+          >
             <ArrowLeft aria-hidden className="mr-2 size-4 shrink-0" />
             {m.knowledge_navigation_heading({}, options)}
           </Link>
@@ -332,6 +337,7 @@ function KnowledgeNavigationRows({
               <li key={row.notebookId}>
                 <Link
                   to="/knowledge/notebooks/$notebookId"
+                  activeOptions={{ exact: true }}
                   params={{ notebookId: row.notebookId }}
                   aria-label={`${m.knowledge_navigation_open_notebook({}, options)}: ${row.title}`}
                   aria-describedby={`${rowPrefix}-date-${row.notebookId}`}

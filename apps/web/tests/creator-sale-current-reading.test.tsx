@@ -1,4 +1,3 @@
-import { creatorSaleSettlementLabel } from '../src/checkout/creator-sale-inspection';
 import { chooseSelect } from './select-interaction';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
@@ -52,6 +51,7 @@ const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPr
 for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 const { createRoot } = await import('react-dom/client');
+const { creatorSaleSettlementLabel } = await import('../src/checkout/creator-sale-inspection');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
@@ -159,7 +159,13 @@ for (const size of [1, 10, 20])
       expect(inspection()?.textContent).toContain(creatorSaleFixture.createdAt);
       const links = [...inspection()!.querySelectorAll('a')];
       expect(links).toHaveLength(3);
+      for (const link of links) {
+        expect(link.hasAttribute('role')).toBe(false);
+        expect(link.tabIndex).toBe(0);
+      }
       expect(links[0]?.getAttribute('href')).toBe(`/en/offers/${creatorSaleFixture.offerId}`);
+      expect(links[1]?.getAttribute('href')).toStartWith(`/en/subjects/${creatorSaleFixture.targetSubjectId}/`);
+      expect(links[2]?.getAttribute('href')).toBe('/en/creator/statements');
       expect(host.innerHTML).not.toContain('/orders/');
       expect(read).not.toHaveBeenCalled();
       let finishCopy: (() => void) | undefined;

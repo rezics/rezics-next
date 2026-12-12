@@ -333,20 +333,24 @@ export async function prepareHostedVersionDraftMovePlan(
     );
     if (sourceRepair) subtreeHeightUpdates.set(sourceRepair.occurrenceId, sourceRepair);
 
-    const sourcePath = await recomputeHostedVersionAncestorHeights(
+    // Either path can cross the other edited sibling list, including the Book root.
+    // Recompute shared ancestors once, after both branches have their final heights.
+    const roots = new Map([
+      [source.parentId, sourceSiblingRootId],
+      [destinationParentId, destinationSiblingRootId],
+    ]);
+    const destinationIds = new Set(selection.destinationAncestors.map(({ occurrenceId }) => occurrenceId));
+    const ancestors = [
+      ...selection.sourceAncestors.filter(({ occurrenceId }) => !destinationIds.has(occurrenceId)),
+      ...selection.destinationAncestors,
+    ];
+    const ancestorHeights = await recomputeHostedVersionAncestorHeights(
       updatedDepthIndexes,
-      selection.sourceAncestors,
-      new Map([[source.parentId, sourceSiblingRootId]]),
+      ancestors,
+      roots,
       depthChanges,
     );
-    for (const update of sourcePath) subtreeHeightUpdates.set(update.occurrenceId, update);
-    const destinationPath = await recomputeHostedVersionAncestorHeights(
-      updatedDepthIndexes,
-      selection.destinationAncestors,
-      new Map([[destinationParentId, destinationSiblingRootId]]),
-      depthChanges,
-    );
-    for (const update of destinationPath) subtreeHeightUpdates.set(update.occurrenceId, update);
+    for (const update of ancestorHeights) subtreeHeightUpdates.set(update.occurrenceId, update);
   }
 
   return {

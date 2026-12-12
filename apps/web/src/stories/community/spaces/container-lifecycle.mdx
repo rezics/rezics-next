@@ -5,7 +5,7 @@ import * as Stories from './container-lifecycle-controls.stories';
 
 # Container lifecycle
 
-`ContainerLifecycleControls` is the Space and Realm lifecycle region. It uses current admitted actions supplied by
+`ContainerLifecycleControls` is the Realm lifecycle region. It uses current admitted actions supplied by
 an isolated adapter; it never calculates authority from membership, creator identity, role names or a browser clock.
 Removal requires a recorded reason and explicit confirmation. Restoration uses the current native admission,
 including the native restore window. Orphaned Realms remain ordinarily readable with governance frozen.
@@ -16,7 +16,9 @@ An uncertain response keeps the exact target, key, reason and expected head. Ref
 success or rebase that request. A refused request preserves the native status/code and the draft. After a fresh read,
 reviewing a new intent explicitly accepts the new head and generates a new key only on submission.
 
-Confirmed removal hides the page's previous container content. Restoration keeps the Context pointer and requires a
+After removal, the manager can review the saved reason and open the private recovery page. When the
+next read admits Restore, the action appears beside the receipt. Cancel keeps that receipt available.
+Restoration keeps the Context pointer and requires a
 fresh container read plus an independently authorized live Context destination before offering a link. The old page
 payload stays hidden until navigation reloads it. Missing Context authority never links to Global.
 

@@ -1,6 +1,7 @@
-import { expect, test, mock } from 'bun:test';
+import { afterAll, expect, test, mock } from 'bun:test';
+import { Window } from 'happy-dom';
 import { createKernelClient } from '@rezics/client';
-import { createElement } from 'react';
+import { act, createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -12,9 +13,7 @@ import {
 } from '@rezics/composition';
 import platformProfile from '@rezics/composition/profiles/platform.json';
 import type { SubjectPageData } from '../src/features/pages/subject';
-import { createBrowserSettingsAmbient } from '../src/settings/adapters/ambient';
 
-const settingsAmbient = createBrowserSettingsAmbient();
 // Render-only tests do not invoke Worker bindings. API assertions below use the actual generated client.
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
@@ -24,7 +23,7 @@ const { loadPublicAccountJourney, pageProfile } = await import('../src/accounts/
 const { readPublicRealms } = await import('../src/accounts/public-profile/read');
 const { profileNavigation } = await import('../src/accounts/public-profile/navigation');
 const { subjectTabs } = await import('../src/features/pages/views');
-const { viewTabLabels } = await import('../src/features/pages/route-support');
+const { subjectPageMessages, viewTabLabels } = await import('../src/features/pages/route-support');
 const { PublicAccountLinks, PublicRealmsPage } = await import('../src/accounts/public-profile/view');
 const { PublicProfilePage } = await import('../src/accounts/public-profile/page');
 const { profilePage } = await import('../src/stories/account/profile/fixtures');
@@ -239,27 +238,8 @@ test('denied, preparing, invalid continuation and unavailable are distinct from 
 test('composed public pages keep automation visible when operator hydration is unavailable or has no handle', () => {
   const page = profilePage({ profile: { automated: true, operatorId: accountId } });
   const render = (operator?: { id: string; handle: string | null; displayName: string | null }, target = page) => {
-    const cache = new QueryClient();
-    cache.setQueryData(['exposure', 'anonymous'], []);
     return renderToString(
-      createElement(QueryClientProvider, {
-        client: cache,
-        children: createElement(PublicProfilePage, {
-          page: target,
-          locale: 'en',
-          messages: {
-            unknown: 'Unknown',
-            none: 'None',
-            unlabelled: 'Account',
-            sources: 'Sources',
-            aliases: 'Aliases',
-            details: 'Details',
-          },
-          publicRealms: true,
-          renderJsonLd: false,
-          ...(operator ? { operator } : {}),
-        }),
-      }),
+      profileTree(target, 'en', new QueryClient(), { publicRealms: true, ...(operator ? { operator } : {}) }),
     );
   };
   const unavailable = render();
@@ -310,27 +290,10 @@ test('Default public identity and management presentation keeps long phone ident
     label: `${'閱讀紀錄與翻譯'.repeat(10).slice(0, 63)}${index + 1}`,
     url: `https://example.test/journal/${index + 1}`.padEnd(2048, 'x'),
   }));
-  const cache = new QueryClient();
-  cache.setQueryData(['exposure', 'anonymous'], []);
-  const html = renderToString(
-    createElement(QueryClientProvider, {
-      client: cache,
-      children: createElement(PublicProfilePage, {
-        page: profilePage({ profile: { displayName, handle, bio, links } }),
-        locale: 'en',
-        messages: {
-          unknown: 'Unknown',
-          none: 'None',
-          unlabelled: 'Account',
-          sources: 'Sources',
-          aliases: 'Aliases',
-          details: 'Details',
-        },
-        publicRealms: true,
-        renderJsonLd: false,
-      }),
-    }),
-  );
+  const page = profilePage({ profile: { displayName, handle, bio, links } });
+  if (!page.account) throw new Error('Missing long public account');
+  page.account = { ...page.account, handle };
+  const html = renderToString(profileTree(page, 'en', new QueryClient(), { publicRealms: true }));
   const heading = html.match(/<h1 class="([^"]+)">([\s\S]*?)<\/h1>/)!;
   expect(heading[1]).toContain('font-sans');
   expect(heading[1]).toContain('wrap-anywhere');
@@ -365,15 +328,12 @@ test('Default public identity and management presentation keeps long phone ident
       retry: () => {},
     }),
   );
-  const identity = management.match(/data-slot="account-management-identity" class="([^"]+)">([\s\S]*?)<\/div>/)!;
-  expect(identity[1]).toContain('grid');
-  expect(identity[1]).toContain('gap-3');
-  const destinations = [...identity[2]!.matchAll(/<a ([^>]+)>/g)].map((link) => ({
-    href: link[1]!.match(/href="([^"]+)"/)![1],
-    classes: link[1]!.match(/class="([^"]+)"/)![1],
-  }));
-  expect(destinations.map((link) => link.href)).toEqual([`/en/@${handle}`, '/en/settings#profile']);
-  for (const link of destinations) expect(link.classes).toContain('min-h-11');
+  const identity = fragment(management).querySelector('[data-slot="account-management-identity"]')!;
+  expect(identity.classList.contains('grid')).toBe(true);
+  expect(identity.classList.contains('gap-3')).toBe(true);
+  const destinations = Array.from(identity.querySelectorAll('a[href]'));
+  expect(destinations.map((link) => link.getAttribute('href'))).toEqual([`/en/@${handle}`, '/en/settings#profile']);
+  for (const link of destinations) expect(link.classList.contains('min-h-11')).toBe(true);
 
   // Keep the original pattern on the established provider, with the same viewer as its reader.
   const story = await Bun.file(
@@ -384,37 +344,92 @@ test('Default public identity and management presentation keeps long phone ident
   );
   expect(story).toContain('client.setQueryData(sessionQuery.queryKey,');
   expect(story).toContain('subject: human.id');
-  expect(story).toContain('new ManagedAccountReader(human.id, organization.id, read, settingsAmbient)');
+  expect(story).toContain('const ambient = useSettingsAmbient()');
+  expect(story).toContain('new ManagedAccountReader(human.id, organization.id, read, ambient)');
 });
 
-function renderContributions(page: SubjectPageData, locale = 'en', admitted: string[] = ['collections']) {
-  const cache = new QueryClient();
-  cache.setQueryData(['exposure', 'anonymous'], admitted);
-  return renderToString(
-    createElement(QueryClientProvider, {
-      client: cache,
-      children: createElement(BoundPublicProfilePage, {
-        page,
-        locale,
-        base: `/${locale}/@${page.account!.handle}`,
-        messages: {
-          unknown: 'Unknown',
-          none: 'None',
-          unlabelled: 'Account',
-          sources: 'Sources',
-          aliases: 'Aliases',
-          details: 'Details',
-        },
-        publicRealms: false,
-        renderJsonLd: false,
-      }),
+function profileTree(
+  page: SubjectPageData,
+  locale: string,
+  client: QueryClient,
+  options: { publicRealms: boolean; operator?: { id: string; handle: string | null; displayName: string | null } } = {
+    publicRealms: false,
+  },
+) {
+  return createElement(QueryClientProvider, {
+    client,
+    children: createElement(BoundPublicProfilePage, {
+      page,
+      locale,
+      base: `/${locale}/@${page.account!.handle}`,
+      messages: subjectPageMessages(),
+      ...options,
+      renderJsonLd: false,
     }),
-  );
+  });
+}
+
+function renderContributions(page: SubjectPageData, locale = 'en') {
+  return renderToString(profileTree(page, locale, new QueryClient()));
+}
+
+const browser = new Window({ url: 'https://rezics.test/en/@mira' });
+afterAll(() => browser.happyDOM.abort());
+
+// Anonymous exposure is observed only after hydration. Server markup cannot grant Collection links.
+async function visitorCollections(page: SubjectPageData, admitted: string[] = ['collections']) {
+  const globals = {
+    window: browser,
+    document: browser.document,
+    navigator: browser.navigator,
+    location: browser.location,
+    HTMLElement: browser.HTMLElement,
+    HTMLAnchorElement: browser.HTMLAnchorElement,
+    Element: browser.Element,
+    Node: browser.Node,
+    Document: browser.Document,
+    DocumentFragment: browser.DocumentFragment,
+    MutationObserver: browser.MutationObserver,
+    ResizeObserver: browser.ResizeObserver,
+    getComputedStyle: browser.getComputedStyle.bind(browser),
+    scrollTo: browser.scrollTo.bind(browser),
+    requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
+    cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
+    IS_REACT_ACT_ENVIRONMENT: true,
+  };
+  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  for (const [key, value] of Object.entries(globals))
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const client = new QueryClient();
+  client.setQueryData(['session'], { state: 'signed-out', csrfToken: null });
+  client.setQueryData(['exposure', 'anonymous'], { state: 'ready', admitted });
+  const host = document.createElement('div');
+  document.body.append(host);
+  try {
+    const { createRoot } = await import('react-dom/client');
+    const root = createRoot(host);
+    try {
+      await act(async () => root.render(profileTree(page, 'en', client)));
+      return host.innerHTML;
+    } finally {
+      await act(async () => root.unmount());
+    }
+  } finally {
+    host.remove();
+    client.clear();
+    for (const [key, descriptor] of previous)
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+  }
+}
+
+function renderList(page: SubjectPageData, view: string) {
+  return view === 'collections' ? visitorCollections(page) : renderContributions(page);
 }
 
 const contributionViews = [
   { view: 'posts', field: 'posts', kind: 'accountPosts', slot: 'account-posts', limit: 20 },
-  { view: 'reviews', field: 'threads', kind: 'accountThreads', slot: 'account-reviews', limit: 12 },
+  { view: 'reviews', field: 'threads', kind: 'accountThreads', slot: 'account-reviews', limit: 20 },
   { view: 'collections', field: 'collections', kind: 'accountCollections', slot: 'account-collections', limit: 24 },
 ] as const;
 
@@ -423,14 +438,24 @@ function activityResult(page: SubjectPageData, field: string) {
   return { key: entry[0], result: entry[1], body: entry[1].body as Record<string, unknown> };
 }
 
+// Replies contain their own conversation section, and excerpts may contain nested lists.
+function fragment(html: string) {
+  const template = browser.document.createElement('template');
+  template.innerHTML = html;
+  return template.content;
+}
+
 function contributionSection(html: string, slot: string) {
-  const section = html.match(new RegExp(`<section[^>]*data-slot="${slot}"[\\s\\S]*?</section>`));
-  expect(section).not.toBeNull();
-  return section![0];
+  const section = fragment(html).querySelector(`section[data-slot="${slot}"]`);
+  if (!section) throw new Error(`Missing contribution section ${slot}`);
+  return section.outerHTML;
 }
 
 function renderedRows(html: string) {
-  return [...html.matchAll(/<li\b[^>]*data-slot="list-row"[\s\S]*?<\/li>/g)].map(([row]) => row);
+  return Array.from(
+    fragment(html).querySelectorAll('ul[data-slot$="-items"] > li[data-slot="list-row"]'),
+    (row) => row.outerHTML,
+  );
 }
 
 test.each(['published', 'different account', 'withdrawn'] as const)(
@@ -563,9 +588,14 @@ test('production contribution excerpts keep passive prose below the primary link
     const row = rows[0]!;
     const preview = row.slice(row.indexOf('data-content-item-slot="preview"'));
     expect(preview).not.toContain('data-slot="list-row-control"');
-    expect(preview).toContain('[&amp;_a]:relative');
-    expect(preview).toContain('[&amp;_a]:z-10');
-    expect(preview).toContain('[&amp;_button]:z-10');
+    const content = fragment(row);
+    const controls = content.querySelector('[data-content-item-slot="preview"]')!.className;
+    expect(controls).toContain(
+      '[&_:is(a,button,summary,label,input,select,textarea,[tabindex],[contenteditable=true]):not(.absolute,.fixed)]:relative',
+    );
+    expect(controls).toContain(
+      '[&_:is(a,button,summary,label,input,select,textarea,[tabindex],[contenteditable=true])]:z-20',
+    );
     expect(preview).toContain('max-h-40 overflow-hidden');
     expect(preview).toContain('data-slot="document-body"');
     expect(preview).toContain('<p');
@@ -575,7 +605,13 @@ test('production contribution excerpts keep passive prose below the primary link
     expect(row.match(/data-slot="list-row-link"/g)).toHaveLength(1);
     const heading = row.match(/<h3\b[^>]*id="([^"]+)"[^>]*>([\s\S]*?)<\/h3>/)!;
     expect(heading[2]).toBe(contributionLongTitle);
-    expect(row).toContain(`aria-labelledby="${heading[1]}"`);
+    const link = content.querySelector('a[data-slot="list-row-link"]')!;
+    if (slot === 'account-posts') {
+      expect(link.getAttribute('aria-label')).toBe(m.profile_contribution_open_post({ title: contributionLongTitle }));
+      expect(content.querySelector('[data-profile-conversation] a')?.getAttribute('aria-label')).toBe(
+        m.profile_contribution_open_thread({ title: contributionLongTitle }),
+      );
+    } else expect(link.getAttribute('aria-labelledby')).toBe(heading[1]!);
     const primary = row.match(/<a\b[^>]*data-slot="list-row-link"[\s\S]*?<\/a>/)![0];
     expect(primary).not.toContain('<button');
     expect(primary).not.toContain('https://example.com');
@@ -587,7 +623,7 @@ test('production contribution excerpts keep passive prose below the primary link
   expect(page).toEqual(clippedContributionPage());
 });
 
-test('public previews keep native order, bounded presentation and honest See all destinations, including sparse and operation-gated collections', () => {
+test('public previews keep native order, bounded presentation and honest See all destinations, including sparse and operation-gated collections', async () => {
   for (const spec of contributionViews) {
     const page = contributionPage();
     const { body } = activityResult(page, spec.field);
@@ -598,26 +634,27 @@ test('public previews keep native order, bounded presentation and honest See all
         (spec.view === 'posts' ? 'AccountPosts' : spec.view === 'reviews' ? 'AccountThreads' : 'AccountCollections'),
     )!;
     node.props.limit = 1;
-    const section = contributionSection(renderContributions(page), spec.slot);
+    const section = contributionSection(await renderList(page, spec.view), spec.slot);
     expect(renderedRows(section)).toHaveLength(1);
     expect(section).toContain('data-slot="count"');
     expect(section).toContain(`>${source.length}</span>`);
     expect(section).toContain(`href="/en/@mira/${spec.view}"`);
     expect(section).not.toContain('rel="next"');
     body.next = 'signed+/=next';
-    const continued = contributionSection(renderContributions(page), spec.slot);
+    const continued = contributionSection(await renderList(page, spec.view), spec.slot);
     expect(continued).not.toContain('data-slot="count"');
     expect(continued).toContain('data-slot="see-all"');
     body[spec.field] = [];
-    const sparse = contributionSection(renderContributions(page), spec.slot);
+    const sparse = contributionSection(await renderList(page, spec.view), spec.slot);
     expect(sparse).toContain('data-slot="see-all"');
     expect(sparse).not.toContain(m.agent_empty());
     body.next = null;
-    expect(renderContributions(page)).not.toContain(`data-slot="${spec.slot}"`);
+    expect(await renderList(page, spec.view)).not.toContain(`data-slot="${spec.slot}"`);
   }
   const page = contributionPage();
   activityResult(page, 'collections').body.next = 'signed+/=';
-  const withheld = contributionSection(renderContributions(page, 'en', []), 'account-collections');
+  expect(contributionSection(renderContributions(page), 'account-collections')).not.toContain('<a');
+  const withheld = contributionSection(await visitorCollections(page, []), 'account-collections');
   expect(renderedRows(withheld)).toHaveLength(2);
   expect(withheld).not.toContain('<a');
   expect(withheld).toContain('Shelf 1');
@@ -637,7 +674,7 @@ test('dedicated contribution pages use the real signed continuation once with th
     const source = body[spec.field] as Record<string, unknown>[];
     body[spec.field] = Array.from({ length: spec.limit }, (_, index) => ({ ...source[0], id: `row-${index}` }));
     body.next = 'signed+/=next';
-    const first = contributionSection(renderContributions(page), spec.slot);
+    const first = contributionSection(await renderList(page, spec.view), spec.slot);
     expect(renderedRows(first)).toHaveLength(spec.limit);
     expect(first).not.toContain('data-slot="see-all"');
     expect(first).toContain('href="?cursor=signed%2B%2F%3Dnext"');
@@ -656,25 +693,25 @@ test('dedicated contribution pages use the real signed continuation once with th
     });
     const next = await continueAgentList(client, { ...page, account: page.account! }, 'signed+/=next');
     expect(requests).toHaveLength(1);
-    const sparse = contributionSection(renderContributions(next), spec.slot);
+    const sparse = contributionSection(await renderList(next, spec.view), spec.slot);
     expect(renderedRows(sparse)).toHaveLength(0);
     expect(sparse).toContain('href="?cursor=second%2B%2F%3Dsigned"');
     expect(sparse).not.toContain(m.agent_empty());
     expect(next.account).toEqual(page.account);
     if (spec.view === 'collections') {
-      const closed = contributionSection(renderContributions(next, 'en', []), spec.slot);
+      const closed = contributionSection(await visitorCollections(next, []), spec.slot);
       expect(closed).not.toContain('data-slot="continuation"');
     }
   }
 });
 
-test('contribution empty, missing, malformed, denied, preparing, expired and unavailable readings retain truthful local recovery', () => {
+test('contribution empty, missing, malformed, denied, preparing, expired and unavailable readings retain truthful local recovery', async () => {
   for (const spec of contributionViews) {
     const page = contributionPage(spec.view);
     const { key, body } = activityResult(page, spec.field);
     body[spec.field] = [];
     body.next = null;
-    const empty = contributionSection(renderContributions(page), spec.slot);
+    const empty = contributionSection(await renderList(page, spec.view), spec.slot);
     expect(empty).toContain(m.agent_empty());
     expect(empty).not.toContain('data-slot="continuation"');
     for (const [status, message, recovery] of [
@@ -685,7 +722,7 @@ test('contribution empty, missing, malformed, denied, preparing, expired and una
       [503, m.public_account_unavailable(), 'retry'],
     ] as const) {
       page.reads[key] = { status, body: {} };
-      const failed = contributionSection(renderContributions(page), spec.slot);
+      const failed = contributionSection(await renderList(page, spec.view), spec.slot);
       expect(failed).toContain(message);
       expect(failed).not.toContain(m.agent_empty());
       expect(failed).not.toContain('data-slot="continuation"');
@@ -695,9 +732,9 @@ test('contribution empty, missing, malformed, denied, preparing, expired and una
       } else expect(failed).not.toContain('<a');
     }
     delete page.reads[key];
-    expect(contributionSection(renderContributions(page), spec.slot)).toContain(m.public_account_unavailable());
+    expect(contributionSection(await renderList(page, spec.view), spec.slot)).toContain(m.public_account_unavailable());
     page.reads[key] = { status: 200, body: {} };
-    const malformed = contributionSection(renderContributions(page), spec.slot);
+    const malformed = contributionSection(await renderList(page, spec.view), spec.slot);
     expect(malformed).toContain('data-state="failed"');
     expect(malformed).toContain('data-slot="retry"');
     expect(malformed).not.toContain(m.agent_empty());
@@ -708,7 +745,7 @@ test('contribution empty, missing, malformed, denied, preparing, expired and una
 });
 
 test('current multilingual titles, fallback slugs and UTC dates remain canonical without inventing missing excerpts', () => {
-  for (const locale of ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es']) {
+  for (const locale of ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'] as const) {
     const page = clippedContributionPage();
     const { body: posts } = activityResult(page, 'posts');
     const source = posts.posts as Record<string, unknown>[];
@@ -716,9 +753,14 @@ test('current multilingual titles, fallback slugs and UTC dates remain canonical
     source[1]!.body = { profile: 'text', doc: { type: 'doc', content: [] } };
     const html = renderContributions(page, locale);
     const rows = renderedRows(contributionSection(html, 'account-posts'));
-    expect(rows[0]).toContain(
-      `href="/${locale}${threadHref({ id: String(source[0]!.threadId), title: contributionLongTitle })}"`,
+    const first = fragment(rows[0]!);
+    const conversation = `/${locale}${threadHref({ id: String(source[0]!.threadId), title: contributionLongTitle })}`;
+    const postId = encodeURIComponent(String(source[0]!.id));
+    expect(first.querySelector('a[data-slot="list-row-link"]')?.getAttribute('href')).toBe(
+      `${conversation}?post=${postId}#post-${postId}`,
     );
+    expect(first.querySelector('[data-profile-conversation] a')?.getAttribute('href')).toBe(conversation);
+    expect(first.querySelector('[data-profile-contribution-id] a')?.getAttribute('href')).toBe(`/${locale}/@mira`);
     expect(rows[0]).toContain(
       new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(
         new Date(String(source[0]!.createdAt)),
@@ -727,7 +769,7 @@ test('current multilingual titles, fallback slugs and UTC dates remain canonical
     expect(rows[1]).not.toContain('data-slot="excerpt"');
     expect(rows[1]).toContain('data-profile-contribution-kind="reply"');
     expect(rows[2]).toContain(`href="/${locale}/threads/${source[2]!.threadId}/thread"`);
-    expect(rows[2]).toContain(m.threads_untitled({}, { locale: locale as never }));
+    expect(rows[2]).toContain(m.threads_untitled({}, { locale }));
     const threads = activityResult(page, 'threads').body.threads as Record<string, unknown>[];
     threads[0]!.title = '';
     threads[0]!.firstPost = null;

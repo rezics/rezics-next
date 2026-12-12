@@ -22,6 +22,8 @@ import upsert from './conversation-activity-upsert.sql';
 import sourceActivity from './read-source-activity.sql';
 import sourceEvent from './read-outbox-event-index.sql';
 import batchPage from './conversation-activity-batch.sql';
+import batchBoards from './conversation-activity-boards.sql';
+import { readContentAnchors } from './partition-anchors.ts';
 import adjustSource from './conversation-activity-adjust-source.sql';
 import latestContribution from './conversation-activity-latest.sql';
 
@@ -87,16 +89,12 @@ export function toConversationActivityReplyCount(count: bigint | string): Conver
     : { kind: 'exact', value: Number(value) };
 }
 
-type ConversationActivityBatchRow = Readonly<{
-  thread_id: string | null;
+type ActivityThreadRow = Readonly<{
+  thread_id: string;
   board_id: string | null;
   thread_security_revision: string | null;
   thread_visibility: string | null;
   thread_availability: string | null;
-  board_security_revision: string | null;
-  board_visibility: string | null;
-  realm_id: string | null;
-  board_generation: string;
   coverage_state: string | null;
   coverage_generation: string | null;
   coverage_epoch: number | null;
@@ -111,17 +109,26 @@ type ConversationActivityBatchRow = Readonly<{
   covered_board_generation: string | null;
 }>;
 
+type ActivityBoardRow = Readonly<{
+  board_id: string;
+  board_security_revision: string | null;
+  board_visibility: string | null;
+  realm_id: string | null;
+  board_generation: string;
+}>;
+
 function activitySelection(
   threadId: string,
-  row: ConversationActivityBatchRow | undefined,
+  row: ActivityThreadRow | undefined,
+  board: ActivityBoardRow | undefined,
   anchor: AnchoredPosition,
 ): ConversationActivitySelection {
-  if (!row?.thread_id || !row.board_id || !row.thread_security_revision || !row.board_security_revision)
+  if (!row?.thread_id || !row.board_id || !row.thread_security_revision || !board?.board_security_revision)
     return { threadId, status: 'withheld', reason: 'missing' };
   if (
     row.thread_availability !== 'available' ||
     row.thread_visibility !== 'published' ||
-    row.board_visibility !== 'published'
+    board.board_visibility !== 'published'
   )
     return { threadId, status: 'withheld', reason: 'unsupported-cohort' };
   if (
@@ -133,8 +140,8 @@ function activitySelection(
     row.reply_count === null ||
     row.covered_thread_security_revision !== row.thread_security_revision ||
     row.coverage_board_id !== row.board_id ||
-    row.covered_board_security_revision !== row.board_security_revision ||
-    row.covered_board_generation !== row.board_generation
+    row.covered_board_security_revision !== board.board_security_revision ||
+    row.covered_board_generation !== board.board_generation
   )
     return { threadId, status: 'withheld', reason: 'coverage' };
   const replyCount = BigInt(row.reply_count);
@@ -149,9 +156,9 @@ function activitySelection(
       threadId,
       boardId: row.board_id,
       threadSecurityRevision: row.thread_security_revision,
-      boardSecurityRevision: row.board_security_revision,
-      realmId: row.realm_id,
-      boardGeneration: row.board_generation,
+      boardSecurityRevision: board.board_security_revision,
+      realmId: board.realm_id,
+      boardGeneration: board.board_generation,
       generation: row.coverage_generation,
       sourceHead: {
         epoch: row.coverage_epoch,
@@ -194,42 +201,42 @@ export function createConversationActivityBatch(pool: Pool): ConversationActivit
   ): Promise<readonly ConversationActivitySelection[]> {
     if (threadIds.length > CONVERSATION_ACTIVITY_BATCH_LIMIT)
       throw new RangeError('Conversation activity accepts at most 100 raw keys');
-    const unique = [...new Set(threadIds)];
-    const groups = new Map<number, { route: number; thread_id: string }[]>();
-    for (const id of unique) {
-      const home = route(id);
-      const partition = partitionOf(home);
-      const keys = groups.get(partition) ?? [];
-      keys.push({ route: home, thread_id: id });
-      groups.set(partition, keys);
-    }
-    const result = new Map<string, ConversationActivitySelection>();
-    for (const [partitionNo, keys] of groups) {
-      const current = await withBoundedReadOnlyTransaction(
-        pool,
-        deadline,
-        async (client) => {
-          const partition = await readPartition(client, partitionNo);
-          if (!partition) throw new CommandUnavailableError('deadline', partitionNo);
-          if (partition.writeState === 'moved')
-            throw new CommandUnavailableError('moved', partitionNo, partition.movedTo);
-          const parameters = { keys: JSON.stringify(keys) };
-          const { rows } = await client.query<ConversationActivityBatchRow>(
-            batchPage.sql,
-            batchPage.params.map((name) => parameters[name as keyof typeof parameters]),
+    if (!threadIds.length) return [];
+    const keys = [...new Set(threadIds)].map((id) => ({ route: route(id), thread_id: id }));
+    const threadHomes = [...new Set(keys.map((key) => partitionOf(key.route)))];
+    // Each phase captures a fresh snapshot. Board policies live at their own encoded routes.
+    return withBoundedReadOnlyTransaction(
+      pool,
+      deadline,
+      async (client) => {
+        const anchors = await readContentAnchors(client, threadHomes);
+        const threads = (await client.query<ActivityThreadRow>(batchPage.sql, [JSON.stringify(keys)])).rows;
+        const byThread = new Map(threads.map((row) => [row.thread_id, row]));
+        const boards = new Map<string, ActivityBoardRow>();
+        const boardIds = [...new Set(threads.flatMap(({ board_id }) => (board_id ? [board_id] : [])))];
+        if (boardIds.length) {
+          const boardKeys = boardIds.map((id) => ({ route: route(id), board_id: id }));
+          const homes = new Set(boardKeys.map((key) => partitionOf(key.route)));
+          await readContentAnchors(
+            client,
+            [...homes].filter((home) => !anchors.has(home)),
           );
-          return {
-            rows,
-            anchor: { partition, epoch: partition.epoch, position: partition.position },
-          };
-        },
-        activityReadOptions(deadline),
-      );
-      const byThread = new Map(current.rows.map((row) => [row.thread_id, row]));
-      for (const key of keys)
-        result.set(key.thread_id, activitySelection(key.thread_id, byThread.get(key.thread_id), current.anchor));
-    }
-    return unique.map((id) => result.get(id)!);
+          const policies = await client.query<ActivityBoardRow>(batchBoards.sql, [JSON.stringify(boardKeys)]);
+          for (const row of policies.rows) boards.set(row.board_id, row);
+        }
+        return keys.map((key) => {
+          const partition = anchors.get(partitionOf(key.route))!;
+          const thread = byThread.get(key.thread_id);
+          const board = thread?.board_id ? boards.get(thread.board_id) : undefined;
+          return activitySelection(key.thread_id, thread, board, {
+            partition,
+            epoch: partition.epoch,
+            position: partition.position,
+          });
+        });
+      },
+      activityReadOptions(deadline),
+    );
   }
 
   return Object.freeze({

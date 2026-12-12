@@ -1,7 +1,9 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { ResolvedNotice } from './inbox-decode';
+import { inboxNoticeSummary } from './notice-summary';
 
 type Conversation = { threadId: string; notices: ResolvedNotice[] };
 
@@ -30,12 +32,11 @@ function admittedThread(notice: ResolvedNotice): string | undefined {
 }
 
 /** Group the admitted page in native order and keep each member's original notice row. */
-export function renderInboxCatchUp(
+export function inboxCatchUpEntries(
   items: readonly ResolvedNotice[],
   groupConversations: boolean,
-  renderNotice: (notice: ResolvedNotice) => ReactNode,
-): ReactNode[] {
-  if (!groupConversations) return items.map(renderNotice);
+): readonly (ResolvedNotice | Conversation)[] {
+  if (!groupConversations) return items;
 
   const conversations = new Map<string, Conversation>();
   const entries: (ResolvedNotice | Conversation)[] = [];
@@ -55,24 +56,48 @@ export function renderInboxCatchUp(
     entries.push(conversation);
   }
 
+  return entries;
+}
+
+export function renderInboxCatchUp(
+  entries: readonly (ResolvedNotice | Conversation)[],
+  renderNotice: (notice: ResolvedNotice) => ReactNode,
+): ReactNode[] {
   return entries.map((entry) => {
     if (!('notices' in entry)) return renderNotice(entry);
     const first = entry.notices[0]!;
     if (entry.notices.length === 1) return renderNotice(first);
     const title = first.target?.threadTitle?.trim() || m.conversation_discussion();
-    const unread = entry.notices.filter((notice) => notice.unread).length;
+    const unread = entry.notices.filter((notice) => notice.unread);
+    const preview = unread[0] ?? first;
+    const summary = inboxNoticeSummary(preview) ?? preview.text;
     const unreadLabel =
-      unread === 0
+      unread.length === 0
         ? m.inbox_unread_none()
-        : unread === 1
+        : unread.length === 1
           ? m.inbox_notice_unread()
-          : m.inbox_unread_count({ count: String(unread) });
+          : m.inbox_unread_count({ count: String(unread.length) });
     return (
       <li key={`conversation:${entry.threadId}`} className="min-w-0">
-        <details data-inbox-conversation="">
-          <NativeDisclosureSummary className="min-h-11 cursor-pointer rounded-md px-2 py-3 text-sm wrap-anywhere hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
-            <bdi className="text-base font-semibold">{title}</bdi>{' '}
-            <span className="ms-2 text-muted-foreground">{unreadLabel}</span>
+        <details data-inbox-conversation="" className="group/conversation">
+          <NativeDisclosureSummary className="flex min-h-11 cursor-pointer scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] items-center gap-3 rounded-md px-2 py-3 text-sm wrap-anywhere no-underline hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring">
+            <span className="min-w-0 flex-1">
+              <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <bdi className="text-base font-semibold">{title}</bdi>
+                <span className={unread.length ? 'font-medium text-primary' : 'text-muted-foreground'}>
+                  {unreadLabel}
+                </span>
+              </span>
+              {summary ? (
+                <span className="mt-1 line-clamp-2 max-w-prose text-muted-foreground group-open/conversation:hidden">
+                  <bdi>{summary}</bdi>
+                </span>
+              ) : null}
+            </span>
+            <ChevronDown
+              aria-hidden="true"
+              className="size-4 shrink-0 text-muted-foreground group-open/conversation:rotate-180"
+            />
           </NativeDisclosureSummary>
           <ol aria-label={title} className="ms-2 space-y-1 border-s ps-2 sm:ms-4 sm:ps-3">
             {entry.notices.map(renderNotice)}

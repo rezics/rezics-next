@@ -151,6 +151,11 @@ Recorded ratings and differing own current votes remain distinct in the selected
 
 ## Focus and exact-address return
 
+Only available revisions offer the citation menu. Removed and unavailable rows retain their admitted metadata
+navigation without a copy action. The comparison destination becomes a native link only after the exact reader
+admits that post and revision. Its existing footer handles copying the comparison address. Both menus use the
+same selectable URL fallback if clipboard access fails. A recipient still needs an independent exact read.
+
 Decision: keep exact-address and copy links receipt-free in new tabs; the explicit same-tab action carries one
 opaque tab-local receipt and re-admits only the current bounded history page before restoring its exact selection.
 
@@ -168,6 +173,12 @@ cursor through the existing native history reader. Only a successful response ma
 restores selection; a withdrawn or missing revision offers a fresh first-page restart. Failed reads retry their
 same cursor. Reloads, new tabs, stale account/source generations and changed routes have no active receipt and
 show only the existing safely admitted thread fallback, when available. No cursor chain or browser storage is used.
+
+The restored notice belongs to the selected inspector. Changing or collapsing the selection dismisses it,
+even if the reader later selects the same row again. For an available document the reader can jump directly
+to the selected revision's actions without opening a comparison or requesting another page. Exact links and
+copy stay beside that revision's ID, before the comparison. A loaded comparison can be closed from either
+end, returning focus to its trigger with the selected document still open.
 
 Each row has a normal expand/collapse button. Up/Down and Home/End move focus between those buttons without
 selecting or reading; Enter and Space use native button activation. The loaded-only select and explicit Inspect

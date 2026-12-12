@@ -11,6 +11,7 @@ import type { KeyRing } from '../tokens/seal.ts';
 import type { WorkClient } from '../work/client.ts';
 import type { FeedActivityStore, FeedActivityTarget } from '../content/feed-activity.ts';
 import { feedPageLimit, feedRoute } from '../content/feed-activity.ts';
+import { followSupportTargetLimit } from './contract/index.ts';
 import { feedSnapshot } from '../content/feed-snapshot.ts';
 import {
   resolveCountDestination,
@@ -145,7 +146,8 @@ export function createFollowActivitySource(deps: {
       deadline: number,
     ): Promise<readonly FollowActivitySupport[]> {
       if (actor.kind !== 'account' || !actor.scopes.includes('follow:list')) throw new ProblemError('forbidden');
-      if (input.targets.length > 3) throw new RangeError('At most three follow support targets');
+      if (input.targets.length > followSupportTargetLimit(input.targets))
+        throw new RangeError('At most twenty Realm targets or three mixed follow targets');
       const accountActor = actor;
       const route = feedRoute(accountActor.accountId);
       async function ownerRows(ids: readonly string[]) {
@@ -170,10 +172,13 @@ export function createFollowActivitySource(deps: {
           return result;
         });
       }
-      const direct = await ownerRows(input.targets.map((target) => target.id));
+      const direct = new Map(
+        (await ownerRows(input.targets.map((target) => target.id))).map((row) => [row.target_id, row]),
+      );
       const result: FollowActivitySupport[] = [];
       for (const target of input.targets) {
-        const exact = direct.find((row) => row.target_id === target.id && row.target_type === target.type);
+        const row = direct.get(target.id);
+        const exact = row?.target_type === target.type ? row : undefined;
         if (target.type !== 'subject') {
           result.push({ target, status: exact?.state === 'following' ? 'following' : 'not_following' });
           continue;

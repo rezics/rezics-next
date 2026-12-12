@@ -183,7 +183,7 @@ test('Realm governance views compose shared rows and case frames without truncat
   );
   expect(bans).toContain('<h2');
   expect(bans).toMatch(/<h3\b[^>]*>Current bans<\/h3>/u);
-  expect(bans).toMatch(/<ul\b[^>]*>[\s\S]*?<li\b[^>]*data-slot="list-row"/u);
+  expect(bans).toMatch(/<ul\b[^>]*aria-label="Current bans"[^>]*><li\b[^>]*>[\s\S]*?<h4\b[^>]*>/u);
   expect(bans).toContain(previousAccountId);
   expect(bans).toContain(longBanReason);
   expect(bans).toContain(`dateTime="${previousBan.at}"`);
@@ -438,38 +438,42 @@ test('claim approval and ban target forms keep confirmation, uncertain retry and
     expect(host.querySelector(`time[datetime="${previousBan.at}"]`)).toBeTruthy();
 
     for (const details of host.querySelectorAll('details')) details.open = false;
-    const previousRow = [...host.querySelectorAll('ul > li')].find((candidate) =>
-      [...candidate.querySelectorAll('dt')].some(
-        (label) =>
-          label.textContent === m.realm_bans_details_account() &&
-          label.nextElementSibling?.textContent === previousAccountId &&
-          label.closest('li') === candidate &&
-          !label.closest('details') &&
-          !label.nextElementSibling.closest('details'),
-      ),
+    const disclosedAccount = [...host.querySelectorAll('ul > li h4 [dir="ltr"]')].find(
+      (candidate) => candidate.textContent === previousAccountId,
     );
+    const previousRow = disclosedAccount?.closest('li');
     expect(previousRow?.parentElement?.getAttribute('aria-label')).toBe(m.realm_bans_current());
-    expect(previousRow?.querySelector('h4')?.textContent).toBe(m.realm_bans_details_banned_heading());
-    const disclosedAccount = [...(previousRow?.querySelectorAll('dt') ?? [])].find(
-      (label) => label.textContent === m.realm_bans_details_account(),
-    )?.nextElementSibling;
-    expect(disclosedAccount?.textContent).toBe(previousAccountId);
+    expect(previousRow?.querySelector('h4')?.textContent).toBe(
+      `${m.realm_bans_details_account()} ${previousAccountId}`,
+    );
     expect(disclosedAccount?.closest('details, [hidden], [aria-hidden="true"]')).toBeNull();
+    expect(previousRow?.textContent).toContain(m.realm_bans_native_advice());
     const unbanButton = [...(previousRow?.querySelectorAll('button') ?? [])].find(
       (candidate) => candidate.textContent?.trim() === m.realm_bans_unban(),
     );
     if (!unbanButton) throw new Error('The existing ban row should expose its own unban action.');
     await act(async () => unbanButton.click());
     await flush();
-    expect(host.textContent).toContain(m.realm_bans_unban_confirm());
+    const unbanReview = () => previousRow?.querySelector('[role="group"] h4');
+    expect(unbanReview()?.textContent).toBe(m.realm_bans_unban_confirm());
+    expect(unbanReview()?.closest('[role="group"]')?.textContent).toContain(previousAccountId);
     expect(button(m.realm_bans_confirm())).toBeTruthy();
     expect(button(m.realm_bans_cancel())).toBeTruthy();
     expect(writeCalls).toHaveLength(0);
     await click(m.realm_bans_cancel());
-    expect(host.textContent).not.toContain(m.realm_bans_unban_confirm());
+    expect(unbanReview()).toBeNull();
+    expect(button(m.realm_bans_confirm())).toBeUndefined();
+    expect(writeCalls).toHaveLength(0);
 
-    const accountInput = host.querySelector<HTMLInputElement>('input');
-    const reasonInput = host.querySelector<HTMLTextAreaElement>('textarea');
+    const summary = [...host.querySelectorAll('summary')].find(
+      (candidate) => candidate.textContent?.trim() === m.realm_bans_ban(),
+    );
+    if (!summary) throw new Error('The ban form should have a disclosure.');
+    await act(async () => summary.click());
+    const authoring = summary.closest('details');
+    expect(authoring?.open).toBe(true);
+    const accountInput = authoring?.querySelector<HTMLInputElement>('input');
+    const reasonInput = authoring?.querySelector<HTMLTextAreaElement>('textarea');
     if (!accountInput || !reasonInput) throw new Error('The ban target and reason fields should be present.');
     await act(async () => user.type(accountInput, '@river'));
     await click(m.realm_bans_target_lookup());
@@ -495,10 +499,16 @@ test('claim approval and ban target forms keep confirmation, uncertain retry and
     await click(m.realm_bans_retry());
     expect(writeCalls).toHaveLength(2);
     expect(writeCalls[1]).toEqual(writeCalls[0]);
-    expect(host.textContent).toContain(m.realm_bans_active());
-    expect(host.textContent).toContain(m.realm_bans_removal_pending());
-    expect(host.textContent).toContain(longBanReason);
-    expect(host.querySelector(`time[datetime="${approvedAt}"]`)).toBeTruthy();
+    const receipt = host.querySelector('[data-slot="realm-ban-outcome"][role="status"]');
+    expect(receipt?.querySelector('h3')?.textContent).toBe(m.realm_bans_details_banned_heading());
+    expect(receipt?.textContent).toContain(accountId);
+    expect(receipt?.textContent).toContain(m.realm_bans_receipt_previous());
+    expect(receipt?.textContent).toContain(m.realm_bans_removal_pending());
+    expect(receipt?.textContent).toContain(longBanReason);
+    expect(receipt?.querySelector(`time[datetime="${approvedAt}"]`)).toBeTruthy();
+    expect([...host.querySelectorAll('ul > li h4')].some((heading) => heading.textContent?.includes(accountId))).toBe(
+      true,
+    );
 
     await click(m.realm_bans_next());
     expect(banReads).toEqual([undefined, 'ban-page-1']);
@@ -508,7 +518,7 @@ test('claim approval and ban target forms keep confirmation, uncertain retry and
     await click(m.realm_bans_next());
     expect(banReads).toEqual([undefined, 'ban-page-1', 'ban-page-2']);
     expect(host.textContent).toContain(laterAccountId);
-    expect(button(m.realm_bans_next())).toBeNull();
+    expect(button(m.realm_bans_next())).toBeUndefined();
   } finally {
     if (rootMounted) await act(async () => root.unmount());
     setLocale('en', { reload: false });

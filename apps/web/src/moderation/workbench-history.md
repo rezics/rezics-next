@@ -53,7 +53,9 @@ Next uses native continuation and truncates forward coordinates. Refresh and rec
 current page. Empty pages replace their own rows and retain backward controls, including empty-with-next.
 Failed movement repeats its exact URL on Retry without consuming predecessors; stale cursors require explicit
 Restart. Board, history target kind, locale or reader admission replacement and departure retire the path.
-Keyboard movement focuses the admitted history heading once if eligible. Receipt Close instead restores its
+Retry and Refresh retire the old reader immediately. The same visit can carry pending coordinates and eligible
+focus through that reload. The replacement must pass the reader and scope checks and mount its controls before
+consuming focus. Eligible keyboard movement focuses the history heading once. Receipt Close instead restores its
 current exact row, or the heading if the row is absent. Current queue admission owns return focus. Each deliberate
 movement still costs one native 20-row page read and at most one permitted selected exact read; there is no replay,
 prefetch, refill, persistence or receipt cache. Native continuations exceeding the 4096-character address boundary

@@ -1,8 +1,8 @@
 import { libraryShortcuts } from '../navigation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { setContinueStorySize } from '../../../kernel/fake/library-continue';
-import { setLibraryEntriesStoryMode } from '../../../kernel/fake/library-entries-story';
+import { setLibraryEntriesStoryMode, setLibraryMemberStoryState } from '../../../kernel/fake/library-entries-story';
 import { setLibraryNavigationStoryState } from '../../../kernel/fake/library-pins';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -20,10 +20,11 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 function render(mode: Parameters<typeof setLibraryEntriesStoryMode>[0], continueSize = 6) {
-  setLibraryEntriesStoryMode(mode);
+  if (mode === 'empty') setLibraryMemberStoryState('first-use');
+  else setLibraryEntriesStoryMode(mode);
   setContinueStorySize(continueSize);
   setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
-  return <PageStory visitor="Signed In" path={pagePaths['library-entries']} />;
+  return <PageStory visitor="Signed In" credentialMode="session" path={pagePaths['library-entries']} />;
 }
 
 export const Empty: Story = {
@@ -31,11 +32,43 @@ export const Empty: Story = {
   play: async (context) => {
     await libraryHeadingReady(context, m.library_heading);
     const main = within(within(context.canvasElement).getByRole('main'));
-    await expect(await main.findByText(m.library_empty_title())).toBeVisible();
+    await expect(await main.findByRole('heading', { name: m.library_empty_title(), level: 3 })).toBeVisible();
+    await expect(main.getByText(m.library_summary_first_use_guidance())).toBeVisible();
+    await expect(main.queryByText(m.library_sort_denied())).toBeNull();
+    await expect(main.queryByRole('link', { name: m.library_entries_first_page() })).toBeNull();
     await expect(main.queryByRole('heading', { name: m.home_continue_heading() })).toBeNull();
-    await expect(main.getAllByRole('link', { name: m.library_browse() })[0]).toHaveAttribute(
+    await expect(main.getByRole('link', { name: m.library_browse() })).toHaveAttribute(
       'href',
       `/${getLocale()}/search`,
+    );
+  },
+};
+
+export const EmptyWithCollectionRetry: Story = {
+  name: 'Empty shelf, recover Collections independently',
+  render: () => {
+    setLibraryMemberStoryState('first-use');
+    setContinueStorySize(0);
+    setLibraryNavigationStoryState({ collectionsUnavailable: true, collectionCount: 0 });
+    return <PageStory visitor="Signed In" credentialMode="session" path={pagePaths['library-entries']} />;
+  },
+  play: async (context) => {
+    await libraryHeadingReady(context, m.library_heading);
+    const main = within(within(context.canvasElement).getByRole('main'));
+    const title = await main.findByRole('heading', { name: m.library_empty_title(), level: 3 });
+    const retry = await main.findByRole('button', { name: m.library_collections_retry() });
+    await expect(retry).toHaveAccessibleDescription(m.library_collections_unavailable());
+    await expect(main.getByRole('link', { name: m.library_browse() })).toBeVisible();
+    setLibraryNavigationStoryState({ collectionCount: 0 });
+    retry.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(retry).not.toBeInTheDocument());
+    await expect(main.getByRole('heading', { name: m.library_heading(), level: 1 })).toHaveFocus();
+    await expect(title).toBeVisible();
+    await expect(main.queryByText(m.library_collections_unavailable())).toBeNull();
+    await expect(context.canvasElement.querySelector('[data-library-navigation]')).toHaveAttribute(
+      'data-collections-state',
+      'loaded',
     );
   },
 };

@@ -71,3 +71,19 @@ test('requires closed versioned rows with a valid name and exact zero-offset add
   ])
     expect(parsePassageNotebook({ ...document, rows: [{ ...bookmark, address: invalidAddress }] })).toBeNull();
 });
+
+test('a manuscript passage retains its document and cannot also identify a Post or the opening', () => {
+  const bookmark = row();
+  if (!('targetPostId' in bookmark.address)) throw new Error('Expected the Post fixture');
+  const { targetPostId, ...base } = bookmark.address;
+  const address = { ...base, targetDocumentId: targetPostId };
+  const valid = notebook([{ ...bookmark, address }]);
+  expect(parsePassageNotebook(valid)).toEqual(valid);
+  for (const invalid of [
+    base,
+    { ...address, targetPostId },
+    { ...address, targetDocumentId: base.catalogueId },
+    { ...address, targetDocumentId: id(2 ** 32) },
+  ])
+    expect(parsePassageNotebook({ ...valid, rows: [{ ...bookmark, address: invalid }] })).toBeNull();
+});

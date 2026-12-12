@@ -3,7 +3,6 @@ types:
   wd:Q2620972: 'story arc'
   schema:Person: person
   schema:Organization: organization
-  schema:SoftwareApplication: software application
   schema:ProductModel: Device model
   rezics:ReleaseGroup: 'release group'
   schema:Place: 'place'
@@ -199,7 +198,6 @@ typeDescriptions:
   wd:Q2620972: 'A named, ordered span of episodes or chapters within a work, with first and last part numbers.'
   schema:Person: 'A real person identified in the catalogue, for example an author; distinct from a fictional character.'
   schema:Organization: 'An organization or credited group, such as a publisher or studio.'
-  schema:SoftwareApplication: 'An identified software application, such as a reading tool; game works and their releases have separate Types.'
 
   rezics:ReleaseGroup: 'An AniDB source group linked to the files it releases. Its identity remains separate from each file and publication release.'
   schema:Place: 'A specific geographic or constructed place, distinct from events held there.'

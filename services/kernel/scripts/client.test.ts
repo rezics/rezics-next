@@ -136,6 +136,15 @@ test('incremental client declarations match a clean emit after one source file c
     );
     mkdirSync(resolve(fixture, 'packages/client/src'), { recursive: true });
     writeFileSync(
+      resolve(fixture, 'packages/client/package.json'),
+      JSON.stringify({ exports: { '.': './src/index.ts', './schemas': './src/schemas.ts' } }),
+    );
+    writeFileSync(
+      resolve(fixture, 'packages/client/src/schemas.ts'),
+      "export { schema } from './kernel/http/schema.ts';\n",
+    );
+    writeFileSync(resolve(kernel, 'src/http/schema.ts'), 'export const schema = true;\n');
+    writeFileSync(
       resolve(fixture, 'packages/client/src/index.ts'),
       "export type { PublicOnly } from './kernel/http/public-only.d.ts';\nexport type { SearchNode } from './kernel/search/text';\n",
     );
@@ -152,6 +161,7 @@ test('incremental client declarations match a clean emit after one source file c
 
     expect([...incremental.entries()]).toEqual([...clean.entries()]);
     expect(incremental.get('http/public-only.d.ts')).toContain('revision: number;');
+    expect(incremental.get('http/schema.d.ts')).toContain('const schema = true;');
     expect(incremental.get('search/text.d.ts')).toContain("'@rezics/search-text'");
     expect(readFileSync(resolve(incrementalCache, 'tsconfig.tsbuildinfo'), 'utf8').length).toBeGreaterThan(0);
     const config = JSON.parse(readFileSync(resolve(incrementalCache, 'tsconfig.json'), 'utf8')) as {
@@ -218,12 +228,13 @@ test('installed declarations point SQL imports at .sql.d.ts so a consumer mapper
   ).toEqual([]);
 });
 
-test('the installed package ships Launcher preferences and question schemas as byte copies of their Kernel source', () => {
+test('the installed package ships preferences, voting bounds and question schemas from Kernel source', () => {
   const sourceRoot = resolve(repository, 'services/kernel/src');
   const packageRoot = resolve(repository, 'packages/client/src/kernel');
   const closure = runtimeClosure();
   expect([...closure.keys()]).toEqual([
     'access/launcher-preferences.ts',
+    'content/contract/bounds.ts',
     'memoized.ts',
     'rating/question-management-schemas.ts',
     'rating/vote-response-schemas.ts',

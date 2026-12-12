@@ -25,10 +25,66 @@ export function viewNavigationHref({ base, realm, returnTo, locale }: ViewNaviga
   return withSubjectVisitReturn(contextHref(subjectUrlForView({ href: base }, view), realm), returnTo ?? '', locale);
 }
 
-const barClass = 'sticky top-[var(--shell-header-height,4rem)] z-30 @container min-w-0 border-b border-border bg-background';
+const barClass =
+  'sticky top-[var(--shell-header-height,4rem)] z-30 @container min-w-0 border-b border-border bg-background';
 // The inactive color is the muted foreground: the 60% foreground the component defaults to does not clear 4.5:1.
 const triggerClass =
-  'flex min-h-11 flex-none items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring data-active:border-primary data-active:text-foreground';
+  'flex min-h-11 items-center border-b-2 border-transparent text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring data-active:border-primary data-active:text-foreground';
+
+const destinations = {
+  account: {
+    item: 'flex-none',
+    link: `${triggerClass} flex-none gap-1.5 whitespace-nowrap px-3`,
+  },
+  reader: {
+    item: 'min-w-0 flex-auto @lg:flex-initial',
+    link: `${triggerClass} flex-col justify-center gap-y-0.5 px-1 text-center wrap-anywhere @lg:flex-row @lg:gap-x-1.5 @lg:px-3`,
+  },
+  list: {
+    item: 'min-w-0',
+    link: 'flex min-h-11 items-center justify-between gap-3 rounded-md px-3 py-1 text-sm wrap-anywhere text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-active:bg-muted data-active:font-semibold data-active:text-foreground',
+  },
+};
+
+function destination(
+  navigation: ViewNavigation,
+  active: View | 'questions',
+  { view, count }: ViewTab,
+  placement: keyof typeof destinations,
+) {
+  const { labels, locale } = navigation;
+  const styles = destinations[placement];
+  return (
+    <li key={view} className={styles.item}>
+      <a
+        className={styles.link}
+        data-view={view}
+        data-active={view === active ? '' : undefined}
+        aria-current={view === active ? 'page' : undefined}
+        href={viewNavigationHref(navigation, view)}
+      >
+        {labels.names[view]}
+        {count && (
+          <span data-slot="count" className="text-xs leading-none text-muted-foreground tabular-nums">
+            {formatCount(count, locale)}
+          </span>
+        )}
+      </a>
+    </li>
+  );
+}
+
+/** A named task has a heading of its own. Keep its complete directory inside the frame disclosure. */
+export function SubjectViewDirectory({ active, ...navigation }: ViewNavigation & { active: View | 'questions' }) {
+  if (!navigation.tabs.length || (navigation.tabs.length === 1 && navigation.tabs[0]?.view === active)) return null;
+  return (
+    <nav aria-label={navigation.labels.views} data-slot="view-tabs">
+      <ul className="grid min-w-0 gap-x-3 @sm:grid-cols-2 @2xl:grid-cols-3 @4xl:grid-cols-4">
+        {navigation.tabs.map((tab) => destination(navigation, active, tab, 'list'))}
+      </ul>
+    </nav>
+  );
+}
 
 /** Select from the admitted destinations without changing the route inventory or its counts. */
 function readerLinks(tabs: readonly ViewTab[], book: boolean) {
@@ -45,7 +101,7 @@ export function ViewTabs({
   workLanguage,
   ...navigation
 }: ViewNavigation & {
-  active: View | 'questions';
+  active: View;
   book?: boolean;
   account?: boolean;
   workLanguage?: { choices: readonly string[]; current: string; choose(language: string): void };
@@ -56,6 +112,7 @@ export function ViewTabs({
   const activeSecondary = secondary.find(({ view }) => view === active);
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    if (!account) return;
     const rail = bar.current;
     const current = rail?.querySelector<HTMLElement>('[data-active]');
     if (!rail || !current) return;
@@ -64,44 +121,23 @@ export function ViewTabs({
     if (item.left < track.left || item.right > track.right) {
       rail.scrollBy?.({ left: item.left - track.left - (track.width - item.width) / 2 });
     }
-  }, [active]);
+  }, [account, active]);
 
   if (!account && !workLanguage && tabs.length === 1 && tabs[0]?.view === active) return null;
-
-  const item = ({ view, count }: ViewTab, overflow = false) => (
-    <li key={view} className="flex-none">
-      <a
-        className={
-          overflow
-            ? 'flex min-h-11 items-center justify-between gap-3 rounded-md px-3 py-1 text-sm wrap-anywhere text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-active:bg-muted data-active:font-semibold data-active:text-foreground'
-            : triggerClass
-        }
-        data-view={view}
-        data-active={view === active ? '' : undefined}
-        aria-current={view === active ? 'page' : undefined}
-        href={viewNavigationHref(navigation, view)}
-      >
-        {labels.names[view]}
-        {count && (
-          <span data-slot="count" className="text-xs leading-none text-muted-foreground tabular-nums">
-            {formatCount(count, locale)}
-          </span>
-        )}
-      </a>
-    </li>
-  );
 
   return (
     <nav aria-label={labels.views} data-slot="view-tabs" className={barClass}>
       <div className="flex min-w-0 items-stretch">
-        <div ref={bar} className="min-w-0 flex-1 overflow-x-auto overscroll-x-contain">
-          <ul className="flex w-max min-w-full flex-nowrap">{primary.map((tab) => item(tab))}</ul>
+        <div ref={bar} className={account ? 'min-w-0 flex-1 overflow-x-auto overscroll-x-contain' : 'min-w-0 flex-1'}>
+          <ul className={account ? 'flex w-max min-w-full flex-nowrap' : 'flex min-w-0 items-stretch'}>
+            {primary.map((tab) => destination(navigation, active, tab, account ? 'account' : 'reader'))}
+          </ul>
         </div>
         {(secondary.length > 0 || workLanguage) && (
           <details
             key={active}
             data-slot="subject-other-views"
-            className="group/more relative min-w-0 max-w-[40%] shrink-0"
+            className="group/more relative min-w-0 max-w-[25%] shrink-0 @lg:max-w-[40%]"
             onBlur={(event) => {
               if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
                 event.currentTarget.open = false;
@@ -118,8 +154,8 @@ export function ViewTabs({
               open.querySelector('summary')?.focus();
             }}
           >
-            <NativeDisclosureSummary className="no-underline flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-sm px-2.5 text-sm font-medium text-muted-foreground marker:content-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:px-3">
-              <span className="truncate">
+            <NativeDisclosureSummary className="no-underline flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-sm px-1 text-sm font-medium text-muted-foreground marker:content-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring @lg:px-3">
+              <span className="min-w-0 wrap-anywhere">
                 {activeSecondary
                   ? labels.names[activeSecondary.view]
                   : m.subject_more_views({}, { locale: locale as never })}
@@ -130,7 +166,7 @@ export function ViewTabs({
               />
             </NativeDisclosureSummary>
             <ul className="absolute end-0 top-full z-10 mt-1 max-h-[65dvh] w-[min(18rem,100cqi)] overflow-y-auto rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-lg">
-              {secondary.map((tab) => item(tab, true))}
+              {secondary.map((tab) => destination(navigation, active, tab, 'list'))}
               {workLanguage && (
                 <li className={secondary.length ? 'mt-1 border-t border-border pt-1' : undefined}>
                   <details className="group/languages" data-slot="book-language">

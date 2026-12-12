@@ -4,12 +4,15 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
 import { ArrowLeft, ChevronDown, History } from 'lucide-react';
 import { useId } from 'react';
+import { realmHomePath, realmRulesAnchor } from '../community/realm-destination';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
 import { Byline } from './byline';
+import { CopyDiscussionLink } from './copy-discussion-link';
 import { NativeDocumentImage } from './document-media';
 import type { ExactRevisionIdentity, ExactRevisionState } from './exact-revision';
+import { exactRevisionHref } from './exact-revision-href';
 import { revisionDocumentImage } from './exact-revision-media';
 import { RevisionProvenance } from './revision-provenance-view';
 import { HistoryReturnLink } from './revision-return/history-return-link';
@@ -46,6 +49,8 @@ export function ExactRevisionView({
   }
   const returnHref =
     page.state === 'ready' ? threadLocation(locale, page.thread, undefined, page.revision.id) : undefined;
+  const realm = page.state === 'ready' ? page.rulesRealm : undefined;
+  const realmHref = realm ? `/${locale}${realmHomePath(realm.id)}` : undefined;
   const threadReturn =
     page.state === 'ready' && returnHref ? (
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm">
@@ -72,6 +77,20 @@ export function ExactRevisionView({
       aria-busy={page.state === 'loading'}
     >
       <header className="space-y-3">
+        {realm && realmHref ? (
+          <div className="min-w-0 border-b pb-2 text-sm">
+            <div className="flex flex-wrap items-center gap-x-5">
+              <a href={realmHref} className={returnLink}>
+                <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+                <bdi className="min-w-0 wrap-anywhere">{realm.title}</bdi>
+              </a>
+              <a href={`${realmHref}?view=about#${realmRulesAnchor}`} className={returnLink}>
+                {m.rwrulesread_view()}
+              </a>
+            </div>
+            <p className="leading-6">{realm.adopted ? m.rwrulesread_current() : m.rwrulesread_different()}</p>
+          </div>
+        ) : null}
         {historyReturn ? (
           <HistoryReturnLink target={historyReturn} revisionId={identity.revisionId} className={returnLink} />
         ) : (
@@ -173,7 +192,21 @@ export function ExactRevisionView({
           </Collapsible>
         </section>
       ) : null}
-      {historyReturn && threadReturn ? <footer className="border-t pt-3">{threadReturn}</footer> : null}
+      {returnHref ? (
+        <footer className="space-y-1 border-t pt-3 text-sm">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <p className="min-w-0 grow basis-56 text-muted-foreground">{m.exact_revision_permalink_hint()}</p>
+            <CopyDiscussionLink href={exactRevisionHref(identity, locale)} copyOnly />
+          </div>
+          {historyReturn ? (
+            threadReturn
+          ) : (
+            <a href={returnHref} className={returnLink}>
+              {m.exact_revision_open_post()}
+            </a>
+          )}
+        </footer>
+      ) : null}
       {historyReturn === null && (
         <p role="status" className="border-t pt-3 text-sm text-muted-foreground">
           {m.revision_return_unavailable()}

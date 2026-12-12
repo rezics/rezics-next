@@ -41,8 +41,9 @@ const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/ker
 const { readFollowCounts } = await import('../src/library/private-follow-counts');
 const { PrivateFollowCountsPage } = await import('../src/library/private-follow-counts-page');
 const { m } = await import('../src/paraglide/messages.js');
-const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
-const previousLocale = getLocale();
+const { getLocale: originalGetLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
+let locale: 'en' | 'de' = 'en';
+overwriteGetLocale(() => locale);
 const viewer = { subject: 'alice', csrfToken: 'A'.repeat(22) };
 const target = { targetType: 'collection' as const, targetId: '0192f3a0-6c1e-7b2a-9d4e-000000000021' };
 const contextHref = `/en/library/follow-counts?targetType=collection&targetId=${target.targetId}`;
@@ -66,9 +67,10 @@ const native = createKernelClient('https://kernel.example.test', {
   },
 });
 const read: FollowCountsReader = async ({ data }) => {
+  const requestLocale = locale;
   reads.push(data);
   await hold;
-  return { viewer, locale: getLocale(), ...(await readFollowCounts(native, 'Bearer phone-counts', data)) };
+  return { viewer, locale: requestLocale, ...(await readFollowCounts(native, 'Bearer phone-counts', data)) };
 };
 const response = (outgoing: boolean, count: number) =>
   Response.json(outgoing ? { followingCount: count } : { ...target, followerCount: count });
@@ -121,7 +123,9 @@ const focusAndResize = async () => {
 };
 
 beforeEach(async () => {
-  setLocale('en', { reload: false });
+  locale = 'en';
+  window.document.documentElement.lang = locale;
+  window.history.replaceState(null, '', contextHref);
   calls.length = reads.length = 0;
   hold = undefined;
   context = target;
@@ -141,7 +145,7 @@ afterEach(async () => {
   client.clear();
 });
 afterAll(async () => {
-  setLocale(previousLocale, { reload: false });
+  overwriteGetLocale(originalGetLocale);
   host.remove();
   await window.happyDOM.close();
   for (const [key, descriptor] of previous) {
@@ -258,16 +262,27 @@ test('a closed outgoing read and a signed-out contextual read remain distinct fr
 });
 
 test('existing long translated notices and operation names remain complete in the mounted recovery page', async () => {
-  setLocale('de', { reload: false });
+  locale = 'de';
+  const returnTo = `/de/library/follow-counts?targetType=collection&targetId=${target.targetId}`;
+  window.document.documentElement.lang = locale;
+  window.history.replaceState(null, '', returnTo);
+  router.history.replace(returnTo);
+  await router.load();
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
   await paint();
   expect(host.textContent).toContain(m.library_follow_counts_description());
   expect(host.textContent).toContain(m.library_follow_counts_outgoing());
   expect(host.textContent).toContain(m.library_follow_counts_target());
   expect(outgoingRegion().querySelector('[role="alert"]')!.textContent).toContain(m.library_sign_in());
-  const links = [...host.querySelectorAll<HTMLAnchorElement>('a[href^="/auth/sign-in?"]')];
-  const returnTo = `/de/library/follow-counts?targetType=collection&targetId=${target.targetId}`;
+  const { within } = await import('@testing-library/dom');
+  const links = within(host).getAllByRole('link', { name: m.account_sign_in() });
   expect(links).toHaveLength(2);
+  expect(host.querySelectorAll('a[href^="/auth/sign-in?"]')).toHaveLength(2);
+  expect(host.querySelector('a[href="/de/library/following"]')).not.toBeNull();
+  expect(links.map((link) => link.getAttribute('aria-describedby'))).toEqual([
+    'outgoing-count-heading',
+    'target-count-heading',
+  ]);
   expect(links.every((link) => link.textContent === m.account_sign_in())).toBe(true);
   expect(links.map((link) => link.getAttribute('href'))).toEqual([
     `/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`,

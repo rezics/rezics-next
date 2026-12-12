@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useLocation } from '@tanstack/react-router';
 import { shelfDisplay, validateShelfSearch } from '../../../library/shelf-params';
-import { Toaster } from '@rezics/ui/shadcn/toast';
+import { AppShell } from '../../../shell/shell';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import type { PersonalLibraryEntry, PersonalLibraryView } from '../../../library/entries-read';
 import { PersonalLibraryPage } from '../../../library/entries-page';
@@ -11,6 +11,7 @@ import { recordedContinueSessions } from '../../../kernel/fake/library-continue'
 import { setLibraryNavigationStoryState } from '../../../kernel/fake/library-pins';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { libraryShortcuts, phoneLibrary } from '../navigation';
 import { PatternStory } from '../../page';
 import recordedDefinitions from '../../../kernel/recorded/definitions-release.json';
 import { libraryStateOptions } from '../../../library/profiles';
@@ -18,13 +19,6 @@ import type { Release } from '../../../subject/definitions';
 import { setLibraryEntriesStoryMode } from '../../../kernel/fake/library-entries-story';
 
 const meta = {
-  decorators: [
-    (Story) => (
-      <Toaster>
-        <Story />
-      </Toaster>
-    ),
-  ],
   title: 'Library/Personal Library/Shelf Workflows',
   id: 'patterns-library-personal-library',
   beforeEach: () => setLibraryEntriesStoryMode('recorded'),
@@ -38,14 +32,14 @@ function render(state: ContinueView) {
   setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
   return (
     <PatternStory visitor="Signed In" path="/library">
-      <div className="mx-auto max-w-7xl p-4 sm:p-8">
+      <AppShell>
         <PersonalLibraryPage
           page={{ signedIn: true, entries: [], next: null }}
           continueState={state}
           locale={getLocale()}
           display={{ layout: 'grid', size: 'm' }}
         />
-      </div>
+      </AppShell>
     </PatternStory>
   );
 }
@@ -64,25 +58,29 @@ export const ContinueAbsent: Story = {
     await expect(canvas.queryByRole('heading', { level: 2, name: m.home_continue_heading() })).toBeNull();
     await expect(canvas.queryByRole('region', { name: m.home_continue_heading() })).toBeNull();
     await expect(canvas.getByRole('heading', { level: 2, name: m.library_tracked_entries() })).toBeVisible();
+    const empty = await canvas.findByRole('heading', { level: 3, name: m.library_entries_page_empty() });
+    const panel = empty.closest<HTMLElement>('[data-slot="empty-state"]')!;
+    await expect(within(panel).getByRole('link', { name: m.library_browse() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/search`,
+    );
+    await expect(canvas.queryByText(m.library_empty_title())).toBeNull();
+    await expect(canvas.queryByRole('group', { name: m.library_layout() })).toBeNull();
+    await expect(canvas.queryByText(m.library_shelf_view_details())).toBeNull();
+    await expect(canvasElement.querySelector('[data-shelf-sort]')).toBeNull();
     await expect(canvas.queryByText(m.library_continue_empty())).toBeNull();
-    if (window.matchMedia('(min-width: 768px)').matches) {
-      await expect(canvas.getByRole('link', { name: m.library_continue() })).toHaveAttribute(
-        'href',
-        `/${getLocale()}/library/continue`,
-      );
-    } else {
-      await userEvent.click(
-        canvas.getByRole('button', { name: `${m.library_nav_tracked_entries()} ${m.library_nav_selector()}` }),
-      );
-      const role =
-        window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(pointer: coarse)').matches
-          ? 'link'
-          : 'menuitem';
-      await expect(await within(document.body).findByRole(role, { name: m.library_continue() })).toHaveAttribute(
-        'href',
-        `/${getLocale()}/library/continue`,
-      );
+    const destinations = await libraryShortcuts(canvasElement, m.library_nav_tracked_entries());
+    const link = within(destinations).getByRole('link', { name: m.library_continue() });
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute('href', `/${getLocale()}/library/continue`);
+    if (phoneLibrary()) {
       await userEvent.keyboard('{Escape}');
+      await waitFor(() => expect(destinations).not.toBeInTheDocument());
+      await expect(
+        canvas.getByRole('button', {
+          name: `${m.library_nav_tracked_entries()} ${m.library_nav_selector()}`,
+        }),
+      ).toHaveFocus();
     }
   },
 };
@@ -174,9 +172,9 @@ function chronological(
       setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
       return (
         <PatternStory visitor="Signed In" path={path}>
-          <div className="mx-auto max-w-7xl p-4 sm:p-8">
+          <AppShell>
             <ChronologicalPage page={page} />
-          </div>
+          </AppShell>
         </PatternStory>
       );
     },
@@ -227,6 +225,7 @@ export const ChronologicalOrder: Story = {
   }),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await canvas.findByRole('heading', { name: m.library_heading(), level: 1 });
     await userEvent.click(canvasElement.querySelector('[data-shelf-sort] summary')!);
     await expect(await canvas.findByRole('combobox', { name: m.library_sort_by() })).toHaveTextContent(
       m.library_sort_finished(),
@@ -312,14 +311,14 @@ function selectionExample(incompatible = false): Story {
       setLibraryNavigationStoryState({ pinCount: 0, builtins: 'none', collectionCount: 0 });
       return (
         <PatternStory visitor="Signed In" path="/library">
-          <div className="mx-auto max-w-7xl p-4 sm:p-8">
+          <AppShell>
             <PersonalLibraryPage
               page={{ signedIn: true, entries, next: null }}
               continueState={{ state: 'loaded', entries: [], next: null }}
               locale={getLocale()}
               display={{ layout: 'grid', size: 'm' }}
             />
-          </div>
+          </AppShell>
         </PatternStory>
       );
     },

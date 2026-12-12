@@ -1,7 +1,9 @@
-import { chooseSelect, selectTrigger, selectValue } from './support/select';
+import { chooseSelect, selectOptions, selectTrigger, selectValue } from './support/select';
 import { expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
+import type { SubjectRead } from '@rezics/client';
 import { act, createElement as h, StrictMode, useState, type ComponentProps, type ReactNode } from 'react';
+import { candidateContext } from '../src/features/catalogue/candidate-context';
 import type { GraphBrowserRouteState, GraphSelection, GraphRead } from '../src/features/pages/graph-browser';
 import type { GraphBrowserTransport } from '../src/features/pages/graph-browser';
 
@@ -17,10 +19,25 @@ const otherProperty = 'wdt:P101';
 type ReadInput = Parameters<GraphBrowserTransport['read']>[0];
 type GraphSuccess = Extract<GraphRead, { ok: true }>;
 
-function subject(id: string, label: string) {
+function subject(id: string, label: string): SubjectRead {
   return {
-    subject: { id, type: 'schema:Book', labels: { en: label }, statements: {} },
-    labels: { en: label },
+    subject: {
+      id,
+      type: 'schema:Book',
+      revision: 1,
+      release: 'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      context: candidateContext,
+      labels: { en: label },
+      descriptions: {},
+      aliases: {},
+      statements: {},
+      resolution: {},
+      relationCounts: {},
+      sourceRecords: [],
+    },
+    account: null,
+    related: {},
+    summary: null,
   };
 }
 
@@ -43,24 +60,24 @@ function reading(query: ReadInput = {}, options: { session?: string; expanded?: 
   const detailId = selected?.kind === 'node' ? selected.id : selected?.kind === 'edge' ? selected.from : undefined;
   const detailLabel = detailId === first ? 'First selected' : detailId === second ? 'Second selected' : 'Anchor edge';
   const edgeProperty = selected?.kind === 'edge' ? selected.property : (relation[0] ?? property);
-  const detail = selected
+  const detail: GraphSuccess['detail'] = detailId
     ? {
-        subject: subject(detailId!, detailLabel),
-        ...(selected.kind === 'edge'
-          ? {
-              statement: {
-                id: selected.statement,
-                property: { id: edgeProperty },
-                value: { type: 'value', content: selected.to },
-                rank: 'normal',
-                qualifiers: [],
-                references: [],
-              },
-            }
-          : {}),
+        subject: subject(detailId, detailLabel),
         labels: { [edgeProperty]: { text: 'Influenced by', lang: 'en' } },
       }
     : null;
+  if (detail && selected?.kind === 'edge') {
+    detail.statement = {
+      id: selected.statement,
+      property: { id: edgeProperty, data_type: 'wikibase-item' },
+      value: { type: 'value', content: selected.to },
+      rank: 'normal',
+      rezics: { release: detail.subject.subject.release, revision: 1 },
+      qualifiers: [],
+      references: [],
+    };
+    detail.subject.subject.statements[edgeProperty] = [detail.statement];
+  }
   return {
     ok: true,
     public: subject(anchor, 'Anchor'),
@@ -94,7 +111,7 @@ function reading(query: ReadInput = {}, options: { session?: string; expanded?: 
         ? []
         : [{ node: first, property: relation[0] ?? property, direction: 'out', cursor: 'native-cursor-private' }],
     },
-    detail: detail as never,
+    detail,
     cost: { nativeCalls: 4, valuesProcessed: 8, bytesRetained: 256, paths: [] },
     session: options.session ?? 'seed-session-private',
   };
@@ -118,6 +135,10 @@ async function mounted() {
     'navigator',
     'HTMLElement',
     'HTMLButtonElement',
+    'HTMLInputElement',
+    'ShadowRoot',
+    'NodeFilter',
+    'CSS',
     'Element',
     'Node',
     'Document',
@@ -171,6 +192,7 @@ async function mounted() {
   }
   async function close() {
     await act(async () => root.unmount());
+    await window.happyDOM.close();
     for (const key of keys) {
       const descriptor = saved.get(key);
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);
@@ -213,11 +235,17 @@ test('filter, reversed selections and one native truncated expansion keep only t
     );
     const relation = selectTrigger(ui.host);
     const originalTable = ui.host.querySelector('table');
-    await chooseSelect(relation, otherProperty);
-    await act(async () => {
-      ui.host.querySelector('form')!.dispatchEvent(new ui.window.Event('submit', { bubbles: true, cancelable: true }));
-      await Promise.resolve();
-    });
+    expect(selectValue(relation)).toBe(property);
+    const options = await selectOptions(relation);
+    expect(options.map((item) => item.textContent)).toEqual(['Influenced by', 'Field of work']);
+    expect(relation.getAttribute('aria-expanded')).toBe('false');
+    expect(selectValue(relation)).toBe(property);
+    await chooseSelect(relation, 'Field of work');
+    expect(selectValue(relation)).toBe(otherProperty);
+    expect(selectValue(selectTrigger(ui.host, 1))).toBe('both');
+    expect(selectValue(selectTrigger(ui.host, 2))).toBe('2');
+    expect(calls).toHaveLength(0);
+    await ui.click(ui.host.querySelector<HTMLButtonElement>('form button[type="submit"]'));
     await ui.flush();
     expect(calls[0]?.property).toBe(otherProperty);
     expect(ui.host.querySelector('table')).toBe(originalTable);
@@ -630,9 +658,14 @@ test('the adjacent inspector distinguishes exact statements and exposes supplied
         property: { id: 'schema:description', data_type: 'string' },
         value: { type: 'value', content: 'A supplied statement-specific qualifier' },
       },
+      {
+        property: { id: 'wdt:P276', data_type: 'wikibase-item' },
+        value: { type: 'value', content: second },
+      },
     ];
     result.detail!.statement!.references = [
       {
+        hash: '1'.repeat(64),
         parts: [
           {
             property: { id: 'schema:url', data_type: 'url' },
@@ -659,6 +692,17 @@ test('the adjacent inspector distinguishes exact statements and exposes supplied
     const detail = ui.host.querySelector<HTMLElement>(`[data-graph-detail="edge:${edgeFirst}"]`)!;
     const inspector = detail.closest('section[aria-labelledby]')!;
     expect(inspector.previousElementSibling?.querySelector('table')).toBeTruthy();
+    const review = ui.host.querySelector<HTMLButtonElement>('table button[aria-controls]')!;
+    await ui.click(review);
+    const evidence = detail.querySelector<HTMLElement>('[role="group"]')!;
+    expect(ui.window.document.activeElement).toBe(evidence);
+    expect(evidence.id).toBe(review.getAttribute('aria-controls'));
+    expect(evidence.textContent).toContain('This value has no preview.');
+    expect(evidence.querySelector(`a[href*="${second}"]`)).toBeNull();
+    await ui.click(evidence.querySelector<HTMLButtonElement>('button'));
+    expect(ui.window.document.activeElement).toBe(
+      ui.host.querySelector(`table [data-graph-selection="edge:${edgeFirst}"]`),
+    );
     expect(detail.textContent).toContain('Influenced by');
     expect(detail.textContent).toContain('A supplied statement-specific qualifier');
     expect(detail.textContent).toContain(edgeFirst);
@@ -688,6 +732,100 @@ test('the adjacent inspector distinguishes exact statements and exposes supplied
     expect(
       ui.host.querySelector(`button[data-graph-selection="edge:${edgeBetween}"]`)?.getAttribute('aria-pressed'),
     ).toBe('true');
+  } finally {
+    await ui.close();
+  }
+});
+
+test('incoming evidence returns to the exact parallel statement and retires on a stale continuation', async () => {
+  const ui = await mounted();
+  const route = {
+    property,
+    direction: 'in',
+    depth: 2,
+    edge: edgeSecond,
+    from: first,
+    to: anchor,
+    edgeProperty: property,
+  };
+  const initial = reading(route);
+  initial.graph.edges = [edgeFirst, edgeSecond].map((statement) => ({ from: first, property, to: anchor, statement }));
+  initial.graph.truncated = [{ node: anchor, property, direction: 'in', cursor: 'incoming-page' }];
+  const calls: ReadInput[] = [];
+  const expansion = deferred<GraphRead>();
+  const transport: GraphBrowserTransport = {
+    read: (query) => {
+      calls.push(query);
+      return expansion.promise;
+    },
+  };
+  try {
+    await ui.show(h(ui.RoutedVisit, { id: anchor, locale: 'en', initialRoute: route, initial, transport }));
+    const row = ui.host.querySelector(`table [data-graph-selection="edge:${edgeSecond}"]`)!;
+    expect(row.getAttribute('aria-pressed')).toBe('true');
+    await ui.click(row.closest('td')!.querySelector<HTMLButtonElement>('button[aria-controls]'));
+    const evidence = ui.host.querySelector<HTMLElement>(`[data-graph-detail="edge:${edgeSecond}"] [role="group"]`)!;
+    expect(ui.window.document.activeElement).toBe(evidence);
+    expect(evidence.textContent).toContain('No qualifiers were supplied.');
+    expect(evidence.textContent).toContain('No reference parts were supplied.');
+    expect(evidence.textContent).toContain('Back to statement 2');
+    await ui.click(evidence.querySelector<HTMLButtonElement>('button'));
+    expect(ui.window.document.activeElement).toBe(row);
+    expect(calls).toHaveLength(0);
+
+    const continuation = [...ui.host.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
+      button.textContent?.includes('Continue this branch'),
+    )!;
+    await ui.click(continuation);
+    expect(calls[0]).toMatchObject({ ...route, expansion: initial.graph.truncated[0] });
+    expect(ui.host.querySelector('[data-graph-detail]')).toBeNull();
+    const changed = reading({ ...route, to: second });
+    changed.graph.edges = initial.graph.edges;
+    await act(async () => {
+      expansion.resolve(changed);
+      await expansion.promise;
+    });
+    expect(ui.host.textContent).toContain('This selection is no longer current');
+    expect(ui.host.querySelector('table button[aria-controls]')).toBeNull();
+    expect(ui.host.querySelector('[data-graph-detail]')).toBeNull();
+    expect(ui.host.textContent).not.toContain('Propose a correction');
+  } finally {
+    await ui.close();
+  }
+});
+
+test('a returned edge cannot expose evidence from another context or an omitted endpoint', async () => {
+  const ui = await mounted();
+  const route = {
+    property,
+    direction: 'out',
+    depth: 1,
+    edge: edgeFirst,
+    from: anchor,
+    to: first,
+    edgeProperty: property,
+  };
+  const wrongContext = reading(route);
+  wrongContext.detail!.subject.subject.context = '00000000-0000-4000-8000-000000000001';
+  const omitted = reading(route);
+  omitted.graph.nodes = omitted.graph.nodes.filter((node) => node.id !== first);
+  const wrongDirection = reading({ ...route, direction: 'in' });
+  try {
+    for (const [key, initial] of [wrongContext, omitted, wrongDirection].entries()) {
+      await ui.show(
+        h(ui.RoutedVisit, {
+          key,
+          id: anchor,
+          locale: 'en',
+          initialRoute: route,
+          initial,
+          transport: { read: async () => initial },
+        }),
+      );
+      expect(ui.host.textContent).toContain('This selection is no longer current');
+      expect(ui.host.querySelector('[data-graph-detail]')).toBeNull();
+      expect(ui.host.textContent).not.toContain('View evidence');
+    }
   } finally {
     await ui.close();
   }

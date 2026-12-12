@@ -1,10 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { subjectHref } from '../subject/subject-href';
 import { AppShell } from '../shell/shell';
 import { PatternStory } from './page';
-import { ContinueExample, continueExamples } from './library-continue/example';
+import { ContinueExample, continueExamples, shelfExamples } from './library-continue/example';
 import type { ContinueView } from '../library/continue-source';
 import { ContinueSection } from '../library/continue';
 import { continueCursorHref } from '../library/continue-address';
@@ -58,15 +59,67 @@ export const FractionProgress: Story = {
       'href',
       `/${getLocale()}/library/progress/${encodeURIComponent(session.sessionId)}`,
     );
-    await userEvent.click(
-      view.getByRole('button', {
-        name: m.home_continue_actions({ title: continueExamples[0]!.label }),
-      }),
+    const entry = continueExamples[0]!;
+    const name = m.home_continue_actions({ title: entry.label });
+    const trigger = view.getByRole('button', { name });
+    await userEvent.click(trigger);
+    const sheet = window.matchMedia('(max-width: 767px)').matches || window.matchMedia('(pointer: coarse)').matches;
+    const panel = await within(canvasElement.ownerDocument.body).findByRole(sheet ? 'dialog' : 'menu', { name });
+    const subject = await within(panel).findByRole(sheet ? 'link' : 'menuitem', {
+      name: m.home_continue_open_subject(),
+    });
+    await waitFor(() => expect(subject).toBeVisible());
+    await expect(subject).toHaveAttribute(
+      'href',
+      subjectHref({ id: entry.subjectId, label: entry.label }, getLocale()).href,
     );
-    await expect(await within(document.body).findByText(m.home_continue_open_subject())).toBeVisible();
     await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(view.getByRole('button', { name })).toHaveFocus());
+    const row = view.getByRole('button', { name }).closest('[data-slot="cover-row"]');
+    if (!row) throw new Error('The Continue menu must return focus inside the shelf.');
+    await expect(row.scrollHeight).toBe(row.clientHeight);
+    await expect(row.scrollTop).toBe(0);
+    const bounds = row.getBoundingClientRect();
+    for (const card of row.querySelectorAll('[data-slot="cover-card"]')) {
+      const tile = card.getBoundingClientRect();
+      expect(tile.top - bounds.top).toBeGreaterThanOrEqual(2);
+      expect(bounds.top + row.clientHeight - tile.bottom).toBeGreaterThanOrEqual(2);
+    }
   },
 };
+
+export const KeyboardShelf: Story = {
+  name: 'Move between titles and tab to the last menu',
+  ...example({ state: 'loaded', entries: shelfExamples, next: null }),
+  play: async ({ canvasElement }) => {
+    const view = await continueMain(canvasElement);
+    const first = await view.findByRole('link', { name: m.home_continue_label({ title: shelfExamples[0]!.label }) });
+    const row = first.closest('[data-slot="cover-row"]');
+    if (!row) throw new Error('Continue links must share one horizontal shelf.');
+    const rtl = getComputedStyle(row).direction === 'rtl';
+    first.focus();
+    for (const entry of shelfExamples.slice(1)) {
+      await userEvent.keyboard(rtl ? '{ArrowLeft}' : '{ArrowRight}');
+      await expect(view.getByRole('link', { name: m.home_continue_label({ title: entry.label }) })).toHaveFocus();
+    }
+    const last = shelfExamples[shelfExamples.length - 1]!;
+    await userEvent.tab();
+    const menu = view.getByRole('button', { name: m.home_continue_actions({ title: last.label }) });
+    await expect(menu).toHaveFocus();
+    await waitFor(() => {
+      const bounds = row.getBoundingClientRect();
+      const target = menu.getBoundingClientRect();
+      expect(target.left).toBeGreaterThanOrEqual(bounds.left + 2);
+      expect(target.right).toBeLessThanOrEqual(bounds.right - 2);
+      expect(row.scrollHeight).toBe(row.clientHeight);
+    });
+    await userEvent.tab({ shift: true });
+    await userEvent.keyboard(rtl ? '{ArrowRight}' : '{ArrowLeft}');
+    const previous = shelfExamples[shelfExamples.length - 2]!;
+    await expect(view.getByRole('link', { name: m.home_continue_label({ title: previous.label }) })).toHaveFocus();
+  },
+};
+
 export const PositionOnlyProgress: Story = {
   ...example({
     state: 'loaded',

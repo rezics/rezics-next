@@ -1,7 +1,7 @@
 import type { BookFeedRead } from '@rezics/composition';
 import { parseFilter, type FilterDocument } from '@rezics/filter';
 import { requireAccessDeadline } from '../access/unavailable.ts';
-import * as content from '../content/index.ts';
+import { listHostedChapterReleases, readHostedBookSerialStarts } from '../content/index.ts';
 import { HOSTED_PAGE_LIMIT } from '../content/hosted-chapters-limits.ts';
 import { withQueryAccounting } from '../database/pool.ts';
 import { taggedDataBytes } from '../database/statement-bytes.ts';
@@ -26,7 +26,6 @@ import { advanceZoneUnion, initialUnionPosition, revalidateZoneUnion } from './u
 type Dependencies = ZoneSourceDependencies & {
   tokens: KeyRing;
   bookPublicationScheme?: BookPublicationScheme;
-  bookSerialStarts?: BookOrderSource['starts'];
 };
 type Input = Pick<Parameters<typeof createZoneMembership>[1], 'actor' | 'at' | 'deadline' | 'sources' | 'work'> & {
   descriptor: BookFeedRead;
@@ -34,16 +33,7 @@ type Input = Pick<Parameters<typeof createZoneMembership>[1], 'actor' | 'at' | '
   position: ZonePagePosition;
 };
 
-// Content owns stream selection and disclosure. A deployment without main-story evidence
-// can still serve release previews, but cannot certify New Serials.
-type HostedReads = Pick<typeof content, 'listHostedChapterReleases'> & {
-  readHostedBookSerialStarts?: (
-    deps: Parameters<typeof content.listHostedChapterReleases>[0],
-    works: readonly content.HostedChapterStream[],
-    context: Parameters<typeof content.listHostedChapterReleases>[2],
-  ) => ReturnType<NonNullable<BookOrderSource['starts']>>;
-};
-const hosted: HostedReads = content;
+// Content resolves the canonical stream and withholds ambiguous or undisclosed publications.
 const canonicalStreams = (ids: readonly string[]) => ids.map((workId) => ({ workId, editionId: null, language: null }));
 
 function bookFilter(filter: FilterDocument): boolean {
@@ -124,11 +114,6 @@ export async function readZoneBookOrder(deps: Dependencies, input: Input) {
   const chapters = order === 'updated' || order === 'latestChapters';
   const scheme = deps.bookPublicationScheme ?? resolveBookPublicationScheme(process.env);
   if (order !== 'new' && !chapters && !scheme) return zoneUnavailable();
-  const readStarts = hosted.readHostedBookSerialStarts;
-  const starts =
-    deps.bookSerialStarts ??
-    (readStarts && ((ids: readonly string[]) => readStarts(deps, canonicalStreams(ids), { actor, deadline })));
-  if (order === 'newSerials' && !starts) return zoneUnavailable();
   const key = 'bookFeed:' + zoneDigest([descriptor, filter]);
   const traversal = order === 'topRatedCompleted' ? 'name' : 'id';
   const open = () => {
@@ -149,22 +134,21 @@ export async function readZoneBookOrder(deps: Dependencies, input: Input) {
     listing: (id) => readFirstBookListing(native, id),
     lifecycle: (id) => (scheme ? readBookLifecycle(native, id, scheme) : zoneUnavailable()),
     ratings: (ids) => readBookOrderRatings(deps.pool, ids, deadline),
+    starts: (ids) => readHostedBookSerialStarts(deps, canonicalStreams(ids), { actor, deadline }),
     async releases(ids, order, cursor) {
-      // Use the canonical body in the unique Work-linked publication. Content withholds ambiguous streams.
       const works = canonicalStreams(ids);
       work.take({
         reservationId: work.initial.reservationId,
         used: { ...zeroScopeWork(), candidateKeys: HOSTED_PAGE_LIMIT },
       });
       const source = zoneDigest([sources, descriptor, filter]);
-      const { value } = await hosted.listHostedChapterReleases(
+      const { value } = await listHostedChapterReleases(
         deps,
         { source, works, order, limit: HOSTED_PAGE_LIMIT, ...(cursor ? { cursor } : {}) },
         { actor, deadline },
       );
       return value;
     },
-    ...(starts ? { starts } : {}),
   };
   try {
     const membership = await open();
@@ -193,6 +177,12 @@ export async function readZoneBookOrder(deps: Dependencies, input: Input) {
         facts,
       ),
     );
+    // New Serials uses the canonical Work stream. A date alone cannot supply its reader destination.
+    if (
+      order === 'newSerials' &&
+      ranked.entries.some((entry) => !('startChapter' in entry) || entry.startChapter?.editionId !== null)
+    )
+      return zoneUnavailable();
     return {
       status: 200 as const,
       entries: ranked.entries,

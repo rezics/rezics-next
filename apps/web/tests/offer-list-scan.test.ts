@@ -25,7 +25,13 @@ const session = {
 const request = new Request('https://site.test/en/creator/offers', {
   headers: { cookie: `__Host-rezics_session=${'a'.repeat(43)}` },
 });
-mock.module('@tanstack/react-start', () => start);
+// Exercise the server reader with its configured Kernel origin. Storybook's client branch bypasses fetch.
+mock.module('@tanstack/react-start', () => ({
+  ...start,
+  createIsomorphicFn: () => ({
+    server: (handler: (...args: never[]) => unknown) => ({ client: () => handler }),
+  }),
+}));
 mock.module('@tanstack/react-start/server', () => ({ getRequest: () => request, setResponseHeader() {} }));
 mock.module('cloudflare:workers', () => ({
   env: {
@@ -78,7 +84,8 @@ test('Creator scans offer price and status before expanding long titles', async 
     expect(data.selling).toBe(true);
     expect(data.csrfToken).toBe(csrfToken);
     expect(data.schema).toBeNull(); // The story transport makes no provider configuration claim.
-    document.body.innerHTML = renderToStaticMarkup(createElement(CreatorOffersPage, { data, locale: 'en' }));
+    const guard = { isCurrent: () => true, csrfToken: () => data.csrfToken };
+    document.body.innerHTML = renderToStaticMarkup(createElement(CreatorOffersPage, { data, locale: 'en', guard }));
     const row = document.querySelector('[data-offer-state="active"]')!;
     if (fixture.kind !== 'ready') throw new Error('Expected illustrative creator offers');
     const offer = fixture.offers[0]!;
@@ -87,15 +94,21 @@ test('Creator scans offer price and status before expanding long titles', async 
     expect(link.getAttribute('href')).toBe(`/en/offers/${offer.id}`);
     expect(link.hasAttribute('role')).toBe(false);
     expect(link.hasAttribute('tabindex')).toBe(false);
-    expect(row.querySelector('h2')!.classList.contains('line-clamp-2')).toBe(true);
-    const details = row.querySelector('details')!;
+    const title = row.querySelector('h2')!;
+    expect(title.textContent).toBe(offer.title);
+    expect(link.getAttribute('aria-labelledby')).toBe(title.id);
+    expect(row.classList.contains('[&_h2]:line-clamp-3')).toBe(true);
+    const details = row.querySelector<HTMLDetailsElement>('[data-content-item-slot="actions"] details')!;
     const summary = details.querySelector('summary')!;
     expect(summary.textContent).toBe(m.commerce_full_title());
     expect(summary.closest('[data-slot="list-row-control"]')).not.toBeNull();
     expect(details.open).toBe(false);
-    const initialScan = row.innerHTML.split('<details>')[0]!;
-    expect(initialScan).toContain('$12.00');
-    expect(initialScan).toContain(m.creator_offers_active());
+    const price = row.querySelector('[data-content-item-slot="metadata"]')!;
+    const state = row.querySelector('[data-content-item-slot="state"]')!;
+    expect(price.closest('details')).toBeNull();
+    expect(state.closest('details')).toBeNull();
+    expect(price.textContent).toContain('$12.00');
+    expect(state.textContent).toBe(m.creator_offers_active());
     const controls = () => [...row.querySelectorAll('button')].map((button) => [button.textContent, button.disabled]);
     const eligibility = controls();
     expect(eligibility).toContainEqual([m.creator_delist(), false]);
@@ -117,7 +130,9 @@ test('Creator scans offer price and status before expanding long titles', async 
     expect(history.textContent).toContain(m.creator_offers_delisted());
     expect(history.textContent).toContain(m.creator_offers_unknown());
     expect(history.querySelector('a')).toBeNull();
-    expect(history.querySelector('details p')!.textContent).toBe(delistedCreatorOfferFixture.title);
+    expect(history.querySelector('[data-content-item-slot="actions"] details p')!.textContent).toBe(
+      delistedCreatorOfferFixture.title,
+    );
     expect(history.querySelector('form')).toBeNull();
     expect(calls.map((call) => new URL(call.url).pathname)).toEqual([
       '/v1/platform/exposure',
@@ -127,11 +142,18 @@ test('Creator scans offer price and status before expanding long titles', async 
     expect(new URL(calls[1]!.url).searchParams.get('limit')).toBe('20');
 
     const restricted = renderToStaticMarkup(
-      createElement(CreatorOffersPage, { data: { ...data, selling: false }, locale: 'en', offerPageAvailable: false }),
+      createElement(CreatorOffersPage, {
+        data: { ...data, selling: false },
+        locale: 'en',
+        offerPageAvailable: false,
+        guard,
+      }),
     );
     document.body.innerHTML = restricted;
     expect(document.querySelector('[data-slot="list-row-link"]')).toBeNull();
-    expect([...document.querySelectorAll('form button')].every((button) => button.disabled)).toBe(true);
+    const restrictedActions = [...document.querySelectorAll('form button')];
+    expect(restrictedActions.length).toBeGreaterThan(0);
+    expect(restrictedActions.every((button) => button.disabled)).toBe(true);
 
     const subjectPage = await readSubjectOffers({
       data: { subjectId: subjectOfferFixture.targetSubjectId, locale: 'en', credentialMode: 'session' },

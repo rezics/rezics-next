@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { setFakeAdmitted } from '../kernel/fake';
 import { setLibraryLabelStorySizes } from '../kernel/fake/library-label-assignments';
 import { m } from '../paraglide/messages.js';
@@ -71,9 +71,27 @@ export const UndoVisible: Story = {
   play: async (context) => {
     await labelsReady(context, 3);
     const canvas = within(context.canvasElement);
-    await userEvent.click(
-      canvas.getByRole('button', { name: m.library_subject_label_remove({ name: 'Reading list' }) }),
-    );
-    await canvas.findByRole('button', { name: m.library_subject_label_undo() });
+    const name = 'Reading list';
+    const shelf = canvas.getByRole('link', { name }).getAttribute('href')!;
+    await expect(shelf).toContain('/library?label=0192f3a0-6c1e-7b2a-9d4e-000000000801');
+    await userEvent.click(canvas.getByRole('button', { name: m.library_subject_label_add() }));
+    const choice = await canvas.findByRole('button', { name });
+    choice.focus();
+    await userEvent.keyboard('{Enter}');
+    const review = within(await canvas.findByRole('region', { name: m.library_subject_label_review_heading() }));
+    await expect(review.getByRole('link', { name: m.library_labels_view_members() })).toHaveAttribute('href', shelf);
+    await expect(review.queryByRole('button', { name: m.library_subject_label_review_apply() })).toBeNull();
+    const remove = review.getByRole('button', { name: m.library_subject_label_unassign_review_heading() });
+    await userEvent.click(remove);
+    await userEvent.click(await canvas.findByRole('button', { name: m.library_subject_label_review_keep() }));
+    await waitFor(() => expect(remove).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    const confirm = await canvas.findByRole('button', { name: m.library_subject_label_review_remove() });
+    await expect(confirm).toHaveFocus();
+    await userEvent.click(confirm);
+    const undo = await canvas.findByRole('button', { name: m.library_subject_label_undo() });
+    await expect(undo).toHaveAccessibleDescription(m.library_subject_label_removed({ name }));
+    await expect(canvas.queryByRole('link', { name })).toBeNull();
+    await expect(canvas.getByRole('link', { name: 'Read later' })).toBeVisible();
   },
 };

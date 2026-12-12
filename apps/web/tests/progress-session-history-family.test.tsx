@@ -4,6 +4,8 @@ import { act, Fragment, StrictMode, useState, type ReactNode } from 'react';
 import type { ProgressChange, ProgressSessionPage as Page } from '../src/library/progress-reads';
 import { progressHistoryRecord } from '../src/library/progress-history-restore';
 import { independentSessionHref } from '../src/library/independent-measures/history';
+import { diaryReturnContext } from '../src/library/private-diary/address';
+import { recordedDayLabel } from '../src/library/private-diary/timeline';
 
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
@@ -57,6 +59,7 @@ mock.module('@tanstack/react-start/server', () => import('../.storybook/react-st
 mock.module('../src/threads/composer', () => ({ csrfHeaders: () => ({ 'x-csrf-token': 'csrf' }) }));
 mock.module('../src/kernel/exposure', () => ({
   useOperation: (operation: string) => admitted.has(operation),
+  useOperationAdmission: (operation: string) => (admitted.has(operation) ? 'available' : 'denied'),
   operationIsAdmitted: (operation: string) => admitted.has(operation),
   Exposure: ({ operation, children }: { operation: string; children: ReactNode }) =>
     admitted.has(operation) ? <Fragment>{children}</Fragment> : null,
@@ -70,8 +73,11 @@ const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider } =
   await import('@tanstack/react-router');
-const { within, userEvent } = await import('storybook/test');
+const { within } = await import('@testing-library/dom');
+const { default: userEvent } = await import('@testing-library/user-event');
 const { ProgressSessionPage } = await import('../src/library/progress-session');
+const { LibraryApplicationContext } = await import('../src/library/application');
+const { libraryApplication } = await import('../src/session/library-application');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale, deLocalizeUrl, localizeUrl } = await import('../src/paraglide/runtime.js');
 
@@ -141,17 +147,18 @@ async function mount(
     startedAt: string;
     sourceReturnTo?: string;
   },
+  history?: string,
 ) {
   setLocale('en', { reload: false });
   admitted.clear();
-  for (const operation of ['record', 'complete', 'abandon', 'create', 'changes', 'units'])
+  for (const operation of ['list', 'read', 'record', 'complete', 'abandon', 'create', 'changes', 'units'])
     admitted.add(`progress_session.${operation}`);
   unexpectedRequest.mockClear();
   const host = window.document.createElement('div');
   window.document.body.append(host);
   const root = createRoot(host as unknown as HTMLElement);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  client.setQueryData(['session'], { state: 'signed-out', csrfToken: null });
+  client.setQueryData(['session'], { state: 'signed-in', subject: 'owner', csrfToken: 'csrf' });
   let shown = initial;
   let renderPage: () => void;
   const rootRoute = createRootRoute({
@@ -166,9 +173,20 @@ async function mount(
     path: '/library/progress',
     component: () => null,
   });
+  const sessionRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/library/progress/$id',
+    component: () => null,
+  });
   const router = createRouter({
-    routeTree: rootRoute.addChildren([indexRoute]),
-    history: createMemoryHistory({ initialEntries: ['/en/library/progress'] }),
+    routeTree: rootRoute.addChildren([indexRoute, sessionRoute]),
+    history: createMemoryHistory({
+      initialEntries: [
+        history
+          ? `/en/library/progress/${initial.session.id}?${new URLSearchParams({ history })}`
+          : '/en/library/progress',
+      ],
+    }),
     rewrite: { input: ({ url }) => deLocalizeUrl(url).href, output: ({ url }) => localizeUrl(url).href },
   });
   await router.load();
@@ -176,7 +194,9 @@ async function mount(
     root.render(
       <StrictMode>
         <QueryClientProvider client={client}>
-          <RouterProvider router={router} />
+          <LibraryApplicationContext value={libraryApplication}>
+            <RouterProvider router={router} />
+          </LibraryApplicationContext>
         </QueryClientProvider>
       </StrictMode>,
     ),
@@ -207,6 +227,37 @@ async function mount(
 function definitions(row: Element) {
   return [...row.querySelectorAll('dt')].map((term) => [term.textContent, term.nextElementSibling?.textContent]);
 }
+
+test('A matching session offers the exact recorded-day return without journal access', async () => {
+  const original = page({ startedAt: '2026-01-01T00:15:00+02:00' });
+  const target = {
+    year: 2024,
+    month: 'unallocated' as const,
+    focus: original.session.id,
+    cursor: 'opaque+/==',
+    snapshot: 'revision/+3',
+    returnTo: '/en/library/insights?year=2024',
+  };
+  const h = await mount(original, undefined, diaryReturnContext(target));
+  try {
+    const name = m.rwdiaryspot_back({ date: recordedDayLabel('2025-12-31', 'en') });
+    const back = h.body.getByRole('link', { name });
+    const href = new URL(back.getAttribute('href')!, window.location.href);
+    expect(href.pathname).toBe('/en/library/history');
+    expect(Object.fromEntries(href.searchParams)).toEqual({ ...target, year: '2024' });
+    expect(h.body.queryByRole('button', { name: m.library_journal_edit_entry() })).toBeNull();
+    await h.show(page({ id: '0192f3a0-6c1e-7b2a-9d4e-000000000802', startedAt: original.session.startedAt }));
+    expect(h.body.queryByRole('link', { name })).toBeNull();
+    await h.show(original);
+    expect(h.body.getByRole('link', { name })).toBeDefined();
+    admitted.delete('progress_session.list');
+    await h.show();
+    expect(h.body.queryByRole('link', { name })).toBeNull();
+    expect(unexpectedRequest).not.toHaveBeenCalled();
+  } finally {
+    await h.close();
+  }
+});
 
 test('one historical measure is reviewed with its exact operand and the current session revision', async () => {
   const original = page({
@@ -396,19 +447,26 @@ test('Unknown meaning and recording limits stay beside the current value and rec
     const details = summary.closest('details')!;
     expect(summary.tagName).toBe('SUMMARY');
     expect(details.hasAttribute('open')).toBe(false);
+    expect(summary.getAttribute('data-slot')).toBe('native-disclosure-summary');
     expect(summary.className).toContain('focus-visible:outline');
     summary.focus();
     expect(window.document.activeElement).toBe(summary);
+    await act(async () => h.user.click(summary));
+    expect(details.open).toBe(true);
     expect(definitions(details)).toEqual([
       [m.library_progress_mode(), 'cursor_position'],
       [m.library_progress_unit(), 'historic-unit-x'],
     ]);
+    await act(async () => h.user.click(summary));
+    expect(details.open).toBe(false);
+    expect(window.document.activeElement).toBe(summary);
     const unavailable = h.body.getByText(m.library_progress_recording_unavailable());
     expect(unavailable.closest('details')).toBeNull();
     expect(unavailable.parentElement!.querySelector('button')!.textContent).toBe(m.library_progress_retry());
     expect(h.body.queryByRole('button', { name: m.library_progress_update() })).toBeNull();
     expect(h.body.getByRole('link', { name: m.library_progress_new_session() })).toBeDefined();
-    expect(h.body.getByRole('button', { name: m.library_collection_actions() })).toBeDefined();
+    expect(h.body.getByRole('button', { name: m.library_progress_complete() })).toBeDefined();
+    expect(h.body.getByRole('button', { name: m.library_progress_abandon() })).toBeDefined();
     expect(h.body.queryByRole('progressbar')).toBeNull();
     expect(definitions(h.rows()[0]!)).toEqual([
       [m.library_progress_locator(), '  original:part~3  '],

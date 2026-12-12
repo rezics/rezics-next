@@ -1,4 +1,3 @@
-// Authored connected acceptance. UNRUN: execution belongs to integration/native/browser custody.
 import { afterAll, beforeEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, StrictMode } from 'react';
@@ -115,8 +114,6 @@ mock.module('@tanstack/react-start', () => ({
     return chain;
   },
 }));
-mock.module('../src/kernel/client', () => ({ kernelClient: () => fixture.client }));
-mock.module('../src/subject/definitions', () => ({ readRelease: async () => definitions.release }));
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
@@ -127,6 +124,14 @@ const globals = {
   navigator: window.navigator,
   location: window.location,
   HTMLElement: window.HTMLElement,
+  Event: window.Event,
+  MouseEvent: window.MouseEvent,
+  PointerEvent: window.PointerEvent,
+  ShadowRoot: window.ShadowRoot,
+  CSS: window.CSS,
+  NodeFilter: window.NodeFilter,
+  FocusEvent: window.FocusEvent,
+  KeyboardEvent: window.KeyboardEvent,
   HTMLInputElement: window.HTMLInputElement,
   HTMLButtonElement: window.HTMLButtonElement,
   HTMLSelectElement: window.HTMLSelectElement,
@@ -145,6 +150,13 @@ const globals = {
 const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
 for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+const kernel = await import('../src/kernel/client');
+mock.module('../src/kernel/client', () => ({ ...kernel, kernelClient: () => fixture.client }));
+const subjectDefinitions = await import('../src/subject/definitions');
+mock.module('../src/subject/definitions', () => ({
+  ...subjectDefinitions,
+  readRelease: async () => definitions.release,
+}));
 const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
@@ -181,7 +193,10 @@ async function click(host: ParentNode, text: string) {
 async function field(host: ParentNode, label: string, value: string) {
   const text = [...host.querySelectorAll('label')].find((entry) => entry.textContent === label)!;
   const input = window.document.getElementById(text.getAttribute('for')!)!;
-  await act(async () => retained(input, 'onChange')({ target: { value } }));
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+    input.dispatchEvent(new window.Event('input', { bubbles: true }));
+  });
 }
 async function mount(strict = false, csrfToken: string | null = originalToken) {
   let client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -241,9 +256,19 @@ async function load(host: HTMLElement) {
   await click(host, m.prq_load());
   await until(() => host.querySelectorAll('[role="checkbox"]').length > 0);
 }
+async function selectRows(host: HTMLElement, count = 1) {
+  const rows = [...host.querySelectorAll('[role="checkbox"]')].slice(0, count);
+  expect(rows).toHaveLength(count);
+  await act(async () => {
+    for (const row of rows) {
+      expect(row.getAttribute('aria-checked')).toBe('false');
+      row.closest('label')!.click();
+    }
+  });
+  for (const row of rows) expect(row.getAttribute('aria-checked')).toBe('true');
+}
 async function seal(host: HTMLElement) {
-  const checkbox = host.querySelector('[role="checkbox"]')!;
-  await act(async () => (checkbox as HTMLElement).click());
+  await selectRows(host);
   await click(host, m.candidate_accept());
   await until(() => !!window.document.querySelector('[role="alertdialog"]'));
   return window.document.querySelector('[role="alertdialog"]') as unknown as HTMLElement;
@@ -343,11 +368,13 @@ test('Actual named Context selection through native provider queue/preparation/e
     ]);
     expect(fixture.calls.filter((call) => call.method === 'POST' && call.path.endsWith(':accept'))).toHaveLength(1);
     expect(mounted.host.textContent).toContain(m.provider_unavailable());
+    expect(mounted.host.textContent).toContain(m.prq_uncertain());
     expect([...mounted.host.querySelectorAll('button')].some((node) => node.textContent === m.provider_finish())).toBe(
       false,
     );
     fixture.setReadingStatus(200);
     await click(mounted.host, m.provider_refresh());
+    expect(mounted.host.textContent).toContain(m.prq_uncertain());
     expect(fixture.calls.filter((call) => call.path.endsWith(':accept'))).toHaveLength(1);
     const oldRetry = retained(button(mounted.host, m.provider_retry_failed()), 'onClick');
     fixture.setDecisionMode('normal');
@@ -409,12 +436,23 @@ test('query/cursor/source fields refuse invalid values and deleted/hidden exact 
   try {
     await chooseNamed(mounted.host);
     await load(mounted.host);
+    await click(mounted.host, m.rwqueuechoice_change());
+    await until(() => !!mounted.host.querySelector('li[aria-current="true"]'));
+    const previousSearch = retained(button(mounted.host, m.provider_scope_find()), 'onClick');
     fixture.setChoiceStatus(404);
-    await click(mounted.host, m.prq_refresh());
+    await click(mounted.host, m.prq_retry_page());
     await until(() => mounted.host.textContent!.includes(m.provider_scope_denied()));
     expect(mounted.host.querySelector('[role="checkbox"]')).toBeNull();
     expect(mounted.host.textContent).not.toContain('Book editors');
     expect(mounted.host.textContent).not.toContain('1946');
+    expect(mounted.host.textContent).not.toContain(fixture.editorial.id);
+    expect(mounted.host.textContent).not.toContain(m.rwqueuechoice_resume());
+    expect(button(mounted.host, m.prq_load()).disabled).toBe(true);
+    const before = fixture.calls.length;
+    await act(async () => {
+      previousSearch();
+    });
+    expect(fixture.calls.length).toBe(before);
     fixture.setChoiceStatus(200);
     fixture.editorial.state = 'deleted';
     await click(mounted.host, m.provider_scope_find());
@@ -469,7 +507,8 @@ for (const kind of replacements)
         // Actual cache success is synchronous. Retained callbacks run before React is allowed to commit.
         await act(async () => {
           replace(mounted.client, kind);
-          for (const callback of callbacks) callback({ preventDefault() {}, stopPropagation() {} });
+          for (const callback of callbacks)
+            callback({ nativeEvent: new window.MouseEvent('click'), preventDefault() {}, stopPropagation() {} });
           waiting.delivered.resolve();
         });
         await flush();
@@ -479,6 +518,7 @@ for (const kind of replacements)
         if (kind !== 'signout' && kind !== 'remove') {
           await until(() => !!mounted.host.querySelector('form'));
           await chooseNamed(mounted.host);
+          fixture.setScenario('comparison');
           await load(mounted.host);
           expect(mounted.host.querySelector('[role="checkbox"]')).not.toBeNull();
           // The stale completion/finally never unlocks or replaces this new matching private result.
@@ -522,16 +562,14 @@ for (const replacement of ['scope', 'client', 'visit', 'unmount'] as const) {
   });
 }
 
-test('ordinary non-success notifications preserve confirmation; equal success and fresh token never authorize its old callback', async () => {
+test('ordinary refetch and invalidation preserve confirmation until a fresh session replaces its callback', async () => {
   const mounted = await mount();
   try {
     await chooseNamed(mounted.host);
     await load(mounted.host);
     const dialog = await seal(mounted.host);
     const query = mounted.client.getQueryCache().find({ queryKey: sessionQuery.queryKey, exact: true })!;
-    await act(async () =>
-      query.setState({ fetchStatus: 'fetching', status: 'error', error: new Error('ordinary notification') }),
-    );
+    await act(async () => query.setState({ fetchStatus: 'fetching', isInvalidated: true }));
     expect(window.document.querySelector('[role="alertdialog"]')).not.toBeNull();
     const original = retained(button(dialog, m.provider_confirm_accept()), 'onClick');
     const before = fixture.calls.length;
@@ -607,6 +645,35 @@ test('directory growth stays one page, sparse native next is not refilled, stric
   }
 });
 
+test('a failed session read conceals the confirmation and retires its command before recovery', async () => {
+  const mounted = await mount();
+  try {
+    await chooseNamed(mounted.host);
+    await load(mounted.host);
+    const dialog = await seal(mounted.host);
+    const confirm = retained(button(dialog, m.provider_confirm_accept()), 'onClick');
+    const query = mounted.client.getQueryCache().find({ queryKey: sessionQuery.queryKey, exact: true })!;
+    const before = fixture.calls.length;
+    await act(async () => {
+      query.setState({ fetchStatus: 'idle', status: 'error', error: new Error('Session unavailable') });
+      confirm();
+    });
+    expect(window.document.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(mounted.host.textContent).toContain(m.prq_denied());
+    expect(mounted.host.textContent).not.toContain('1946');
+    await act(async () => {
+      mounted.client.setQueryData(sessionQuery.queryKey, signedIn());
+      confirm();
+    });
+    await until(() => !!mounted.host.querySelector('form'));
+    expect(window.document.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(fixture.calls.length).toBe(before);
+    expect(envelopes.some((entry) => entry.mode === 'decision')).toBe(false);
+  } finally {
+    await mounted.dispose();
+  }
+});
+
 test('session Query identity and equal success are observed independently of subject equality; visits are monotonic', () => {
   const client = new QueryClient();
   client.setQueryData(sessionQuery.queryKey, signedIn());
@@ -642,7 +709,7 @@ test('independently refused exact Subjects conceal only their rows and selection
     expect(dialog.textContent).not.toContain('wikidata-2');
     await click(dialog, m.provider_cancel());
     fixture.setSubjectStatus(hidden, 503);
-    await click(mounted.host, m.prq_refresh());
+    await click(mounted.host, m.prq_retry_page());
     await until(() => mounted.host.querySelectorAll('[role="checkbox"]').length === 2);
     expect(mounted.host.textContent).toContain(m.prq_comparison_unavailable());
     expect(
@@ -658,14 +725,12 @@ test('independently refused exact Subjects conceal only their rows and selection
       candidate.statement.id = candidate.id;
       fixture.suggestions.push(candidate);
     }
-    await click(mounted.host, m.prq_refresh());
+    await click(mounted.host, m.prq_retry_page());
     await until(() => mounted.host.querySelectorAll('[role="checkbox"]').length === 20);
-    await act(async () => {
-      for (const checkbox of mounted.host.querySelectorAll('[role="checkbox"]')) (checkbox as HTMLElement).click();
-    });
+    await selectRows(mounted.host, 20);
     await click(mounted.host, m.candidate_accept());
     const bounded = window.document.querySelector('[role="alertdialog"]')!;
-    expect(bounded.querySelectorAll('li')).toHaveLength(20);
+    expect(bounded.querySelector('ul')!.children).toHaveLength(20);
     expect(fixture.calls.filter((call) => call.path.endsWith(':accept'))).toHaveLength(0);
   } finally {
     await mounted.dispose();
@@ -768,9 +833,9 @@ test('retained Context Next and choice callbacks cannot dispatch after query/pag
     fixture.setDirectory([fixture.editorial], 'original-opaque-next');
     await click(mounted.host, m.provider_scope_find());
     await until(
-      () => !![...mounted.host.querySelectorAll('button')].find((entry) => entry.textContent === m.prq_continue()),
+      () => !![...mounted.host.querySelectorAll('button')].find((entry) => entry.textContent === m.setup_context_next()),
     );
-    const next = retained(button(mounted.host, m.prq_continue()), 'onClick');
+    const next = retained(button(mounted.host, m.setup_context_next()), 'onClick');
     const choose = retained(button(mounted.host, m.provider_scope_choose()), 'onClick');
     await field(mounted.host, m.provider_scope_search(), 'New query');
     await field(mounted.host, m.provider_scope_search(), '');
@@ -782,6 +847,83 @@ test('retained Context Next and choice callbacks cannot dispatch after query/pag
     expect(fixture.calls.length).toBe(before);
     expect(mounted.host.textContent).not.toContain(m.provider_scope_selected({ label: 'Book editors' }));
   } finally {
+    await mounted.dispose();
+  }
+});
+
+test('Context changes resume the exact directory page, cancel safely and retire the old selection on Global', async () => {
+  const mounted = await mount();
+  const { host } = mounted;
+  const cursor = 'opaque+/book-editors==';
+  const twin = { ...fixture.editorial, id: '019a1b2c-3d4e-7000-8000-002000000001' };
+  const searches = () => envelopes.filter((entry) => entry.mode === 'search').map((entry) => entry.data);
+  let pending: ReturnType<typeof hold> | undefined;
+  try {
+    fixture.setDirectory([], cursor);
+    await field(host, m.prq_source(), 'wikidata');
+    await field(host, m.provider_scope_search(), 'Book');
+    await click(host, m.provider_scope_find());
+    await until(() => host.textContent!.includes(m.provider_scope_empty()));
+    fixture.setDirectory([fixture.editorial, twin]);
+    await click(host, m.setup_context_next());
+    await until(() => host.textContent!.includes(twin.id));
+    const choices = [...host.querySelectorAll('li')].filter((row) => row.textContent?.includes('Book editors'));
+    expect(choices).toHaveLength(2);
+    expect(choices[0]!.textContent).toContain(fixture.editorial.id);
+    expect(choices[1]!.textContent).toContain(twin.id);
+    const staleChoose = retained(button(choices[1]!, m.provider_scope_choose()), 'onClick');
+    await click(choices[0]!, m.provider_scope_choose());
+    await until(() => host.textContent!.includes(m.provider_scope_selected({ label: 'Book editors' })));
+    expect(host.textContent).toContain(fixture.editorial.id);
+    expect(host.textContent).not.toContain(twin.id);
+    expect(searches()).toEqual([{ query: 'Book' }, { query: 'Book', cursor }]);
+    fixture.editorial.labels.en = 'Book editors and translators';
+    await load(host);
+    expect(host.textContent).toContain(m.provider_scope_selected({ label: 'Book editors and translators' }));
+    await selectRows(host);
+    const oldAccept = retained(button(host, m.candidate_accept()), 'onClick');
+    pending = hold('search');
+    await click(host, m.rwqueuechoice_change());
+    await pending.entered.promise;
+    expect((window.document.activeElement as unknown as HTMLInputElement).value).toBe('Book');
+    await click(host, m.prq_cancel());
+    await act(async () => {
+      pending!.delivered.resolve();
+      staleChoose();
+    });
+    await flush();
+    expect(window.document.activeElement?.textContent).toBe(m.rwqueuechoice_change());
+    expect(host.querySelector('[role="checkbox"][aria-checked="true"]')).not.toBeNull();
+    expect(host.textContent).not.toContain(twin.id);
+    expect(searches().at(-1)).toEqual({ query: 'Book', cursor });
+    await field(host, m.prq_source(), 'vndb');
+    expect(host.querySelector('[role="checkbox"]')).toBeNull();
+    await click(host, m.rwqueuechoice_change());
+    await until(() => host.textContent!.includes(twin.id));
+    expect(host.querySelector('li[aria-current="true"]')?.textContent).toContain(fixture.editorial.id);
+    expect(searches().at(-1)).toEqual({ query: 'Book', cursor });
+    fixture.setDirectory([], cursor);
+    await click(host, m.rwqueuechoice_previous());
+    await until(() => host.textContent!.includes(m.provider_scope_empty()));
+    expect(searches().at(-1)).toEqual({ query: 'Book' });
+    await click(host, m.prq_cancel());
+    await field(host, m.prq_source(), 'wikidata');
+    await load(host);
+    await selectRows(host);
+    const currentAccept = retained(button(host, m.candidate_accept()), 'onClick');
+    await click(host, m.rwqueuechoice_change());
+    await click(host, m.prq_global());
+    await until(() => host.textContent!.includes(m.provider_scope_selected({ label: m.prq_global() })));
+    expect(host.querySelector('[role="checkbox"]')).toBeNull();
+    await act(async () => {
+      oldAccept();
+      currentAccept();
+    });
+    expect(window.document.querySelector('[role="alertdialog"]')).toBeNull();
+    expect(envelopes.some((entry) => entry.mode === 'decision')).toBe(false);
+    expect(fixture.calls.some((call) => call.path === `/v1/contexts/${fixture.global.id}/lifecycle`)).toBe(true);
+  } finally {
+    pending?.delivered.resolve();
     await mounted.dispose();
   }
 });
@@ -840,8 +982,7 @@ test('a pending page refresh keeps the comparison readable and retires the previ
   try {
     await chooseNamed(mounted.host);
     await load(mounted.host);
-    const checkbox = mounted.host.querySelector<HTMLElement>('[role="checkbox"]')!;
-    await act(async () => checkbox.click());
+    await selectRows(mounted.host);
     await click(mounted.host, m.rw_editions_review_selection());
     expect(window.document.activeElement?.getAttribute('aria-label')).toBe(m.provider_selection());
     const waiting = hold('queue');

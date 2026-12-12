@@ -4,8 +4,9 @@ import { parseWorkbenchCaseSearch } from '../moderation/workbench-case/read-mode
 import { workbenchScope, workbenchSearch } from '../moderation/workbench-queue/scope';
 import { m } from '../paraglide/messages.js';
 import type { Result, Scope } from './contract';
+import { dates } from './format';
 import { bookInsightsHref, caseHref, queueHref } from './links';
-import { periodSearch, studioSearch } from './route';
+import { activityRoute, periodSearch, studioSearch } from './route';
 import { InsightsView } from './view';
 
 const id = '01934567-80ac-7e78-9161-000000000111';
@@ -16,6 +17,18 @@ const read = (scope: Scope, result: Result) =>
   renderToStaticMarkup(
     <InsightsView scope={scope} result={result} days="7" busy={false} onRead={() => {}} onDays={() => {}} />,
   );
+
+test('East Asian period labels keep UTC boundaries and omit only shared date units', () => {
+  const period = (from: string, until: string) => ({ from: Date.parse(from), until: Date.parse(until) });
+  const week = period('2026-12-05', '2026-12-12');
+  for (const locale of ['zh-Hans', 'zh-Hant'] as const) {
+    expect(dates(week, locale)).toBe('2026年12月5日 –\u00a011日');
+    expect(dates(period('2026-11-28', '2026-12-05'), locale)).toBe('2026年11月28日 –\u00a012月4日');
+    expect(dates(period('2026-12-28', '2027-01-04'), locale)).toBe('2026年12月28日 –\u00a02027年1月3日');
+    expect(dates(period('2026-12-31', '2027-01-01'), locale)).toBe('2026年12月31日');
+  }
+  expect(dates(week, 'ja')).toBe('2026年12月5日 ～\u00a011日');
+});
 
 test('case and queue links preserve the exact place, Realm, status and ordering', () => {
   for (const resolved of [false, true]) {
@@ -33,6 +46,14 @@ test('case and queue links preserve the exact place, Realm, status and ordering'
       order: resolved ? 'newest' : 'oldest',
     });
   }
+});
+
+test('the private shell keeps only duration changes within the same observation', () => {
+  const { publicCache, readingWindowSearch } = activityRoute.staticData;
+  expect(publicCache).toBe(false);
+  expect(readingWindowSearch.test('days')).toBe(true);
+  for (const key of ['catalogueId', 'revisionId', 'realmId', 'window', 'cursor', 'daysAfter', 'holidays'])
+    expect(readingWindowSearch.test(key)).toBe(false);
 });
 
 test('scope validation never treats a malformed exact version as author inventory', () => {
@@ -62,6 +83,7 @@ test('sparse rows show unknowns, a measured empty period shows zero, and denial 
   expect(sparse).toContain('/realms/' + id + '/manage?section=moderation');
   const empty = read(realm, { ...page, more: false, pending: { ...page.pending, more: false } });
   expect(empty).toContain(m.rw_insights_empty());
+  expect(empty).toContain(m.rw_insights_covered());
   expect(empty).toContain('>0<');
   expect(empty).not.toContain(m.rw_insights_unknown());
   const denied = read(realm, { kind: 'denied' });
@@ -145,6 +167,7 @@ test('a known change with an unclassified outline preserves its date, link and u
   );
   expect(page).toContain(m.rw_insights_unchecked());
   expect(page).toContain(m.rw_insights_unclassified());
+  expect(page).not.toContain(m.rw_insights_covered());
   expect(page).toContain(m.rw_insights_unknown());
   expect(page).toContain('revisionId=' + report);
   expect(page).toContain('aria-current="page"');
@@ -152,4 +175,41 @@ test('a known change with an unclassified outline preserves its date, link and u
   expect(page).toContain(m.rw_insights_switch_book());
   expect(page).toContain(m.rw_studio_overview());
   expect(page).not.toContain('≥1');
+});
+
+test('a returning Studio day follows UTC rollover and shows only freshly disclosed revisions for that date', () => {
+  const day = Date.parse('2026-12-05T00:00:00Z');
+  const other = '01934567-80ac-7e78-9161-000000000113';
+  const page = renderToStaticMarkup(
+    <InsightsView
+      scope={{ kind: 'book', id }}
+      days="7"
+      busy={false}
+      onDays={() => {}}
+      onRead={() => {}}
+      visit={{
+        root: { current: null },
+        selection: { range: 'current', day, action: 'publication:' + report },
+        open() {},
+        back() {},
+      }}
+      result={{
+        kind: 'book',
+        id,
+        title: 'Workshop notes',
+        observedAt: '2026-12-13T00:01:00Z',
+        more: true,
+        changes: [
+          { id: other, change: 'release', createdAt: '2026-12-11T09:00:00Z' },
+          { id: report, change: 'unclassified', createdAt: '2026-12-05T09:00:00Z' },
+        ],
+      }}
+    />,
+  );
+  expect(page).toContain(dates({ from: day, until: day + 86_400_000 }) + ' · UTC');
+  expect(page).toContain('revisionId=' + report);
+  expect(page).not.toContain('revisionId=' + other);
+  expect(page).toContain(m.rw_insights_unknown());
+  expect(page).toContain(m.rw_insights_partial());
+  expect(page).toContain(m.rw_insights_unclassified());
 });

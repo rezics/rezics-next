@@ -7,6 +7,7 @@ import {
   prepareOwnDrafts,
 } from '../../../kernel/fake/own-drafts';
 import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory, type PreparePageFixture } from '../../page';
 
 const meta = {
@@ -49,13 +50,36 @@ export const Inventory: Story = {
     const view = within(canvasElement);
     const list = await view.findByRole('list', { name: m.own_drafts_title() });
     await expect(view.getByText(m.rw_drafts_queue_hint())).toBeVisible();
+    await expect(view.getByRole('searchbox', { name: m.rwdraftfind_label() })).toHaveAccessibleDescription(
+      m.rwdraftfind_scope(),
+    );
     await expect(within(list).getByRole('button', { name: m.own_drafts_inspect() })).toHaveAccessibleDescription(
       entry.title!,
     );
-    await expect(within(list).getByRole('link', { name: m.own_drafts_open_studio() })).toHaveAttribute(
-      'href',
-      expect.stringContaining(entry.id),
-    );
+    const studio = await within(list).findByRole('link', { name: m.own_drafts_open_studio() });
+    await expect(studio).toHaveAccessibleDescription(entry.title!);
+    await expect(studio).toHaveAttribute('href', `/${getLocale()}/studio?postId=${entry.id}`);
+    await expect(view.queryByText(ownDraftStoryBody)).not.toBeInTheDocument();
+  },
+};
+
+export const StudioRoundTrip: Story = {
+  tags: ['interaction'],
+  render: () => <DraftsPage prepareFixture={inventoryFixture} />,
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const link = await view.findByRole('link', { name: m.own_drafts_open_studio() });
+    link.focus();
+    await userEvent.keyboard('{Enter}');
+    const title = await view.findByRole('textbox', { name: m.studio_workspace_title() });
+    await expect(title).toHaveValue(entry.title);
+    const body = await view.findByRole('textbox', { name: m.studio_workspace_article_document() });
+    await expect(body).toHaveTextContent(ownDraftStoryBody);
+    canvasElement.ownerDocument.defaultView!.history.back();
+    const list = await view.findByRole('list', { name: m.own_drafts_title() });
+    await expect(
+      await within(list).findByRole('link', { name: m.own_drafts_open_studio() }),
+    ).toHaveAccessibleDescription(entry.title!);
     await expect(view.queryByText(ownDraftStoryBody)).not.toBeInTheDocument();
   },
 };
@@ -71,16 +95,23 @@ export const ResumeRecovery: Story = {
     const canvas = within(canvasElement);
     const inspect = await canvas.findByRole('button', { name: m.own_drafts_inspect() });
     await expect(canvas.getByRole('heading', { name: entry.title ?? m.own_drafts_no_title() })).toBeVisible();
-    await userEvent.click(inspect);
+    const search = { name: m.rwdraftfind_label() };
+    await userEvent.type(canvas.getByRole('searchbox', search), 'ritual{Enter}');
+    await expect(inspect).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
     const retry = await canvas.findByRole('button', { name: m.own_drafts_retry_selection() });
     await expect(canvas.getByText(m.own_drafts_read_failed())).toBeVisible();
+    await expect(retry).toHaveAccessibleDescription(m.own_drafts_read_failed());
+    await expect(retry).toHaveFocus();
     await expect(canvas.queryByText(ownDraftStoryBody)).not.toBeInTheDocument();
 
-    await userEvent.click(retry);
+    await userEvent.keyboard('{Enter}');
     const body = within(await canvas.findByRole('article', { name: m.own_drafts_server_source() }));
     await expect(body.getByText(ownDraftStoryBody)).toBeVisible();
+    await expect(canvas.getByRole('heading', { name: entry.title ?? m.own_drafts_no_title() })).toHaveFocus();
     await userEvent.click(canvas.getByRole('button', { name: m.own_drafts_return() }));
     await waitFor(() => expect(canvas.getByRole('button', { name: m.own_drafts_inspect() })).toHaveFocus());
+    await expect(canvas.getByRole('searchbox', search)).toHaveValue('ritual');
     await expect(canvas.queryByText(ownDraftStoryBody)).not.toBeInTheDocument();
   },
 };
@@ -90,10 +121,12 @@ export const ViewerMismatch: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByText(m.own_drafts_denied())).toBeVisible();
+    await expect(canvas.queryByRole('searchbox', { name: m.rwdraftfind_label() })).not.toBeInTheDocument();
     await expect(
       canvas.queryByRole('heading', { name: entry.title ?? m.own_drafts_no_title() }),
     ).not.toBeInTheDocument();
     await expect(canvas.queryByRole('button', { name: m.own_drafts_inspect() })).not.toBeInTheDocument();
+    await expect(canvas.queryByRole('link', { name: m.own_drafts_open_studio() })).not.toBeInTheDocument();
     await expect(canvas.queryByText(ownDraftStoryBody)).not.toBeInTheDocument();
   },
 };
@@ -109,16 +142,23 @@ export const ResumeAndKeepWriting: Story = {
     const editor = await view.findByRole('textbox', { name: m.own_drafts_body_heading() });
     await expect(editor).toHaveTextContent(ownDraftStoryBody);
     await userEvent.click(editor);
-    await userEvent.keyboard('{End}{Enter}I found the earlier translation in a second-hand bookshop.');
+    // user-event cannot apply End to a rich text editor with nested paragraph nodes.
+    const selection = canvasElement.ownerDocument.getSelection()!;
+    selection.selectAllChildren(within(editor).getByText(ownDraftStoryBody));
+    selection.collapseToEnd();
+    await userEvent.keyboard('{Enter}I found the earlier translation in a second-hand bookshop.');
     const inspect = view.getByRole('button', { name: m.thread_inspection_open() });
     await waitFor(() => expect(view.getByRole('button', { name: m.thread_edit_save() })).toBeEnabled());
     await userEvent.click(inspect);
     const dialog = await overlay.findByRole('dialog', { name: m.thread_inspection_open() });
     const reader = await within(dialog).findByRole('region', { name: m.thread_inspection_reader() });
     await expect(reader).toHaveTextContent(m.own_drafts_server_source());
+    await expect(reader).toHaveTextContent(ownDraftStoryBody);
     await expect(reader).toHaveTextContent('earlier translation');
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(editor).toHaveFocus());
+    await expect(overlay.queryByRole('alertdialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
     const back = view.getByRole('button', { name: m.own_drafts_return() });
     await userEvent.click(back);
     const exit = await overlay.findByRole('alertdialog', { name: m.thread_authoring_leave_title() });

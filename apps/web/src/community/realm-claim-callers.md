@@ -36,8 +36,10 @@ The review route binds its loader page to the Realm and the signed-in subject, s
 time. A client loader also carries its QueryClient source identity. The subject and cache markers transfer authentic
 server-rendered loader data through initial hydration without copying the CSRF token into loader data. Once hydrated,
 a replacement session, target, QueryClient or disconnected visit must perform a new current read before showing private
-data. The page is consumed once. Requester status still
-performs one foreground point read per current mount or explicit check. Sparse reviewer pages retain their exact
+data. The page is consumed once. Synchronous Strict Mode replay of an untouched mount keeps that same
+page without a second read. A disconnect hides it immediately and discards pending work. A loader page
+that fails validation for this Realm never seeds the view. The current visit reads its own queue once.
+Requester status still performs one foreground point read per current mount or explicit check. Sparse reviewer pages retain their exact
 opaque continuation and advance by one explicit native page.
 
 The bounded costs remain one generated queue read per page, same-cursor retry or deliberate restart, one reviewer-qualified exact inspection for
@@ -63,6 +65,12 @@ adapter results. The review and status unit suites retain their native transport
 
 ## Reading a request and deciding a claim
 
+On the Realm, place the disclosed result and exact request link before a single history of the
+episode. A successful submission establishes pending status until the next personal lookup. If that
+lookup fails or returns no request, the submitted reference can still open the exact receipt during
+the same admitted visit. Do not present the old pending state as current or offer a new submission.
+Keep help about the reference and submission date inside Request details on both surfaces.
+
 The requester opens one private receipt. Show its outcome, explanation and available actions before the
 dated history. Keep the request and Realm references together under Request details. An earlier pending
 request has no withdrawal control. Only show an eligibility date from the same episode. A requester
@@ -73,6 +81,15 @@ The reviewer returns through the admitted Realm name. Without public presentatio
 and offer Your Realms. Each row identifies the claimant, account, request time and review action. Expand
 the row for the original dates and references. Exact review replaces the list in place with the selected
 account, full chronology and the effect of approval. Cancel restores the same row on the same page.
+The named queue and its article stay inside the shell's single main landmark. Each review button
+describes its own claimant, account reference and request date, including when names repeat. A keyboard
+selection made as soon as the row mounts moves focus to the matching confirmation. A later focus
+change, a different visit or a pointer selection cannot inherit that pending focus move.
+
+The requester and reviewer receipt frames keep their decoration inside the available width. The native
+request details disclosure remains keyboard reachable, and cancelling withdrawal returns focus to the
+same receipt's withdrawal button.
+
 A confirmed receipt precedes the option to resume the refreshed queue. An uncertain reply requires
 inspection before recovery. Neither page infers permission from a date.
 

@@ -1,30 +1,16 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
-import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import { fromPlainText, serializeDocument } from '@rezics/document';
-import type { Pool, PoolClient } from 'pg';
-import { hostedChaptersFixture } from '../content/support/hosted-chapters-fixture.ts';
-import { nativeOperator } from '../content/support/native-system.ts';
-import { anchorRoute, newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { hostedReadingFixture, withChapterBodyReads, type ChapterBodyReads } from './support/hosted-reading-fixture.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { readHostedReadingExportPage } from '../../src/library/hosted-reading.ts';
 import { peekHostedReadingPort } from '../../src/library/hosted-reading-bind.ts';
-import type { HostedReadingPort } from '../../src/library/contract/hosted-reading.ts';
+import type { HostedReadingAddress, HostedReadingPort } from '../../src/library/contract/hosted-reading.ts';
 
 setDefaultTimeout(180_000);
-let f: Awaited<ReturnType<typeof hostedChaptersFixture>>;
+let f: Awaited<ReturnType<typeof hostedReadingFixture>>;
 beforeAll(async () => {
-  f = await hostedChaptersFixture();
-  const { system } = f.native;
-  const response = await system.kernel.handle(
-    new Request('https://content.test/v1/platform/exposure/reading_progress:open', {
-      method: 'POST',
-      headers: {
-        authorization: `Bearer ${nativeOperator(system).bearer}`,
-        'idempotency-key': JSON.stringify(crypto.randomUUID()),
-      },
-    }),
-  );
-  expect(response.status, await response.text()).toBe(200);
+  f = await hostedReadingFixture();
 });
 afterAll(async () => {
   restorePositionProjection?.();
@@ -42,52 +28,10 @@ async function mountedHostedReadingList(signal?: AbortSignal) {
       ...(signal === undefined ? {} : { signal }),
     }),
   );
-  return { status: response.status, value: (await response.json()) as Record<string, any> };
-}
-
-async function subjectOnRoute(route: number): Promise<string> {
-  let key = crypto.randomUUID();
-  while (anchorRoute(f.native.system.routeKey, `${f.native.author.actor.accountId}\nsubject.create\n${key}`) !== route)
-    key = crypto.randomUUID();
-  const created = await f.native.call(
-    'POST',
-    '/v1/subjects',
-    { type: 'skos:ConceptScheme', labels: { en: `Hosted reading ${crypto.randomUUID()}` } },
-    { key },
-  );
-  expect(created.status, JSON.stringify(created.value)).toBe(201);
-  const subjectId = created.value.subject.id as string;
-  expect(routeOf(subjectId)).toBe(route);
-  return subjectId;
-}
-
-function watchChapterBodyReads(pool: Pool) {
-  let reads = 0;
-  const mutablePool = pool as unknown as { connect: () => Promise<PoolClient> };
-  const originalConnect = mutablePool.connect;
-  mutablePool.connect = async () => {
-    const client = await originalConnect.call(pool);
-    const mutableClient = client as unknown as { query: (...args: unknown[]) => Promise<unknown> };
-    const originalQuery = mutableClient.query;
-    mutableClient.query = (...args) => {
-      const statement = args[0];
-      const sql = typeof statement === 'string' ? statement : ((statement as { text?: string } | null)?.text ?? '');
-      const values = Array.isArray(args[1]) ? args[1] : [];
-      if (sql.includes('FROM input i JOIN content.revision r') && values[4] === true) reads += 1;
-      return Reflect.apply(originalQuery, client, args) as Promise<unknown>;
-    };
-    return client;
-  };
   return {
-    reset() {
-      reads = 0;
-    },
-    count() {
-      return reads;
-    },
-    restore() {
-      mutablePool.connect = originalConnect;
-    },
+    status: response.status,
+    value: (await response.json()) as Record<string, any>,
+    cacheControl: response.headers.get('cache-control'),
   };
 }
 
@@ -135,6 +79,7 @@ function controlHostedReadingPort() {
     finish(beforeResolve?: () => Promise<void>): Promise<void>;
     fail(error: unknown): void;
   }> = [];
+  const started: Promise<unknown>[] = [];
   const waiters: Array<{ count: number; resolve(): void }> = [];
   let active = 0;
   let maximumActive = 0;
@@ -150,14 +95,22 @@ function controlHostedReadingPort() {
       active += 1;
       maximumActive = Math.max(maximumActive, active);
       let settled = false;
-      const inRead = AsyncLocalStorage.snapshot();
+      // Exercise the real bounded fanout. Delay delivery in the chosen order, leaving
+      // the independent database reads concurrent and inside their own request scope.
+      const pending = originalMetadata(...args).then(
+        (value) => ({ value }),
+        (error: unknown) => ({ error }),
+      );
+      started.push(pending);
       calls.push({
         address: args[1],
         async finish(beforeResolve?: () => Promise<void>) {
           if (settled) return;
           settled = true;
           try {
-            const metadata = await inRead(() => originalMetadata(...args));
+            const result = await pending;
+            if ('error' in result) throw result.error;
+            const metadata = result.value;
             await beforeResolve?.();
             resolve(metadata);
           } catch (error) {
@@ -207,9 +160,10 @@ function controlHostedReadingPort() {
         if (index >= 0) waiters.splice(index, 1);
       }
     },
-    restore() {
+    async restore() {
       mutablePort.readMetadata = originalMetadata;
       for (const call of calls) call.fail(new Error('Hosted Reading fixture released its hold'));
+      await Promise.all(started);
     },
   };
 }
@@ -244,22 +198,28 @@ function projectHostedReadingPosition(occurrenceId: string, position: number) {
 // Given a signed-in reader saves exact chapter addresses across a published catalogue's history.
 // When the reader lists private checkpoints and opens a selected saved address.
 // Then the list is bounded and body-free, and opening keeps the saved history subject to current disclosure.
-test('owner checkpoint pages keep exact history, current disclosure and body-free metadata', async () => {
+test('owner checkpoint pages keep exact history, current disclosure and body-free metadata', () =>
+  withChapterBodyReads(checkpointPages),
+);
+
+async function checkpointPages(bodyReads: ChapterBodyReads) {
   const firstDocument = fromPlainText('Saved exact chapter');
   const secondDocument = fromPlainText('Second chapter');
   const firstThread = await f.native.thread('published', firstDocument);
   const secondThread = await f.native.thread('published', secondDocument);
   const firstTarget = f.target(firstThread);
   const secondTarget = f.target(secondThread);
-  const firstOccurrence = f.newOccurrenceId();
-  const secondOccurrence = f.newOccurrenceId();
-  const cataloguePath = `/v1/hostedCatalogues/${f.catalogueId}`;
+  const opening = await f.native.thread('draft');
+  const catalogueId = opening.firstPost.id;
+  const firstOccurrence = f.newOccurrenceIdFor(catalogueId);
+  const secondOccurrence = f.newOccurrenceIdFor(catalogueId);
+  const cataloguePath = `/v1/hostedCatalogues/${catalogueId}`;
   const structure = await f.native.call(
     'POST',
     '/v1/hostedCatalogues',
     {
-      postId: f.catalogueId,
-      threadId: f.threadId,
+      postId: catalogueId,
+      threadId: opening.id,
       placements: [
         {
           occurrenceId: firstOccurrence,
@@ -282,6 +242,25 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     { key: crypto.randomUUID() },
   );
   expect(structure.status).toBe(201);
+  const ownerId = f.native.system.actors.other.actor.accountId;
+  const ownerRoute = routeOf(ownerId)!;
+  const catalogueRoute = routeOf(catalogueId)!;
+  const subjectRoutes = [
+    catalogueRoute,
+    catalogueRoute ^ 0x10,
+    catalogueRoute ^ 0x20,
+    catalogueRoute ^ 0x30,
+    catalogueRoute ^ 0x40,
+  ];
+  const subjectOne = await f.subjectOnRoute(subjectRoutes[0]!);
+  const subjectTwo = await f.subjectOnRoute(subjectRoutes[1]!);
+  const subjectThree = await f.subjectOnRoute(subjectRoutes[2]!);
+  const subjectFour = await f.subjectOnRoute(subjectRoutes[3]!);
+  const subjectFive = await f.subjectOnRoute(subjectRoutes[4]!);
+  const subjects = [subjectOne, subjectTwo, subjectThree, subjectFour, subjectFive];
+  expect(subjects.map((subjectId) => routeOf(subjectId))).toEqual(subjectRoutes);
+  expect(new Set(subjects.map((subjectId) => partitionOf(routeOf(subjectId)!))).size).toBe(subjects.length);
+  const publishedOpening = await f.publishOpening(opening.firstPost, subjects);
   const publication = await f.native.call(
     'POST',
     `${cataloguePath}:publish`,
@@ -294,37 +273,9 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
   );
   expect(publication.status).toBe(200);
 
-  const ownerId = f.native.system.actors.other.actor.accountId;
-  const ownerRoute = routeOf(ownerId)!;
-  const catalogueRoute = routeOf(f.catalogueId)!;
-  const subjectRoutes = [
-    catalogueRoute,
-    catalogueRoute ^ 0x10,
-    catalogueRoute ^ 0x20,
-    catalogueRoute ^ 0x30,
-    catalogueRoute ^ 0x40,
-  ];
-  const subjectOne = await subjectOnRoute(subjectRoutes[0]!);
-  const subjectTwo = await subjectOnRoute(subjectRoutes[1]!);
-  const subjectThree = await subjectOnRoute(subjectRoutes[2]!);
-  const subjectFour = await subjectOnRoute(subjectRoutes[3]!);
-  const subjectFive = await subjectOnRoute(subjectRoutes[4]!);
-  const subjects = [subjectOne, subjectTwo, subjectThree, subjectFour, subjectFive];
-  expect(subjects.map((subjectId) => routeOf(subjectId))).toEqual(subjectRoutes);
-  expect(new Set(subjects.map((subjectId) => partitionOf(routeOf(subjectId)!))).size).toBe(subjects.length);
-  const catalogueState = await f.native.state(f.catalogueId);
-  const associationRevision = await f.native.revise(
-    {
-      id: f.catalogueId,
-      revisionId: String(catalogueState.head_revision_id),
-      visibility: 'published',
-    },
-    { subjectIds: subjects },
-  );
-  expect(associationRevision.status, JSON.stringify(associationRevision.value)).toBe(200);
   const saveOne = {
     subjectId: subjectOne,
-    catalogueId: f.catalogueId,
+    catalogueId,
     publicationRevisionId: publication.value.revisionId,
     occurrenceId: firstOccurrence,
     targetPostId: firstTarget.postId,
@@ -347,19 +298,20 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     key: 'hosted-reading-save-one',
   });
   expect(savedOne.status, JSON.stringify(savedOne.value)).toBe(200);
-  const directAssociationProjection = await f.native.pool.query(
-    `SELECT 1 FROM content.subject_thread
-     WHERE route=$1 AND subject_id=$2 AND thread_route=$3 AND thread_id=$4`,
-    [routeOf(subjectOne), subjectOne, catalogueRoute, f.threadId],
-  );
-  expect(directAssociationProjection.rows).toHaveLength(0);
-  await f.projectSubjectThread(f.threadId);
-  const projectedCrossHomeAssociation = await f.native.pool.query(
-    `SELECT 1 FROM content.subject_thread
-     WHERE route=$1 AND subject_id=$2 AND thread_route=$3 AND thread_id=$4`,
-    [routeOf(subjectTwo), subjectTwo, catalogueRoute, f.threadId],
-  );
-  expect(projectedCrossHomeAssociation.rows).toHaveLength(1);
+  const projectedThreads = async (subjectId: string) =>
+    (
+      await f.native.pool.query(
+        `SELECT 1 FROM content.subject_thread
+         WHERE route=$1 AND subject_id=$2 AND thread_route=$3 AND thread_id=$4`,
+        [routeOf(subjectId), subjectId, catalogueRoute, opening.id],
+      )
+    ).rows;
+  expect(await projectedThreads(subjectOne)).toHaveLength(0);
+  expect(await projectedThreads(subjectTwo)).toHaveLength(0);
+  const unprojected = await ownerCall('PUT', '/v1/libraryHostedReading', saveTwo, crypto.randomUUID());
+  expect(unprojected.status, JSON.stringify(unprojected.value)).toBe(404);
+  await f.projectSubjectThread(opening.id);
+  expect(await projectedThreads(subjectTwo)).toHaveLength(1);
   const savedTwo = await f.native.call('PUT', '/v1/libraryHostedReading', saveTwo, {
     other: true,
     key: 'hosted-reading-save-two',
@@ -397,19 +349,15 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
   expect(savedFive.status, JSON.stringify(savedFive.value)).toBe(200);
   restorePositionProjection = projectHostedReadingPosition(firstOccurrence, 512);
 
-  const listBodyReads = watchChapterBodyReads(f.native.pool);
   const orderedReads = controlHostedReadingPort();
   try {
-    listBodyReads.reset();
+    bodyReads.reset();
     const response = mountedHostedReadingList();
     await orderedReads.waitForCalls(4, response);
     expect(orderedReads.maximumActive()).toBe(4);
     await orderedReads.calls[2]!.finish();
     await orderedReads.waitForCalls(5, response);
-    await orderedReads.calls[4]!.finish();
-    await orderedReads.calls[0]!.finish();
-    await orderedReads.calls[3]!.finish();
-    await orderedReads.calls[1]!.finish();
+    await Promise.all([4, 0, 3, 1].map((index) => orderedReads.calls[index]!.finish()));
     const page = await response;
     expect(page.status).toBe(200);
     expect(page.value.items.map((item: { subjectId: string }) => item.subjectId)).toEqual([
@@ -419,28 +367,24 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
       subjectTwo,
       subjectOne,
     ]);
-    expect(page.value.items.map((item: { address: unknown }) => item.address)).toEqual([
+    const savedAddresses: HostedReadingAddress[] = [
       savedFive.value.address,
       savedFour.value.address,
       savedThree.value.address,
       savedTwo.value.address,
       savedOne.value.address,
-    ]);
-    expect(orderedReads.calls.map(({ address }) => address)).toEqual([
-      savedFive.value.address,
-      savedFour.value.address,
-      savedThree.value.address,
-      savedTwo.value.address,
-      savedOne.value.address,
-    ]);
+    ];
+    expect(page.value.items.map((item: { address: unknown }) => item.address)).toEqual(savedAddresses);
+    expect(orderedReads.calls.map(({ address }) => address)).toStrictEqual(
+      savedAddresses.map(({ documentPosition: _position, ...chapter }) => chapter),
+    );
     expect(page.value.nextCursor).toBeNull();
     expect(orderedReads.calls).toHaveLength(5);
     expect(orderedReads.maximumActive()).toBe(4);
     expect(orderedReads.active()).toBe(0);
-    expect(listBodyReads.count()).toBe(0);
+    expect(bodyReads.count()).toBe(0);
   } finally {
-    orderedReads.restore();
-    listBodyReads.restore();
+    await orderedReads.restore();
   }
 
   const dependencyReads = controlHostedReadingPort();
@@ -448,16 +392,14 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     const response = mountedHostedReadingList();
     await dependencyReads.waitForCalls(4, response);
     dependencyReads.calls[1]!.fail(new Error('Content metadata dependency failed'));
-    await dependencyReads.calls[3]!.finish();
-    await dependencyReads.calls[0]!.finish();
-    await dependencyReads.calls[2]!.finish();
+    await Promise.all([3, 0, 2].map((index) => dependencyReads.calls[index]!.finish()));
     const failure = await response;
     expect(failure.status).toBe(500);
     expect(failure.value).not.toHaveProperty('items');
     expect(dependencyReads.calls).toHaveLength(4);
     expect(dependencyReads.active()).toBe(0);
   } finally {
-    dependencyReads.restore();
+    await dependencyReads.restore();
   }
 
   const cancellationReads = controlHostedReadingPort();
@@ -466,17 +408,16 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     const response = mountedHostedReadingList(cancellation.signal);
     await cancellationReads.waitForCalls(4, response);
     cancellation.abort();
-    await cancellationReads.calls[2]!.finish();
-    await cancellationReads.calls[0]!.finish();
-    await cancellationReads.calls[3]!.finish();
-    await cancellationReads.calls[1]!.finish();
+    await Promise.all([2, 0, 3, 1].map((index) => cancellationReads.calls[index]!.finish()));
     const cancelled = await response;
     expect(cancelled.status).toBe(503);
+    expect(cancelled.value.code).toBe('deadline_exceeded');
+    expect(cancelled.cacheControl).toBe('private, no-store');
     expect(cancelled.value).not.toHaveProperty('items');
     expect(cancellationReads.calls).toHaveLength(4);
     expect(cancellationReads.active()).toBe(0);
   } finally {
-    cancellationReads.restore();
+    await cancellationReads.restore();
   }
 
   const revocationReads = controlHostedReadingPort();
@@ -485,9 +426,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     await revocationReads.waitForCalls(4, response);
     await revocationReads.calls[2]!.finish();
     await revocationReads.waitForCalls(5, response);
-    await revocationReads.calls[0]!.finish();
-    await revocationReads.calls[3]!.finish();
-    await revocationReads.calls[1]!.finish();
+    await Promise.all([0, 3, 1].map((index) => revocationReads.calls[index]!.finish()));
     await revocationReads.calls[4]!.finish(async () => {
       const revoked = await f.native.pool.query(
         `UPDATE access.account SET state='suspended' WHERE route=$1 AND account_id=$2`,
@@ -505,7 +444,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
       ownerRoute,
       ownerId,
     ]);
-    revocationReads.restore();
+    await revocationReads.restore();
   }
   const clearedFive = await f.native.call(
     'POST',
@@ -516,10 +455,9 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
   expect(clearedFive.status, JSON.stringify(clearedFive.value)).toBe(200);
 
   const readingPort = watchHostedReadingPort();
-  const metadataBodyReads = watchChapterBodyReads(f.native.pool);
   try {
     const metadataPath = `/v1/libraryHostedReading/metadata?subjectId=${subjectOne}`;
-    metadataBodyReads.reset();
+    bodyReads.reset();
     readingPort.reset();
     const noneSubject = newId(ownerRoute);
     const none = await f.native.call('GET', `/v1/libraryHostedReading/metadata?subjectId=${noneSubject}`, undefined, {
@@ -553,7 +491,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     });
     expect(metadataRead.value).not.toHaveProperty('resume');
     expect(readingPort.counts()).toEqual({ metadata: 1, exact: 0 });
-    expect(metadataBodyReads.count()).toBe(0);
+    expect(bodyReads.count()).toBe(0);
     expect(
       (
         await f.native.call(
@@ -565,12 +503,10 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
       ).status,
     ).toBe(400);
   } finally {
-    metadataBodyReads.restore();
     readingPort.restore();
   }
 
-  const bodyReads = watchChapterBodyReads(f.native.pool);
-  try {
+  {
     bodyReads.reset();
     const firstPage = await f.native.call('GET', '/v1/libraryHostedReading/checkpoints?limit=1', undefined, {
       other: true,
@@ -581,7 +517,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
       subjectId: subjectFour,
       revision: '1',
       address: {
-        catalogueId: f.catalogueId,
+        catalogueId,
         publicationRevisionId: publication.value.revisionId,
         occurrenceId: secondOccurrence,
         targetRevisionId: secondTarget.revisionId,
@@ -605,7 +541,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     expect(secondPage.value.items[0]).toMatchObject({
       subjectId: subjectThree,
       address: {
-        catalogueId: f.catalogueId,
+        catalogueId,
         publicationRevisionId: publication.value.revisionId,
         occurrenceId: firstOccurrence,
         targetRevisionId: firstTarget.revisionId,
@@ -631,16 +567,13 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     );
     expect(fourthPage.status).toBe(200);
     expect(fourthPage.value.items.map((item: { subjectId: string }) => item.subjectId)).toEqual([subjectOne]);
-    const pages = [firstPage, secondPage, thirdPage, fourthPage];
-    expect(pages.flatMap((page) => page.value.items.map((item: { subjectId: string }) => item.subjectId))).toEqual([
-      subjectFour,
-      subjectThree,
-      subjectTwo,
-      subjectOne,
-    ]);
-    expect(
-      new Set(pages.flatMap((page) => page.value.items.map((item: { subjectId: string }) => item.subjectId))).size,
-    ).toBe(subjects.length);
+    const listed = [firstPage, secondPage, thirdPage, fourthPage].flatMap((page) =>
+      page.value.items.map((item: { subjectId: string }) => item.subjectId),
+    );
+    const retained = subjects.filter((subject) => subject !== subjectFive);
+    expect(listed).toEqual(retained.toReversed());
+    expect(new Set(listed).size).toBe(retained.length);
+    expect(listed).not.toContain(subjectFive);
     expect(fourthPage.value.nextCursor).toBeNull();
     const laterPageSubjectId = fourthPage.value.items[0].subjectId;
     const laterPageAddress = fourthPage.value.items[0].address;
@@ -700,27 +633,24 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
       [ownerRoute, ownerId, subjectOne],
     );
     expect(afterRetry.rows).toEqual(beforeRetry.rows);
-  } finally {
-    bodyReads.restore();
   }
 
-  const beforeRetirement = await f.native.state(f.catalogueId);
-  const retiredAssociation = await f.native.revise(
+  const frozen = await f.native.revise(publishedOpening, { subjectIds: [subjectOne] });
+  expect(frozen.status, JSON.stringify(frozen.value)).toBe(412);
+  expect((await f.native.state(catalogueId)).head_revision_id).toBe(publishedOpening.revisionId);
+
+  // A published opening cannot be rebound. Withdraw its public release through the owner's command.
+  const retired = await f.native.call(
+    'POST',
+    `${cataloguePath}:publish`,
     {
-      id: f.catalogueId,
-      revisionId: String(beforeRetirement.head_revision_id),
-      visibility: 'published',
+      expectedRevisionId: structure.value.revisionId,
+      expectedPublicationId: publication.value.revisionId,
+      occurrenceIds: [],
     },
-    { subjectIds: [subjectOne] },
+    { key: crypto.randomUUID() },
   );
-  expect(retiredAssociation.status, JSON.stringify(retiredAssociation.value)).toBe(200);
-  await f.projectSubjectThread(f.threadId);
-  const retiredProjection = await f.native.pool.query(
-    `SELECT 1 FROM content.subject_thread
-     WHERE route=$1 AND subject_id=$2 AND thread_route=$3 AND thread_id=$4`,
-    [routeOf(subjectTwo), subjectTwo, catalogueRoute, f.threadId],
-  );
-  expect(retiredProjection.rows).toHaveLength(0);
+  expect(retired.status, JSON.stringify(retired.value)).toBe(200);
   const beforeRejectedSave = await f.native.pool.query(
     `SELECT revision::text,activity_sequence::text,changed_at::text,publication_revision_id,occurrence_id
      FROM library.hosted_reading WHERE route=$1 AND account_id=$2 AND subject_id=$3`,
@@ -731,7 +661,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     '/v1/libraryHostedReading',
     {
       ...saveTwo,
-      documentPosition: { blockId: 'retired-association', offset: 4 },
+      documentPosition: { blockId: 'withdrawn-publication', offset: 4 },
       expectedRevision: savedTwo.value.revision,
     },
     { other: true, key: crypto.randomUUID() },
@@ -776,7 +706,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     `${cataloguePath}:publish`,
     {
       expectedRevisionId: moved.value.revisionId,
-      expectedPublicationId: publication.value.revisionId,
+      expectedPublicationId: retired.value.revisionId,
       occurrenceIds: [secondOccurrence, firstOccurrence],
     },
     { key: crypto.randomUUID() },
@@ -869,9 +799,34 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
   );
   expect(withdrawn.status).toBe(200);
 
-  const historicalBodyReads = watchChapterBodyReads(f.native.pool);
-  try {
-    historicalBodyReads.reset();
+  // Withdrawal closes new writes even while the Thread projection and exact history survive.
+  expect(await projectedThreads(subjectTwo)).toHaveLength(1);
+  const storedCheckpoint = async () =>
+    (
+      await f.native.pool.query(
+        `SELECT revision::text,activity_sequence::text,changed_at::text,publication_revision_id,occurrence_id,
+                document_block_id,document_offset
+         FROM library.hosted_reading WHERE route=$1 AND account_id=$2 AND subject_id=$3`,
+        [ownerRoute, ownerId, subjectTwo],
+      )
+    ).rows;
+  const beforeRejectedSave = await storedCheckpoint();
+  expect(beforeRejectedSave).toHaveLength(1);
+  const withdrawnSave = await ownerCall(
+    'PUT',
+    '/v1/libraryHostedReading',
+    {
+      ...saveTwo,
+      documentPosition: { blockId: 'withdrawn-catalogue', offset: 4 },
+      expectedRevision: savedTwo.value.revision,
+    },
+    crypto.randomUUID(),
+  );
+  expect(withdrawnSave.status, JSON.stringify(withdrawnSave.value)).toBe(404);
+  expect(await storedCheckpoint()).toEqual(beforeRejectedSave);
+
+  {
+    bodyReads.reset();
     const current = await f.native.call('GET', '/v1/libraryHostedReading/checkpoints', undefined, { other: true });
     const historical = current.value.items.find((item: { subjectId: string }) => item.subjectId === subjectOne);
     expect(historical).toMatchObject({
@@ -886,9 +841,10 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     expect(historical.address).toEqual(currentWrite.value.address);
     expect(current.value.items.find((item: { subjectId: string }) => item.subjectId === subjectTwo)).toMatchObject({
       subjectId: subjectTwo,
-      address: { occurrenceId: secondOccurrence, targetRevisionId: secondTarget.revisionId },
+      revision: savedTwo.value.revision,
+      address: savedTwo.value.address,
     });
-    expect(historicalBodyReads.count()).toBe(0);
+    expect(bodyReads.count()).toBe(0);
     const opened = await f.native.call('GET', `/v1/libraryHostedReading?subjectId=${subjectOne}`, undefined, {
       other: true,
     });
@@ -907,9 +863,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
         },
       },
     });
-    expect(historicalBodyReads.count()).toBeGreaterThan(0);
-  } finally {
-    historicalBodyReads.restore();
+    expect(bodyReads.count()).toBeGreaterThan(0);
   }
   restorePositionProjection?.();
   restorePositionProjection = undefined;
@@ -938,13 +892,11 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
   const afterClear = await f.native.call('GET', '/v1/libraryHostedReading/checkpoints', undefined, { other: true });
   expect(afterClear.value.items.map((item: { subjectId: string }) => item.subjectId)).toEqual([subjectOne]);
 
-  const protectedTarget = await f.native.revise(firstThread.firstPost, { visibility: 'protected' });
-  expect(protectedTarget.status).toBe(200);
+  await f.native.command(`/v1/posts/${firstTarget.postId}:erase`, { reason: 'Withdraw chapter source' }, 200);
   const unavailablePort = watchHostedReadingPort();
-  const unavailableBodyReads = watchChapterBodyReads(f.native.pool);
   try {
     unavailablePort.reset();
-    unavailableBodyReads.reset();
+    bodyReads.reset();
     const unavailable = await f.native.call(
       'GET',
       `/v1/libraryHostedReading/metadata?subjectId=${subjectOne}`,
@@ -960,9 +912,8 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
       metadata: { availability: 'unavailable', occurrenceId: firstOccurrence, kind: 'chapter' },
     });
     expect(unavailablePort.counts()).toEqual({ metadata: 1, exact: 0 });
-    expect(unavailableBodyReads.count()).toBe(0);
+    expect(bodyReads.count()).toBe(0);
   } finally {
-    unavailableBodyReads.restore();
     unavailablePort.restore();
   }
   const concealedPage = await f.native.call('GET', '/v1/libraryHostedReading/checkpoints', undefined, { other: true });
@@ -1010,14 +961,12 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     100,
   );
   expect(exported.map((item: { subject_id: string }) => item.subject_id)).not.toContain(subjectOne);
-});
+}
 
 test('checkpoint languages retain the exact published body and advance the existing owner source fence', async () => {
-  const opening = await f.native.thread('published', fromPlainText('Language catalogue'));
+  const opening = await f.native.thread('draft', fromPlainText('Language catalogue'));
   const catalogueId = opening.firstPost.id;
-  const subjectId = await subjectOnRoute(routeOf(catalogueId)!);
-  const association = await f.native.revise(opening.firstPost, { subjectIds: [subjectId] });
-  expect(association.status, JSON.stringify(association.value)).toBe(200);
+  const subjectId = await f.subjectOnRoute(routeOf(catalogueId)!);
   const canonical = await f.native.thread('published', fromPlainText('Canonical chapter'));
   const alternative = await f.native.thread('published', fromPlainText('Published alternate chapter'));
   const canonicalTarget = f.target(canonical);
@@ -1030,6 +979,7 @@ test('checkpoint languages retain the exact published body and advance the exist
     placements: [],
   });
   expect(created.status, JSON.stringify(created.value)).toBe(201);
+  await f.publishOpening(opening.firstPost, [subjectId]);
   const inserted = await f.native.call('POST', `${path}:insertDraftPoint`, {
     expectedRevisionId: created.value.revisionId,
     occurrenceId,
@@ -1081,13 +1031,28 @@ test('checkpoint languages retain the exact published body and advance the exist
     documentPosition: { blockId: 'alternate-block', offset: 9 },
     expectedRevision: null,
   };
-  const saved = await ownerCall('PUT', '/v1/libraryHostedReading', input, crypto.randomUUID());
-  expect(saved.status, JSON.stringify(saved.value)).toBe(200);
-  expect(saved.value.address).toMatchObject({
-    bodyLanguage: 'zh-Hans',
-    targetPostId: alternativeTarget.postId,
-    targetRevisionId: alternativeTarget.revisionId,
+  const { documentPosition, expectedRevision: _revision, ...selection } = input;
+  const { subjectId: _subject, ...chapter } = selection;
+  const port = peekHostedReadingPort();
+  if (!port) throw new Error('Hosted reading Content port is not composed');
+  const mutable = port as { validateSelection: HostedReadingPort['validateSelection'] };
+  const validate = port.validateSelection;
+  let injected = false;
+  mutable.validateSelection = async (...args) => {
+    expect(args[1]).toStrictEqual(selection);
+    const result = await validate(...args);
+    if (!result.ok) return result;
+    expect(result.address).toStrictEqual(chapter);
+    // An extra field returned by a faulty adapter must never replace the reader's own position.
+    injected = true;
+    return { ok: true, address: { ...result.address, documentPosition: { blockId: 'other', offset: 99 } } };
+  };
+  const saved = await ownerCall('PUT', '/v1/libraryHostedReading', input, crypto.randomUUID()).finally(() => {
+    mutable.validateSelection = validate;
   });
+  expect(saved.status, JSON.stringify(saved.value)).toBe(200);
+  expect(injected).toBe(true);
+  expect(saved.value.address).toStrictEqual({ ...chapter, documentPosition });
   const afterSave = await sourceFence();
   expect(afterSave > before).toBe(true);
   const laterRevision = await f.native.revise(alternative.firstPost, {
@@ -1117,12 +1082,15 @@ test('checkpoint languages retain the exact published body and advance the exist
   expect(exported.find((row) => row.subject_id === subjectId)).toMatchObject({
     target_post_id: alternativeTarget.postId,
     bodyLanguage: 'zh-Hans',
+    document_block_id: documentPosition.blockId,
+    document_offset: documentPosition.offset,
   });
   const page = await ownerCall('GET', '/v1/libraryHostedReading/checkpoints', undefined);
   expect(page.value.items.find((item: { subjectId: string }) => item.subjectId === subjectId)).toMatchObject({
     address: saved.value.address,
     metadata: { bodyLanguage: 'zh-Hans', target: alternativeTarget },
   });
+  const beforeRejectedWrites = await sourceFence();
   const invalid = await ownerCall(
     'PUT',
     '/v1/libraryHostedReading',
@@ -1135,6 +1103,19 @@ test('checkpoint languages retain the exact published body and advance the exist
     crypto.randomUUID(),
   );
   expect(invalid.status).toBe(404);
+  // A Post and revision on different routes cannot form an address.
+  const malformed = await ownerCall(
+    'PUT',
+    '/v1/libraryHostedReading',
+    {
+      ...input,
+      expectedRevision: saved.value.revision,
+      targetPostId: newId(routeOf(alternativeTarget.postId)! ^ 0x10),
+    },
+    crypto.randomUUID(),
+  );
+  expect(malformed.status).toBe(400);
+  // This exact Post exists, but the selected language points to a different chapter.
   const wrongPost = await ownerCall(
     'PUT',
     '/v1/libraryHostedReading',
@@ -1142,10 +1123,15 @@ test('checkpoint languages retain the exact published body and advance the exist
       ...input,
       expectedRevision: saved.value.revision,
       targetPostId: canonicalTarget.postId,
+      targetRevisionId: canonicalTarget.revisionId,
+      targetSha256: canonicalTarget.sha256,
     },
     crypto.randomUUID(),
   );
   expect(wrongPost.status).toBe(404);
+  expect(await sourceFence()).toBe(beforeRejectedWrites);
+  const unchanged = await ownerCall('GET', `/v1/libraryHostedReading?subjectId=${subjectId}`, undefined);
+  expect(unchanged.value).toMatchObject({ revision: saved.value.revision, address: saved.value.address });
   const updated = await ownerCall(
     'PUT',
     '/v1/libraryHostedReading',

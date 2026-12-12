@@ -1,15 +1,17 @@
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ChevronRightIcon, RefreshCwIcon } from 'lucide-react';
+import { useLayoutEffect, useRef } from 'react';
 import { m } from '../paraglide/messages.js';
 import { localizeHref } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
+import { WorkspaceSectionButton } from '../shell/workspace-section';
 import type { Days, RealmActivity } from './activity';
 import { Comparison } from './comparison';
 import type { Inventory, Result, Scope, Version } from './contract';
 import { count, dayLabel, timestamp } from './format';
 import { bookInsightsHref, caseHref, queueHref } from './links';
-import { WorkspaceNavigation } from './navigation';
+import { WorkspaceNavigation, type RecordVisit } from './navigation';
 
 const control = 'h-auto min-h-10 max-w-full whitespace-normal text-start pointer-coarse:min-h-11';
 const link = buttonVariants({ variant: 'outline', className: control });
@@ -72,7 +74,7 @@ function Books({ page, days, later }: { page: Inventory; days: Days; later: bool
             : m.studio_books_same_home()}
       </p>
       {page.books.length ? (
-        <ul>
+        <ul className="px-1">
           {page.books.map((book) => (
             <ContentItem
               key={book.id}
@@ -122,6 +124,7 @@ function Outline({ page }: { page: Version }) {
 }
 
 type Props = {
+  visit?: RecordVisit;
   days: Days;
   onDays: (days: Days) => void;
   scope: Scope;
@@ -130,7 +133,24 @@ type Props = {
   onRead: (scope: Scope) => void;
 };
 
-export function InsightsView({ scope, result, busy, days, onDays, onRead }: Props) {
+export function InsightsView({ scope, result, busy, days, onDays, onRead, visit }: Props) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const readControl = useRef<HTMLElement | null>(null);
+  function read(control: HTMLElement, selection: Scope = scope) {
+    if (busy) return;
+    readControl.current = control === control.ownerDocument.activeElement ? control : null;
+    onRead(selection);
+  }
+
+  // A denial or a successful retry can remove its own trigger. Keep any newer focus choice.
+  useLayoutEffect(() => {
+    if (busy) return;
+    const control = readControl.current;
+    readControl.current = null;
+    if (control && !control.isConnected && control.ownerDocument.activeElement === control.ownerDocument.body)
+      titleRef.current?.focus();
+  }, [busy, result]);
+
   const realm = scope.kind === 'realm';
   const title = realm
     ? m.rw_insights_realm()
@@ -143,26 +163,36 @@ export function InsightsView({ scope, result, busy, days, onDays, onRead }: Prop
     (scope.kind === 'inventory' && scope.page !== null) || (scope.kind === 'version' && scope.cursor !== null);
   const ready = result !== null && !['denied', 'unavailable', 'stale'].includes(result.kind);
   return (
-    <article aria-busy={busy} className="mx-auto w-full min-w-0 max-w-3xl space-y-6 py-4 text-foreground wrap-anywhere">
+    <article
+      ref={visit?.root}
+      aria-busy={busy}
+      className="mx-auto w-full min-w-0 max-w-3xl space-y-6 py-4 text-foreground wrap-anywhere"
+    >
       <header className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-x-2">
-          <WorkspaceNavigation scope={scope} days={days} ready={ready} />
+          <WorkspaceNavigation scope={scope} days={days} ready={ready} visit={visit} />
           {activity && (
             <Button
               type="button"
               variant="ghost"
               className={control}
-              aria-disabled={busy}
-              onClick={() => {
-                if (!busy) onRead(scope);
-              }}
+              disabled={busy}
+              focusableWhenDisabled
+              onClick={(event) => read(event.currentTarget)}
             >
               <RefreshCwIcon aria-hidden />
               {m.managed_refresh()}
             </Button>
           )}
         </div>
-        <PageHeading>{title}</PageHeading>
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <PageHeading ref={titleRef} tabIndex={-1} className="text-2xl sm:text-4xl">
+            {title}
+          </PageHeading>
+          {ready && (
+            <WorkspaceSectionButton compact label={realm ? m.rw_realm_manage() : m.studio_title()} current={title} />
+          )}
+        </div>
         {activity && (
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
             <p className="min-w-0 text-lg font-medium">
@@ -189,7 +219,13 @@ export function InsightsView({ scope, result, busy, days, onDays, onRead }: Prop
       {result?.kind === 'unavailable' && (
         <div className="space-y-3" role="alert">
           <p>{m.rw_insights_unavailable()}</p>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => onRead(scope)}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            focusableWhenDisabled
+            onClick={(event) => read(event.currentTarget)}
+          >
             {m.moderation_queue_retry()}
           </Button>
         </div>
@@ -198,14 +234,20 @@ export function InsightsView({ scope, result, busy, days, onDays, onRead }: Prop
         <div className="space-y-3" role="alert">
           <p>{scope.kind === 'inventory' ? m.studio_inventory_stale() : m.studio_book_history_stale()}</p>
           {!later && (
-            <Button type="button" disabled={busy} variant="outline" onClick={() => onRead(scope)}>
+            <Button
+              type="button"
+              disabled={busy}
+              focusableWhenDisabled
+              variant="outline"
+              onClick={(event) => read(event.currentTarget)}
+            >
               {m.moderation_queue_retry()}
             </Button>
           )}
         </div>
       )}
       {activity?.kind === 'realm' && <Queue activity={activity} />}
-      {activity && <Comparison activity={activity} days={days} onDays={onDays} />}
+      {activity && <Comparison activity={activity} days={days} onDays={onDays} visit={visit} />}
       {result?.kind === 'inventory' && <Books page={result} days={days} later={later} />}
       {result?.kind === 'version' && <Outline page={result} />}
       {(next || later) && result?.kind !== 'denied' && (
@@ -215,9 +257,10 @@ export function InsightsView({ scope, result, busy, days, onDays, onRead }: Prop
               type="button"
               variant="ghost"
               disabled={busy}
-              onClick={() => {
-                if (scope.kind === 'inventory') onRead({ ...scope, page: null });
-                if (scope.kind === 'version') onRead({ ...scope, cursor: null });
+              focusableWhenDisabled
+              onClick={(event) => {
+                if (scope.kind === 'inventory') read(event.currentTarget, { ...scope, page: null });
+                if (scope.kind === 'version') read(event.currentTarget, { ...scope, cursor: null });
               }}
             >
               {m.moderation_signals_first()}
@@ -228,13 +271,22 @@ export function InsightsView({ scope, result, busy, days, onDays, onRead }: Prop
               type="button"
               variant="outline"
               disabled={busy}
-              onClick={() => onRead({ kind: 'inventory', page: { cursor: next, expected: result.binding } })}
+              focusableWhenDisabled
+              onClick={(event) =>
+                read(event.currentTarget, { kind: 'inventory', page: { cursor: next, expected: result.binding } })
+              }
             >
               {m.studio_books_more()}
             </Button>
           )}
           {next && scope.kind === 'version' && (
-            <Button type="button" variant="outline" disabled={busy} onClick={() => onRead({ ...scope, cursor: next })}>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              focusableWhenDisabled
+              onClick={(event) => read(event.currentTarget, { ...scope, cursor: next })}
+            >
               {m.studio_book_history_outline_next()}
             </Button>
           )}

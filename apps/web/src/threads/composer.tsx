@@ -1554,7 +1554,11 @@ function PostComposerContent<T, Context = undefined>({
             <ExistingReviewNotice reviewId={failure.existingReviewId} />
           ) : (
             <>
-              <p>{refusalText(failure)}</p>
+              <p>
+                {failure.reason === 'rate-limited' && (openingScope?.placeId || boardId || failure.retryAfter === undefined)
+                  ? m.thread_write_wait()
+                  : refusalText(failure)}
+              </p>
               {failure.reason !== 'media-unavailable' && !replyIntent.current.unresolved ? (
                 <Button
                   type="button"
@@ -2263,7 +2267,8 @@ function InlinePostEditorContent({
         if (
           target instanceof HTMLElement &&
           (target.closest('[data-slot="editor-mention"]') ||
-            target.closest('[role="alertdialog"][data-state="open"], [role="dialog"][data-state="open"]') ||
+            // Portal events reach this React capture handler before the open preview can dismiss itself.
+            target.closest('[role="alertdialog"][data-open], [role="dialog"][data-open]') ||
             (target.closest('[role="combobox"][aria-expanded="true"]') &&
               event.currentTarget.querySelector('[data-slot="editor-mention"]')))
         )

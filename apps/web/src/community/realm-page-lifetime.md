@@ -123,14 +123,18 @@ hydration; this local boundary supplies neither native viewer currentness nor pr
 
 ## Selected shelf return
 
-Decision: Realm and carrying named Realm routes consume only `node=boards|publications` and that shelf's opaque `cursor`; a row fragment restores eligible focus, while the other shelf retains its own reader and focus owner.
+On both Realm addresses, `?view=categories` opens the directory. The category nodes `characters`, `works`
+and `concepts` each select one shelf. The separate `publications` node keeps its own destination.
+A shelf heading alone can identify its shelf. A row fragment or opaque `cursor` requires the supplying
+`node`, and a mismatched heading or row cannot restore focus. For example, `?node=works#realm-works-heading`
+opens Works and `?node=works&cursor=next#realm-work-<uuid>` targets a row in that window.
+An obsolete board coordinate alone leaves the reader on Home, whether or not the Realm has a catalogue.
 
-The selected return window is read once through the existing shelf reader, replacing that shelf window without
-refill or a scan of earlier pages. Row links quote the cursor that actually supplied their row, rather than the
-next frontier. Publications use the existing Subject `via` return; Board entry and thread creation use the
-existing `returnTo` validator. The existing Board reading history state carries that admitted return through a
-thread and back. Neither address supplies command authority. Original Subject-region Realm/node/cursor returns
-continue to use their existing consumer.
+The selected return window replaces the shelf in one read without scanning earlier pages. Row links
+carry the cursor that supplied the row. Management can use a continuation as its return address only
+after the current shelf has supplied it. After a membership refresh or view change, management uses
+the current public address until that shelf supplies another window. The original completion host
+keeps its focus handoff. No return address supplies command authority.
 
 Only supported public route locators are forwarded by outer follow, membership and claim call sites. Auth's
 existing server login return consumes these addresses; its short-lived recovery cookie remains query-free.
@@ -187,11 +191,18 @@ subscription stay in the header. Keep Report in the member's actions and authori
 outside reader navigation. About holds the full artwork, introduction, rules and any admitted schedule.
 Other public destinations reserve no banner space.
 
-Following the [forum and reading references](../../../../ref/web/reference-structure.md), put Categories,
-Tags and any admitted Polls beside Recent discussions. On a complete, empty public Home, place these
-links in the empty result instead. Preserve the [discussion continuation and return](realm-catalogue-navigation.md#realm-discussions-and-characters).
-The reading area distinguishes the complete Catalogue from Publications. It may preview up to two
-published subjects already disclosed by Home. Each opens with the same Realm and Home return address.
+Each disclosed schedule Edition opens the [hosted publication chooser](../books/reader/README.md#chapter-contents-and-publication-selection)
+for that exact Subject. The meeting text is guidance only. Readers choose a publication and chapter from
+current results. The Edition title also opens its overview, which is the reader's return destination even
+when the chooser is empty. Its return link restores the meeting by ID on About. If the meeting has gone,
+focus the schedule heading when present. A withheld Edition offers neither link.
+
+Following the [forum and reading references](../../../../ref/web/reference-structure.md), put Tags, any
+admitted Polls and, [when configured](realm-catalogue-navigation.md#a-community-visit), Categories
+beside Recent discussions. On a complete, empty public Home, place these
+links in the empty result instead. Preserve the [discussion continuation and return](realm-catalogue-navigation.md#realm-discussions-and-categories).
+For a configured Realm, the reading area distinguishes the complete Catalogue from Publications.
+It may preview up to two published subjects already disclosed by Home. Each opens with the same Realm and Home return address.
 Never infer catalogue membership, ordering or totals from that selection. Place reading and About beside
 the list when space permits and after it on a phone.
 
@@ -202,8 +213,10 @@ opening Polls. The Reading menu and its discussion counterpart confer no access.
 
 A current signed-in reader with admitted participation gets a link to `/discussions/new/$placeId`.
 The composer and All discussions link back to Home by publication place ID, which can resolve to the
-Realm's name. For an anonymous reader, the discussion button opens the shared account dialog with the
-composer as its return address. Withhold the action for denied, unavailable or stale observations.
+Realm's name. Recent discussion links carry that same localized ID path in `placeReturn` even on named
+Home. The thread reader can then verify its publication place before offering a return. For an anonymous
+reader, the discussion button opens the shared account dialog with the composer as its return address.
+Withhold the action for denied, unavailable or stale observations.
 
 Join uses its own current `realm:join` advice with the `realm.join` operation. A reader may participate
 without joining, so a denied Join must explain only that restriction. Anonymous Join opens the shared
@@ -211,8 +224,11 @@ account dialog with the current page as its return address.
 
 Follow is in the header's [More actions menu](../../../../docs/development/feature-design.md#shared-interface-components).
 A confirmed follow shows a bell between the discussion and membership actions, with discussion notifications and
-Unfollow in its menu. A current join settles independently of the follow that the same workflow supplies. After join,
-refresh only the current reader's exact Realm follow with up to four point reads. Explicit unfollow
+Unfollow in its menu. Opening discussion notifications dismisses the menu, including during a phone
+sheet's opening animation. Closing the dialog returns focus to the current bell.
+
+A current join settles independently of the follow that the same workflow supplies. After join, refresh
+only the current reader's exact Realm follow with up to four point reads. Explicit unfollow
 remains authoritative. The composed Readers Across Languages stories cover the anonymous action dialog, independent
 follow and unfollow, and a join whose follow appears after membership.
 
@@ -225,9 +241,11 @@ the public banner and reading links with a compact identity, View Realm and one 
 shell rail or phone menu. The default section is Overview. Each section has a bookmarkable `section` value.
 Unknown and unauthorized sections stay closed, including on a direct visit.
 
-- Native Home's current manage decision admits Community, Publishing and Settings with separate schedule,
-  appearance and lifecycle tasks. Roster, resource access, setup, publishing and lifecycle keep their own
-  operation checks. Setup starts only inside an admitted Settings visit. Opening a menu starts no editor.
+- Native Home's current manage decision admits Community and Settings with separate schedule,
+  appearance and lifecycle tasks. Publishing also requires a configured catalogue. A manager opening
+  Publishing before configuration gets a Settings link. Roster, resource access, setup, publishing and
+  lifecycle keep their own operation checks. Setup starts only inside an admitted Settings visit.
+  Opening a menu starts no editor.
 - The current reader's exact Realm advice independently admits bans through `realm:ban` with `realm.bans`,
   and queues through `moderation:read_reports`. The `realm.reports` operation opens reports about the Realm.
   The `publication_place.reports` operation opens discussion moderation and Insights for that place. The

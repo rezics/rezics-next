@@ -386,6 +386,39 @@ also enforces the supplied `siteActions` catalogue (`services/auth/src/website.t
 those inputs only from mounted routes therefore cannot issue `account:manage` until its owning Auth composition
 explicitly includes that scope. Auth's host creates a missing `login` client with empty scopes (`services/auth/src/host.ts`).
 
+## Original Book authority
+
+An author starts an original Book with `manuscript:create` on their verified account. The server derives
+the catalogue ID on that account's route before authorization so that a retry addresses the same opening.
+[Content](../content/manuscript-authority.ts) binds one creation manifest entry to that ID and proves that
+the draft opening and its first revision were written by the current transaction. Access initializes
+`content.manuscript.owner` once on the catalogue. Chapters share this authority. There is no standing role,
+generic delegation or automatic Post grant. Reused Posts retain their own checks.
+
+The HTTP action catalogue and standalone Content workers use [the same declarations](../content/actions.ts).
+The website deployment takes its scopes from the action catalogue. Client consent still bounds each private
+action. The owner role covers `manuscript:read`, `manuscript:revise` and `manuscript:erase`. Private editing
+and inspection require both read and revise, a live opening, and the original author. Viewer actions use the
+same private checks across at most 100 catalogue IDs on the author's route. Generic grant management omits
+these resources, including after publication. Media reservation also requires the media creation scope.
+
+One catalogue operation may act on a Post or an original Book. Its public route can name the second
+resource and its existing action in `x-alternate-resource-actions`. Viewer advice checks that the action
+already admits that resource type and shares the primary route's authentication requirements. It then
+evaluates only the action for the requested resource. The declaration adds no client scope or grant.
+The command selects its authority from the stored opening. Creating a catalogue from a Post stays Post-only.
+
+Before a write or receipt lookup the writer locks the admitted account,
+compares the authentication floor and operator, checks the Content erasure fence and repeats current grant
+checks. An existing opening permits creation receipt lookup only after the owner checks pass.
+
+Public reading requires a published, available opening, a live author and the actual viewer's Access decision.
+A hard restriction blocks both paths. A public restriction blocks publication disclosure even to the author
+through the public path. This opening check alone cannot disclose chapter bytes. The reader must also prove
+[exact Book membership](../content/hosted-chapters.md#private-to-public-boundary).
+[Manuscript authority tests](../../test/content/manuscript-authority.test.ts) cover bootstrap, consent,
+current grants, account changes and receipt denial.
+
 ## Grant rule
 
 A grantor needs `access:grant` and never grants an action they do not hold. Grant, change and ordinary revoke use that same check for every new and previous action. The first Global holder is the `platform.governance` role installed by operator bootstrap; the bootstrap CLI installs native History and binds `KERNEL_RECEIPT_KEYS` before `runCommand`, matching server and worker, because standing-parent installation writes receipts. Ordinary grant commands then create further Global grants, including unique-type definition actions, because that role already holds them on Global. Role revocation of that holder uses the mounted client scopes that cover the conferred actions. Composed Auth/Access fixtures call these native grant commands rather than a separate HTTP Access app. Ordinary import CLI identities also serialize process-wide Auth workflow setup and isolated media-worker launches, then relaunch Auth for a later identity in the same process. An account may renounce its own direct grant without `access:grant` when its acting client's consented scopes cover every action being revoked; organization-role, `active_accounts`, and another account's grants still require `access:grant`.
@@ -1493,6 +1526,11 @@ or shared-history erasure or their acknowledgements; physical custody and final 
 
 `createMembershipWorkPorts` accepts an installed `RealmMembershipCommands` port from the owning Realm module. When the principal kind is `realm`, the enqueue check and the later publication step both call that port's `authorize`, and reserve, publication and terminalization call the port's commands. Organization creation and organization membership keep the supplied authorizer, or the native approval resolver when none was supplied. A Realm principal stays on the Realm port. With no Realm port installed, Realm membership work throws `RealmMembershipUnavailableError` before any inverse, coordination or publication write.
 
+When a ban requires removal of an implied follow, inverse release checks both the Realm ID and the publication
+transaction against the reservation's terminal proof. Only a matching release calls Library under the account
+lock. A proof from another Realm or another publication leaves the inverse and follow unchanged. The receipt
+binds both IDs so a repeated release cannot remove a later follow.
+
 An injected organization authorizer must return an identity authenticated by the same installed Access passed in
 `options.access`, using the publication pool. A hand-built actor or the low-level permission evaluator cannot supply
 command admission. Native concurrency fixtures use this same boundary so a refusal proves the membership guard,
@@ -1509,6 +1547,26 @@ in for settlement. Current Realm member/participation reads may reconcile a pend
 is introduced. Accounts adopts the current direct manager-add model and records Realm ownership and remaining
 delete/restore boundaries in [its membership boundary](../../../../docs/accounts.md#realms-and-spaces-boundary),
 supported by the [Realms/Spaces research](../../../../docs/research/accounts-design-realms-spaces.md).
+
+### Realm ban release
+
+Community [publishes the removal](../community/membership.ts) on the Realm and records a terminal proof for
+the exact account, Realm and reservation. Only a ban removal asks for follow cleanup. The
+[Auth workflow](../../../auth/src/membership-workflows.ts) carries just the removal publication transaction
+with the existing reservation. The earlier ban decision already controls access and has its own transaction.
+
+[Inverse release](membership-inverse.ts) matches the publication transaction to the terminal proof, then locks
+the account and releases that exact reservation. It supplies the verified account and Realm to
+[Library](../library/follows.ts) in the same transaction. Library deletes at most one membership-implied follow
+and emits a follow change only for that deletion. Explicit follows and unfollows survive. Self-leave and manager
+removal skip cleanup. This adds one indexed follow lookup with fixed work per release and no new Realm read.
+
+A failed cleanup rolls back the release. Retrying the same key and publication replays a committed receipt.
+A fresh attempt against an old reservation cannot spend a later join's inverse or delete its follow.
+The [native membership test](../../test/community/membership.test.ts) covers a lost publication response,
+proof mismatch, rollback, worker retry and rejoin. [Departure coverage](../../test/community/leave-follow-http.test.ts)
+checks follow provenance and replay, and [roster coverage](../../test/community/member-page.test.ts) checks
+manager removal.
 
 ### Native Realm ownership
 

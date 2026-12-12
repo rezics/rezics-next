@@ -121,8 +121,11 @@ native limits. Current authority and derived-term eligibility belong to the serv
 visible, and a profile link appears only when the existing canonical account lookup supplies it.
 
 Discard restores only the selected language's local draft; an added language without stored terms stays removable,
-even after discard. The unsaved-language review lists explicit field choices, including invalid or unchanged-value
-replacements, and lets the contributor return to each language. Both local reset actions lock during submission,
+even after discard. Review edits leads to the unsaved fields across all languages, including invalid and
+unchanged-value replacements. Blank entries and intended removals stay distinct. Field actions return to the
+chosen language and control. A numbered alias selects just that line in the original textarea, including a
+blank line. Indexed validation messages use the same selection and retain separate targets for repeated text.
+Review and return preserve sibling drafts and never send changes. Both local reset actions lock during submission,
 uncertain delivery and stale comparison; they never delete stored terms or send a request.
 
 A definite stale or conflicting write, or an explicit current comparison, opens a three-way resolution workspace.
@@ -132,6 +135,12 @@ Edit a replacement; a blank replacement never deletes. Non-overlapping edits are
 for an explicit whole-patch review bound to that comparison revision and ETag, then sends only the resolved patch
 with a new command key. A second stale result returns to a new resolution. Uncertain delivery stays on the sealed
 command. Private comparisons and resolutions retire with the current authority.
+
+The comparison links directly to the decisions. Each unresolved language and field leads to its choice or
+invalid replacement. Choosing replacement starts with the displayed draft and preserves edits when switching
+choices within the plan. A rejected value keeps the comparison available for correction. Review identifies
+the revision and explains when all choices match the current terms and there is nothing to submit.
+
 Decision: replacement is an exact set value for that language field; removal uses Keep current when the current map
 lacks it, or Use my draft when the intended patch already removes it.
 
@@ -218,18 +227,21 @@ controls use current action availability and exact Context retention state.
 
 ## Browser flow: subject contributions
 
-The existing subject header and compact view frame expose one **Contribute** menu. The shared UI Menu supplies
-keyboard navigation, Escape/focus return, and the phone bottom sheet with its localized Back control. Initial
-creation, editing this subject, review, and read-only Sources/history occupy separate groups. The entry consumes
-the existing native action components and their shared destination descriptors, preserving the caller's actual
-Recipe and publication conditions and unrelated native actions. It introduces no second search or editor engine.
+Start in the [encyclopedia](../apps/web/src/features/catalogue/README.md#encyclopedia) or on a Subject.
+Where the header admits **History**, it sits beside **Contribute**. The menu leads directly to sources,
+Global proposals and review in the current Context when applicable. Edit and Create group the remaining
+destinations. Each preserves the underlying field, Recipe and publication conditions. The shared menu handles
+keyboard navigation, Escape, focus return and the phone sheet’s Back control.
 
-The review link uses the exact current Context returned by the subject/page read; without that identity it offers
-no guessed Context. Relations retain the current Realm address and its native unsupported-context explanation.
+A proposal in History can already have a decision. Filter the loaded events by kind, open the recorded
+revision and use its current candidate link to inspect the latest evidence. A change to the public selection
+requires its own action. An editor comparing a community selection with Global opens Context review.
+
+Context review uses the exact Context returned by the Subject read and retains the Realm when supplied.
+A missing Context suppresses that link. Relations retain the current Realm address and its native unsupported-context explanation.
 Sources and Changes remain ordinary readers. Signed-out editing/review navigation carries the exact chosen
 localized destination, including Context or work query, through the existing session sign-in return parameter.
-This is navigation, not a client permission model: native pages and BFF responses still decide current access,
-availability, disclosure and action authority. Initial creation remains separate from later proposals and term
+Native pages and BFF responses decide current access, availability, disclosure and action authority. Initial creation remains separate from later proposals and term
 PATCH, and citations never become ingestion Source metadata or a permission grant.
 
 Navigation adds no producer call or per-row hydration read. Existing forms, readers, drafts, concurrency and request
@@ -1329,6 +1341,11 @@ Duration uses the released seconds unit where offered, date precision is explici
 including specials and fractional ordinals. No season-number property or parent-season relation is invented.
 An independently identified publication belongs in the existing AnimeRelease/publication editor. Language,
 format, files and viewing progress never manufacture an edition or transfer a work's credits to it.
+
+A correction for a single Screen fact value links to its exact control and uses the live field heading once.
+Refreshing definitions updates the label and its language without changing that target or the draft. A missing
+translation uses the localized field fallback when no display label remains. Repeated facts and nested parts
+retain their distinguishing row and part labels.
 
 Creation uses the common profile and multilingual initial-terms form. Only explicitly added rows enter the native
 `POST /v1/subjects` body; blank added rows are invalid until changed or explicitly removed. Subject targets use

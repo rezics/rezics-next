@@ -1,3 +1,4 @@
+import * as v from 'valibot';
 import type { HomeQuestion, HomeQuestionPage } from '../../features/pages/home-feed-questions';
 import type { FeedItem, FeedPage } from '../../features/pages/home-feed-read';
 import { interfaceDiscussionFeed } from './realm-home-interface';
@@ -73,16 +74,40 @@ export function selectHomeFeedStory(state: HomeFeedStory = 'mixed', active = tru
   homeActive = active;
 }
 
+// Subject reads expose strings. Validate each credit obligation against the feed vocabulary.
+const coverObligations = v.array(v.picklist(['cc:Attribution', 'cc:ShareAlike', 'cc:Notice', 'cc:SourceCode']));
+
 /** Home examples reuse the Book, Realm and thread route fixtures, including their real local destinations. */
-function readingPage(locale: string, personal: boolean, long: boolean, continued: FeedItem): FeedPage {
+function readingPage(
+  locale: string,
+  personal: boolean,
+  long: boolean,
+  continued: Extract<FeedItem, { source: 'continue' }>,
+): FeedPage {
+  const votes = (targetId: string) => ({
+    target: { targetKind: 'subject' as const, targetId },
+    counts: { state: 'available' as const, values: { upvote: 17, downvote: 2 }, asOf: null },
+    ...(personal
+      ? { viewer: { state: 'available' as const, kind: null }, action: 'allowed' as const }
+      : { action: 'sign_in' as const }),
+  });
   function work(id: string): FeedItem {
-    const summary = bookSummary(id, locale);
+    const { cover, ...summary } = bookSummary(id, locale);
     return {
       id: `discovery:semantic:${id}`,
       source: 'discovery',
       occurredAt: null,
       key: { owner: 'semantic', kind: summary.type, route: 0, id },
-      summary,
+      summary: {
+        ...summary,
+        subjectReactions: votes(id),
+        cover: cover
+          ? {
+              ...cover,
+              credit: { ...cover.credit, obligations: v.parse(coverObligations, cover.credit.obligations) },
+            }
+          : null,
+      },
       destination: { kind: 'subject', id, title: summary.label.value },
     };
   }
@@ -98,6 +123,12 @@ function readingPage(locale: string, personal: boolean, long: boolean, continued
       summary: {
         id: review.id,
         kind: 'review',
+        reactionTarget: { targetKind: 'thread', targetId: review.id },
+        reactions: { upvote: 8 },
+        reactionAdvice: personal
+          ? { target: { targetKind: 'thread', targetId: review.id }, state: 'current', allowed: ['upvote', 'downvote'] }
+          : { target: { targetKind: 'thread', targetId: review.id }, state: 'sign_in' },
+        ...(personal ? { viewerReaction: null } : {}),
         title: review.title,
         excerpt: review.firstPost.body.doc.content[0]!.content[0]!.text,
         subject: { id: subjectRecording.summary.id, title: subjectRecording.summary.label.value },
@@ -116,6 +147,7 @@ function readingPage(locale: string, personal: boolean, long: boolean, continued
   ];
   const page = {
     feedItems: discovery,
+    reactionsAsOf: null,
     next: null,
     asOf: '2026-11-01T00:00:00.000Z',
     sources: { discovery: 'ready', following: 'not_requested', continue: 'not_requested' },
@@ -143,7 +175,13 @@ function readingPage(locale: string, personal: boolean, long: boolean, continued
   };
   return {
     ...page,
-    feedItems: [continued, discussion.item, discovery[0]!, collectionItem, ...discovery.slice(1)],
+    feedItems: [
+      { ...continued, summary: { ...continued.summary, subjectReactions: votes(continued.summary.id) } },
+      discussion.item,
+      discovery[0]!,
+      collectionItem,
+      ...discovery.slice(1),
+    ],
     sources: { discovery: 'ready', following: 'ready', continue: 'ready' },
     reactionsAsOf: discussion.reactionsAsOf,
     // The recording has one matching Entry. It supplies no personal rating or write grant.
@@ -389,6 +427,11 @@ export function homeQuestionStoryPage(cursor?: string): HomeQuestionPage {
   return { ratingQuestions: [question], next: cursor ? null : 'illustrative-question-frontier' };
 }
 
+const kindPageRequest = v.object({
+  representation: v.literal('discovery-v1'),
+  kindPage: v.object({ cursor: v.optional(v.string()), metadataOnly: v.literal(true) }),
+});
+
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
@@ -456,16 +499,14 @@ export const routes: FakeRoute[] = [
     path: '/v1/subjects:search',
     story: async ({ request }) => {
       if (!homeActive) return;
-      const body = (await request.json()) as {
-        representation?: string;
-        kindPage?: { cursor?: string; metadataOnly?: true };
-      };
-      if (body.representation !== 'discovery-v1' || !body.kindPage?.metadataOnly) return;
-      if (selected === 'kinds-unavailable') return { status: 503, code: 'dependency_unavailable' };
-      const kinds = homeKindStoryPage(body.kindPage?.cursor);
+      const story = selected;
+      const body = v.safeParse(kindPageRequest, await request.json());
+      if (!body.success) return;
+      if (story === 'kinds-unavailable') return { status: 503, code: 'dependency_unavailable' };
+      const kinds = homeKindStoryPage(body.output.kindPage.cursor);
       return {
         status: 200,
-        kinds: { ...kinds, next: selected === 'kinds-next' ? kinds.next : null },
+        kinds: { ...kinds, next: story === 'kinds-next' ? kinds.next : null },
         as_of: '2026-11-01T00:00:00Z',
       };
     },
@@ -475,15 +516,16 @@ export const routes: FakeRoute[] = [
     path: '/v1/feedItems',
     story: async ({ request }) => {
       const url = new URL(request.url);
+      const story = selected;
       const held = continuation;
       if (held && url.searchParams.has('cursor')) {
         held.requests.push(url);
         await held.wait;
       }
-      if (selected === 'expired-page' && url.searchParams.has('cursor')) return { status: 409, code: 'invalid_cursor' };
+      if (story === 'expired-page' && url.searchParams.has('cursor')) return { status: 409, code: 'invalid_cursor' };
       const locale = request.headers.get('accept-language')?.split(',')[0] ?? 'en';
       const personal = request.headers.has('authorization');
-      const state = url.searchParams.get('stream') === 'following' ? 'following' : selected;
+      const state = url.searchParams.get('stream') === 'following' ? 'following' : story;
       return {
         status: 200,
         ...homeFeedStoryPage(

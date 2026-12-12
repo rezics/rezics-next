@@ -32,8 +32,15 @@ import { csrfHeaders } from '../threads/composer';
 import { ModerationReference } from './presentation';
 import { ReportTime, submittedReason } from './report-submission';
 
+type StatusReturn = {
+  returnHref?: string;
+  returnLabel?: string;
+  onReturn?: () => void | Promise<void>;
+};
+
 type RetryActivation = { keyboard: boolean; source: HTMLButtonElement };
 type Retry = (activation?: RetryActivation) => void | Promise<void>;
+type WithdrawalReadback = Extract<ReporterStatusResult, { state: 'withdrawn' }>;
 type Withdrawal = { submit: () => void | Promise<void>; pending: boolean; failed: boolean };
 
 const statusControl = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere';
@@ -44,15 +51,17 @@ const statusHeading =
 export function ReporterStatusPage(
   props: (
     | { report: ReporterStatus; isCurrent?: () => boolean; onRefresh?: Retry; withdrawal?: Withdrawal }
-    | { onRetry: Retry }
+    | { onRetry: Retry; readback?: WithdrawalReadback }
     | { state: 'loading' | 'concealed' | 'closed' }
-  ) & { returnHref?: string; onReturn?: () => void | Promise<void> },
+  ) & StatusReturn,
 ) {
   return (
     <section
       className="mx-auto w-full min-w-0 max-w-4xl wrap-anywhere py-3 sm:py-6"
       aria-labelledby="reporter-status-heading"
-      aria-busy={'state' in props && props.state === 'loading'}
+      aria-busy={
+        ('state' in props && props.state === 'loading') || ('readback' in props && props.readback?.read === 'loading')
+      }
     >
       <div className="space-y-4">
         <div>
@@ -76,11 +85,13 @@ export function ReporterStatusPage(
             className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-sm text-sm font-medium whitespace-normal text-muted-foreground underline-offset-4 wrap-anywhere hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
           >
             <ArrowLeft className="size-4 shrink-0" aria-hidden="true" />
-            {props.returnHref ? m.reporter_history_return() : m.reporter_status_back()}
+            {props.returnLabel ?? (props.returnHref ? m.reporter_history_return() : m.reporter_status_back())}
           </a>
         </div>
         {'report' in props ? (
           <ReporterStatusView {...props} />
+        ) : 'readback' in props && props.readback ? (
+          <WithdrawalReceipt readback={props.readback} onRetry={props.onRetry} />
         ) : 'onRetry' in props ? (
           <ReporterStatusFailure onRetry={props.onRetry} />
         ) : (
@@ -94,30 +105,19 @@ export function ReporterStatusPage(
 const readCurrent: ReporterStatusReader = async (data) =>
   (await import('./reporter-status-read')).readReporterStatus({ data });
 
-/** Default route composition, with synchronous observation of the real browser session cache. */
-export function ReporterStatusCurrent(props: {
+type StatusVisitProps = {
   initial: ReporterStatusRead;
   navigation?: ReporterStatusNavigation;
-  returnHref?: string;
-  onReturn?: () => void | Promise<void>;
+  historyReturn?: (loadedReportId?: string) => StatusReturn;
   focus?: ReporterHistoryFocus;
-}) {
+};
+
+/** Default route composition, with synchronous observation of the real browser session cache. */
+export function ReporterStatusCurrent(props: StatusVisitProps) {
   return <ReporterStatusVisit key={props.initial.generation} {...props} />;
 }
 
-function ReporterStatusVisit({
-  initial,
-  navigation,
-  returnHref,
-  onReturn,
-  focus,
-}: {
-  initial: ReporterStatusRead;
-  navigation?: ReporterStatusNavigation;
-  returnHref?: string;
-  onReturn?: () => void | Promise<void>;
-  focus?: ReporterHistoryFocus;
-}) {
+function ReporterStatusVisit({ initial, navigation, historyReturn, focus }: StatusVisitProps) {
   const cache = useQueryClient();
   const locale = getLocale();
   const [original] = useState({ cache, initial, navigation, locale });
@@ -143,7 +143,7 @@ function ReporterStatusVisit({
     if (withdrawalInFlight.current || !journey.canWithdraw() || current.state !== 'loaded') return;
     withdrawalInFlight.current = true;
     setWithdrawalPhase('pending');
-    let failed = false;
+    let confirmed = false;
     try {
       const { withdrawReporterStatus } = await import('./reporter-withdrawal');
       if (!journey.canWithdraw()) return;
@@ -152,21 +152,27 @@ function ReporterStatusVisit({
         data: { id: current.report.id, subject: current.report.reporterId, idempotencyKey: withdrawalKey.current },
         headers: csrfHeaders(),
       });
-      if (response === 'revalidate') await journey.revalidateWithdrawal();
-      failed = true;
+      confirmed = response === 'withdrawn';
+      if (response === 'withdrawn' || response === 'revalidate') await journey.revalidateWithdrawal(response);
     } catch {
-      failed = true;
+      // An uncertain command keeps its key. A read error cannot undo a confirmed command.
     } finally {
       withdrawalInFlight.current = false;
       if (journey.isConnected()) {
         const latest = journey.snapshot();
         const settled = latest.state === 'loaded' && latest.report.outcome !== null;
-        setWithdrawalPhase(failed && !settled ? 'failed' : 'idle');
+        setWithdrawalPhase(confirmed || settled ? 'idle' : 'failed');
       }
     }
   }
+  const loadedReportId =
+    result.state === 'loaded'
+      ? result.report.id
+      : result.state === 'withdrawn' && result.read === 'pending'
+        ? result.reportId
+        : undefined;
   useEffect(() => {
-    if (result.state !== 'loading' && boundary.current)
+    if (!isStatusLoading(result) && boundary.current)
       focus?.arriveStatus(boundary.current, initial.id, journey.isConnected);
   }, [focus, initial.id, journey, result]);
   return (
@@ -203,11 +209,14 @@ function ReporterStatusVisit({
         isCurrent={journey.isCurrent}
         retryFocusScope={journey}
         isRetryFocusScopeCurrent={journey.isConnected}
-        {...(onReturn ? { onReturn } : {})}
-        {...(returnHref ? { returnHref } : {})}
+        {...historyReturn?.(loadedReportId)}
       />
     </div>
   );
+}
+
+function isStatusLoading(result: ReporterStatusResult) {
+  return result.state === 'loading' || (result.state === 'withdrawn' && result.read === 'loading');
 }
 
 export function ReporterStatusResultPage({
@@ -218,9 +227,8 @@ export function ReporterStatusResultPage({
   isCurrent,
   retryFocusScope,
   isRetryFocusScopeCurrent,
-  onReturn,
-  returnHref,
-}: {
+  ...returnProps
+}: StatusReturn & {
   result: ReporterStatusResult;
   onRetry: Retry;
   onRefresh?: Retry;
@@ -228,8 +236,6 @@ export function ReporterStatusResultPage({
   isCurrent?: () => boolean;
   retryFocusScope?: object;
   isRetryFocusScopeCurrent?: () => boolean;
-  returnHref?: string;
-  onReturn?: () => void | Promise<void>;
 }) {
   const boundary = useRef<HTMLDivElement>(null);
   const retryFocusGeneration = useRef(0);
@@ -291,11 +297,7 @@ export function ReporterStatusResultPage({
       retire();
       return;
     }
-    if (!retryFocus.settled || result.state === 'loading') return;
-    if (result.state !== 'loaded' && result.state !== 'unavailable') {
-      retire();
-      return;
-    }
+    if (!retryFocus.settled || isStatusLoading(result)) return;
     const root = boundary.current;
     const heading = root?.querySelector<HTMLHeadingElement>('h1#reporter-status-heading');
     const document = root?.ownerDocument;
@@ -309,7 +311,6 @@ export function ReporterStatusResultPage({
       heading.focus();
     retire();
   }, [retryFocus, result, retryFocusScope, isRetryFocusScopeCurrent]);
-  const returnProps = { ...(returnHref ? { returnHref } : {}), ...(onReturn ? { onReturn } : {}) };
   const page =
     result.state === 'loaded' ? (
       <ReporterStatusPage
@@ -319,6 +320,8 @@ export function ReporterStatusResultPage({
         {...(isCurrent ? { isCurrent } : {})}
         {...returnProps}
       />
+    ) : result.state === 'withdrawn' ? (
+      <ReporterStatusPage readback={result} onRetry={retry} {...returnProps} />
     ) : result.state === 'unavailable' ? (
       <ReporterStatusPage onRetry={retry} {...returnProps} />
     ) : (
@@ -374,6 +377,7 @@ export function ReporterStatusView({
   const targetKind = {
     account: m.public_account_heading,
     board: m.reporter_status_board,
+    manuscript: m.reporter_status_manuscript,
     thread: m.reporter_status_thread,
     post: m.reporter_status_post,
     subject: m.reporter_status_subject,
@@ -672,19 +676,31 @@ function ReportReference({ report, isCurrent = alwaysCurrent }: { report: Report
   );
 }
 
+function WithdrawalReceipt({ readback, onRetry }: { readback: WithdrawalReadback; onRetry: Retry }) {
+  return (
+    <div className="space-y-6">
+      <h1 id="reporter-status-heading" tabIndex={-1} className={statusHeading}>
+        {m.reporter_status_heading()}
+      </h1>
+      <div role="status" className="space-y-3">
+        <Badge variant="secondary">
+          <CircleMinus aria-hidden="true" />
+          {m.reporter_status_withdrawn()}
+        </Badge>
+        <p className="max-w-prose leading-7">
+          {readback.read === 'loading'
+            ? m.reporter_status_read_loading()
+            : readback.read === 'pending'
+              ? m.mod_withdraw_pending()
+              : m.mod_withdraw_unavailable()}
+        </p>
+      </div>
+      {readback.read !== 'loading' ? <StatusRetry onRetry={onRetry} label={m.reporter_status_refresh()} /> : null}
+    </div>
+  );
+}
+
 export function ReporterStatusFailure({ onRetry }: { onRetry: Retry }) {
-  const [retrying, setRetrying] = useState(false);
-  async function retry(activation: RetryActivation) {
-    if (retrying) return;
-    setRetrying(true);
-    try {
-      await onRetry(activation);
-    } catch {
-      // A failed read keeps this failure visible and permits another explicit retry.
-    } finally {
-      setRetrying(false);
-    }
-  }
   return (
     <div className="space-y-6">
       <h1 id="reporter-status-heading" tabIndex={-1} className={statusHeading}>
@@ -693,20 +709,38 @@ export function ReporterStatusFailure({ onRetry }: { onRetry: Retry }) {
       <p role="alert" className="leading-7 text-muted-foreground">
         {m.reporter_status_unavailable()}
       </p>
-      <Button
-        className={statusControl}
-        disabled={retrying}
-        onClick={(event) =>
-          void retry({
-            keyboard: event.detail === 0 && event.currentTarget.ownerDocument.activeElement === event.currentTarget,
-            source: event.currentTarget,
-          })
-        }
-      >
-        {retrying ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : null}
-        {retrying ? m.reporter_status_retrying() : m.sources_retry()}
-      </Button>
+      <StatusRetry onRetry={onRetry} label={m.sources_retry()} />
     </div>
+  );
+}
+
+function StatusRetry({ onRetry, label }: { onRetry: Retry; label: string }) {
+  const [retrying, setRetrying] = useState(false);
+  async function retry(activation: RetryActivation) {
+    if (retrying) return;
+    setRetrying(true);
+    try {
+      await onRetry(activation);
+    } catch {
+      // Keep the control available for another explicit read.
+    } finally {
+      setRetrying(false);
+    }
+  }
+  return (
+    <Button
+      className={statusControl}
+      disabled={retrying}
+      onClick={(event) =>
+        void retry({
+          keyboard: event.detail === 0 && event.currentTarget.ownerDocument.activeElement === event.currentTarget,
+          source: event.currentTarget,
+        })
+      }
+    >
+      {retrying ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : null}
+      {retrying ? m.reporter_status_retrying() : label}
+    </Button>
   );
 }
 

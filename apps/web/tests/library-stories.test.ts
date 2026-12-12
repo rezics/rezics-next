@@ -2,9 +2,10 @@ import { afterAll, expect, test } from 'bun:test';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
 import { basename, join } from 'node:path';
+import { loadCsf } from 'storybook/internal/csf-tools';
+import { installPageStory } from './support/page-story.ts';
 import { chromium, type Browser, type Page } from 'playwright';
 import { cleanupAll, ownNodeProcess, type ProcessCustody } from './support/server-custody.ts';
-import fixturesJson from '../src/kernel/fixtures.json' with { type: 'json' };
 
 const app = join(import.meta.dir, '..');
 const root = join(app, '../..');
@@ -20,48 +21,55 @@ type Messages = Record<string, string>;
 type Recording = Record<string, any>;
 type Library = Record<string, Recording>;
 type LibraryPage = {
-  /** The story file, without `.stories.tsx`. */
+  /** Route key in pagePaths. */
   story: string;
+  file: string;
+  owner: string;
+  catalogue?: string;
   /** The route file the story enters and the id it declares. */
   route: { file: string; id: string };
   heading: (own: Messages, library: Library) => string;
   /** Texts of seeded items; the page shows the first one. */
-  items: (library: Library, locale: string) => string[];
+  items: (library: Library) => string[];
 };
-const fixtureSubjects = (fixturesJson as { subjects: { id: string; labels: Record<string, string> }[] }).subjects;
 
 const pages: LibraryPage[] = [
   {
     story: 'library-entries',
+    file: 'library/shelf/library-entries.stories.tsx',
+    owner: 'SignedIn',
     route: { file: 'library/index.tsx', id: '/library/' },
     heading: (own) => own.library_heading!,
-    items: (library, locale) =>
-      library['library-entries']!.libraryEntries.map((entry: Recording) => {
-        const subjectId = entry.subject.id as string;
-        const labels = fixtureSubjects.find((subject) => subject.id === subjectId)?.labels;
-        return labels?.[locale] ?? entry.subject.label;
-      }),
+    items: (library) => library['library-entries']!.libraryEntries.map((entry: Recording) => entry.subject.label.value),
   },
   {
     story: 'library-collections',
+    file: 'library/collections/library-collections.stories.tsx',
+    owner: 'ManyCollections',
     route: { file: 'library/collections.tsx', id: '/library/collections' },
     heading: (own) => own.library_collections_heading!,
     items: (library) => library['library-collections']!.collections.map((collection: Recording) => collection.title),
   },
   {
     story: 'library-copies',
+    file: 'library-copies.stories.tsx',
+    owner: 'ManyCopies',
     route: { file: 'library/copies.tsx', id: '/library/copies' },
     heading: (own) => own.library_copy_heading!,
     items: (library) => library['library-copies']!.copies.map((copy: Recording) => copy.subject.label),
   },
   {
     story: 'library-following',
+    file: 'library-following.stories.tsx',
+    owner: 'SignedIn',
     route: { file: 'library/following.tsx', id: '/library/following' },
     heading: (own) => own.library_following_heading!,
     items: (library) => library['library-follows']!.follows.map((follow: Recording) => follow.target.label),
   },
   {
     story: 'library-progress',
+    file: 'library-progress.stories.tsx',
+    owner: 'SignedIn',
     route: { file: 'library/progress.index.tsx', id: '/library/progress/' },
     heading: (own) => own.library_progress_heading!,
     items: (library) =>
@@ -69,18 +77,26 @@ const pages: LibraryPage[] = [
   },
   {
     story: 'library-progress-session',
+    file: 'library-progress-session.stories.tsx',
+    owner: 'SignedIn',
     route: { file: 'library/progress.$id.tsx', id: '/library/progress/$id' },
     heading: (own) => own.library_progress_heading!,
     items: (library) => library['library-progress-changes']!.changes.map((change: Recording) => change.intent.locator),
   },
   {
     story: 'library-collection',
+    file: 'lists/collections/library-collection.stories.tsx',
+    owner: 'SignedIn',
+    catalogue: 'Lists/Collections/',
     route: { file: 'collections/$id.tsx', id: '/collections/$id' },
     heading: (_own, library) => library['library-collection']!.collection.title,
-    items: (library) => library['library-collection-members']!.members.map((member: Recording) => member.subject.label),
+    items: (library) =>
+      library['library-collection-members']!.members.map((member: Recording) => member.subject.label.value),
   },
   {
     story: 'library-log',
+    file: 'library-log.stories.tsx',
+    owner: 'SignedIn',
     route: { file: 'logs/$id.tsx', id: '/logs/$id' },
     heading: (own) => own.library_logs_page_heading!,
     items: (library) => [
@@ -95,8 +111,12 @@ function freePort(): Promise<number> {
     const probe = createServer();
     probe.once('error', reject);
     probe.listen(0, '127.0.0.1', () => {
-      const { port } = probe.address() as { port: number };
-      probe.close(() => resolve(port));
+      const address = probe.address();
+      probe.close((error) => {
+        if (error) reject(error);
+        else if (!address || typeof address === 'string') reject(new Error('Expected a loopback TCP listener'));
+        else resolve(address.port);
+      });
     });
   });
 }
@@ -141,59 +161,33 @@ async function readMessages(locale: string): Promise<Messages> {
   return Bun.file(join(app, 'messages', `${locale}.json`)).json();
 }
 
-async function openStory(story: string, visitor: 'Signed In' | 'Signed Out', locale: string, width = 1280) {
+async function openNamedStory(file: string, exportName: string, locale: string, width: number, catalogue?: string) {
   serverPromise ??= storybook();
   const origin = await serverPromise;
+  const fileName = join(app, 'src/stories', file);
+  const source = await Bun.file(fileName).text();
+  const csf = loadCsf(source, { fileName, makeTitle: (title) => title }).parse();
+  const story = csf._stories[exportName];
+  if (!story) throw new Error(`Missing story export ${file}#${exportName}.`);
   const index = (await (await fetch(`${origin}/index.json`)).json()) as {
-    entries: Record<string, { id: string; importPath: string; name: string; type: string; title: string }>;
+    entries: Record<string, { id: string; importPath: string; type: string; title: string }>;
   };
-  const entry = Object.values(index.entries).find(
-    (candidate) =>
-      candidate.type === 'story' &&
-      basename(candidate.importPath) === `${story}.stories.tsx` &&
-      candidate.name === visitor,
-  );
-  if (!entry) throw new Error(`Missing ${story} story for ${visitor}.`);
-  expect(entry.title.startsWith('Library/'), `${story} is titled under Library`).toBe(true);
+  const entry = index.entries[story.id];
+  if (entry?.type !== 'story' || join(app, entry.importPath) !== fileName)
+    throw new Error(`Missing ${file}#${exportName} (${story.id}) in Storybook.`);
+  if (catalogue) expect(entry.title.startsWith(catalogue), `${file} is titled under ${catalogue}`).toBe(true);
   browser ??= await chromium.launch();
   const context = await browser.newContext({ viewport: { width, height: 860 }, reducedMotion: 'reduce' });
-  const page = await context.newPage();
-  await page.goto(`${origin}/iframe.html?id=${entry.id}&viewMode=story&globals=locale:${locale}`, {
-    waitUntil: 'networkidle',
-  });
-  await page.locator('html[data-hydrated]').waitFor();
-  await page.getByRole('main').waitFor();
-  return { context, page };
-}
-
-function storyName(exportName: string): string {
-  return exportName.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
-}
-
-async function openNamedStory(file: string, exportName: string, locale: string, width: number) {
-  serverPromise ??= storybook();
-  const origin = await serverPromise;
-  const source = await Bun.file(join(app, 'src/stories', file)).text();
-  const declaration = source.slice(source.indexOf(`export const ${exportName}:`));
-  const explicitName = /^\s*name:\s*['"]([^'"]+)['"]/m.exec(declaration)?.[1];
-  const displayName = explicitName ?? storyName(exportName);
-  const index = (await (await fetch(`${origin}/index.json`)).json()) as {
-    entries: Record<string, { id: string; importPath: string; name: string; type: string; title: string }>;
-  };
-  const entry = Object.values(index.entries).find(
-    (candidate) =>
-      candidate.type === 'story' && basename(candidate.importPath) === file && candidate.name === displayName,
-  );
-  if (!entry) throw new Error(`Missing ${file}#${exportName} story.`);
-  browser ??= await chromium.launch();
-  const context = await browser.newContext({ viewport: { width, height: 860 }, reducedMotion: 'reduce' });
-  const page = await context.newPage();
-  await page.goto(`${origin}/iframe.html?id=${entry.id}&viewMode=story&globals=locale:en`, {
-    waitUntil: 'networkidle',
-  });
-  await page.locator('html[data-hydrated]').waitFor();
-  await page.getByRole('main').waitFor();
-  return { context, page };
+  try {
+    const page = await context.newPage();
+    const open = await installPageStory(page);
+    const url = `${origin}/iframe.html?id=${entry.id}&viewMode=story&globals=locale:${locale}`;
+    await open(url);
+    return { context, page, reload: () => open(url, true) };
+  } catch (error) {
+    await context.close();
+    throw error;
+  }
 }
 
 /** The story renders the page, not an error: its heading and a seeded item are visible. */
@@ -216,7 +210,7 @@ test(
     for (const spec of pages) {
       const route = await Bun.file(join(app, 'src/routes', spec.route.file)).text();
       expect(route, `${spec.route.file} declares ${spec.route.id}`).toContain(`createFileRoute('${spec.route.id}')`);
-      const file = Bun.file(join(app, 'src/stories', `${spec.story}.stories.tsx`));
+      const file = Bun.file(join(app, 'src/stories', spec.file));
       expect(await file.exists(), `${spec.story} has a story file`).toBe(true);
       const source = await file.text();
       expect(source, `${spec.story} renders through PageStory`).toContain('<PageStory');
@@ -224,12 +218,15 @@ test(
       expect(paths, `${spec.story} has its path in page.tsx`).toContain(`'${spec.story}'`);
       for (const locale of locales) {
         const own = await readMessages(locale);
-        const opened = await openStory(spec.story, 'Signed In', locale);
+        const opened = await openNamedStory(spec.file, spec.owner, locale, 1280, spec.catalogue ?? 'Library/');
         try {
-          await expectRendered(opened.page, own, spec.heading(own, library), spec.items(library, locale)[0]!);
+          await expectRendered(opened.page, own, spec.heading(own, library), spec.items(library)[0]!);
           const main = opened.page.getByRole('main');
-          if (spec.story === 'library-collection')
-            expect(await main.locator('[data-visibility]').count(), 'the owner sees visibility').toBe(1);
+          if (spec.story === 'library-collection') {
+            const hero = main.locator('[data-slot="collection-hero"]');
+            expect(await hero.innerText(), 'the owner sees visibility').toContain(own.library_visibility_public!);
+            await hero.getByRole('button', { name: own.library_collection_add_items!, exact: true }).waitFor();
+          }
           if (spec.story === 'library-log')
             await main.getByRole('button', { name: own.library_logs_delete!, exact: true }).waitFor();
           expect(await opened.page.getByRole('link', { name: own.account_sign_in!, exact: true }).count()).toBe(0);
@@ -249,9 +246,9 @@ test(
     for (const spec of pages.filter((page) => ['library-collection', 'library-log'].includes(page.story))) {
       for (const locale of locales) {
         const own = await readMessages(locale);
-        const opened = await openStory(spec.story, 'Signed Out', locale);
+        const opened = await openNamedStory(spec.file, 'SignedOut', locale, 1280, spec.catalogue ?? 'Library/');
         try {
-          await expectRendered(opened.page, own, spec.heading(own, library), spec.items(library, locale)[0]!);
+          await expectRendered(opened.page, own, spec.heading(own, library), spec.items(library)[0]!);
           expect(
             await opened.page
               .getByRole('banner')
@@ -259,7 +256,22 @@ test(
               .count(),
           ).toBe(1);
           const main = opened.page.getByRole('main');
-          expect(await main.locator('[data-visibility]').count(), 'a visitor does not see visibility').toBe(0);
+          if (spec.story === 'library-collection') {
+            const hero = main.locator('[data-slot="collection-hero"]');
+            expect(await hero.innerText(), 'the published visibility is public').toContain(
+              own.library_visibility_public!,
+            );
+            expect(
+              await hero.getByRole('button', { name: own.library_collection_add_items!, exact: true }).count(),
+            ).toBe(0);
+            expect(await main.getByRole('radio').count(), 'visitors cannot change visibility').toBe(0);
+            await hero.getByRole('button', { name: own.library_collection_actions!, exact: true }).click();
+            const menu = opened.page.getByRole('menu');
+            await menu.waitFor();
+            expect(await menu.getByText(own.library_collection_edit!, { exact: true }).count()).toBe(0);
+            await opened.page.keyboard.press('Escape');
+            await menu.waitFor({ state: 'hidden' });
+          }
           expect(await main.getByRole('button', { name: own.library_logs_delete!, exact: true }).count()).toBe(0);
         } finally {
           await opened.context.close();
@@ -271,15 +283,14 @@ test(
 );
 
 test(
-  'following and subject Library menus use sheets at phone width and dropdowns at desktop width',
+  'following and subject Library menus use sheets on phone and a dropdown or popover on desktop',
   async () => {
     const locale = await readMessages('en');
     for (const width of [390, 1280]) {
-      const following = await openStory('library-following', 'Signed In', 'en', width);
+      const following = await openNamedStory('library-following.stories.tsx', 'SignedIn', 'en', width);
       try {
         await following.page
-          .getByRole('button', { name: /more actions for/i })
-          .first()
+          .getByRole('button', { name: locale.library_follow_more_actions!.replace('{title}', 'Kokoro'), exact: true })
           .click();
         if (width === 390) {
           const sheet = following.page.locator('[data-slot="drawer-content"]');
@@ -302,9 +313,13 @@ test(
           await sheet.waitFor({ state: 'visible' });
           await sheet.getByRole('button', { name: locale.library_subject_load_collections! }).waitFor();
         } else {
-          const menu = subject.page.getByRole('menu');
-          await menu.waitFor({ state: 'visible' });
-          await menu.getByRole('button', { name: locale.library_subject_load_collections! }).waitFor();
+          const popover = subject.page.getByRole('dialog', {
+            name: locale.library_subject_add_collection!,
+            exact: true,
+          });
+          await popover.waitFor({ state: 'visible' });
+          expect(await subject.page.locator('[data-slot="drawer-content"]').count()).toBe(0);
+          await popover.getByRole('button', { name: locale.library_subject_load_collections!, exact: true }).waitFor();
         }
       } finally {
         await subject.context.close();
@@ -318,27 +333,32 @@ test(
   'the following ListRow link covers the row while its menu control keeps its own target',
   async () => {
     const locale = await readMessages('en');
-    const opened = await openStory('library-following', 'Signed In', 'en', 1280);
+    const opened = await openNamedStory('library-following.stories.tsx', 'SignedIn', 'en', 1280);
     try {
-      const link = opened.page.getByRole('link', { name: 'Kokoro' });
-      const row = link.locator('xpath=..');
-      await expect(row).toHaveAttribute('data-slot', 'list-row');
+      const link = opened.page.getByRole('main').getByRole('link', { name: 'Kokoro', exact: true });
+      const row = link.locator('xpath=ancestor::li[1]');
+      expect(await row.getAttribute('data-slot')).toBe('list-row');
       const bounds = await row.boundingBox();
       expect(bounds).not.toBeNull();
       const pageUrl = opened.page.url();
       await opened.page.mouse.click(bounds!.x + 4, bounds!.y + bounds!.height / 2);
-      await expect(opened.page.getByRole('main').getByRole('heading', { level: 1, name: /Kokoro/ })).toBeVisible();
+      await opened.page
+        .getByRole('main')
+        .getByRole('heading', { level: 1, name: /Kokoro/ })
+        .waitFor();
 
-      await opened.page.reload({ waitUntil: 'networkidle' });
-      await opened.page.locator('html[data-hydrated]').waitFor();
-      const refreshedButton = opened.page.getByRole('button', { name: /more actions for/i }).first();
+      await opened.reload();
+      const refreshedButton = row.getByRole('button', {
+        name: locale.library_follow_more_actions!.replace('{title}', 'Kokoro'),
+        exact: true,
+      });
       const refreshedBounds = await refreshedButton.boundingBox();
       expect(refreshedBounds).not.toBeNull();
       await opened.page.mouse.click(
         refreshedBounds!.x + refreshedBounds!.width / 2,
         refreshedBounds!.y + refreshedBounds!.height / 2,
       );
-      await expect(opened.page.getByRole('menuitem', { name: locale.library_follow_unfollow! })).toBeVisible();
+      await opened.page.getByRole('menuitem', { name: locale.library_follow_unfollow! }).waitFor();
       expect(opened.page.url()).toBe(pageUrl);
     } finally {
       await opened.context.close();
@@ -348,19 +368,100 @@ test(
 );
 
 test(
+  'empty Collections opens the localized creation form and Back restores the same first action',
+  async () => {
+    for (const [locale, width] of [
+      ['zh-Hant', 390],
+      ['en', 1366],
+    ] as const) {
+      const own = await readMessages(locale);
+      const { page, context } = await openNamedStory(
+        'library/collections/library-collections.stories.tsx',
+        'NoCollections',
+        locale,
+        width,
+      );
+      try {
+        const main = page.getByRole('main');
+        const create = main.getByRole('link', { name: own.library_collection_new!, exact: true });
+        await create.waitFor();
+        expect(await create.getAttribute('href')).toBe(`/${locale}/collections/new`);
+        await create.press('Enter');
+        const title = main.getByRole('textbox', { name: own.library_collection_title! });
+        await title.waitFor();
+        expect(await title.inputValue()).toBe('');
+        await page.evaluate(() => history.back());
+        await create.waitFor();
+        await main.getByRole('heading', { name: own.library_collections_empty!, exact: true }).waitFor();
+        expect(await create.count()).toBe(1);
+        expect(await main.locator('[data-slot="layout-select"]').count()).toBe(0);
+      } finally {
+        await context.close();
+      }
+    }
+  },
+  timeout,
+);
+
+test(
+  'native Enter opens and closes the Game review and Anime synopsis with focus on the same summary',
+  async () => {
+    for (const [file, story, selector, text] of [
+      [
+        'subjects/games/game-showcase.stories.tsx',
+        'Main',
+        '[data-slot="native-text-disclosure"]',
+        'The route clues are occasionally too easy to miss',
+      ],
+      [
+        'subjects/screen-works/anime-showcase.stories.tsx',
+        'Series',
+        '[data-slot="summary-disclosure"]',
+        'The first season follows a year of departures and reunions',
+      ],
+    ] as const) {
+      for (const [locale, width] of [
+        ['zh-Hant', 390],
+        ['en', 1366],
+      ] as const) {
+        const { page, context } = await openNamedStory(file, story, locale, width);
+        try {
+          const disclosure = page.getByRole('main').locator(selector).filter({ hasText: text });
+          const toggle = disclosure.locator('details > summary');
+          const passage = disclosure.locator('details').getByText(text, { exact: false });
+          await toggle.waitFor();
+          expect(await passage.count()).toBe(1);
+          expect(await passage.isVisible()).toBe(false);
+          await toggle.focus();
+          for (const expanded of [true, false]) {
+            await page.keyboard.press('Enter');
+            await passage.waitFor({ state: expanded ? 'visible' : 'hidden' });
+            expect(await toggle.evaluate((element) => element === document.activeElement)).toBe(true);
+            expect(await disclosure.locator('details[open]').count()).toBe(expanded ? 1 : 0);
+          }
+        } finally {
+          await context.close();
+        }
+      }
+    }
+  },
+  timeout,
+);
+
+test(
   'Library and All Collections navigation with pins do not scroll horizontally on a phone',
   async () => {
     for (const [file, exportName] of [
-      ['library-page-states.stories.tsx', 'PinnedCollections'],
-      ['library-collections.stories.tsx', 'CollectionsNinePins'],
-      ['library-navigation-patterns.stories.tsx', 'SelectorOpen'],
-    ]) {
+      ['library/shelf/library-page-states.stories.tsx', 'PinnedCollections'],
+      ['library/collections/library-collections.stories.tsx', 'CollectionsNinePins'],
+      ['library/shelf/library-navigation-patterns.stories.tsx', 'SelectorOpen'],
+    ] as const) {
       const opened = await openNamedStory(file, exportName, 'en', 390);
       try {
         const canvas = opened.page.locator('body');
         const menu = opened.page.locator('[data-slot="drawer-content"]');
         if (exportName === 'SelectorOpen') await menu.waitFor({ state: 'visible' });
-        await expect(canvas).toBeVisible();
+        await canvas.waitFor({ state: 'visible' });
         const width = await opened.page.evaluate(() => ({
           client: document.documentElement.clientWidth,
           scroll: document.documentElement.scrollWidth,
@@ -378,9 +479,14 @@ test(
   'pinning at the 100-pin maximum keeps the Collection unpinned and explains the limit',
   async () => {
     const own = await readMessages('en');
-    const opened = await openNamedStory('library-collections.stories.tsx', 'PinAtCapacity', 'en', 1280);
+    const opened = await openNamedStory(
+      'library/collections/library-collections.stories.tsx',
+      'PinAtCapacity',
+      'en',
+      1280,
+    );
     try {
-      const status = opened.page.getByRole('status');
+      const status = opened.page.getByRole('main').getByRole('status');
       await status.waitFor({ state: 'visible' });
       expect(await status.innerText()).toBe(own.library_pin_limit);
       const main = opened.page.getByRole('main');
@@ -436,7 +542,9 @@ test(
         for (const width of [390, 1280]) {
           const opened = await openNamedStory(file, exportName, 'en', width);
           try {
-            await expect(opened.page.getByRole('main')).toBeVisible();
+            const modal = opened.page.getByRole('dialog');
+            const main = opened.page.getByRole('main', { includeHidden: await modal.first().isVisible() });
+            await main.waitFor({ state: 'visible' });
             const body = (await opened.page.locator('body').innerText()).trim();
             expect(body, `${file}#${exportName} renders at ${width}px`).not.toBe('');
             expect(body).not.toMatch(/A story errored|Failed to load story|Minified React error/i);

@@ -473,7 +473,23 @@ export function createApp({
         });
       });
     }
-    return (request) => observeKernelRequest(request, () => handleTimedRequest(request));
+    return (request) =>
+      observeKernelRequest(request, () => {
+        const pending = handleTimedRequest(request);
+        if (request.method !== 'GET') return pending;
+        return pending.then((response) => {
+          // Elysia short-circuits aborted routes with an empty 200, even after
+          // a read rejected. Preserve the failed attempt for in-process callers
+          // and HTTP telemetry without reentering the route or changing writes.
+          if (!request.signal.aborted || response.status !== 200 || response.body !== null) return response;
+          const failure = problemResponse(new ProblemError('deadline_exceeded'), {
+            method: request.method,
+            id: idFor(request),
+          });
+          failure.headers.set('cache-control', 'private, no-store');
+          return failure;
+        });
+      });
   });
   return app;
 }

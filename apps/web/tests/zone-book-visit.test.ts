@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { parseSearch, stringifySearch } from '../src/router-search';
 import { advanceZoneCallback } from '../src/zones/callback';
 import {
+  bookCollectionRow,
   bookFilterHref,
   bookTabHref,
   parseZoneVisit,
@@ -39,6 +40,8 @@ test('Book terms round-trip through the Web router, with focus outside the nativ
   const reload = zonePageSearch(parseSearch(stringifySearch({ ...search, focus })));
   expect(zoneReadSearch(reload)).toEqual({ selection: combined.selection, cursor: 'opaque-3' });
   expect(zoneVisitSearch(reload)).toEqual({ ...zoneReadSearch(reload), focus });
+  expect(zoneVisitSearch(reload, true)).toEqual({ selection: combined.selection, focus });
+  expect(zoneVisitSearch(reload).cursor).toBe('opaque-3');
   expect(parseZoneVisit(bookFilterHref(combined, tag.node, tag))?.selection?.filters).toEqual([genre]);
   expect(parseZoneVisit(bookFilterHref(combined, tag.node))?.selection).toBeUndefined();
 });
@@ -60,9 +63,20 @@ test('changing one Book tab retires its list and request while keeping sibling i
   expect(retainZoneCursor(current, zoneVisitIdentity(sibling, '4'), '4')).toBeUndefined();
 });
 
+test('themed return addresses keep the exact member even with full-length editorial keys', () => {
+  const entry = 'a'.repeat(64);
+  const row = bookCollectionRow(entry, tag.scheme, tag.concept);
+  expect(row).toBe([entry, tag.scheme, tag.concept].join('~'));
+  expect(bookCollectionRow('other', tag.scheme, tag.concept)).not.toEqual(row);
+  const focus = 'themed.' + zoneId + '.' + row;
+  expect(parseZoneVisit(zoneVisitHref({ ...combined, focus }))?.focus).toBe(focus);
+  expect(zoneVisitReturn(zoneVisitHref({ ...combined, focus: focus + '~extra' }))).toBeUndefined();
+  expect(bookCollectionRow(entry + 'b', tag.scheme, tag.concept)).toBeUndefined();
+});
+
 test('return locators reject extra claims, duplicate selectors and invalid focus IDs', () => {
   const url = zoneVisitHref(selected);
-  for (const suffix of ['&selection=bad', '&focus=invalid', '&viewer=a', '&cursor=bad/cursor']) {
+  for (const suffix of ['&selection=bad', '&focus=bad.subject', '&viewer=a', '&cursor=bad/cursor']) {
     expect(zoneVisitReturn(url + suffix)).toBeUndefined();
   }
   for (const selection of [

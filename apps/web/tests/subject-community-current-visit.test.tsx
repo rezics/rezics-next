@@ -110,7 +110,14 @@ test('mounted cards retire browser epochs and descriptors until a fresh native o
         status: 200,
         body: communityThreadPage('review', communitySubject, [nativeThread(place)], 'next', place),
       },
-      { kind: 'subjectThreads', id: communitySubject.id, threadKind: 'review', place, limit: 20 },
+      {
+        kind: 'subjectThreads',
+        id: communitySubject.id,
+        threadKind: 'review',
+        place,
+        limit: 20,
+        cursor: new URL(href, window.location.origin).searchParams.get('cursor')!,
+      },
       true,
     );
   let region = regionFor(GLOBAL);
@@ -158,9 +165,8 @@ test('mounted cards retire browser epochs and descriptors until a fresh native o
   const populated = () => {
     expect(host.querySelector('section')?.getAttribute('data-state')).toBe('populated');
     expect(host.querySelector('[data-slot="community-activity"]')?.textContent).toContain('7');
-    expect(host.querySelector('[data-slot="conversation-activity"] time')?.getAttribute('datetime')).toBe(
-      '2026-11-01T00:00:00.000Z',
-    );
+    expect(host.querySelector('[data-slot="conversation-activity"] time')).toBeNull();
+    expect(host.querySelectorAll('[data-slot="subject-review"] time')).toHaveLength(1);
     expect(host.querySelector('[data-content-item-slot="actions"] a')).not.toBeNull();
   };
   const retired = () => {
@@ -168,7 +174,12 @@ test('mounted cards retire browser epochs and descriptors until a fresh native o
     expect(host.querySelector('h3, [data-slot="review-citation"], [data-slot="feed-action-bar"]')).toBeNull();
     expect(host.querySelector('[data-slot="community-activity"]')).toBeNull();
     expect(host.querySelector('[data-content-item-slot="actions"]')).toBeNull();
-    expect(host.querySelector('[data-slot="retry"]')?.getAttribute('href')).toBe(href);
+    expect(host.querySelector('[data-slot="retry"]')?.getAttribute('href')?.split('?')[0]).toBe(href.split('?')[0]);
+    expect(
+      Object.fromEntries(
+        new URL(host.querySelector('[data-slot="retry"]')!.getAttribute('href')!, window.location.origin).searchParams,
+      ),
+    ).toEqual(Object.fromEntries(new URL(href, window.location.origin).searchParams));
   };
   try {
     await show();
@@ -219,6 +230,7 @@ test('mounted cards retire browser epochs and descriptors until a fresh native o
       },
       () => {
         href = href.replace('cursor=same', 'cursor=opaque-next');
+        region = regionFor(realm);
       },
     ]) {
       replace();

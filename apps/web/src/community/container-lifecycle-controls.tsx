@@ -70,6 +70,14 @@ function createRecoveryLifecycleAdapter(expectedReader: string, csrfToken: strin
   };
 }
 
+function lifecycleDepartureMessages() {
+  return {
+    title: m.container_lifecycle_leave_title(),
+    unsaved: m.container_lifecycle_leave_unsaved(),
+    pending: m.container_lifecycle_leave_pending(),
+  };
+}
+
 function readMessage(state: LifecycleState) {
   if (state.read.kind === 'loading') return m.container_lifecycle_loading();
   if (state.read.kind !== 'ready') return m.container_lifecycle_unavailable();
@@ -269,7 +277,7 @@ function LifecycleControlsView({
       return;
     }
     focusRequestRef.current = null;
-    destination.focus({ preventScroll: !recovery });
+    destination.focus();
   }, [
     targetKey,
     control,
@@ -284,7 +292,6 @@ function LifecycleControlsView({
     state.busy,
     state.outcome,
     settlementRevision,
-    recovery,
   ]);
   useEffect(() => {
     if (
@@ -303,7 +310,10 @@ function LifecycleControlsView({
   const readOnly = state.read.kind === 'ready' && state.read.snapshot.actions.length === 0 && !presentation.canRetry;
   const problem = state.problem ?? (state.read.kind === 'refused' ? state.read : null);
   const locked = state.busy || state.intent !== null;
-  const showFreshActions = state.outcome === 'none' && actions.length > 0;
+  // A removal receipt can stay visible while the fresh native read offers its own restore action.
+  const restoreAfterRemoval =
+    state.outcome === 'confirmed' && state.intent?.action === 'remove' && state.reviewed && actions.includes('restore');
+  const showFreshActions = (state.outcome === 'none' && actions.length > 0) || restoreAfterRemoval;
   const reasonCanBeSubmitted =
     showFreshActions &&
     state.read.kind === 'ready' &&
@@ -315,6 +325,7 @@ function LifecycleControlsView({
     Boolean(state.reason) &&
     !reasonCanBeSubmitted &&
     (state.intent?.action === 'remove' ||
+      (state.intent?.action === 'restore' && !changedReason) ||
       (state.intent === null && (state.read.kind !== 'ready' || state.read.snapshot.state === 'active')));
   const reviewedConfirmation =
     showFreshActions &&
@@ -322,6 +333,7 @@ function LifecycleControlsView({
     state.read.kind === 'ready' &&
     state.read.snapshot.state !== 'orphaned' &&
     state.read.snapshot.actions.includes(confirmation);
+  const confirmingRestore = reviewedConfirmation && confirmation === 'restore';
   const unresolvedIntent = state.intent !== null && (state.outcome === 'sending' || state.outcome === 'uncertain');
   const acknowledgement = state.outcome === 'confirmed' ? (state.intent?.idempotencyKey ?? '') : '';
   const canReviewRestore =
@@ -333,7 +345,9 @@ function LifecycleControlsView({
     !state.busy &&
     state.reviewed &&
     state.read.kind === 'ready' &&
-    (state.outcome === 'refused' || state.outcome === 'conflict' || state.outcome === 'confirmed');
+    (state.outcome === 'refused' ||
+      state.outcome === 'conflict' ||
+      (state.outcome === 'confirmed' && actions.length > 0 && !restoreAfterRemoval));
   const departureActive = caller.ready && caller.lifetime.current();
   useAuthoringDeparture(
     departureActive && (reasonDraft || reviewedConfirmation || unresolvedIntent),
@@ -342,24 +356,16 @@ function LifecycleControlsView({
     undefined,
     caller.lifetime.retire,
     'container-lifecycle',
-    {
-      title: m.container_lifecycle_leave_title(),
-      unsaved: m.container_lifecycle_leave_unsaved(),
-      pending: m.container_lifecycle_leave_pending(),
-    },
+    lifecycleDepartureMessages(),
   );
   if (!visible || !caller.ready || !caller.lifetime.current()) return null;
   const restored = recovery && state.outcome === 'confirmed' && state.intent?.action === 'restore';
   return (
     <section
       aria-labelledby={`${id}-heading`}
-      className={recovery ? 'border-t pt-5 [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full' : undefined}
+      className={`min-w-0 [overflow-wrap:anywhere] [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full ${recovery ? 'border-t pt-5' : ''}`}
     >
-      <ContentItemFrame
-        as="div"
-        data-slot="content-item-frame"
-        className={recovery ? 'w-full min-w-0 space-y-5' : 'w-full min-w-0 space-y-5 p-5 sm:p-6'}
-      >
+      <ContentItemFrame as="div" data-slot="content-item-frame" className="w-full min-w-0 space-y-4">
         {recovery ? (
           <header className="min-w-0 space-y-3">
             <ContentItemHeading
@@ -397,14 +403,14 @@ function LifecycleControlsView({
               </ContentItemHeading>
               <p className="min-w-0 text-lg font-medium [overflow-wrap:anywhere]">{title}</p>
             </div>
-            <div className="min-w-0 space-y-2 rounded-xl bg-muted/40 p-4">
+            <div className="min-w-0 space-y-2 text-sm leading-6 text-muted-foreground">
               <p
                 ref={readStatusRef}
                 tabIndex={-1}
                 role="status"
                 className="text-sm font-medium [overflow-wrap:anywhere]"
               >
-                {readMessage(state)}
+                {state.outcome === 'confirmed' && state.busy ? m.container_lifecycle_working() : readMessage(state)}
               </p>
               {readOnly ? <p className="text-sm text-muted-foreground">{m.container_lifecycle_read_only()}</p> : null}
             </div>
@@ -416,11 +422,8 @@ function LifecycleControlsView({
               resultBoundaryRef.current = element;
             }}
             tabIndex={-1}
-            className={
-              recovery
-                ? 'min-w-0 space-y-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring'
-                : 'min-w-0 space-y-3'
-            }
+            role={state.outcome === 'confirmed' && !recovery ? 'status' : undefined}
+            className="min-w-0 scroll-mt-[var(--shell-header-height)] space-y-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
           >
             {state.outcome === 'sending' && state.intent ? (
               <div role="status" className="space-y-1 rounded-xl bg-muted p-4 text-sm">
@@ -442,7 +445,7 @@ function LifecycleControlsView({
                 )}
               </div>
             ) : state.outcome === 'confirmed' ? (
-              <div role="status" className="space-y-2 rounded-xl bg-muted p-4 text-sm">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-t pt-3 text-sm leading-6">
                 <p className="font-medium [overflow-wrap:anywhere]">
                   {state.intent?.action === 'remove'
                     ? m.container_lifecycle_removed()
@@ -450,22 +453,22 @@ function LifecycleControlsView({
                 </p>
                 {state.intent?.action === 'restore' ? (
                   state.destination ? (
-                    <a
-                      href={state.destination}
-                      className="inline-flex items-center whitespace-normal font-medium underline underline-offset-4 [overflow-wrap:anywhere]"
-                    >
-                      {m.container_lifecycle_open()}
+                    <a href={state.destination} className={buttonVariants({ className: claimAction })}>
+                      {m.container_lifecycle_open()} <ArrowRight aria-hidden="true" className="rtl:rotate-180" />
                     </a>
                   ) : (
-                    <p className="[overflow-wrap:anywhere]">{m.container_lifecycle_link_unavailable()}</p>
+                    <p className="w-full text-muted-foreground">
+                      {state.busy ? m.rw_claims_checking_destination() : m.container_lifecycle_link_unavailable()}
+                    </p>
                   )
                 ) : null}
                 {state.intent?.action === 'remove' ? (
                   <a
                     href={containerLifecycleRecoveryHref(getLocale(), target)}
-                    className="inline-flex items-center whitespace-normal font-medium underline underline-offset-4 [overflow-wrap:anywhere]"
+                    className="inline-flex min-h-11 max-w-full items-center gap-2 font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     {m.container_lifecycle_recovery_open()}
+                    <ArrowRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
                   </a>
                 ) : null}
               </div>
@@ -572,7 +575,7 @@ function LifecycleControlsView({
               </Field>
             ) : null}
             <div className="flex flex-wrap gap-2">
-              {recovery && reviewedConfirmation
+              {confirmingRestore
                 ? null
                 : actions.map((action) => (
                     <Button
@@ -594,7 +597,7 @@ function LifecycleControlsView({
                   ))}
             </div>
             {reviewedConfirmation ? (
-              <div role="group" aria-labelledby={`${id}-confirm`} className="space-y-3 rounded-xl bg-muted p-4">
+              <div role="group" aria-labelledby={`${id}-confirm`} className="space-y-3 border-s-2 ps-4">
                 <p id={`${id}-confirm`} className="text-sm [overflow-wrap:anywhere]">
                   {recovery
                     ? m.rw_claims_confirm_restore()
@@ -653,27 +656,21 @@ function LifecycleControlsView({
         ) : null}
         {showRetainedReason ? (
           <details className="min-w-0">
-            <NativeDisclosureSummary className="cursor-pointer font-medium underline underline-offset-4">
+            <NativeDisclosureSummary
+              id={`${id}-saved-reason`}
+              className="min-h-11 w-fit max-w-full cursor-pointer content-center text-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            >
               {m.container_lifecycle_reason()}
             </NativeDisclosureSummary>
-            <div className="pt-2">
-              <Field>
-                <FieldLabel htmlFor={`${id}-reason`}>{m.container_lifecycle_reason()}</FieldLabel>
-                <Textarea
-                  id={`${id}-reason`}
-                  className="min-w-0 [overflow-wrap:anywhere]"
-                  value={state.reason}
-                  readOnly
-                  aria-describedby={`${id}-reason-help`}
-                />
-                <p id={`${id}-reason-help`} className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-                  {m.container_lifecycle_reason_help()}
-                </p>
-              </Field>
-            </div>
+            <Textarea
+              aria-labelledby={`${id}-saved-reason`}
+              className="min-w-0 [overflow-wrap:anywhere]"
+              value={state.reason}
+              readOnly
+            />
           </details>
         ) : null}
-        {recovery && reviewedConfirmation ? null : (
+        {confirmingRestore ? null : (
           <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
             <Button
               className="whitespace-normal [overflow-wrap:anywhere]"
@@ -713,7 +710,7 @@ function InjectedLifecycleControls(props: ContainerLifecycleControlsProps & { ad
 /** Default callers bind credentials and cache revision; injected adapters keep their isolated fixture contract. */
 export function ContainerLifecycleControls(props: ContainerLifecycleControlsProps) {
   return (
-    <AuthoringDepartureBoundary sessionBound={false}>
+    <AuthoringDepartureBoundary sessionBound={false} navigationMessages={lifecycleDepartureMessages()}>
       {props.adapter ? (
         <InjectedLifecycleControls {...props} adapter={props.adapter} />
       ) : (

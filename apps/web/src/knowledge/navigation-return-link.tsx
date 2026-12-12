@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react';
-import { knowledgeControl, knowledgeLink } from './workspace';
+import { knowledgeActionLink, knowledgeControl, knowledgeLink } from './workspace';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useLayoutEffect } from 'react';
 import { Link, useRouter } from '@tanstack/react-router';
@@ -61,9 +61,10 @@ export function KnowledgeNavigationReturnLink({
     <div className={embedded ? 'min-w-0' : 'mx-auto w-full min-w-0 max-w-6xl px-4 pt-4 sm:px-6'}>
       <Link
         to="/knowledge/notebooks/$notebookId"
+        activeOptions={{ exact: true }}
         params={{ notebookId: address.notebookId }}
         preload={false}
-        className={`${knowledgeNavigationLink} min-h-10 gap-2 text-sm`}
+        className={`${knowledgeActionLink} gap-2 text-sm`}
         onClick={(event) => {
           if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
           const orientation = createKnowledgeNavigationFocus();

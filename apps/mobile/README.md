@@ -29,6 +29,13 @@ Use a localized Web Book address with its explicit published release, and an occ
 chapter. Android forwards the path and search to the existing Web router. A warm link enters WebView history. Android
 Back returns to the prior Web history entry, or backgrounds the app when no earlier entry exists.
 
+An exact chapter pins its release and occurrence with either `bodyDocument` for an original chapter
+in the path catalogue or `bodyPost` for a reused Post. The pin includes `bodyRevision`, `bodySha256`
+and any selected `bodyLanguage`. Android validates the same pin on Web re-entry, including returns
+from playback and sign-in. Online, reopening the same link requests a fresh read. Offline, Android
+extracts the exact download address from the Web link, leaving out navigation context. Recreating
+the activity restores the chapter the reader reached after following the initial link.
+
 For private testing, the app also accepts `com.rezics.mobile://open/<locale>/books/<id>/read?release=…`. An
 unverified canonical HTTPS link can be sent directly to the test app with a package-qualified Android intent. An
 ordinary HTTPS link needs the `rezics.com` Digital Asset Links association for the installed signing certificate.
@@ -68,6 +75,13 @@ The Web reader can explicitly retain a complete CC0 chapter at its exact reading
 The Android library holds up to eight chapters in app-private storage, scoped to the serving Web origin.
 Each download can be reopened or removed independently. Saving another chapter at capacity requires removing a
 download first. Saving the same exact chapter updates its existing entry.
+
+Before saving or reopening a copy, Android checks the retention permission, language, licence and
+SHA-256 of the decoded bytes. The manifest must name the same catalogue and chapter document
+or the corresponding thread and Post. Mixed targets and catalogue openings are ineligible.
+The source kind, release, revision and selected language distinguish downloads even when body IDs coincide.
+Each viewer can save a separate position in the same download. Saving or clearing one viewer’s position
+leaves the others intact. Removing the chapter removes all its device positions.
 
 `android:sync:offline` packages the existing Web reader and its assets in the debug APK. When Android starts offline,
 the app opens a retained chapter and the reader can navigate to another exact downloaded chapter through its library.

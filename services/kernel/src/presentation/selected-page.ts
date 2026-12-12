@@ -19,7 +19,7 @@ type Authority = {
 };
 export type SelectedPage = {
   context: SelectedContext;
-  realm: RealmView;
+  realm: RealmView & { contextId: string };
   publication: PublicationHead | null;
   subject: string;
 };
@@ -47,7 +47,7 @@ async function contextAuthority(authority: Authority, id: string): Promise<void>
 export async function selectPage(authority: Authority, realmId: string, subject: string): Promise<SelectedPage> {
   return authority.run(async () => {
     const realm = await readRealm(authority.deps, authority.actor, realmId, { deadline: authority.deadline });
-    if (!realm) throw new ProblemError('not_found');
+    if (!realm || realm.contextId === null) throw new ProblemError('not_found');
     const publication = await readPublication(authority.deps, realmId, subject, {
       actor: authority.actor,
       deadline: authority.deadline,
@@ -57,7 +57,7 @@ export async function selectPage(authority: Authority, realmId: string, subject:
         ? { id: GLOBAL_CONTEXT, population: { kind: 'global' } }
         : { id: realm.contextId, population: { kind: 'realm', id: realm.realmId, title: realm.title } };
     await contextAuthority(authority, context.id);
-    return { context, realm, publication, subject };
+    return { context, realm: { ...realm, contextId: realm.contextId }, publication, subject };
   });
 }
 
@@ -75,7 +75,7 @@ export async function guardSelectedPage(
     const realm = await readRealm(authority.deps, authority.actor, selected.realm.realmId, {
       deadline: authority.deadline,
     });
-    if (!realm) throw new ProblemError('not_found');
+    if (!realm || realm.contextId === null) throw new ProblemError('not_found');
     const publication = await readPublication(authority.deps, realm.realmId, selected.subject, {
       actor: authority.actor,
       deadline: authority.deadline,

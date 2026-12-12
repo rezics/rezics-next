@@ -1,7 +1,9 @@
+import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { CandidateViewerActions } from '../src/subject/candidate-contract';
 import type { PeopleRead } from '../src/features/catalogue/people-profile';
 import type { FactCommand, FactResult } from '../src/features/catalogue/subject-facts';
 import type { AddonRead } from '../src/features/catalogue/addon-profile';
@@ -24,6 +26,10 @@ test('People credit and Addon base references share installed parts without chan
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
+    HTMLButtonElement: window.HTMLButtonElement,
+    HTMLInputElement: window.HTMLInputElement,
+    ShadowRoot: window.ShadowRoot,
+    NodeFilter: window.NodeFilter,
     Element: window.Element,
     Node: window.Node,
     Document: window.Document,
@@ -275,7 +281,17 @@ test('People credit and Addon base references share installed parts without chan
 
       const loaded = await currentPerson.transport.load();
       if (!loaded.ok || !loaded.public) throw new Error('Expected supplied current person');
-      const currentRead = { ...loaded, public: loaded.public, work: currentPerson.work, credits: ['schema:author'] };
+      const actions: CandidateViewerActions = {
+        subject: { state: 'available', actions: [] },
+        context: { state: 'available', actions: [{ action: 'statement:propose', operations: ['subject.propose'] }] },
+      };
+      const currentRead = {
+        ...loaded,
+        public: loaded.public,
+        work: currentPerson.work,
+        credits: ['schema:author'],
+        actions,
+      };
       const nested = {
         ok: true as const,
         public: currentRead.public,
@@ -333,7 +349,16 @@ test('People credit and Addon base references share installed parts without chan
         act(async () => user.click(within(scope).getByRole('button', { name })));
       const field = () =>
         within(host).getByRole('region', { name: currentRead.release.properties['schema:url']!.labels.en! });
-      const value = () => within(field()).getByRole('textbox', { name: m.correction_value() }) as HTMLInputElement;
+      const value = () => {
+        const replacement = within(field()).getByRole('heading', { name: m.correction_replacement() }).closest('section');
+        if (!replacement) throw new Error('Missing URL replacement section');
+        return within(replacement).getByRole('textbox', { name: m.correction_url() });
+      };
+      const chooseRelation = async () => {
+        const property = within(host).getByRole('combobox', { name: m.relation_property() });
+        await chooseSelect(property, nested.fields[0]!.label);
+        expect(selectValue(property)).toBe(nested.fields[0]!.id);
+      };
       const citation = () => within(host).getByRole('textbox', { name: m.relation_citation() }) as HTMLInputElement;
       const retired = () => {
         for (const text of [
@@ -354,10 +379,12 @@ test('People credit and Addon base references share installed parts without chan
         await user.clear(value());
         await user.type(value(), 'https://example.org/private');
       });
-      await act(async () =>
-        user.selectOptions(within(host).getByRole('combobox', { name: m.relation_property() }), nested.fields[0]!.id),
-      );
+      await chooseRelation();
       await act(async () => user.type(citation(), 'https://example.org/private-citation'));
+      const send = () => within(host).getByRole('button', { name: m.facts_submit() });
+      expect(send().disabled).toBe(true);
+      await click(m.facts_review());
+      expect(send().disabled).toBe(false);
       await click(m.facts_submit());
       expect(commands).toHaveLength(1);
       const exact = structuredClone(commands[0]!);
@@ -396,9 +423,10 @@ test('People credit and Addon base references share installed parts without chan
       for (const failure of failures) {
         personNext = failure;
         await click(m.correction_retry());
-        await waitFor(() =>
-          expect(within(host).getByRole('button', { name: m.correction_retry() }).hasAttribute('disabled')).toBe(false),
-        );
+        await waitFor(() => {
+          const retry = within(host).getByRole('button', { name: m.correction_retry() });
+          expect(retry.matches(':disabled, [aria-disabled="true"]')).toBe(false);
+        });
         retired();
       }
       const recovered = structuredClone(currentRead);
@@ -439,9 +467,7 @@ test('People credit and Addon base references share installed parts without chan
       );
       expect(host.innerHTML).not.toContain('old-session-candidate');
       expect(within(field()).queryByRole('textbox')).toBeNull();
-      await act(async () =>
-        user.selectOptions(within(host).getByRole('combobox', { name: m.relation_property() }), nested.fields[0]!.id),
-      );
+      await chooseRelation();
       expect(citation().value).toBe('');
       personNext = new Promise((resolve) => {
         finishPerson = resolve;

@@ -9,7 +9,7 @@ import type { KnowledgeNavigationFrontier } from './navigation-model';
 import type { KnowledgeNavigationReturn, KnowledgeNavigationRestoration } from './navigation-return';
 import { useKnowledgeNavigationOrientation } from './navigation-focus';
 import { knowledgeNavigationControl as control, knowledgeNavigationLink as link } from './navigation-return-link';
-import { KnowledgeOrganizationReading } from './organization-model';
+import { KnowledgeOrganizationReading, organizationParentPath } from './organization-model';
 import type { OrganizationOperations } from './organization-read';
 import { organizationCopy } from './organization-copy';
 
@@ -110,8 +110,8 @@ export function KnowledgeOrganizationPage({
   const parentTitle = frontier.breadcrumbs.at(-1)?.title ?? root;
   const sourceParentPlacementId = (source: NonNullable<typeof snapshot.source>) =>
     source.frontier.request.kind === 'history' ? null : source.frontier.request.parentPlacementId;
-  const sourceParentTitle = (source: NonNullable<typeof snapshot.source>) =>
-    source.frontier.breadcrumbs.at(-1)?.title ?? root;
+  const sourceParentPath = (source: NonNullable<typeof snapshot.source>) =>
+    organizationParentPath(source.frontier, root);
   const reviewDestinationPlacementId = review ? review.intent.destinationParentPlacementId : parentPlacementId;
   const reviewOrder = review?.before ? `${copy.before}: ${review.before}` : copy.end;
   const remember = (documentId: string) => {
@@ -233,21 +233,21 @@ export function KnowledgeOrganizationPage({
                 <dd className="break-all font-mono text-xs">{snapshot.source.row.placementId}</dd>
                 <dt className="text-muted-foreground">{copy.parent}</dt>
                 <dd className="min-w-0 break-words">
-                  {sourceParentTitle(snapshot.source)}
+                  {sourceParentPath(snapshot.source)}
                   {sourceParentPlacementId(snapshot.source) && (
                     <span className="ml-2 break-all font-mono text-xs">{sourceParentPlacementId(snapshot.source)}</span>
                   )}
                 </dd>
                 <dt className="text-muted-foreground">{copy.destination}</dt>
                 <dd className="min-w-0 break-words">
-                  {parentTitle}
+                  {organizationParentPath(frontier, root)}
                   {parentPlacementId && <span className="ml-2 break-all font-mono text-xs">{parentPlacementId}</span>}
                 </dd>
               </dl>
               {command === 'preparing' && <p role="status">{copy.preparing}</p>}
               {command === 'idle' && (
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" className={control} onClick={actions.cancel}>
+                  <Button variant="outline" className={control} onClick={(event) => activate(event, actions.cancel)}>
                     {copy.cancel}
                   </Button>
                   {snapshot.state === 'ready' && page?.kind === 'outline' && (
@@ -284,7 +284,7 @@ export function KnowledgeOrganizationPage({
             </dd>
             <dt className="text-muted-foreground">{copy.parent}</dt>
             <dd className="min-w-0 break-words">
-              {sourceParentTitle(review.source)}
+              {sourceParentPath(review.source)}
               {sourceParentPlacementId(review.source) && (
                 <span className="ml-2 break-all font-mono text-xs">{sourceParentPlacementId(review.source)}</span>
               )}
@@ -312,7 +312,14 @@ export function KnowledgeOrganizationPage({
               <Button className={control} onClick={actions.confirm}>
                 {copy.confirm}
               </Button>
-              <Button variant="outline" className={control} onClick={actions.cancel}>
+              <Button
+                variant="outline"
+                className={control}
+                onClick={(event) => activate(event, actions.changeDestination)}
+              >
+                {copy.change_destination}
+              </Button>
+              <Button variant="outline" className={control} onClick={(event) => activate(event, actions.cancel)}>
                 {copy.cancel}
               </Button>
             </div>
@@ -528,7 +535,9 @@ export function KnowledgeOrganizationPage({
                       <Button
                         variant="outline"
                         className={control}
-                        disabled={frontier.breadcrumbs.length >= 32}
+                        disabled={
+                          frontier.breadcrumbs.length >= 32 || snapshot.source?.row.placementId === row.placementId
+                        }
                         onClick={(event) => activate(event, () => actions.children(row))}
                       >
                         {m.knowledge_navigation_children({}, options)}

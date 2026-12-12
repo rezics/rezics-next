@@ -19,6 +19,7 @@ import {
   hostedHistoryRequest,
   hostedOwnerBinding,
   hostedOwnerViewer,
+  type HostedOwnerViewer,
   hostedKey,
   hostedPublish,
   hostedRevise,
@@ -72,11 +73,30 @@ export const createHostedBook = createServerFn({ method: 'POST' })
     admitted(data.locale, (native, signal) => native.create(data.body, data.idempotencyKey, signal), true),
   );
 
+/** Bind full-outline mutations to the same fresh owner session as point commands, including retries. */
+function admittedEdit<T>(
+  input: { catalogueId: string; expectedViewer: HostedOwnerViewer; locale?: Locale | undefined },
+  run: (native: ReturnType<typeof createHostedBookNative>, signal: AbortSignal) => Promise<StudioResult<T>>,
+): Promise<StudioResult<T>> {
+  return admittedOwner(
+    input.locale,
+    async (native, accountId, signal) => {
+      if (input.expectedViewer.accountId !== accountId)
+        return hostedFailure('denied', m.studio_book_account({}, { locale: input.locale ?? getLocale() }));
+      const owner = await native.readOwn(accountId, input.catalogueId, signal, input.expectedViewer);
+      if (!owner.ok) return owner;
+      return run(native, signal);
+    },
+    true,
+  );
+}
+
 export const reviseHostedBook = createServerFn({ method: 'POST' })
   .validator((input: unknown) =>
     v.parse(
       v.strictObject({
         catalogueId: hostedId,
+        expectedViewer: hostedOwnerViewer,
         body: hostedRevise,
         idempotencyKey: hostedKey,
         locale: uiLocale,
@@ -85,11 +105,7 @@ export const reviseHostedBook = createServerFn({ method: 'POST' })
     ),
   )
   .handler(({ data }) =>
-    admitted(
-      data.locale,
-      (native, signal) => native.revise(data.catalogueId, data.body, data.idempotencyKey, signal),
-      true,
-    ),
+    admittedEdit(data, (native, signal) => native.revise(data.catalogueId, data.body, data.idempotencyKey, signal)),
   );
 
 export const bindHostedChapterLanguage = createServerFn({ method: 'POST' })
@@ -97,6 +113,7 @@ export const bindHostedChapterLanguage = createServerFn({ method: 'POST' })
     v.parse(
       v.strictObject({
         catalogueId: hostedId,
+        expectedViewer: hostedOwnerViewer,
         occurrenceId: hostedId,
         body: hostedBindLanguage,
         idempotencyKey: hostedKey,
@@ -106,13 +123,10 @@ export const bindHostedChapterLanguage = createServerFn({ method: 'POST' })
     ),
   )
   .handler(({ data }) =>
-    admitted(
-      data.locale,
-      (native, signal) =>
-        native.bindLanguage
-          ? native.bindLanguage(data.catalogueId, data.occurrenceId, data.body, data.idempotencyKey, signal)
-          : Promise.resolve(hostedFailure('unavailable', 'Chapter language association is unavailable.')),
-      true,
+    admittedEdit(data, (native, signal) =>
+      native.bindLanguage
+        ? native.bindLanguage(data.catalogueId, data.occurrenceId, data.body, data.idempotencyKey, signal)
+        : Promise.resolve(hostedFailure('unavailable', 'Chapter language association is unavailable.')),
     ),
   );
 
@@ -121,6 +135,7 @@ export const publishHostedBook = createServerFn({ method: 'POST' })
     v.parse(
       v.strictObject({
         catalogueId: hostedId,
+        expectedViewer: hostedOwnerViewer,
         body: hostedPublish,
         idempotencyKey: hostedKey,
         locale: uiLocale,
@@ -129,11 +144,7 @@ export const publishHostedBook = createServerFn({ method: 'POST' })
     ),
   )
   .handler(({ data }) =>
-    admitted(
-      data.locale,
-      (native, signal) => native.publish(data.catalogueId, data.body, data.idempotencyKey, signal),
-      true,
-    ),
+    admittedEdit(data, (native, signal) => native.publish(data.catalogueId, data.body, data.idempotencyKey, signal)),
   );
 
 async function admittedOwner<T>(
@@ -215,19 +226,7 @@ export const hostedOutlineWindowNative: HostedOutlineWindowNative = {
 
 export const writeHostedDraftPoint = createServerFn({ method: 'POST' })
   .validator((input: unknown) => v.parse(hostedDraftPointRequest, input))
-  .handler(({ data }) =>
-    admittedOwner(
-      undefined,
-      async (native, accountId, signal) => {
-        if (data.expectedViewer.accountId !== accountId)
-          return hostedFailure('denied', 'This book belongs to a different account.');
-        const owner = await native.readOwn(accountId, data.catalogueId, signal, data.expectedViewer);
-        if (!owner.ok) return owner;
-        return native.writeDraftPoint(data, signal);
-      },
-      true,
-    ),
-  );
+  .handler(({ data }) => admittedEdit(data, (native, signal) => native.writeDraftPoint(data, signal)));
 
 export const readHostedMetadata = createServerFn({ method: 'GET' })
   .validator((input: unknown) => v.parse(hostedSelection, input))
@@ -235,19 +234,7 @@ export const readHostedMetadata = createServerFn({ method: 'GET' })
 
 export const writeHostedPublicationPoint = createServerFn({ method: 'POST' })
   .validator((input: unknown) => v.parse(hostedPublicationPointRequest, input))
-  .handler(({ data }) =>
-    admittedOwner(
-      undefined,
-      async (native, accountId, signal) => {
-        if (data.expectedViewer.accountId !== accountId)
-          return hostedFailure('denied', 'This Book belongs to a different account.');
-        const owner = await native.readOwn(accountId, data.catalogueId, signal, data.expectedViewer);
-        if (!owner.ok) return owner;
-        return native.writePublicationPoint(data, signal);
-      },
-      true,
-    ),
-  );
+  .handler(({ data }) => admittedEdit(data, (native, signal) => native.writePublicationPoint(data, signal)));
 
 export const hostedPublicationPointNative: HostedPublicationPointNative & Pick<HostedBookNative, 'readOwn'> = {
   ...hostedOutlineWindowNative,
@@ -270,19 +257,7 @@ export const hostedPublicationPointNative: HostedPublicationPointNative & Pick<H
 
 export const appendHostedRootChapter = createServerFn({ method: 'POST' })
   .validator((input: unknown) => v.parse(hostedRootAppendRequest, input))
-  .handler(({ data }) =>
-    admittedOwner(
-      undefined,
-      async (native, accountId, signal) => {
-        if (data.expectedViewer.accountId !== accountId)
-          return hostedFailure('denied', 'This book belongs to a different account.');
-        const owner = await native.readOwn(accountId, data.catalogueId, signal, data.expectedViewer);
-        if (!owner.ok) return owner;
-        return native.appendRootChapter(data, signal);
-      },
-      true,
-    ),
-  );
+  .handler(({ data }) => admittedEdit(data, (native, signal) => native.appendRootChapter(data, signal)));
 
 export const hostedRootAppendNative: HostedRootAppendNative &
   HostedOutlineWindowNative &
@@ -364,22 +339,29 @@ export const hostedBookNative: HostedBookNative = {
       createHostedBook({ data: { body, idempotencyKey, locale }, signal, headers }),
     );
   },
-  bindLanguage: (catalogueId, occurrenceId, body, idempotencyKey, signal) => {
+  bindLanguage: (catalogueId, occurrenceId, body, idempotencyKey, signal, expectedViewer) => {
     const locale = getLocale();
+    if (!expectedViewer) return Promise.resolve(hostedFailure('denied', m.studio_visit_ended({}, { locale })));
     return hostedBrowserMutation(locale, (headers) =>
-      bindHostedChapterLanguage({ data: { catalogueId, occurrenceId, body, idempotencyKey, locale }, signal, headers }),
+      bindHostedChapterLanguage({
+        data: { catalogueId, occurrenceId, body, idempotencyKey, expectedViewer, locale },
+        signal,
+        headers,
+      }),
     );
   },
-  revise: (catalogueId, body, idempotencyKey, signal) => {
+  revise: (catalogueId, body, idempotencyKey, signal, expectedViewer) => {
     const locale = getLocale();
+    if (!expectedViewer) return Promise.resolve(hostedFailure('denied', m.studio_visit_ended({}, { locale })));
     return hostedBrowserMutation(locale, (headers) =>
-      reviseHostedBook({ data: { catalogueId, body, idempotencyKey, locale }, signal, headers }),
+      reviseHostedBook({ data: { catalogueId, body, idempotencyKey, expectedViewer, locale }, signal, headers }),
     );
   },
-  publish: (catalogueId, body, idempotencyKey, signal) => {
+  publish: (catalogueId, body, idempotencyKey, signal, expectedViewer) => {
     const locale = getLocale();
+    if (!expectedViewer) return Promise.resolve(hostedFailure('denied', m.studio_visit_ended({}, { locale })));
     return hostedBrowserMutation(locale, (headers) =>
-      publishHostedBook({ data: { catalogueId, body, idempotencyKey, locale }, signal, headers }),
+      publishHostedBook({ data: { catalogueId, body, idempotencyKey, expectedViewer, locale }, signal, headers }),
     );
   },
 };

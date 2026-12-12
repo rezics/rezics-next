@@ -5,6 +5,7 @@ import { access, mkdir, mkdtemp, readFile, readlink, realpath, rm, writeFile } f
 import { createConnection, createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
 import { developmentProfileName } from '../src/development-profile';
+import { isBookChapterCheckpoint } from '../src/protocol';
 import type { WorkspacePin, WorkspaceState } from '../src/workspace-restore';
 
 type Chapter = { path: string; text: string };
@@ -316,15 +317,8 @@ function chapterFixture(value: string | undefined): ChapterFixture | undefined {
       'Supply a visible chapter paragraph.',
     );
     assert.ok(typeof path === 'string', 'Supply a relative exact chapter path.');
-    const url = new URL(path, 'http://127.0.0.1');
-    assert.match(url.pathname, /^\/[a-zA-Z-]+\/books\/[0-9a-f-]+\/read$/u);
-    assert.equal(path, url.pathname + url.search, 'A chapter fixture must use a relative path without a fragment.');
-    assert.deepEqual(
-      [...url.searchParams.keys()],
-      ['view', 'release', 'occurrence', 'bodyPost', 'bodyRevision', 'bodySha256', 'bodyLanguage'],
-      'Supply the exact canonical chapter coordinates.',
-    );
-    assert.equal(url.searchParams.get('view'), 'chapter');
+    assert.ok(isBookChapterCheckpoint(path), 'Supply the exact canonical chapter coordinates.');
+    assert.ok(new URL(path, 'http://127.0.0.1').searchParams.has('bodyLanguage'), 'Pin the fixture language.');
     return { path, text };
   };
   const cold = validate(input.cold);

@@ -31,8 +31,9 @@ import type { ReadCredentialMode } from '../session/reader';
 import { defaultReader, type Reader } from '../subject/reader';
 import { loadReader } from '../subject/load-reader';
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
-import { NotFoundPage, StatusPage } from '../shell/shell';
+import { StatusPage } from '../shell/shell';
 import { RouteState } from '../shell/route-state';
+import { selectionRecovery } from './selection-recovery';
 import {
   SecondaryNavigation,
   secondarySearchLinks,
@@ -63,6 +64,7 @@ import { useSession } from '../session/query';
 import { zoneLabel, zonePageTitle, zoneRouteHeading } from './zone-title';
 import { zoneRouteHref } from './destinations';
 import { ZoneReaderPath } from './reader-path';
+import { readingComponents, readingSections, ZoneReadingSections } from './reading-sections';
 import { zoneNavigationDestinations } from './navigation';
 import { PageSectionLinkContext } from '../features/pages/layout';
 import { CatalogueContextExpected } from '../features/pages/catalogue-list-context/secondary';
@@ -214,9 +216,17 @@ function retryDelay(value: string): number {
 const maxAutomaticContinuations = 4;
 
 function continuationAfter(attempted: ZonePageInput, outcome: ZonePageRouteOutcome): ZonePageInput {
-  return outcome.kind === 'preparing' && outcome.cursor !== undefined
-    ? { ...attempted, cursor: outcome.cursor }
-    : attempted;
+  if (outcome.kind === 'preparing' && outcome.cursor !== undefined) return { ...attempted, cursor: outcome.cursor };
+  if (!outcome.cursorRestarted) return attempted;
+  const first = { ...attempted };
+  delete first.cursor;
+  return first;
+}
+
+// Never promote a preparation token to the address of the list a reader opened.
+function resumedRead(previous: ZoneReadBoundaryState, next: ZonePageRouteOutcome) {
+  const outcome: ZonePageRouteOutcome = previous.outcome.cursorRestarted ? { ...next, cursorRestarted: true } : next;
+  return { outcome, continuation: continuationAfter(previous.continuation, next) };
 }
 
 type ZoneRecoveryFocusCandidate = {
@@ -376,8 +386,7 @@ export function ZoneReadBoundary({
               previous.visit === visit
                 ? {
                     ...previous,
-                    outcome: next,
-                    continuation: continuationAfter(previous.continuation, next),
+                    ...resumedRead(previous, next),
                     automaticContinuations: previous.automaticContinuations + 1,
                   }
                 : previous,
@@ -385,7 +394,9 @@ export function ZoneReadBoundary({
           },
           () => {
             if (!active || activeVisit.current !== visit || retrySequence.current !== sequence) return;
-            setState((previous) => (previous.visit === visit ? { ...previous, outcome: { kind: 'error' } } : previous));
+            setState((previous) =>
+              previous.visit === visit ? { ...previous, ...resumedRead(previous, { kind: 'error' }) } : previous,
+            );
           },
         );
       },
@@ -462,8 +473,7 @@ export function ZoneReadBoundary({
           previous.visit === visit
             ? {
                 ...previous,
-                outcome: next,
-                continuation: continuationAfter(previous.continuation, next),
+                ...resumedRead(previous, next),
                 retrying: false,
               }
             : previous,
@@ -485,7 +495,9 @@ export function ZoneReadBoundary({
           keyboardRecovery.current = undefined;
         }
         setState((previous) =>
-          previous.visit === visit ? { ...previous, outcome: { kind: 'error' }, retrying: false } : previous,
+          previous.visit === visit
+            ? { ...previous, ...resumedRead(previous, { kind: 'error' }), retrying: false }
+            : previous,
         );
       },
     );
@@ -541,13 +553,16 @@ export function ZoneReadBoundary({
         retryDisabled={!retryReady}
       />,
     );
-  if (outcome.kind === 'missing') return recoveryRegion(m.not_found_heading(), <NotFoundPage />);
+  const resetSelection = selectionRecovery(!!request.selection && 'route' in request.target);
+  if (outcome.kind === 'missing')
+    return recoveryRegion(m.not_found_heading(), <RouteState kind="missing" recovery={resetSelection} />);
   return recoveryRegion(
     m.error_heading(),
     <RouteState
       kind="error"
       heading={m.error_heading()}
       message={m.error_message()}
+      recovery={resetSelection}
       onRetry={retry}
       retrying={current.retrying}
     />,
@@ -614,14 +629,16 @@ export function ZoneComposedPage({
   const listHref =
     visit.target.kind === 'route' ? (node: string, cursor?: string) => slots.listHref(node, cursor) : undefined;
   const route = visit.target.kind === 'route' ? visit.target.route : '';
-  const clusterScope =
+  const routed =
     visit.target.kind === 'route' &&
     page.zone.id === visit.zoneId &&
     page.template.scope === 'route' &&
-    page.template.key === route
-      ? { zone: page.zone.id, revision: page.zone.revision, target: { route } }
-      : undefined;
+    page.template.key === route;
+  const clusterScope = routed ? { zone: page.zone.id, revision: page.zone.revision, target: { route } } : undefined;
   const document = page.document as CompositionDocument;
+  const reading = routed && !books ? document : undefined;
+  const sections = useMemo(() => (reading ? readingSections(reading, visit.locale) : []), [reading, visit.locale]);
+  const components = books ? bookPageComponents : sections.length ? readingComponents : undefined;
   return (
     <ZoneShell zone={page.zone} locale={visit.locale} route={route}>
       <ZonePageSurface zone={page.zone} document={document}>
@@ -636,7 +653,7 @@ export function ZoneComposedPage({
                   messages={subjectPageMessages(visit.locale)}
                   link={link ?? memberLink}
                   currentHref={slots.currentHref}
-                  {...(books ? { components: bookPageComponents } : {})}
+                  {...(components ? { components } : {})}
                   {...(listHref ? { listHref } : {})}
                   memberHref={memberHref}
                   renderJsonLd={false}
@@ -646,6 +663,12 @@ export function ZoneComposedPage({
             </CatalogueContextExpected.Provider>
           );
           if (books) return <BookPage context={books}>{content}</BookPage>;
+          if (reading && (sections.length || slots.readableLists.size))
+            return (
+              <ZoneReadingSections address={slots.currentHref} sections={sections} readableLists={slots.readableLists}>
+                {content}
+              </ZoneReadingSections>
+            );
           return (
             <>
               {content}

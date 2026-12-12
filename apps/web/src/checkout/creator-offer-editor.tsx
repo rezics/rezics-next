@@ -16,6 +16,7 @@ import { FormActions, FormFields, FormSection } from '@rezics/ui/form-layout';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
+import { editionRevisionDate, editionSubjectName } from '../content-editions/edition-identity';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
 import {
@@ -381,6 +382,19 @@ function CreatorOfferForm({
   // The selected edition and its price facts are the observed create operand, including on retry.
   const [draftEditor, setDraftEditor] = useState(resume?.editor);
   const editor = draftEditor ?? data.editor;
+  // The draft pins the sale terms. Only a matching current read can disclose the work's title.
+  const currentEdition =
+    data.editor.kind === 'ready' || data.editor.kind === 'price-unavailable' ? data.editor.edition : null;
+  const identity =
+    editor.kind === 'ready' &&
+    currentEdition?.editionId === editor.edition.editionId &&
+    currentEdition.creatorAccountId === editor.edition.creatorAccountId &&
+    currentEdition.editionRevision === editor.edition.editionRevision &&
+    currentEdition.revisionId === editor.edition.revisionId &&
+    currentEdition.sha256 === editor.edition.sha256 &&
+    currentEdition.targetSubjectId === editor.edition.targetSubjectId
+      ? currentEdition.identity
+      : undefined;
   if (!draftEditor && !pending.current && !result) key.current = createKey;
   const rules = submittedRules.current ?? (editor.kind === 'ready' ? editor.schema.configuredSaleCurrencies : []);
   const rule = rules.find((row) => row.currency === currency);
@@ -559,14 +573,27 @@ function CreatorOfferForm({
           <div className="grid min-w-0 items-start gap-6 border-t pt-5 @min-[48rem]/editor:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] @min-[48rem]/editor:gap-10">
             <section aria-labelledby={`${fieldId}-version`} className="min-w-0">
               <CreatorOfferWorkspacePanel className="space-y-4">
-                <h2 id={`${fieldId}-version`} className="text-lg font-semibold">
-                  {m.creator_edition()}
-                </h2>
-                <p className="text-sm leading-relaxed text-muted-foreground">{m.creator_fixed_version()}</p>
-                <dl className="min-w-0 text-sm">
+                <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
+                  <h2 id={`${fieldId}-version`} className="text-sm font-medium text-muted-foreground">
+                    {m.creator_edition()}
+                  </h2>
+                  <p className="text-xl leading-snug font-semibold">
+                    <bdi lang={identity?.subject.label?.language}>{editionSubjectName(identity?.subject)}</bdi>
+                  </p>
+                  <p className="text-sm font-medium">
+                    {m.creator_editions_version({ version: editor.edition.editionRevision })}
+                  </p>
+                  {identity?.revisionCreatedAt && (
+                    <p className="text-sm text-muted-foreground">
+                      {m.edition_identity_revision_date({ date: editionRevisionDate(identity.revisionCreatedAt) })}
+                    </p>
+                  )}
+                </div>
+                <dl className="flex min-w-0 flex-wrap gap-x-2 gap-y-1 border-y py-3 text-sm">
                   <dt className="text-muted-foreground">{m.creator_licence()}</dt>
-                  <dd className="min-w-0 [overflow-wrap:anywhere]">{editor.edition.licence}</dd>
+                  <dd className="min-w-0 font-medium [overflow-wrap:anywhere]">{editor.edition.licence}</dd>
                 </dl>
+                <p className="text-sm leading-relaxed text-muted-foreground">{m.creator_fixed_version()}</p>
                 <p className="text-sm leading-relaxed">{m.creator_current_rights()}</p>
                 {data.editor.kind === 'price-unavailable' && (
                   <p role="status" className="text-sm leading-relaxed">
@@ -668,14 +695,15 @@ function CreatorOfferForm({
                     </Button>
                   )}
                   {result?.kind === 'saved' ? (
-                    <Button
-                      nativeButton={false}
-                      size="lg"
-                      className="h-auto min-h-10 py-2 text-center whitespace-normal"
-                      render={<a href={`/${locale}/offers/${result.id}`} />}
+                    <a
+                      href={`/${locale}/offers/${result.id}`}
+                      className={buttonVariants({
+                        size: 'lg',
+                        className: 'h-auto min-h-11 max-w-full py-2 text-center whitespace-normal',
+                      })}
                     >
                       {m.creator_view_offer()}
-                    </Button>
+                    </a>
                   ) : (
                     <Button
                       type="submit"

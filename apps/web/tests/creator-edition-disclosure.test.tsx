@@ -18,15 +18,53 @@ import { configuredPriceExample } from '../src/kernel/fake/creator-offers';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
-afterAll(() => mock.restore());
 
-const offers = await import('../src/checkout/creator-offers');
-const { CreatorOfferEditor } = await import('../src/checkout/creator-offer-editor');
-const { m } = await import('../src/paraglide/messages.js');
-const { getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
+// Base UI binds its portal environment at import. Keep one live document for this file,
+// with a fresh host and a separate React root for each editor.
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
+const window = new Window({ url: 'https://site.test/en/creator/offers/new' });
+const globals = {
+  window,
+  document: window.document,
+  navigator: window.navigator,
+  HTMLElement: window.HTMLElement,
+  HTMLInputElement: window.HTMLInputElement,
+  HTMLButtonElement: window.HTMLButtonElement,
+  HTMLFormElement: window.HTMLFormElement,
+  Element: window.Element,
+  Node: window.Node,
+  NodeFilter: window.NodeFilter,
+  Document: window.Document,
+  ShadowRoot: window.ShadowRoot,
+  DocumentFragment: window.DocumentFragment,
+  MutationObserver: window.MutationObserver,
+  ResizeObserver: window.ResizeObserver,
+  Event: window.Event,
+  getComputedStyle: window.getComputedStyle.bind(window),
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
+  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+for (const [key, value] of Object.entries(globals))
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+
+afterAll(async () => {
+  mock.restore();
+  await window.happyDOM.close();
+  for (const [key, descriptor] of previous) {
+    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+    else Reflect.deleteProperty(globalThis, key);
+  }
+});
+
+const { createRoot } = await import('react-dom/client');
+const { CreatorOfferEditor } = await import('../src/checkout/creator-offer-editor');
+const offers = await import('../src/checkout/creator-offers');
+const { m } = await import('../src/paraglide/messages.js');
+const { getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
 const id = (n: number) => `019a2100-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const ready = {
   selling: true,
@@ -36,7 +74,11 @@ const ready = {
     kind: 'ready',
     edition: {
       editionId: id(1),
-      editionRevision: id(2),
+      editionRevision: '2',
+      identity: {
+        subject: { id: id(3), kind: 'available', label: { value: '夜の航路', language: 'ja' } },
+        revisionCreatedAt: '2026-10-31T12:00:00.000Z',
+      },
       state: 'published',
       targetSubjectId: id(3),
       creatorAccountId: id(4),
@@ -52,7 +94,6 @@ const admitted: CreatorOfferGuard = { isCurrent: () => true, csrfToken: () => 'c
 async function staticSurface() {
   const previousLocale = getLocale;
   overwriteGetLocale(() => 'en');
-  const window = new Window({ url: 'https://site.test/en/creator/offers/new' });
   const host = window.document.createElement('main');
   window.document.body.append(host);
   return {
@@ -65,7 +106,7 @@ async function staticSurface() {
     },
     async close() {
       overwriteGetLocale(previousLocale);
-      await window.happyDOM.close();
+      host.remove();
     },
   };
 }
@@ -78,7 +119,14 @@ describe('Offer creation edition meaning precedes optional exact technical prove
       const ordinary = page.show();
       expect(ordinary.querySelector('h1')?.textContent).toBe(m.creator_new_offer());
       expect(ordinary.querySelector('h2')?.textContent).toBe(m.creator_edition());
-      for (const fact of [m.creator_fixed_version(), m.creator_licence(), 'CC-BY-4.0', m.creator_current_rights()])
+      expect(ordinary.querySelector('section [lang="ja"]')?.textContent).toBe('夜の航路');
+      for (const fact of [
+        m.creator_editions_version({ version: '2' }),
+        m.creator_fixed_version(),
+        m.creator_licence(),
+        'CC-BY-4.0',
+        m.creator_current_rights(),
+      ])
         expect(ordinary.textContent).toContain(fact);
       for (const value of [
         ready.editor.edition.editionId,
@@ -112,13 +160,16 @@ describe('Offer creation edition meaning precedes optional exact technical prove
       expect(
         [
           ...page.host.querySelectorAll(
-            'input:not([type=hidden]), [data-slot="select-trigger"], button[type=submit], summary',
+            'input:not([type=hidden]):not([aria-hidden="true"]), [data-slot="select-trigger"], button[type=submit], summary',
           ),
         ].map((node) =>
           node.matches('[data-slot="select-trigger"]') ? 'currency' : (node.getAttribute('name') ?? node.tagName),
         ),
       ).toEqual(['title', 'currency', 'price', 'taxCode', 'BUTTON', 'SUMMARY']);
-      // This admitted metadata has no human title; the form must ask for one rather than invent it.
+      const submissionValue = page.host.querySelector('input[name="currency"]')!;
+      expect(submissionValue.getAttribute('aria-hidden')).toBe('true');
+      expect(submissionValue.tabIndex).toBe(-1);
+      // This edition supplies no human title. The creator enters one.
       expect(page.host.querySelector('input[name="title"]')?.getAttribute('value')).toBe('');
       for (const [name, label] of [
         ['title', m.creator_title()],
@@ -203,35 +254,8 @@ async function withEditor(run: (page: Awaited<ReturnType<typeof mountEditor>>) =
 }
 
 async function mountEditor() {
-  const window = new Window({ url: 'https://site.test/en/creator/offers/new' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    HTMLInputElement: window.HTMLInputElement,
-    HTMLButtonElement: window.HTMLButtonElement,
-    HTMLFormElement: window.HTMLFormElement,
-    Element: window.Element,
-    Node: window.Node,
-    NodeFilter: window.NodeFilter,
-    Document: window.Document,
-    ShadowRoot: window.ShadowRoot,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    Event: window.Event,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const previousLocale = getLocale;
   overwriteGetLocale(() => 'en');
-  const { createRoot } = await import('react-dom/client');
   const host = document.createElement('main');
   document.body.append(host);
   const root = createRoot(host);
@@ -253,15 +277,13 @@ async function mountEditor() {
       root.render(<CreatorOfferEditor data={data} locale={locale} guard={guard} />);
     });
   };
-  const field = (name: string) => host.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`)!;
+  const field = (name: string) => host.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
   const action = () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
   const change = async (name: string, value: string) => {
     await act(async () => {
       const node = field(name);
-      const prototype =
-        node.tagName === 'SELECT' ? window.HTMLSelectElement.prototype : window.HTMLInputElement.prototype;
-      Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(node, value);
-      node.dispatchEvent(new window.Event(node.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(node, value);
+      node.dispatchEvent(new window.Event('input', { bubbles: true }));
     });
   };
   return {
@@ -278,7 +300,12 @@ async function mountEditor() {
     },
     async fill() {
       await change('title', '  Exact original offer title  ');
-      await chooseSelect(host.querySelector<HTMLElement>('[role=combobox]')!, 'USD');
+      const currency = host.querySelector<HTMLButtonElement>('[role=combobox]')!;
+      expect(currency.disabled).toBe(false);
+      await chooseSelect(currency, 'USD');
+      expect(currency.textContent).toContain('USD');
+      expect(field('currency').value).toBe('usd');
+      expect(field('price').disabled).toBe(false);
       await change('price', '12.99');
       await change('taxCode', '  txcd_10000000  ');
       expect(action().disabled).toBe(false);
@@ -300,11 +327,7 @@ async function mountEditor() {
       await act(async () => root.unmount());
       transport.mockRestore();
       overwriteGetLocale(previousLocale);
-      await window.happyDOM.close();
-      for (const [key, descriptor] of previous) {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
-      }
+      host.remove();
     },
   };
 }
@@ -315,10 +338,29 @@ test('disclosure and failed reads retain full draft, captured edition/rules and 
       await page.render();
       await page.fill();
       const form = page.host.querySelector('form');
+      const edition = ready.editor.edition;
+      await page.render({
+        ...ready,
+        editor: {
+          ...ready.editor,
+          edition: {
+            ...edition,
+            identity: {
+              ...edition.identity,
+              subject: { id: edition.targetSubjectId, kind: 'withheld', label: null },
+            },
+          },
+        },
+      });
+      expect(page.host.textContent).toContain(m.edition_identity_withheld());
+      expect(page.host.textContent).not.toContain(edition.identity.subject.label.value);
+      expect(page.host.querySelector('form')).toBe(form);
       const details = page.host.querySelector('details')!;
-      // Browser keyboard activation is authored in the dedicated story; this tests native open-state independence.
-      details.setAttribute('open', '');
+      // Keep native disclosure state independent of the form's captured operands.
+      details.querySelector('summary')!.click();
+      expect(details.open).toBe(true);
       await page.render({ ...ready, createKey: id(60), editor: { kind: 'unavailable' } });
+      expect(page.host.textContent).toContain(m.edition_identity_unavailable());
       expect(page.host.querySelector('form')).toBe(form);
       expect(page.field('title').value).toBe('  Exact original offer title  ');
       expect(page.field('currency').value).toBe('usd');
@@ -365,14 +407,17 @@ test('disclosure and failed reads retain full draft, captured edition/rules and 
         ready.editor.edition.revisionId,
         ready.editor.edition.sha256,
       ]);
-      details.removeAttribute('open');
+      details.querySelector('summary')!.click();
+      expect(details.open).toBe(false);
       page.rotateToken('rotated-current-seller-token');
       await page.submit();
       expect(page.calls.map(({ data }) => data)).toEqual([original, original]);
       // Retry belongs to the captured sender, even if the live guard now exposes another credential.
       expect(page.calls.map(({ csrf }) => csrf)).toEqual(['current-seller-token', 'current-seller-token']);
       await page.settle(1, { kind: 'saved', id: id(90) });
-      expect(page.host.querySelector('a[href="/fr/offers/' + id(90) + '"]')?.textContent).toBe(m.creator_view_offer());
+      const savedOffer = page.host.querySelector('a[href="/fr/offers/' + id(90) + '"]');
+      expect(savedOffer?.textContent).toBe(m.creator_view_offer());
+      expect(savedOffer?.hasAttribute('role')).toBe(false);
       expect([...page.host.querySelectorAll('[role="status"]')].map((node) => node.textContent)).toContain(
         m.creator_saved(),
       );
@@ -401,7 +446,9 @@ test('retired authority blocks dispatch and rejects late saved, rejected, retry 
     await withEditor(async (page) => {
       await page.render();
       await page.fill();
-      page.host.querySelector('details')!.setAttribute('open', '');
+      const details = page.host.querySelector('details')!;
+      details.querySelector('summary')!.click();
+      expect(details.open).toBe(true);
       await page.submit();
       page.retire();
       await page.render();

@@ -19,7 +19,7 @@ import type { FactsCurrent, FactsTransport, FactDraft } from './subject-facts';
 import { factChanged, factLimit, factLocked, sealFacts, sendFacts, stageFact } from './subject-facts';
 import { ExactReview, ExcludedFact, FactField, SelectedFacts } from './subject-facts-view';
 import { FactBatchReviewControls, useFactBatchReview } from './subject-facts-review';
-import { correctionProperty } from './statement-editor';
+import { correctionInspectionAvailability, correctionProperty } from './statement-editor';
 import { EditorFailure } from './statement-editor-view';
 import { isMangaType, mangaGroups } from './manga-profile';
 import { CatalogueCurrentReading, useCurrentReadingActive } from './editor-lifetime';
@@ -86,9 +86,19 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
   const running = useRef(false);
   const subject = read?.public?.subject;
   const current = useMemo(
-    () => (read?.public ? { ok: true as const, release: read.release, public: read.public, source: null } : undefined),
+    () =>
+      read?.public
+        ? {
+            ok: true as const,
+            release: read.release,
+            public: read.public,
+            source: null,
+            ...(read.actions ? { actions: read.actions } : {}),
+          }
+        : undefined,
     [read],
   );
+  const inspection = correctionInspectionAvailability(current?.actions);
   const surface = useRef<HTMLDivElement>(null);
   const batchReview = useFactBatchReview(drafts, current);
   const retainedClassification = useRef<FactsCurrent | undefined>(undefined);
@@ -302,6 +312,7 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
                     draft={drafts.find((draft) => draft.property === property)}
                     onDiscard={discard}
                     onChange={change}
+                    inspectionAvailability={inspection}
                     onReview={(address) => active() && setReviewing(address)}
                     onStage={(source) => {
                       if (!active()) return;
@@ -372,7 +383,7 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
             actions={
               <Button
                 type="button"
-                className="h-auto min-h-7 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]"
+                className="h-auto min-h-11 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]"
                 variant="outline"
                 disabled={busy}
                 onClick={(event) => {
@@ -384,7 +395,7 @@ function MangaCorrectionsLive({ read, locale, disabled, ports, reload, search = 
               </Button>
             }
           />
-          {reviewing && ports && (
+          {reviewing && ports && inspection === 'allowed' && admitted.has(reviewing.property) && (
             <ExactReview id={subject.id} locale={locale} address={reviewing} review={ports.review} />
           )}
         </>

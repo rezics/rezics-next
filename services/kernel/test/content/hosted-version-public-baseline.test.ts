@@ -99,7 +99,7 @@ test('receives a sealed legacy publication in replayable pages for its first poi
         body: fromPlainText('Never read by baseline receiving'),
         licence: 'MIT',
         subjectIds: [],
-        boardId: fixture.native.board.id,
+        placeId: fixture.native.realm.realmId,
         visibility: 'protected',
       },
       { other: true },

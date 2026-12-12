@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, within } from 'storybook/test';
 import { InboxPageView } from '../../../inbox/inbox-page';
 import { inboxContent } from '../../../inbox/adapters/presentation';
 import { readyInboxPage, type InboxPage, type InboxPageQuery, type ResolvedInboxPage } from '../../../inbox/inbox-read';
@@ -7,6 +7,7 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { AppShell } from '../../../shell/shell';
 import { PageStory, PatternStory } from '../../page';
+import { openWatchGroup } from './watch.interaction';
 
 const meta = {
   title: 'Account/Inbox/Inbox Watch Updates',
@@ -16,21 +17,13 @@ const meta = {
     docs: {
       description: {
         component:
-          'Installed Inbox page with a recorded native thread_watch notice, withheld actor context and system moderation. Root approves screenshots using the locale, theme and viewport globals. Native, runtime and visual proof remain separate.',
+          'Expand a watched discussion to read a thread update and a mention with a withheld actor. Moderation and publication notices remain separate.',
       },
     },
   },
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-
-const watchThread = '01a17a3b-0884-721b-91ef-d7ffd7bb58f1';
-const watchPost = '01a17a3b-0884-721b-91ef-d7ffd7bb58f2';
-const watchHref = inboxContent.threadHref(getLocale(), {
-  id: watchThread,
-  title: 'Reading together',
-  postId: watchPost,
-});
 
 function InboxStory({ fixture }: { fixture: string }) {
   return <PageStory visitor="Signed In" path={`/inbox?fixture=${fixture}`} />;
@@ -64,16 +57,21 @@ function withheldItems(): ResolvedInboxPage['items'] {
 async function mixedWatchPlay({ canvasElement }: { canvasElement: HTMLElement }) {
   const view = within(canvasElement);
   const list = await view.findByRole('list', { name: m.inbox_heading() });
-  const rows = within(list).getAllByRole('listitem');
-  await expect(rows).toHaveLength(4);
-  await expect(within(list).getByText(m.inbox_kind_thread_activity())).toBeVisible();
-  await expect(within(list).getByText(m.inbox_kind_publication_activity())).toBeVisible();
-  await expect(within(list).getByText(m.inbox_actor_unknown())).toBeVisible();
-  await expect(within(list).getByText(m.inbox_actor_moderation())).toBeVisible();
-  await expect(within(list).getByRole('link', { name: /^A new post on a thread you watch\./ })).toHaveAttribute(
-    'href',
-    watchHref,
-  );
+  await openWatchGroup(list);
+  const rows = within(list)
+    .getAllByRole('listitem')
+    .filter((row) => row.hasAttribute('data-notice-id'));
+  await expect(rows.map((row) => row.dataset.kind)).toEqual([
+    'thread_watch',
+    'mention',
+    'moderation_decision',
+    'publication_activity',
+  ]);
+  await expect(rows.map((row) => row.dataset.unread)).toEqual(['true', 'true', 'false', 'true']);
+  await expect(within(rows[1]!).getByText(m.inbox_actor_unknown())).toBeVisible();
+  await expect(rows[1]).not.toHaveAttribute('data-actor-id');
+  await expect(within(rows[2]!).getByText(m.inbox_actor_moderation())).toBeVisible();
+  await expect(within(rows[3]!).getByText(m.inbox_kind_publication_activity())).toBeVisible();
   await expect(view.getByRole('link', { name: m.inbox_notification_preferences() })).toHaveAttribute(
     'href',
     `/${getLocale()}/settings#notifications`,

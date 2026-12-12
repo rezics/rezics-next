@@ -1,7 +1,7 @@
 import { useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
-import { BellIcon, PlusIcon, UserPlusIcon } from 'lucide-react';
-import { Menu, type MenuEntry } from '@rezics/ui/menu';
+import { BellIcon, MessageSquareIcon, PlusIcon, UserPlusIcon } from 'lucide-react';
+import { dismissMenuForNavigation, Menu, type MenuEntry } from '@rezics/ui/menu';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import type { FollowActionPresentation } from '../library/follow-control';
@@ -139,9 +139,23 @@ function RealmFollowNotifications({
 }) {
   const [open, setOpen] = useState(false);
   const bell = useRef<HTMLButtonElement>(null);
+  const watchEntry = useRef<HTMLSpanElement>(null);
   const entries: MenuEntry[] = [
     discussionWatch
-      ? { type: 'item', label: m.realm_follow_discussion_notifications(), onSelect: () => setOpen(true) }
+      ? {
+          type: 'item',
+          label: m.realm_follow_discussion_notifications(),
+          icon: (
+            <span ref={watchEntry}>
+              <MessageSquareIcon />
+            </span>
+          ),
+          onSelect: () => {
+            // The dialog takes focus even when selection precedes the sheet's opening animation.
+            dismissMenuForNavigation(watchEntry.current);
+            setOpen(true);
+          },
+        }
       : { type: 'link', label: m.settings_notifications_heading(), href: `/${locale}/settings#notifications` },
     { type: 'link', label: m.shell_manage_following(), href: `/${locale}/library/following?kind=realm` },
   ];

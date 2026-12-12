@@ -1,6 +1,9 @@
 import { expect, test } from 'bun:test';
 import type { Pool } from 'pg';
 import type { FeedPage } from '../../src/content/feed-contract.ts';
+import { FOLLOW_ACTIVITY_PAGE_RETRIES } from '../../src/content/feed-work.ts';
+import { FollowCountUnavailableError, FollowCountTargetAbsentError } from '../../src/library/contract/index.ts';
+import { COMMAND_STEP_RETRIES } from '../../src/work/retries.ts';
 import { withFeedReadConnection } from '../../src/content/feed-read-connection.ts';
 import { deadlineFor } from '../../src/request/deadline.ts';
 import { partitionOf, routeOf } from '../../src/route/contract.ts';
@@ -44,6 +47,17 @@ async function readDeliveryDiagnostic(pool: Pool, viewerId: string, realmId: str
   );
   return result.rows[0];
 }
+
+test('only Follow activity pages additionally retry a temporarily unavailable inverse', () => {
+  const unready = new FollowCountUnavailableError();
+  expect(COMMAND_STEP_RETRIES.shouldRetry(unready)).toBe(false);
+  expect(FOLLOW_ACTIVITY_PAGE_RETRIES.shouldRetry(unready)).toBe(true);
+  expect(FOLLOW_ACTIVITY_PAGE_RETRIES.maxAttempts).toBe(COMMAND_STEP_RETRIES.maxAttempts);
+  expect(FOLLOW_ACTIVITY_PAGE_RETRIES.shouldRetry({ code: '40001' })).toBe(true);
+  expect(FOLLOW_ACTIVITY_PAGE_RETRIES.shouldRetry(new FollowCountTargetAbsentError())).toBe(false);
+  expect(FOLLOW_ACTIVITY_PAGE_RETRIES.shouldRetry({ reason: 'moved' })).toBe(false);
+  expect(FOLLOW_ACTIVITY_PAGE_RETRIES.shouldRetry(new Error(unready.message))).toBe(false);
+});
 
 // Given a reader can view a public Realm but is not a member,
 // When the reader explicitly follows its Realm and another account publishes in that Realm,
@@ -156,6 +170,30 @@ test('native Realm follow delivers a later Realm thread through the default work
     }
     expect(delivery, worker.recentOutput.slice(-4_000)).toEqual([{ activity_id: activityId }]);
 
+    // A backfill can win the race and insert the same candidate. Require the real fanout to
+    // finish too, otherwise later followers may miss this post even though one reader saw it.
+    const fanoutStart = performance.now();
+    const readFanout = async () =>
+      withFeedReadConnection(
+        pool,
+        deadlineFor(5_000),
+        async (client) =>
+          (
+            await client.query<{ status: string }>('SELECT status FROM dbos.workflow_status WHERE workflow_uuid=$1', [
+              `feed:${activityId}:start`,
+            ])
+          ).rows[0]?.status,
+      );
+    let status = await readFanout();
+    let wait = 100;
+    while (status !== 'SUCCESS' && status !== 'ERROR' && performance.now() - fanoutStart < 150_000) {
+      await Bun.sleep(wait);
+      wait = Math.min(wait * 2, 2000);
+      status = await readFanout();
+    }
+    expect(status, worker.recentOutput.slice(-1600)).toBe('SUCCESS');
+    expect((await readDelivery(deadlineFor(5_000))).rows).toEqual(delivery);
+    console.info('following-fanout', JSON.stringify({ afterInboxMs: performance.now() - fanoutStart, status }));
     const delivered = await page();
     expect(delivered.sources.following).toBe('ready');
     expect(delivered.feedItems.filter((item) => item.key.id === thread.threadId)).toMatchObject([
@@ -183,4 +221,4 @@ test('native Realm follow delivers a later Realm thread through the default work
       await world.system.close();
     }
   }
-}, 240_000);
+}, 360_000);

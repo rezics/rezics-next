@@ -121,7 +121,7 @@ export function KnowledgePublicationPanel({
   const [reading, setReading] = useState(false);
   const [receipt, setReceipt] = useState<{
     value: KnowledgePublicationReceipt;
-    before: string;
+    before: string | null;
   } | null>(null);
   const observation = knowledgePublicationObservation(head);
   const latestObservation = useRef(observation);
@@ -158,10 +158,12 @@ export function KnowledgePublicationPanel({
       : null;
   const currentPreview = previewState?.source === previewSource.current ? previewState.state : null;
   const currentReceipt =
-    receipt && (receipt.before === observation || receipt.value.publicationId === head.publicationId)
+    receipt && (receipt.before === observation || (!needsRead && receipt.value.publicationId === head.publicationId))
       ? receipt.value
       : null;
-  const { documentId, publicationId } = head;
+  // A previous public lookup cannot establish what is current during a change or after a conflict.
+  const { documentId } = head;
+  const publicationId = intent || needsRead ? null : head.publicationId;
   const { viewer, csrfToken } = binding;
   const { readPublishedRevision } = operations;
   const selection = useMemo(
@@ -244,9 +246,9 @@ export function KnowledgePublicationPanel({
 
   useEffect(() => {
     if (review && !currentReview) setReview(null);
-    if (receipt && receipt.before !== observation && receipt.value.publicationId !== head.publicationId)
-      setReceipt(null);
-  }, [observation, review, currentReview, receipt, head.publicationId]);
+    // Keep a replay receipt available for matching readback without presenting it as current.
+    if (receipt && !currentReceipt && !(receipt.before === null && needsRead)) setReceipt(null);
+  }, [review, currentReview, receipt, currentReceipt, needsRead]);
 
   useEffect(() => {
     onBusyChange(reading || state === 'pending');
@@ -399,7 +401,11 @@ export function KnowledgePublicationPanel({
     }
     if (result.state !== 'ready') {
       setPreviewState({ source, state: result.state });
-      if (result.state === 'conflict' || result.state === 'not-found') setNeedsRead(true);
+      if (result.state === 'conflict' || result.state === 'not-found') {
+        setReceipt(null);
+        setReadState('idle');
+        setNeedsRead(true);
+      }
       return;
     }
     const { document, previewSha256 } = result.preview;
@@ -434,6 +440,12 @@ export function KnowledgePublicationPanel({
       );
       if (!active.current || sequence !== readSequence.current) return;
       if (result.state === 'ready' && result.viewer === binding.viewer && result.csrfToken === binding.csrfToken) {
+        // A replay can acknowledge an older selection even when the private observation did not change.
+        setReceipt((previous) =>
+          previous && previous.value.publicationId === result.head.publicationId
+            ? { value: previous.value, before: null }
+            : null,
+        );
         onObservation(result.head, {
           viewer: result.viewer,
           csrfToken: result.csrfToken,
@@ -466,14 +478,15 @@ export function KnowledgePublicationPanel({
   }
 
   async function submit(replay: boolean, event: ReactMouseEvent<HTMLButtonElement>) {
-    if (!active.current || commandBusy.current || admission !== 'available' || blocked) return;
+    if (!active.current || commandBusy.current || reading || admission !== 'available' || blocked) return;
     const selected = replay ? intentRef.current : currentReview?.intent;
     if (!selected || (!replay && needsRead)) return;
     requestPresentation(event, 'command');
-    const before = latestObservation.current;
+    const before = replay ? null : latestObservation.current;
     intentRef.current = selected;
     setIntent(selected);
     commandBusy.current = true;
+    setReadState('idle');
     setState('pending');
     setReview(null);
     opener.current = null;
@@ -532,11 +545,8 @@ export function KnowledgePublicationPanel({
     }
   };
   const canReview = admission === 'available' && !blocked && !unresolved && !reading && !needsRead;
-  const reviewDocument = currentReview?.kind === 'publish' ? currentReview.document : head;
-  const reviewSubjects =
-    currentReview?.kind === 'publish'
-      ? [...new Set([currentReview.document.subjectId, ...reviewDocument.subjectIds])]
-      : reviewDocument.subjectIds;
+  const reviewDocument = currentReview?.kind === 'publish' ? currentReview.document : null;
+  const reviewSubjects = reviewDocument ? [...new Set([reviewDocument.subjectId, ...reviewDocument.subjectIds])] : [];
   const failure = !['idle', 'pending', 'acknowledged'].includes(state);
   const commandMessage =
     state === 'pending'
@@ -551,7 +561,7 @@ export function KnowledgePublicationPanel({
   const readMessage =
     readState === 'preparing'
       ? m.knowledge_private_readback({}, options)
-      : readState === 'observed'
+      : readState === 'observed' && currentReceipt
         ? m.knowledge_publication_observed({}, options)
         : readState === 'changed'
           ? m.knowledge_publication_changed({}, options)
@@ -663,7 +673,7 @@ export function KnowledgePublicationPanel({
             type="button"
             variant="outline"
             className={control}
-            disabled={state === 'pending' || blocked || admission !== 'available'}
+            disabled={state === 'pending' || reading || blocked || admission !== 'available'}
             onClick={(event) => void submit(true, event)}
           >
             {m.knowledge_publication_replay({}, options)}
@@ -740,22 +750,28 @@ export function KnowledgePublicationPanel({
               ? m.knowledge_publication_withdraw_review({}, options)
               : m.knowledge_publication_review({}, options)}
           </h3>
-          {currentReview.kind === 'publish' ? (
-            <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-              {m.knowledge_publication_private_review({}, options)}
-            </p>
+          {reviewDocument ? (
+            <>
+              <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+                {m.knowledge_publication_private_review({}, options)}
+              </p>
+              <p className="text-xl font-semibold leading-snug">{reviewDocument.title}</p>
+            </>
           ) : null}
-          <p className="text-xl font-semibold leading-snug">{reviewDocument.title}</p>
           <div className="grid min-w-0 gap-4 sm:grid-cols-2">
             <PublicationIdentity
               label={m.knowledge_private_document_id({}, options)}
               value={currentReview.intent.documentId}
             />
-            <PublicationIdentity
-              label={m.knowledge_private_language({}, options)}
-              value={reviewDocument.language ?? '—'}
-            />
-            <PublicationIdentity label={m.knowledge_private_licence({}, options)} value={reviewDocument.licence} />
+            {reviewDocument ? (
+              <>
+                <PublicationIdentity
+                  label={m.knowledge_private_language({}, options)}
+                  value={reviewDocument.language ?? '—'}
+                />
+                <PublicationIdentity label={m.knowledge_private_licence({}, options)} value={reviewDocument.licence} />
+              </>
+            ) : null}
             <PublicationIdentity
               label={m.knowledge_workspace_saved({}, options)}
               value={currentReview.intent.expectedHeadRevisionId}
@@ -764,25 +780,34 @@ export function KnowledgePublicationPanel({
               label={m.knowledge_publication_identity({}, options)}
               value={currentReview.intent.expectedPublicationId ?? '—'}
             />
-            <PublicationIdentity
-              label={m.knowledge_private_revision({}, options)}
-              value={currentReview.intent.revisionId ?? '—'}
-            />
+            {reviewDocument ? (
+              <PublicationIdentity label={m.knowledge_private_revision({}, options)} value={reviewDocument.revisionId} />
+            ) : (
+              <PublicationIdentity
+                label={m.knowledge_publication_revision({}, options)}
+                value={publishedRevisionId ?? m.knowledge_publication_revision_unverified({}, options)}
+              />
+            )}
           </div>
-          <div className="min-w-0 space-y-2">
-            <h4 className="font-medium">{m.knowledge_private_subject_ids({}, options)}</h4>
-            <ul className="min-w-0 space-y-1">
-              {reviewSubjects.map((id) => (
-                <li key={id}>
-                  <a className={link} href={subjectHref({ id, label: '' }, locale).href}>
-                    {id}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </div>
+          {reviewDocument ? (
+            <div className="min-w-0 space-y-2">
+              <h4 className="font-medium">{m.knowledge_private_subject_ids({}, options)}</h4>
+              <ul className="min-w-0 space-y-1">
+                {reviewSubjects.map((id) => (
+                  <li key={id}>
+                    <a className={link} href={subjectHref({ id, label: '' }, locale).href}>
+                      {id}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           {currentReview.kind === 'withdraw' ? (
-            <p>{m.knowledge_publication_withdraw_scope({}, options)}</p>
+            <div className="max-w-prose space-y-2">
+              <p>{m.knowledge_publication_withdraw_scope({}, options)}</p>
+              <p>{m.knowledge_publication_withdraw_citations({}, options)}</p>
+            </div>
           ) : (
             <div className="min-w-0 max-w-prose border-t border-border pt-4">
               <KnowledgeReferenceBody

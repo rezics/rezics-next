@@ -1,11 +1,17 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
-import { translationTag } from '../../kernel/fake/realm-discovery';
-import { interfaceRealmId } from '../../kernel/fake/realm-home-interface';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import {
+  japaneseConcept,
+  prepareTagSuggestions,
+  tagSuggestionQueries,
+  translationTag,
+} from '../../kernel/fake/realm-discovery';
+import { interfaceRealmAddress, interfaceRealmId } from '../../kernel/fake/realm-home-interface';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
+import { websiteSignInHref } from '../../session/return-target';
 import { threadLocation } from '../../threads/thread-href';
-import { PageStory, pageReady } from '../page';
+import { PageStory, pageReady, type PageStoryContext } from '../page';
 
 const tagsPath = `/realms/${interfaceRealmId}?view=tags`;
 const selectedPath = `${tagsPath}&tag=${translationTag.id}`;
@@ -35,7 +41,16 @@ export const Directory: Story = {
       m.rw_discover_one_topic(),
     );
     await expect(tags.queryByRole('button', { name: m.realm_tags_sort_count() })).toBeNull();
-    await expect(tags.getAllByRole('listitem')).toHaveLength(6);
+    const rows = tags.getAllByRole('listitem');
+    await expect(rows).toHaveLength(6);
+    const first = rows[0]!.getBoundingClientRect();
+    const second = rows[1]!.getBoundingClientRect();
+    const third = rows[2]!.getBoundingClientRect();
+    await expect(first.height).toBeGreaterThanOrEqual(44);
+    await expect(third.top).toBeGreaterThan(first.top);
+    if (window.innerWidth <= 390) await expect(second.top).toBeGreaterThan(first.top);
+    if (window.innerWidth >= 1280) await expect(second.top).toBe(first.top);
+    await expect(tags.getByRole('link', { name: m.rw_discovery_qa_next() })).toBeVisible();
   },
 };
 
@@ -49,21 +64,122 @@ export const BrowseTaggedDiscussions: Story = {
     const tags = await directory(context);
     const tag = await tags.findByRole('link', { name: translationTag.name });
     await expect(tag).toHaveAttribute('href', expect.stringContaining(`?view=tags&tag=${translationTag.id}`));
-    await userEvent.click(tag);
+    tag.focus();
+    await userEvent.keyboard('{Enter}');
     const canvas = within(context.canvasElement);
     const results = within(await canvas.findByRole('region', { name: translationTag.name }));
+    await waitFor(() => expect(results.getByRole('heading', { level: 2, name: translationTag.name })).toHaveFocus());
     await expect(results.getByRole('link', { name: m.rw_discover_concept() })).toHaveAttribute(
       'href',
       expect.stringContaining(`/subjects/${translationTag.id}/`),
     );
     await expect(canvas.getByRole('link', { name: translationTag.name })).toHaveAttribute('aria-current', 'true');
-    await userEvent.click(canvas.getByRole('link', { name: m.prq_next() }));
+    await userEvent.click(canvas.getByRole('link', { name: m.rw_discovery_qa_next() }));
     await expect(await canvas.findByRole('link', { name: 'Annotated editions' })).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole('heading', { level: 2, name: m.subject_tags() })).toHaveFocus());
+    await expect(canvas.getByRole('link', { name: m.rw_discovery_qa_back() })).toHaveAttribute(
+      'href',
+      expect.stringContaining('?view=tags&tagCursor=more_tags'),
+    );
+    await expect(canvas.getByRole('link', { name: m.rw_discovery_qa_first() })).toHaveAttribute(
+      'href',
+      expect.stringContaining(`?view=tags&tag=${translationTag.id}`),
+    );
     const selected = translationTag.discussions[1]!;
-    const topic = canvas.getByRole('link', { name: selected.title });
+    const title = selected.title ?? m.threads_untitled();
+    const topic = canvas.getByRole('link', { name: title });
     await expect(topic).toHaveAttribute('href', threadLocation(getLocale(), selected));
     await userEvent.click(topic);
-    await expect(await canvas.findByRole('heading', { level: 1, name: selected.title })).toBeVisible();
+    await expect(await canvas.findByRole('heading', { level: 1, name: title })).toBeVisible();
+  },
+};
+
+const directoryPath = `/realms/by-address/${interfaceRealmAddress}?view=tags`;
+const laterWindow = `${directoryPath}&tagCursor=more_tags`;
+let visit: PageStoryContext | undefined;
+
+function capture(context: PageStoryContext) {
+  visit = context;
+  return () => {
+    if (visit === context) visit = undefined;
+  };
+}
+
+async function activate(element: HTMLElement) {
+  element.focus();
+  await expect(element).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
+}
+
+export const DiscoverBeyondThisWindow: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={laterWindow}
+      prepareFixture={prepareTagSuggestions}
+      onReady={capture}
+    />
+  ),
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    const original = `/${getLocale()}${laterWindow}`;
+    const queries: string[] = [];
+    const windowReady = async () => {
+      await expect(await view.findByRole('link', { name: 'Annotated editions' })).toBeVisible();
+      const tags = within(view.getByRole('region', { name: m.subject_tags() }));
+      await expect(tags.getByRole('link', { name: m.rw_discovery_qa_first() })).toHaveAttribute(
+        'href',
+        `/${getLocale()}${directoryPath}`,
+      );
+      await expect(visit?.router.state.location.publicHref).toBe(original);
+      return tags.getByRole('searchbox', { name: m.realm_tags_filter_names() });
+    };
+
+    let filter = await windowReady();
+    for (const concept of [translationTag, japaneseConcept]) {
+      await userEvent.type(filter, concept.name);
+      await expect(view.queryByRole('link', { name: 'Annotated editions' })).toBeNull();
+      await expect(view.queryByRole('link', { name: concept.name })).toBeNull();
+      await expect(tagSuggestionQueries()).toEqual(queries);
+      await activate(view.getByRole('button', { name: m.rwtagfind_more() }));
+      const suggestion = await view.findByRole('link', { name: concept.name });
+      queries.push(concept.name);
+      await expect(tagSuggestionQueries()).toEqual(queries);
+      await expect(view.queryByText('Japanese paperback')).toBeNull();
+      const selected = `/${getLocale()}${directoryPath}&tag=${concept.id}&tagCursor=more_tags`;
+      await expect(suggestion).toHaveAttribute('href', selected);
+      await expect(visit?.router.state.location.publicHref).toBe(original);
+      await activate(suggestion);
+
+      if (concept === translationTag) {
+        const results = within(await view.findByRole('region', { name: concept.name }));
+        await waitFor(() => expect(results.getByRole('heading', { level: 2, name: concept.name })).toHaveFocus());
+        const discussion = translationTag.discussions[0]!;
+        await expect(results.getByRole('link', { name: discussion.title ?? m.threads_untitled() })).toHaveAttribute(
+          'href',
+          threadLocation(getLocale(), discussion),
+        );
+      } else {
+        const empty = await view.findByText(m.board_discussion_search_empty());
+        await expect(empty).toHaveAttribute('role', 'status');
+        await waitFor(() => expect(empty).toHaveFocus());
+        await expect(view.queryByRole('link', { name: m.rw_discover_concept() })).toBeNull();
+        await expect(view.queryByRole('region', { name: translationTag.name })).toBeNull();
+      }
+      await expect(visit?.router.state.location.publicHref).toBe(selected);
+      const back = view.getByRole('link', { name: m.rw_discovery_qa_back() });
+      await expect(back).toHaveAttribute('href', original);
+      await activate(back);
+      await waitFor(() => expect(view.getByRole('heading', { level: 2, name: m.subject_tags() })).toHaveFocus());
+      filter = await windowReady();
+      await expect(filter).toHaveValue('');
+      await expect(view.queryByRole('link', { name: m.rw_discovery_qa_back() })).toBeNull();
+      await expect(view.queryByText(m.board_discussion_search_empty())).toBeNull();
+      await expect(tagSuggestionQueries()).toEqual(queries);
+    }
   },
 };
 
@@ -75,17 +191,36 @@ export const ExpiredSelection: Story = {
     await pageReady(context);
     const view = within(context.canvasElement);
     const restart = await view.findByRole('link', { name: m.realm_shelf_restart() });
+    await expect(view.queryByRole('searchbox', { name: m.realm_tags_filter_names() })).toBeNull();
     await expect(restart).toHaveAttribute('href', expect.stringContaining(`?view=tags&tag=${translationTag.id}`));
     await userEvent.click(restart);
     await expect(await view.findByRole('region', { name: translationTag.name })).toBeVisible();
   },
 };
 
+export const SignedOutSelection: Story = {
+  parameters: { admitted: [] },
+  render: () => <PageStory visitor="Signed Out" path={selectedPath} />,
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    const signIn = await canvas.findByRole('link', { name: m.rw_discover_sign_in() });
+    await expect(canvas.queryByRole('searchbox', { name: m.realm_tags_filter_names() })).toBeNull();
+    const home = `/${getLocale()}/realms/by-address/${interfaceRealmAddress}`;
+    await expect(signIn).toHaveAttribute('href', websiteSignInHref(`${home}?view=tags&tag=${translationTag.id}`));
+    await expect(canvas.queryByText(translationTag.name)).toBeNull();
+    await expect(canvas.queryByRole('link', { name: m.rw_discover_concept() })).toBeNull();
+  },
+};
+
 export const WithoutGrant: Story = {
+  render: () => <PageStory visitor="Signed In" credentialMode="session" path={selectedPath} />,
   parameters: { admitted: [] },
   play: async (context) => {
     const tags = await directory(context, false);
     await expect(await tags.findByText(m.realm_tags_unavailable())).toBeVisible();
+    await expect(tags.queryByRole('searchbox', { name: m.realm_tags_filter_names() })).toBeNull();
     await expect(tags.queryByRole('link', { name: translationTag.name })).toBeNull();
+    await expect(within(context.canvasElement).queryByRole('region', { name: translationTag.name })).toBeNull();
   },
 };

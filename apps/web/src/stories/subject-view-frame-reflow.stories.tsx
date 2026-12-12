@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { SubjectFrame, SubjectViewPage, subjectFrame } from '../features/pages/subject-frame';
 import { SubjectLibraryLeaf } from '../features/pages/subject-library-leaf';
 import { SubjectLink, subjectPageMessages, viewTabLabels } from '../features/pages/route-support';
@@ -13,6 +13,8 @@ import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { subjectHref } from '../subject/subject-href';
 import { WriteReviewAction } from '../subject/write-review';
+import { expectSubjectPointerTarget } from './subject-pointer-target';
+import { toggleSubjectDisclosure } from './subjects/open-view';
 import { PatternStory } from './page';
 
 const title = 'Donaudampfschifffahrtsgesellschaftskapitän'.repeat(5) + ' — 翻訳された長い題名 / 긴 번역 제목';
@@ -125,7 +127,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Whole 320px companion compositions mount SubjectFrame, SubjectViewPage, real tabs, the shared signed-out Library leaf and WriteReviewAction. Existing qualified-relations fixture bodies supply rows and cursors; changing only paged presentation flags exercises the fallback. Long identity/heading values are supplied display stress inputs. LargeText doubles the document root text size. A single stream owns h1; groups remain h2 beneath the page heading. Plays cover layout, keyboard focus and exact destinations without invoking readers or continuation callbacks. Browser, native and visual acceptance remain deferred.',
+          'Whole 320px companion compositions mount SubjectFrame, SubjectViewPage, the native views and actions disclosure, the shared signed-out Library leaf and WriteReviewAction. Existing qualified-relations fixture bodies supply rows and cursors; changing only paged presentation flags exercises the fallback. The full work identity remains accessible in the two-line header and expands with the disclosure. LargeText doubles the document root text size. A single stream owns h1; groups remain h2 beneath the page heading. Plays cover layout, keyboard focus and exact destinations without invoking readers or continuation callbacks. Browser, native and visual acceptance remain deferred.',
       },
     },
   },
@@ -140,11 +142,22 @@ const meta = {
   },
   play: async ({ canvasElement, args }) => {
     const canvas = within(canvasElement);
-    const main = canvasElement.querySelector<HTMLElement>('[data-slot="companion-page-sample"]')!;
+    const main = await canvas.findByRole('main');
+    await expect(main).toHaveAttribute('data-slot', 'companion-page-sample');
     const header = main.querySelector<HTMLElement>('[data-slot="subject-header"]')!;
     const titleLink = header.querySelector<HTMLAnchorElement>('a')!;
     const library = main.querySelector<HTMLElement>('[data-slot="subject-library"]')!;
-    const libraryLink = await within(library).findByRole('link', { name: m.account_sign_in() });
+    const tools = main.querySelector<HTMLDetailsElement>('details[data-slot="subject-tools"]')!;
+    const toggle = tools.querySelector('summary')!;
+    await expect(toggle).toHaveAccessibleName(m.rw_subject_nav_tools());
+    await expect(tools).not.toHaveAttribute('open');
+    await expect(library).not.toBeVisible();
+    await main.ownerDocument.fonts.ready;
+    const collapsed = titleLink.getBoundingClientRect().height;
+    const lineHeight = parseFloat(getComputedStyle(titleLink).lineHeight);
+    const minimumHeight = parseFloat(getComputedStyle(titleLink).minHeight);
+    await expect(collapsed).toBeLessThanOrEqual(Math.max(lineHeight * 2, minimumHeight) + 1);
+    await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
     const tabs = main.querySelector<HTMLElement>('[data-slot="view-tabs"]')!;
     const active = tabs.querySelector<HTMLAnchorElement>('[aria-current="page"]')!;
     const locale = getLocale();
@@ -153,25 +166,18 @@ const meta = {
     const nativeNext = `${base}/credits?node=cast&cursor=cast-next${args.realm ? `&realm=${qualifiedRealm}` : ''}`;
     const frameBase = subjectHref({ id: qualifiedSubject.id, label: args.missing ? '' : title }, locale).href;
     await expect(titleLink).toHaveTextContent(args.missing ? m.subject_value_unlabelled() : title);
-    await expect(titleLink).toHaveAttribute('href', contextHref(frameBase, selectedRealm));
-    if (!args.missing) {
-      await expect(titleLink).toHaveAttribute('lang', 'de');
-      const originalTitle = header.querySelector<HTMLElement>(args.rtl ? '[lang="ar"]' : '[lang="ja"]')!;
-      await expect(originalTitle.textContent).toBe(args.rtl ? rtlOriginal : original);
-      await expect(originalTitle.scrollWidth).toBeLessThanOrEqual(originalTitle.clientWidth + 1);
-    } else {
-      await expect(header.querySelector('[lang="ja"], [lang="ar"]')).toBeNull();
-    }
+    // The router serializes Unicode slugs while a plain anchor can retain the original characters.
+    await expect(titleLink.href).toBe(new URL(contextHref(frameBase, selectedRealm), titleLink.baseURI).href);
     await expect(header.querySelector('[data-slot="cover"]')).toHaveAttribute('data-size', 'xs');
     const cover = header.querySelector<HTMLElement>('[data-slot="cover"]')!;
     await expect(cover.getBoundingClientRect().width).toBe(48);
     await expect(cover).toHaveAttribute('data-ratio', '5:7');
     await expect(cover).toHaveAttribute('data-state', 'placeholder');
-    await expect(library.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(tabs.compareDocumentPosition(library) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     await expect(tabs.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
-    await expect(active).toHaveAttribute('href', contextHref(`${frameBase}/credits`, selectedRealm));
+    await expect(active.href).toBe(new URL(contextHref(`${frameBase}/credits`, selectedRealm), active.baseURI).href);
     await expect(tabs.querySelector('[role="tab"]')).toBeNull();
-    await expect(header.querySelector('[data-slot="subject-contribute"]') !== null).toBe(!args.realm);
+    await expect(tools.querySelector('[data-slot="subject-contribute"]') !== null).toBe(!args.realm);
     const fallback = main.querySelector<HTMLAnchorElement>('[data-slot="next-page"]');
     const groupLinks = [...main.querySelectorAll<HTMLAnchorElement>('[data-slot="continue-group"]')];
     if (args.streams === 'none') {
@@ -212,40 +218,63 @@ const meta = {
     } else await expect(action).toBeNull();
     await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
     await expect(titleLink.scrollWidth).toBeLessThanOrEqual(titleLink.clientWidth + 1);
+    const focusTarget = async (target: HTMLElement) => {
+      await expect(target).toBeVisible();
+      const box = target.getBoundingClientRect();
+      if (box.width < 44 || box.height < 44) await expectSubjectPointerTarget(target);
+      else {
+        await expect(box.width).toBeGreaterThanOrEqual(44);
+        await expect(box.height).toBeGreaterThanOrEqual(44);
+      }
+      for (let step = 0; step < 100 && target.ownerDocument.activeElement !== target; step++) {
+        const before = target.ownerDocument.activeElement;
+        await userEvent.tab();
+        // userEvent's focus search includes links behind closed native disclosures.
+        if (
+          before instanceof HTMLElement &&
+          before === target.ownerDocument.activeElement &&
+          before.matches('details:not([open]) > summary')
+        ) {
+          await toggleSubjectDisclosure(before, true);
+        }
+      }
+      await expect(target).toHaveFocus();
+      await waitFor(() => {
+        const style = getComputedStyle(target);
+        expect(
+          (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0) || style.boxShadow !== 'none',
+        ).toBe(true);
+      });
+    };
+    await focusTarget(titleLink);
+    await focusTarget(toggle);
+    await toggleSubjectDisclosure(toggle, true);
+    await expect(active).toBeVisible();
+    if (!args.missing) {
+      await expect(titleLink).toHaveAttribute('lang', 'de');
+      await waitFor(() => expect(titleLink.getBoundingClientRect().height).toBeGreaterThan(collapsed));
+      const originalTitle = tools.querySelector<HTMLElement>(args.rtl ? '[lang="ar"]' : '[lang="ja"]')!;
+      await expect(originalTitle).toBeVisible();
+      await expect(originalTitle.textContent).toBe(args.rtl ? rtlOriginal : original);
+      await expect(originalTitle.scrollWidth).toBeLessThanOrEqual(originalTitle.clientWidth + 1);
+    } else {
+      await expect(tools.querySelector('[lang="ja"], [lang="ar"]')).toBeNull();
+    }
+    await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
+    const libraryLink = await within(library).findByRole('link', { name: m.account_sign_in() });
     await expect(libraryLink).toHaveAttribute(
       'href',
       `/auth/sign-in?return_to=${encodeURIComponent(contextHref(`${base}/credits`, selectedRealm))}`,
     );
-    const targets = [
-      titleLink,
-      libraryLink,
-      active,
-      ...(action ? [action] : []),
-      ...(fallback ? [fallback] : groupLinks),
-    ];
-    const more = active.closest('details')!;
-    const toggle = more.querySelector('summary')!;
-    for (const target of targets) {
-      if (target === active) {
-        for (let step = 0; step < 100 && document.activeElement !== toggle; step++) await userEvent.tab();
-        await expect(toggle).toHaveFocus();
-        await userEvent.keyboard('{Enter}');
-        await expect(active).toBeVisible();
-      }
-      await expect(target.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
-      await expect(target.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-      for (let step = 0; step < 100 && target.ownerDocument.activeElement !== target; step++) await userEvent.tab();
-      await expect(target).toHaveFocus();
-      const style = getComputedStyle(target);
-      await expect(
-        (style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0) || style.boxShadow !== 'none',
-      ).toBe(true);
-      if (target === active) {
-        await userEvent.keyboard('{Escape}');
-        await expect(toggle).toHaveFocus();
-        await expect(more).not.toHaveAttribute('open');
-      }
-    }
+    await focusTarget(active);
+    await focusTarget(libraryLink);
+    await userEvent.keyboard('{Escape}');
+    await expect(toggle).toHaveFocus();
+    await expect(tools).not.toHaveAttribute('open');
+    await waitFor(() => expect(titleLink.getBoundingClientRect().height).toBeCloseTo(collapsed));
+    if (action) await focusTarget(action);
+    for (const target of fallback ? [fallback] : groupLinks) await focusTarget(target);
+    if (tools.open) await toggleSubjectDisclosure(toggle, false);
   },
 } satisfies Meta<typeof CompanionPage>;
 export default meta;

@@ -45,16 +45,34 @@ export const OpenEmptyYear: Story = {
       'href',
       `/${getLocale()}/library/goals?year=${readingInsightsYear}`,
     );
-    const breakdown = originalYear.getByText(m.rw_progress_month_details(), { selector: 'summary' });
-    breakdown.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(breakdown.closest('details')).toHaveAttribute('open');
+    const breakdown = originalYear.getByText(m.rw_progress_month_details(), { selector: 'details > summary' });
+    const details = breakdown.closest('details')!;
+    const unallocatedMonth = within(details).getByText(m.library_insights_unallocated(), { selector: 'dt' });
+    originalYear.getByRole('link', { name: m.library_insights_unallocated() }).focus();
+    await userEvent.tab();
+    await expect(breakdown).toHaveFocus();
+    await expect(details).not.toHaveAttribute('open');
+    await expect(unallocatedMonth).not.toBeVisible();
+    // user-event does not synthesize Enter's native click on a summary.
+    await userEvent.click(breakdown);
+    await expect(details).toHaveAttribute('open');
+    await expect(unallocatedMonth).toBeVisible();
+    await userEvent.click(breakdown);
+    await expect(breakdown).toHaveFocus();
+    await expect(details).not.toHaveAttribute('open');
+    await expect(unallocatedMonth).not.toBeVisible();
+
+    // Leave the breakdown open so the next year must reset it.
+    await userEvent.click(breakdown);
+    await expect(details).toHaveAttribute('open');
     const table = originalYear.getByRole('table');
     await expect(table.scrollWidth).toBeLessThanOrEqual(table.parentElement!.clientWidth + 1);
     const year = canvas.getByRole('textbox', { name: m.library_insights_year() });
     await userEvent.clear(year);
     await userEvent.type(year, String(emptyReadingInsightsYear));
-    await userEvent.click(canvas.getByRole('button', { name: m.library_insights_open_year() }));
+    await userEvent.tab();
+    await expect(canvas.getByRole('button', { name: m.library_insights_open_year() })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
 
     const selectedYear = within(
       await canvas.findByRole('region', { name: m.library_insights_reported_year({ year: emptyReadingInsightsYear }) }),

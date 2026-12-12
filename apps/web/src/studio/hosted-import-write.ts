@@ -1,14 +1,30 @@
 import { checkDocument, hasDocumentContent, serializeDocument, type DocumentSnapshot } from '@rezics/document';
 import type { StudioFailure, StudioResult } from './contract';
-import type { HostedCommandReceipt, HostedOwnedBook, HostedOwnerViewer, HostedTarget } from './hosted-contract';
+import {
+  hostedChapterFor,
+  hostedOpeningVisibility,
+  sameHostedTarget,
+  type HostedDocumentTarget,
+  type HostedCommandReceipt,
+  type HostedOwnedBook,
+  type HostedOwnerBook,
+  type HostedOwnerViewer,
+  type HostedTarget,
+} from './hosted-contract';
 import { hostedImportLimits } from './hosted-import-archive';
 import { hostedOccurrenceId } from './hosted-structure';
 
 export type HostedImportDraft = Readonly<{ title: string; document: DocumentSnapshot }>;
 export type HostedImportAddress = Readonly<{ catalogueId: string; expectedViewer: HostedOwnerViewer }>;
+type OutlineContinuation = Readonly<{ headRevisionId: string; cursor: string }>;
+export type HostedImportRead = HostedImportAddress &
+  Readonly<{ resume?: { target: HostedDocumentTarget; page: OutlineContinuation | null } }>;
 export type HostedImportDestination = Readonly<{
+  pinned?: Readonly<{ target: HostedDocumentTarget; title: string }>;
+  nextCursor?: string;
   headRevisionId: string;
-  placeId: string;
+  /** Only an explicit discussion origin has a destination board. */
+  placeId: string | null;
   licence: string;
   subjectIds: readonly string[];
 }>;
@@ -25,7 +41,7 @@ export type HostedImportPlace = HostedImportAddress &
     idempotencyKey: string;
   }>;
 export type HostedImportTransport = {
-  destination(address: HostedImportAddress, signal: AbortSignal): Promise<StudioResult<HostedImportDestination>>;
+  destination(address: HostedImportRead, signal: AbortSignal): Promise<StudioResult<HostedImportDestination>>;
   create(request: HostedImportCreate, signal: AbortSignal, csrf: string): Promise<StudioResult<HostedTarget>>;
   place(request: HostedImportPlace, signal: AbortSignal, csrf: string): Promise<StudioResult<HostedCommandReceipt>>;
 };
@@ -33,7 +49,7 @@ export type HostedImportTransport = {
 type Progress = Readonly<{ completed: number; total: number }>;
 export type HostedImportState = Progress &
   (
-    | Readonly<{ kind: 'idle' | 'preparing' | 'creating' | 'placing' | 'ended' }>
+    | Readonly<{ kind: 'idle' | 'preparing' | 'more' | 'creating' | 'placing' | 'ended' }>
     | Readonly<{ kind: 'ready'; revisionId: string }>
     | Readonly<{ kind: 'failed'; error: StudioFailure; recovery: 'retry' | 'refresh' | 'none' }>
   );
@@ -52,12 +68,18 @@ export function hostedImportDraftBytes(chapter: HostedImportDraft): number | nul
   return bytes <= hostedImportLimits.documentBytes ? bytes : null;
 }
 
+/** Import creates chapters of the opening's kind. Mixed-source reuse is a separate author action. */
+export function matchesImportTarget(book: HostedOwnerBook, target: HostedTarget): boolean {
+  if (book.threadId !== null) return 'postId' in target;
+  return 'documentId' in target && hostedChapterFor(book.catalogueId, target);
+}
+
 type ImportIntent = {
   chapters: readonly HostedImportDraft[];
   next: number;
   head: string;
   destination?: HostedImportDestination;
-  pending?: { createKey: string; target?: HostedTarget; placement?: HostedImportPlace };
+  pending?: { createKey: string; target?: HostedTarget; placement?: HostedImportPlace; page?: OutlineContinuation };
 };
 
 /** Keeps known writes, ambiguous writes and refreshed head observations distinct. */
@@ -100,7 +122,8 @@ export class HostedImportVisit {
   }
 
   start = async (chapters: readonly HostedImportDraft[]) => {
-    if (this.disposed || this.state.kind !== 'idle' || this.options.owner.item.postVisibility !== 'draft') return;
+    if (this.disposed || this.state.kind !== 'idle' || hostedOpeningVisibility(this.options.owner.item) !== 'draft')
+      return;
     let bytes = 0;
     const valid =
       chapters.length > 0 &&
@@ -137,7 +160,8 @@ export class HostedImportVisit {
   };
 
   continueAtCurrentHead = async () => {
-    if (this.state.kind === 'failed' && this.state.recovery === 'refresh') await this.run(true);
+    if (this.state.kind === 'more' || (this.state.kind === 'failed' && this.state.recovery === 'refresh'))
+      await this.run(true);
   };
 
   private async run(refresh: boolean) {
@@ -172,15 +196,44 @@ export class HostedImportVisit {
     try {
       if (!intent.destination || refresh) {
         this.update({ kind: 'preparing', ...progress() });
-        const destination = await transport.destination(this.address, signal);
+        const saved = refresh ? intent.pending?.target : undefined;
+        const resume = saved && 'documentId' in saved ? saved : null;
+        const page = intent.pending?.page ?? null;
+        const destination = await transport.destination(
+          resume ? { ...this.address, resume: { target: resume, page } } : this.address,
+          signal,
+        );
         if (!current()) return;
-        if (!destination.ok) return fail(destination.error);
+        if (!destination.ok) {
+          if (destination.error.kind === 'stale' && intent.pending) delete intent.pending.page;
+          return fail(destination.error);
+        }
+        const { headRevisionId, nextCursor } = destination.value;
+        if (page && page.headRevisionId !== headRevisionId) {
+          if (intent.pending) delete intent.pending.page;
+          return fail({ kind: 'stale', message: 'The Book changed while checking the outline.' });
+        }
+        if ((destination.value.placeId === null) !== (this.options.owner.item.threadId === null)) return this.dispose();
         if (!refresh && destination.value.headRevisionId !== intent.head)
           return fail({ kind: 'stale', message: 'This Book changed. Review the current draft before continuing.' });
         intent.destination ??= destination.value;
         intent.head = destination.value.headRevisionId;
-        // A definitive precondition failure had no placement effect. Keep its exact created chapter.
-        if (refresh && intent.pending) delete intent.pending.placement;
+        if (destination.value.pinned) {
+          // The author may have placed this saved draft separately while the outline was stale.
+          const { target, title } = destination.value.pinned;
+          if (!resume || !sameHostedTarget(resume, target) || title !== intent.chapters[intent.next]!.title)
+            return fail({ kind: 'invalid', message: 'Review the chapter already in the outline.' });
+          intent.next += 1;
+          delete intent.pending;
+        } else if (nextCursor !== undefined) {
+          if (!resume || !intent.pending || !nextCursor || nextCursor === page?.cursor) return this.dispose();
+          intent.pending.page = { headRevisionId, cursor: nextCursor };
+          return this.update({ kind: 'more', ...progress() });
+        } else if (refresh && intent.pending) {
+          // The full refreshed outline has no matching pin. Keep the already saved chapter.
+          delete intent.pending.page;
+          delete intent.pending.placement;
+        }
         refresh = false;
       }
       while (intent.next < intent.chapters.length && current()) {
@@ -196,6 +249,8 @@ export class HostedImportVisit {
           );
           if (!current()) return;
           if (!created.ok) return fail(created.error);
+          if (!matchesImportTarget(this.options.owner.item, created.value))
+            return fail({ kind: 'uncertain', message: 'The imported chapter could not be confirmed.' });
           pending.target = created.value;
         }
         if (!pending.placement) {

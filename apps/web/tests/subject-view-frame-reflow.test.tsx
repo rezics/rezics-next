@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { ComponentProps } from 'react';
+import { visitorLibraryMarkup } from './subject-library-view.fixture';
 import * as start from '../.storybook/react-start';
 import recording from '../src/kernel/recorded/subject-page.json';
 import { qualifiedRealm, qualifiedRelationsPage, qualifiedSubject } from '../src/kernel/fake/qualified-relations';
@@ -58,6 +59,7 @@ async function mount({
   embedded = false,
   streamTitle,
   withPreview = false,
+  withVisitor = false,
 }: {
   streams?: 'none' | 'one' | 'many';
   realm?: string;
@@ -66,6 +68,7 @@ async function mount({
   embedded?: boolean;
   streamTitle?: string;
   withPreview?: boolean;
+  withVisitor?: boolean;
 } = {}) {
   const input = supplied(streams, realm);
   if (withPreview) {
@@ -81,11 +84,13 @@ async function mount({
     input.frame = { ...frame, title: { text: '' }, summary: null };
   }
   const base = subjectHref({ id: input.frame.id, label: input.frame.title.text }, 'en').href;
+  const location = new URL(contextHref(`${base}/credits`, realm), 'https://rezics.invalid');
+  const currentHref = location.pathname + location.search;
   const client = new QueryClient();
-  client.setQueryData(['exposure', 'anonymous'], ['personal_library']);
   const content = embedded ? (
     <SubjectPage
       page={input.page}
+      currentHref={currentHref}
       subjectLabel={input.frame.title.text}
       locale="en"
       messages={subjectPageMessages()}
@@ -96,6 +101,7 @@ async function mount({
   ) : (
     <SubjectViewPage
       page={input.page}
+      currentHref={currentHref}
       subjectLabel={input.frame.title.text}
       locale="en"
       messages={subjectPageMessages()}
@@ -126,23 +132,23 @@ async function mount({
       }
     />
   );
-  // A browser encodes multilingual paths before the router sees them; memory history does not.
-  const location = new URL(contextHref(`${base}/credits`, realm), 'https://rezics.invalid');
   const router = createRouter({
     routeTree: createRootRoute({ component: withPageVisitHost(() => content) }),
-    history: createMemoryHistory({ initialEntries: [location.pathname + location.search] }),
+    history: createMemoryHistory({ initialEntries: [currentHref] }),
+    origin: location.origin,
   });
-  await router.load();
   try {
-    return {
-      ...input,
-      html: renderToStaticMarkup(
-        <QueryClientProvider client={client}>
-          <RouterProvider router={router} />
-        </QueryClientProvider>,
-      ),
-      base,
-    };
+    await router.load();
+    const tree = (
+      <QueryClientProvider client={client}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    );
+    const html = renderToStaticMarkup(tree);
+    const visitor = withVisitor
+      ? await visitorLibraryMarkup(tree, client, currentHref, ['personal_library'])
+      : undefined;
+    return { ...input, html, visitor, base };
   } finally {
     client.clear();
   }
@@ -181,16 +187,19 @@ test('the review deep link targets the current action without exposing an unavai
   client.clear();
 });
 
-describe('Companion Subject views retain the complete supplied title, original title, view heading and native continuation at phone width without changing view navigation, action gates or Library placement.', () => {
+describe('Companion Subject views retain the complete supplied title, original title, view heading and native continuation at phone width with secondary navigation, gated actions and Library access.', () => {
   test('the mounted frame keeps all identity text, languages, metadata and the actual view heading', async () => {
     const { html, frame, base } = await mount();
     const header = region(html, 'header', 'subject-header');
     expect(header).toMatch(/<a[^>]*lang="de"/);
-    expect(header).toContain(`${escaped(translated)}</a>`);
-    expect(header).toContain(escaped(original));
-    expect(header).toMatch(/<span lang="ja"/);
-    expect(header).toContain('Book');
-    expect(header).toContain(frame.date!);
+    expect(header).toContain(`${escaped(translated)}</span></a>`);
+    const tools = region(html, 'details', 'subject-tools');
+    expect(header).toContain('line-clamp-2');
+    expect(header).not.toContain(escaped(original));
+    expect(tools).toContain(escaped(original));
+    expect(tools).toMatch(/<span lang="ja"/);
+    expect(tools).toContain('Book');
+    expect(tools).toContain(frame.date!);
     expect(hrefs(header)).toContain(base);
     expect(header).not.toContain('<h1');
     expect(html.match(/<h1\b/g)).toHaveLength(1);
@@ -201,7 +210,7 @@ describe('Companion Subject views retain the complete supplied title, original t
   });
 
   test('the exact fallback cursor and Realm survive once, with independent supplied Library and action regions in order', async () => {
-    const { html, base, next, frame } = await mount({ realm: qualifiedRealm });
+    const { html, visitor, base, next, frame } = await mount({ realm: qualifiedRealm, withVisitor: true });
     const tabs = region(html, 'nav', 'view-tabs');
     expect(hrefs(tabs)).toContain(contextHref(`${base}/credits`, qualifiedRealm));
     expect(tabs.match(/aria-current="page"/g)).toHaveLength(1);
@@ -212,14 +221,20 @@ describe('Companion Subject views retain the complete supplied title, original t
     expect(html).not.toContain('data-slot="continue-group"');
     expect(html).toContain(escaped(m.subject_view_continue({ label: heading }, { locale: 'en' })));
     expect(html.match(/data-slot="subject-library"/g)).toHaveLength(1);
-    expect(html).toContain('data-library-sign-in');
-    expect(hrefs(html)).toContain(
+    expect(html).not.toMatch(/<a\b[^>]*\sdata-library-sign-in\b/);
+    const signIn = visitor?.match(/<a\b[^>]*\sdata-library-sign-in\b[^>]*>/g);
+    expect(signIn).toHaveLength(1);
+    expect(hrefs(signIn![0]!)).toContain(
       `/auth/sign-in?return_to=${encodeURIComponent(contextHref(`${base}/credits`, qualifiedRealm))}`,
     );
-    expect(hrefs(region(html, 'nav', 'page-context'))).toEqual([`/en/realms/${qualifiedRealm}`, `${base}/credits`]);
-    expect(html.indexOf('data-slot="subject-header"')).toBeLessThan(html.indexOf('data-slot="subject-library"'));
-    expect(html.indexOf('data-slot="subject-library"')).toBeLessThan(html.indexOf('data-slot="view-tabs"'));
-    expect(html.indexOf('data-slot="view-tabs"')).toBeLessThan(html.indexOf('<h1'));
+    expect(hrefs(region(html, 'nav', 'page-context'))).toEqual([
+      `/en/realms/${qualifiedRealm}`,
+      new URL(`${base}/credits`, 'https://rezics.invalid').pathname,
+    ]);
+    expect(html.indexOf('data-slot="subject-header"')).toBeLessThan(html.indexOf('data-slot="subject-tools"'));
+    expect(html.indexOf('data-slot="subject-tools"')).toBeLessThan(html.indexOf('data-slot="view-tabs"'));
+    expect(html.indexOf('data-slot="view-tabs"')).toBeLessThan(html.indexOf('data-slot="subject-library"'));
+    expect(html.indexOf('data-slot="subject-library"')).toBeLessThan(html.indexOf('<h1'));
     expect(html).not.toContain('data-slot="subject-contribute"');
     expect(hrefs(html)).toContain(`/auth/sign-in?return_to=${encodeURIComponent(`/en/subjects/${frame.id}/reviews`)}`);
   });
@@ -320,7 +335,7 @@ describe('Companion Subject views retain the complete supplied title, original t
   test('missing cover and label use the disclosed fallback without adding an original title or exposing the id as text', async () => {
     const { html, base } = await mount({ missing: true, session: 'unavailable', realm: qualifiedRealm });
     const header = region(html, 'header', 'subject-header');
-    expect(header).toContain(`${escaped(m.subject_value_unlabelled({}, { locale: 'en' }))}</a>`);
+    expect(header).toContain(`${escaped(m.subject_value_unlabelled({}, { locale: 'en' }))}</span></a>`);
     expect(header).toContain('data-state="placeholder"');
     expect(header).not.toContain('lang="ja"');
     expect(header).not.toContain(original);

@@ -60,6 +60,9 @@ function install(access: Access) {
               ],
             })
           : denied();
+      case '/v1/grants':
+        if (access === 'limited' && url.searchParams.get('resourceId') === PAGE_GLOBAL_CONTEXT) return denied();
+        return fallback(input, init);
       case '/v1/openapi.json':
         return Response.json({ paths: { '/v1/collections': { get: { 'x-exposure': 'gate:collections' } } } });
       case '/v1/platform/exposure/management': {
@@ -151,6 +154,12 @@ export const PartialAccess: Story = {
     await userEvent.click(await view.findByRole('link', { name: m.exposure_title() }));
     await view.findByText(m.exposure_actions_unavailable());
     await expect(view.queryByRole('button', { name: closeLabel() })).toBeNull();
+    const grants = view.getByRole('link', { name: m.exposure_grants_link() });
+    await expect(grants).toHaveAttribute('href', localizeHref(`/access/${PAGE_GLOBAL_CONTEXT}`));
+    await userEvent.click(grants);
+    await view.findByRole('heading', { name: m.access_heading() });
+    await expect(await view.findByText(m.access_denied())).toBeVisible();
+    await expect(view.queryByRole('button', { name: m.access_add_grant() })).toBeNull();
   },
 };
 

@@ -1,6 +1,6 @@
 import type { KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
 import { useKnowledgeImageRenderer } from './media-view';
-import { useLayoutEffect, useId, useRef, useState, type MouseEvent } from 'react';
+import { useLayoutEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import type { DocumentSnapshot } from '@rezics/document';
@@ -144,7 +144,9 @@ export function KnowledgeReferenceList({
   const [workspace, setWorkspace] = useState<ReferenceWorkspace | null>(null);
   const [notebookId, setNotebookId] = useState('');
   const inspectionRegion = useRef<HTMLElement>(null);
-  const opening = useRef<{ control: HTMLButtonElement; sourceKey: string; enter: boolean } | null>(null);
+  const inspectedBody = useRef<HTMLDivElement>(null);
+  const [missingBlock, setMissingBlock] = useState(false);
+  const opening = useRef<{ control: HTMLButtonElement; sourceKey: string; enter: 'focus' | 'scroll' | null } | null>(null);
   const key = JSON.stringify([body, references, locale, privateTargets, inspectable]);
   const current = useRef({ key: '', generation: 0, active: true, context: null as InspectionContext | null });
   if (current.current.key !== key) {
@@ -172,9 +174,10 @@ export function KnowledgeReferenceList({
       opening.current = null;
       return;
     }
-    if (!reference || !origin.enter) return;
-    origin.enter = false;
-    if (origin.control.ownerDocument.activeElement === origin.control) inspectionRegion.current?.focus();
+    if (!reference || origin.enter === null) return;
+    if (origin.enter === 'scroll') inspectionRegion.current?.scrollIntoView?.({ block: 'start' });
+    else if (origin.control.ownerDocument.activeElement === origin.control) inspectionRegion.current?.focus();
+    origin.enter = null;
   }, [key, reference]);
   function currentInspection(generation: number, context: InspectionContext) {
     return (
@@ -195,6 +198,7 @@ export function KnowledgeReferenceList({
     };
     const generation = ++current.current.generation;
     current.current.context = context;
+    setMissingBlock(false);
     setWorkspace({ sourceKey: key, context, result: { state: 'loading' } });
     try {
       const next = await inspect({ target: context.target, locale, notebookId: context.notebookId });
@@ -204,20 +208,39 @@ export function KnowledgeReferenceList({
         setWorkspace({ sourceKey: key, context, result: { state: 'unavailable' } });
     }
   }
-  function close(event: MouseEvent<HTMLButtonElement>) {
+  const blockId = reference?.target?.kind === 'revision' ? reference.target.blockId : undefined;
+  function jumpToBlock() {
+    const body = inspectedBody.current;
+    if (!body || blockId === undefined) return;
+    const block = body.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(blockId)}"]`);
+    if (
+      !block ||
+      block.closest('[hidden], [inert], [aria-hidden="true"], .document-spoiler') ||
+      !block.getClientRects().length ||
+      body.ownerDocument.defaultView?.getComputedStyle(block).visibility !== 'visible'
+    ) {
+      setMissingBlock(true);
+      return;
+    }
+    setMissingBlock(false);
+    const temporary = !block.hasAttribute('tabindex');
+    if (temporary) {
+      block.tabIndex = -1;
+      block.addEventListener('blur', () => block.removeAttribute('tabindex'), { once: true });
+    }
+    block.scrollIntoView({ block: 'center' });
+    block.focus({ preventScroll: true });
+  }
+  function close(event: MouseEvent<HTMLButtonElement> | KeyboardEvent<HTMLElement>) {
     const origin = opening.current;
     opening.current = null;
     current.current.generation++;
     current.current.context = null;
     setWorkspace(null);
     setNotebookId('');
-    if (
-      event.detail === 0 &&
-      event.currentTarget.ownerDocument.activeElement === event.currentTarget &&
-      origin?.sourceKey === key &&
-      origin.control.isConnected
-    )
-      origin.control.focus();
+    if (origin?.sourceKey !== key || !origin.control.isConnected) return;
+    if (event.detail === 0) origin.control.focus();
+    else origin.control.scrollIntoView?.({ block: 'center' });
   }
   if (!references.length) return null;
   return (
@@ -259,7 +282,7 @@ export function KnowledgeReferenceList({
                       opening.current = {
                         control,
                         sourceKey: key,
-                        enter: event.detail === 0 && control.ownerDocument.activeElement === control,
+                        enter: event.detail === 0 && control.ownerDocument.activeElement === control ? 'focus' : 'scroll',
                       };
                       setNotebookId('');
                       void read(item, null);
@@ -279,6 +302,11 @@ export function KnowledgeReferenceList({
           tabIndex={-1}
           className="min-w-0 space-y-4 border-t border-border pt-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           aria-label={copy.inspect}
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape' || event.defaultPrevented) return;
+            event.stopPropagation();
+            close(event);
+          }}
         >
           <ReferenceIdentity reference={reference} locale={locale} />
           {privateTargets ? (
@@ -319,16 +347,42 @@ export function KnowledgeReferenceList({
           ) : result?.state === 'ready' ? (
             <div className="min-w-0 space-y-3">
               <h4 className="font-semibold [overflow-wrap:anywhere]">{result.title}</h4>
-              <KnowledgeReferenceBody
-                document={result.body}
-                locale={locale}
-                inspectable={false}
-                mediaSelection={result.mediaSelection ?? null}
-                visitKey={`${reference.id}:${result.documentId}:${result.revisionId}`}
-              />
+              {blockId !== undefined && (
+                <Button type="button" variant="outline" className={referenceControl} onClick={jumpToBlock}>
+                  {m.knowledge_reference_jump({}, { locale: locale as never })}
+                </Button>
+              )}
+              {missingBlock && <p role="status">{copy.unavailable}</p>}
+              <div
+                ref={inspectedBody}
+                className="[&_[data-block-id]:focus]:outline-2 [&_[data-block-id]:focus]:outline-ring"
+              >
+                <KnowledgeReferenceBody
+                  document={result.body}
+                  locale={locale}
+                  inspectable={false}
+                  mediaSelection={result.mediaSelection ?? null}
+                  visitKey={`${reference.id}:${result.documentId}:${result.revisionId}`}
+                />
+              </div>
             </div>
           ) : result ? (
-            <p role="status">{copy.unavailable}</p>
+            <>
+              <p role="status">{copy.unavailable}</p>
+              {!privateTargets && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={referenceControl}
+                  onClick={(event) => {
+                    if (event.detail === 0) inspectionRegion.current?.focus();
+                    void read(reference, null);
+                  }}
+                >
+                  {m.knowledge_retry({}, { locale: locale as never })}
+                </Button>
+              )}
+            </>
           ) : null}
           <Button type="button" variant="outline" className={referenceControl} onClick={close}>
             {copy.close}

@@ -86,9 +86,12 @@ export function hasNativeRealmGrantCommands(value: unknown, pool: Pool, access: 
   return native?.pool === pool && native.access === accessRoot(access);
 }
 
-/** Notebook sharing uses the native owner command and its notebook transaction fence. */
+/** Notebooks have a fenced sharing command. A manuscript has only its original author. */
 function validDelegableActions(actions: readonly string[]): boolean {
-  return validActions(actions) && !actions.some((action) => action.startsWith('knowledge_notebook:'));
+  return (
+    validActions(actions) &&
+    !actions.some((action) => action.startsWith('knowledge_notebook:') || action.startsWith('manuscript:'))
+  );
 }
 
 /** The composition root supplies the mounted catalogue's colon-form management

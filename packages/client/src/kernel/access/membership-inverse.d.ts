@@ -1,21 +1,12 @@
+import type { MembershipBanFollowRemoval, MembershipWorkReservation } from '@rezics/auth-contract';
 import type { Pool } from 'pg';
 import type { CommandEvent, CommandTransaction } from '../command/command.ts';
 import type { AccessClient } from '../request/access.ts';
 import { type RealmTransitionAuthority } from './realm-membership-transition.ts';
 export declare const MEMBERSHIP_LIMIT = 1000;
-export type MembershipPrincipal = {
-    kind: 'organization' | 'realm';
-    id: string;
-};
-export type MembershipReservation = {
-    accountId: string;
-    principal: MembershipPrincipal;
-    reservationId: string;
-    transition?: {
-        generationId: string;
-        operationId: string;
-    };
-};
+export type MembershipReservation = MembershipWorkReservation;
+export type MembershipPrincipal = MembershipReservation['principal'];
+export type RemoveMembershipFollow = (tx: CommandTransaction, accountId: string, realmId: string) => Promise<CommandEvent | null>;
 export type MembershipAdmission = {
     accountId: string;
     principal: MembershipPrincipal;
@@ -106,13 +97,11 @@ export declare function createMembershipInverseCommands(config: {
     /** Preserve the existing lifecycle coordinator's receipt/event contract. */
     releaseCommandKind?: 'membership-coordination-released';
 }): {
-    reserve(input: MembershipAdmission): Promise<import("../command/command.ts").CommandOutcome<MembershipReservation & {
+    reserve(input: MembershipAdmission): Promise<import("../command/command.ts").CommandOutcome<MembershipWorkReservation & {
         sourceTransactionId?: string;
     }>>;
-    release(input: MembershipRelease, cleanup?: {
-        realmId: string;
-        publicationTransactionId: string;
-        removeFollow(tx: CommandTransaction): Promise<CommandEvent | null>;
+    release(input: MembershipRelease, cleanup?: MembershipBanFollowRemoval & {
+        removeFollow: RemoveMembershipFollow;
     }): Promise<import("../command/command.ts").CommandOutcome<{
         organizationId?: string;
         memberAccountId?: string;
@@ -124,7 +113,7 @@ export declare function createMembershipInverseCommands(config: {
         reservationId: string;
         proofTransactionId: string;
     }>>;
-    bootstrapStep(input: MembershipBootstrapStep): Promise<import("../command/command.ts").CommandOutcome<MembershipReservation & {
+    bootstrapStep(input: MembershipBootstrapStep): Promise<import("../command/command.ts").CommandOutcome<MembershipWorkReservation & {
         sourceTransactionId?: string;
     }>>;
 };

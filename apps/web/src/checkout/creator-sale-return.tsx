@@ -1,9 +1,7 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 
 type Props = {
-  close: () => void;
   returned?: boolean | undefined;
   locale: string;
   cursor?: string | undefined;
@@ -11,7 +9,7 @@ type Props = {
 };
 
 /** The return address carries a native cursor only; the exact sale stays in the current reader. */
-export function CreatorSaleReturn({ close, returned, locale, cursor, orderId }: Props) {
+export function CreatorSaleReturn({ returned, locale, cursor, orderId }: Props) {
   const address = `/${locale}/creator/sales${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`;
   return (
     <div className="min-w-0 space-y-3 border-t pt-4">
@@ -45,9 +43,6 @@ export function CreatorSaleReturn({ close, returned, locale, cursor, orderId }: 
           <p className="text-sm text-muted-foreground">{m.creator_review_return_fresh()}</p>
         </div>
       </details>
-      <Button className="h-auto min-h-7 whitespace-normal" variant="outline" onClick={close}>
-        {m.creator_sale_close()}
-      </Button>
     </div>
   );
 }

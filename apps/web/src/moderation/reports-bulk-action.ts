@@ -29,6 +29,7 @@ export function createReportsBulkAction(reports: readonly Report[], originalIsCu
   let active = true;
   let busy = false;
   let operation = 0;
+  let failedRead: { operation: number; reportId: string } | undefined;
   let snapshot: BulkSnapshot = {
     selected: [],
     items: [],
@@ -175,13 +176,22 @@ export function createReportsBulkAction(reports: readonly Report[], originalIsCu
         await refresh(read);
     },
     refresh,
-    async read(read: () => Promise<void>) {
+    // A failed individual read keeps commands locked. Only its original row can repeat the read.
+    canRetryRead(reportId: string) {
+      return current() && failedRead?.operation === operation && failedRead.reportId === reportId;
+    },
+    async read(read: () => Promise<void>, reportId?: string) {
       if (!current()) return;
       const expected = operation + 1;
       active = false;
       operation++;
       update({ retired: true });
-      await read();
+      try {
+        await read();
+      } catch (error) {
+        if (reportId && current() && operation === expected) failedRead = { operation, reportId };
+        throw error;
+      }
       if (current() && operation === expected) {
         active = true;
         update({ retired: false });

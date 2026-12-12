@@ -1,4 +1,5 @@
 import type { KernelClient } from '@rezics/client';
+import { isRealmContextId } from './realm-context';
 import { realmClaimStatusResponse, type RealmClaimStatus, type RealmClaimStatusRead } from './realm-claim-status';
 import type { RealmClaimCallerLifetime } from './realm-claim-caller-lifetime';
 
@@ -41,7 +42,7 @@ export type RealmClaimState = {
   busy: boolean;
   reviewed: boolean;
   recovered: RealmClaimStatus | null;
-  recovery: 'unchecked' | 'none' | 'found' | 'unavailable' | 'unused';
+  recovery: 'unchecked' | 'none' | 'found' | 'submitted' | 'unavailable' | 'unused';
 };
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -60,7 +61,7 @@ export function realmClaimSnapshot(realm: NativeRealm): RealmClaimSnapshot | nul
   if (
     realm.state !== 'active' ||
     !realm.realmId ||
-    !realm.contextId ||
+    (realm.contextId !== null && !isRealmContextId(realm.contextId)) ||
     !realm.headRevisionId ||
     (realm.ownershipState !== 'owned' && realm.ownershipState !== 'orphaned') ||
     realm.governanceReadOnly !== (realm.ownershipState === 'orphaned') ||
@@ -229,7 +230,12 @@ export function createRealmClaim(
     )
       result = { kind: 'unavailable' };
     if (result.kind === 'pending') {
-      update({ request: result.request, outcome: 'pending', busy: version === generation ? false : state.busy });
+      update({
+        request: result.request,
+        outcome: 'pending',
+        recovery: version === generation ? 'submitted' : state.recovery,
+        busy: version === generation ? false : state.busy,
+      });
     } else if (result.kind === 'unavailable') {
       update({ outcome: 'uncertain', busy: version === generation ? false : state.busy });
     } else {

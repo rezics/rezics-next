@@ -3,7 +3,16 @@ import { PersonalToolReturn, personalToolLink } from './personal-tool-return';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { collectionTextIssue } from './collection-text-input';
 import { CollectionTextInputHelp, collectionTextInputAttributes } from './collection-text-input-field';
-import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+  type MouseEvent,
+  type ReactNode,
+} from 'react';
 import type { FilterDocument, OwnerLeaf } from '@rezics/filter';
 import type { GeoSearchCriteria } from '@rezics/geo-contract';
 import { parseFilter } from '@rezics/filter';
@@ -270,6 +279,16 @@ function OwnerFields({
       )}
     </FieldGroup>
   );
+}
+
+function focusRuleSection(event: MouseEvent<HTMLAnchorElement>) {
+  if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey)
+    return;
+  const target = event.currentTarget.ownerDocument.getElementById(event.currentTarget.hash.slice(1));
+  if (!target) return;
+  event.preventDefault();
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: 'start' });
 }
 
 const alwaysCurrent = () => true;
@@ -818,7 +837,7 @@ function RuleForm({
       className={
         base.state === 'new'
           ? 'mx-auto flex min-w-0 max-w-5xl flex-col gap-3 text-foreground wrap-anywhere'
-          : 'flex min-w-0 max-w-4xl flex-col gap-4 text-foreground'
+          : 'mx-auto flex w-full min-w-0 max-w-5xl flex-col gap-3 text-foreground wrap-anywhere sm:gap-4'
       }
     >
       {navigation.boundary}
@@ -828,7 +847,7 @@ function RuleForm({
         </div>
       ) : null}
       <PageHeading>{base.state === 'new' ? m.library_rule_new() : m.library_rule_edit()}</PageHeading>
-      <form noValidate onSubmit={(event) => void submit(event)} className="min-w-0">
+      <form method="post" noValidate onSubmit={(event) => void submit(event)} className="min-w-0">
         <CollectionRuleWorkspace
           context={
             base.state === 'new' ? (
@@ -838,10 +857,10 @@ function RuleForm({
                   {m.library_rule_private()}
                 </p>
                 <div className="flex flex-wrap gap-x-5">
-                  <a href="#rule-conditions" className={personalToolLink}>
+                  <a href="#rule-conditions" onClick={focusRuleSection} className={personalToolLink}>
                     {m.library_rule_conditions()}
                   </a>
-                  <a href="#rule-draft-review" className={personalToolLink}>
+                  <a href="#rule-draft-review" onClick={focusRuleSection} className={personalToolLink}>
                     {m.library_rule_review_heading()}
                   </a>
                 </div>
@@ -852,10 +871,13 @@ function RuleForm({
                   <h2 className="break-words text-lg font-semibold">{base.title}</h2>
                   <p className="text-sm text-muted-foreground">{m.library_rule_privacy_help()}</p>
                 </div>
-                <div className="min-w-0 space-y-1 sm:max-w-prose sm:text-right">
-                  <p className="text-sm text-muted-foreground">{m.library_rule_edit_help()}</p>
-                  <p className="text-sm text-muted-foreground">{m.library_rule_edit_release_help()}</p>
-                </div>
+                <details className="min-w-0 max-w-prose space-y-2 text-sm sm:max-w-md">
+                  <LibraryDisclosureSummary className="min-h-9 content-center sm:text-end">
+                    {m.library_rule_details()}
+                  </LibraryDisclosureSummary>
+                  <p className="text-muted-foreground">{m.library_rule_edit_help()}</p>
+                  <p className="text-muted-foreground">{m.library_rule_edit_release_help()}</p>
+                </details>
               </header>
             )
           }
@@ -1036,7 +1058,10 @@ function RuleForm({
             </fieldset>
           }
           commandActions={
-            <section className="min-w-0 space-y-3 border-t border-border pt-4" aria-label={m.library_collection_save()}>
+            <section
+              className="min-w-0 space-y-2 border-t border-border bg-background py-3"
+              aria-label={m.library_collection_save()}
+            >
               {feedback && <p role="alert">{feedback}</p>}
               {intent && !pending && <p role="status">{m.library_rule_uncertain()}</p>}
               {savedId && <p role="status">{m.library_rule_saved()}</p>}

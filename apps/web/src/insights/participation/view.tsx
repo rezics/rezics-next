@@ -12,8 +12,11 @@ import { getLocale, localizeHref } from '../../paraglide/runtime.js';
 import { ShellContextNavigation } from '../../shell/contextual-navigation';
 import { shellNavigationLinkClass } from '../../shell/navigation-view';
 import { PageHeading } from '../../shell/page-heading';
+import { WorkspaceSectionButton } from '../../shell/workspace-section';
+import { QuestionStatus } from '../../threads/question-status';
 import { threadLocation } from '../../threads/thread-href';
-import type { Count, Period } from '../activity';
+import { count, dates } from '../format';
+import { DurationSelector, PeriodLabel } from '../period';
 import { participationHref, type Filters } from './address';
 import { compareDiscussions, type Observation, type Result } from './contract';
 
@@ -31,38 +34,66 @@ function time(at: string) {
   return label + ' UTC';
 }
 
-function range({ from, until }: Period) {
-  return new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeZone: 'UTC' }).formatRange(from, until - 1);
+function FollowUp({ page }: { page: Observation }) {
+  const { locale, realmId } = page.selection;
+  const heading = useId();
+  return (
+    <nav aria-labelledby={heading} className="mb-5 space-y-2 border-b pb-4">
+      <h2 id={heading} className="text-lg font-semibold">{m.rw_activity_active()}</h2>
+      <p className={subtle}>
+        {m.rw_activity_active_scope()} {page.questions !== undefined && m.rw_activity_active_status()}
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        {page.questions !== undefined && (
+          <>
+            <span className="text-sm font-medium">{m.board_question_heading()}</span>
+            {(['no-public-replies', 'unaccepted'] as const).map((questionStatus) => (
+              <a
+                key={questionStatus}
+                data-history-return-key={questionStatus}
+                className={outline}
+                href={realmDiscussionsHref(locale, realmId, 'active', undefined, { questionStatus })}
+              >
+                {questionStatus === 'no-public-replies'
+                  ? m.board_question_no_public_replies()
+                  : m.board_question_unaccepted()}
+              </a>
+            ))}
+          </>
+        )}
+        <a
+          className={page.questions === undefined ? outline : back}
+          href={realmDiscussionsHref(locale, realmId, 'active')}
+          data-history-return-key="active"
+        >
+          {m.rw_discover_all()} <span className="sr-only">({m.board_sort_active()})</span>
+          <ChevronRightIcon aria-hidden />
+        </a>
+      </div>
+    </nav>
+  );
 }
 
-function count({ value, partial }: Count) {
-  const number = value.toLocaleString(getLocale());
-  return partial ? (value ? m.rw_insights_at_least({ count: number }) : m.rw_insights_unknown()) : number;
+type Controls = { filters: Filters; onFilter: (filters: Filters) => void; replacing?: boolean };
+
+function plainClick(event: MouseEvent) {
+  return (
+    !event.defaultPrevented && !event.button && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey
+  );
 }
 
-type Controls = { filters: Filters; onFilter: (filters: Filters) => void };
-
-function DiscussionList({ page, filters, onFilter, busy }: Controls & { page: Observation; busy: boolean }) {
+function DiscussionList({ page, filters, onFilter, busy, replacing }: Controls & { page: Observation; busy: boolean }) {
   const listId = useId();
   const { days, window } = filters;
   const { realmId, locale, cursor } = page.selection;
   const comparison = compareDiscussions(page, days);
   const selected = comparison[window];
+  const questions = new Map(page.questions?.map(({ threadId, status }) => [threadId, status] as const));
   const scale = selected.count.partial ? 0 : Math.max(comparison.current.count.value, comparison.previous.count.value);
   const paged = !!cursor || !!page.next;
-  const dayLabel = new Intl.NumberFormat(locale, { style: 'unit', unit: 'day', unitDisplay: 'long' });
 
   function change(event: MouseEvent, next: Filters) {
-    if (
-      busy ||
-      event.defaultPrevented ||
-      event.button ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.metaKey ||
-      event.shiftKey
-    )
-      return;
+    if (busy || !plainClick(event)) return;
     if (next.days !== days || next.window !== window) onFilter(next);
   }
 
@@ -70,23 +101,12 @@ function DiscussionList({ page, filters, onFilter, busy }: Controls & { page: Ob
     <section aria-label={m.rw_activity_new()} className="min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <h2 className="text-lg font-semibold">{m.rw_activity_new()}</h2>
-        <div className="flex flex-wrap gap-1" role="group" aria-label={m.rw_insights_periods()}>
-          {(['7', '28'] as const).map((value) => (
-            <Button
-              key={value}
-              type="button"
-              className={control}
-              aria-pressed={days === value}
-              aria-controls={listId}
-              disabled={busy}
-              focusableWhenDisabled
-              variant={days === value ? 'secondary' : 'ghost'}
-              onClick={(event) => change(event, { ...filters, days: value })}
-            >
-              {dayLabel.format(Number(value))}
-            </Button>
-          ))}
-        </div>
+        <DurationSelector
+          days={days}
+          controls={listId}
+          busy={busy}
+          onDays={(value, event) => change(event, { ...filters, days: value })}
+        />
       </div>
       <p className={subtle}>{m.rw_activity_scope()}</p>
       <div
@@ -109,7 +129,7 @@ function DiscussionList({ page, filters, onFilter, busy }: Controls & { page: Ob
               focusableWhenDisabled
               onClick={(event) => change(event, { ...filters, window: value })}
             >
-              <span>{value === 'current' ? m.rw_activity_recent() : m.rw_insights_previous()}</span>
+              <PeriodLabel period={value} selected={window === value} />
               <strong className="text-2xl font-semibold tracking-tight wrap-anywhere text-foreground tabular-nums sm:text-3xl">
                 {count(summary.count)}
               </strong>
@@ -121,36 +141,49 @@ function DiscussionList({ page, filters, onFilter, busy }: Controls & { page: Ob
                   />
                 </span>
               )}
-              <span className="text-xs leading-5 font-normal tabular-nums sm:text-sm">{range(summary.period)}</span>
+              <span className="text-sm font-normal break-keep wrap-anywhere tabular-nums">
+                {dates(summary.period, locale)}
+              </span>
             </Button>
           );
         })}
       </div>
       <div className="space-y-1 py-3 text-sm text-muted-foreground" role="status">
-        {paged && <p>{m.rw_activity_partial()}</p>}
-        {page.missingDates && <p>{m.rw_activity_undated()}</p>}
+        {paged && <p className="font-medium text-foreground">{m.rw_activity_partial()}</p>}
+        {page.missingDates && <p className="font-medium text-foreground">{m.rw_activity_undated()}</p>}
         {!selected.count.partial && <p>{m.rw_insights_covered()}</p>}
       </div>
       <div id={listId} className="min-w-0">
         {selected.rows.length ? (
-          <FeedRows aria-label={range(selected.period)}>
-            {selected.rows.map((row) => (
-              <ContentItem
-                key={row.id}
-                primaryLinkDataSlot={row.id}
-                headingLevel={3}
-                title={row.title?.trim() || m.threads_untitled()}
-                href={threadLocation(locale, row)}
-                metadata={
-                  <>
-                    <time dateTime={row.publishedAt}>{time(row.publishedAt)}</time>
-                    {row.pinned && <Badge variant="secondary">{m.board_pin_badge()}</Badge>}
-                  </>
-                }
-                railPlacement="beside"
-                trailing={<ChevronRightIcon aria-hidden className="size-4 text-muted-foreground" />}
-              />
-            ))}
+          <FeedRows
+            aria-label={dates(selected.period, locale)}
+            aria-disabled={replacing || undefined}
+            className="aria-disabled:opacity-60 aria-disabled:[&_a]:cursor-wait"
+            onClick={(event) => {
+              if (replacing && plainClick(event)) event.preventDefault();
+            }}
+          >
+            {selected.rows.map((row) => {
+              const status = questions.get(row.id);
+              return (
+                <ContentItem
+                  key={row.id}
+                  primaryLinkDataSlot={row.id}
+                  headingLevel={3}
+                  title={row.title?.trim() || m.threads_untitled()}
+                  href={threadLocation(locale, row)}
+                  metadata={
+                    <>
+                      <time dateTime={row.publishedAt}>{time(row.publishedAt)}</time>
+                      {row.pinned && <Badge variant="secondary">{m.board_pin_badge()}</Badge>}
+                      {status && <QuestionStatus status={status} />}
+                    </>
+                  }
+                  railPlacement="beside"
+                  trailing={<ChevronRightIcon aria-hidden className="size-4 text-muted-foreground" />}
+                />
+              );
+            })}
           </FeedRows>
         ) : (
           <p role="status" className="py-5">
@@ -199,7 +232,17 @@ type Props = Controls & {
   onRead?: () => void;
 };
 
-export function ParticipationView({ owner, realmId, result, busy, current, filters, onRead, onFilter }: Props) {
+export function ParticipationView({
+  owner,
+  realmId,
+  result,
+  busy,
+  replacing = false,
+  current,
+  filters,
+  onRead,
+  onFilter,
+}: Props) {
   const locale = getLocale();
   const page = result?.kind === 'ready' ? result : null;
   const origin = page && managementOrigin(filters.from, { id: realmId, address: page.address }, locale);
@@ -245,9 +288,12 @@ export function ParticipationView({ owner, realmId, result, busy, current, filte
               <span className="min-w-0 font-medium">{page.title}</span>
             </div>
           )}
-          <PageHeading tabIndex={-1} data-history-return-heading data-discovery-heading="activity">
-            {m.rw_activity_title()}
-          </PageHeading>
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <PageHeading tabIndex={-1} data-history-return-heading data-discovery-heading="activity">
+              {m.rw_activity_title()}
+            </PageHeading>
+            {page && <WorkspaceSectionButton compact label={m.rw_realm_manage()} current={m.rw_activity_title()} />}
+          </div>
           {page && (
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <p className={subtle}>{m.rw_insights_checked({ time: time(page.observedAt) })}</p>
@@ -274,9 +320,11 @@ export function ParticipationView({ owner, realmId, result, busy, current, filte
         )}
         {page && (
           <div onClick={navigation.visit} onAuxClick={navigation.guard} onContextMenu={navigation.guard}>
+            <FollowUp page={page} />
             <DiscussionList
               page={page}
               busy={busy}
+              replacing={replacing}
               filters={applied}
               onFilter={(next) => {
                 if (current()) onFilter(next);

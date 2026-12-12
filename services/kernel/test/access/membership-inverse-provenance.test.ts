@@ -3,10 +3,12 @@ import { createPool } from '../../src/database/pool.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { createMembershipInverseCommands } from '../../src/access/membership-inverse.ts';
 import { createLifecycleInternals, LifecycleDeniedError } from '../../src/access/lifecycle.ts';
+import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL must name the migrated test database');
 const pool = createPool(url);
+configureTestReceiptKeys(pool);
 pool.options.max = 1;
 afterAll(() => pool.end());
 const key = () => Bun.randomUUIDv7();

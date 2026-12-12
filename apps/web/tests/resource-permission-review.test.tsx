@@ -27,6 +27,7 @@ for (const [key, value] of Object.entries(globals))
 const { createRoot } = await import('react-dom/client');
 const { within, userEvent, fireEvent } = await import('storybook/test');
 const { ResourceAccessPage } = await import('../src/accounts/resource-access/page');
+const { findGrantAction } = await import('../src/stories/account/account-access/grant-action');
 const { m } = await import('../src/paraglide/messages.js');
 afterAll(async () => {
   await window.happyDOM.close();
@@ -57,9 +58,7 @@ test('permission filtering, review, and confirmation preserve exact native actio
     await act(async () => root.render(<ResourceAccessPage initial={{ status: 'ready', page }} io={io} />));
     const row = within(canvas.getByRole('heading', { level: 3, name: 'Aki' }).closest('li')!);
     await click(m.access_grant_actions(), row);
-    const command = await within(document.body).findByText(m.access_edit_grant(), {
-      selector: '[role="menuitem"], button',
-    });
+    const command = await findGrantAction(m.access_edit_grant());
     await act(async () => user.click(command));
 
     let permission = canvas.getByLabelText(m.access_action());
@@ -77,11 +76,14 @@ test('permission filtering, review, and confirmation preserve exact native actio
     )!;
     await click(m.access_review_title());
     let review = canvas.getByRole('region', { name: m.access_review_title() });
-    expect(within(review).getByText(m.access_permission_context_accept())).toBeTruthy();
-    expect(within(review).getByText('context:accept', { selector: 'code' })).toBeTruthy();
-    expect(within(review).getByText(m.access_permission_context_adopt())).toBeTruthy();
-    expect(within(review).getByText('context:adopt', { selector: 'code' })).toBeTruthy();
-    expect(within(review).getByText(proposedInterval, { selector: 'code' })).toBeTruthy();
+    const current = within(within(review).getByRole('region', { name: m.access_review_current() }));
+    const proposed = within(within(review).getByRole('region', { name: m.access_review_proposed() }));
+    expect(current.getByText(m.access_permission_context_accept())).toBeTruthy();
+    expect(current.getByText('context:accept', { selector: 'code' })).toBeTruthy();
+    expect(proposed.getByText(m.access_permission_context_adopt())).toBeTruthy();
+    expect(proposed.getByText('context:adopt', { selector: 'code' })).toBeTruthy();
+    await act(async () => proposed.getByText(m.access_identity_valid(), { selector: 'summary' }).click());
+    expect(proposed.getByText(proposedInterval, { selector: 'code' }).closest('details')!.open).toBe(true);
     expect(io.save).not.toHaveBeenCalled();
 
     await click(m.access_review_edit());
@@ -224,8 +226,17 @@ test('installed governance, author, and ballot roles show their returned expansi
       expect(row.getAllByText(item.label).length).toBeGreaterThan(0);
       const summary = row.getByText(m.access_review_expansion(), { exact: false, selector: 'summary' });
       await act(async () => summary.click());
-      expect(summary.closest('details')!.open).toBe(true);
-      for (const action of item.actions) expect(row.getByText(action, { selector: 'code' })).toBeTruthy();
+      const expansion = summary.closest('details')!;
+      expect(expansion.open).toBe(true);
+      for (const action of item.actions) expect(within(expansion).getByText(action, { selector: 'code' })).toBeTruthy();
+      const identity = row.getByText(m.access_identity_details(), { selector: 'summary' });
+      await act(async () => identity.click());
+      const role = row.getByText(item.role, { selector: 'dd' });
+      expect(role.closest('details')!.open).toBe(true);
+      expect(role.previousElementSibling?.textContent).toBe(m.access_named_role());
+      role.focus();
+      expect(document.activeElement).toBe(role);
+      expect(row.queryByRole('button', { name: m.access_grant_actions() })).toBeNull();
       if (item.role === 'platform.governance')
         expect(row.getByText(m.access_permission_account_suspend())).toBeTruthy();
       if (item.role === 'future.review_role') {
@@ -266,9 +277,7 @@ test('a native conflict refreshes the visible row and requires a fresh review', 
   const editCurrent = async () => {
     const row = within(canvas.getByRole('heading', { level: 3, name: 'Aki' }).closest('li')!);
     await click(m.access_grant_actions(), row);
-    const command = await within(document.body).findByText(m.access_edit_grant(), {
-      selector: '[role="menuitem"], button',
-    });
+    const command = await findGrantAction(m.access_edit_grant());
     await act(async () => user.click(command));
     return canvas.getByLabelText(m.access_action());
   };
@@ -335,9 +344,7 @@ test('removal review names the exact direct permission or returned role bundle b
       await act(async () => root.render(<ResourceAccessPage initial={{ status: 'ready', page }} io={io} />));
       const row = within(canvas.getByRole('heading', { level: 3, name: 'Aki' }).closest('li')!);
       await act(async () => user.click(row.getByRole('button', { name: m.access_grant_actions() })));
-      const command = await within(document.body).findByText(m.access_revoke(), {
-        selector: '[role="menuitem"], button',
-      });
+      const command = await findGrantAction(m.access_revoke());
       await act(async () => user.click(command));
       const dialog = within(within(window.document.body as unknown as HTMLElement).getByRole('alertdialog'));
       expect(

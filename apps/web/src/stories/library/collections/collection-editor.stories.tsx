@@ -182,7 +182,8 @@ export const OwnerEdit: Story = {
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const canvas = within(canvasElement);
-    await canvas.findByRole('button', { name: m.account_menu() });
+    const phone = canvasElement.ownerDocument.defaultView!.matchMedia('(max-width: 767px)').matches;
+    await canvas.findByRole('button', { name: phone ? m.shell_you() : m.account_menu() });
     const main = within(await canvas.findByRole('main'));
     await main.findByRole('heading', { level: 1, name: 'Books I come back to' });
     const trigger = main.getByRole('button', { name: m.library_collection_actions() });
@@ -200,6 +201,16 @@ export const OwnerEdit: Story = {
     await expect(main.getAllByRole('checkbox')).toHaveLength(4);
     await userEvent.type(title, ' — 冬の読書会');
     const first = firstRow(canvasElement);
+    const departure = within(first).getByRole('link');
+    departure.focus();
+    await userEvent.keyboard('{Enter}');
+    const body = within(canvasElement.ownerDocument.body);
+    const prompt = await body.findByRole('alertdialog', { name: m.library_collection_draft_navigation_title() });
+    const stay = within(prompt).getByRole('button', { name: m.library_collection_draft_navigation_stay() });
+    await waitFor(() => expect(stay).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(departure).toHaveFocus());
+    await expect(title).toHaveValue('Books I come back to — 冬の読書会');
     const move = rowAction(first, m.rw_collections_move());
     await userEvent.click(move);
     const position = within(first).getByRole('spinbutton');
@@ -207,11 +218,21 @@ export const OwnerEdit: Story = {
     await userEvent.clear(position);
     await userEvent.type(position, '4{Enter}');
     await waitFor(() => expect(first.parentElement?.lastElementChild).toBe(first));
+    await expect(canvasElement.ownerDocument.querySelector('[role="alertdialog"]')).toBeNull();
+    await expect(move).toHaveFocus();
+    await expect(firstRow(canvasElement)).toHaveTextContent('The Tale of Genji');
+    await expect(first).toHaveTextContent(m.collection_workbench_page_position({ position: 4 }));
     await expect(title).toHaveValue('Books I come back to — 冬の読書会');
     const review = within(canvasElement.querySelector<HTMLElement>('[data-collection-save-actions-slot]')!).getByRole(
       'button',
       { name: m.rw_collections_review() },
     );
+    const tabs = canvasElement.querySelector('[data-phone-navigation]');
+    if (tabs?.getBoundingClientRect().height) {
+      await waitFor(() =>
+        expect(review.getBoundingClientRect().bottom).toBeLessThanOrEqual(tabs.getBoundingClientRect().top + 1),
+      );
+    }
     await userEvent.click(review);
     await waitFor(() => expect(canvasElement.querySelector('[data-collection-edit-review] summary')).toHaveFocus());
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);

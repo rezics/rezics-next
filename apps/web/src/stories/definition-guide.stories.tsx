@@ -70,6 +70,11 @@ export const ActiveType: Story = {
     const name = definitionText(definitions.release.properties['schema:cookTime'].labels, getLocale()).text;
     const field = await canvas.findByRole('link', { name: (accessible: string) => accessible.startsWith(name) });
     expect(field.getAttribute('href')).toContain('property=schema%3AcookTime');
+    await expect(canvasElement.ownerDocument.getElementById(recipe.getAttribute('aria-controls')!)).toHaveFocus();
+    const filter = canvas.getByRole('searchbox', { name: m.rwguilder_filter() });
+    await userEvent.type(filter, 'schema:cookTime');
+    await userEvent.tab();
+    await expect(field).toHaveFocus();
     expect(canvas.getByRole('link', { name: m.guide_back() })).toHaveAttribute('href', `/${getLocale()}/catalogue/new`);
   },
 };
@@ -85,6 +90,14 @@ export const PinnedField: Story = {
     expect(await canvas.findByText(/sha256:eb8bc8b/)).toBeVisible();
     expect(canvas.getByText(m.guide_integer())).toBeVisible();
     expect(canvas.getByText('min')).toBeVisible();
+    const compare = canvas.getByRole('link', { name: m.guide_compare() });
+    const { address } = definitionGuideFixture('pinned');
+    const returnTo = `/${getLocale()}/catalogue/new`;
+    await expect(compare).toHaveAttribute(
+      'href',
+      definitionGuideHref(getLocale(), { ...address, compare: 'current', returnTo }),
+    );
+    await expect(canvas.getByRole('link', { name: m.rwguilder_editor() })).toHaveAttribute('href', returnTo);
   },
 };
 export const MissingMeaning: Story = { args: { scenario: 'missing-meaning' } };
@@ -403,5 +416,15 @@ export const PinnedComparison: Story = {
     await expect(close.getAttribute('href')).toContain('property=rezics%3ArepresentativeEdition');
     await expect(close.getAttribute('href')).not.toContain('compare=');
     await expect(close.getAttribute('href')).toContain(encodeURIComponent('/' + getLocale() + '/catalogue/new'));
+    if (window.matchMedia('(width < 64rem)').matches) {
+      const jump = canvas.getByRole('button', { name: m.rwguilder_jump() });
+      jump.focus();
+      await userEvent.keyboard('{Enter}');
+      await expect(canvas.getByRole('heading', { name: m.guide_current_definition() })).toHaveFocus();
+    }
+    await expect(canvas.getByRole('link', { name: m.rwguilder_editor() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/catalogue/new`,
+    );
   },
 };

@@ -8,7 +8,7 @@ import {
   type LifecycleState,
 } from '../src/community/container-lifecycle';
 
-const target = { kind: 'space', id: 'space-one' } as const;
+const target = { kind: 'realm', id: '01a1a000-0000-7000-8000-000000000002' } as const;
 const unresolvedRemoval = {
   read: { kind: 'ready', snapshot: { target, head: 'head-one', contextId: null, state: 'removed', actions: [] } },
   reason: 'Repeated disruption',
@@ -35,7 +35,7 @@ test('keyboard lifecycle confirmation keeps focus on cancel and the current resu
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
-  const window = new Window({ url: 'https://site.test/community/space-one' });
+  const window = new Window({ url: `https://site.test/en/realms/${target.id}/manage?section=lifecycle` });
   const globals = {
     window,
     document: window.document,
@@ -65,7 +65,8 @@ test('keyboard lifecycle confirmation keeps focus on cancel and the current resu
   const host = document.createElement('main');
   document.body.append(host);
   const root = createRoot(host);
-  const target = { kind: 'space', id: 'space-one' } as const;
+  const changes: Parameters<ContainerLifecycleAdapter['change']>[0][] = [];
+  let allowRestore = false;
   let snapshotState: 'active' | 'removed' = 'active';
   let finishRestore: (() => void) | null = null;
   let restoreStarted!: () => void;
@@ -77,21 +78,23 @@ test('keyboard lifecycle confirmation keeps focus on cancel and the current resu
         kind: 'ready',
         snapshot: {
           target,
-          head: state === 'active' ? 'head-active' : 'head-removed',
+          head: 'head-one',
+          version: String(changes.length),
           contextId: null,
           state,
-          actions: state === 'active' ? ['remove'] : ['restore'],
+          actions: state === 'active' ? ['remove'] : allowRestore ? ['restore'] : [],
         },
       };
     },
     change(intent) {
+      changes.push(intent);
       if (intent.action === 'remove') {
         snapshotState = 'removed';
         return Promise.resolve({
           kind: 'confirmed',
           target,
           action: intent.action,
-          head: 'head-removed',
+          head: intent.expectedHead,
           contextId: null,
         });
       }
@@ -99,7 +102,7 @@ test('keyboard lifecycle confirmation keeps focus on cancel and the current resu
       return new Promise((resolve) => {
         finishRestore = () => {
           snapshotState = 'active';
-          resolve({ kind: 'confirmed', target, action: intent.action, head: 'head-active', contextId: null });
+          resolve({ kind: 'confirmed', target, action: intent.action, head: intent.expectedHead, contextId: null });
         };
       });
     },
@@ -119,7 +122,7 @@ test('keyboard lifecycle confirmation keeps focus on cancel and the current resu
     await act(async () =>
       root.render(
         <>
-          <ContainerLifecycleControls target={target} title="A community space" adapter={adapter} />
+          <ContainerLifecycleControls target={target} title="The Quiet Novel Club" adapter={adapter} />
           <button type="button">Elsewhere</button>
         </>,
       ),
@@ -148,24 +151,47 @@ test('keyboard lifecycle confirmation keeps focus on cancel and the current resu
     expect(document.activeElement).toBe(result);
     expect(button(m.container_lifecycle_remove())).toBeUndefined();
 
+    expect(button(m.container_lifecycle_restore())).toBeUndefined();
+    expect(button(m.container_lifecycle_review())).toBeUndefined();
+    expect(result?.querySelector('a')?.getAttribute('href')).toContain(`/my/communities/realm/${target.id}/recovery`);
+    allowRestore = true;
+    await act(async () => user.click(button(m.container_lifecycle_refresh())));
+    await flush();
     const restore = button(m.container_lifecycle_restore());
+    expect(restore).toBeDefined();
+    expect(button(m.container_lifecycle_review())).toBeUndefined();
     await act(async () => {
       restore.focus();
       await user.keyboard('{Enter}');
     });
+    expect(document.activeElement).toBe(button(m.container_lifecycle_cancel()));
+    expect(result?.isConnected).toBe(true);
+    expect(changes).toHaveLength(1);
+    await act(async () => user.keyboard('{Enter}'));
+    expect(document.activeElement).toBe(button(m.container_lifecycle_restore()));
+    expect(changes).toHaveLength(1);
+    await act(async () => user.keyboard('{Enter}'));
     await act(async () => {
       button(m.container_lifecycle_confirm()).focus();
       await user.keyboard('{Enter}');
     });
     await restoreRequest;
+    expect(changes).toHaveLength(2);
+    expect(changes[1]).toMatchObject({ action: 'restore', target, expectedHead: 'head-one', expectedVersion: '1' });
+    expect(changes[1]?.idempotencyKey).not.toBe(changes[0]?.idempotencyKey);
     const elsewhere = document.createElement('div');
     elsewhere.textContent = 'Elsewhere';
     host.append(elsewhere);
     await act(async () => user.click(elsewhere));
     expect(document.activeElement).toBe(document.body);
-    finishRestore!();
+    await act(async () => finishRestore!());
     finishRestore = null;
     await flush();
+    expect(host.textContent).toContain(m.container_lifecycle_restored());
+    expect(host.textContent).toContain(m.container_lifecycle_link_unavailable());
+    expect(host.querySelector('a')).toBeNull();
+    expect(host.querySelector<HTMLTextAreaElement>('details textarea')?.readOnly).toBe(true);
+    expect(host.querySelector('textarea')?.value).toBe('Repeated disruption');
     expect(document.activeElement).toBe(document.body);
   } finally {
     if (finishRestore) finishRestore();

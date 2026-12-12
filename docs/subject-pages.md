@@ -138,7 +138,8 @@ in native order, including gaps and repeated recordings. Leave an absent positio
 offers no inspection, identifier or link. One action opens the exact occurrence under its row. Escape returns
 to its control. On phones the action wraps below the title. Recording facts keep their own qualified credits
 and statement return. Album correction section controls move focus within the mounted editor, preserving
-drafts and review state. Opening Global from a public reading keeps the original return available.
+drafts and review state. Opening Global from a public reading keeps the original return link mounted.
+Keyboard activation moves focus to that link before the choice disappears. Pointer activation leaves focus alone.
 
 Correction uses the existing album and screen editors: an explicit proposal, native candidate review, and a current
 reread of the same subject. Empty, loading, denied, stale and unavailable readings keep useful copy and a bounded retry;
@@ -274,7 +275,7 @@ Decision: Literary facts include the released work form, tag (`schema:keywords`)
 
 Decision: Generic Recipe and software-release templates have no Statements node; the overview projects those released facts from the current anonymous page so visible copy, sharing metadata and JSON-LD stay the same. Anonymous Game work overviews SSR admitted work facts from that same page; edition destinations stay the existing inverse window. SoftwareApplication pages overlay `schema:sameAs` and `schema:url`; Person and Organization keep their existing overviews. Route pages use that same current catalogue release so home TypeList selectors stay admitted.
 
-Decision: Book, Series and Edition Overview share the composition-owned cover, title, synopsis, available rating/review entry and essential facts. Use light/dark neutral surfaces, separators and purposeful whitespace; long prose expands in place. Long memberships, editions and related works belong in existing detailed destinations, with concise Overview links. Never repeat framed cards, action bars or identity headers, and never introduce a native select. Preserve canonical routes and supplied rating populations. Book and manga navigation gives Overview, Contents and Reviews primary positions when offered. Reach other views from More and their contextual links.
+Decision: Book, Series and Edition Overview share the composition-owned cover, title, synopsis, available rating/review entry and essential facts. Use light/dark neutral surfaces, separators and purposeful whitespace; long prose expands in place. Long memberships, editions and related works belong in existing detailed destinations, with concise Overview links. Never repeat framed cards, action bars or identity headers, and never introduce a native select. Preserve canonical routes and supplied rating populations. Book and manga overviews promote Overview, Contents and Reviews when offered. Reach other views from More and their contextual links.
 
 Every supplied membership and Edition window is discoverable in native order within its detailed destination,
 labelled by its released property and direction. Contents retains one membership page; Editions retains one Edition
@@ -1499,8 +1500,10 @@ never supplies editorial scope, and this route does not change the selected Real
 The editor reuses candidate comparison for descriptive fields. Existing exact-slot links may additionally supply
 `property`, `target` or `sameAs`, and an admitted qualifier `key`. Those addresses travel intact through native
 candidate listing and adoption; a relation property without its exact address is not offered as a scalar field.
-The comparison shows separately the anonymous Global values and the authenticated Context reading, with supplied
-related summaries. Native adoption and resolution distinguish inherited, replaced, suppressed and unresolved
+The comparison names the selected field and shows anonymous Global values first, then the authenticated Context
+reading, each with its supplied related summaries. The two readings sit side by side on wide screens and stack
+in the same order on phones. Changing fields hides the previous comparison until the new read arrives.
+Native adoption and resolution distinguish inherited, replaced, suppressed and unresolved
 readings. Relation resolution is field-wide, so the editor labels its disclosed exact-slot preview accordingly
 instead of assigning a field diagnostic to one relation or picking a winning candidate.
 
@@ -1513,7 +1516,9 @@ The private no-store session BFF preserves current identity, CSRF, session conti
 comparison keeps the draft and mode, requires reload, then a new explicit confirmation and key. An uncertain
 request freezes its exact payload and key for retry. Confirmed writes re-read the actual Context, subject and slot;
 a failed reread remains unconfirmed. A local adoption never claims whole-Context publication. A separate link
-opens the ordinary public canonical subject. Candidate data never enters public SSR or its dehydrated cache.
+opens the ordinary public Global subject. When the review route carries a validated Realm, the return link uses
+that reading’s canonical slug and Realm alone. Editorial Context and slot parameters stay in the review.
+Candidate data never enters public SSR or its dehydrated cache.
 
 ### Named editorial Context lifecycle
 
@@ -1523,6 +1528,11 @@ noindex; Context content loads only after session preparation through the privat
 uses generated `POST /v1/contexts` with its data-language label and existing native creation authority. Success
 retains the returned identity and rereads `GET /v1/contexts/{id}` before offering the existing subject review link.
 Creating a Context does not publish a catalogue or website or change the Realm reader's selected Context.
+
+With a supplied Subject and slug, the public return remains available even when the Context cannot be read.
+The review link uses that Subject and the current readable Context. It disappears during an unresolved command,
+on a failed read and for a retained tombstone. A missing lifecycle response leaves the current reading available
+without an Active label. Review permissions and lifecycle actions are evaluated independently.
 
 A readable community Context offers an explicit deletion request and confirmation; it does not assert ownership.
 Global is communal and offers no deletion. Generated `DELETE /v1/contexts/{id}` and
@@ -1563,9 +1573,12 @@ Phones put the picker first. Deletion and restoration stay separate from Subject
 link back to Editorial Contexts. Catalogue entries with a validated Subject and slug also offer a return to
 that Subject. Neither path transfers permission.
 
-Names, policy selection and review share one creation draft across widths. Filtering policies keeps the selected
-option available even outside the matching page. Enter in that filter never creates a Context. If the chosen
-policy disappears, withhold its preview and require a new selection or an explicit return to built-in defaults.
+Names, policy selection and review share one creation draft across widths. The form shows pending or denied
+creation access before the name fields. A confirmed response uses the returned name when available and
+offers an explicit link to the Context before the captured policy. Opening it checks current access again.
+Filtering policies keeps the selected option available even outside the matching page. Enter in that filter
+never creates a Context. If the chosen policy disappears, withhold its preview and require a new selection or
+an explicit return to built-in defaults.
 
 `/{locale}/my/contexts/{id}` reads the native Context and read-only settings/defaults. A disclosed subject picker
 links to the existing subject Context review with the selected Context; reading grants no acceptance or adoption.
@@ -1598,7 +1611,8 @@ removed on actor retirement, logout and denial, and hidden during current reread
 the same phone390/desktop1280 behavior stories. Ordinary Web visual review receives these exact story IDs, each
 reviewed at both widths through viewport globals:
 
-- `context-workspace--directory`, `context-workspace--empty`, `context-workspace--search-empty`
+- `context-workspace--directory`, `context-workspace--directory-return`, `context-workspace--multilingual-directory`
+- `context-workspace--deleted-directory`, `context-workspace--empty`, `context-workspace--search-empty`
 - `context-workspace--loading`, `context-workspace--unavailable`, `context-workspace--stale-cursor`
 - `context-workspace--create`, `context-workspace--create-denied`, `context-workspace--active`
 - `context-workspace--global`, `context-workspace--read-only`, `context-workspace--permission-unavailable`
@@ -1711,6 +1725,11 @@ semantics stay with their existing Goal; missing producer capability is named un
 directed organization relations with start and end qualifiers; Semantic owns configuration and Imports owns
 identity/source mapping.
 
+The Producer history page names its page controls separately from correction. An incomplete page without a native
+continuation still reports partial coverage and offers no Next action. Keyboard pagination and retry focus the newly
+admitted heading when the outgoing control disappears. Moving focus elsewhere, leaving the window or retiring the
+reader cancels this handoff.
+
 ### Ordinary Organization history
 
 The ordinary Organization overview reads history without entering the People editor. It names the released grain,
@@ -1726,7 +1745,9 @@ field/assertion locator in the existing Subject visit address. The return reads 
 same holder, Context, property, candidate, revision and release; a changed, concealed, removed or no-longer-admitted
 assertion reports the change and focuses its current field. The address retains no authorized reading snapshot or
 nested return chain. Browser back/forward preserves inspection intent and reacquires current reading authority.
-Inspection returns focus to its surviving opener and offers the existing exact statement correction address with the
+Only the currently displayed Organization path with compatible Context and Realm may replace its browser address.
+An embedded reader keeps the inspection and its exact destination links local to that reader. Inspection returns
+focus to its surviving opener within the same field and offers the exact statement correction address with the
 selected Context and Realm. Facts, Relations and Works remain the full reading/correction routes and own their native
 continuation and command recovery. Replacing the source, locale, provider, session observation or exposure retires
 values, links, open inspection and its return controls. Delayed profile reads cannot revive them; authority retirement
@@ -1848,17 +1869,22 @@ URL redirects to the overview. Omit empty views except Reviews and Discussion, w
 contribution. When an unfiltered list fits in its overview preview, omit its navigation and See all links. Its
 direct URL still renders. Keep a defined but temporarily unavailable list reachable without an invented count.
 
-Promote Overview, one structural destination (Contents, Works or Appearances in that order) and Reviews when
-offered. Outside Books and manga, Discussion can fill the community position when Reviews is absent. Keep the
-remaining admitted links in their original order in More, with their counts when known. More shows the current
-secondary destination by name. A single current link needs no bar unless the reader can also change language.
-A template can label Contents as Episodes or Volumes. On narrow screens the primary links scroll horizontally
-beside More. Keep the bar below the shell header and preserve the Book cover handoff. Use ordinary links with
-`aria-current` for page destinations. Escape closes the current disclosure and restores focus to its control.
+On the overview, promote Overview, one structural destination (Contents, Works or Appearances in that order)
+and Reviews when offered. Outside Books and manga, Discussion can fill the community position when Reviews
+is absent. Keep the remaining admitted links in their original order in More, with their counts when known.
+A single current link needs no bar unless the reader can also change language. A template can label Contents
+as Episodes or Volumes. On phones let labels and counts reflow in the available width beside More. Keep the
+sticky links below the shell header and preserve the Book cover handoff.
 
-A full-view frame supplies one compact identity. A single paged list owns its heading and continuation.
-The frame adds a page heading only for documents with several groups or without a list heading. It never repeats
-a list's continuation.
+A named view starts with a small cover and a title linking back to the overview. Keep the full accessible
+title and show up to two lines while the Subject tools are closed. Opening the native disclosure reveals the
+full title, original title, type and date when supplied, admitted destinations in order with their counts,
+Library and other available actions. Keep explicit return links and the task’s own actions outside it.
+Use ordinary links with `aria-current` for the current destination. The links work without JavaScript.
+Escape closes the current disclosure and restores focus to its control.
+
+A single paged list owns its heading and continuation. The frame adds a page heading only for documents with
+several groups or without a list heading. It never repeats a list's continuation.
 
 Relations retain one native page per stream: successful More replaces it, pending or transport failure preserves its exact retry, native refusal removes it, and repeated cursors or 64 successful requests (including the supplied page, excluding retries) require a native first-page restart; empty pages follow their actual continuation and announcements count only the accepted window.
 
@@ -1916,8 +1942,11 @@ Decision: render the existing composition-owned header and primary actions once 
    When a subject has no summary, About shows its short description instead, and the header never shows one.
    Long summaries start with a plain excerpt of at most 420 characters and two paragraphs, excluding spoiler-marked
    text. A native Read more / Show less disclosure preserves the complete rich document, links and inline spoiler
-   controls without clipping focusable content. An unavailable document keeps its actual unavailable state; a short
-   description may accompany it. The first eight template-selected fact groups show at most three values each, with
+   controls without clipping focusable content. While other sections load, the same reader keeps the selected
+   synopsis, disclosure state and keyboard focus for the same supplied response. Its evidence link returns to that
+   exact selection and expansion. A replacement response starts a new reading unless an exact return applies.
+   Keep the unavailable state when a document cannot be read. A short description may accompany it.
+   The first eight template-selected fact groups show at most three values each, with
    up to six ordinary tags and six spoiler-gated tags. Link shortened fact rows to the complete Details, including all
    additional values, qualifiers, references and tags. Spoiler buttons name their current Show / Hide action.
 3. **Parts.** For types with parts: the next part for this reader, then the ordered list preview.
@@ -2185,6 +2214,12 @@ Missing field labels have an unavailable label; identifiers live only in explici
 values, an empty disclosed citation list, refused correction and unavailable correction remain distinct.
 Return metadata preserves the native caller's link decision for an unlabelled work; it never substitutes a new anchor.
 
+The disclosed Person link in the original assertion lands at the biography. **Return to this credit** appears
+beside **Credits across works** only for an admitted Works address for this Person, locale, Context and Realm with
+a named window and a complete assertion locator. It preserves the address, including its cursor and any admitted
+public return. The general credits link remains local. A fresh window must identify one disclosed assertion and
+one surviving inspection control. Equal names, list order and work titles never select a credit.
+
 Person credit return carries one bounded assertion locator and reopens only an exact current holder, property, assertion, revision, release, slot and Definition pin. Return rereads the public window. Whole-association concealment gates inspection, links, labels and evidence together. Public reading and return intent grant no mutation; current native advice and the existing exact editor own correction. Current selection, replacement, disclosure and keyboard entry stay pinned by `person-credit-visit`; no extra stories.
 
 ### Person credit visit Cost
@@ -2202,7 +2237,8 @@ Each destination retains one address, no body, label, source snapshot, draft or 
 existing 8192-character envelope, the local locator is at most 4096 characters, and the existing validated complete
 return address is capped at 32768 ASCII URL characters/UTF-8 bytes.
 Encoding that address once in a destination’s `via` costs at most 98304 ASCII bytes plus the destination path/query;
-the existing parser permits only one nested hop. Only one assertion locator is retained, with zero history addresses. Explicit return repeats the ordinary current-page
+the existing parser permits only one nested hop. The credit handoff keeps its assertion locator and at most one
+admitted public origin. An oversized or deeper chain drops the extra origin before the locator. Explicit return repeats the ordinary current-page
 reader once; opening revision metadata adds one exact revision request, and correction uses one existing exact slot-page
 read. Sources and destination pages retain their own current reader costs. No engine query, native index, polling or
 new growth-sensitive producer is introduced.
@@ -2464,9 +2500,12 @@ Cost:
 ## Subject Discussion and Questions
 
 Offer Questions alongside the open Discussion preview on the general Subject overview and as a link at the
-mixed feed. It filters that feed at `/questions`. Keep it out of the Subject header. Use the current window
-for the active filter link. A rating question defines a score, and Realm question management configures rating
-questions. Neither belongs in reader Q&A. The overview link adds no feed read and carries no question count.
+mixed feed. It filters that feed at `/questions`. Keep it out of the overview bar and the view directory.
+The mixed feed links to Questions and Quotations. On Questions, link directly to Discussion beside the work
+identity and place the admitted Ask action by the heading. Each page names the task once, without an active
+filter linking back to itself. Keep the current window in continuation, publication and question returns.
+A rating question defines a score, and Realm question management configures rating questions. Neither belongs
+in reader Q&A. The overview link adds no feed read and carries no question count.
 
 On wide screens show related Realms beside Discussion. On phones put the feed first and link to the directory
 below it. Each list keeps its own continuation. The Questions page shows only the filtered list. Choosing Ask
@@ -2528,6 +2567,10 @@ Resolve `community/realm.ts`'s actual `readRealm(deps, actor, realmId, {deadline
 `contextId` and `headRevisionId`. A null result conceals with 404, including unknown, denied and currently banned
 readers of protected Realms, even when an independent grant exists. The similarly named board-scheme reader is not
 this authority; it lacks the protected-Realm ban check.
+
+A readable Realm with `contextId: null` has no catalogue view. A selected Realm page returns 404
+before publication or Context resolution. Only a configured Realm can use the missing-publication
+fallback described below. Ordinary Realm discussions can still reference a Subject independently.
 
 Then use `community/publication.ts`'s actual
 `readPublication(deps, realmId, subjectId, {actor,deadline})`. It returns the current adopted `PublicationHead` or

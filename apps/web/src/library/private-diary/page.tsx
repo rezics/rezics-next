@@ -11,8 +11,8 @@ import type { DiaryPage } from '@rezics/client';
 import type { PrivateDiaryLoad, PrivateDiaryLoadResult } from './server';
 import { cancelPrivateDiary } from './server';
 import { PRIVATE_DIARY_PAGE_BYTES, PRIVATE_DIARY_PAGE_LIMIT } from './native';
-import { ReadingOccurrence } from './reading-occurrence';
-import { chronologicalGroups, recordedDayLabel } from './timeline';
+import { ReadingDay } from './reading-occurrence';
+import { chronologicalGroups } from './timeline';
 import { ReadingPeriod } from './reading-period';
 import { ReadingWorkspace } from './reading-workspace';
 import { PrivateDiaryWindowNavigation } from './window-navigation';
@@ -45,6 +45,7 @@ export function PrivateDiaryPage({
   const router = useRouter();
   const location = useLocation();
   const allowed = useOperation('progress_session.list');
+  const canOpenSession = useOperation('progress_session.read');
   const live = useRef(true);
   useEffect(() => {
     live.current = true;
@@ -346,11 +347,11 @@ export function PrivateDiaryPage({
           }}
         >
           <input type="hidden" name="returnTo" value={currentReturn} />
-          <label className="block">
+          <label className="block min-w-0 max-w-full">
             <span className="mb-1 block text-sm font-medium">{m.library_diary_year_select()}</span>
             <Input
               key={address.year ?? 'all'}
-              className="min-h-11 w-28"
+              className="min-h-11 w-28 max-w-full"
               name="year"
               inputMode="numeric"
               pattern="(?!0+$)[0-9]{1,4}"
@@ -381,7 +382,7 @@ export function PrivateDiaryPage({
                   retry={() => void router.invalidate()}
                 />
                 {address.year !== undefined && yearSummary?.kind !== 'closed' && yearSummary?.kind !== 'denied' ? (
-                  <details className="min-w-0 [&_h2]:sr-only">
+                  <details key={address.year} className="min-w-0 [&_h2]:sr-only">
                     <LibraryDisclosureSummary className="text-sm font-medium text-primary">
                       {m.rw_progress_compare_months()}
                     </LibraryDisclosureSummary>
@@ -434,31 +435,14 @@ export function PrivateDiaryPage({
                 ) : (
                   <div className="min-w-0 space-y-7">
                     {chronologicalGroups(visiblePage.occurrences, (row) => row.recordedStartedAt).map((group) => (
-                      <section
+                      <ReadingDay
                         key={`${group.date}:${group.offset}`}
-                        aria-label={recordedDayLabel(group.date, getLocale())}
-                        className="min-w-0 space-y-3"
-                      >
-                        <p className="flex min-w-0 items-center gap-3 text-sm font-medium text-muted-foreground">
-                          <time dateTime={group.date} className="h-auto min-w-0 [overflow-wrap:anywhere]">
-                            {recordedDayLabel(group.date, getLocale())}
-                          </time>
-                          <span aria-hidden="true" className="h-px min-w-3 flex-1 bg-border" />
-                        </p>
-                        <ol role="list" className="min-w-0 divide-y divide-border">
-                          {group.rows.map((occurrence, index) => (
-                            <ReadingOccurrence
-                              key={`${group.date}:${group.offset + index}:${occurrence.id}`}
-                              occurrence={occurrence}
-                              page={visiblePage}
-                              address={address}
-                              returnTo={currentReturn}
-                              position={group.offset + index + 1}
-                              total={visiblePage.occurrences.length}
-                            />
-                          ))}
-                        </ol>
-                      </section>
+                        group={group}
+                        page={visiblePage}
+                        address={address}
+                        returnTo={currentReturn}
+                        canOpenSession={canOpenSession}
+                      />
                     ))}
                   </div>
                 )}
@@ -514,7 +498,7 @@ export function PrivateDiaryPage({
                         <Button
                           type="button"
                           variant="outline"
-                          className="h-auto min-h-7 max-w-full [overflow-wrap:anywhere]"
+                          className="h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]"
                           onClick={(event) => moveWindow('previous', previousAddress, event.detail === 0)}
                         >
                           {m.library_continue_previous_window()}
@@ -524,7 +508,7 @@ export function PrivateDiaryPage({
                         <Button
                           type="button"
                           variant="outline"
-                          className="h-auto min-h-7 max-w-full [overflow-wrap:anywhere]"
+                          className="h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]"
                           onClick={(event) =>
                             moveWindow(
                               'first',
@@ -544,7 +528,7 @@ export function PrivateDiaryPage({
                         <Button
                           type="button"
                           variant="outline"
-                          className="h-auto min-h-7 max-w-full [overflow-wrap:anywhere]"
+                          className="h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]"
                           onClick={(event) =>
                             moveWindow(
                               'next',

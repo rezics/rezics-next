@@ -62,6 +62,23 @@ export function createReportReviewAction(
       if (pending || !last || !result || result.ok || result.state !== 'uncertain') return result;
       return send(last, sender!);
     },
+    // Reading a projection never clears a receipt or turns it back into a draft.
+    async refreshReceipt(read: () => Promise<void>, canRetryRead: () => boolean): Promise<boolean | undefined> {
+      const admitted = () => !retired && (isCurrent() || canRetryRead());
+      if (!result?.ok || pending || !admitted()) return;
+      const expected = generation();
+      pending = true;
+      let refreshed: boolean;
+      try {
+        await read();
+        refreshed = true;
+      } catch {
+        refreshed = false;
+      } finally {
+        pending = false;
+      }
+      return generation() === expected && admitted() ? refreshed : undefined;
+    },
     async refresh(read: () => Promise<void>): Promise<void> {
       if (!current() || pending) return;
       const expected = generation();

@@ -4,8 +4,6 @@ import * as start from '../.storybook/react-start';
 import type { BuyerOrdersCurrentRead } from '../src/checkout/orders';
 import type { BuyerEntitlementsCurrentRead } from '../src/checkout/entitlements';
 
-// UNRUN: focused presentation/current-origin outcomes for controller integration.
-// Existing buyer mutation, polling and native/browser acceptance remain deferred.
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -85,10 +83,10 @@ test('First and later empty buyer pages use bounded localized navigation in ever
       const links = () => [...host.querySelectorAll<HTMLAnchorElement>('nav a')];
 
       show(); // Optional provenance keeps existing first-page consumers compatible.
-      expect(host.querySelector('[data-slot="empty-title"]')?.textContent).toBe(empty);
+      expect(host.querySelector('[data-slot="empty-state"] h2')?.textContent).toBe(empty);
       expect(host.querySelector('nav')).toBeNull();
       show(true);
-      expect(host.querySelector('[data-slot="empty-title"]')?.textContent).toBe(pageEmpty);
+      expect(host.querySelector('[data-slot="empty-state"] h2')?.textContent).toBe(pageEmpty);
       expect(host.textContent).not.toContain(empty);
       expect(host.querySelector('nav')?.getAttribute('aria-label')).toBe(pagination);
       expect(links()).toHaveLength(1);
@@ -109,7 +107,7 @@ test('First and later empty buyer pages use bounded localized navigation in ever
       expect(host.querySelectorAll('li')).toHaveLength(0);
 
       show(false, next); // Even a sparse first page cannot claim global absence when more is returned.
-      expect(host.querySelector('[data-slot="empty-title"]')?.textContent).toBe(pageEmpty);
+      expect(host.querySelector('[data-slot="empty-state"] h2')?.textContent).toBe(pageEmpty);
       expect(links().map((link) => link.textContent)).toEqual([nextLabel]);
     }
   }
@@ -127,7 +125,7 @@ test('Later entitlement failures keep their honest state and existing cursor-err
   for (const kind of ['unavailable', 'preparing', 'denied', 'cursor-error'] as const) {
     host.innerHTML = renderToStaticMarkup(<EntitlementsPage page={{ kind }} locale="fr" continuation />);
     expect(host.textContent).toContain(messages[kind]);
-    expect(host.querySelector('[data-slot="empty"], nav')).toBeNull();
+    expect(host.querySelector('[data-slot="empty-state"], nav')).toBeNull();
     if (kind === 'cursor-error') {
       const first = host.querySelector('[role="alert"] a')!;
       expect(first.getAttribute('href')).toBe('/fr/entitlements');
@@ -216,6 +214,17 @@ test('Current list recovery follows exact private address and retires without an
       ),
     );
   const recovery = () => [...host.querySelectorAll('nav a')];
+  const expectNoPrivateEmptyState = () => {
+    expect(host.querySelector('[data-slot="empty-state"]')).toBeNull();
+    for (const message of [
+      m.orders_empty(),
+      m.orders_page_empty(),
+      m.entitlements_empty(),
+      m.entitlements_page_empty(),
+    ]) {
+      expect(host.textContent).not.toContain(message);
+    }
+  };
   const counts = () => [orderReads.length, entitlementReads.length];
   const settle = async (subject: string, requestedCursor: string | null, requestedLocale = locale) => {
     await act(async () => {
@@ -262,7 +271,7 @@ test('Current list recovery follows exact private address and retires without an
     });
     await tick();
     expect(recovery()).toHaveLength(0);
-    expect(host.querySelector('[data-slot="empty"]')).toBeNull();
+    expectNoPrivateEmptyState();
     await settle('B', cursor!);
     expect(recovery().map((link) => link.getAttribute('href'))).toEqual(['/fr/orders', '/fr/entitlements']);
     expect(host.textContent).not.toContain(m.orders_empty());
@@ -282,7 +291,9 @@ test('Current list recovery follows exact private address and retires without an
     expect(counts()).toEqual([3, 3]);
     await settle('B', cursor!);
     expect(recovery()).toHaveLength(0);
-    expect(host.querySelector('[data-slot="empty"]')).toBeNull();
+    expectNoPrivateEmptyState();
+    expect(host.querySelector('[data-route-state="missing"] h1')?.textContent).toBe(m.not_found_heading());
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(m.entitlements_denied());
     expect(counts()).toEqual([3, 3]);
     await act(async () => admit());
     await tick();

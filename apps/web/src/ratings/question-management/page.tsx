@@ -1,4 +1,4 @@
-import { ChevronRight, List, Plus } from 'lucide-react';
+import { ArrowUp, ChevronRight, List, Plus } from 'lucide-react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { PageHeading } from '../../shell/page-heading';
@@ -115,7 +115,7 @@ export function QuestionManagementInspection({
   return (
     <section className="min-w-0 space-y-4" aria-labelledby="realm-question-selected-heading">
       <div className="space-y-1">
-        <p className="text-sm font-medium text-muted-foreground">
+        <p id="realm-question-selected-status" className="text-sm font-medium text-muted-foreground">
           {grainLabel(question.grain)} ·{' '}
           {question.lifecycle.state === 'active'
             ? m.realm_question_management_active()
@@ -125,6 +125,7 @@ export function QuestionManagementInspection({
           ref={onHeading}
           tabIndex={-1}
           id="realm-question-selected-heading"
+          aria-describedby="realm-question-selected-status"
           className="scroll-mt-24 text-xl font-semibold leading-snug tracking-tight sm:text-2xl"
         >
           <bdi>{question.label}</bdi>
@@ -247,6 +248,7 @@ export function QuestionManagementContent({
   refreshingConflict?: boolean;
 }) {
   const directoryHeading = useRef<HTMLHeadingElement | null>(null);
+  const definitionHeading = useRef<HTMLHeadingElement | null>(null);
   const lifecycleHeading = useRef<HTMLHeadingElement>(null);
   const createButton = useRef<HTMLButtonElement>(null);
   const createHeading = useRef<HTMLHeadingElement>(null);
@@ -364,7 +366,19 @@ export function QuestionManagementContent({
   const canManage = Boolean(page.actions.create);
   const changing = captionOpen || lifecycleConfirm !== null;
   const history = observedHistory?.questionId === selectedId ? observedHistory : undefined;
-  const historyBusy = historyPending || navigationBusy || actionBusy || history?.state === 'loading';
+  const historyLoading = historyPending || history?.state === 'loading';
+  const historyBusy = historyLoading || navigationBusy || actionBusy;
+  const backToDefinition = page.selected ? (
+    <Button
+      type="button"
+      variant="ghost"
+      aria-describedby="realm-question-selected-heading"
+      onClick={() => definitionHeading.current?.focus()}
+    >
+      <ArrowUp aria-hidden="true" className="size-4" />
+      {m.rwcriteria_back_to_definition()}
+    </Button>
+  ) : null;
   return (
     <article className="@container mx-auto w-full min-w-0 max-w-5xl space-y-5 px-4 py-4 text-foreground [overflow-wrap:anywhere] sm:px-6 sm:py-6 [&_button]:max-w-full [&_button:not([role=combobox])]:h-auto [&_button]:min-h-10 [&_button]:whitespace-normal">
       <header className="space-y-2 border-b pb-4">
@@ -387,7 +401,7 @@ export function QuestionManagementContent({
                 onClick={() => directoryHeading.current?.focus()}
               >
                 <List aria-hidden="true" className="size-4" />
-                {m.home_question_all()}
+                {m.rwcriteria_active_questions()}
               </Button>
             ) : null}
             {page.actions.create && onCreate && !createOpen ? (
@@ -606,7 +620,10 @@ export function QuestionManagementContent({
           <div className="min-w-0 space-y-5">
             <QuestionManagementInspection
               question={page.selected.question}
-              {...(onSelectedHeading ? { onHeading: onSelectedHeading } : {})}
+              onHeading={(node) => {
+                definitionHeading.current = node;
+                onSelectedHeading?.(node);
+              }}
             />
 
             <div className="flex min-w-0 flex-wrap items-start gap-3">
@@ -789,101 +806,105 @@ export function QuestionManagementContent({
                 </section>
               ) : null}
             </div>
-            <section
-              className="space-y-4 border-t border-border pt-5"
-              aria-busy={historyPending}
-              aria-labelledby="realm-question-history-heading"
-            >
-              <h2
-                ref={onHistoryHeading}
-                tabIndex={-1}
-                id="realm-question-history-heading"
-                className="scroll-mt-20 text-lg font-semibold"
+            {history || historyLoading ? (
+              <section
+                className="space-y-3 border-t border-border pt-5"
+                aria-busy={historyLoading}
+                aria-labelledby="realm-question-history-heading"
               >
-                {m.realm_question_caption_history()}
-              </h2>
-              {historyPending || history?.state === 'loading' ? (
-                <p role="status">{m.home_questions_loading()}</p>
-              ) : null}
-              {history?.state === 'ready' ? (
-                <>
-                  {history.page.labels.length === 0 ? (
-                    <p role="status">
-                      {history.page.next
-                        ? m.realm_question_window_sparse()
-                        : history.cursor !== null
-                          ? m.realm_question_window_terminal()
-                          : m.realm_question_history_empty()}
-                    </p>
-                  ) : null}
-                  <ol className="divide-y divide-border">
-                    {history.page.labels.map((item) => (
-                      <li key={item.labelRevision} className="py-3">
-                        <p className="font-medium">
-                          <bdi>{item.label}</bdi>
-                        </p>
-                        <p className="text-sm text-muted-foreground">
-                          {m.realm_question_management_caption_revision({ revision: String(item.labelRevision) })}
-                          {' · '}
-                          {item.at ? (
-                            <time dateTime={item.at}>
-                              {new Date(item.at).toLocaleString(getLocale(), {
-                                dateStyle: 'medium',
-                                timeStyle: 'short',
-                              })}
-                            </time>
-                          ) : (
-                            m.realm_question_time_unrecorded()
-                          )}
-                          {' · '}
-                          {item.author
-                            ? item.author.state === 'deleted'
-                              ? m.realm_question_author_deleted()
-                              : m.realm_question_author()
-                            : m.realm_question_author_unavailable()}
-                          {item.author ? (
-                            <bdi className="ms-1 select-all font-mono text-xs">{item.author.id}</bdi>
-                          ) : null}
-                        </p>
-                      </li>
-                    ))}
-                  </ol>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <WindowReturn
-                      {...(onPreviousHistory ? { previous: onPreviousHistory } : {})}
-                      {...(onFirstHistory ? { first: onFirstHistory } : {})}
-                      disabled={historyBusy}
-                    />
-                    {history.page.next ? (
-                      <Button
-                        type="button"
-                        variant="outline"
+                <h2
+                  ref={onHistoryHeading}
+                  tabIndex={-1}
+                  id="realm-question-history-heading"
+                  className="scroll-mt-20 text-lg font-semibold"
+                >
+                  {m.realm_question_caption_history()}
+                </h2>
+                {historyLoading ? <p role="status">{m.home_questions_loading()}</p> : null}
+                {history?.state === 'ready' ? (
+                  <>
+                    {history.page.labels.length === 0 ? (
+                      <p role="status" className="text-sm text-muted-foreground">
+                        {history.page.next
+                          ? m.realm_question_window_sparse()
+                          : history.cursor !== null
+                            ? m.realm_question_window_terminal()
+                            : m.realm_question_history_empty()}
+                      </p>
+                    ) : (
+                      <ol className="divide-y divide-border">
+                        {history.page.labels.map((item) => (
+                          <li key={item.labelRevision} className="py-3">
+                            <p className="font-medium">
+                              <bdi>{item.label}</bdi>
+                            </p>
+                            <p className="text-sm text-muted-foreground">
+                              {m.realm_question_management_caption_revision({ revision: String(item.labelRevision) })}
+                              {' · '}
+                              {item.at ? (
+                                <time dateTime={item.at}>
+                                  {new Date(item.at).toLocaleString(getLocale(), {
+                                    dateStyle: 'medium',
+                                    timeStyle: 'short',
+                                  })}
+                                </time>
+                              ) : (
+                                m.realm_question_time_unrecorded()
+                              )}
+                              {' · '}
+                              {item.author
+                                ? item.author.state === 'deleted'
+                                  ? m.realm_question_author_deleted()
+                                  : m.realm_question_author()
+                                : m.realm_question_author_unavailable()}
+                              {item.author ? (
+                                <bdi className="ms-1 select-all font-mono text-xs">{item.author.id}</bdi>
+                              ) : null}
+                            </p>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                    <div className="flex flex-wrap items-center gap-2 empty:hidden">
+                      <WindowReturn
+                        {...(onPreviousHistory ? { previous: onPreviousHistory } : {})}
+                        {...(onFirstHistory ? { first: onFirstHistory } : {})}
                         disabled={historyBusy}
-                        onClick={(event) => onMoreHistory?.(history.page.next!, event.detail === 0)}
-                      >
-                        {m.realm_question_history_more()}
-                      </Button>
-                    ) : null}
+                      />
+                      {history.page.next ? (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={historyBusy}
+                          onClick={(event) => onMoreHistory?.(history.page.next!, event.detail === 0)}
+                        >
+                          {m.realm_question_history_more()}
+                        </Button>
+                      ) : null}
+                      {history.page.labels.length > 0 ? (
+                        <div className="ms-auto hidden min-w-0 @3xl:block">{backToDefinition}</div>
+                      ) : null}
+                    </div>
+                  </>
+                ) : null}
+                {history?.state === 'stale-cursor' ? (
+                  <div className="space-y-2" role="status">
+                    <p>{m.realm_question_history_stale()}</p>
+                    <Button type="button" variant="outline" onClick={onRestartHistory}>
+                      {m.realm_question_history_restart()}
+                    </Button>
                   </div>
-                </>
-              ) : null}
-              {history?.state === 'stale-cursor' ? (
-                <div className="space-y-2" role="status">
-                  <p>{m.realm_question_history_stale()}</p>
-                  <Button type="button" variant="outline" onClick={onRestartHistory}>
-                    {m.realm_question_history_restart()}
-                  </Button>
-                </div>
-              ) : null}
-              {history?.state === 'unavailable' ? (
-                <div className="space-y-2" role="status">
-                  <p>{m.realm_question_history_unavailable()}</p>
-                  <Button type="button" variant="outline" onClick={onRetryHistory}>
-                    {m.home_questions_retry()}
-                  </Button>
-                </div>
-              ) : null}
-            </section>
+                ) : null}
+                {history?.state === 'unavailable' ? (
+                  <div className="space-y-2" role="status">
+                    <p>{m.realm_question_history_unavailable()}</p>
+                    <Button type="button" variant="outline" onClick={onRetryHistory}>
+                      {m.home_questions_retry()}
+                    </Button>
+                  </div>
+                ) : null}
+              </section>
+            ) : null}
           </div>
         ) : null}
         <section
@@ -894,17 +915,20 @@ export function QuestionManagementContent({
           }
           aria-labelledby="realm-question-directory-heading"
         >
-          <h2
-            ref={(node) => {
-              directoryHeading.current = node;
-              onDirectoryHeading?.(node);
-            }}
-            tabIndex={-1}
-            id="realm-question-directory-heading"
-            className="scroll-mt-20 text-lg font-semibold"
-          >
-            {m.home_question_all()}
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <h2
+              ref={(node) => {
+                directoryHeading.current = node;
+                onDirectoryHeading?.(node);
+              }}
+              tabIndex={-1}
+              id="realm-question-directory-heading"
+              className="scroll-mt-20 text-lg font-semibold"
+            >
+              {m.rwcriteria_active_questions()}
+            </h2>
+            {page.selected ? <div className="min-w-0 @3xl:hidden">{backToDefinition}</div> : null}
+          </div>
           {page.directory.ratingQuestions.length === 0 ? (
             <p role="status" className="text-sm text-muted-foreground">
               {page.directory.next

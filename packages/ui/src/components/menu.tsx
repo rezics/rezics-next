@@ -293,6 +293,12 @@ export function Menu({
     if (!closeOnNavigation || !openRef.current) return false;
     openingRef.current = false;
     close(false, restoreFocus);
+    // A navigation destination can mount before the drawer's exit transition ends.
+    // Retire its focus trap with the selection so it cannot reclaim focus from the new page.
+    if (formRef.current === 'sheet') {
+      formRef.current = null;
+      setForm(null);
+    }
     return true;
   };
   const closeAfterNavigation = (event: NavigationClick) => {

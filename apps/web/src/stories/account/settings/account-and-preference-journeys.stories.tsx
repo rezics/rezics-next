@@ -65,7 +65,10 @@ export const Default: Story = {
       'href',
       'https://auth.example.test/account/delete',
     );
-    const form = account.getByRole('button', { name: m.account_sign_out() }).closest('form');
+    const signOut = account.getByRole('button', { name: m.account_sign_out() });
+    await expect(signOut).toBeVisible();
+    await expect(signOut).toBeEnabled();
+    const form = signOut.closest('form');
     await expect(form).toHaveAttribute('method', 'post');
     await expect(form).toHaveAttribute('action', '/auth/sign-out');
   },

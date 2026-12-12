@@ -38,6 +38,7 @@ test('routed Zone TypeList keeps native order, one canonical card and Zone conti
   const body = slots.reads.r0?.body as { subjects: { id: string }[]; next: string | null };
   expect(body.subjects.map((row) => row.id)).toEqual([subjectId]);
   expect(body.next).toBe('next_members-2');
+  expect([...slots.readableLists]).toEqual(['books']);
   expect(slots.listHref('books')).toBeUndefined();
   expect(slots.listHref('books', body.next ?? undefined)).toBe(`/en/zones/${zoneId}?cursor=next_members-2`);
   expect(slots.memberHref({ id: subjectId, label: 'The Little Prince' })).toBe(
@@ -66,6 +67,7 @@ test('a failed Zone TypeList continuation retries the same routed window', () =>
     reads: { r0: { status: 503, body: { code: 'dependency_unavailable' } } },
   })!;
   const visit = { locale: 'en', zoneId, target: { kind: 'route' as const, route: '' }, cursor: 'current-window' };
+  expect(projectZoneSlots(page, visit).readableLists.size).toBe(0);
   const html = renderToStaticMarkup(createElement(ZoneComposedPage, { page, visit }));
   expect(html).toContain('data-page-read-state="unavailable"');
   expect(html).toContain(`data-slot="retry" href="/en/zones/${zoneId}?cursor=current-window"`);
@@ -128,6 +130,7 @@ test('routed Zone Members keep the first native occurrence and continue on the Z
   const body = slots.reads.r0?.body as { members: { subjectId: string }[]; next: string | null };
   expect(body.members.map((row) => row.subjectId)).toEqual([subjectId]);
   expect(body.next).toBe('next_collection-2');
+  expect([...slots.readableLists]).toEqual(['mounted']);
   expect(slots.listHref('mounted')).toBe(`/en/zones/${composedZoneCollectionFake.zone.id}`);
   expect(slots.listHref('mounted', body.next ?? undefined)).toBe(
     `/en/zones/${composedZoneCollectionFake.zone.id}?cursor=next_collection-2`,

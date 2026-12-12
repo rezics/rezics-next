@@ -1,7 +1,9 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { activationCopy } from './hosted-release-activation-copy';
+import { releaseSelectionCopy } from './hosted-release-selection-copy';
 import { releaseCopy } from './hosted-release-preparation-copy';
 import { HostedReleaseReaderLink } from './hosted-release-reader-link-action';
 import { HostedReleaseComparisonView } from './hosted-release-comparison-view';
@@ -35,14 +37,19 @@ export function HostedReleaseActivationView({
     ready: copy.ready,
     restart: copy.restart,
     unknown: copy.unknown,
-    blocked: state.error?.reason ? copy[state.error.reason] : copy.blocked,
+    blocked:
+      state.error?.reason === 'catalogue_not_public' && review.manuscriptOpening
+        ? copy.privateOpening
+        : state.error?.reason
+          ? copy[state.error.reason]
+          : copy.blocked,
     activated: copy.activated,
   }[state.phase];
   const readback = {
     idle: null,
-    reading: copy.reading,
+    reading: receipt ? copy.reading : m.studio_draft_point_loading({}, { locale }),
     observed: copy.observed,
-    unavailable: copy.unavailable,
+    unavailable: receipt ? copy.unavailable : m.studio_draft_point_refresh_failed({}, { locale }),
     different: copy.different,
     'not-public': copy.notPublic,
     empty: copy.empty,
@@ -77,6 +84,7 @@ export function HostedReleaseActivationView({
     >
       <header className="space-y-3">
         <h2 className="max-w-prose break-words text-balance text-2xl font-semibold">{review.title}</h2>
+        {state.comparison ? <p className="max-w-prose">{releaseSelectionCopy[locale].languageScope}</p> : null}
       </header>
       <dl className="grid min-w-0 gap-x-6 gap-y-2 sm:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
         {rows.map(([label, value]) => (
@@ -160,7 +168,7 @@ export function HostedReleaseActivationView({
               disabled={state.busy}
               onClick={() => void visit.readPublication()}
             >
-              {copy.read}
+              {receipt ? copy.read : m.studio_draft_point_refresh({}, { locale })}
             </Button>
           ) : null}
         </div>

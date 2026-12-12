@@ -3,8 +3,8 @@ import { useLocation } from '@tanstack/react-router';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { ArrowLeft, UsersRound } from 'lucide-react';
-import { useSyncExternalStore } from 'react';
+import { ArrowLeft, Shapes } from 'lucide-react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { FeedRows } from '../../features/feed/feed-results';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -12,6 +12,12 @@ import { browserObservation, useReaderVisit } from '../../reader/lifetime';
 import { useSession } from '../../session/query';
 import { PageHeading } from '../../shell/page-heading';
 import { Byline } from '../../threads/byline';
+import { discussionFilters } from '../../threads/discussion-filter-values';
+import { DiscussionFilters } from '../../threads/discussion-filters';
+import { DiscussionQuestionEntry } from '../../threads/discussion-question-entry';
+import { ConversationKind } from '../../threads/conversation-presentation';
+import { StartDiscussion } from '../../threads/discussion-start';
+import { QuestionStatus } from '../../threads/question-status';
 import { threadLocation } from '../../threads/thread-href';
 import { realmDiscussionsHref, realmPlace, type RealmDiscussionSearch } from './discussion-address';
 import { useDiscoveryNavigation } from './discovery-navigation';
@@ -33,7 +39,20 @@ export function RealmDiscussions({ realmId, search }: { realmId: string; search:
     ? session.state === 'signed-in' && session.subject === viewer.subject
     : session.state === 'signed-out' && reader.state === 'signed-out';
   const { sort, cursor } = search;
-  const queryKey = ['realm-discussions', realmId, locale, sort, cursor, entry, viewer?.subject, viewer?.id];
+  const filters = discussionFilters(search);
+  const filtered = !!(filters.query || filters.questionStatus);
+  const queryKey = [
+    'realm-discussions',
+    realmId,
+    locale,
+    sort,
+    filters.query,
+    filters.questionStatus,
+    cursor,
+    entry,
+    viewer?.subject,
+    viewer?.id,
+  ];
   const current = () => identified && readers.getSnapshot() === reader && visit.isCurrent();
   const enabled = realmPlace(realmId) && !search.expired && current();
   const query = useQuery({
@@ -47,7 +66,7 @@ export function RealmDiscussions({ realmId, search }: { realmId: string; search:
     queryFn: async ({ signal }): Promise<RealmDiscussionPage> => {
       if (!current()) return { state: 'denied' };
       const result = await loadRealmDiscussions({
-        data: { realmId, locale, subject: viewer?.subject ?? null, sort, ...(cursor ? { cursor } : {}) },
+        data: { realmId, locale, subject: viewer?.subject ?? null, sort, ...filters, ...(cursor ? { cursor } : {}) },
         signal,
       });
       signal.throwIfAborted();
@@ -74,11 +93,45 @@ export function RealmDiscussions({ realmId, search }: { realmId: string; search:
     resultCurrent,
     page.state !== 'loading',
   );
+  // The return fragment can arrive before the Realm query has mounted its rows.
+  const restored = useRef<string | undefined>(undefined);
+  const hash = location.hash.replace(/^#/, '');
+  const { root } = navigation;
+  useEffect(() => {
+    const list = root.current;
+    if (page.state !== 'ready' || !list || !hash.startsWith('discussion-')) return;
+    const key = JSON.stringify([entry, hash]);
+    if (restored.current === key) return;
+    restored.current = key;
+    // History restoration may already have focused another link in this window.
+    if (list.contains(list.ownerDocument.activeElement)) return;
+    const row = list.ownerDocument.getElementById(hash);
+    const target = row && list.contains(row) ? row.querySelector<HTMLAnchorElement>('a[data-content-item-link]') : null;
+    const destination = target ?? list.querySelector<HTMLElement>('[data-history-return-heading]');
+    (target ? row : destination)?.scrollIntoView?.({ block: 'start' });
+    destination?.focus({ preventScroll: true });
+  }, [entry, hash, page.state, root]);
   const heading = m.rw_discover_all();
   const home = `/${locale}/realms/${realmId}`;
-  const href = (order = sort, next?: string) => realmDiscussionsHref(locale, realmId, order, next);
+  const href = (order = sort, next?: string) => realmDiscussionsHref(locale, realmId, order, next, filters);
+  const returnHref = href(sort, cursor);
+  const questions = new Map(
+    page.state === 'ready' ? page.questions?.map(({ threadId, status }) => [threadId, status] as const) : undefined,
+  );
+  const sortLabels = {
+    new: m.board_sort_new(),
+    active: m.board_sort_active(),
+    hot: m.board_sort_hot(),
+    oldest: m.board_sort_oldest(),
+  };
+  function emptyLabel(hasNext: boolean) {
+    if (hasNext) return filtered ? m.board_discussion_search_sparse() : m.board_threads_page_empty();
+    if (cursor) return m.board_discussion_search_end();
+    if (filters.query) return m.board_discussion_search_empty();
+    return filters.questionStatus ? m.board_question_empty() : m.subject_threads_empty();
+  }
   return (
-    <div ref={navigation.root} className="mx-auto w-full max-w-3xl space-y-5 py-3">
+    <div ref={root} className="mx-auto w-full max-w-3xl space-y-5 py-3">
       <header className="space-y-3">
         {page.state === 'ready' ? (
           <nav
@@ -96,23 +149,33 @@ export function RealmDiscussions({ realmId, search }: { realmId: string; search:
               <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
               <span className="wrap-anywhere">{page.realmTitle}</span>
             </a>
-            <a
-              href={realmViewHref(home, 'categories')}
-              data-history-return-key="characters"
-              className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'pointer-coarse:min-h-11' })}
-            >
-              <UsersRound aria-hidden="true" />
-              {m.character_person_characters()}
-            </a>
+            {page.hasCatalogue ? (
+              <a
+                href={realmViewHref(home, 'categories')}
+                data-history-return-key="categories"
+                className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'pointer-coarse:min-h-11' })}
+              >
+                <Shapes aria-hidden="true" />
+                {m.realm_view_categories()}
+              </a>
+            ) : null}
           </nav>
         ) : null}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <PageHeading tabIndex={-1} data-history-return-heading data-discovery-heading="discussions">
-            {heading}
-          </PageHeading>
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
+            <PageHeading tabIndex={-1} data-history-return-heading data-discovery-heading="discussions">
+              {heading}
+            </PageHeading>
+            {page.state === 'ready' ? (
+              <>
+                <DiscussionQuestionEntry placeId={realmId} />
+                <StartDiscussion placeId={realmId} returnTo={returnHref} current={resultCurrent} />
+              </>
+            ) : null}
+          </div>
           {page.state === 'ready' || page.state === 'expired' ? (
             <nav aria-label={m.board_sort_label()} className="flex flex-wrap gap-1">
-              {(['new', 'hot'] as const).map((option) => (
+              {(['new', 'active', 'hot', 'oldest'] as const).map((option) => (
                 <a
                   key={option}
                   href={href(option)}
@@ -122,19 +185,27 @@ export function RealmDiscussions({ realmId, search }: { realmId: string; search:
                   aria-current={sort === option ? 'page' : undefined}
                   className={buttonVariants({ variant: sort === option ? 'secondary' : 'ghost' })}
                 >
-                  {option === 'new' ? m.board_sort_new() : m.board_sort_hot()}
+                  {sortLabels[option]}
                 </a>
               ))}
             </nav>
           ) : null}
         </div>
+        {page.state === 'ready' ? (
+          <DiscussionFilters
+            locale={locale}
+            value={filters}
+            questionsEnabled={page.questions !== undefined}
+            href={(next) => realmDiscussionsHref(locale, realmId, sort, undefined, next)}
+          />
+        ) : null}
       </header>
       {page.state === 'loading' ? <p role="status">{m.realm_shelf_loading()}</p> : null}
       {page.state === 'closed' ? <p role="status">{m.platform_closed_message()}</p> : null}
       {page.state === 'denied' ? <p role="status">{m.subject_view_unavailable()}</p> : null}
       {page.state === 'expired' ? (
         <div role="status" className="space-y-3">
-          <p>{m.realm_shelf_stale()}</p>
+          <p>{filtered ? m.board_discussion_search_restart_help() : m.realm_shelf_stale()}</p>
           <a href={href()} className={buttonVariants({ variant: 'outline' })}>
             {m.board_directory_restart()}
           </a>
@@ -144,7 +215,7 @@ export function RealmDiscussions({ realmId, search }: { realmId: string; search:
         <div className="flex flex-wrap items-center gap-3" role="status">
           <span>{m.realm_shelf_unavailable()}</span>
           {session.state === 'unavailable' ? (
-            <a href={href(sort, cursor)} className={buttonVariants({ variant: 'outline' })}>
+            <a href={returnHref} className={buttonVariants({ variant: 'outline' })}>
               {m.realm_shelf_retry()}
             </a>
           ) : (
@@ -158,6 +229,11 @@ export function RealmDiscussions({ realmId, search }: { realmId: string; search:
               {m.realm_shelf_retry()}
             </Button>
           )}
+          {filtered ? (
+            <a href={realmDiscussionsHref(locale, realmId, sort)} className={buttonVariants({ variant: 'outline' })}>
+              {m.board_discussion_reset()}
+            </a>
+          ) : null}
         </div>
       ) : null}
       {page.state === 'ready' ? (
@@ -170,40 +246,45 @@ export function RealmDiscussions({ realmId, search }: { realmId: string; search:
         >
           {page.pinnedThreads.length || page.threads.length ? (
             <FeedRows aria-label={heading}>
-              {[...page.pinnedThreads, ...page.threads].map((thread, index) => (
-                <ContentItem
-                  key={thread.id}
-                  primaryLinkDataSlot={thread.id}
-                  title={thread.title ?? m.threads_untitled()}
-                  href={threadLocation(locale, thread)}
-                  metadata={
-                    <Byline
-                      locale={locale}
-                      author={page.authors?.[thread.authorId]}
-                      createdAt={thread.createdAt}
-                      now={page.now}
-                      showAuthor
-                      size="sm"
-                    />
-                  }
-                  state={
-                    index < page.pinnedThreads.length ? (
-                      <Badge variant="secondary">{m.board_pin_badge()}</Badge>
-                    ) : undefined
-                  }
-                  preview={
-                    thread.excerpt ? <p className="line-clamp-3 text-muted-foreground">{thread.excerpt}</p> : undefined
-                  }
-                />
-              ))}
+              {[...page.pinnedThreads, ...page.threads].map((thread, index) => {
+                const status = questions.get(thread.id);
+                return (
+                  <ContentItem
+                    key={thread.id}
+                    id={`discussion-${thread.id}`}
+                    className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)]"
+                    primaryLinkDataSlot={thread.id}
+                    title={thread.title ?? m.threads_untitled()}
+                    href={threadLocation(locale, thread, undefined, undefined, undefined, returnHref)}
+                    metadata={
+                      <>
+                        <Byline
+                          locale={locale}
+                          author={page.authors?.[thread.authorId]}
+                          createdAt={thread.createdAt}
+                          now={page.now}
+                          showAuthor
+                          size="sm"
+                        />
+                        {thread.question ? <ConversationKind kind="discussion" question /> : null}
+                        {status ? <QuestionStatus status={status} /> : null}
+                      </>
+                    }
+                    state={
+                      index < page.pinnedThreads.length ? (
+                        <Badge variant="secondary">{m.board_pin_badge()}</Badge>
+                      ) : undefined
+                    }
+                    preview={
+                      thread.excerpt ? <p className="line-clamp-3 text-muted-foreground">{thread.excerpt}</p> : undefined
+                    }
+                  />
+                );
+              })}
             </FeedRows>
           ) : (
             <p role="status" className="text-muted-foreground">
-              {page.next
-                ? m.board_threads_page_empty()
-                : cursor
-                  ? m.board_discussion_search_end()
-                  : m.subject_threads_empty()}
+              {emptyLabel(!!page.next)}
             </p>
           )}
           {cursor || page.next ? (
@@ -213,8 +294,12 @@ export function RealmDiscussions({ realmId, search }: { realmId: string; search:
                   href={href()}
                   data-history-return-key="first"
                   data-discovery-focus="discussions"
-                  className={buttonVariants({ variant: 'ghost' })}
+                  className={buttonVariants({
+                    variant: 'outline',
+                    className: 'h-auto min-h-11 max-w-full whitespace-normal',
+                  })}
                 >
+                  <ArrowLeft aria-hidden="true" className="rtl:rotate-180" />
                   {m.realms_first_page()}
                 </a>
               ) : null}
@@ -225,7 +310,7 @@ export function RealmDiscussions({ realmId, search }: { realmId: string; search:
                   href={href(sort, page.next)}
                   className={buttonVariants({ variant: 'outline' })}
                 >
-                  {m.threads_next_page()}
+                  {filtered ? m.board_discussion_search_next() : m.threads_next_page()}
                 </a>
               ) : null}
             </nav>

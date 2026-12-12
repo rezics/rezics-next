@@ -1,4 +1,6 @@
 import { expect, mock, test } from 'bun:test';
+import { act } from 'react';
+import { createPortal } from 'react-dom';
 import { Window } from 'happy-dom';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { receiveZonePage } from '../src/zones/receive';
@@ -6,7 +8,7 @@ import { disclosedZoneListReturn, parseZoneVisit, zoneVisitHref, type ZoneVisit 
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { ZoneComposedPage } = await import('../src/zones/page');
-const { restoreBookFocus } = await import('../src/zones/book-page');
+const { BookPage, bookPageContext, restoreBookFocus } = await import('../src/zones/book-page');
 
 const zoneId = '0192f3a0-6c1e-7b2a-9d4e-000000000040';
 const work = '0192f3a0-6c1e-7b2a-9d4e-000000000041';
@@ -82,6 +84,83 @@ test('a localized Zone term refines its own native list, with a current-page and
   expect(document.activeElement?.getAttribute('data-book-section')).toBe('works');
 });
 
+test('More transfers only the exact preview filters to a disclosed full list and starts at its first page', () => {
+  const section = {
+    type: 'Section',
+    props: { id: 'browse', title: { en: 'Browse' }, moreRoute: 'all', children: [list('works', 'Books')] },
+  };
+  const hint = { section: 'browse', node: 'works', route: 'all' };
+  const current = { ...visit, focus: 'works.' + work };
+  function more(bookContinuation: unknown, disclosed = true, address: ZoneVisit = current) {
+    const document = render(
+      {
+        ...page,
+        zone: { ...page.zone, navigation: disclosed ? [{ route: '' }, { route: 'all' }] : [{ route: '' }] },
+        document: { ...page.document, content: [section] },
+        reads: { r0: { status: 200, body: { subjects: [book], next: null, bookContinuation } } },
+      },
+      address,
+    );
+    return document.querySelector('#section-browse-more')?.getAttribute('href');
+  }
+  expect(parseZoneVisit(more(hint)!)).toEqual({
+    locale: visit.locale,
+    zoneId,
+    target: { kind: 'route', route: 'all' },
+    selection: { filters: [tag] },
+    focus: 'works',
+  });
+  expect(more(null)).toBeUndefined();
+  expect(more({ ...hint, section: 'other' })).toBeUndefined();
+  expect(more({ ...hint, node: 'elsewhere' })).toBeUndefined();
+  expect(more({ ...hint, route: 'different' })).toBeUndefined();
+  expect(more(hint, false)).toBeUndefined();
+  expect(more(null, true, { locale: visit.locale, zoneId, target: visit.target })).toBe(
+    '/zh-Hant/zones/' + zoneId + '/all',
+  );
+});
+
+test('a reader can undo one filter outside the shortcut window without losing the others', () => {
+  const second = { ...tag, scheme: genre.scheme };
+  const current: ZoneVisit = { ...visit, selection: { filters: [genre, tag, second] }, focus: 'works.' + work };
+  const document = render(
+    {
+      ...page,
+      classifications: [{ ...second, label: '家庭' }],
+      reads: { r0: { status: 200, body: { subjects: [], next: null } } },
+    },
+    current,
+  );
+  const filters = document.querySelector('[data-zone-filters]')!;
+  const links = [...filters.querySelectorAll('[role="group"] a')];
+  expect(links.map((link) => link.textContent)).toEqual(['移除標籤篩選條件 1', '家庭', '移除類型篩選條件 1']);
+  for (const value of [tag.scheme, tag.concept, second.scheme]) expect(filters.textContent).not.toContain(value);
+  const remaining = links.map((link) => parseZoneVisit(link.getAttribute('href')!)!);
+  expect(remaining.map(({ selection }) => selection?.filters)).toEqual([
+    [genre, second],
+    [genre, tag],
+    [tag, second],
+  ]);
+  for (const target of remaining) {
+    expect(target.cursor).toBeUndefined();
+    expect(target.focus).toBe('works');
+    expect(target.locale).toBe(visit.locale);
+    expect(target.zoneId).toBe(zoneId);
+  }
+  expect(document.querySelector('[data-slot="next-page"]')).toBeNull();
+});
+
+test('an empty shortcut window keeps separate removal links for two saved tags', () => {
+  const second = { ...tag, scheme: genre.scheme };
+  const document = render({ ...page, classifications: [] }, { ...visit, selection: { filters: [tag, second] } });
+  const links = [...document.querySelectorAll('[data-zone-filters] [role="group"] a')];
+  expect(links.map((link) => link.textContent)).toEqual(['移除標籤篩選條件 1', '移除標籤篩選條件 2']);
+  expect(links.map((link) => parseZoneVisit(link.getAttribute('href')!)?.selection?.filters)).toEqual([
+    [second],
+    [tag],
+  ]);
+});
+
 test('a denied slot cannot advertise terms, row destinations or navigation from an old window', () => {
   const document = render({ ...page, reads: { r0: { status: 403, body: null } } });
   expect(document.body.textContent).not.toContain('家庭');
@@ -138,6 +217,73 @@ test('only approved editorial targets and notes survive a page reread', () => {
   }
 });
 
+test('the guide binds a manuscript chapter to its declared catalogue and preserves the scoped Work return', () => {
+  const entry = {
+    id: 'opening-night',
+    workId: work,
+    chapterId: concept,
+    catalogueId: scheme,
+    note: { en: 'A turning point' },
+  };
+  const summary = {
+    id: work,
+    type: 'schema:Book',
+    types: ['schema:Book'],
+    label: { value: '歸途', language: 'zh-Hant' },
+    creativeWork: true,
+    cover: null,
+  };
+  const chapter = {
+    ...entry,
+    summary,
+    title: 'The crossing',
+    releaseRevisionId: zoneId,
+    occurrenceId: concept,
+    language: 'fr',
+    targetRevisionId: genre.scheme,
+    targetSha256: 'b'.repeat(64),
+  };
+  const guide = (source: Record<string, unknown>) =>
+    render({
+      ...page,
+      document: {
+        root: { props: {} },
+        content: [{ type: 'BookEditorial', props: { id: 'editors', section: 'guide', entries: [entry] } }],
+      },
+      reads: { r0: { status: 200, body: { entries: [{ ...chapter, ...source }] } } },
+    });
+  const document = guide({ targetDocumentId: work });
+  const links = document.querySelectorAll('[data-book-row="opening-night"] a');
+  expect(links).toHaveLength(2);
+  const href = new URL(links[0]!.getAttribute('href')!, 'https://example.org');
+  expect(href.pathname).toBe('/zh-Hant/books/' + scheme + '/read');
+  expect(Object.fromEntries(href.searchParams)).toEqual({
+    subject: work,
+    view: 'chapter',
+    release: zoneId,
+    occurrence: concept,
+    bodyLanguage: 'fr',
+    bodyDocument: work,
+    bodyRevision: genre.scheme,
+    bodySha256: chapter.targetSha256,
+  });
+  const origin = new URL(links[1]!.getAttribute('href')!, 'https://example.org');
+  expect(parseZoneVisit(origin.searchParams.get('via')!)?.focus).toBe('editors.' + work + '.' + entry.id);
+  for (const invalid of [
+    {},
+    { targetDocumentId: work, targetPostId: work },
+    { targetDocumentId: scheme },
+    { targetDocumentId: work, catalogueId: concept },
+    { targetDocumentId: work, occurrenceId: zoneId },
+    { targetDocumentId: work, targetRevisionId: undefined },
+    { targetDocumentId: work, targetSha256: '' },
+  ]) {
+    const hidden = guide(invalid);
+    expect(hidden.body.textContent).not.toContain(chapter.title);
+    expect(hidden.querySelector('[data-book-row] a')).toBeNull();
+  }
+});
+
 test('a BookFeed tab renders the exact review alongside its independent scoped Work destination', () => {
   const feed = {
     type: 'BookFeed',
@@ -167,4 +313,198 @@ test('a BookFeed tab renders the exact review alongside its independent scoped W
   const origin = new URL(links[1]!.getAttribute('href')!, 'https://example.org');
   expect(origin.pathname).toBe('/zh-Hant/zones/' + zoneId + '/subjects/' + work);
   expect(parseZoneVisit(origin.searchParams.get('via')!)?.focus).toBe('reviews.' + work + '.' + concept);
+});
+
+function feedCard(order: string, facts: Record<string, unknown>[], locale = 'zh-Hant') {
+  const feed = {
+    type: 'BookFeed',
+    props: { id: 'chart', title: { en: 'Book chart' }, order, limit: 4, source: 'works' },
+  };
+  const entries = facts.map((fact, index) => {
+    const id = index === 0 ? work : concept;
+    const summary = {
+      id,
+      type: 'schema:Book',
+      types: ['schema:Book'],
+      label: { value: index === 0 ? '歸途' : '春曉', language: 'zh-Hant' },
+      creativeWork: true,
+      cover: null,
+    };
+    return { id, summary, ...fact };
+  });
+  const document = render(
+    {
+      ...page,
+      document: { ...page.document, content: [...page.document.content, feed] },
+      reads: { ...page.reads, r1: { status: 200, body: { entries } } },
+    },
+    { ...visit, locale },
+  );
+  return document.querySelector('[data-book-section="chart"]')!;
+}
+
+function serialStart(workId: string, startedAt: string) {
+  return {
+    startedAt,
+    startChapter: {
+      workId,
+      editionId: null,
+      catalogueId: scheme,
+      occurrenceId: workId === work ? concept : work,
+      chapterRole: 'main',
+      releasedAt: startedAt,
+      title: 'The crossing',
+      releaseRevisionId: zoneId,
+      language: 'fr',
+      ...(workId === work ? { targetDocumentId: work } : { targetPostId: concept }),
+      targetRevisionId: genre.scheme,
+      targetSha256: 'b'.repeat(64),
+    },
+  };
+}
+
+test('Book cards keep first listing, main-story start and completion dates distinct across locales', () => {
+  const listedAt = '2026-10-02T00:00:00.000001Z';
+  const startedAt = '2026-10-01T23:59:59Z';
+  const completionDay = { year: 2024, month: 2, day: 29 };
+  const listed = feedCard('new', [{ listedAt, startedAt }]);
+  expect(listed.textContent).toContain('首次上架');
+  expect(listed.querySelector('time')?.getAttribute('datetime')).toBe(listedAt);
+  expect(listed.textContent).not.toContain('開始連載');
+  const serial = feedCard('newSerials', [
+    { ...serialStart(work, startedAt), chapterCount: 1234 },
+    serialStart(concept, startedAt),
+  ]);
+  const cards = serial.querySelectorAll('[data-slot="cover-card-secondary"]');
+  expect(cards).toHaveLength(2);
+  expect(cards[0]!.textContent).toContain('開始連載');
+  expect(cards[0]!.querySelector('time')?.getAttribute('datetime')).toBe(startedAt);
+  expect(cards[0]!.textContent).toContain('1,234 章');
+  expect(cards[1]!.textContent).not.toMatch(/\d+ 章/u);
+  const opening = new URL(cards[0]!.querySelector('a[data-book-target]')!.getAttribute('href')!, 'https://example.org');
+  expect(opening.pathname).toBe('/zh-Hant/books/' + scheme + '/read');
+  expect(opening.searchParams.get('occurrence')).toBe(concept);
+  expect(opening.searchParams.get('release')).toBe(zoneId);
+  expect(opening.searchParams.get('bodyDocument')).toBe(work);
+  expect(opening.searchParams.get('bodyRevision')).toBe(genre.scheme);
+  expect(cards[1]!.querySelector('a[data-book-target]')?.getAttribute('href')).toContain('bodyPost=' + concept);
+  expect(feedCard('newSerials', [{ ...serialStart(work, startedAt), chapterCount: 1 }], 'en').textContent).toContain(
+    '1 chapter',
+  );
+  const complete = feedCard('recentlyCompleted', [{ completionDay, startedAt }], 'en');
+  expect(complete.querySelector('time')?.getAttribute('datetime')).toBe('2024-02-29');
+  expect(complete.textContent).toContain('February 29, 2024');
+  expect(complete.textContent).toContain('Completed');
+});
+
+test('Top-Rated Completed shows the published Global mean and count, including a real zero, without rescaling votes', () => {
+  const scale = { min: 0, max: 20, displayStep: 1 };
+  const chart = feedCard('topRatedCompleted', [
+    { rating: { mean: 0, count: 5, scale } },
+    { rating: { mean: 8.375, count: 1203, scale } },
+  ]);
+  const cards = chart.querySelectorAll('[data-slot="cover-card-secondary"]');
+  expect(cards).toHaveLength(2);
+  expect(cards[0]?.textContent).toContain('0 分（滿分 10 分）');
+  expect(cards[0]?.textContent).toContain('Global · 5 個評分');
+  expect(cards[1]?.textContent).toContain('8.375 分（滿分 10 分）');
+  expect(cards[1]?.textContent).toContain('Global · 1,203 個評分');
+  const target = new URL(chart.querySelector('a')!.getAttribute('href')!, 'https://example.org');
+  expect(parseZoneVisit(target.searchParams.get('via')!)?.focus).toBe('chart.' + work);
+});
+
+test('invalid evidence cannot turn a partial Book order into a successful chart or an empty result', () => {
+  const listedAt = '2026-10-01T00:00:00Z';
+  const scale = { min: 0, max: 20, displayStep: 1 };
+  const rating = { mean: 9, count: 5, scale };
+  for (const chart of [
+    feedCard('new', [{ listedAt }, { listedAt: '2026-02-30T00:00:00Z' }]),
+    feedCard('newSerials', [{ ...serialStart(work, listedAt), chapterCount: 0 }]),
+    feedCard('newSerials', [{ startedAt: listedAt }]),
+    feedCard('newSerials', [serialStart(concept, listedAt)]),
+    feedCard('newSerials', [
+      { startedAt: listedAt, startChapter: { ...serialStart(work, listedAt).startChapter, chapterRole: 'bonus' } },
+    ]),
+    feedCard('recentlyCompleted', [{ completionDay: { year: 2026, month: 2 } }]),
+    feedCard('topRatedCompleted', [{ rating }, { rating: { ...rating, mean: null, score: 9 } }]),
+    feedCard('topRatedCompleted', [{ rating: { ...rating, count: 4 } }]),
+    feedCard('topRatedCompleted', [{ rating: { ...rating, mean: 11 } }]),
+    feedCard('topRatedCompleted', [{ rating: { ...rating, scale: null } }]),
+  ]) {
+    expect(chart.querySelector('[data-page-read-state="unavailable"]')).not.toBeNull();
+    expect(chart.querySelector('[data-slot="cover-card-title"]')).toBeNull();
+    expect(chart.querySelector('[data-slot="retry"]')?.getAttribute('href')).toBe(zoneVisitHref(visit));
+  }
+  const empty = feedCard('new', []);
+  expect(empty.querySelector('[data-page-read-state]')).toBeNull();
+  expect(empty.querySelector('p')?.textContent).toBeTruthy();
+});
+
+test('a Books page with no eligible terms retires links and sample portals before a persisted return', async () => {
+  const scoped = receiveZonePage({ ...page, classifications: [] })!;
+  const first: ZoneVisit = { locale: 'zh-Hant', zoneId, target: { kind: 'route', route: '' } };
+  expect(bookPageContext(scoped, first)).toBeDefined();
+  const current = { ...visit, focus: 'works.' + work };
+  const context = bookPageContext(scoped, current)!;
+  const window = new Window({ url: 'https://example.org' + zoneVisitHref(current) });
+  const globals = { window, document: window.document, IS_REACT_ACT_ENVIRONMENT: true };
+  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  for (const [key, value] of Object.entries(globals)) {
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  }
+  const host = document.body.appendChild(document.createElement('div'));
+  const portal = document.body.appendChild(document.createElement('div'));
+  const { createRoot } = await import('react-dom/client');
+  const root = createRoot(host);
+  let reloads = 0;
+  Object.defineProperty(window.location, 'reload', { configurable: true, value: () => reloads++ });
+  // Happy-dom supplies the transition inputs. This covers the handler, not Chromium's cache eligibility.
+  const dispatch = (type: 'pagehide' | 'pageshow', persisted: boolean, isTrusted: boolean) => {
+    const event = new window.Event(type);
+    Object.defineProperties(event, { persisted: { value: persisted }, isTrusted: { value: isTrusted } });
+    window.dispatchEvent(event);
+  };
+  try {
+    await act(async () => {
+      root.render(
+        <BookPage context={context}>
+          <a href="/old-review">Old review</a>
+          {createPortal(<p>Old sample</p>, portal)}
+        </BookPage>,
+      );
+    });
+    act(() => {
+      dispatch('pagehide', false, true);
+      dispatch('pageshow', false, true);
+      dispatch('pagehide', true, false);
+      dispatch('pageshow', true, false);
+    });
+    expect(host.textContent).toContain('Old review');
+    expect(portal.textContent).toContain('Old sample');
+    expect(reloads).toBe(0);
+    act(() => {
+      dispatch('pagehide', true, true);
+      expect(host.querySelector('a[href="/old-review"]')).toBeNull();
+      expect(portal.textContent).toBe('');
+    });
+    expect(reloads).toBe(0);
+    act(() => dispatch('pageshow', true, true));
+    expect(reloads).toBe(1);
+    expect(host.textContent).not.toContain('Old review');
+    expect(portal.textContent).toBe('');
+    expect(host.querySelector('[data-slot="retry"]')?.getAttribute('href')).toBe(zoneVisitHref(current));
+
+    // A newly admitted page may show its own rows. The previously frozen children never reappear.
+    const fresh = bookPageContext(receiveZonePage({ ...page, classifications: [] })!, first)!;
+    await act(async () => root.render(<BookPage context={fresh}>Current books</BookPage>));
+    expect(host.textContent).toContain('Current books');
+    expect(portal.textContent).toBe('');
+  } finally {
+    await act(async () => root.unmount());
+    for (const [key, descriptor] of saved) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else Reflect.deleteProperty(globalThis, key);
+    }
+    await window.happyDOM.close();
+  }
 });

@@ -71,6 +71,9 @@ test('Offer places the actionable purchase decision with its price', async () =>
   ]);
   const evidence = decision.querySelector('details')!;
   expect(evidence.hasAttribute('open')).toBe(false);
+  expect(evidence.querySelector('summary')?.textContent).toBe(m.subject_choice_money_references());
+  expect(decision.innerHTML.indexOf('<button')).toBeLessThan(decision.innerHTML.indexOf('<details'));
+  expect(action.closest('details')).toBeNull();
   expect(evidence.textContent).toContain(offer.price);
   const benefit = [...document.querySelectorAll('section')].find(
     (section) => section.querySelector('h2')?.textContent === m.benefit_heading(),

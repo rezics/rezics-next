@@ -14,11 +14,14 @@ import {
   failures,
   readDetail,
   ownerDetail,
+  authorDetail,
+  createDetail,
   writeDetail,
   operation,
   commandContext,
 } from './hosted-chapter-http.ts';
 import { hostedChapterLanguageRoutes } from './hosted-chapter-language-routes.ts';
+import { manuscriptRoutes } from './manuscript-routes.ts';
 import { HostedLanguageOccurrenceQuerySchema } from './hosted-chapter-language-schemas.ts';
 import {
   createHostedCatalogue,
@@ -105,7 +108,7 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
     return response;
   });
   const activationRoutes = hostedPublicationActivationRoutes(preparationRoutes, deps);
-  return hostedChapterLanguageRoutes(activationRoutes, deps)
+  return manuscriptRoutes(hostedChapterLanguageRoutes(activationRoutes, deps), deps)
     .get(
       '/v1/accounts/:accountId/hostedCatalogues',
       {
@@ -163,7 +166,7 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
         headers,
         body: strictContentSchema(HostedCreateSchema),
         response: { 201: withHeaders(strictContentSchema(HostedCommandSchema), responseHeaders), ...failures() },
-        detail: { ...writeDetail(), operationId: 'hosted_catalogue.create' },
+        detail: { ...createDetail(), operationId: 'hosted_catalogue.create' },
       },
       async ({ actor, body, request, admission, job, session, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
@@ -388,7 +391,13 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
       {
         params: params(),
         query: strictContentSchema(HostedCatalogueQuerySchema),
-        response: { 200: withHeaders(strictContentSchema(HostedRevisionSchema), responseHeaders), ...failures() },
+        response: {
+          200: withHeaders(strictContentSchema(HostedRevisionSchema), {
+            ...responseHeaders,
+            'rezics-manuscript-opening': t.Optional(t.String()),
+          }),
+          ...failures(),
+        },
         detail: { ...readDetail, operationId: 'hosted_catalogue.get' },
       },
       async ({ actor, params: { id }, query, admission, job, session, set, request }) => {
@@ -405,6 +414,7 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
         for (const anchor of result.anchors)
           session.record({ partition: anchor.partition.partitionNo, epoch: anchor.epoch, position: anchor.position });
         if (result.currentReleaseAt) set.headers['rezics-release-published-at'] = result.currentReleaseAt;
+        if (result.openingRevisionId) set.headers['rezics-manuscript-opening'] = result.openingRevisionId;
         set.headers['cache-control'] = 'private, no-store';
         return result.value;
       },
@@ -416,10 +426,7 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
         query: strictContentSchema(HostedHistoryQuerySchema),
         response: { 200: withHeaders(strictContentSchema(HostedHistoryPageSchema), responseHeaders), ...failures() },
         detail: {
-          'x-exposure': 'public',
-          'x-resource-types': ['content.post'],
-          'x-action': 'post:revise',
-          security: [{ bearerAuth: [] }],
+          ...authorDetail,
           operationId: 'hosted_catalogue.history',
         },
       },
@@ -449,10 +456,7 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
         query: strictContentSchema(HostedOutlineQuerySchema),
         response: { 200: withHeaders(strictContentSchema(HostedPageSchema), responseHeaders), ...failures() },
         detail: {
-          'x-exposure': 'public',
-          'x-resource-types': ['content.post'],
-          'x-action': 'post:revise',
-          security: [{ bearerAuth: [] }],
+          ...authorDetail,
           operationId: 'hosted_catalogue.outline',
         },
       },

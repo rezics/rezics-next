@@ -1,7 +1,7 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ImportBatchItem, ImportBatchList } from './batch-list';
 import { ImportComparison, ImportComparisonSide } from './comparison';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { SubjectRead } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -29,6 +29,7 @@ import {
   providerSelectionInScope,
   providerSelectionLimit,
   runProviderBatch,
+  type ProviderAttempt,
   type ProviderBatch,
   type ProviderDecision,
   type ProviderDecisionResult,
@@ -58,6 +59,10 @@ export function providerOutcomeText(result: ProviderDecisionResult, locale: stri
     'key-conflict': () => m.provider_key_conflict({}, o),
   };
   return messages[result.reason]();
+}
+
+function retryableDecision({ result }: ProviderAttempt) {
+  return result && !result.ok && (result.reason === 'unavailable' || result.reason === 'rate-limited');
 }
 
 /** The queue and its sealed confirmation share the exact statement and provenance presentation. */
@@ -224,6 +229,10 @@ export function ProviderReviewActions({
     ids: [],
   });
   const selectionHeading = useRef<HTMLDivElement>(null);
+  const resultsId = useId();
+  const results = useRef<HTMLDivElement>(null);
+  const focusAfterWrite = useRef<{ batch: ProviderBatch; index?: number } | null>(null);
+  const retryable = useRef<ProviderAttempt[]>([]);
   const [batch, setBatch] = useState<ProviderBatch>();
   const [confirmation, setConfirmation] = useState<ProviderBatch>();
   useEffect(() => {
@@ -295,17 +304,40 @@ export function ProviderReviewActions({
   }
   const sameScope = !batch || providerScopeKey(batch.scope) === lastScope.current;
   const attempted = batch?.attempts.some((attempt) => attempt.result);
-  const uncertain = batch?.attempts.some(
-    (attempt) => attempt.result && !attempt.result.ok && attempt.result.reason === 'unavailable',
-  );
-  const failed = batch?.attempts.some((attempt) => !attempt.result?.ok);
-  const resultRows =
-    batch?.attempts.flatMap((attempt) => {
+  const outcomes =
+    batch?.attempts.map((attempt, index) => {
       const reading = readings.find((entry) => entry.subject === attempt.row.subject)?.result;
       const rowConcealed = concealed(attempt.row);
-      if (attentionOnly && !rowConcealed && attempt.result?.ok && reading?.ok) return [];
-      return [{ attempt, reading, rowConcealed }];
+      const unknown = attempt.result && !attempt.result.ok && attempt.result.reason === 'unavailable';
+      return { attempt, reading, rowConcealed, index, unknown };
     }) ?? [];
+  // A failed read needs attention even when the decision succeeded. It cannot expand the retry set.
+  const unresolved = outcomes.filter(({ attempt }) => attempt.result && !attempt.result.ok);
+  const uncertain = unresolved.some(({ unknown }) => unknown);
+  const resultRows = attentionOnly
+    ? outcomes.filter(({ attempt, reading, rowConcealed }) => rowConcealed || !attempt.result?.ok || !reading?.ok)
+    : outcomes;
+  const ownsBatch = !!batch && sameScope && custody.current.get(batch)?.visit === visit;
+  retryable.current =
+    ownsBatch && !busy && !disabled
+      ? unresolved.flatMap(({ attempt, rowConcealed }) =>
+          !rowConcealed && retryableDecision(attempt) ? [attempt] : [],
+        )
+      : [];
+
+  function focusResult(index?: number) {
+    if (!visit.live() || !results.current || !batch || batchOwner.current !== batch) return;
+    const row = index === undefined ? null : results.current.querySelector<HTMLElement>(`[data-decision="${index}"]`);
+    const target = row ?? results.current.querySelector<HTMLElement>('[data-decision-heading]');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView?.({ block: 'start' });
+  }
+  useEffect(() => {
+    const pending = focusAfterWrite.current;
+    if (busy || !pending || pending.batch !== batch || !ownsBatch) return;
+    focusAfterWrite.current = null;
+    focusResult(pending.index);
+  }, [batch, busy, ownsBatch]);
   const locked = disabled || busy || !!batch || !!confirmation;
 
   function destination(row: ProviderDecisionRow) {
@@ -360,8 +392,9 @@ export function ProviderReviewActions({
     }
   }
 
-  async function execute(current: ProviderBatch) {
+  async function execute(current: ProviderBatch, retry?: ProviderAttempt) {
     if (!visit.live() || !enabled.current || running.current) return;
+    if (retry && (!retryable.current.includes(retry) || !current.attempts.includes(retry))) return;
     if (
       current.attempts.some((attempt) => attempt.result)
         ? batchOwner.current !== current
@@ -379,14 +412,22 @@ export function ProviderReviewActions({
     setSelection({ scope, page: pageAddress, ids: [] });
     setBatch(current);
     try {
-      const next = await runProviderBatch(current, (command) => {
+      // A single retry runs the original sealed attempt. Read back the entire batch in its original order.
+      const outcome = await runProviderBatch(retry ? { ...current, attempts: [retry] } : current, (command) => {
         visit.assert();
         if (!enabled.current) throw new Error('Provider write authority retired');
         return original.transport.confirm(command);
       });
       if (!visit.live()) return;
+      const next = retry
+        ? {
+            ...current,
+            attempts: current.attempts.map((attempt) => (attempt === retry ? outcome.attempts[0]! : attempt)),
+          }
+        : outcome;
       custody.current.set(next, original);
       batchOwner.current = next;
+      focusAfterWrite.current = retry ? { batch: next, index: current.attempts.indexOf(retry) } : { batch: next };
       setBatch(next);
       await refresh(next, true);
     } finally {
@@ -401,6 +442,7 @@ export function ProviderReviewActions({
   if (!visit.live()) return null;
   return (
     <div
+      ref={results}
       className="min-w-0 space-y-3 wrap-anywhere"
       onClickCapture={(event) => {
         if (!visit.live()) {
@@ -566,9 +608,11 @@ export function ProviderReviewActions({
             {confirmation && custody.current.get(confirmation)?.status}
           </p>
           <ImportBatchList>
-            {confirmation?.attempts.map(({ row, command }) => (
+            {confirmation?.attempts.map(({ row, command }, index) => (
               <ImportBatchItem key={command.key} title={row.label}>
-                <p className="text-sm text-muted-foreground">{row.propertyLabel}</p>
+                <p className="text-sm text-muted-foreground">
+                  {m.rwdecisionretry_number({ number: index + 1 }, o)} · {row.propertyLabel}
+                </p>
                 <ContentItemHeading level={4} className="text-sm font-medium">
                   {m.candidate_proposed({}, o)}
                 </ContentItemHeading>
@@ -603,9 +647,20 @@ export function ProviderReviewActions({
         </AlertDialogContent>
       </AlertDialog>
       {batch && (
-        <ContentItemFrame as="div" className="space-y-3 p-4" aria-label={m.provider_results({}, o)} aria-busy={busy}>
+        <ContentItemFrame
+          as="div"
+          role="region"
+          className="space-y-3 py-4 sm:px-4 [&_[data-decision]]:scroll-mt-24 [&_[data-decision]]:focus-visible:outline-2 [&_[data-decision]]:focus-visible:outline-ring [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal"
+          aria-label={m.provider_results({}, o)}
+          aria-busy={busy}
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <ContentItemHeading level={2} className="text-lg font-semibold">
+            <ContentItemHeading
+              data-decision-heading=""
+              tabIndex={-1}
+              level={2}
+              className="scroll-mt-24 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+            >
               {m.provider_results({}, o)}
             </ContentItemHeading>
             <Button
@@ -624,30 +679,72 @@ export function ProviderReviewActions({
           </p>
           {!sameScope && <p>{m.provider_scope_changed({}, o)}</p>}
           {busy && <p role="status">{m.provider_working({}, o)}</p>}
+          {!busy && batch.attempts.length > 1 && unresolved.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+              <span className="font-medium">{m.rwdecisionretry_unresolved({}, o)}</span>
+              {unresolved.map(({ index, unknown }) => (
+                <span key={index} className="inline-flex min-w-0 flex-wrap items-center gap-x-1">
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="px-1"
+                    aria-describedby={`${resultsId}-title-${index} ${resultsId}-decision-${index}`}
+                    onClick={() => focusResult(index)}
+                  >
+                    {m.rwdecisionretry_number({ number: index + 1 }, o)}
+                  </Button>
+                  {unknown && <span className="font-medium">{m.rwdecisionretry_unknown({}, o)}</span>}
+                </span>
+              ))}
+            </div>
+          )}
           {!resultRows.length && <p role="status">{m.provider_attention_empty({}, o)}</p>}
           <ImportBatchList aria-live="polite">
-            {resultRows.map(({ attempt, reading, rowConcealed }) => {
+            {resultRows.map(({ attempt, reading, rowConcealed, index, unknown }) => {
               const missingOutcome = attempt.result && !attempt.result.ok && attempt.result.reason === 'missing';
               const title = rowConcealed ? m.provider_missing({}, o) : attempt.row.label;
+              const number = m.rwdecisionretry_number({ number: index + 1 }, o);
+              const description = `${resultsId}-decision-${index}`;
               return (
                 <ImportBatchItem
                   key={attempt.command.key}
-                  title={rowConcealed && missingOutcome ? <span role="status">{title}</span> : title}
+                  tabIndex={-1}
+                  data-decision={index}
+                  aria-label={number}
+                  aria-describedby={`${resultsId}-title-${index} ${description}`}
+                  title={
+                    <span id={`${resultsId}-title-${index}`} role={rowConcealed && missingOutcome ? 'status' : undefined}>
+                      {title}
+                    </span>
+                  }
                 >
-                  {!rowConcealed && (
-                    <>
-                      <p className="text-sm text-muted-foreground">{attempt.row.propertyLabel}</p>
-                      <ProviderProposal row={attempt.row} locale={locale} />
-                    </>
-                  )}
-                  {!(rowConcealed && missingOutcome) && (
-                    <p>{attempt.result ? providerOutcomeText(attempt.result, locale) : m.provider_working({}, o)}</p>
-                  )}
+                  <div id={description} className="space-y-1">
+                    <p className="text-sm text-muted-foreground">
+                      {number}
+                      {!rowConcealed && (
+                        <>
+                          {' · '}
+                          {attempt.row.propertyLabel} ·{' '}
+                          {attempt.command.operation === 'reject' ? m.candidate_reject({}, o) : m.candidate_accept({}, o)}
+                        </>
+                      )}
+                    </p>
+                    {!(rowConcealed && missingOutcome) && (
+                      <p className={attempt.result?.ok ? 'text-sm' : 'font-medium'}>
+                        {unknown
+                          ? m.prq_uncertain({}, o)
+                          : attempt.result
+                            ? providerOutcomeText(attempt.result, locale)
+                            : m.provider_working({}, o)}
+                      </p>
+                    )}
+                  </div>
+                  {!rowConcealed && <ProviderProposal row={attempt.row} locale={locale} />}
                   {!rowConcealed &&
                     reading &&
                     (reading.ok ? (
                       <a
-                        className="underline underline-offset-4"
+                        className="inline-flex min-h-11 items-center underline underline-offset-4"
                         href={
                           subjectHref(
                             {
@@ -658,26 +755,61 @@ export function ProviderReviewActions({
                           ).href
                         }
                       >
-                        {m.provider_current_reading({}, o)}
+                        {m.prq_subject({}, o)}
                       </a>
                     ) : (
                       <p className="text-sm text-muted-foreground">
                         {m.provider_reading_failed({}, o)} {providerOutcomeText(reading, locale)}
                       </p>
                     ))}
+                  {!rowConcealed && !busy && !reading && (
+                    <p className="text-sm text-muted-foreground">{m.provider_reading_failed({}, o)}</p>
+                  )}
+                  {batch.attempts.length > 1 && !busy && (unresolved.length > 0 || !reading?.ok) && (
+                    <div className="flex flex-wrap gap-2">
+                      {retryable.current.includes(attempt) && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          aria-describedby={description}
+                          onClick={() => void execute(batch, attempt)}
+                        >
+                          {m.rwdecisionretry_retry({ number: index + 1 }, o)}
+                        </Button>
+                      )}
+                      <Button type="button" variant="ghost" onClick={() => focusResult()}>
+                        {m.rwdecisionretry_back({}, o)}
+                      </Button>
+                    </div>
+                  )}
                 </ImportBatchItem>
               );
             })}
           </ImportBatchList>
-          {refreshFailed && <p role="alert">{m.provider_refresh_failed({}, o)}</p>}
+          {refreshFailed && (
+            <p role="alert">{unresolved.length ? m.provider_reading_failed({}, o) : m.provider_refresh_failed({}, o)}</p>
+          )}
+          {unresolved.length > 0 && (
+            <p className="text-sm" id={`${resultsId}-retry`}>
+              {m.rwdecisionretry_included(
+                { numbers: new Intl.ListFormat(locale).format(unresolved.map(({ index }) => String(index + 1))) },
+                o,
+              )}
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
-            {attempted && failed && (
-              <Button variant="outline" disabled={disabled || busy || !sameScope} onClick={() => void execute(batch)}>
+            {attempted && unresolved.length > 0 && (
+              <Button
+                variant="outline"
+                aria-describedby={`${resultsId}-retry`}
+                disabled={disabled || busy || !ownsBatch}
+                onClick={() => void execute(batch)}
+              >
                 {m.provider_retry_failed({}, o)}
               </Button>
             )}
             {attempted && (
-              <Button variant="outline" disabled={disabled || busy || !sameScope} onClick={() => void refresh(batch)}>
+              <Button variant="outline" disabled={disabled || busy || !ownsBatch} onClick={() => void refresh(batch)}>
                 {m.provider_refresh({}, o)}
               </Button>
             )}

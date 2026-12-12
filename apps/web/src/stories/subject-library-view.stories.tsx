@@ -6,6 +6,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { subjectHref } from '../subject/subject-href';
 import { PageStory, pageReady } from './page';
+import { revealSubjectView } from './subjects/open-view';
 
 const meta = {
   title: 'Subjects/Library and Rating/Library Reader View',
@@ -37,10 +38,10 @@ async function signedOutReader(context: { canvasElement: HTMLElement }, current:
   await canvas.findByRole('heading', { level: 1, name: heading });
   const frame = context.canvasElement.querySelector('[data-slot="subject-frame"]');
   if (!frame) throw new Error('The ordinary reader did not render its compact frame');
-  const slots = frame.querySelectorAll('[data-slot="subject-library"]');
+  const slots = frame.querySelectorAll<HTMLElement>('[data-slot="subject-library"]');
   await expect(slots).toHaveLength(1);
   const slot = slots[0]!;
-  const signIn = await within(slot as HTMLElement).findByRole('link', { name: m.account_sign_in() });
+  const signIn = await within(await revealSubjectView(slot)).findByRole('link', { name: m.account_sign_in() });
   const url = new URL(current, 'https://rezics.invalid');
   await expect(signIn).toHaveAttribute(
     'href',
@@ -60,9 +61,9 @@ export const DetailsSignedIn: Story = {
   play: async (context) => {
     await pageReady(context);
     await within(context.canvasElement).findByRole('heading', { level: 1, name: m.subject_details() });
-    const slot = context.canvasElement.querySelector('[data-slot="subject-library"]');
+    const slot = context.canvasElement.querySelector<HTMLElement>('[data-slot="subject-library"]');
     if (!slot) throw new Error('The ordinary reader did not render its Library slot');
-    await within(slot as HTMLElement).findByRole('navigation', { name: m.library_subject_more_options() });
+    await within(await revealSubjectView(slot)).findByRole('navigation', { name: m.library_subject_more_options() });
     await expect(slot.querySelector('[data-library-sign-in]')).toBeNull();
   },
 };

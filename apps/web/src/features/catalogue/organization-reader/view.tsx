@@ -540,7 +540,8 @@ function OrganizationFacts({
       else focusHeader();
       return;
     }
-    const opener = [...document.querySelectorAll<HTMLButtonElement>('button[data-organization-property]')].find(
+    const section = fieldHeadings.current.get(intent.property)?.closest('section');
+    const opener = [...(section?.querySelectorAll<HTMLButtonElement>('button[data-organization-property]') ?? [])].find(
       (button) =>
         button.dataset.organizationProperty === intent.property &&
         button.dataset.organizationCandidate === intent.candidate,

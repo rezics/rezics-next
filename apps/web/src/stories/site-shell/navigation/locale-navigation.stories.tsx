@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
   createMemoryHistory,
   createRootRoute,
@@ -13,7 +13,7 @@ import {
   useRouter,
   useRouterState,
 } from '@tanstack/react-router';
-import { getLocale, locales, setLocale } from '../../../paraglide/runtime.js';
+import { locales, setLocale } from '../../../paraglide/runtime.js';
 import { AppearanceControls } from '../../../shell/appearance-controls';
 import { LocaleNavigationProvider } from '../../../shell/locale-navigation/context';
 import type { LocaleNavigationContextValue } from '../../../shell/locale-navigation/context';
@@ -58,12 +58,7 @@ function ReaderSurface({ journey }: { journey: Journey }) {
     <main className="space-y-4 rounded-2xl border border-border p-4">
       <h1 className="text-lg font-semibold">Subject reader route</h1>
       <p className="break-all text-sm text-muted-foreground">
-        Reader location:{' '}
-        <code>
-          {location.pathname}
-          {location.searchStr}
-          {location.hash}
-        </code>
+        Reader location: <code>{location.href}</code>
       </p>
       <Button type="button" variant="outline" size="sm" onClick={() => setDirty((value) => !value)}>
         {dirty ? 'Draft is dirty' : 'Mark reader draft dirty'}
@@ -161,11 +156,7 @@ const meta = {
     },
   },
   beforeEach: () => {
-    const previous = /(?:^|;\s*)rezics_locale=([^;]*)/.exec(document.cookie)?.[1];
     setLocale('en', { reload: false });
-    return () => {
-      document.cookie = `rezics_locale=${previous ?? ''}; ${previous === undefined ? 'Max-Age=0;' : ''} Path=/; SameSite=Lax`;
-    };
   },
 } satisfies Meta<typeof LocaleJourney>;
 export default meta;
@@ -174,20 +165,29 @@ type Story = StoryObj<typeof meta>;
 async function chooseJapanese(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   const body = within(canvasElement.ownerDocument.body);
-  const trigger = canvas.getByRole('button', { name: /Language: English/ });
+  await expect(await canvas.findByText(initialLocation, { selector: 'code' })).toBeVisible();
+  const trigger = await canvas.findByRole('button', { name: 'Language: English' });
+  await waitFor(() => expect(trigger).toBeEnabled());
   trigger.focus();
+  await expect(trigger).toHaveFocus();
   await userEvent.keyboard('{Enter}');
-  const japanese = await body.findByRole('menuitemradio', { name: /日本語/ });
+  const sheet = canvasElement.ownerDocument.defaultView!.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
+  const role = sheet ? 'radio' : 'menuitemradio';
+  const japanese = await body.findByRole(role, { name: '日本語', checked: false });
+  await expect(body.getByRole(role, { name: 'English', checked: true })).toBeVisible();
   japanese.focus();
-  await userEvent.keyboard('{Enter}');
-  return { canvas, body, trigger };
+  await expect(japanese).toHaveFocus();
+  await userEvent.keyboard(sheet ? ' ' : '{Enter}');
+  return { canvas, body };
 }
 
 export const SameReader: Story = {
   args: { journey: 'success' },
   play: async ({ canvasElement }) => {
     const { canvas } = await chooseJapanese(canvasElement);
-    await expect(await canvas.findByText(/\/ja\/subjects\/reader-01\?view=latest/)).toBeVisible();
+    const destination = initialLocation.replace('/en/', '/ja/');
+    await expect(await canvas.findByText(destination, { selector: 'code' })).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole('button', { name: '言語: 日本語' })).toBeEnabled());
   },
 };
 
@@ -197,7 +197,9 @@ export const CanceledDeparture: Story = {
     const { canvas, body } = await chooseJapanese(canvasElement);
     await body.findByRole('alertdialog');
     await userEvent.click(body.getByRole('button', { name: 'Stay here' }));
-    await expect(await canvas.findByText(/\/en\/subjects\/reader-01\?view=latest/)).toBeVisible();
+    await waitFor(() => expect(body.queryByRole('alertdialog')).toBeNull());
+    await expect(canvas.getByText(initialLocation, { selector: 'code' })).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole('button', { name: 'Language: English' })).toBeEnabled());
   },
 };
 
@@ -206,7 +208,7 @@ export const NavigationRecovery: Story = {
   play: async ({ canvasElement }) => {
     const { body } = await chooseJapanese(canvasElement);
     const failure = await body.findByRole('alert');
-    await expect(failure.textContent).toContain('Could not open Japanese');
+    await expect(failure.textContent).toContain('Could not open 日本語');
     await expect(within(failure).getByRole('link', { name: /Continue this page in English/ })).toHaveAttribute(
       'href',
       initialLocation,

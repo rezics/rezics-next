@@ -241,7 +241,7 @@ test('reply parent controls keep independent associations, private failures and 
       verification: { sitekey: '', scriptUrl: '' },
       now: first.createdAt,
     };
-    const personalQuery = threadPersonalQuery(thread.thread.id, undefined, [first.id]);
+    const personalQuery = threadPersonalQuery(thread.thread.id, undefined, [first.id], { readReviewVotes: true });
     const authority = {};
     let refresh!: () => Promise<unknown>;
     function Reading() {

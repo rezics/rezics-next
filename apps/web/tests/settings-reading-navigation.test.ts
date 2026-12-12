@@ -15,6 +15,7 @@ import {
   settingsDraftViewerIsCurrent,
   verificationNeedsNavigationDecision,
 } from '../src/settings/settings-draft-state';
+import { settingsSections, settingsSectionsForReview } from '../src/settings/sections-navigation';
 import { performanceAmbientTree } from './performance-ambient';
 import { QueryClient } from '@tanstack/react-query';
 import { sessionQuery } from '../src/session/query';
@@ -78,6 +79,23 @@ test('Leaving with a changed or unresolved reading draft offers one stay-or-leav
   expect(navigation.block('/settings', '/')).toBe(false);
 });
 
+test('a sign-out POST can leave once without discarding the mounted draft if the browser stays', async () => {
+  const navigation = new SettingsNavigationDrafts();
+  navigation.register({ kind: 'profile', needsDecision: () => true });
+  expect(navigation.warnOnUnload()).toBe(true);
+  navigation.beginSignOut();
+  expect(navigation.warnOnUnload()).toBe(false);
+  expect(navigation.warnOnUnload()).toBe(true);
+  navigation.beginSignOut();
+  navigation.cancelSignOut();
+  expect(navigation.warnOnUnload()).toBe(true);
+  const next = navigation.block('/settings', '/accounts');
+  expect(navigation.blocked).toBe(true);
+  navigation.stay();
+  expect(await next).toBe(true);
+  expect(navigation.needsDecision()).toBe(true);
+});
+
 test('an unresolved original command warns even with a matching draft; confirmed current settings release navigation', async () => {
   const fixture = readingFixture('lost');
   const original = readingMutation(fixture.initial, { ...fixture.initial, spoilerLevel: 1 }, settingsAmbient.id)!;
@@ -136,6 +154,42 @@ test('reading and actual profile/public-activity state share one decision and ow
   expect(reconnected).toBeInstanceOf(Promise);
   removeAgain();
   expect(await reconnected).toBe(false);
+});
+
+test('public activity alone protects departure and points back to the right part of the shared editor', async () => {
+  const original = profileStoryValues();
+  const editor = new ProfileEditor(createProfileStoryIO('lost'), original);
+  const navigation = new SettingsNavigationDrafts();
+  const sections = settingsSections({ notifications: true, collections: true, verification: true });
+  const destinations = () => settingsSectionsForReview(sections, 'search', navigation.kinds()).map(({ id }) => id);
+  navigation.register({
+    kind: 'public-activity',
+    needsDecision: () => profileNeedsNavigationDecision(editor.snapshot(), undefined, 'views'),
+  });
+  expect(destinations()).toEqual([]);
+  editor.edit({ publicViews: { ...original.publicViews, posts: false } });
+  expect(navigation.warnOnUnload()).toBe(true);
+  expect(navigation.block('/settings', '/settings')).toBe(false);
+  const leaving = navigation.block('/settings', '/accounts');
+  expect(leaving).toBeInstanceOf(Promise);
+  navigation.stay();
+  expect(await leaving).toBe(true);
+  navigation.register({
+    kind: 'profile',
+    needsDecision: () => profileNeedsNavigationDecision(editor.snapshot(), undefined, 'profile'),
+  });
+  expect(destinations()).toEqual(['public-activity']);
+  await editor.submit('views');
+  const attempt = editor.snapshot().attempt;
+  expect(attempt?.scope).toBe('views');
+  editor.edit({ publicViews: original.publicViews, biography: 'Changed after submission' });
+  expect(destinations()).toEqual(['profile', 'public-activity']);
+  expect(settingsSectionsForReview(sections, 'profile', navigation.kinds()).map(({ id }) => id)).toEqual([
+    'public-activity',
+  ]);
+  expect(editor.snapshot().attempt).toBe(attempt);
+  navigation.deactivate();
+  expect(destinations()).toEqual([]);
 });
 
 test('notice originals and later drafts require a decision until exact recovery or Use current', async () => {
@@ -273,6 +327,13 @@ test('verification latest matching status cannot resolve UNKNOWN; acknowledged e
     createdAt: '2026-01-01T00:00:00Z',
     updatedAt: '2026-01-01T00:00:00Z',
   };
+  const rejected: AgentVerificationRequest = {
+    ...receipt,
+    state: 'rejected',
+    reason: 'More evidence needed',
+    decidedBy: 'reviewer',
+    updatedAt: '2026-01-02T00:00:00Z',
+  };
   const calls: VerificationInput[] = [];
   let current: AgentVerificationRequest | null = null;
   const controller = new VerificationRecovery(
@@ -281,18 +342,21 @@ test('verification latest matching status cannot resolve UNKNOWN; acknowledged e
       read: async () => ({
         accountId: 'alice',
         verificationRequest: current,
-        viewerActions: current
-          ? current.state === 'pending'
-            ? [{ action: 'account:update', operations: ['account.withdraw_verification'] }]
-            : [{ action: 'account:update', operations: ['account.request_verification'] }]
-          : [{ action: 'account:update', operations: ['account.request_verification'] }],
+        viewerActions:
+          !current || current.state === 'rejected'
+            ? [{ action: 'account:update', operations: ['account.request_verification'] }]
+            : current.state === 'pending'
+              ? [{ action: 'account:update', operations: ['account.withdraw_verification'] }]
+              : [],
         subjectTitle: null,
       }),
       request: async (_, input) => {
         calls.push(input);
-        current = receipt;
-        if (calls.length === 1) throw new Error('Lost response');
-        return { ok: true, verificationRequest: receipt };
+        if (calls.length === 1) {
+          current = receipt;
+          throw new Error('Lost response');
+        }
+        return { ok: true, verificationRequest: rejected };
       },
       withdraw: async () => {
         throw new Error('No withdrawal requested');
@@ -320,6 +384,16 @@ test('verification latest matching status cannot resolve UNKNOWN; acknowledged e
   navigation.stay();
   expect(await leaving).toBe(true);
   expect(controller.snapshot().attempt).toBe(original);
+  // A pending request admits withdrawal only. Matching fields do not authorize replay.
+  await controller.retry();
+  expect(calls).toHaveLength(1);
+  expect(controller.snapshot().attempt).toBe(original);
+  expect(verificationNeedsNavigationDecision(controller.snapshot(), draft)).toBe(true);
+
+  current = rejected;
+  await controller.reload();
+  expect(controller.snapshot().current?.verificationRequest).toBe(rejected);
+  expect(controller.snapshot().attempt).toBe(original);
   await controller.retry();
   expect(calls).toHaveLength(2);
   expect(calls[1]).toBe(calls[0]);
@@ -340,9 +414,40 @@ test('verification latest matching status cannot resolve UNKNOWN; acknowledged e
 
 test('all Settings kinds share one destination decision; Leave settles once and native signout bypasses every kind', async () => {
   const navigation = new SettingsNavigationDrafts();
-  const kinds = ['reading', 'profile', 'notifications', 'collection-privacy', 'verification', 'shelf'] as const;
+  const kinds = [
+    'reading',
+    'profile',
+    'public-activity',
+    'notifications',
+    'collection-privacy',
+    'verification',
+    'shelf',
+    'watches',
+  ] as const;
   const removes = kinds.map((kind) => navigation.register({ kind, needsDecision: () => true }));
   expect([...navigation.kinds()]).toEqual([...kinds]);
+  const available = settingsSections({ notifications: true, collections: true, verification: true });
+  expect(settingsSectionsForReview(available, 'account', navigation.kinds()).map(({ id }) => id)).toEqual([
+    'reading',
+    'display',
+    'notifications',
+    'watches',
+    'profile',
+    'public-activity',
+    'privacy',
+    'verification',
+  ]);
+  const limited = settingsSections({
+    notifications: false,
+    collections: false,
+    verification: false,
+    readingState: 'closed',
+  });
+  expect(settingsSectionsForReview(limited, 'display', navigation.kinds()).map(({ id }) => id)).toEqual([
+    'watches',
+    'profile',
+    'public-activity',
+  ]);
   expect(navigation.block('/settings', '/settings')).toBe(false);
   let completions = 0;
   const destination = navigation.block('/settings', '/inbox') as Promise<boolean>;

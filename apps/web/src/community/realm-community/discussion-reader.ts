@@ -1,17 +1,33 @@
 import type { KernelClient, PublicationThreadsResponse } from '@rezics/client';
 import { checkDocument } from '@rezics/document';
 import { documentExcerpt } from '../../features/pages/document-excerpt';
-import { readPageAuthors } from '../../identity/read';
+import { readPageAuthors, type PageAuthors } from '../../identity/read';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../../kernel/platform-closed';
 import { problemCode } from '../../kernel/problem-code';
-import type { DiscussionPage } from '../../threads/publication-discussions';
+import {
+  matchesBoardQuestionStatus,
+  receiveBoardQuestions,
+  type BoardQuestion,
+} from '../../threads/board-question-status';
 import { isPublicationScopeId } from '../../threads/publication-scope';
+import { isRealmContextId } from '../realm-context';
 import { discussionCursor, realmPlace, type RealmDiscussionSearch } from './discussion-address';
 
 const limit = 20;
 type NativeDiscussion = PublicationThreadsResponse['threads'][number];
 export type RealmDiscussionPage =
-  | (Extract<DiscussionPage, { state: 'ready' }> & { realmId: string; realmTitle: string })
+  | {
+      state: 'ready';
+      realmId: string;
+      realmTitle: string;
+      hasCatalogue: boolean;
+      pinnedThreads: ReturnType<typeof project>[];
+      threads: ReturnType<typeof project>[];
+      questions?: BoardQuestion[];
+      next: PublicationThreadsResponse['next'];
+      authors: PageAuthors;
+      now: string;
+    }
   | { state: 'unavailable' | 'denied' | 'expired' | 'closed' };
 
 function project(realmId: string, row: NativeDiscussion) {
@@ -32,6 +48,7 @@ function project(realmId: string, row: NativeDiscussion) {
   return {
     id: row.id,
     title: row.title,
+    ...(row.firstPost.availability === 'available' && row.question === true ? { question: true as const } : {}),
     authorId: row.authorId,
     createdAt: row.createdAt,
     excerpt: checkDocument(body) ? documentExcerpt(body, 280).text : '',
@@ -55,7 +72,9 @@ export async function readRealmDiscussions(
       client['publication-places']({ placeId: realmId }).threads.get({
         query: {
           kind: 'discussion',
-          sort: search.sort === 'hot' ? 'hot' : 'newest',
+          sort: search.sort === 'new' ? 'newest' : search.sort,
+          ...(search.query ? { query: search.query } : {}),
+          ...(search.questionStatus ? { questionStatus: search.questionStatus } : {}),
           ...(search.cursor ? { cursor: search.cursor } : {}),
           limit,
         },
@@ -104,6 +123,12 @@ export async function readRealmDiscussions(
     }
     const pinnedThreads = rows(page.pinnedThreads);
     const threads = rows(page.threads);
+    const questions = receiveBoardQuestions(page.questions, seen);
+    if (
+      (page.questions !== undefined && questions === undefined) ||
+      !matchesBoardQuestionStatus(questions, search.questionStatus, seen.size)
+    )
+      return { state: 'unavailable' };
     const authors = await readPageAuthors(
       client,
       [...pinnedThreads, ...threads].map((row) => row.authorId),
@@ -114,8 +139,10 @@ export async function readRealmDiscussions(
       state: 'ready',
       realmId,
       realmTitle: realm.title,
+      hasCatalogue: isRealmContextId(realm.contextId),
       pinnedThreads,
       threads,
+      ...(questions !== undefined ? { questions } : {}),
       next: page.next,
       authors,
       now: new Date().toISOString(),

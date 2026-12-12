@@ -45,24 +45,13 @@ export async function readRealm(
   const route = routeOf(realmId);
   const now = deps.deadlineNow ?? systemCommunityAmbient.deadlineNow;
   if (route === null || !Number.isFinite(context.deadline) || now() >= context.deadline) return null;
-  let current: RealmRow | null = null;
-  const resource = { route, id: realmId };
-  const eligibility = readEligibility(resource, (row) => {
-    current = row;
-  });
   try {
-    const check = await accessCheck(
-      deps.access,
-      actor,
-      'realm:read',
-      { ...resource, eligibility },
-      { pool: deps.pool, deadline: context.deadline },
-    );
+    const readHead = await prepareRealmHeadRead(deps, actor, { route, id: realmId }, context.deadline);
     return await withBoundedReadConnection(
       deps.pool,
       context.deadline,
       async (client) => {
-        if (!(await allowRealmRead(check, client))) return null;
+        const current = await readHead(client);
         return current ? record(current) : null;
       },
       { isUncertainSettledQueryError: () => true },
@@ -112,7 +101,7 @@ function containerChain(binding: NonNullable<BindingRow>) {
   };
 }
 
-function readEligibility(identity: Resource, observe?: (row: RealmRow | null) => void): ResourceEligibility {
+function readEligibility(identity: Resource, observe?: (row: RealmRow) => void): ResourceEligibility {
   const resource = Object.freeze({ route: identity.route, id: identity.id });
   const native = realmEligibilityAccessWork<{ binding: BindingRow }>(resource);
   return createResourcePublicEligibility({
@@ -166,19 +155,56 @@ export function realmReadEligibility(identity: Resource): ResourceEligibility {
   return readEligibility(identity);
 }
 
-export const realmViewerActionResource: import('../access/viewer-actions.ts').ViewerActionResource = {
-  readAction: 'realm:read',
-  async read(client, ids, at, _time, work) {
+/** One prepared handle for sequential checks of one exact Realm. Never release the
+ * eligibility row before Access has also checked the viewer and any required grant.
+ */
+export async function prepareRealmHeadRead(
+  deps: Pick<RealmDependencies, 'pool' | 'access'>,
+  actor: Actor,
+  resource: { route: number; id: string },
+  deadline: number,
+) {
+  let current: RealmRow | null = null;
+  const eligibility = readEligibility(resource, (row) => {
+    current = row;
+  });
+  const check = await accessCheck(
+    deps.access,
+    actor,
+    'realm:read',
+    { ...resource, eligibility },
+    {
+      pool: deps.pool,
+      deadline,
+    },
+  );
+  return async (client: AccessClient, at?: AuthoritativeTime): Promise<RealmRow | null> => {
+    current = null;
+    return (await allowRealmRead(check, client, at)) ? current : null;
+  };
+}
+
+type RealmViewerResource = import('../access/viewer-actions.ts').ViewerActionResource;
+
+type RealmActionAvailability = Record<string, { 'realm:publish': boolean; 'realm:manage': boolean }>;
+
+function realmViewerRead(accounts: readonly string[], actions?: RealmActionAvailability): RealmViewerResource['read'] {
+  return async (client, ids, at, _time, work) => {
     const dispatch = async () => {
-      const result = await client.query<{ id: string; public: boolean }>(
+      // A false public floor still admits independent grants. A protected ban
+      // must remove the key itself, at the same instant as the exact head.
+      const result = await client.query<{ id: string; public: boolean; configured: boolean; writable: boolean }>(
         `SELECT row.* FROM unnest($1::integer[], $2::uuid[]) AS wanted(route,id)
        CROSS JOIN LATERAL (
          WITH identity AS MATERIALIZED (
-           SELECT h.* FROM community.realm h
+           SELECT h.route, h.realm_id, h.head_revision_id, h.visibility, h.context_id,
+                  h.ownership_state, h.state, h.created_at
+           FROM community.realm h
            WHERE h.route = wanted.route AND h.realm_id = wanted.id
            ORDER BY h.route, h.realm_id LIMIT 1
          )
-         SELECT h.realm_id AS id, h.visibility = 'public' AS public
+         SELECT h.realm_id AS id, h.visibility = 'public' AS public,
+                h.context_id IS NOT NULL AS configured, h.ownership_state = 'owned' AS writable
          FROM identity h
          CROSS JOIN LATERAL (
            SELECT r.created_at FROM community.realm_revision r
@@ -187,13 +213,47 @@ export const realmViewerActionResource: import('../access/viewer-actions.ts').Vi
          ) r
          WHERE h.state = 'active'
            AND h.created_at <= $3::timestamptz AND r.created_at <= $3::timestamptz
+           AND (h.visibility = 'public' OR NOT EXISTS (
+             SELECT 1 FROM unnest($4::uuid[]) AS reader(account_id)
+             CROSS JOIN LATERAL (
+               SELECT 1 FROM community.realm_ban b
+               WHERE b.route = h.route AND b.realm_id = h.realm_id
+                 AND b.account_id = reader.account_id AND b.valid @> $3::timestamptz
+               LIMIT 1
+             ) current_ban
+           ))
        ) row`,
-        [ids.map((id) => routeOf(id)!), ids, at],
+        [ids.map((id) => routeOf(id)!), ids, at, accounts],
       );
+      if (actions) {
+        for (const row of result.rows) {
+          actions[row.id] = {
+            'realm:manage': row.writable === true,
+            'realm:publish': row.writable === true && row.configured === true,
+          };
+        }
+      }
       return Object.fromEntries(result.rows.map((row) => [row.id, row.public]));
     };
     return work
-      ? work.run('community.realm.viewer-resource', viewerActionEligibilityWork(ids, at), dispatch)
+      ? work.run('community.realm.viewer-resource', viewerActionEligibilityWork(ids, at, accounts), dispatch)
       : dispatch();
+  };
+}
+
+export const realmViewerActionResource: RealmViewerResource = {
+  readAction: 'realm:read',
+  // Public discovery uses the anonymous floor directly. Viewer batches
+  // prepare the authenticated identities before acquiring their snapshot.
+  read: realmViewerRead([]),
+  async prepare({ actor }) {
+    const actions: RealmActionAvailability = {};
+    return {
+      readAction: 'realm:read',
+      read: realmViewerRead(realmReadBanAccounts(actor), actions),
+      async actionAvailability() {
+        return actions;
+      },
+    };
   },
 };

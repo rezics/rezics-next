@@ -37,6 +37,23 @@ test('Settings restores the exact labelled proposal found after a sparse private
   const lists: Call<ProposalRecoveryRequest>[] = [];
   const reads: Call<ContributionAddress>[] = [];
   const commands: Call<ContributionCommand>[] = [];
+  const inspections: Call<{ id: string }>[] = [];
+  let concealed = false;
+  mock.module('../src/features/catalogue/profile-correction-actions', () => ({
+    loadProfileCorrectionActions: async (call: Call<{ id: string }>) => {
+      inspections.push(call);
+      if (inspections.length === 2) throw new Error('Comparison advice unavailable');
+      if (inspections.length === 4)
+        return { subject: { state: 'unavailable', reason: 'not-found' }, context: { state: 'available', actions: [] } };
+      return {
+        subject: {
+          state: 'available',
+          actions: inspections.length === 3 ? [] : [{ action: 'subject:read', operations: ['subject.list_candidates'] }],
+        },
+        context: { state: 'available', actions: [] },
+      };
+    },
+  }));
   mock.module('../src/features/catalogue/proposal-recovery-actions', () => ({
     readOwnWithdrawnProposals: async (call: Call<ProposalRecoveryRequest>): Promise<ProposalRecoveryRead> => {
       lists.push(call);
@@ -48,6 +65,7 @@ test('Settings restores the exact labelled proposal found after a sparse private
   mock.module('../src/features/catalogue/contribution-lifecycle-actions', () => ({
     rereadOwnContribution: (call: Call<ContributionAddress>) => {
       reads.push(call);
+      if (concealed) return { subject: 'unavailable', candidate: 'unconfirmed', selected: null };
       return fixture.transport.read(call.data);
     },
     changeOwnContribution: (call: Call<ContributionCommand>) => {
@@ -61,6 +79,7 @@ test('Settings restores the exact labelled proposal found after a sparse private
   const { sessionQuery } = await import('../src/session/query');
   const { browserObservation } = await import('../src/session');
   const { m } = await import('../src/paraglide/messages.js');
+  const { subjectHref } = await import('../src/subject/subject-href');
   const client = new QueryClient();
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: accountId, csrfToken });
   const owner = new SettingsSessionOwner(client, csrfToken, accountId);
@@ -106,6 +125,8 @@ test('Settings restores the exact labelled proposal found after a sparse private
     expect(new Headers(lists[1]?.headers).get('x-csrf-token')).toBe(csrfToken);
     expect(host.textContent).toContain(proposal.subjectLabel);
     expect(host.textContent).toContain(proposal.subject);
+    expect(host.textContent).toContain(proposal.property);
+    expect(host.textContent).toContain(proposal.candidate);
     expect(reads).toHaveLength(0);
 
     await click(await until(() => button(host, m.proposal_recovery_review({}, o))));
@@ -120,6 +141,9 @@ test('Settings restores the exact labelled proposal found after a sparse private
       const control = button(host, m.contribution_restore({}, o));
       return control?.disabled === false ? control : undefined;
     });
+    expect(inspections).toHaveLength(0);
+    expect(host.querySelector('a')).toBeNull();
+    expect(document.activeElement).toBe(host.querySelector('h3'));
     await click(restoreButton);
     expect(button(host, m.proposal_recovery_close({}, o))?.disabled).toBe(true);
     const dialog = await until(() => document.querySelector<HTMLElement>('[role="alertdialog"]') ?? undefined);
@@ -136,6 +160,41 @@ test('Settings restores the exact labelled proposal found after a sparse private
     expect(fixture.calls.map(({ method }) => method)).toEqual(['GET', 'POST', 'GET']);
     expect(fixture.calls[1]?.key).toBe(commands[0]?.data.key ?? null);
     expect(button(host, m.contribution_withdraw({}, o))).toBeUndefined();
+    const subject = subjectHref({ id: proposal.subject, label: proposal.subjectLabel }, 'en').href;
+    const query = new URLSearchParams({ reviewProperty: proposal.property, candidate: proposal.candidate });
+    const reviewLink = () =>
+      [...host.querySelectorAll('a')].find((node) => node.textContent === m.correction_review({}, o));
+    expect((await until(reviewLink)).getAttribute('href')).toBe(`${subject}/edit?${query}`);
+    expect(inspections[0]?.data).toEqual({ id: proposal.subject, expectedReader: accountId });
+    expect(new Headers(inspections[0]?.headers).get('x-csrf-token')).toBe(csrfToken);
+    expect(host.textContent).toContain(m.contribution_unselected({}, o));
+    expect(host.textContent).not.toContain(m.proposal_recovery_deadline({}, o));
+
+    const refresh = async () => {
+      const control = await until(() => {
+        const current = button(host, m.contribution_refresh({}, o));
+        return current?.disabled === false ? current : undefined;
+      });
+      await click(control);
+    };
+    await refresh();
+    await until(() => (host.textContent?.includes(m.rwproposalback_retry({}, o)) ? host : undefined));
+    expect(reviewLink()).toBeUndefined();
+    expect(host.querySelector('a')?.getAttribute('href')).toBe(subject);
+    await refresh();
+    await until(() => (host.textContent?.includes(m.rwproposalback_denied({}, o)) ? host : undefined));
+    expect(reviewLink()).toBeUndefined();
+    await refresh();
+    await until(() => (host.textContent?.includes(m.rwproposalback_retry({}, o)) ? host : undefined));
+    expect(host.querySelector('a')).toBeNull();
+    await refresh();
+    expect((await until(reviewLink)).getAttribute('href')).toBe(`${subject}/edit?${query}`);
+    concealed = true;
+    await refresh();
+    await until(() => (host.textContent?.includes(m.contribution_candidate_unconfirmed({}, o)) ? host : undefined));
+    expect(host.querySelector('a')).toBeNull();
+    expect(inspections).toHaveLength(5);
+    expect(commands).toHaveLength(1);
 
     await click(await until(() => button(host, m.proposal_recovery_close({}, o))));
     expect(lists[2]?.data).toEqual({ expectedReader: accountId, cursor, session: 'contribution-session' });

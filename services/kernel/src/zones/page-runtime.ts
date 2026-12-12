@@ -348,7 +348,7 @@ async function composeZonePage(
   const { languages } = validateHitOptions({ languages: input.body.languages });
   requireAccessDeadline(input.deadline);
   const reads = requireZoneResourceRuntime(dependencies).reads;
-  const selected = await reads.page(input.actor, input.id, route, input.deadline, expectedRevision);
+  const selected = await reads.page(input.actor, input.id, route, input.deadline, expectedRevision, selection);
   const configured = configuredPage(selected.document, selection);
   const { catalogue } = configured;
   let { document, plan } = configured;
@@ -615,6 +615,7 @@ async function composeZonePage(
       ...base,
       node: catalogue.props.id,
       filter: typeListFilter(['schema:Book'], catalogue.props.filter),
+      filters: selection?.filters,
       position,
       ...(languages ? { languages } : {}),
     });
@@ -708,7 +709,7 @@ async function composeZonePage(
   const ordered = new Map<string, Extract<Awaited<ReturnType<typeof readZoneBookOrder>>, { status: 200 }>>();
   for (const [key, descriptor] of Object.entries(plan.reads)) {
     if (!zoneBookRead(descriptor)) continue;
-    work.select(key, 'id', readCost(descriptor));
+    work.select(key, 'id', descriptor.limit);
     if (descriptor.kind === 'bookEditorial') {
       const body = await readBookEditorial(dependencies, {
         ...base,
@@ -733,12 +734,36 @@ async function composeZonePage(
     }
     const filter = bookFeedFilter(document, descriptor);
     if (descriptor.order === 'recentReviews') {
-      const { rows } = await readZoneBookReviews(dependencies, {
+      const name = 'book-reviews/' + key;
+      const prior = position.reads[name];
+      const basis = zoneDigest({ descriptor, filter });
+      if (prior && (prior.basis !== basis || !prior.reviews)) return zoneCursorFailure('stale');
+      const { rows, next } = await readZoneBookReviews(dependencies, {
         ...base,
         filter,
         limit: descriptor.limit,
+        ...(prior?.reviews ? { position: prior.reviews.position, retained: prior.reviews.retained } : {}),
         ...(languages ? { languages } : {}),
       });
+      // A bounded seek can finish without filling the preview. Reconfirm every prior locator
+      // on resume, and reopen this last seek on replay instead of retaining a disclosed row.
+      if (next && rows.length < descriptor.limit) {
+        if (preparation.replay) return zoneCursorFailure('stale');
+        if (next === prior?.reviews?.position) return zoneUnavailable();
+        position.reads[name] = {
+          ...initialUnionPosition(basis),
+          reviews: {
+            position: next,
+            retained: rows.map(({ threadId, workId, publishedAt }) => ({ threadId, workId, publishedAt })),
+          },
+        };
+        return {
+          status: 202,
+          value: { next: await preparation.progress(position) },
+          component: selected.component,
+          components,
+        };
+      }
       page.results[key] = { status: 200, body: { entries: rows } };
       continue;
     }
@@ -786,15 +811,28 @@ async function composeZonePage(
         page.results[key] = { ...result, body: { ...result.body, documents: page.documents, account: null } };
     }
   if (page.session) components.push(...(decodeSession(dependencies.tokens, session.scope, page.session) ?? []));
+  let bookContinuation: SelectedZonePage['bookContinuation'];
   if (dependent) {
     if (selection?.filters?.length)
       await validateBookSelections(dependencies, { ...base, selections: selection.filters });
-    const current = await reads.page(input.actor, input.id, route, input.deadline);
+    const current = await reads.page(input.actor, input.id, route, input.deadline, undefined, selection);
     if (
       !isDeepStrictEqual(current.sources, selected.sources) ||
       !isDeepStrictEqual(current.document, selected.document)
     )
       return zoneUnavailable();
+    const hint = selected.bookContinuation;
+    const slot = hint && plan.nodes[hint.node];
+    // A composed slot can belong to several nodes after refinement.
+    if (
+      hint &&
+      slot &&
+      configured.works?.props.id === hint.node &&
+      selection?.filters?.some(({ node }) => node === hint.node) &&
+      Object.values(plan.nodes).filter((key) => key === slot).length === 1 &&
+      isDeepStrictEqual(current.bookContinuation, hint)
+    )
+      bookContinuation = hint;
     if ((await presentationApplication().activeProfile(dependencies.pool))?.digest !== active.digest)
       return zoneUnavailable();
     if (direct && 'subject' in input.body.target) {
@@ -842,7 +880,13 @@ async function composeZonePage(
     if (result?.status === 200 && result.body && typeof result.body === 'object')
       page.results[read.key] = {
         ...result,
-        body: { ...result.body, next: read.position.exhausted ? null : continuation },
+        body: {
+          ...result.body,
+          next: read.position.exhausted ? null : continuation,
+          ...(bookContinuation && read.kind === 'search' && plan.nodes[bookContinuation.node] === read.key
+            ? { bookContinuation }
+            : {}),
+        },
       };
   }
   requireAccessDeadline(input.deadline);

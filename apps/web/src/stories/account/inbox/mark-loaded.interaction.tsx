@@ -7,6 +7,7 @@ import { inboxContent } from '../../../inbox/adapters/presentation';
 import { readyInboxPage, type InboxPage, type InboxPageQuery, type ResolvedInboxPage } from '../../../inbox/inbox-read';
 import { currentInboxViewer } from '../../../inbox/inbox-viewer';
 import { inboxViewerQueryKey } from '../../../inbox/inbox-query';
+import { storyAccountId } from '../../../kernel/fake/identities';
 import { sessionQuery } from '../../../session/query';
 import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';
@@ -46,7 +47,7 @@ function createJourney() {
     writes: [] as { pathname: string; body: unknown; key: string | null }[],
     incidentalWrites: [] as string[],
     epoch: 0,
-    confirmed: false,
+    confirmedThrough: null as string | null,
     newerArrival: false,
     denied: false,
     // Exercise precedence even when a current native read disagrees with the marker.
@@ -65,10 +66,15 @@ function createJourney() {
         query.cursor === undefined
           ? [
               ...(this.newerArrival ? [notice(arrival)] : []),
-              notice(newest, !this.confirmed || this.authoritativeUnread),
+              notice(newest, this.confirmedThrough !== newest || this.authoritativeUnread),
             ]
-          : [notice(older, !this.confirmed), notice(oldest, !this.confirmed)];
-      return readyInboxPage(items, query.cursor === undefined ? continuation : unloaded, 'alice', query.selection);
+          : [notice(older, this.confirmedThrough === null), notice(oldest, this.confirmedThrough === null)];
+      return readyInboxPage(
+        query.selection === 'unread' ? items.filter((item) => item.unread) : items,
+        query.cursor === undefined ? continuation : unloaded,
+        storyAccountId(),
+        query.selection,
+      );
     },
   };
 }
@@ -91,15 +97,19 @@ function ControlledInbox() {
         journey.incidentalWrites.push(url.pathname);
         return previousFetch(input, init);
       }
+      const body: unknown = await request.json();
+      if (!body || typeof body !== 'object' || !('through' in body) || typeof body.through !== 'string')
+        throw new Error('Expected an Inbox marker with an original boundary');
+      const through = body.through;
       journey.writes.push({
         pathname: url.pathname,
-        body: await request.json(),
+        body,
         key: request.headers.get('idempotency-key'),
       });
       const epoch = journey.epoch;
       const response = new Promise<Response>((resolve) => {
         releaseHeld = (status) => {
-          if (status === 204 && journey.epoch === epoch) journey.confirmed = true;
+          if (status === 204 && journey.epoch === epoch) journey.confirmedThrough = through;
           resolve(
             status === 204
               ? new Response(null, { status })
@@ -121,12 +131,12 @@ function ControlledInbox() {
     journey.retire = () => client.setQueryData(sessionKey, { state: 'unknown', subject: null, csrfToken: null });
     journey.resume = () => {
       journey.epoch++;
-      journey.confirmed = false;
+      journey.confirmedThrough = null;
       journey.newerArrival = false;
       journey.authoritativeUnread = false;
       client.setQueryData(sessionQuery.queryKey, {
         state: 'signed-in',
-        subject: 'story-viewer',
+        subject: storyAccountId(),
         csrfToken: 'story-csrf-token',
       });
     };
@@ -166,12 +176,11 @@ export const confirmedLoadedReconciliation: Story = {
     const journey = activeJourney;
     if (!journey) throw new Error('Controlled Inbox IO was not installed');
     const unread = [
-      [newest, 'true'],
       [older, 'true'],
       [oldest, 'true'],
     ];
+    await expect(rowState(await list())).toEqual([[newest, 'true']]);
     await expect(journey.reads).toEqual([undefined]);
-    await userEvent.click(main.getByRole('button', { name: m.inbox_triage_filter_unread() }));
     await userEvent.click(main.getByRole('button', { name: m.inbox_load_more() }));
     await waitFor(async () => expect(rowState(await list())).toEqual(unread));
     await expect(journey.reads).toEqual([undefined, continuation]);
@@ -183,8 +192,8 @@ export const confirmedLoadedReconciliation: Story = {
     mark.click();
     await waitFor(() => expect(journey.writes).toHaveLength(1));
     const original = journey.writes[0]!;
-    await expect(original.pathname).toBe('/v1/accounts/story-viewer/notifications:markSeen');
-    await expect(original.body).toEqual({ through: newest });
+    await expect(original.pathname).toBe(`/v1/accounts/${storyAccountId()}/notifications:markSeen`);
+    await expect(original.body).toEqual({ through: older });
     await expect(JSON.parse(original.key!)).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
     );
@@ -193,6 +202,7 @@ export const confirmedLoadedReconciliation: Story = {
     journey.release(503);
     const failure = (await main.findByText(m.inbox_seen_unavailable())).closest('section')!;
     await expect(failure).toHaveAttribute('data-response-status', '503');
+    await expect(within(failure).getByText(m.rwnoticeseen_range())).toBeVisible();
     await expect(rowState(await list())).toEqual(unread);
     // Access checks and current-page refreshes remain read-only during an uncertain outcome.
     await userEvent.click(within(failure).getByRole('button', { name: m.inbox_check_access() }));
@@ -208,12 +218,8 @@ export const confirmedLoadedReconciliation: Story = {
     journey.release(204);
     await main.findByText(m.inbox_triage_marked());
     await main.findByText(m.inbox_triage_no_unread_loaded());
-    await expect(main.queryByRole('list', { name: m.inbox_heading() })).toBeNull();
-    await expect(main.queryByText(m.inbox_empty())).toBeNull();
     await expect(journey.reads).toEqual([undefined, continuation, continuation, continuation]);
-    await userEvent.click(main.getByRole('button', { name: m.inbox_triage_filter_all() }));
     await expect(rowState(await list())).toEqual([
-      [newest, 'false'],
       [older, 'false'],
       [oldest, 'false'],
     ]);
@@ -221,8 +227,20 @@ export const confirmedLoadedReconciliation: Story = {
       within(await list())
         .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
-    ).toEqual([href, href, href]);
+    ).toEqual([href, href]);
     await expect(main.getByRole('button', { name: m.inbox_load_more() })).toBeEnabled();
+    // A filter starts a fresh first page. The newer notification was outside the original range.
+    await userEvent.click(main.getByRole('button', { name: m.inbox_triage_filter_unread() }));
+    await main.findByText(m.rwnoticeseen_remaining());
+    await expect(rowState(await list())).toEqual([[newest, 'true']]);
+    await expect(within(await list()).getByRole('link')).toHaveAttribute('href', href);
+    await userEvent.click(main.getByRole('button', { name: m.inbox_load_more() }));
+    await main.findByText(m.rwnoticeseen_accepted());
+    await main.findByText(m.inbox_triage_no_unread_loaded());
+    await expect(main.queryByRole('list', { name: m.inbox_heading() })).toBeNull();
+    await expect(main.queryByText(m.inbox_empty())).toBeNull();
+    await userEvent.click(main.getByRole('button', { name: m.inbox_triage_filter_all() }));
+    await waitFor(async () => expect(rowState(await list())).toEqual([[newest, 'true']]));
     await expect(journey.writes).toEqual([original, original]);
 
     // A new viewer epoch gets fresh data even when subject and CSRF token are reused.
@@ -243,7 +261,8 @@ export const confirmedLoadedReconciliation: Story = {
     await expect(journey.writes[2]!.body).toEqual({ through: newest });
     journey.authoritativeUnread = true;
     journey.release(204);
-    await main.findByText(m.inbox_triage_marked());
+    await main.findByText(m.rwnoticeseen_remaining());
+    await expect(main.queryByText(m.inbox_triage_marked())).toBeNull();
     await userEvent.click(main.getByRole('button', { name: m.inbox_triage_filter_unread() }));
     // Neither a newer arrival nor a conflicting fresh authoritative row is cleared locally.
     await expect(rowState(await list())).toEqual([
@@ -251,8 +270,11 @@ export const confirmedLoadedReconciliation: Story = {
       [newest, 'true'],
     ]);
 
-    await userEvent.click(main.getByRole('button', { name: m.inbox_triage_mark() }));
+    await expect(main.queryByRole('button', { name: m.inbox_triage_mark() })).toBeNull();
+    await userEvent.click(main.getByRole('button', { name: m.inbox_triage_filter_all() }));
+    await userEvent.click(await main.findByRole('button', { name: m.inbox_triage_mark() }));
     await waitFor(() => expect(journey.writes).toHaveLength(4));
+    await expect(journey.writes[3]!.body).toEqual({ through: arrival });
     journey.retire();
     await main.findByText(m.inbox_loading());
     await expect(main.queryByRole('list', { name: m.inbox_heading() })).toBeNull();
@@ -281,7 +303,7 @@ export const confirmedLoadedReconciliation: Story = {
     await expect(main.queryByRole('list', { name: m.inbox_heading() })).toBeNull();
     await expect(main.queryByText(m.inbox_triage_marked())).toBeNull();
     journey.denied = false;
-    journey.confirmed = false;
+    journey.confirmedThrough = null;
     await journey.refresh();
     await waitFor(async () =>
       expect(rowState(await list())).toEqual([

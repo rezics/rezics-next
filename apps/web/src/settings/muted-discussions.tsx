@@ -21,7 +21,7 @@ const nativeIO: MutedDiscussionsIO = {
     clearMutedDiscussion({ data: { accountId, muteId, csrfToken }, headers: { 'X-CSRF-Token': csrfToken }, signal }),
 };
 const previousLimit = 8;
-const controlClass = 'h-auto min-h-7 max-w-full whitespace-normal break-words text-start';
+const controlClass = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere text-start sm:min-h-8';
 
 type Window = Readonly<{ cursor: string | null; previous: readonly (string | null)[] }>;
 type Inventory = { notice?: ClearMutedDiscussion } & (
@@ -148,7 +148,7 @@ export function MutedDiscussionsSection({ io = nativeIO }: { io?: MutedDiscussio
     [ambient.timer, io, owner],
   );
   if (!controller || !owner?.subject || owner.snapshot()) return null;
-  return <OwnedMutedDiscussions controller={controller} canClear={owner.token !== null} />;
+  return <OwnedMutedDiscussions controller={controller} canClear={!!owner.token} />;
 }
 
 function OwnedMutedDiscussions({ controller, canClear }: { controller: MutedDiscussionsInventory; canClear: boolean }) {
@@ -215,6 +215,11 @@ function OwnedMutedDiscussions({ controller, canClear }: { controller: MutedDisc
         ) : null}
         {state.kind === 'ready' ? (
           <>
+            {!canClear && state.page.items.length > 0 ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                {m.rwmutevisit_read_only()}
+              </p>
+            ) : null}
             {state.page.items.length === 0 ? (
               <p role="status">
                 {state.window.cursor === null && state.page.next === null
@@ -225,10 +230,10 @@ function OwnedMutedDiscussions({ controller, canClear }: { controller: MutedDisc
               <ul className="divide-y divide-border">
                 {state.page.items.map(({ id, target }) => (
                   <li key={id} className="flex min-w-0 flex-wrap items-center justify-between gap-3 py-3">
-                    <span id={`muted-discussion-${id}`} className="min-w-0 flex-1 basis-48 break-words">
+                    <span id={`muted-discussion-${id}`} className="min-w-0 flex-1 basis-48 wrap-anywhere">
                       {target ? (
                         <Link to={target.href as never} className="text-primary underline underline-offset-4">
-                          {target.title}
+                          {target.title.trim() || m.threads_untitled()}
                         </Link>
                       ) : (
                         m.settings_muted_discussions_withheld()

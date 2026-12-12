@@ -96,14 +96,28 @@ export function ErasureProgressView({
       <header className="flex flex-col gap-3">
         <PageHeading id={titleId}>{m.erasure_title()}</PageHeading>
         {page.status !== 'signed-out' ? (
-          <a
-            className="inline-flex self-start items-center py-2 text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
-            href={`#${progressId}`}
-            aria-controls={progressId}
-            onClick={() => progress.current?.focus({ preventScroll: true })}
-          >
-            {m.author_erasure_view_progress()}
-          </a>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <a
+              className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:min-h-9"
+              href={`#${progressId}`}
+              aria-controls={progressId}
+              onClick={() => progress.current?.focus({ preventScroll: true })}
+            >
+              {m.author_erasure_view_progress()}
+            </a>
+            {reload ? (
+              <Button
+                className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9"
+                variant="outline"
+                disabled={page.status === 'loading'}
+                aria-controls={progressId}
+                aria-describedby={statusId}
+                onClick={reload}
+              >
+                {sessionRecovery ? m.erasure_retry_session() : m.erasure_reload()}
+              </Button>
+            ) : null}
+          </div>
         ) : null}
       </header>
       <section
@@ -137,6 +151,17 @@ export function ErasureProgressView({
               </ContentSectionDescription>
             </ContentSectionHeader>
             <ContentSectionBody className="flex flex-col gap-5">
+              <dl className="grid gap-4 border-b pb-4 sm:grid-cols-2">
+                <div className="grid min-w-0 gap-1">
+                  <dt className="font-medium">{m.erasure_barrier()}</dt>
+                  <dd>{date(value.at)}</dd>
+                  <dd className="text-muted-foreground">{m.erasure_barrier_help()}</dd>
+                </div>
+                <div className="flex min-w-0 flex-col gap-1">
+                  <dt className="font-medium">{m.erasure_completed_at()}</dt>
+                  <dd>{value.completedAt ? date(value.completedAt) : m.erasure_not_reported()}</dd>
+                </div>
+              </dl>
               <div className="grid gap-4 md:grid-cols-2">
                 <section aria-labelledby={participantsId} className="flex min-w-0 flex-col gap-2">
                   <h3 id={participantsId} className="font-medium">
@@ -168,17 +193,6 @@ export function ErasureProgressView({
                   <p>{value.retentionOutstanding ? m.erasure_retained_yes() : m.erasure_retained_no()}</p>
                 </section>
               </div>
-              <dl className="grid gap-4 border-t pt-4 sm:grid-cols-2">
-                <div className="grid min-w-0 gap-1">
-                  <dt className="font-medium">{m.erasure_barrier()}</dt>
-                  <dd>{date(value.at)}</dd>
-                  <dd className="text-muted-foreground">{m.erasure_barrier_help()}</dd>
-                </div>
-                <div className="grid min-w-0 gap-1">
-                  <dt className="font-medium">{m.erasure_completed_at()}</dt>
-                  <dd>{value.completedAt ? date(value.completedAt) : m.erasure_not_reported()}</dd>
-                </div>
-              </dl>
               <details aria-live="off" className="border-t border-border pt-4">
                 <NativeDisclosureSummary className="cursor-pointer py-2 font-medium focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
                   {m.erasure_details()}
@@ -244,18 +258,6 @@ export function ErasureProgressView({
             ) : null}
           </ContentSection>
         )}
-        {reload && page.status !== 'signed-out' ? (
-          <Button
-            className="h-auto max-w-full self-start whitespace-normal min-h-7"
-            variant="outline"
-            disabled={page.status === 'loading'}
-            aria-controls={progressId}
-            aria-describedby={statusId}
-            onClick={reload}
-          >
-            {sessionRecovery ? m.erasure_retry_session() : m.erasure_reload()}
-          </Button>
-        ) : null}
       </section>
     </article>
   );

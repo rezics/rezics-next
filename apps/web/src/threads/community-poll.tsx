@@ -36,6 +36,10 @@ const native: CommunityPollTransport = {
   },
 };
 
+function editableBallot(owner: Owner, poll: ThreadPoll) {
+  return owner.csrfToken && poll.state === 'open' && poll.actions.vote ? poll.own : null;
+}
+
 function optionLabel({ target }: ThreadPoll['options'][number]) {
   return target.kind === 'text' ? target.label : (target.title ?? m.subject_value_unlabelled());
 }
@@ -94,10 +98,10 @@ export function CommunityPoll({
   const current = (candidate: AbortController) =>
     visit.current === candidate && !candidate.signal.aborted && source.current();
 
-  async function read(candidate: AbortController) {
+  async function read(candidate: AbortController, draftOptionId: string | null = null) {
     if (!current(candidate)) return;
     setView({ state: 'loading' });
-    setSelection(null);
+    setSelection(draftOptionId);
     let result: PollRead;
     try {
       result = await transport.read({ threadId: owner.threadId, viewerId: owner.viewerId }, candidate.signal);
@@ -106,7 +110,15 @@ export function CommunityPoll({
     }
     if (!current(candidate)) return;
     setView(result);
-    setSelection(result.state === 'current' ? (result.poll?.own?.optionId ?? null) : null);
+    // Keep a draft choice through read retries, never across a loss of access.
+    if (result.state === 'unavailable') return;
+    const poll = result.state === 'current' ? result.poll : null;
+    const canRestore =
+      draftOptionId !== null &&
+      poll &&
+      editableBallot(owner, poll) &&
+      poll.options.some((option) => option.id === draftOptionId);
+    setSelection(canRestore ? draftOptionId : (poll?.own?.optionId ?? null));
   }
 
   useEffect(() => {
@@ -121,6 +133,41 @@ export function CommunityPoll({
     void read(opened);
     return () => opened.abort();
   }, [owner.threadId, owner.viewerId, owner.csrfToken, transport]);
+
+  useEffect(() => {
+    const opened = visit.current;
+    const poll = view.state === 'current' ? view.poll : null;
+    if (!opened || busy || retry || poll?.state !== 'open' || !poll.closesAt) return;
+
+    // Only the server closes the poll. Avoid a tight loop if the device clock is ahead.
+    const deadline = Date.parse(poll.closesAt);
+    const now = Date.now();
+    const refreshAt = deadline > now ? deadline : now + 30_000;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const schedule = () => {
+      clearTimeout(timer);
+      if (document.hidden || !current(opened) || changing.current || retained.current) return;
+      const remaining = refreshAt - Date.now();
+      if (remaining > 0) {
+        timer = setTimeout(schedule, Math.min(remaining, 2_147_483_647));
+        return;
+      }
+
+      changing.current = true;
+      setNotice(null);
+      setConfirmClose(false);
+      const draft = selection === poll.own?.optionId ? null : selection;
+      void read(opened, draft).finally(() => {
+        if (current(opened)) changing.current = false;
+      });
+    };
+    schedule();
+    document.addEventListener('visibilitychange', schedule);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', schedule);
+    };
+  }, [view, busy, retry, selection]);
 
   async function send(mutation?: PollMutation) {
     const opened = visit.current;
@@ -153,7 +200,8 @@ export function CommunityPoll({
         setView({ state: 'denied' });
       } else {
         setNotice(result);
-        await read(opened);
+        const draftOptionId = result === 'stale' && command.kind === 'ballot' ? command.optionId : null;
+        await read(opened, draftOptionId);
       }
     }
     if (!current(opened)) return;
@@ -181,7 +229,7 @@ export function CommunityPoll({
           size="sm"
           disabled={busy}
           onClick={() => {
-            if (visit.current) void read(visit.current);
+            if (visit.current) void read(visit.current, selection);
           }}
         >
           {m.thread_poll_refresh()}
@@ -191,7 +239,7 @@ export function CommunityPoll({
   }
   if (view.state !== 'current' || !view.poll) return null;
   const poll = view.poll;
-  const ballot = owner.csrfToken && poll.state === 'open' && poll.actions.vote ? poll.own : null;
+  const ballot = editableBallot(owner, poll);
   const canClose = !!owner.csrfToken && poll.state === 'open' && poll.actions.close;
   const locale = getLocale();
   const counts = new Intl.NumberFormat(locale);

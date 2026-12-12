@@ -50,9 +50,20 @@ let scopes: string[] = [];
 let classificationContext: { id: string };
 
 type Person = { accountId: string; bearer: string };
-type Realm = { realmId: string; headRevisionId: string };
-type Call = { bearer?: string | undefined; body?: unknown; key?: string; headers?: Record<string, string> };
-type Footprint = { members: number; terminals: number; follows: number; workflows: number };
+type Realm = { realmId: string };
+type Call = { bearer?: string | undefined; body?: unknown; key?: string };
+type Footprint = {
+  members: number;
+  terminals: number;
+  follows: number;
+  operations: number;
+  inverses: number;
+  bans: number;
+  denials: number;
+  receipts: number;
+  events: number;
+  workflows: number;
+};
 
 function workerStream(stream: ReadableStream<Uint8Array> | number | undefined): ReadableStream<Uint8Array> {
   if (typeof stream === 'number' || stream === undefined) throw new Error('Kernel worker pipes are not readable');
@@ -140,7 +151,7 @@ async function person(name: string): Promise<Person> {
 }
 
 async function call(method: string, path: string, options: Call = {}) {
-  const headers = new Headers(options.headers);
+  const headers = new Headers();
   if (options.bearer) headers.set('authorization', `Bearer ${options.bearer}`);
   if (options.body !== undefined) headers.set('content-type', 'application/json');
   if (options.key !== undefined) headers.set(IDEMPOTENCY_HEADER, JSON.stringify(options.key));
@@ -184,18 +195,29 @@ async function createRealm(visibility: 'public' | 'protected', title: string): P
     body: { title, summary: `${title} summary`, visibility, contextId: classificationContext.id },
   });
   expect(result.response.status).toBe(201);
-  const realm = result.value.realm as { realmId: string };
-  return realm as Realm;
+  return result.value.realm as Realm;
 }
 
 async function footprint(): Promise<Footprint> {
+  // Membership settlement does not drain asynchronous locator or discovery projections.
+  // Count the command families directly, including the account-side inverse and follow.
   const result = await admin.query<Footprint>(`SELECT
     (SELECT count(*)::int FROM community.realm_member) AS members,
     (SELECT count(*)::int FROM community.realm_member_terminal) AS terminals,
     (SELECT count(*)::int FROM library.follow) AS follows,
-    (SELECT count(*)::int FROM dbos.workflow_status) AS workflows`);
-  const row = result.rows[0]!;
-  return { members: row.members, terminals: row.terminals, follows: row.follows, workflows: row.workflows };
+    (SELECT count(*)::int FROM community.realm_membership_operation) AS operations,
+    (SELECT count(*)::int FROM access.membership_inverse) AS inverses,
+    (SELECT count(*)::int FROM community.realm_ban) AS bans,
+    (SELECT count(*)::int FROM access.resource_denial) AS denials,
+    (SELECT count(*)::int FROM core.receipt
+      WHERE command_kind LIKE 'community.realm.%' OR command_kind LIKE 'access.membership-inverse-%'
+         OR command_kind = 'library.follow.membership') AS receipts,
+    (SELECT count(*)::int FROM core.outbox
+      WHERE type LIKE 'com.rezics.community.realm.%' OR type LIKE 'com.rezics.access.membership-inverse-%'
+         OR type = 'com.rezics.library.follow.updated.v1') AS events,
+    (SELECT count(*)::int FROM dbos.workflow_status
+      WHERE name IN ('community.join', 'community.leave', 'accounts.membership')) AS workflows`);
+  return result.rows[0]!;
 }
 
 async function settle(workflowId: string) {
@@ -311,7 +333,7 @@ beforeAll(async () => {
   owner = await person('realm_ban_owner');
   await bootstrapGovernance(pool, governance.accountId);
   await bootstrapRelease(pool, bundledRelease);
-  await grant(owner.accountId, ['context:create', 'realm:create', 'subject:create']);
+  await grant(owner.accountId, ['context:create', 'realm:create']);
   const context = await call('POST', '/v1/contexts', {
     bearer: owner.bearer,
     key: crypto.randomUUID(),
@@ -364,7 +386,7 @@ async function denials(realm: Realm, target: Person) {
 }
 
 test.serial(
-  'a Realm moderator bans an account: from T it cannot join or participate, an existing membership ends through the leave workflow, and public reads stay open',
+  'a Realm ban denies participation immediately, ends membership and its implied follow, and keeps public reads open',
   async () => {
     const { realm, path } = await fixture('Member ban');
     const mod = await moderator(realm, 'ban_member_moderator');
@@ -376,47 +398,15 @@ test.serial(
     expect(joined.response.status).toBe(202);
     await settle(joined.value.workflowId as string);
     expect(await openMemberships(realm.realmId, member.accountId)).toEqual([{ role: 'member' }]);
+    expect(await followRow(member.accountId, realm.realmId)).toEqual([
+      { target_type: 'realm', state: 'following', reason: 'membership' },
+    ]);
     expect(
       (await call('GET', `/v1/realms/${realm.realmId}/participation`, { bearer: member.bearer })).response.status,
     ).toBe(204);
     // Public content remains readable after the Realm participation denial.
-    const scheme = await call('POST', '/v1/subjects', {
-      bearer: owner.bearer,
-      key: crypto.randomUUID(),
-      body: { type: 'skos:ConceptScheme', labels: { en: 'Ban scheme' } },
-    });
-    expect(scheme.response.status).toBe(201);
-    const schemeId = (scheme.value.subject as { id: string }).id;
-    const concept = await call('POST', '/v1/subjects', {
-      bearer: owner.bearer,
-      key: crypto.randomUUID(),
-      body: {
-        type: 'skos:Concept',
-        labels: { en: 'Ban concept' },
-        statements: {
-          'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: schemeId } }],
-        },
-      },
-    });
-    expect(concept.response.status).toBe(201);
-    expect(
-      (
-        await call('PUT', `/v1/realms/${realm.realmId}/boardScheme`, {
-          bearer: owner.bearer,
-          key: crypto.randomUUID(),
-          headers: { 'if-match': JSON.stringify(realm.headRevisionId) },
-          body: { schemeId },
-        })
-      ).response.status,
-    ).toBe(200);
-    const board = await call('POST', `/v1/realms/${realm.realmId}/audiences`, {
-      bearer: mod.bearer,
-      key: crypto.randomUUID(),
-      body: { conceptId: (concept.value.subject as { id: string }).id, title: 'Ban board', visibility: 'published' },
-    });
-    expect(board.response.status).toBe(201);
     const threadBody = {
-      boardId: (board.value.board as { id: string }).id,
+      placeId: realm.realmId,
       title: 'Member thread',
       body: fromPlainText('A member contribution'),
       licence: 'MIT',
@@ -482,12 +472,11 @@ test.serial(
     expect(
       (await call('GET', `/v1/realms/${realm.realmId}/participation`, { bearer: member.bearer })).response.status,
     ).toBe(403);
-    expect(await followRow(member.accountId, realm.realmId)).toEqual([
-      { target_type: 'realm', state: 'following', reason: 'membership' },
-    ]);
+    expect(await followRow(member.accountId, realm.realmId)).toEqual([]);
     const beforeReplay = await footprint();
     expect((await ban(path, mod, member, key)).value).toEqual(banned.value);
     expect(await footprint()).toEqual(beforeReplay);
+    expect(await followRow(member.accountId, realm.realmId)).toEqual([]);
     for (const bearer of [undefined, member.bearer]) {
       expect((await call('GET', `/v1/realms/${realm.realmId}`, { bearer })).response.status).toBe(200);
       expect(
@@ -558,6 +547,11 @@ test.serial(
       key: crypto.randomUUID(),
     });
     expect(rejoined.response.status).toBe(202);
+    await settle(rejoined.value.workflowId as string);
+    expect(await openMemberships(realm.realmId, member.accountId)).toEqual([{ role: 'member' }]);
+    expect(await followRow(member.accountId, realm.realmId)).toEqual([
+      { target_type: 'realm', state: 'following', reason: 'membership' },
+    ]);
   },
   120_000,
 );

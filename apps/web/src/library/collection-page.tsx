@@ -5,7 +5,6 @@ import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { CollectionReadingToolbar } from './collection-reading-toolbar';
 import { CollectionPresentationSummary } from './showcase-collection/presentation';
 import { CollectionEditReview } from './showcase-collection/edit-review';
-import { collectionComparisonHref } from './collection-comparison/model';
 import { CollectionFilteredActions } from './collection-filtered-actions';
 import { collectionTextIssue } from './collection-text-input';
 import {
@@ -31,11 +30,15 @@ import {
 import { CollectionTransferReceiptPanel } from './collection-transfer-receipt';
 import { CollectionTransferReviewPanel } from './collection-transfer-review';
 import { CollectionAddMembers } from './collection-add-members';
-import type { CollectionReadMember } from './collection-member-details';
+import {
+  collectionPositionScopeMessage,
+  copyCollectionMemberReference,
+  type CollectionReadMember,
+} from './collection-member-details';
 import { CollectionMemberFinder } from './collection-member-finder';
 import { ResourceMoreActions } from '../report/content-actions';
 import type { CollectionPageOrder } from './collection-page-order';
-import { ArrowRightIcon, ArrowUpIcon, ChevronsLeftIcon } from 'lucide-react';
+import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon, ChevronsLeftIcon } from 'lucide-react';
 import { CollectionReadMembers, CollectionReadingTools } from './collection-reading';
 import {
   collectionPageIsFiltered,
@@ -61,7 +64,7 @@ import {
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { useSession } from '../session';
@@ -137,6 +140,7 @@ export { VisibilityField } from './collection-visibility-field';
 
 export { fieldClass } from './collection-editor';
 export const buttonClass = buttonVariants({ variant: 'outline' });
+const pageLinkClass = cn(buttonClass, 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9');
 
 function writeMessage(result: Extract<CollectionWriteResult, { ok: false }>): string {
   return result.reason === 'full'
@@ -330,6 +334,8 @@ function CollectionPageLifetime({
   }, [page, pageOrder]);
   const readingHeading = useRef<HTMLHeadingElement>(null);
   const toolbar = useRef<HTMLDivElement>(null);
+  const pageLinks = useRef<HTMLElement>(null);
+  const pageLinksId = useId();
   const addTrigger = useRef<HTMLButtonElement>(null);
   const previousTask = useRef({ adding: false, editing: false });
   useLayoutEffect(() => {
@@ -1543,6 +1549,7 @@ function CollectionPageLifetime({
   const laterMembersPage = cursor !== undefined || page.cursor !== undefined || !page.firstPage;
   const emptyMembersWindow = !editing && (laterMembersPage || page.next !== null);
   const mayContinueMembers = !editing && readPageReady && !page.filterStatus && !page.filterIgnored?.length;
+  const showPageJump = mayContinueMembers && readMembers.length > 1 && (laterMembersPage || Boolean(page.next));
   const readPositionScope = collectionPositionScope(
     { firstPage: page.firstPage, cursor: cursor ?? page.cursor },
     collectionPageIsFiltered(page, search),
@@ -1711,6 +1718,21 @@ function CollectionPageLifetime({
                     ]}
                   />
                   <PinControlNotice notice={pinActions.notice} />
+                  {showPageJump ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="ms-auto h-auto min-h-11 wrap-anywhere sm:min-h-9"
+                      aria-controls={pageLinksId}
+                      onClick={() => {
+                        pageLinks.current?.focus({ preventScroll: true });
+                        pageLinks.current?.scrollIntoView?.({ block: 'center' });
+                      }}
+                    >
+                      {m.rwshelfspot_page_links()}
+                      <ArrowDownIcon aria-hidden="true" />
+                    </Button>
+                  ) : null}
                 </>
               }
             />
@@ -2240,21 +2262,7 @@ function CollectionPageLifetime({
                   listPresentations={page.listPresentations}
                   comparisonDefinitions={page.comparisonDefinitions}
                   shareMembers={shareMembers}
-                  onCopy={(member) => {
-                    if (member.subject)
-                      return navigator.clipboard.writeText(
-                        new URL(
-                          collectionComparisonHref(
-                            member.subject.id,
-                            pageText(libraryTitleValue(member.subject.label), getLocale()).text,
-                            getLocale(),
-                            currentHref,
-                            member.id,
-                          ),
-                          location.origin,
-                        ).href,
-                      );
-                  }}
+                  onCopy={copyCollectionMemberReference}
                 />
               ) : (
                 <CollectionMemberList
@@ -2540,34 +2548,50 @@ function CollectionPageLifetime({
         ) : null}
         {mayContinueMembers && (laterMembersPage || page.next || readMembers.length > 1) ? (
           <nav
+            ref={pageLinks}
+            id={pageLinksId}
+            tabIndex={showPageJump ? -1 : undefined}
             aria-label={m.library_collection_members()}
-            className="flex min-w-0 flex-wrap items-center gap-2 border-t border-border pt-3"
+            aria-describedby={readMembers.length > 1 ? `${pageLinksId}-context` : undefined}
+            className="flex min-w-0 flex-wrap items-center gap-2 border-t border-border pt-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {readMembers.length > 1 ? (
-              <Button
-                type="button"
-                variant="ghost"
-                className="me-auto h-auto min-h-9 max-w-full whitespace-normal"
-                onClick={() => {
-                  toolbar.current?.querySelector<HTMLElement>('button:not(:disabled)')?.focus();
-                  toolbar.current?.scrollIntoView?.({ block: 'center' });
-                }}
+              <div
+                id={`${pageLinksId}-context`}
+                className="min-w-0 basis-full text-sm wrap-anywhere md:flex-[1_1_14rem]"
               >
-                <ArrowUpIcon aria-hidden="true" />
-                {m.rw_collections_start()}
-              </Button>
+                <bdi className="line-clamp-2 font-medium">{page.title}</bdi>
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  {collectionPositionScopeMessage(readPositionScope)}
+                </p>
+              </div>
             ) : null}
             {laterMembersPage ? (
-              <a onClick={openPage} href={readingAddress(layout, undefined)} className={buttonClass}>
+              <a onClick={openPage} href={readingAddress(layout, undefined)} className={pageLinkClass}>
                 <ChevronsLeftIcon aria-hidden="true" />
                 {m.library_dynamic_page_reader_first_page()}
               </a>
             ) : null}
             {page.next ? (
-              <a onClick={openPage} href={readingAddress(layout, page.next)} className={buttonClass}>
+              <a onClick={openPage} href={readingAddress(layout, page.next)} className={pageLinkClass}>
                 {m.library_collection_more()}
                 <ArrowRightIcon aria-hidden="true" />
               </a>
+            ) : null}
+            {readMembers.length > 1 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9"
+                onClick={() => {
+                  const control = toolbar.current?.querySelector<HTMLElement>('button:not(:disabled)');
+                  control?.focus({ preventScroll: true });
+                  control?.scrollIntoView?.({ block: 'center' });
+                }}
+              >
+                <ArrowUpIcon aria-hidden="true" />
+                {m.rw_collections_start()}
+              </Button>
             ) : null}
           </nav>
         ) : null}

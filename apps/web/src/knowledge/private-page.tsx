@@ -2,7 +2,7 @@ import { knowledgeAuthoringImageSelection as knowledgePrivateMediaSelection } fr
 import type { KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
 import { useKnowledgeImageUploader, type KnowledgeImageUploadBinding } from './media-upload';
 import { useKnowledgeImageRenderer } from './media-view';
-import { KnowledgeDetails, KnowledgeValue, knowledgeControl, knowledgeLink } from './workspace';
+import { KnowledgeDetails, KnowledgeValue, knowledgeActionLink, knowledgeControl, knowledgeLink } from './workspace';
 import { KnowledgeWorkspaceNavigation } from './workspace-navigation';
 import { KnowledgeSubjectPicker } from './subject-picker';
 import { KnowledgeReferenceAuthoring } from './reference-authoring';
@@ -15,7 +15,7 @@ import { KnowledgeLifecyclePanel } from './lifecycle-panel';
 import type { KnowledgeLifecycleOperations } from './lifecycle';
 import { fromPlainText, hasDocumentContent, type DocumentSnapshot } from '@rezics/document';
 import { PreferredRichTextEditor as RichTextEditor } from '../editor/preferred-rich-text-editor';
-import { type RichTextEditorLabels } from '@rezics/editor';
+import type { EditorEditPosition, EditorEditPositionRestorer, RichTextEditorLabels } from '@rezics/editor';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
@@ -45,6 +45,7 @@ import {
 } from '../threads/authoring-departure';
 import { readerSessionSource } from '../reader/lifetime/index';
 import { useSession } from '../session/query';
+import { websiteSignInHref } from '../session/return-target';
 import { sessionRecoverySignInHref } from '../session/unavailable';
 import {
   knowledgeAuthoringDestination,
@@ -115,7 +116,7 @@ import type { KnowledgeHistoryOperations, KnowledgeHistoryRevision } from './his
 import { knowledgeGlossaryCopy } from './glossary-copy';
 
 const controlClass = knowledgeControl;
-const inputClass = 'min-w-0 max-w-full text-foreground';
+const inputClass = 'min-h-11 min-w-0 max-w-full whitespace-normal text-foreground';
 const linkClass = knowledgeLink;
 const defaultLicence = 'LicenseRef-rezics-terms';
 const operationSources = new WeakMap<object, number>();
@@ -529,25 +530,33 @@ function AccessNotice({
   state,
   locale,
   returnPath,
+  entry,
   retry,
 }: {
   state: 'preparing' | 'signed-out' | 'unavailable';
   locale: string;
   returnPath: string;
+  entry?: KnowledgePrivatePageAddress;
   retry: () => void;
 }) {
   const options = localeOptions(locale);
-  if (state === 'signed-out')
+  if (state === 'signed-out') {
+    // Only a fresh Subject handoff can carry search parameters through sign-in.
+    const signInHref =
+      entry?.kind === 'create' && !entry.child
+        ? websiteSignInHref(knowledgeNewNotePath(returnPath, entry))
+        : sessionRecoverySignInHref(returnPath);
     return (
       <section className="min-w-0 space-y-4 border-t border-border pt-4 text-foreground">
         <p role="status" className="break-words">
           {m.knowledge_private_signed_out({}, options)}
         </p>
-        <a className={linkClass} href={sessionRecoverySignInHref(returnPath)}>
+        <a className={knowledgeActionLink} href={signInHref}>
           {m.knowledge_private_sign_in({}, options)}
         </a>
       </section>
     );
+  }
   return <FailureNotice state={state} locale={locale} retry={retry} />;
 }
 
@@ -601,7 +610,12 @@ function PrivatePageFrame({
       >
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
           {returnLink ?? (
-            <Link to="/knowledge" preload={false} className={`${knowledgeLink} min-h-10 gap-2 text-sm`}>
+            <Link
+              to="/knowledge"
+              activeOptions={{ exact: true }}
+              preload={false}
+              className={`${knowledgeActionLink} gap-2 text-sm`}
+            >
               <ArrowLeft aria-hidden className="size-4 shrink-0" />
               {m.knowledge_navigation_heading({}, options)}
             </Link>
@@ -1769,9 +1783,10 @@ function PrivateKnowledgeEditor({
           childAddress && (
             <Link
               to="/knowledge/notebooks/$notebookId"
+              activeOptions={{ exact: true }}
               params={{ notebookId: childAddress.notebookId }}
               preload={false}
-              className={`${knowledgeLink} min-h-10 gap-2 text-sm`}
+              className={`${knowledgeActionLink} gap-2 text-sm`}
             >
               <ArrowLeft aria-hidden className="size-4 shrink-0" />
               {m.knowledge_navigation_return({}, options)}
@@ -2014,9 +2029,10 @@ function PrivateKnowledgeEditor({
   const returnLink = notebookReturn ?? (
     <Link
       to="/knowledge/notebooks/$notebookId"
+      activeOptions={{ exact: true }}
       params={{ notebookId: head.notebookId }}
       preload={false}
-      className={`${knowledgeLink} min-h-10 gap-2 text-sm`}
+      className={`${knowledgeActionLink} gap-2 text-sm`}
     >
       <ArrowLeft aria-hidden className="size-4 shrink-0" />
       {m.knowledge_navigation_return({}, options)}
@@ -2254,6 +2270,7 @@ function PrivateKnowledgeEditor({
           <div hidden={preview}>
             <DocumentDraftFields
               heading
+              preview={preview}
               key={editorGeneration}
               ids={ids}
               locale={locale}
@@ -2392,6 +2409,7 @@ function PrivateKnowledgeEditor({
 
 function DocumentDraftFields({
   heading = false,
+  preview,
   ids,
   locale,
   draft,
@@ -2406,6 +2424,7 @@ function DocumentDraftFields({
   mediaSelection = null,
 }: {
   heading?: boolean;
+  preview?: boolean;
   uploadBinding?: KnowledgeImageUploadBinding | null;
   mediaSelection?: KnowledgeMediaSelection | null;
   ids: { notebookTitle: string; documentTitle: string; language: string; licence: string };
@@ -2427,6 +2446,17 @@ function DocumentDraftFields({
   const [editorVersion, setEditorVersion] = useState(0);
   const [imageBusy, setImageBusy] = useState(false);
   const pending = useRef({ snapshot: false, reference: false, image: false });
+  const lastEdit = useRef<EditorEditPosition | null>(null);
+  const revealEdit = useRef<EditorEditPositionRestorer | null>(null);
+  const wasPreviewing = useRef(preview);
+  useLayoutEffect(() => {
+    // Consume the return once, after the mounted editor is visible. A later unlock must never take focus.
+    const returning = wasPreviewing.current && !preview;
+    wasPreviewing.current = preview;
+    const { snapshot, reference, image } = pending.current;
+    if (returning && !disabled && !snapshot && !reference && !image && lastEdit.current)
+      revealEdit.current?.(lastEdit.current);
+  }, [preview, disabled]);
   function updatePending(kind: keyof typeof pending.current, busy: boolean) {
     pending.current[kind] = busy;
     const { snapshot, reference, image } = pending.current;
@@ -2469,6 +2499,14 @@ function DocumentDraftFields({
           preset="knowledge"
           key={editorVersion}
           value={draft.body}
+          {...(preview === undefined
+            ? {}
+            : {
+                editPositionRef: revealEdit,
+                onEditPosition: (position: EditorEditPosition) => {
+                  lastEdit.current = position;
+                },
+              })}
           onSnapshotPending={() => {
             setPendingSnapshot(true);
             updatePending('snapshot', true);
@@ -2520,6 +2558,7 @@ function DocumentDraftFields({
             variant="outline"
             className={controlClass}
             onClick={() => {
+              lastEdit.current = null;
               setEditorVersion(editorVersion + 1);
               setSnapshotError(false);
               setPendingSnapshot(false);
@@ -2709,7 +2748,6 @@ export function KnowledgePrivatePage({
     access.state === 'ready'
       ? access.owner
       : JSON.stringify([sessionRevision, exposureRevision, locale, address, access.state]);
-  const returnPath = address.kind === 'create' ? knowledgeNewNotePath(location, address) : location;
   const retrySession = () => {
     void queryClient.invalidateQueries({ queryKey: ['session'], exact: true });
   };
@@ -2720,7 +2758,7 @@ export function KnowledgePrivatePage({
           owner={owner}
           address={address}
           locale={locale}
-          returnPath={returnPath}
+          returnPath={location}
           access={access}
           operations={operations}
           notebookReturn={
@@ -2742,7 +2780,13 @@ export function KnowledgePrivatePage({
         />
       ) : (
         <PrivatePageFrame title={m.knowledge_private_heading({}, localeOptions(locale))} locale={locale}>
-          <AccessNotice state={access.state} locale={locale} returnPath={returnPath} retry={retrySession} />
+          <AccessNotice
+            state={access.state}
+            locale={locale}
+            returnPath={location}
+            entry={address}
+            retry={retrySession}
+          />
         </PrivatePageFrame>
       )}
     </KnowledgePrivateVisitBoundary>
@@ -2765,12 +2809,18 @@ export function KnowledgePrivateAccessEntry({
 }) {
   const returnPath =
     address.kind === 'create'
-      ? knowledgeNewNotePath('/knowledge/new', address)
+      ? '/knowledge/new'
       : `/knowledge/notebooks/${encodeURIComponent(address.notebookId)}/documents/${encodeURIComponent(address.documentId)}`;
   if (access.state !== 'ready')
     return (
       <PrivatePageFrame title={m.knowledge_private_heading({}, localeOptions(locale))} locale={locale}>
-        <AccessNotice state={access.state} locale={locale} returnPath={returnPath} retry={() => undefined} />
+        <AccessNotice
+          state={access.state}
+          locale={locale}
+          returnPath={returnPath}
+          entry={address}
+          retry={() => undefined}
+        />
       </PrivatePageFrame>
     );
   return (

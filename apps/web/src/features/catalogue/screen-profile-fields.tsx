@@ -115,6 +115,13 @@ export function screenCreationControl(pointer: string, rows: ScreenRow[], releas
     if (path.endsWith('/value/content/precision')) target = controlId(id, stableAddress, 'precision');
     else if (path.endsWith('/value/content/time')) target = controlId(id, stableAddress, 'year');
   }
+  // Use the live heading for an unambiguous main value. Repeated facts and nested parts still need their address.
+  if (
+    field === 'value' &&
+    path === '/value/content' &&
+    rows.filter((entry) => entry.statement.property.id === property).length === 1
+  )
+    return { id: target, labelId: `${id}-heading` };
   return { id: target, label: `${label} · ${presented.label}` };
 }
 export function screenGroupLabel(group: ScreenGroup, locale: string) {
@@ -467,7 +474,10 @@ export function ScreenInitialFields({
   }));
   const editable = () => (canEdit ? canEdit() : !disabled);
   return (
-    <fieldset disabled={disabled} className="min-w-0 space-y-5">
+    <fieldset
+      disabled={disabled}
+      className="min-w-0 space-y-5 md:pointer-fine:[&_[data-slot=button]]:min-h-8 max-md:[&_:is([data-slot=button],[data-slot=select-trigger],[data-slot=input])]:min-h-11"
+    >
       <legend className="min-w-0 max-w-full text-lg font-semibold [overflow-wrap:anywhere]">
         {m.screen_initial_facts({}, o)}
       </legend>
@@ -560,6 +570,7 @@ export function ScreenInitialFields({
           <ContentItemFrame as="div" key={row.key} className="min-w-0 py-4 sm:py-5">
             <section id={id} className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
               <ContentItemHeading
+                id={`${id}-heading`}
                 level={3}
                 lang={name(property).lang ?? undefined}
                 className="min-w-0 max-w-full font-sans font-semibold [overflow-wrap:anywhere]"

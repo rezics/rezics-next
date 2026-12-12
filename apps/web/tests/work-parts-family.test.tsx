@@ -45,6 +45,7 @@ async function mounted(
       writable: true,
       value: key === 'window' ? window : key === 'IS_REACT_ACT_ENVIRONMENT' ? true : window[key],
     });
+  const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { createRoot } = await import('react-dom/client');
   const { setLocale } = await import('../src/paraglide/runtime.js');
   setLocale('en', { reload: false });
@@ -56,7 +57,7 @@ async function mounted(
     await run({
       host,
       render: async (node) => {
-        await act(async () => root.render(h(QueryClientProvider, { client }, node)));
+        await act(async () => root.render(h(QueryClientProvider, { client }, h(PageVisitBinding, { children: node }))));
       },
       click: async (name, scope = host) => {
         const buttons = [...scope.querySelectorAll<HTMLButtonElement>('button')].filter(
@@ -96,8 +97,9 @@ async function mounted(
 
 function queuedClick(element: Element) {
   const key = Object.keys(element).find((key) => key.startsWith('__reactProps$'))!;
-  const callback = Reflect.get(element, key).onClick as () => unknown;
-  return callback;
+  const callback: (event: Pick<MouseEvent, 'currentTarget' | 'target' | 'detail'>) => unknown =
+    Reflect.get(element, key).onClick;
+  return () => callback({ currentTarget: element, target: element, detail: 0 });
 }
 
 test('Work Parts keeps independent streams, full supplied composition, deliberate native actions and retired controls', async () => {
@@ -179,26 +181,33 @@ test('Work Parts keeps independent streams, full supplied composition, deliberat
       (stream) => stream.direction === 'inverse' && stream.key !== leftInitial.stream!.key,
     )!;
     expect(alternative).toBeDefined();
-    await change(controls[0]!, alternative.key);
+    await change(controls[0]!, alternative.label.text || m.subject_value_unlabelled());
     await until(() => selectValue(controls[0]!) === alternative.key);
     expect(selectValue(controls[1]!)).toBe(leftInitial.stream!.key);
     expect(right.calls).toHaveLength(0);
     expect(left.calls).toHaveLength(2);
     expect(left.calls[1]!.query).toMatchObject({ property: alternative.property, language: 'en', limit: '20' });
     expect(left.calls[1]!.session).toBe('parts-session');
-    await change(controls[0]!, leftInitial.stream!.key);
-    await until(() => !!panels[0]!.querySelector('li'));
+    await change(controls[0]!, leftInitial.stream!.label.text || m.subject_value_unlabelled());
+    await until(() => selectValue(controls[0]!) === leftInitial.stream!.key && !!panels[0]!.querySelector('li'));
     await click(m.work_parts_correct(), panels[0]);
-    const correction = panels[0]!.querySelector(':scope > div > section > details > summary')!;
-    expect(correction).not.toBeNull();
-    await click(m.rw_relations_draft({ number: '1' }), panels[0]);
-    expect(host.ownerDocument.activeElement).toBe(correction.closest('section'));
+    const draftLabel = m.rw_relations_draft({ number: '1' });
+    const draftId = button(draftLabel, panels[0]).getAttribute('aria-controls')!;
+    const correction = host.ownerDocument.getElementById(draftId)!;
+    expect(panels[0]!.contains(correction)).toBe(true);
+    expect(correction.getAttribute('aria-label')).toBe(draftLabel);
+    expect(correction.querySelector(':scope > details > summary')).not.toBeNull();
+    await click(draftLabel, panels[0]);
+    expect(host.ownerDocument.activeElement).toBe(correction);
     expect(panels[1]!.querySelector(':scope > div > section > details > summary')).toBeNull();
+    expect(button(draftLabel, panels[1])).toBeUndefined();
     expect(left.calls).toHaveLength(4); // Opening a correction is local; opening the editor is deliberate.
     expect(right.calls).toHaveLength(0);
-    await click(m.relation_open(), panels[0]);
-    await until(() => !!panels[0]!.querySelector('input[id$="qualifier-0"]'));
-    const position = panels[0]!.querySelector<HTMLInputElement>('input[id$="qualifier-0"]')!;
+    await click(m.relation_open(), correction);
+    await until(() => !!correction.querySelector('input[id$="qualifier-0"]'));
+    const position = correction.querySelector<HTMLInputElement>('input[id$="qualifier-0"]')!;
+    expect(position.disabled).toBe(false);
+    expect(position.readOnly).toBe(false);
     await input(position, '3');
     const beforeMore = left.calls.length;
     const sliceStatus = panels[0]!.querySelector<HTMLElement>('p[role="status"]')!;
@@ -207,6 +216,8 @@ test('Work Parts keeps independent streams, full supplied composition, deliberat
     await until(() => panels[0]!.textContent!.includes('Volume Ten'));
     expect(host.ownerDocument.activeElement).toBe(sliceStatus);
     expect(button(m.work_parts_more(), panels[0])).toBeUndefined();
+    expect(button(m.rwworkpart_return(), correction)).toBeUndefined();
+    expect(correction.textContent).toContain(m.work_parts_order_absent());
     expect(position.value).toBe('3');
     expect(host.contains(position)).toBe(true);
     expect(left.calls).toHaveLength(beforeMore + 2);
@@ -230,8 +241,36 @@ test('Work Parts keeps independent streams, full supplied composition, deliberat
     await until(() => panels[0]!.querySelector('li h2')?.textContent === 'Volume Two');
     expect(host.ownerDocument.activeElement).toBe(button(m.work_parts_restart(), panels[0]));
     expect(left.calls.at(-1)!.query).not.toHaveProperty('cursor');
+    const remounted = button(m.work_parts_correct(), panels[0]);
+    expect(button(m.rwworkpart_return(), correction).getAttribute('aria-controls')).toBe(remounted.id);
+    const beforeReturn = left.calls.length;
+    await click(m.rwworkpart_return(), correction);
+    expect(host.ownerDocument.activeElement).toBe(remounted);
+    expect(left.calls).toHaveLength(beforeReturn);
     expect(position.value).toBe('3');
     expect(right.calls).toHaveLength(0);
+
+    // The two occurrences share a holder, title, property and target. Only their statements distinguish them.
+    const repeated = workPartsFixture('repeated');
+    await show(repeated);
+    const occurrences = host.querySelectorAll<HTMLElement>('li[data-slot="list-row"]');
+    expect(occurrences).toHaveLength(2);
+    const earlier = button(m.work_parts_correct(), occurrences[0]);
+    const later = button(m.work_parts_correct(), occurrences[1]);
+    expect(earlier.id).not.toBe(later.id);
+    expect(occurrences[0]!.textContent).not.toContain(m.work_parts_order_missing());
+    expect(occurrences[1]!.textContent).toContain(m.work_parts_order_missing());
+    await click(m.work_parts_correct(), occurrences[1]);
+    await click(m.work_parts_correct(), occurrences[0]);
+    const laterDraft = host.ownerDocument.getElementById(later.getAttribute('aria-controls')!)!;
+    expect(laterDraft.textContent).toContain(m.work_parts_order_missing());
+    await click(m.rwworkpart_return(), laterDraft);
+    expect(host.ownerDocument.activeElement).toBe(later);
+    await click(m.work_parts_draft_close(), laterDraft);
+    expect(host.ownerDocument.activeElement).toBe(later);
+    expect(later.hasAttribute('aria-controls')).toBe(false);
+    expect(host.ownerDocument.getElementById(earlier.getAttribute('aria-controls')!)).not.toBeNull();
+    expect(repeated.calls).toHaveLength(0);
 
     const recovery = workPartsFixture('partial');
     const seed = ready(recovery.snapshot());
@@ -474,6 +513,12 @@ test('Work Parts keeps independent streams, full supplied composition, deliberat
     await until(() => !!button(m.candidate_accept()));
     expect(action.calls.filter((call) => call.method === 'POST')).toEqual([post, post]);
     expect(action.receipts.size).toBe(1);
+    const submitted = button(m.work_parts_correct());
+    const submittedDraft = host.ownerDocument.getElementById(submitted.getAttribute('aria-controls')!)!;
+    await click(m.rwworkpart_return(), submittedDraft);
+    expect(host.ownerDocument.activeElement).toBe(submitted);
+    expect(host.contains(submittedDraft)).toBe(true);
+    expect(action.calls.filter((call) => call.method === 'POST')).toEqual([post, post]);
     await click(m.candidate_accept());
     expect(action.calls.filter((call) => call.path.endsWith(':accept'))).toHaveLength(0);
     await click(m.candidate_accept());

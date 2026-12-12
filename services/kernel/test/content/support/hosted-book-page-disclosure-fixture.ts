@@ -13,15 +13,16 @@ import {
   stageHostedVersionSnapshotRoots,
 } from '../../../src/content/hosted-version-store.ts';
 import type { HostedVersionPointValue } from '../../../src/content/hosted-version-draft-write.ts';
-import type { HostedChapterTarget } from '../../../src/content/hosted-chapters-model.ts';
+import type { HostedPostTarget } from '../../../src/content/hosted-chapters-model.ts';
 import type {
   VersionedOutlineSequenceNode,
   VersionedOutlineSequenceReadWriteSet,
 } from '../../../src/content/versioned-outline-sequence.ts';
 import { newId, routeOf } from '../../../src/route/route.ts';
+import { nativeOperator } from './native-system.ts';
 import { hostedChaptersFixture } from './hosted-chapters-fixture.ts';
 
-type Item = Readonly<{ occurrenceId: string; title: string; target: HostedChapterTarget }>;
+type Item = Readonly<{ occurrenceId: string; title: string; target: HostedPostTarget }>;
 
 const commandContext = () => ({
   deadline: Date.now() + 120_000,
@@ -195,12 +196,17 @@ export async function hostedBookPageDisclosureFixture() {
     { occurrenceId: newId(route), title: 'Unconsented chapter', target: targetB },
   ];
   const initial = await createBook(base.catalogueId, base.threadId, originalItems);
-  const consent = await issueRevisionDisclosure(
-    contentDependencies,
-    native.author.actor,
-    { catalogueId: base.catalogueId, target: targetA },
-    commandContext(),
-  );
+  async function issueConsent() {
+    const context = commandContext();
+    const actor = await native.authenticate('author', context.deadline);
+    return issueRevisionDisclosure(
+      contentDependencies,
+      actor,
+      { catalogueId: base.catalogueId, target: targetA },
+      context,
+    );
+  }
+  const consent = await issueConsent();
 
   const otherCatalogue = await native.thread('published', fromPlainText('Other catalogue'));
   const otherRoute = routeOf(otherCatalogue.firstPost.id)!;
@@ -243,18 +249,18 @@ export async function hostedBookPageDisclosureFixture() {
       );
       return publicationId;
     },
-    async reissueConsent() {
-      return issueRevisionDisclosure(
-        contentDependencies,
-        native.author.actor,
-        { catalogueId: base.catalogueId, target: targetA },
-        commandContext(),
-      );
-    },
+    reissueConsent: issueConsent,
     async revokeConsent(disclosureId: string) {
-      return revokeRevisionDisclosure(contentDependencies, native.author.actor, { disclosureId }, commandContext());
+      const context = commandContext();
+      const actor = await native.authenticate('author', context.deadline);
+      return revokeRevisionDisclosure(contentDependencies, actor, { disclosureId }, context);
     },
-    async hardRestrict(target: HostedChapterTarget) {
+    async hardRestrict(target: HostedPostTarget) {
+      const context = commandContext();
+      const operator = await native.system.access.authenticate(nativeOperator(native.system).bearer, {
+        pool: native.pool,
+        deadline: context.deadline,
+      });
       return restrictPostRevision(
         {
           pool: native.pool,
@@ -262,9 +268,9 @@ export async function hostedBookPageDisclosureFixture() {
           routeKey: native.system.routeKey,
           clock: () => new Date(),
         },
-        native.system.actors.moderator.actor,
+        operator,
         { postId: target.postId, revisionId: target.revisionId, mode: 'hard', reason: 'Current read restriction' },
-        commandContext(),
+        context,
       );
     },
     close: base.close,

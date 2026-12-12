@@ -9,6 +9,8 @@ current session, viewer and locale. Like [Staff tools](../platform/staff/README.
 entry within 30 seconds of the native probe and recheck the observation on activation. Paging either feed
 needs no additional check. The queue and each decision still check their own authority.
 
+Review and status both return to the localized Accounts directory, which checks reviewer access again.
+Keep navigation, evidence disclosure and decision controls at least 44 CSS pixels tall on phones.
 Each application opens its evidence and supported decisions inline,
 so closing the evidence returns to the same page. Independent evidence links open their supplied HTTPS destinations.
 

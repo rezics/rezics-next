@@ -21,7 +21,7 @@ remains available. Review current shell navigation in [App Shell](https://storyb
 
 The desktop rail, script-free fallback and phone drawer start with Home and a signed-in reader's Library.
 Library indicates when its operation is unavailable. A separate Discover group opens global Discussions,
-the Realm directory and the Zone directory. These public entrances stay useful before a visitor joins
+the [encyclopedia](../features/catalogue/README.md#encyclopedia), the Realm directory and the Zone directory. These public entrances stay useful before a visitor joins
 or follows anything. Render the native discussion contribution once. Keep configured Zones and actual
 subscriptions in their own short groups below the public links. Directories still resolve their assigned
 Zone at the destination. The top bar owns search and Create. Inbox stays in the top bar and phone navigation.
@@ -174,6 +174,8 @@ an animation frame. A standalone declaration renders the same labelled local reg
 hosted declaration waits for its admitted host even when the rail is collapsed or the phone Menu is closed.
 Replacing or retiring the active route/reader owner dismisses its stale Menu; the shell passes the same lifetime as
 Menu's `navigationScope` to cancel any queued opener return even after the physical panel has closed.
+A selected destination takes focus immediately. The phone sheet retires its focus trap on selection, before
+the new page can receive input. Ordinary dismissal still restores the actual opener.
 
 Coverage: Studio's shared `open` path covers BookOrganizer chapters, Book draft inventory, Column/article inventory
 and the hosted draft picker. Selecting the current document reaches its canvas; dirty, snapshot-pending or uploading

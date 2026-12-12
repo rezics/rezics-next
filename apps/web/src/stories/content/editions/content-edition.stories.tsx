@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
 import {
   ContentEditionExample,
   editionFixture,
@@ -43,12 +44,18 @@ export const Published: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText(editionText);
-    await expect(canvas.getByRole('heading', { level: 1, name: 'Reading the quiet ending' })).toBeVisible();
+    const heading = canvas.getByRole('heading', { level: 1, name: 'Reading the quiet ending' });
+    await expect(heading).toBeVisible();
     await expect(canvas.getByText('CC-BY-SA-4.0')).toBeVisible();
     await inspectDetails(canvasElement);
-    const link = canvas.getByRole('link', { name: m.content_edition_subject() });
-    await expect(link).toHaveAttribute('href', expect.stringContaining(`/subjects/${subjectId}/`));
-    for (let step = 0; step < 45 && document.activeElement !== link; step += 1) await userEvent.tab();
+    const reader = within(heading.closest('article')!);
+    const returns = reader.getAllByRole('link', { name: m.content_edition_purchases() });
+    await expect(returns).toHaveLength(2);
+    for (const back of returns) await expect(back).toHaveAttribute('href', `/${getLocale()}/orders`);
+    const link = reader.getByRole('link', { name: m.content_edition_subject() });
+    await expect(link).toHaveAttribute('href', expect.stringContaining(`/${getLocale()}/subjects/${subjectId}/`));
+    returns[0]!.focus();
+    await userEvent.tab();
     await expect(link).toHaveFocus();
   },
 };

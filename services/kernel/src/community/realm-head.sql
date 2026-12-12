@@ -8,7 +8,7 @@ SET (head_revision_id, votes) = (
       FROM (SELECT :revision::uuid AS revision_id) AS chosen
     ),
     visibility = :visibility::text,
-    context_id = :context::uuid
+    context_id = :context::nullable(uuid)
 WHERE route = :route::integer AND realm_id = :id::uuid
   AND head_revision_id = :expected::uuid AND state = 'active'
 RETURNING realm_id;

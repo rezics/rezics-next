@@ -6,6 +6,7 @@ type ReaderWorkspaceProps = {
   headingRef: Ref<HTMLHeadingElement>;
   title: ReactNode;
   titleNote?: string | null;
+  titleNoteAction?: ReactNode;
   titleLabel?: ReactNode;
   identity?: ReactNode;
   contents?: ReactNode;
@@ -36,6 +37,7 @@ export function ReaderWorkspace({
   headingRef,
   title,
   titleNote,
+  titleNoteAction,
   titleLabel,
   identity,
   contents,
@@ -75,9 +77,12 @@ export function ReaderWorkspace({
             {title}
           </h1>
           {titleNote ? (
-            <p id={titleNoteId} className="text-sm leading-relaxed text-muted-foreground">
-              {titleNote}
-            </p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm leading-relaxed">
+              <p id={titleNoteId} className="text-muted-foreground">
+                {titleNote}
+              </p>
+              {titleNoteAction}
+            </div>
           ) : null}
         </div>
       </header>

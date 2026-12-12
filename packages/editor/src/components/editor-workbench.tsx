@@ -312,79 +312,82 @@ export function EditorWorkbench({
       }}
     >
       <div
-        className="relative flex min-w-0 flex-wrap items-center gap-1 py-1"
+        className="relative flex min-w-0 items-center gap-1 py-0.5 md:py-1"
         role="group"
         aria-label={text.commandPalette}
       >
-        {preset !== 'compact' ? (
-          <Button
-            type="button"
-            variant="ghost"
-            aria-label={text.find}
-            title={text.find}
-            onClick={() => {
-              if (isCurrent()) setFindIntent((intent) => (intent ? null : 'find'));
-            }}
-            aria-expanded={findIntent !== null}
-          >
-            <Search data-icon="inline-start" />
-            <span className="hidden md:inline">{text.find}</span>
-          </Button>
-        ) : null}
-        {!readOnly ? (
-          <Button
-            type="button"
-            variant="ghost"
-            aria-label={text.commandPalette}
-            title={text.commandPalette}
-            onClick={() => {
-              if (isCurrent()) setPaletteOpen(true);
-            }}
-          >
-            <CommandIcon data-icon="inline-start" />
-            <span className="hidden md:inline">{text.commandPalette}</span>
-          </Button>
-        ) : null}
-        {!readOnly && !toolbarHidden ? (
-          <EditorEmojiPickerButton
-            available={emoji.available}
-            label={emoji.label}
-            open={emoji.open}
-            isOpen={emoji.isOpen}
-          />
-        ) : null}
-        {preset !== 'compact' ? (
-          <Button
-            type="button"
-            variant="ghost"
-            aria-label={text.outline}
-            title={text.outline}
-            onClick={() => {
-              if (!isCurrent()) return;
-              if (findIntent) {
-                setFindIntent(null);
-                setOutlineOverride(true);
-              } else setOutlineOverride(!outlineOpen);
-            }}
-            aria-expanded={outlineOpen && !findIntent}
-          >
-            <ListTree data-icon="inline-start" />
-            <span className="hidden md:inline">{text.outline}</span>
-          </Button>
-        ) : null}
-        {!readOnly ? (
-          <EditorBlockSourceControl
-            editor={editor}
-            profile={profile}
-            isCurrent={isCurrent}
-            labels={text}
-            apply={labels.apply}
-            cancel={labels.cancel}
-            showTrigger={preset !== 'compact' && !toolbarHidden}
-          />
-        ) : null}
-        {!readOnly ? (
-          <>
+        <div
+          data-slot="editor-utility-actions"
+          className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-x-contain md:flex-wrap md:gap-1 md:overflow-visible max-md:[&>button]:size-11 max-md:[&>button]:shrink-0 max-md:[&>button]:px-0"
+        >
+          {preset !== 'compact' ? (
+            <Button
+              type="button"
+              variant="ghost"
+              aria-label={text.find}
+              title={text.find}
+              onClick={() => {
+                if (isCurrent()) setFindIntent((intent) => (intent ? null : 'find'));
+              }}
+              aria-expanded={findIntent !== null}
+            >
+              <Search data-icon="inline-start" />
+              <span className="hidden md:inline">{text.find}</span>
+            </Button>
+          ) : null}
+          {!readOnly ? (
+            <Button
+              type="button"
+              variant="ghost"
+              aria-label={text.commandPalette}
+              title={text.commandPalette}
+              onClick={() => {
+                if (isCurrent()) setPaletteOpen(true);
+              }}
+            >
+              <CommandIcon data-icon="inline-start" />
+              <span className="hidden md:inline">{text.commandPalette}</span>
+            </Button>
+          ) : null}
+          {!readOnly && !toolbarHidden ? (
+            <EditorEmojiPickerButton
+              available={emoji.available}
+              label={emoji.label}
+              open={emoji.open}
+              isOpen={emoji.isOpen}
+            />
+          ) : null}
+          {preset !== 'compact' ? (
+            <Button
+              type="button"
+              variant="ghost"
+              aria-label={text.outline}
+              title={text.outline}
+              onClick={() => {
+                if (!isCurrent()) return;
+                if (findIntent) {
+                  setFindIntent(null);
+                  setOutlineOverride(true);
+                } else setOutlineOverride(!outlineOpen);
+              }}
+              aria-expanded={outlineOpen && !findIntent}
+            >
+              <ListTree data-icon="inline-start" />
+              <span className="hidden md:inline">{text.outline}</span>
+            </Button>
+          ) : null}
+          {!readOnly ? (
+            <EditorBlockSourceControl
+              editor={editor}
+              profile={profile}
+              isCurrent={isCurrent}
+              labels={text}
+              apply={labels.apply}
+              cancel={labels.cancel}
+              showTrigger={preset !== 'compact' && !toolbarHidden}
+            />
+          ) : null}
+          {!readOnly ? (
             <Button
               type="button"
               variant="ghost"
@@ -397,53 +400,56 @@ export function EditorWorkbench({
               <Settings2 data-icon="inline-start" />
               <span className="hidden md:inline">{text.editorSettings}</span>
             </Button>
-            <details
-              className="ms-auto"
-              hidden={toolbarHidden || preset === 'compact'}
-              onKeyDown={(event) => {
-                const details = event.currentTarget;
-                if (
-                  event.key !== 'Escape' ||
-                  !details.open ||
-                  !details.contains(event.target as Node) ||
-                  event.nativeEvent.isComposing
-                )
-                  return;
-                event.preventDefault();
-                details.open = false;
-                details.querySelector('summary')?.focus();
-              }}
+          ) : null}
+        </div>
+        {!readOnly ? (
+          <details
+            className="ms-auto shrink-0"
+            hidden={toolbarHidden || preset === 'compact'}
+            onKeyDown={(event) => {
+              const details = event.currentTarget;
+              if (
+                event.key !== 'Escape' ||
+                !details.open ||
+                !details.contains(event.target as Node) ||
+                event.nativeEvent.isComposing
+              )
+                return;
+              event.preventDefault();
+              details.open = false;
+              details.querySelector('summary')?.focus();
+            }}
+          >
+            <summary
+              title={labels.moreTools ?? productControlLabels.moreTools}
+              className="flex min-h-11 min-w-11 cursor-pointer list-none items-center justify-center gap-1 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring md:min-h-8 [&::-webkit-details-marker]:hidden"
+              onMouseDown={(event) => event.preventDefault()}
             >
-              <summary
-                className="flex min-h-7 cursor-pointer list-none items-center gap-1 rounded-md px-2 text-xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden"
-                onMouseDown={(event) => event.preventDefault()}
-              >
-                <Ellipsis aria-hidden="true" className="size-4" />
-                {labels.moreTools ?? productControlLabels.moreTools}
-              </summary>
-              <div className="absolute end-0 z-20 mt-1 flex w-max max-w-full flex-col gap-2 rounded-lg border bg-popover p-2 text-popover-foreground shadow-md">
-                <DomainTextControls
-                  editor={editor}
-                  labels={labels}
-                  isCurrent={isCurrent}
-                  onCommands={acceptDomainActions}
-                />
-                <BlockActions editor={editor} labels={labels} isCurrent={isCurrent} onCommands={acceptBlockActions} />
-                <AuthorFormattingControls
-                  editor={editor}
-                  labels={labels}
-                  isCurrent={isCurrent}
-                  onCommands={acceptFormattingActions}
-                />
-                <EditorMediaControls
-                  editor={editor}
-                  labels={labels}
-                  isCurrent={isCurrent}
-                  onCommands={acceptMediaActions}
-                />
-              </div>
-            </details>
-          </>
+              <Ellipsis aria-hidden="true" className="size-4" />
+              <span className="sr-only md:not-sr-only">{labels.moreTools ?? productControlLabels.moreTools}</span>
+            </summary>
+            <div className="absolute end-0 z-20 mt-1 flex max-h-[min(26rem,60dvh)] w-max max-w-full flex-col gap-2 overflow-y-auto overscroll-contain rounded-lg border bg-popover p-2 text-popover-foreground shadow-md">
+              <DomainTextControls
+                editor={editor}
+                labels={labels}
+                isCurrent={isCurrent}
+                onCommands={acceptDomainActions}
+              />
+              <BlockActions editor={editor} labels={labels} isCurrent={isCurrent} onCommands={acceptBlockActions} />
+              <AuthorFormattingControls
+                editor={editor}
+                labels={labels}
+                isCurrent={isCurrent}
+                onCommands={acceptFormattingActions}
+              />
+              <EditorMediaControls
+                editor={editor}
+                labels={labels}
+                isCurrent={isCurrent}
+                onCommands={acceptMediaActions}
+              />
+            </div>
+          </details>
         ) : null}
       </div>
       {pinned.length && !toolbarHidden && !readOnly ? (

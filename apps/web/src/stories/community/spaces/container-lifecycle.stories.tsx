@@ -14,7 +14,7 @@ import {
   LifecycleExample,
   type Scenario,
 } from './container-lifecycle-example';
-import { removeAndRestore } from './container-lifecycle-controls.stories';
+import { checkSavedReason, removeAndRestore } from './container-lifecycle-controls.stories';
 
 function Example() {
   const adapter = useMemo(() => lifecycleExampleAdapter('active'), []);
@@ -134,6 +134,8 @@ export const RefusalDetails: Story = {
     await userEvent.click(details);
     await expect(view.getByText('404')).toBeVisible();
     await expect(view.getByText('not_found')).toBeVisible();
+    await expect(view.queryByRole('button', { name: m.container_lifecycle_restore() })).toBeNull();
+    await checkSavedReason(view, 'Repeated disruption');
   },
 };
 
@@ -226,9 +228,8 @@ export const UncertainExactRetry: Story = {
     await view.findByText(m.container_lifecycle_uncertain());
     await userEvent.click(view.getByRole('button', { name: m.container_lifecycle_retry() }));
     await expect(await view.findByText(m.container_lifecycle_removed())).toBeVisible();
-    await expect(view.getByRole('textbox', { name: m.container_lifecycle_reason() })).toHaveValue(
-      'Repeated disruption',
-    );
+    await expect(await view.findByRole('button', { name: m.container_lifecycle_restore() })).toBeEnabled();
+    await checkSavedReason(view, 'Repeated disruption');
   },
 };
 
@@ -243,7 +244,7 @@ export const LongLocalizedCopy: Story = {
     await userEvent.click(view.getByRole('button', { name: m.container_lifecycle_remove() }));
     await userEvent.click(view.getByRole('button', { name: m.container_lifecycle_confirm() }));
     await view.findByRole('alert');
-    await expect(textbox).toHaveValue(longGermanReason);
+    await checkSavedReason(view, longGermanReason);
     await expect(view.getByText(longGermanTitle)).toBeVisible();
     await expect(view.getByRole('alert')).toHaveTextContent(m.container_lifecycle_uncertain());
   },

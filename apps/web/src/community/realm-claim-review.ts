@@ -451,12 +451,21 @@ export function createRealmClaimReview(
     },
     disconnect() {
       disconnected = true;
+      // Strict Mode reconnects an untouched mount synchronously. Hide it immediately,
+      // but discard its one-use loader page only if the disconnect lasts beyond replay.
+      const untouched = operationGeneration === 0;
       operationGeneration++;
-      state = hiddenState;
+      if (untouched) {
+        queueMicrotask(() => {
+          if (disconnected) state = hiddenState;
+        });
+      } else state = hiddenState;
       listeners.forEach((listener) => listener());
     },
     reconnect() {
+      if (!disconnected) return;
       disconnected = false;
+      listeners.forEach((listener) => listener());
     },
   };
 }

@@ -49,6 +49,8 @@ function render(
 
 async function collectionsReady(context: { canvasElement: HTMLElement }) {
   await libraryHeadingReady(context, m.library_collections_heading);
+  const main = within(context.canvasElement).getByRole('main');
+  await waitFor(() => expect(main.querySelector('[data-collections-list-region]')).toBeVisible());
   await openPinManager(context.canvasElement);
 }
 
@@ -78,11 +80,16 @@ export const NoCollections: Story = {
   render: () => render('none'),
   play: async (context) => {
     await collectionsReady(context);
-    await expect(within(context.canvasElement).getByText(m.library_collections_empty())).toBeVisible();
-    await expect(await within(context.canvasElement).findByText(m.library_collections_start())).toBeVisible();
-    await expect(
-      await within(context.canvasElement).findByRole('link', { name: m.library_collection_new() }),
-    ).toHaveAttribute('href', `/${getLocale()}/collections/new`);
+    const main = within(within(context.canvasElement).getByRole('main'));
+    const heading = main.getByRole('heading', { level: 2, name: m.library_collections_empty() });
+    await expect(heading).toBeVisible();
+    await expect(await main.findByText(m.library_collections_start())).toBeVisible();
+    await expect(main.queryByRole('combobox', { name: m.library_layout() })).toBeNull();
+    const create = main.getByRole('link', { name: m.library_collection_new() });
+    await expect(create).toBeVisible();
+    await expect(heading.closest('[data-slot="empty-state"]')).toContainElement(create);
+    await expect(create.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    await expect(create).toHaveAttribute('href', `/${getLocale()}/collections/new`);
   },
 };
 
@@ -471,22 +478,41 @@ export const SelectorOpen: Story = {
     render('many', pagePaths['library-entries'], { pinCount: 1, builtins: 'everything-liked', collectionCount: 2 }),
   play: async (context) => {
     await pageReady(context);
+    await waitFor(() =>
+      expect(
+        context.canvasElement.querySelector('[data-library-navigation][data-collections-state="loaded"]'),
+      ).toBeVisible(),
+    );
     const menu = await openLibraryMenu(context.canvasElement, m.library_nav_tracked_entries());
-    await expect(await within(menu).findByRole('link', { name: 'Books I come back to' })).toBeVisible();
+    const target = collectionRecording.collection;
+    const destination = await within(menu).findByRole('link', { name: target.title });
+    await expect(destination).toBeVisible();
+    await expect(destination).toHaveAttribute('href', `/${getLocale()}/collections/${target.id}`);
     const shortcuts = phoneLibrary() ? menu : context.canvasElement;
+    const pin = collectionsRecording.collections[0]!;
+    await expect(within(shortcuts).getByRole('link', { name: pin.title })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/collections/${pin.id}`,
+    );
     await expect(within(shortcuts).getByRole('link', { name: m.library_dynamic_everything() })).toBeVisible();
     await expect(within(shortcuts).getByRole('link', { name: m.library_dynamic_liked() })).toBeVisible();
   },
 };
 
+async function creationReady(context: { canvasElement: HTMLElement }) {
+  await libraryHeadingReady(context, m.library_collection_new);
+  const view = within(within(context.canvasElement).getByRole('main'));
+  const title = await view.findByRole('textbox', { name: m.library_collection_title() });
+  await expect(title).toBeVisible();
+  return { view, title };
+}
+
 export const NewCollection: Story = {
   name: 'New collection form',
   render: () => render('one', '/collections/new'),
   play: async (context) => {
-    await pageReady(context);
-    const main = within(within(context.canvasElement).getByRole('main'));
-    await expect(await main.findByRole('heading', { level: 1, name: m.library_collection_new() })).toBeVisible();
-    await expect(main.getByRole('textbox', { name: m.library_collection_title() })).toHaveValue('');
+    const { title } = await creationReady(context);
+    await expect(title).toHaveValue('');
   },
 };
 
@@ -495,12 +521,16 @@ export const CreateValid: Story = {
   name: 'Create valid collection',
   render: () => render('one', '/collections/new'),
   play: async (context) => {
-    await pageReady(context);
-    const view = within(within(context.canvasElement).getByRole('main'));
-    await userEvent.type(view.getByRole('textbox', { name: m.library_collection_title() }), 'A small reading list');
+    const { view, title } = await creationReady(context);
+    await userEvent.type(title, 'A small reading list');
     await userEvent.click(view.getByRole('radio', { name: new RegExp(m.library_visibility_public()) }));
     await userEvent.click(view.getByRole('button', { name: m.library_collection_create() }));
-    await expect(view.getByRole('heading', { level: 1, name: 'Books I come back to' })).toBeVisible();
+    await expect(
+      await within(context.canvasElement).findByRole('heading', {
+        level: 1,
+        name: collectionRecording.collection.title,
+      }),
+    ).toBeVisible();
     await expect(within(document.body).queryByRole('alertdialog')).toBeNull();
   },
 };
@@ -510,9 +540,7 @@ export const CreateDraftDeparture: Story = {
   name: 'Create draft Stay or Leave',
   render: () => render('one', '/collections/new'),
   play: async (context) => {
-    await pageReady(context);
-    const view = within(within(context.canvasElement).getByRole('main'));
-    const title = view.getByRole('textbox', { name: m.library_collection_title() });
+    const { view, title } = await creationReady(context);
     await userEvent.type(title, 'A small reading list');
     await userEvent.type(view.getByRole('textbox', { name: m.library_collection_description() }), 'Keep these notes');
     void creationVisit.router.navigate({ href: `/${getLocale()}/library/collections` });
@@ -536,13 +564,12 @@ export const CreateInvalid: Story = {
   name: 'Create invalid collection',
   render: () => render('one', '/collections/new'),
   play: async (context) => {
-    await pageReady(context);
-    const view = within(within(context.canvasElement).getByRole('main'));
+    const { view, title } = await creationReady(context);
     const submit = view.getByRole('button', { name: m.library_collection_create() });
     await expect(submit).toBeDisabled();
     await userEvent.click(view.getByRole('radio', { name: new RegExp(m.library_visibility_public()) }));
     await userEvent.click(submit);
-    await expect(view.getByRole('textbox', { name: m.library_collection_title() })).toBeInvalid();
+    await expect(title).toBeInvalid();
   },
 };
 
@@ -551,16 +578,13 @@ export const CreatePending: Story = {
   name: 'Create pending',
   render: () => render('pending-create', '/collections/new'),
   play: async (context) => {
-    await pageReady(context);
-    const view = within(within(context.canvasElement).getByRole('main'));
-    const title = view.getByRole('textbox', { name: m.library_collection_title() });
+    const { view, title } = await creationReady(context);
     await userEvent.type(title, 'A small reading list');
     await userEvent.click(view.getByRole('radio', { name: new RegExp(m.library_visibility_public()) }));
     const submit = view.getByRole('button', { name: m.library_collection_create() });
-    const submitted = userEvent.click(submit);
-    await expect(submit).toBeDisabled();
+    await userEvent.click(submit);
+    await waitFor(() => expect(submit).toBeDisabled());
     completePendingCollectionCreate();
-    await submitted;
   },
 };
 
@@ -569,12 +593,11 @@ export const CreateFailed: Story = {
   name: 'Create unknown outcome departure',
   render: () => render('failed-create', '/collections/new'),
   play: async (context) => {
-    await pageReady(context);
-    const view = within(within(context.canvasElement).getByRole('main'));
-    await userEvent.type(view.getByRole('textbox', { name: m.library_collection_title() }), 'A small reading list');
+    const { view, title } = await creationReady(context);
+    await userEvent.type(title, 'A small reading list');
     await userEvent.click(view.getByRole('radio', { name: new RegExp(m.library_visibility_public()) }));
     await userEvent.click(view.getByRole('button', { name: m.library_collection_create() }));
-    await expect(view.getByRole('alert')).toBeVisible();
+    await expect(await view.findByRole('alert')).toBeVisible();
     void creationVisit.router.navigate({ href: `/${getLocale()}/library/collections` });
     const dialog = await within(document.body).findByRole('alertdialog');
     await expect(dialog).toHaveTextContent(m.library_collection_create_departure_unknown());
@@ -614,9 +637,9 @@ export const HealthyPinsCollectionsRecovery: Story = {
       collectionsUnavailable: true,
     }),
   play: async (context) => {
-    await collectionsReady(context);
+    await libraryHeadingReady(context, m.library_collections_heading);
     const main = within(within(context.canvasElement).getByRole('main'));
-    await expect(main.getAllByText(m.library_collections_unavailable(), { exact: true })).toHaveLength(1);
+    await expect(await main.findAllByText(m.library_collections_unavailable(), { exact: true })).toHaveLength(1);
     await expect(main.queryByText(m.library_pin_read_failed())).toBeNull();
     const retry = main.getByRole('button', { name: m.library_collections_retry() });
     const navigation = await libraryShortcuts(context.canvasElement, m.library_nav_all_collections());

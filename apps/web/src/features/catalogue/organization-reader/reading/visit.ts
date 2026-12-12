@@ -74,7 +74,12 @@ export function replaceOrganizationHistoryAddress(href: string): string | undefi
   const accepted = subjectVisitReturn(href);
   if (!accepted || typeof window === 'undefined') return;
   const url = new URL(accepted, window.location.origin);
-  if (url.origin !== window.location.origin) return;
+  // An embedded or outgoing reader can still build return links, but it does not own another route's address.
+  const current = new URL(window.location.href);
+  if (url.origin !== current.origin || url.pathname !== current.pathname) return;
+  for (const key of ['context', 'realm']) {
+    if (current.searchParams.has(key) && current.searchParams.get(key) !== url.searchParams.get(key)) return;
+  }
   window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
   return url.hash;
 }

@@ -150,9 +150,26 @@ test.each([390, 1280])(
     expect(reopened.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
     // Follow the real href without asking Happy DOM to navigate to another document.
     const destination = within(reopened).getByRole('link', { name: m.library_nav_all_collections() });
+    expect(destination.getAttribute('href')).toBe('/en/library/collections');
     destination.addEventListener('click', (event) => event.preventDefault(), { once: true });
     await act(async () => user.click(destination));
+    await waitFor(() => expect(within(document.body).queryByRole('dialog')).toBeNull());
+    // A route change owns its new focus. The dismissed selector must not take it back.
+    await frames();
+    expect(document.activeElement).not.toBe(trigger);
+    host.tabIndex = -1;
+    host.focus();
+    await frames();
+    expect(document.activeElement).toBe(host);
+
+    await act(async () => user.click(trigger));
+    await frames();
+    const samePage = await within(document.body).findByRole('dialog', { name: m.library_nav_selector() });
+    const tracked = within(samePage).getByRole('link', { name: m.library_nav_tracked_entries() });
+    expect(tracked.getAttribute('href')).toBe('/en/library');
+    await act(async () => user.click(tracked));
     await waitFor(() => expect(document.activeElement).toBe(trigger));
+    expect(within(document.body).queryByRole('dialog')).toBeNull();
     expect(pins.next).toBe('unread-next-page');
   },
 );

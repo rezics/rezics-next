@@ -11,6 +11,7 @@ const globals = {
   document: window.document,
   navigator: window.navigator,
   location: window.location,
+  scrollTo: window.scrollTo.bind(window),
   HTMLElement: window.HTMLElement,
   HTMLAnchorElement: window.HTMLAnchorElement,
   Element: window.Element,
@@ -33,6 +34,7 @@ const start = await import('../.storybook/react-start');
 mock.module('cloudflare:workers', () => workers);
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
+const admissions = await import('../src/kernel/fake-admissions');
 const { ReaderUnavailable } = await import('../src/stories/commerce/entitlements/access-details.stories');
 const { setLocale, getLocale } = await import('../src/paraglide/runtime.js');
 const { createRoot } = await import('react-dom/client');
@@ -55,12 +57,16 @@ test('ReaderUnavailable follows the localized entitlement link into the actual e
   const root = createRoot(host);
   const context = {} as never;
   const cleanup = await ReaderUnavailable.beforeEach?.(context);
+  // Direct story mounts skip the preview decorator. Exercise the real viewer check with only its purchase grant.
+  const previousAdmissions = admissions.fakeAdmitted;
+  admissions.setFakeAdmitted(['purchases']);
   try {
     const element = ReaderUnavailable.render?.({} as never, context);
     if (!element || !ReaderUnavailable.play) throw new Error('ReaderUnavailable must mount and exercise its PageStory');
     await act(async () => root.render(element as ReactNode));
     await ReaderUnavailable.play({ canvasElement: host } as never);
   } finally {
+    admissions.setFakeAdmitted(previousAdmissions);
     await cleanup?.();
     await act(async () => root.unmount());
     host.remove();

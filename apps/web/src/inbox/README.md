@@ -62,9 +62,17 @@ notice or changing the account's unread summary calculation.
 owner-admitted displayed boundary may mark notices read. Unread continuation does not admit bulk mark-through.
 
 Inbox groups replies, mentions and thread-watch notices when their admitted destinations match the same exact
-thread on the current page. Each expandable group shows its loaded unread count. The original notice destinations
+thread on the current page. Each expandable group shows its loaded unread count. A collapsed group previews
+the first unread member in native order, falling back to the first member when all are read. Expanding replaces
+the preview with the individual rows without another read. The original notice destinations
 and individual acknowledgements stay inside the group. Returning from an unread member reopens its group before
 restoring focus. The account unread summary continues to use its own native observation.
+
+On All, including Mention, First unread and Next unread follow the displayed order on the current page.
+They reveal only the selected conversation, focus its notice and leave filters, acknowledgement and paging
+alone. The end message describes this page only. After keyboard acknowledgement, focus stays with the
+surviving row unless the reader moved elsewhere. An exact detail visit can reuse the private return receipt
+for Back and focus its originating detail link after a fresh read. Direct visits keep the address-based Back link.
 
 On the Unread list, a focused Mark as read or row retry button keeps keyboard focus while pending. When the
 confirmed notice leaves the refreshed page, focus moves to the first surviving Mark as read button that was

@@ -1,0 +1,157 @@
+"""Accounting and counterexamples for the offline demand tools."""
+import csv
+import json
+import math
+import re
+import tempfile
+import unittest
+from dataclasses import replace
+from pathlib import Path
+
+import native_screen
+import shared_demand
+from book_schedule import recurring_peaks, replay
+from single_a_demand import COUNTERS, reduce_arm
+from unified_capacity import (
+    HERE, LANES, ORDER, TARGET, Design, Scenario, context_pressure, current, frontier,
+    inverse, mix, recovery, sample_table,
+)
+
+
+class TestDemand(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.table = sample_table()
+
+    def test_order_tracks_mounted_profile(self):
+        source = (HERE.parents[3] / "scripts/performance/mixed-api.js").read_text()
+        slots = re.search(r"const capacitySlots =\s*'([^']+)';", source).group(1).split()
+        codes = {"subject": "D", "search": "S", "create": "C"}
+        self.assertEqual("".join(codes[key] for key in slots), ORDER)
+        self.assertEqual(mix(TARGET), (900, 300, 100))
+        self.assertEqual(mix((0, 1, 0)), (1, 2, 0))
+
+    def test_every_original_and_queue_are_separate(self):
+        row = current(self.table["candidate"])
+        self.assertAlmostEqual(row["normal"], 296.5381, places=4)
+        self.assertAlmostEqual(row["observed_slots"], 31.9591, places=4)
+        self.assertEqual(row["observed_correct_per_second"], [105.1, 6.8, 1.4])
+        self.assertGreater(row["normal_distinct"], row["normal"])
+        self.assertEqual(self.table["DS"]["detail"]["missing"], 1)
+        self.assertEqual(self.table["DC"]["create"]["late"], 18)
+
+    def test_reduce_clips_occupancy_and_counts_failed_permits(self):
+        with tempfile.TemporaryDirectory() as temp:
+            arm = Path(temp)
+            def write(name, value):
+                (arm / (name + ".json")).write_text(json.dumps(value))
+            config = dict.fromkeys(("fsync", "synchronous_commit", "full_page_writes"), "on")
+            caps = {"permits": 32, "connections": 40, "bearer": 4}
+            write("summary", {"caps": caps, "listenerCount": 2, "config": config})
+            op = dict(arrivalBudget=dict(offered=4), successful=2, successfulInWindow=1, failed=1)
+            report = dict(windowStartMs=100, durationSeconds=1, droppedByK6=0, operations={"subject": op})
+            write("report", report)
+            def start(at, status, normal=0):
+                holds = [["normal", None, None, 2, normal]] if normal else []
+                return dict(at=at, status=status, route="detail", leaseMs=5, sql=dict(read=[2, 0]),
+                            permits=[*holds, ["bearer", None, None, 0, 9]])
+            def node(*rows):
+                return {"files": {"request-work.json": {"requests": rows}}}
+            write("all-listeners", [node(start(90, 200, 10), start(1090, 200, 30)),
+                                    node(start(200, 200), start(300, 503, 7))])
+            row, = reduce_arm("run", arm, "D")
+            self.assertEqual(row[COUNTERS.index("occupied_ms")], 2 + 8 + 7)
+            with (arm / "data.csv").open("w") as stream:
+                csv.writer(stream).writerows([COUNTERS, row])
+            cell = sample_table(arm / "data.csv")[arm.name]["detail"]
+            self.assertEqual([cell[k] for k in ("normal_ms", "error_normal_ms", "bearer_ms")], [30, 7, 18])
+            self.assertEqual([cell[k] for k in ("leaders", "http_ok", "late", "missing")], [1, 2, 1, 1])
+            write("report", dict(report, droppedByK6=1))
+            with self.assertRaises(ValueError):
+                list(reduce_arm("run", arm, "D"))
+
+    def test_prices_and_limits(self):
+        t = self.table
+        base = Scenario(visits=(787.5, 157.5, 105))
+        two = inverse(t, base)
+        four = inverse(t, replace(base, listeners=4))
+        self.assertEqual(two["limiting_resource"], "normal")
+        self.assertAlmostEqual(two["ceiling_rps"], 1076.91, places=2)
+        self.assertEqual(two["ceiling_rps"], four["ceiling_rps"])
+        self.assertLess(four["resources"]["listener"]["load"], two["resources"]["listener"]["load"])
+        self.assertFalse(inverse(t, replace(base, listeners=1))["inside"])
+        self.assertFalse(inverse(t, replace(base, read_us=250))["inside"])
+        self.assertFalse(inverse(t, replace(base, other_pits=275))["inside"])
+        self.assertFalse(inverse(t, base, Design(publication_ms=28))["inside"])
+        self.assertFalse(inverse(t, base, Design(hot_fraction=1))["inside"])
+        threshold = frontier(t, base, "fallback", 1)
+        self.assertAlmostEqual(threshold, 0.005951, places=6)
+        self.assertFalse(inverse(t, replace(base, fallback=threshold * 1.01))["inside"])
+        for change in (dict(imbalance=0.9), dict(read_us=math.nan), dict(visits=(0, 0, 0))):
+            with self.assertRaises(ValueError):
+                inverse(t, replace(base, **change))
+
+    def test_home_churn_and_writer(self):
+        changed = native_screen.changed_home_exposure
+        self.assertEqual(changed(0), 0)
+        self.assertEqual(changed(1), 0)
+        self.assertEqual(changed(5, 0), 0)
+        self.assertEqual(changed(5, 1), 0.8)
+        self.assertAlmostEqual(changed(6300), 0.489464, places=6)
+        for count in (2, 16, 4096):
+            expected = sum(1 - (4095 / 4096) ** i for i in range(count)) / count
+            self.assertAlmostEqual(changed(count), expected)
+        self.assertAlmostEqual(native_screen.hot_writer(105, 0.4, 22), 0.8658, places=4)
+        self.assertIsNone(native_screen.hot_writer(0, 0.4, 22))
+        self.assertEqual(native_screen.hot_writer(105, 0.4, 22, other_ms=20), 0)
+
+    def test_prices_must_change_with_load(self):
+        result = native_screen.summary()
+        compact = result["price_scenarios"]["compact_writer"]
+        self.assertAlmostEqual(compact["max_ms"], 1.507281, places=6)
+        self.assertLess(compact["originals_per_second"], 1000)
+        groups = result["held_out"]
+        self.assertEqual(len(groups), 6)
+        self.assertEqual(sum(abs(v["relative_error"]) > 0.2 for v in groups.values()), 3)
+        self.assertAlmostEqual(sum(sum(v["timely_per_second"]) * 20 for v in groups.values()), 10458)
+
+    def test_recovery_and_lifetime(self):
+        ctx = context_pressure(6, 60)
+        self.assertEqual(ctx["fill_seconds"], 50)
+        self.assertEqual(ctx["allowed_lifetime"], 40)
+        self.assertIsNone(context_pressure(2, 60)["fill_seconds"])
+        self.assertIsNone(recovery(105, 30, 28, 2, 1)["drain_seconds"])
+        self.assertAlmostEqual(recovery(105, 30, 14, 2, 1)["drain_seconds"], 83.208, places=3)
+
+    def test_finite_issuer_and_concentrated_fallback(self):
+        t = self.table
+        short = replay(t, rate=1000, seconds=20, vus=400)
+        self.assertTrue(all(not lane["meets_volume"] for lane in short["lanes"].values()))
+        even = replay(t)
+        burst = replay(t, pattern="clustered")
+        fixed = replay(t, fallback=1, residual=0.005)
+        self.assertEqual(even["slow_calls"], burst["slow_calls"])
+        self.assertEqual(even["calls"], [56700, 18900, 6300])
+        self.assertLess(fixed["peak_vus"], 150)
+        self.assertEqual(burst["peak_vus"], 150)
+        for case in [even, burst, short, fixed]:
+            for key in LANES:
+                lane = case["lanes"][key]
+                self.assertEqual(lane["offered"], lane["timely"] + lane["late"] + lane["failed"] + lane["dropped"])
+        self.assertGreater(sum(v["dropped"] for v in burst["lanes"].values()), 5000)
+        self.assertTrue(all(v["meets_volume"] for v in fixed["lanes"].values()))
+        self.assertEqual(recurring_peaks(t)["per_listener_peak"], [13, 13])
+        self.assertFalse(recurring_peaks(t, rate=2000)["permits_sufficient"])
+
+    def test_independent_mixed_visits(self):
+        result = shared_demand.summary(shared_demand.load())
+        latest = result["profiles"][shared_demand.CURRENT]
+        self.assertEqual(latest["offered"], 588)
+        self.assertEqual(latest["late"], 79)
+        self.assertLess(latest["statements"]["max_error_percent"], 0.07)
+        self.assertGreater(latest["process_cpu_ms"]["max_error_percent"], 100)
+        self.assertLess(result["release_max_error_percent"], 6)
+
+
+if __name__ == "__main__":
+    unittest.main()

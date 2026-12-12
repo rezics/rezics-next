@@ -1,6 +1,12 @@
 {
   "reports": [
     {
+      "path": "docs/research/community-operations-codex.md",
+      "topic": "community-operations",
+      "researcher": "codex",
+      "state": "open"
+    },
+    {
       "path": "docs/research/product-first-architecture-codex.md",
       "topic": "product-first-architecture",
       "researcher": "codex",

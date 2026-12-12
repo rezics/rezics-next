@@ -4,6 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { m } from '../paraglide/messages.js';
+import { isExactRevisionCitation } from './exact-revision-href';
 
 type CopyFocusIntent = {
   attempt: number;
@@ -80,13 +81,18 @@ export function CopyDiscussionLink(props: CopyLinkProps) {
 
 function CopyLink({ href, copyOnly = false, extraEntries = [] }: CopyLinkProps) {
   const fieldId = useId();
+  const linkLabelId = useId();
   const statusId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const attempt = useRef(0);
   const focusIntent = useRef<CopyFocusIntent | null>(null);
   const focusFrame = useRef<number | null>(null);
-  const [result, setResult] = useState<{ kind: 'copied' } | { kind: 'manual'; url: string } | null>(null);
+  const [result, setResult] = useState<
+    { kind: 'pending' | 'copied' } | { kind: 'manual'; url: string; failed: boolean } | null
+  >(null);
+  // The readers pass a root-relative exact path, independent of the current tab's return receipt.
+  const revisionMenu = copyOnly && isExactRevisionCitation(href, '');
 
   function cancelCurrentFocusIntent() {
     if (focusIntent.current) cancelFocusIntent(focusIntent.current);
@@ -129,13 +135,13 @@ function CopyLink({ href, copyOnly = false, extraEntries = [] }: CopyLinkProps) 
     };
   }, [result]);
 
-  async function copyLink() {
+  async function copyLink(selectOnly = false) {
     cancelCurrentFocusIntent();
     cancelActiveFocusIntent();
     const explicitKeyboard = keyboardActivation;
     keyboardActivation = false;
     const current = ++attempt.current;
-    if (explicitKeyboard) {
+    if (selectOnly || explicitKeyboard) {
       const intent: CopyFocusIntent = {
         attempt: current,
         trigger: trigger.current,
@@ -150,7 +156,11 @@ function CopyLink({ href, copyOnly = false, extraEntries = [] }: CopyLinkProps) 
       focusIntent.current = activeFocusIntent = intent;
     }
     const url = new URL(href, window.location.origin).href;
-    setResult(null);
+    if (selectOnly) {
+      setResult({ kind: 'manual', url, failed: false });
+      return;
+    }
+    setResult(revisionMenu ? { kind: 'pending' } : null);
     try {
       await navigator.clipboard.writeText(url);
       if (attempt.current === current) {
@@ -158,7 +168,7 @@ function CopyLink({ href, copyOnly = false, extraEntries = [] }: CopyLinkProps) 
         setResult({ kind: 'copied' });
       }
     } catch {
-      if (attempt.current === current) setResult({ kind: 'manual', url });
+      if (attempt.current === current) setResult({ kind: 'manual', url, failed: true });
     }
   }
 
@@ -169,36 +179,60 @@ function CopyLink({ href, copyOnly = false, extraEntries = [] }: CopyLinkProps) 
     trigger.current?.focus();
   }
 
+  const title = revisionMenu ? m.post_references_revision_link() : m.thread_content_more_actions();
   return (
     <>
+      {revisionMenu ? <span id={linkLabelId}>{title}</span> : null}
       <Menu
-        title={m.thread_content_more_actions()}
+        title={title}
         closeOnNavigation
         trigger={
-          <Button ref={trigger} variant="ghost" size="icon" aria-label={m.thread_content_more_actions()}>
+          <Button
+            ref={trigger}
+            variant="ghost"
+            size="icon"
+            aria-label={m.thread_content_more_actions()}
+            aria-describedby={revisionMenu ? linkLabelId : undefined}
+          >
             <EllipsisIcon />
           </Button>
         }
         entries={[
           ...(!copyOnly ? [{ type: 'link' as const, label: m.board_feed_open_thread(), href }] : []),
-          { type: 'item', label: m.thread_content_copy_link(), onSelect: () => void copyLink() },
+          {
+            type: 'item',
+            label: m.thread_content_copy_link(),
+            disabled: result?.kind === 'pending',
+            onSelect: () => void copyLink(),
+          },
+          ...(revisionMenu
+            ? [{ type: 'item' as const, label: m.post_references_select(), onSelect: () => void copyLink(true) }]
+            : []),
           ...(extraEntries.length ? [{ type: 'separator' as const }, ...extraEntries] : []),
         ]}
       />
       {result ? (
         <div className="min-w-0 max-w-full space-y-2 text-sm">
-          <p id={statusId} role="status">
-            {result.kind === 'copied' ? m.board_feed_link_copied() : m.board_feed_copy_failed()}
-          </p>
+          {result.kind === 'manual' && !result.failed ? null : (
+            <p id={statusId} role="status">
+              {result.kind === 'pending'
+                ? m.post_references_copy_pending()
+                : result.kind === 'copied'
+                  ? m.board_feed_link_copied()
+                  : revisionMenu
+                    ? m.post_references_copy_unavailable()
+                    : m.board_feed_copy_failed()}
+            </p>
+          )}
           {result.kind === 'manual' ? (
             <>
               <label htmlFor={fieldId} className="block">
-                {m.board_feed_copy_url()}
+                {revisionMenu ? title : m.board_feed_copy_url()}
               </label>
               <Input
                 ref={field}
                 id={fieldId}
-                aria-describedby={statusId}
+                aria-describedby={result.failed ? statusId : undefined}
                 type="text"
                 dir="ltr"
                 readOnly

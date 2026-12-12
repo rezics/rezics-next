@@ -62,6 +62,7 @@ import {
   type ResolutionKind,
 } from './subject-terms-resolution';
 import { TermsConflictResolution } from './subject-terms-resolution-view';
+import { TermsDraftReview, type DraftDestination } from './subject-terms-draft-review';
 
 // Translated actions may wrap; official control height stays in the variant.
 const actionClassName =
@@ -87,6 +88,18 @@ const linkClassName = buttonVariants({
 });
 
 export const SubjectTermsPage = catalogueEditor(SubjectTermsPageLive);
+
+// Textarea offsets use UTF-16 code units. Count each separating newline, including empty lines.
+function focusTermControl(control: HTMLElement | null, aliasIndex?: number) {
+  control?.focus();
+  if (aliasIndex !== undefined && control instanceof HTMLTextAreaElement) {
+    const lines = control.value.split('\n');
+    const value = lines[aliasIndex];
+    if (value === undefined) return;
+    const start = lines.slice(0, aliasIndex).reduce((offset, line) => offset + line.length + 1, 0);
+    control.setSelectionRange(start, start + value.length);
+  }
+}
 
 type LocalTermsDecision = {
   language: string;
@@ -248,12 +261,12 @@ function SubjectTermsPageLive({
   const cancelDecision = useRef<HTMLButtonElement>(null);
   const languageRef = useRef(language);
   languageRef.current = language;
-  const controls = useRef<Record<string, { focus: () => void } | null>>({});
   const [correction, setCorrection] = useState<{
     failure: TermsFailure;
     drafts: TermsDraft;
     tag: string;
     control: string;
+    aliasIndex: number | undefined;
   }>();
   const base =
     saved?.reader.state === 'ready'
@@ -261,7 +274,11 @@ function SubjectTermsPageLive({
       : query.data?.state === 'ready'
         ? query.data.snapshot
         : undefined;
-  const stale = failure?.reason === 'stale' || failure?.reason === 'conflict';
+  // A rejected resolution is still an edit against the comparison, never the original draft.
+  const stale =
+    failure?.reason === 'stale' ||
+    failure?.reason === 'conflict' ||
+    (!!resolution && comparison?.state === 'ready' && failure?.reason === 'invalid');
   const authoritySnapshot = stale && comparison?.state === 'ready' ? comparison.snapshot : base;
   const authorityQuery = useQuery({
     queryKey: [
@@ -450,8 +467,7 @@ function SubjectTermsPageLive({
       !busy &&
       !saved &&
       session === 'signed-in' &&
-      failure?.reason !== 'stale' &&
-      failure?.reason !== 'conflict' &&
+      !stale &&
       !(failure?.reason === 'unavailable' && pending.current),
   };
   const uncertain =
@@ -537,7 +553,8 @@ function SubjectTermsPageLive({
     drafts: TermsDraft;
     tag: string;
     invalid: boolean;
-    add: boolean;
+    destination: DraftDestination | 'add';
+    pointer: boolean;
     opener: HTMLButtonElement;
     cancel: () => void;
   } | null>(null);
@@ -554,13 +571,14 @@ function SubjectTermsPageLive({
       drafts !== intent.drafts ||
       language !== intent.tag ||
       busy ||
-      (intent.add && locked) ||
+      (intent.destination === 'add' && locked) ||
       !intent.opener.isConnected ||
       intent.opener.ownerDocument.activeElement !== intent.opener
     )
       return;
     const draft = drafts[language];
-    const field = termFields.find((field) => draft && draft[field].mode !== 'keep') ?? 'labels';
+    const destination = intent.destination === 'add' ? undefined : intent.destination;
+    const field = destination?.field ?? termFields.find((field) => draft && draft[field].mode !== 'keep') ?? 'labels';
     const target = intent.invalid
       ? languageError
         ? 'new-language'
@@ -570,16 +588,23 @@ function SubjectTermsPageLive({
         : drafts[language]?.[field].mode === 'set'
           ? field
           : `${field}-mode`;
-    if (target) intent.opener.ownerDocument.getElementById(domId(target))?.focus();
+    if (!target) return;
+    const control = intent.opener.ownerDocument.getElementById(domId(target));
+    // Keep a pointer language switch quiet. Selecting a particular alias explicitly enters the textarea.
+    if (intent.pointer && destination?.aliasIndex === undefined) control?.scrollIntoView({ block: 'center' });
+    else focusTermControl(control, destination?.aliasIndex);
   });
 
-  function reachLanguage(event: MouseEvent<HTMLButtonElement>, tag: string, add = false) {
+  function reachLanguage(event: MouseEvent<HTMLButtonElement>, tag: string, destination: DraftDestination | 'add') {
+    const add = destination === 'add';
     if (!isCurrentLanguageWorkspace() || !base || busy || localDecisionRef.current || (add && locked)) return;
     languageFocus.current?.cancel();
     const invalid = add && !/^[a-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/.test(tag);
     const opener = event.currentTarget;
     const document = opener.ownerDocument;
-    if (event.detail === 0 && document.activeElement === opener && opener.isConnected) {
+    const pointer = event.detail !== 0;
+    if (pointer && !add && opener.isConnected) opener.focus({ preventScroll: true });
+    if ((!pointer || !add) && document.activeElement === opener && opener.isConnected) {
       const cancel = () => {
         opener.removeEventListener('focusout', cancel);
         document.removeEventListener('pointerdown', cancel, true);
@@ -596,7 +621,8 @@ function SubjectTermsPageLive({
         drafts,
         tag: invalid ? language : tag,
         invalid,
-        add,
+        destination,
+        pointer,
         opener,
         cancel,
       };
@@ -742,7 +768,7 @@ function SubjectTermsPageLive({
       (correction.tag !== language && !resolving)
     )
       return;
-    (controls.current[correction.control] ?? document.getElementById(domId(correction.control)))?.focus();
+    focusTermControl(document.getElementById(domId(correction.control)), correction.aliasIndex);
   }, [correction, failure, drafts, language, locked, lifetime]);
   const fieldLabel = (field: TermField) =>
     field === 'labels'
@@ -971,10 +997,9 @@ function SubjectTermsPageLive({
     ]),
   ];
   const row = base ? (drafts[language] ?? languageDraft(base.subject, language)) : undefined;
-  const editedLanguages = Object.entries(drafts).flatMap(([tag, draft]) => {
-    const fields = termFields.filter((field) => draft[field].mode !== 'keep');
-    return fields.length ? [{ tag, fields }] : [];
-  });
+  const edits = Object.entries(drafts).flatMap(([tag, draft]) =>
+    termFields.flatMap((field) => (draft[field].mode === 'keep' ? [] : [{ tag, field, edit: draft[field] }])),
+  );
   const original = base ? languageDraft(base.subject, language) : undefined;
   const canDiscard =
     row &&
@@ -993,36 +1018,46 @@ function SubjectTermsPageLive({
     );
     if (!match) return;
     const [, fieldName, tag, index] = match;
-    const field = fieldName as TermField;
-    if (resolving) return { tag: tag!, field, control: `resolve-${tag}/${field}` };
-    const draft = drafts[tag!];
+    const field = termFields.find((candidate) => candidate === fieldName);
+    if (!tag || !field) return;
+    const aliasIndex = index === undefined ? undefined : Number(index);
+    if (resolving && !resolved?.changes.some((row) => row.overlap && row.language === tag && row.field === field))
+      return;
+    const key = resolutionKey(tag, field);
+    const replacement = resolving && choices[key] === 'replacement';
+    const edit = replacement ? replacements[key] : drafts[tag]?.[field];
     if (
-      !draft ||
-      (index !== undefined &&
-        (field !== 'aliases' ||
-          draft.aliases.mode !== 'set' ||
-          Number(index) >= draft.aliases.value.split('\n').length))
+      !edit ||
+      (aliasIndex !== undefined &&
+        (field !== 'aliases' || edit.mode !== 'set' || aliasIndex >= edit.value.split('\n').length))
     )
       return;
-    return { tag: tag!, field, control: draft[field].mode === 'set' ? field : `${field}-mode` };
+    const control = resolving
+      ? replacement
+        ? `resolve-${key}`
+        : `resolve-${key}-choice`
+      : edit.mode === 'set'
+        ? field
+        : `${field}-mode`;
+    return { tag, field, aliasIndex, edit, control };
   }
   const fieldErrors = errors.filter(
     (error) => (error.pointer === '/labels' && error.code === 'required') || correctionTarget(error.pointer),
   );
   const guidance = (field: TermField) =>
     row ? termsFieldGuidance(fieldErrors, field, language, row[field], locale) : [];
-  const corrections = new Map<string, { tag: string; field: TermField; control: string; messages: string[] }>();
+  const corrections = new Map<string, NonNullable<ReturnType<typeof correctionTarget>> & { messages: string[] }>();
   if (failure?.reason === 'invalid') {
     for (const error of errors) {
       const target = correctionTarget(error.pointer);
       if (!target) continue;
-      const { tag, field } = target;
-      const key = `${tag}/${field}`;
-      const messages = termsFieldGuidance([error], field, tag, drafts[tag]![field], locale);
-      const previous = corrections.get(key);
+      const { tag, field, edit } = target;
+      const messages = termsFieldGuidance([error], field, tag, edit, locale);
+      const pointer = error.pointer;
+      const previous = corrections.get(pointer);
       if (previous) previous.messages = [...new Set([...previous.messages, ...messages])];
       else if (corrections.size < 12)
-        corrections.set(key, {
+        corrections.set(pointer, {
           ...target,
           messages,
         });
@@ -1247,7 +1282,7 @@ function SubjectTermsPageLive({
                     <SelectContent>
                       <SelectGroup>
                         {languages.map((tag) => (
-                          <SelectItem key={tag} value={tag}>
+                          <SelectItem key={tag} data-value={tag} value={tag}>
                             {tag}
                           </SelectItem>
                         ))}
@@ -1292,23 +1327,36 @@ function SubjectTermsPageLive({
                     type="button"
                     variant="outline"
                     disabled={locked}
-                    onClick={(event) => reachLanguage(event, newLanguage, true)}
+                    onClick={(event) => reachLanguage(event, newLanguage, 'add')}
                   >
                     {m.catalogue_create_add_language({}, options)}
                   </Button>
                 </div>
               </FormFields>
               {!storedLanguage && <p role="status">{m.catalogue_terms_empty({}, options)}</p>}
-              <ContentItemHeading
-                id={domId('draft')}
-                tabIndex={-1}
-                className="scroll-mt-24 text-xl font-semibold focus:outline-2 focus:outline-offset-2 focus:outline-ring"
-              >
-                {m.creator_editions_draft({}, options)} · {languageName(language, locale) ?? language}
-                {languageName(language, locale) && (
-                  <span className="ms-2 text-sm font-normal text-muted-foreground">{language}</span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <ContentItemHeading
+                  id={domId('draft')}
+                  tabIndex={-1}
+                  className="scroll-mt-24 text-xl font-semibold focus:outline-2 focus:outline-offset-2 focus:outline-ring"
+                >
+                  {m.creator_editions_draft({}, options)} · {languageName(language, locale) ?? language}
+                  {languageName(language, locale) && (
+                    <span className="ms-2 text-sm font-normal text-muted-foreground">{language}</span>
+                  )}
+                </ContentItemHeading>
+                {edits.length > 0 && (
+                  <Button
+                    className={actionClassName}
+                    variant="outline"
+                    type="button"
+                    aria-controls={domId('unsaved')}
+                    onClick={(event) => event.currentTarget.ownerDocument.getElementById(domId('unsaved'))?.focus()}
+                  >
+                    {m.rwaliasentry_review({}, options)}
+                  </Button>
                 )}
-              </ContentItemHeading>
+              </div>
               <FieldGroup>
                 {termFields.map((field) => {
                   const messages = guidance(field);
@@ -1341,10 +1389,7 @@ function SubjectTermsPageLive({
                               }}
                             >
                               <SelectTrigger
-                                className={selectClassName}
-                                ref={(element) => {
-                                  controls.current[`${field}-mode`] = element;
-                                }}
+                                className={`${selectClassName} scroll-mt-32`}
                                 id={domId(`${field}-mode`)}
                                 aria-invalid={invalid}
                                 aria-describedby={errorId}
@@ -1353,9 +1398,15 @@ function SubjectTermsPageLive({
                               </SelectTrigger>
                               <SelectContent>
                                 <SelectGroup>
-                                  <SelectItem value="keep">{m.catalogue_terms_keep({}, options)}</SelectItem>
-                                  <SelectItem value="set">{m.catalogue_terms_replace({}, options)}</SelectItem>
-                                  <SelectItem value="remove">{m.catalogue_terms_remove({}, options)}</SelectItem>
+                                  <SelectItem data-value="keep" value="keep">
+                                    {m.catalogue_terms_keep({}, options)}
+                                  </SelectItem>
+                                  <SelectItem data-value="set" value="set">
+                                    {m.catalogue_terms_replace({}, options)}
+                                  </SelectItem>
+                                  <SelectItem data-value="remove" value="remove">
+                                    {m.catalogue_terms_remove({}, options)}
+                                  </SelectItem>
                                 </SelectGroup>
                               </SelectContent>
                             </Select>
@@ -1365,10 +1416,7 @@ function SubjectTermsPageLive({
                               <FieldLabel htmlFor={domId(field)}>{fieldLabel(field)}</FieldLabel>
                               {field === 'aliases' ? (
                                 <Textarea
-                                  className="min-w-0 [overflow-wrap:anywhere]"
-                                  ref={(element) => {
-                                    controls.current[field] = element;
-                                  }}
+                                  className="max-h-[min(50dvh,24rem)] min-w-0 scroll-mt-32 overflow-y-auto [overflow-wrap:anywhere] focus:outline-2 focus:outline-offset-2 focus:outline-ring"
                                   id={domId(field)}
                                   lang={language}
                                   value={row[field].value}
@@ -1379,10 +1427,7 @@ function SubjectTermsPageLive({
                                 />
                               ) : (
                                 <Input
-                                  className="min-w-0 max-md:min-h-11 pointer-coarse:min-h-11"
-                                  ref={(element) => {
-                                    controls.current[field] = element;
-                                  }}
+                                  className="min-w-0 scroll-mt-32 max-md:min-h-11 pointer-coarse:min-h-11"
                                   id={domId(field)}
                                   lang={language}
                                   value={row[field].value}
@@ -1435,31 +1480,16 @@ function SubjectTermsPageLive({
                   {m.catalogue_terms_discard_help({}, options)}
                 </p>
               </div>
-              <section aria-labelledby={domId('unsaved')} className="flex min-w-0 flex-col gap-3">
-                <ContentItemHeading id={domId('unsaved')} className="font-semibold">
-                  {m.catalogue_terms_unsaved_languages({}, options)}
-                </ContentItemHeading>
-                {editedLanguages.length ? (
-                  <ul className="flex min-w-0 flex-wrap gap-2">
-                    {editedLanguages.map(({ tag, fields }) => (
-                      <li key={tag}>
-                        <Button
-                          className={actionClassName}
-                          type="button"
-                          variant={language === tag ? 'secondary' : 'outline'}
-                          disabled={busy}
-                          aria-pressed={language === tag}
-                          onClick={(event) => reachLanguage(event, tag)}
-                        >
-                          {tag}: {fields.map(fieldLabel).join(', ')}
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p>{m.catalogue_terms_no_edits({}, options)}</p>
-                )}
-              </section>
+              <TermsDraftReview
+                id={domId('unsaved')}
+                edits={edits}
+                language={language}
+                locale={locale}
+                busy={busy}
+                locked={locked}
+                fieldLabel={fieldLabel}
+                onReach={reachLanguage}
+              />
               {failure && (
                 <ContentItemFrame as="div" role="alert" className={frameClassName}>
                   <p>{failureText(failure.reason)}</p>
@@ -1471,21 +1501,32 @@ function SubjectTermsPageLive({
                             className={actionClassName}
                             type="button"
                             variant="outline"
-                            disabled={locked && !resolving}
+                            disabled={busy || (locked && !resolving)}
                             onClick={() => {
                               const current = currentCorrection.current;
                               if (
-                                !lifetime.active() ||
+                                !isCurrentLanguageWorkspace() ||
                                 (current.locked && !resolving) ||
                                 current.failure !== failure ||
                                 current.drafts !== drafts
                               )
                                 return;
                               if (!resolving) chooseLanguage(target.tag);
-                              setCorrection({ failure, drafts, tag: target.tag, control: target.control });
+                              setCorrection({
+                                failure,
+                                drafts,
+                                tag: target.tag,
+                                control: target.control,
+                                aliasIndex: target.aliasIndex,
+                              });
                             }}
                           >
-                            {target.tag}: {fieldLabel(target.field)} — {target.messages.join(' ')}
+                            {target.tag}:{' '}
+                            {target.aliasIndex === undefined
+                              ? fieldLabel(target.field)
+                              : m.rwaliasentry_line({ line: String(target.aliasIndex + 1) }, options)}
+                            {' — '}
+                            {target.messages.join(' ')}
                           </Button>
                         </li>
                       ))}
@@ -1524,6 +1565,18 @@ function SubjectTermsPageLive({
                   </ContentItemHeading>
                   {comparison.state === 'ready' ? (
                     <>
+                      {resolving && (
+                        <Button
+                          className={`${actionClassName} self-start`}
+                          type="button"
+                          variant="outline"
+                          disabled={busy}
+                          aria-controls={domId('resolve')}
+                          onClick={(event) => event.currentTarget.ownerDocument.getElementById(domId('resolve'))?.focus()}
+                        >
+                          {m.rwtermsresolve_decisions({}, options)}
+                        </Button>
+                      )}
                       {values(comparison.snapshot, [
                         ...new Set([
                           ...languages,
@@ -1552,6 +1605,8 @@ function SubjectTermsPageLive({
                   omittedLanguages={resolved.omittedLanguages}
                   removals={resolved.removals}
                   patch={resolved.patch}
+                  revision={comparison.snapshot.subject.revision}
+                  etag={comparison.snapshot.etag}
                   reviewed={reviewCurrent}
                   locale={locale}
                   fieldLabel={fieldLabel}

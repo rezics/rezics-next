@@ -56,6 +56,7 @@ export async function currentAuthorErasureAdmission(
 export function authorErasureAdmissionReads() {
   let scope = '';
   let version = 0;
+  let pendingVersion: number | undefined;
   let value: AuthorErasureAdmission = { kind: 'unavailable' };
   return {
     bind(threadId: string, authorId: string | null, open: boolean, sessionRevision = 0) {
@@ -67,6 +68,7 @@ export function authorErasureAdmissionReads() {
       }
       return value;
     },
+    checking: () => pendingVersion === version,
     retire() {
       version++;
       scope = '';
@@ -78,6 +80,7 @@ export function authorErasureAdmissionReads() {
       isCurrent: () => boolean = () => true,
     ) {
       const ticket = ++version;
+      pendingVersion = ticket;
       const originalScope = scope;
       value = { kind: 'unavailable' };
       let result: AuthorErasureAdmission;
@@ -87,6 +90,7 @@ export function authorErasureAdmissionReads() {
         result = { kind: 'unavailable' };
       }
       if (ticket !== version || originalScope !== scope || !isCurrent()) return false;
+      pendingVersion = undefined;
       value = result.kind === 'current' && result.authorId !== authorId ? { kind: 'unavailable' } : result;
       return true;
     },

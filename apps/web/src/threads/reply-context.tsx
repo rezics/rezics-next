@@ -1,17 +1,18 @@
-import { Button } from '@rezics/ui/shadcn/button';
-import { ReplyIcon } from 'lucide-react';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { ExternalLinkIcon, ReplyIcon } from 'lucide-react';
 import { useCallback, useId, useRef, useSyncExternalStore } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { PageAuthor, PageAuthors } from '../identity/read';
 import { exactRevisionHref } from './exact-revision-href';
 import { replyParentExcerpt, type ReplyParentResult } from './reply-parent-read';
+import { threadLocation } from './thread-href';
 import type { ThreadPost } from './thread-page';
 import { useReplyParentNavigation } from './conversation-branches';
 
 export type ReplyParents = ReadonlyMap<
   string,
-  Pick<ThreadPost, 'id' | 'availability'> & { authorId?: string; body?: ThreadPost['body'] }
+  Pick<ThreadPost, 'id' | 'availability' | 'revisionId'> & { authorId?: string; body?: ThreadPost['body'] }
 >;
 
 type ParentView = { open: boolean; result: { state: 'idle' | 'loading' } | ReplyParentResult };
@@ -143,23 +144,50 @@ function ParentAuthor({ author, link = true }: { author: PageAuthor | undefined;
   );
 }
 
+function ParentPreviewLink({ href, label, hint }: { href: string; label: string; hint: string }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={hint}
+      aria-description={hint}
+      className="inline-flex min-h-11 max-w-full items-center gap-1 rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-8"
+    >
+      {label}
+      <ExternalLinkIcon aria-hidden="true" className="size-4 shrink-0" />
+    </a>
+  );
+}
+
+function ParentRevisionLink({ postId, revisionId }: { postId: string; revisionId: string }) {
+  return (
+    <ParentPreviewLink
+      href={exactRevisionHref({ postId, revisionId }, getLocale())}
+      label={m.exact_revision_heading()}
+      hint={m.revision_history_new_tab()}
+    />
+  );
+}
+
 /** A relationship summary uses only the current page's disclosed identities and documents. */
 export function ReplyContext({
   parentId,
   parents,
   authors,
   reader,
-  linkAuthor = true,
+  composerTarget = false,
 }: {
   parentId: string | null;
   parents: ReplyParents;
   authors?: PageAuthors;
   reader?: ReplyParentReader | undefined;
-  linkAuthor?: boolean;
+  composerTarget?: boolean;
 }) {
   const navigation = useReplyParentNavigation();
   if (parentId === null) return null;
-  const parent = parents.get(parentId);
+  const candidate = parents.get(parentId);
+  const parent = candidate?.id === parentId ? candidate : undefined;
   const label =
     parent?.availability === 'erased'
       ? m.thread_reply_parent_deleted()
@@ -186,20 +214,24 @@ export function ReplyContext({
           <span>{label}</span>
         )}
         {disclosed ? (
-          <ParentAuthor author={parent.authorId ? authors?.[parent.authorId] : undefined} link={linkAuthor} />
+          <ParentAuthor author={parent.authorId ? authors?.[parent.authorId] : undefined} link={!composerTarget} />
         ) : null}
       </p>
       {excerpt ? <p className="line-clamp-2 [overflow-wrap:anywhere]">{excerpt}</p> : null}
+      {composerTarget && disclosed && parent?.revisionId ? (
+        <ParentRevisionLink postId={parent.id} revisionId={parent.revisionId} />
+      ) : null}
       {!parent && navigation ? (
-        <Button
-          nativeButton={false}
-          variant="link"
-          size="sm"
-          className="h-auto min-h-11 sm:min-h-8 max-w-full whitespace-normal"
-          render={<a href={navigation.exactHref(parentId)} />}
+        <a
+          href={navigation.exactHref(parentId)}
+          className={buttonVariants({
+            variant: 'link',
+            size: 'sm',
+            className: 'h-auto min-h-11 sm:min-h-8 max-w-full whitespace-normal',
+          })}
         >
           {m.thread_branch_parent_destination()}
-        </Button>
+        </a>
       ) : null}
       {!parent && reader ? <OffPageParent key={parentId} parentId={parentId} reader={reader} /> : null}
     </div>
@@ -266,14 +298,16 @@ function OffPageParent({ parentId, reader }: { parentId: string; reader: ReplyPa
               <p className="text-xs">
                 {m.thread_history_licence()}: {result.licence}
               </p>
-              {result.revisionId ? (
-                <a
-                  href={exactRevisionHref({ postId: result.id, revisionId: result.revisionId }, getLocale())}
-                  className="inline-flex max-w-full items-center rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                >
-                  {m.exact_revision_heading()}
-                </a>
-              ) : null}
+              <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+                <ParentPreviewLink
+                  href={threadLocation(getLocale(), { id: result.threadId }, undefined, result.id)}
+                  label={m.exact_revision_open_post()}
+                  hint={m.guide_new_tab()}
+                />
+                {result.revisionId ? (
+                  <ParentRevisionLink postId={result.id} revisionId={result.revisionId} />
+                ) : null}
+              </div>
             </>
           ) : null}
         </section>

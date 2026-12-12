@@ -33,7 +33,7 @@ import {
 } from './mine-collections-route';
 import {
   CollectionBrowseList,
-  CollectionBrowseToolbar,
+  CollectionLayoutSelect,
   type CollectionBrowseLayout,
   type CollectionBrowseRecord,
 } from './collection-browser';
@@ -375,12 +375,18 @@ export function MineCollectionsPageView({
   const collections = loaded ? browseRecords(page.collections, viewerId) : [];
   const navigationCollections = page.navigationCollections ?? page.collections;
   const firstPageEmpty = loaded && !page.collections.length && !currentCursor && !page.next;
-  const createAction = (
-    <a href={`/${getLocale()}/collections/new`} className={buttonVariants()}>
-      <PlusIcon aria-hidden="true" />
-      {m.library_collection_new()}
-    </a>
-  );
+  const createAction =
+    loaded && canCreate ? (
+      <Exposure operation="collection.create">
+        <a
+          href={`/${getLocale()}/collections/new`}
+          className={buttonVariants({ className: 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere' })}
+        >
+          <PlusIcon aria-hidden="true" />
+          {m.library_collection_new()}
+        </a>
+      </Exposure>
+    ) : null;
   if (requestedAddress.addressError) return <MineCollectionsAddressRecovery address={requestedAddress} />;
   const directory = (
     <section aria-labelledby="mine-collections-directory-heading" className="min-w-0 space-y-4" data-current-directory>
@@ -406,10 +412,10 @@ export function MineCollectionsPageView({
               </Link>
             </Exposure>
           ) : null}
-          {loaded && canCreate ? <Exposure operation="collection.create">{createAction}</Exposure> : null}
+          {loaded && !firstPageEmpty ? <CollectionLayoutSelect layout={layout} onLayoutChange={setLayout} /> : null}
+          {firstPageEmpty ? null : createAction}
         </div>
       </header>
-      {loaded ? <CollectionBrowseToolbar layout={layout} onLayoutChange={setLayout} /> : null}
       {page.signedIn && (page.cursorReset || windowSnapshot.cursorReset) ? (
         <p role="status">{m.library_collections_cursor_reset()}</p>
       ) : null}
@@ -478,6 +484,7 @@ export function MineCollectionsPageView({
               title={m.library_collections_empty()}
               role="status"
               description={canCreate ? m.library_collections_start() : m.library_collections_start_unavailable()}
+              actions={createAction}
             />
           ) : (
             <ResultEmptyState locale={getLocale()} headingLevel={2} title={m.library_collections_page_empty()} />

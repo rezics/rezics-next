@@ -63,8 +63,16 @@ export const SignedIn: Story = {
       `/${getLocale()}/library`,
     );
     await expect(article.scrollWidth).toBeLessThanOrEqual(article.clientWidth + 1);
-    await expect(link.closest('li')!.querySelector('input')).toBeNull();
-    await expect(view.getByRole('button', { name: m.library_label_actions({ name: 'Winter reads' }) })).toBeVisible();
+    const row = link.closest('li')!;
+    await expect(row.querySelector('input')).toBeNull();
+    await expect(link).toHaveAttribute('lang', getLocale());
+    const actions = within(row).getByRole('button', { name: m.library_label_actions({ name: 'Winter reads' }) });
+    await expect(actions).toBeVisible();
+    link.focus();
+    await userEvent.tab();
+    await expect(actions).toHaveFocus();
+    await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth + 1);
+    await expect(article.scrollWidth).toBeLessThanOrEqual(article.clientWidth + 1);
   },
   render: () => <PageStory visitor="Signed In" path={pagePaths['library-labels']} labelsFixture="catalogue" />,
 };
@@ -705,8 +713,13 @@ export const DeliberateAssignmentAndRemoval: Story = {
     await userEvent.click(remove);
     removal = context.canvasElement.querySelector<HTMLElement>('[data-subject-label-review-card]')!;
     await userEvent.click(within(removal).getByRole('button', { name: m.library_subject_label_review_remove() }));
-    await expect(await view.findByRole('button', { name: m.library_subject_label_undo() })).toBeVisible();
+    const undo = await view.findByRole('button', { name: m.library_subject_label_undo() });
+    await expect(undo).toBeVisible();
     await expect(view.queryByRole('link', { name: 'Quiet weekends' })).toBeNull();
+    await expect(undo).toHaveAccessibleDescription(m.library_subject_label_removed({ name: 'Quiet weekends' }));
+    await userEvent.click(undo);
+    await expect(await view.findByRole('link', { name: 'Quiet weekends' })).toBeVisible();
+    await expect(context.canvasElement.querySelector('[data-label-undo]')).toBeNull();
   },
 };
 

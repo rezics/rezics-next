@@ -28,6 +28,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import type { PageAuthors } from '../identity/read';
 import type { SessionState } from '../session/state';
 import { readReplyParent } from './reads';
+import { parseHistoryReturnIntent } from './revision-return/history-return';
 import { rememberThreadSlug, threadLocation, threadPostsHeadingId, threadSearch } from './thread-href';
 import type { ThreadSubject } from './subjects';
 import type { LoadedThreadPage, ThreadPost } from './thread-page';
@@ -225,6 +226,7 @@ export function ThreadReading({
   onMutation,
   onPageRefresh,
   onPostIdsChange,
+  onNextPage,
   Post,
   signedOut,
   authorErasure,
@@ -247,6 +249,7 @@ export function ThreadReading({
   onMutation: () => Promise<void>;
   onPageRefresh: (reason?: ThreadPageRefreshReason) => Promise<ThreadReadingPage | undefined>;
   onPostIdsChange?: (ids: string[]) => void;
+  onNextPage?: (href: string) => void;
   authorErasure?: Omit<ComponentProps<typeof AuthorErasureEntry>, 'threadId'>;
 }) {
   const location = useLocation();
@@ -292,6 +295,9 @@ export function ThreadReading({
       postsRegion.current?.scrollIntoView?.({ block: 'start' });
       return;
     }
+    // The history reader owns focus until restoration completes or the reader moves elsewhere.
+    const history = parseHistoryReturnIntent(location.searchStr);
+    if (history && location.hash.replace(/^#/, '') === `post-${history.postId}`) return;
     focusThreadPostLocation(
       location.hash,
       current.threadId,
@@ -378,6 +384,8 @@ export function ThreadReading({
   const signedInViewer =
     session === 'signed-in' ? (currentPersonal?.viewerId ?? page.viewerId ?? readerSubject ?? undefined) : undefined;
   const observationMatches = !page.composed || threadPageViewerMatches(page.composed, signedInViewer ?? null);
+  // A public page can stay readable while the signed-in reader gets a cursor of their own.
+  const cursorPending = session === 'signed-in' && page.composed?.viewer.kind === 'anonymous';
   const comments = conversationActivity(page.conversationActivity);
   const replyAvailable =
     !page.composed ||
@@ -663,6 +671,7 @@ export function ThreadReading({
             {posts.posts.length ? (
               <ConversationBranches
                 model={branches}
+                findPage={pageCurrent && observationMatches ? { posts: replyParents, authors } : undefined}
                 thread={{ id: thread.id, title: displayTitle }}
                 openingPostId={thread.firstPost.id}
                 acceptedPostId={acceptedPostId}
@@ -783,7 +792,9 @@ export function ThreadReading({
                             disabled={answerCommand.disabled}
                             onClick={() => void answerCommand.send(reply)}
                           >
-                            {selected ? m.thread_answer_replace() : m.thread_answer_accept()}
+                            {selected || selection?.canClear === true
+                              ? m.thread_answer_replace()
+                              : m.thread_answer_accept()}
                           </Button>
                         ) : null
                       }
@@ -835,8 +846,35 @@ export function ThreadReading({
                     {m.board_directory_restart()}
                   </a>
                 ) : null}
-                {posts.next ? (
+                {posts.next && cursorPending ? (
+                  <Button
+                    disabled
+                    aria-busy="true"
+                    variant="outline"
+                    className="ms-auto h-auto min-h-11 whitespace-normal"
+                  >
+                    {m.threads_next_page()}
+                    <ArrowRightIcon aria-hidden="true" className="rtl:rotate-180" />
+                  </Button>
+                ) : posts.next ? (
                   <a
+                    onClick={(event) => {
+                      if (
+                        !onNextPage ||
+                        page.composed?.viewer.kind !== 'account' ||
+                        event.defaultPrevented ||
+                        event.button !== 0 ||
+                        event.metaKey ||
+                        event.ctrlKey ||
+                        event.shiftKey ||
+                        event.altKey
+                      )
+                        return;
+                      // Public SSR cannot redeem a continuation signed for a particular account and client.
+                      event.preventDefault();
+                      const href = event.currentTarget.getAttribute('href');
+                      if (href && observationMatches && isPageCallbackCurrent()) onNextPage(href);
+                    }}
                     href={threadLocation(
                       getLocale(),
                       { id: thread.id, title: displayTitle },

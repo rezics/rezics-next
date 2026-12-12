@@ -7,7 +7,7 @@ const kinds = new Set(['upvote', 'downvote', 'like', 'love', 'laugh', 'insightfu
 
 export type ReactionKind = 'upvote' | 'downvote' | 'like' | 'love' | 'laugh' | 'insightful' | 'sad';
 
-/** A subject admits these kinds only; its score is its rating, so there is no upvote or downvote. */
+/** Retained emoji totals on read-only Subject headers. */
 export const subjectReactionKinds = ['like', 'love', 'laugh', 'insightful', 'sad'] as const;
 
 export type ChangeReactionInput = {
@@ -54,8 +54,6 @@ export function validateReaction(input: unknown): ChangeReactionInput {
     (typeof expectedReader !== 'string' || !expectedReader || expectedReader.length > 128)
   )
     throw new Error('Invalid reaction');
-  if (input.target === 'subject' && (input.kind === 'upvote' || input.kind === 'downvote'))
-    throw new Error('Invalid reaction');
   return {
     target: input.target,
     id: input.id,
@@ -100,9 +98,8 @@ export async function changeReactionRequest(
   const commandId = request.headers.get('idempotency-key');
   if (commandId !== null && !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(commandId))
     return { ok: false, reason: 'invalid' };
-  const headers = { authorization, 'idempotency-key': commandId ?? crypto.randomUUID() } as {
-    'idempotency-key': string;
-  };
+  // The browser sends a UUID. Kernel accepts a Structured Field String for both writes and replays.
+  const headers = { authorization, 'idempotency-key': JSON.stringify(commandId ?? crypto.randomUUID()) };
   const resource =
     input.target === 'thread'
       ? client.threads({ id: input.id })
@@ -158,6 +155,7 @@ export async function readReactionRequest(
       ).reaction.get({ headers });
       if (own.error) return refusal(own.status, own.headers, own.error.value);
       if (!counted.data) return { ok: false, reason: 'unavailable' };
+      reactionsAsOf = counted.data.watermark;
       counts = Object.fromEntries(counted.data.counts.map(({ kind, count }) => [kind, count]));
       value = own.data?.kind;
     } else {
@@ -175,7 +173,7 @@ export async function readReactionRequest(
       counts = target.reactions;
       value = target.viewerReaction;
     }
-    const allowed: readonly string[] = input.target === 'subject' ? subjectReactionKinds : [...kinds];
+    const allowed: readonly string[] = [...kinds];
     if (!(value === null || (typeof value === 'string' && allowed.includes(value))))
       return { ok: false, reason: 'unavailable' };
     if (

@@ -15,12 +15,13 @@ import {
   appendHostedLanguageNamespaceRows,
   sealHostedLanguageNamespace,
 } from './hosted-chapter-language-namespace.ts';
-import type {
-  HostedChapterLanguages,
-  HostedChapterTarget,
-  HostedDependencies,
-  OrderedHostedPlacement,
-} from './hosted-chapters-model.ts';
+import type { HostedChapterLanguages, HostedDependencies, OrderedHostedPlacement } from './hosted-chapters-model.ts';
+import {
+  readStagedTarget,
+  stagedTargetFields,
+  type StagedTargetIdentity,
+} from './hosted-publication-staging-target.ts';
+import { sameHostedTarget, hostedTargetKey, validateHostedTarget } from './hosted-target.ts';
 import { HostedPublicationStagingConflictError } from './hosted-publication-staging-model.ts';
 
 type Cursor = Readonly<{
@@ -31,14 +32,13 @@ type Cursor = Readonly<{
 }>;
 const initial: Cursor = { afterSourceOrder: '-1', afterLanguageVersion: null, afterLanguage: null, complete: false };
 type Locator = Readonly<{ catalogueId: string; stageId: string }>;
-type Member = Readonly<{ occurrenceId: string; target: HostedChapterTarget }>;
+type LanguageRow = HostedLanguageSnapshotRow & Readonly<{ isDefault: boolean }>;
 export type HostedPublicationLanguagePreparation = Readonly<{
   locator: Locator;
   expected: Cursor;
   next: Cursor;
   processed: number;
-  members: readonly Member[];
-  rows: readonly HostedLanguageSnapshotRow[];
+  rows: readonly LanguageRow[];
   observations: readonly HostedChapterAttachmentObservation[];
   unavailable: boolean;
 }>;
@@ -72,39 +72,55 @@ export async function prepareHostedPublicationLanguageTargets(
           expected,
           next: expected,
           processed: 0,
-          members: [] as Member[],
           placements: [] as OrderedHostedPlacement[],
-          rows: [] as HostedLanguageSnapshotRow[],
+          rows: [] as LanguageRow[],
         };
       const candidates = (
-        await tx.query<{
-          source_order: string;
-          occurrence_id: string;
-          body_languages: HostedChapterLanguages;
-          source_revision_id: string;
-        }>(
-          `SELECT candidate.source_order::text,candidate.occurrence_id,candidate.body_languages,stage.source_revision_id
+        await tx.query<
+          StagedTargetIdentity & {
+            source_order: string;
+            occurrence_id: string;
+            body_languages: HostedChapterLanguages;
+            source_revision_id: string;
+          }
+        >(
+          `SELECT candidate.source_order::text,candidate.occurrence_id,candidate.body_languages,stage.source_revision_id,
+           candidate.source_key,candidate.document_id,candidate.target_revision_id,encode(candidate.body_sha256,'hex') AS sha256
          FROM content.hosted_publication_staging_candidate candidate
          JOIN content.hosted_publication_staging stage USING(route,catalogue_id,stage_id)
        WHERE candidate.route=$1 AND candidate.catalogue_id=$2 AND candidate.stage_id=$3 AND candidate.body_languages IS NOT NULL
-         AND (candidate.source_order>$4::bigint OR ($5::boolean AND candidate.source_order=$4::bigint))
+         AND candidate.source_order >= $4::bigint
        ORDER BY candidate.source_order LIMIT 21`,
           [
             routeOf(locator.catalogueId),
             locator.catalogueId,
             locator.stageId,
-            expected.afterSourceOrder,
-            expected.afterLanguage !== null,
+            expected.afterLanguage !== null
+              ? expected.afterSourceOrder
+              : (BigInt(expected.afterSourceOrder) + 1n).toString(),
           ],
         )
       ).rows;
       let next: Cursor = { ...expected };
       let processed = 0;
       let finishedOccurrences = 0;
-      const members: Member[] = [];
       const placements: OrderedHostedPlacement[] = [];
-      const snapshots: HostedLanguageSnapshotRow[] = [];
+      const snapshots: LanguageRow[] = [];
+      const source = candidates[0];
+      const version =
+        source && (await readHostedDraftPointSnapshot(tx, locator.catalogueId, source.source_revision_id));
       for (const candidate of candidates.slice(0, 20)) {
+        if (!version) throw new HostedPublicationStagingConflictError('The draft has no canonical ordered selection');
+        const canonical = await readVersionedHostedPlacement(tx, version, candidate.occurrence_id);
+        if (canonical?.kind !== 'chapter')
+          throw new HostedPublicationStagingConflictError('The declared default chapter is unavailable');
+        validateHostedTarget(canonical.target, locator.catalogueId);
+        if (
+          !sameHostedTarget(canonical.target, readStagedTarget(locator.catalogueId, candidate)) ||
+          canonical.bodyLanguages?.version !== candidate.body_languages.version ||
+          canonical.bodyLanguages.defaultLanguage !== candidate.body_languages.defaultLanguage
+        )
+          throw new HostedPublicationStagingConflictError('The staged language source changed');
         const after =
           candidate.source_order === expected.afterSourceOrder && expected.afterLanguage !== null
             ? { firstVersion: expected.afterLanguageVersion!, language: expected.afterLanguage }
@@ -120,16 +136,13 @@ export async function prepareHostedPublicationLanguageTargets(
         const admitted = rows.slice(0, 20 - processed);
         processed += admitted.length;
 
-        const version = await readHostedDraftPointSnapshot(tx, locator.catalogueId, candidate.source_revision_id);
-        if (!version) throw new HostedPublicationStagingConflictError('The draft has no canonical ordered selection');
-        const canonical = await readVersionedHostedPlacement(tx, version, candidate.occurrence_id);
-        if (canonical?.kind !== 'chapter')
-          throw new HostedPublicationStagingConflictError('The declared default chapter is unavailable');
         for (const row of admitted) {
           if (row.title === null || row.target === null) continue;
+          validateHostedTarget(row.target, locator.catalogueId);
           const isDefault = row.language === candidate.body_languages.defaultLanguage;
           const selected = isDefault ? { title: canonical.title, target: canonical.target } : row;
           snapshots.push({
+            isDefault,
             occurrenceId: candidate.occurrence_id,
             language: row.language,
             ...(canonical.chapterRole === undefined ? {} : { chapterRole: canonical.chapterRole }),
@@ -138,7 +151,6 @@ export async function prepareHostedPublicationLanguageTargets(
             target: selected.target!,
           });
           if (isDefault) continue;
-          members.push({ occurrenceId: candidate.occurrence_id, target: row.target });
           placements.push({
             occurrenceId: candidate.occurrence_id,
             parentId: null,
@@ -169,13 +181,18 @@ export async function prepareHostedPublicationLanguageTargets(
         if (processed === 20) break;
       }
       if (finishedOccurrences === candidates.length) next = { ...next, complete: true };
-      return { expected, next, processed, members, placements, rows: snapshots };
+      return { expected, next, processed, placements, rows: snapshots };
     })
   ).value;
   let observations: readonly HostedChapterAttachmentObservation[] = [];
   let unavailable = false;
   try {
-    observations = await observeHostedChapterAttachments(deps, plan.placements, { actor, deadline });
+    observations = await observeHostedChapterAttachments(
+      deps,
+      plan.placements,
+      { actor, deadline },
+      locator.catalogueId,
+    );
   } catch (error) {
     if (!(error instanceof ContentNotFoundError)) throw error;
     unavailable = true;
@@ -185,7 +202,6 @@ export async function prepareHostedPublicationLanguageTargets(
     expected: plan.expected,
     next: plan.next,
     processed: plan.processed,
-    members: plan.members,
     rows: plan.rows,
     observations,
     unavailable,
@@ -211,27 +227,33 @@ export async function applyHostedPublicationLanguageTargets(
   if (current.complete) return { changed: false, complete: true, processed: 0 };
   if (preparation.unavailable)
     throw new HostedPublicationStagingConflictError('A selected language source is unavailable');
+  for (const row of preparation.rows) validateHostedTarget(row.target, locator.catalogueId);
+  const members = preparation.rows.filter((row) => !row.isDefault);
+  const expected = new Set(members.map(({ target }) => hostedTargetKey(target)));
+  for (const { target } of preparation.observations) {
+    validateHostedTarget(target, locator.catalogueId);
+    if (!expected.delete(hostedTargetKey(target)))
+      throw new HostedPublicationStagingConflictError('Unexpected language target observation');
+  }
+  if (expected.size) throw new HostedPublicationStagingConflictError('Missing language target observation');
   await createHostedLanguageNamespace(tx, locator.catalogueId, locator.stageId, locator.stageId);
   if (preparation.rows.length)
     await appendHostedLanguageNamespaceRows(tx, locator.catalogueId, locator.stageId, preparation.rows);
   await recordHostedChapterReleases(tx, locator.catalogueId, { stageId: locator.stageId }, preparation.rows);
   const inserted = await insertObservations(preparation.observations);
-  if (preparation.members.length)
+  if (members.length)
     await tx.query(
       `INSERT INTO content.hosted_publication_language_target
-       (route,catalogue_id,stage_id,thread_id,post_id,target_revision_id,body_sha256,occurrence_id)
-     SELECT $1,$2,$3,x.thread_id,x.post_id,x.revision_id,decode(x.sha256,'hex'),x.occurrence_id
-     FROM jsonb_to_recordset($4::jsonb) AS x(thread_id uuid,post_id uuid,revision_id uuid,sha256 text,occurrence_id uuid)
+       (route,catalogue_id,stage_id,source_key,document_id,target_revision_id,body_sha256,occurrence_id)
+     SELECT $1,$2,$3,x.source_key,x.document_id,x.target_revision_id,decode(x.sha256,'hex'),x.occurrence_id
+     FROM jsonb_to_recordset($4::jsonb) AS x(source_key text,document_id uuid,target_revision_id uuid,sha256 text,occurrence_id uuid)
      ON CONFLICT DO NOTHING`,
       [
         ...values,
         JSON.stringify(
-          preparation.members.map(({ occurrenceId, target }) => ({
+          members.map(({ occurrenceId, target }) => ({
             occurrence_id: occurrenceId,
-            thread_id: target.threadId,
-            post_id: target.postId,
-            revision_id: target.revisionId,
-            sha256: target.sha256,
+            ...stagedTargetFields(target),
           })),
         ),
       ],

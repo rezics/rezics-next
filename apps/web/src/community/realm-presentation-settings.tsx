@@ -8,8 +8,11 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { useRouter } from '@tanstack/react-router';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
+import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { m } from '../paraglide/messages.js';
 import { localizeUrl } from '../paraglide/runtime.js';
@@ -128,6 +131,8 @@ function ImagePreview({
 }
 
 function RulesPreview({ rules }: { rules: RealmPresentationOptional<RealmRulesSummary> }) {
+  const router = useRouter({ warn: false });
+  const id = useId();
   if (rules.state !== 'available') {
     return (
       <p className="text-sm text-muted-foreground" data-rules-preview-state={rules.state}>
@@ -137,12 +142,53 @@ function RulesPreview({ rules }: { rules: RealmPresentationOptional<RealmRulesSu
   }
   const href = rulesHref(rules.value.postId, rules.value.revisionId);
   return (
-    <div className="space-y-2 rounded-xl bg-muted p-4" data-rules-preview-state="available">
-      <p className="font-medium">{rules.value.title}</p>
+    <div
+      className="min-w-0 space-y-2 rounded-xl bg-muted p-4 [overflow-wrap:anywhere]"
+      data-rules-preview-state="available"
+    >
+      <p id={id + '-title'} className="font-medium">
+        {rules.value.title}
+      </p>
       <p className="whitespace-pre-wrap text-sm">{rules.value.summary}</p>
-      <a className="break-all text-sm text-primary underline [overflow-wrap:anywhere]" href={href}>
-        {m.realm_appearance_open_revision()} <span className="select-text">{href}</span>
-      </a>
+      <div className="grid min-w-0 items-start gap-x-4 sm:grid-cols-2">
+        <div className="min-w-0 space-y-1">
+          <a
+            href={href}
+            aria-describedby={id + '-title ' + id + '-return'}
+            className="inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9"
+            onClick={(event) => {
+              if (
+                !router ||
+                event.defaultPrevented ||
+                event.button ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.altKey ||
+                event.shiftKey
+              )
+                return;
+              event.preventDefault();
+              void router.navigate({ href });
+            }}
+          >
+            {m.realm_appearance_open_revision()}
+          </a>
+          <p id={id + '-return'} className="text-sm text-muted-foreground">
+            {m.rwrealmrevision_return()}
+          </p>
+        </div>
+        <NativeDisclosure key={href} label={m.rwrealmrevision_address()}>
+          <Textarea
+            aria-label={m.rwrealmrevision_address()}
+            value={href}
+            readOnly
+            dir="ltr"
+            rows={4}
+            className="bg-background font-mono [overflow-wrap:anywhere]"
+            onFocus={(event) => event.currentTarget.select()}
+          />
+        </NativeDisclosure>
+      </div>
     </div>
   );
 }
@@ -659,7 +705,7 @@ export function RealmAppearanceSettings({
         {selection.candidate?.kind === 'rules' ? (
           <RulesPreview rules={{ state: 'available', value: selection.candidate.rules }} />
         ) : null}
-        {selection.candidate && selection.reference ? (
+        {selection.candidate && selection.candidate.kind !== 'rules' && selection.reference ? (
           <a
             className="break-all text-sm text-primary underline [overflow-wrap:anywhere]"
             href={selection.reference.href}

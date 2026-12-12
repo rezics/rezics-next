@@ -2,11 +2,11 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExtern
 import { Cover, sharedRatio, type CoverSubject } from '@rezics/ui/cover';
 import { CoverCard, CoverRow } from '@rezics/ui/cover-card';
 import type { MenuEntry } from '@rezics/ui/menu';
-import { ArrowLeftIcon, CalendarCheckIcon } from 'lucide-react';
+import { ArrowLeftIcon, CalendarCheckIcon, ChevronRightIcon } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { RealmMembership } from './realm-membership';
 import { RealmHomeActions, type RealmFollowSession } from './realm-home-actions';
-import { RealmCharacters } from './realm-community/characters';
+import { RealmCategories } from './realm-community/categories';
 import { RealmDiscussionFeed } from './realm-community/feed';
 import { RealmDiscussionWatch } from './realm-community/publication-controls';
 import { CommunityFeedLayout, FeedInformationSidebar } from '../features/feed/community-feed-layout';
@@ -20,7 +20,8 @@ import {
   RealmViewNavigation,
   type RealmPageNavigation,
 } from './realm-community/view-navigation';
-import { realmVisit } from './realm-community/views';
+import { hasRealmCatalogue } from './realm-context';
+import { isCatalogueView, realmVisit } from './realm-community/views';
 import { CommunitySectionNavigation } from './realm-community/navigation';
 import { RealmShelfSection } from './realm-community/shelf-section';
 import type { PublishedSubject, RealmHome, RealmPageData } from './realm-page-model';
@@ -46,6 +47,7 @@ import {
   type RealmClaimSnapshot,
 } from './realm-claim';
 import { RealmHomeDetails, RealmHomeHeader } from './realm-home-header';
+import type { ReadingScheduleEntry } from './reading-schedule';
 import { ReadingScheduleView } from './reading-schedule-view';
 import { RealmCatalogueCurrent } from './realm-catalogue-current';
 import { useCommunityModerationAdvice } from '../moderation/community/entry';
@@ -68,6 +70,43 @@ function subjectTitle(subject: PublishedSubject, locale: string): string {
     subject.labels.en ??
     Object.values(subject.labels)[0] ??
     m.library_subject_unavailable()
+  );
+}
+
+function NextReadingMeeting({
+  schedule,
+  navigation,
+  locale,
+}: {
+  schedule: ReadingScheduleEntry[];
+  navigation: RealmPageNavigation;
+  locale: string;
+}) {
+  const today = new Date().toISOString().slice(0, 10);
+  const next = schedule.filter((event) => event.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
+  if (!next) return null;
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(next.date));
+  return (
+    <RealmPageLink
+      navigation={navigation}
+      to="about"
+      meetingId={next.id}
+      className="flex min-h-11 items-center gap-3 rounded-lg bg-muted/50 px-3 py-2 text-sm hover:bg-muted"
+    >
+      <span className="grid min-w-0 flex-1 gap-1">
+        <span className="flex flex-wrap items-baseline gap-x-3 font-medium">
+          {m.bd_meeting_next()}
+          <time dateTime={next.date}>{date}</time>
+        </span>
+        <span className="line-clamp-2 wrap-anywhere text-muted-foreground">
+          {next.edition
+            ? next.edition.label || m.realm_reading_schedule_edition()
+            : m.realm_reading_schedule_edition_unavailable()}
+          {next.reading && ` · ${next.reading}`}
+        </span>
+      </span>
+      <ChevronRightIcon aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+    </RealmPageLink>
   );
 }
 
@@ -243,7 +282,11 @@ function Published({
 }
 
 /** One reusable shelf region; its stories exercise the same controls used on Realm pages. */
-export function RealmShelf({
+export function RealmShelf(props: Parameters<typeof PublicationShelf>[0]) {
+  return hasRealmCatalogue(props.realm) ? <PublicationShelf {...props} /> : null;
+}
+
+function PublicationShelf({
   application,
   realm,
   transport,
@@ -412,6 +455,7 @@ export function RealmPage(props: {
   page: RealmPageData;
   realmTabs?: boolean;
   realmClaimAdapter?: RealmClaimAdapter;
+  onCheckMembership?: () => Promise<unknown>;
   onDiscussionPinsChanged?: () => void;
 }) {
   const { application } = props;
@@ -531,6 +575,7 @@ function RealmHome({
   application,
   page,
   realmClaimAdapter,
+  onCheckMembership,
   onDiscussionPinsChanged,
   viewer,
   followSession,
@@ -624,6 +669,8 @@ function RealmHome({
   const showCommunity = presentationCurrent && page.realm && page.realm.presentation?.state !== 'hidden';
   const showViews = Boolean(visit && showCommunity);
   const currentView = showViews ? visit?.view : undefined;
+  const hasCatalogue = hasRealmCatalogue(page.realm);
+  const unconfiguredView = currentView !== undefined && isCatalogueView(currentView) && pageSource?.contextId === null;
   const pollAdmission = usePollDirectoryAdmission(showViews);
   const readingSchedule = showCommunity && managementReader ? page.realm?.readingSchedule : undefined;
   const verification = page.reportVerification?.sitekey ? page.reportVerification : null;
@@ -663,10 +710,21 @@ function RealmHome({
   const { Follow: FollowTargetControl } = application;
   const coverSrc = application.coverSrc;
   const participationReturn = showViews ? localizedRealmHref(application.href, locale) : readingReturn;
+  // Membership refresh resets the shelf while keeping the completion and focus owners mounted.
+  const shelfVisit = useMemo(() => Symbol(), [page, lifetime, currentView, initialReturn, shelfGeneration]);
+  const [suppliedBy, setSuppliedBy] = useState<symbol>();
+  const onShelfReadingChange = useCallback(
+    (href: string) => {
+      updateReadingReturn(href);
+      setSuppliedBy(shelfVisit);
+    },
+    [shelfVisit, updateReadingReturn],
+  );
   const returnShelf = realmReadingSelection(readingReturn).node;
   const returnToShelf =
-    (currentView === 'publications' && returnShelf === 'publications') ||
-    (currentView === 'categories' && returnShelf === 'characters');
+    suppliedBy === shelfVisit &&
+    ((currentView === 'publications' && returnShelf === 'publications') ||
+      (currentView === 'categories' && returnShelf !== undefined && returnShelf !== 'publications'));
   const discussionControls = useMemo(
     () => ({
       key: JSON.stringify([lifetime?.scopeKey, localizedHref, shelfGeneration]),
@@ -678,6 +736,7 @@ function RealmHome({
     showViews && visit
       ? {
           view: visit.view,
+          hasCatalogue,
           path: localizedRealmHref(visit.path, locale),
           polls: currentReader && pollAdmission === 'available',
           current: discussionControls.isCurrent,
@@ -688,6 +747,7 @@ function RealmHome({
       <RealmManagementEntry
         realm={page.realm}
         locale={locale}
+        showSettings={unconfiguredView}
         href={readingReturn !== initialReturn && returnToShelf ? readingReturn : participationReturn}
         permissions={{
           manage: nativeManageAdmitted,
@@ -732,6 +792,10 @@ function RealmHome({
             realm={page.realm}
             returnTo={participationReturn}
             onCompleted={onRealmCompleted}
+            onCheckMembership={!visit || currentView === 'home' ? onCheckMembership : undefined}
+            admissionReader={
+              !managementRestricted && (nativeObservation ? nativeReader : managementReader) ? viewer : null
+            }
             sourceIdentity={nativeHomeSourceIdentity(page)}
             compact
             {...(nativeObservation ? { nativeObservation } : {})}
@@ -781,10 +845,13 @@ function RealmHome({
             {m.container_lifecycle_orphaned()}
           </p>
         ) : null}
-        {!showViews && readingSchedule !== undefined && (readingSchedule === null || readingSchedule.length > 0) ? (
+        {navigation?.view === 'home' && page.realm.credentialMode === 'session' && readingSchedule?.length ? (
+          <NextReadingMeeting schedule={readingSchedule} navigation={navigation} locale={locale} />
+        ) : null}
+        {!showViews && readingSchedule !== undefined ? (
           <ReadingScheduleView schedule={readingSchedule} locale={locale} currentHref={localizedHref} />
         ) : null}
-        {!visit && page.realm && readable ? (
+        {!visit && hasCatalogue && readable ? (
           <CommunitySectionNavigation
             catalogueId={catalogueId}
             pageRoot={pageRoot}
@@ -794,20 +861,23 @@ function RealmHome({
       </div>
       {navigation && navigation.view !== 'home' ? <RealmViewNavigation navigation={navigation} /> : null}
       <div data-slot="community-public-discovery" className="min-w-0 space-y-6">
-        <RealmCatalogueCurrent
-          page={page}
-          headingId={catalogueId}
-          available={Boolean(page.realm && !orphaned && presentationCurrent)}
-          sourceRevision={catalogueVersion}
-          isCurrentSource={() => catalogueRevision.current === catalogueVersion}
-          visible={!visit || currentView === 'catalogue'}
-        />
+        {unconfiguredView ? <p role="status">{m.realm_catalogue_not_configured()}</p> : null}
+        {hasCatalogue ? (
+          <RealmCatalogueCurrent
+            page={page}
+            headingId={catalogueId}
+            available={Boolean(!orphaned && presentationCurrent)}
+            sourceRevision={catalogueVersion}
+            isCurrentSource={() => catalogueRevision.current === catalogueVersion}
+            visible={!visit || currentView === 'catalogue'}
+          />
+        ) : null}
         {navigation?.view === 'home' ? (
           <CommunityFeedLayout>
             <RealmDiscussionFeed
               realm={page.realm}
               locale={locale}
-              path={navigation.path}
+              path={`/${locale}${realmHomePath(page.realm.id)}`}
               discovery={<RealmViewNavigation navigation={navigation} />}
               origin={{
                 ...discussionControls,
@@ -819,7 +889,9 @@ function RealmHome({
               {...(onDiscussionPinsChanged ? { onPinsChanged: onDiscussionPinsChanged } : {})}
             />
             <FeedInformationSidebar label={m.realm_view_about()}>
-              <RealmReadingPreview application={application} realm={page.realm} navigation={navigation} />
+              {hasCatalogue ? (
+                <RealmReadingPreview application={application} realm={page.realm} navigation={navigation} />
+              ) : null}
               <div className="space-y-3 px-2 py-2">
                 <h2 className="text-base font-semibold">{m.realm_view_about()}</h2>
                 <RealmHomeDetails realm={page.realm} summary />
@@ -832,8 +904,8 @@ function RealmHome({
             <h2 id="realm-about-heading" className="text-2xl font-semibold">
               {m.realm_view_about()}
             </h2>
-            <RealmHomeDetails realm={page.realm} summary showBanner />
-            {readingSchedule !== undefined && (readingSchedule === null || readingSchedule.length > 0) ? (
+            <RealmHomeDetails realm={page.realm} summary showBanner rulesTarget />
+            {readingSchedule !== undefined ? (
               <ReadingScheduleView schedule={readingSchedule} locale={locale} currentHref={localizedHref} />
             ) : null}
           </section>
@@ -846,25 +918,24 @@ function RealmHome({
             current={() => !lifetime || lifetime.current()}
           />
         ) : null}
-        {page.realm && showViews && currentView === 'categories' && !frozen ? (
-          <RealmCharacters
+        {hasCatalogue && showViews && currentView === 'categories' && !frozen ? (
+          <RealmCategories
             key={`${page.realm.id}:${shelfGeneration}:${initialReturn}`}
             application={application}
             realm={page.realm}
             returnTo={initialReturn}
-            onReadingChange={updateReadingReturn}
+            onReadingChange={onShelfReadingChange}
           />
         ) : null}
-        {page.realm && readable && (!visit || currentView === 'publications') ? (
+        {readable && (!visit || currentView === 'publications') ? (
           <RealmShelf
             realm={page.realm}
             frozen={frozen}
             returnTo={initialReturn}
-            onReadingChange={updateReadingReturn}
+            onReadingChange={onShelfReadingChange}
             onCompleted={onRealmCompleted}
             shelfGeneration={shelfGeneration}
             application={application}
-            {...(visit ? { shown: 'publications' } : {})}
           />
         ) : null}
       </div>

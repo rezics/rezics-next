@@ -1,5 +1,7 @@
+import { strict } from './collection-schema-validation.ts';
 import {
-  hostedProgressSourceFields,
+  hostedChapterAddressSchema,
+  hostedPassageAddress as passageAddress,
   hostedReadingId as id,
   hostedReadingDigest as digest,
   hostedReadingBodyLanguage as bodyLanguage,
@@ -44,26 +46,13 @@ const position = t.Object(
   },
   closed,
 );
-const address = {
-  ...hostedProgressSourceFields,
-  documentPosition: t.Union([position, t.Null()]),
-};
+const address = hostedChapterAddressSchema({ documentPosition: t.Union([position, t.Null()]) });
 const passageEdition = { catalogueId: id, publicationRevisionId: id };
-const passageAddress = t.Object(
-  {
-    ...address,
-    documentPosition: t.Object(
-      {
-        blockId: t.String({ minLength: 1, maxLength: HOSTED_READING_POSITION_BLOCK_MAX }),
-        offset: t.Literal(0),
-      },
-      closed,
-    ),
-  },
-  closed,
-);
 const passageName = t.String({ minLength: 1, maxLength: PASSAGE_BOOKMARK_NAME_LIMIT });
-const target = t.Object({ threadId: id, postId: id, revisionId: id, sha256: digest }, closed);
+const target = t.Union([
+  t.Object({ threadId: id, postId: id, revisionId: id, sha256: digest }, closed),
+  t.Object({ catalogueId: id, documentId: id, revisionId: id, sha256: digest }, closed),
+]);
 const document = t.Object(
   {
     encoding: t.Literal('base64'),
@@ -131,7 +120,7 @@ function getResponse() {
           state: t.Literal('saved'),
           subjectId: id,
           revision,
-          address: t.Object(address, closed),
+          address,
           resume,
         },
         closed,
@@ -149,7 +138,7 @@ function metadataResponse() {
           state: t.Literal('saved'),
           subjectId: id,
           revision,
-          address: t.Object(address, closed),
+          address,
           metadata,
         },
         closed,
@@ -167,7 +156,7 @@ function listResponse() {
             {
               subjectId: id,
               revision,
-              address: t.Object(address, closed),
+              address,
               activityAt: t.String(),
               metadata,
             },
@@ -188,7 +177,7 @@ function saveResponse() {
       {
         subjectId: id,
         revision,
-        address: t.Object(address, closed),
+        address,
       },
       closed,
     ),
@@ -302,14 +291,16 @@ export function hostedReadingRoutes(app: DefinitionRoutes, dependencies: HostedR
             throw new ProblemError('invalid_request');
         },
         response: {
-          200: t.Object(
-            {
-              state: t.Literal('ready'),
-              rows: t.Array(t.Object({ id, name: passageName, address: passageAddress }, closed), {
-                maxItems: PASSAGE_BOOKMARK_LIMIT,
-              }),
-            },
-            closed,
+          200: strict(
+            t.Object(
+              {
+                state: t.Literal('ready'),
+                rows: t.Array(t.Object({ id, name: passageName, address: passageAddress }, closed), {
+                  maxItems: PASSAGE_BOOKMARK_LIMIT,
+                }),
+              },
+              closed,
+            ),
           ),
           400: invalid(),
           401: unauthorized(),
@@ -328,7 +319,7 @@ export function hostedReadingRoutes(app: DefinitionRoutes, dependencies: HostedR
         transform: ({ set }) => {
           set.headers['cache-control'] = 'private, no-store';
         },
-        body: t.Object({ name: passageName, address: passageAddress }, closed),
+        body: strict(t.Object({ name: passageName, address: passageAddress }, closed)),
         response: {
           200: t.Object({ state: t.Union([t.Literal('ready'), t.Literal('limit')]) }, closed),
           400: invalid(),
@@ -399,7 +390,7 @@ export function hostedReadingRoutes(app: DefinitionRoutes, dependencies: HostedR
             throw new ProblemError('invalid_request');
         },
         response: {
-          200: listResponse(),
+          200: strict(listResponse()),
           400: problemSchema('invalid_request', 'invalid_cursor'),
           401: unauthorized(),
           403: forbidden(),
@@ -427,7 +418,7 @@ export function hostedReadingRoutes(app: DefinitionRoutes, dependencies: HostedR
             throw new ProblemError('invalid_request');
         },
         response: {
-          200: getResponse(),
+          200: strict(getResponse()),
           400: invalid(),
           401: unauthorized(),
           403: forbidden(),
@@ -451,7 +442,7 @@ export function hostedReadingRoutes(app: DefinitionRoutes, dependencies: HostedR
             throw new ProblemError('invalid_request');
         },
         response: {
-          200: metadataResponse(),
+          200: strict(metadataResponse()),
           400: invalid(),
           401: unauthorized(),
           403: forbidden(),
@@ -473,23 +464,15 @@ export function hostedReadingRoutes(app: DefinitionRoutes, dependencies: HostedR
         transform: ({ set }) => {
           set.headers['cache-control'] = 'private, no-store';
         },
-        body: t.Object(
-          {
+        body: strict(
+          hostedChapterAddressSchema({
             subjectId: id,
-            catalogueId: id,
-            publicationRevisionId: id,
-            occurrenceId: id,
-            targetRevisionId: id,
-            targetPostId: id,
-            targetSha256: digest,
-            bodyLanguage: t.Optional(bodyLanguage),
             documentPosition: t.Optional(t.Union([position, t.Null()])),
             expectedRevision: t.Union([revision, t.Null()]),
-          },
-          closed,
+          }),
         ),
         response: {
-          200: saveResponse(),
+          200: strict(saveResponse()),
           400: invalid(),
           401: unauthorized(),
           403: forbidden(),

@@ -20,13 +20,18 @@ Native request shapes, authorization, page limits, and failure meanings remain o
 
 Use the [creator workspace](creator-sale-reading.md#creator-workspace-acceptance) inside an admitted statement.
 The statement menu destination and Back retain the same list coordinate. A recording month and currency identify
-each list entry for reading. Open its exact statement ID, even where a period or amount looks familiar.
+each list entry for reading. Underline this heading and keep a single row link to its exact statement ID,
+even where a period or amount looks familiar. Opening the recorded units must leave the reader on the same row.
 
-Lead with the statement's signed creator share and royalty basis. The breakdown discloses the supplied gross, tax,
-fees, adjustments and platform share. Retain the recorded integer, currency and precision alongside formatted amounts.
-An unknown unit stays raw. Line pagination, an empty line page or a failed line read never recalculates the statement.
+Lead with the statement's signed creator share and royalty basis. Keep the explanation of negative adjustments visible
+when the breakdown is closed. The breakdown discloses the supplied gross, tax, fees, adjustments and platform share.
+Group the recorded integers, currencies and precision in a native disclosure for the statement and separately for
+each source line. An unknown unit stays raw in the primary reading. Line pagination, an empty line page or a failed
+line read never recalculates the statement.
 The external payment record stays separate, with its existing reference, uncertainty and departure controls.
 
 On desktop and phone, jump to the payment record or source lines without leaving the document or clearing input.
+Keep each heading visible below the shell header and move focus to it. A subsequent page change still requires
+the unsent reference decision. Stay restores reference focus, and Discard continues to the requested page.
 Open two different source disclosures and return to the original directory page. Check a negative adjustment, a
 long payment reference, an unknown historical unit and loss of access with the breakdown open.

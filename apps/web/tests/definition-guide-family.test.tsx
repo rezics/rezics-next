@@ -1,5 +1,5 @@
+import { selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import type { ReactNode } from 'react';
 import type {
   GuideAddress,
@@ -13,22 +13,28 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 
 // UNRUN: mounted composition and request-bound witnesses. Browser stories own native keyboard and geometry proof.
 async function mounted(run: (mountedSurface: Awaited<ReturnType<typeof surface>>) => Promise<void>) {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+  const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://guide.test/en/catalogue/definitions' });
   const names = [
     'window',
     'document',
     'navigator',
     'HTMLElement',
-    'HTMLSelectElement',
+    'HTMLInputElement',
+    'HTMLButtonElement',
+    'NodeFilter',
+    'ShadowRoot',
+    'Document',
+    'ResizeObserver',
+    'requestAnimationFrame',
+    'cancelAnimationFrame',
     'Element',
     'Node',
     'DocumentFragment',
     'MutationObserver',
     'getComputedStyle',
     'IS_REACT_ACT_ENVIRONMENT',
-  ];
+  ] as const;
   const saved = new Map(names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
   for (const name of names) {
     Object.defineProperty(globalThis, name, {
@@ -76,15 +82,12 @@ async function surface() {
       await new Promise((resolve) => setTimeout(resolve, 10));
     });
   };
-  const change = async (select: HTMLSelectElement, value: string) => {
-    await act(async () => {
-      select.value = value;
-      select.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
-  };
   const changeText = async (input: HTMLInputElement, value: string) => {
     await act(async () => {
-      input.value = value;
+      // The native setter leaves React's previous-value tracker intact until the input event.
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
+      if (!setter) throw new Error('Missing input setter');
+      setter.call(input, value);
       input.dispatchEvent(new window.Event('input', { bubbles: true }));
     });
   };
@@ -102,7 +105,6 @@ async function surface() {
     client,
     host,
     render,
-    change,
     changeText,
     keyboardClick,
     pointerClick,
@@ -259,6 +261,7 @@ test('paged prefix browsing, exact lookup and selected Type ignore late results 
       );
       await render(component);
       expect(host.textContent).toContain(m.guide_no_exact_match());
+      expect(document.activeElement).toBe(host.querySelector('[data-guide-selection]'));
       await changeText(exact, 'schema:Book');
       await act(async () =>
         [...host.querySelectorAll('button')].find((button) => button.textContent === m.guide_lookup())!.click(),
@@ -285,7 +288,7 @@ test('paged prefix browsing, exact lookup and selected Type ignore late results 
 });
 
 test('pinned field rows retain native list order, exact links, missing meaning and language fallback in the shared frame', async () => {
-  await mounted(async ({ host, render, DefinitionGuideContent, definitionGuideFixture, m, languageName }) => {
+  await mounted(async ({ host, render, changeText, DefinitionGuideContent, definitionGuideFixture, m, languageName }) => {
     const fixture = definitionGuideFixture('pinned');
     const read = await fixture.transport.read();
     if (!read.ok || read.pin !== 'pinned') throw new Error('Expected pinned definitions');
@@ -332,6 +335,31 @@ test('pinned field rows retain native list order, exact links, missing meaning a
     expect(rows[order.indexOf('schema:wordCount')]!.querySelector('[lang="en"]')!.textContent).toBe(m.guide_missing());
     expect(host.querySelector('h3')!.textContent).toBe(m.guide_fields());
     expect(host.querySelector('h4')).toBeNull();
+    const filter = host.querySelector<HTMLInputElement>('input[type="search"]')!;
+    filter.focus();
+    await changeText(filter, 'auteur de cette œuvre');
+    expect(host.querySelectorAll('ul a')).toHaveLength(1);
+    expect(host.querySelector('ul a')).toBe(author);
+    expect(document.activeElement).toBe(filter);
+    await changeText(filter, 'SCHEMA:WORDCOUNT');
+    expect(host.querySelector('ul a code')?.textContent).toBe('schema:wordCount');
+    await changeText(filter, 'no such released field');
+    expect(host.querySelector('[role="status"]')?.textContent).toBe(m.rwguilder_no_match());
+    expect(host.querySelector('ul')).toBeNull();
+    expect(host.querySelector('footer a')?.getAttribute('href')).toBe(back);
+    await changeText(filter, '');
+    expect(host.querySelectorAll('ul li')).toHaveLength(order.length);
+    await render(
+      <DefinitionGuideContent
+        address={{ type: 'schema:Book', release: fixture.address.release, returnTo: 'https://other.test/edit' }}
+        locale="en"
+        read={{ ...read, release }}
+        retry={() => {}}
+      />,
+    );
+    expect(host.querySelector('footer')).toBeNull();
+    expect(host.querySelector('a')?.textContent).toBe(m.catalogue_create_title());
+    expect(host.querySelector('a')?.getAttribute('href')).toBe('/en/catalogue/new');
     expect(fixture.calls).toHaveLength(1);
   });
 });
@@ -473,6 +501,7 @@ test('pinned long names and exact regex, target, unit and field references remai
     const codes = [...host.querySelectorAll('code')].map((code) => code.textContent);
     expect(codes).toContain(pattern);
     expect(codes).toContain(fieldId);
+    expect(codes).toContain('missing:qualifier');
     expect(codes.filter((value) => value === exact)).toHaveLength(2);
     expect(host.textContent).toContain(m.guide_maximum());
     expect(host.textContent).toContain('999');
@@ -504,7 +533,8 @@ test('loading, failure eligibility, empty and missing meaning stay distinct and 
           />,
         );
       await show(read);
-      const id = host.querySelector('select')!.id;
+      const id = selectTrigger(host).id;
+      expect(id).not.toBe('');
       await show();
       expect(host.querySelector('[role="status"]')!.textContent).toBe(m.guide_loading());
       expect(host.querySelector('[role="alert"], select, button')).toBeNull();
@@ -516,7 +546,7 @@ test('loading, failure eligibility, empty and missing meaning stay distinct and 
       ] as const) {
         await show({ ok: false, reason });
         expect(host.querySelector('[role="alert"]')!.textContent).toBe(meaning);
-        expect(host.querySelector('[role="status"], select')).toBeNull();
+        expect(host.querySelector('[role="status"], select, [role="combobox"]')).toBeNull();
         expect(host.querySelector('button') !== null).toBe(eligible);
         if (eligible) await act(async () => host.querySelector('button')!.click());
       }
@@ -525,7 +555,7 @@ test('loading, failure eligibility, empty and missing meaning stay distinct and 
       expect(host.querySelector('[role="status"]')!.textContent).toBe(m.guide_empty());
       expect(host.querySelector('[role="alert"], select, button')).toBeNull();
       await show(read);
-      expect(host.querySelector('select')!.id).toBe(id);
+      expect(selectTrigger(host).id).toBe(id);
       const back =
         '/en/subjects/00000000-0000-4000-8000-000000000001/a-book/edit?property=schema%3Aauthor&statement=uncertain#value';
       await render(<DefinitionGuideLink locale="en" address={{ ...address, returnTo: back }} field />);
@@ -622,6 +652,9 @@ test('a delayed active Type result stays quiet after its query and focus intent 
         type.focus();
         keyboardClick(type);
       });
+      const panel = host.querySelector('[data-guide-selection]')!;
+      expect(document.activeElement).toBe(panel);
+      expect(panel.getAttribute('aria-busy')).toBe('true');
       const prefix = host.querySelector<HTMLInputElement>('input')!;
       prefix.focus();
       type.focus();
@@ -757,7 +790,7 @@ test('initial and retired-address completions stay silent across departure and r
       exact: async () => ({ ok: false, reason: 'no-match' }),
     };
     const show = (address: GuideAddress, initial?: GuideRead) =>
-      render(<DefinitionGuide address={address} locale="en" transport={transport} initial={initial} />);
+      render(<DefinitionGuide address={address} locale="en" transport={transport} {...(initial ? { initial } : {})} />);
     await show(fixture.address);
     const back = host.querySelector('a')!;
     back.focus();
@@ -772,6 +805,8 @@ test('initial and retired-address completions stay silent across departure and r
     await act(async () => oldCompletion({ ok: false, reason: 'unavailable' }));
     await show(fixture.address, read);
     expect(document.activeElement).toBe(back);
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(host.textContent).toContain(read.release.digest);
     expect(reads).toBe(2);
   });
 });

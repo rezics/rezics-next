@@ -8,6 +8,7 @@ import {
   isOrdinarySavedQuery,
   RuleEditLink,
   savedQueryResultsAddress,
+  SavedQueryResultsContext,
   savedQueryRuleReturn,
 } from '../src/library/saved-query-results.tsx';
 import {
@@ -27,6 +28,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
+const { LibraryApplicationBoundary } = await import('../src/session/library-application');
 const { DynamicCollectionPage } = await import('../src/library/dynamic-collection-page.tsx');
 const { loadEditableCollectionPage } = await import('../src/library/collection-load.ts');
 const { libraryNavigationQuery } = await import('../src/library/pins-read');
@@ -56,7 +58,7 @@ const savedPage = {
   retryAfterMs: 1000,
 };
 
-function renderPage(page: typeof savedPage & Record<string, unknown>, viewerId?: string | null) {
+function renderPage(page: typeof savedPage & Record<string, unknown>, viewerId?: string | null, returnTo?: string) {
   const locale = getLocale();
   const queries = new QueryClient({
     defaultOptions: { queries: { retry: false, refetchOnMount: false, gcTime: Infinity } },
@@ -86,7 +88,11 @@ function renderPage(page: typeof savedPage & Record<string, unknown>, viewerId?:
         createElement(
           RouterContextProvider,
           { router },
-          createElement(DynamicCollectionPage, { page, ...(viewerId === undefined ? {} : { viewerId }) }),
+          createElement(
+            LibraryApplicationBoundary,
+            null,
+            createElement(DynamicCollectionPage, { page, returnTo, ...(viewerId === undefined ? {} : { viewerId }) }),
+          ),
         ),
       ),
     );
@@ -140,6 +146,40 @@ test('ordinary saved identities omit builtinKind and never offer a built-in or p
       createElement(RuleEditLink, { collection: { ...saved, builtinKind: 'liked' }, viewerId: 'owner', allowed: true }),
     ),
   ).toBe('');
+});
+
+test('the owner can return from a Subject to the exact later window and its saved query directory without edit rights', () => {
+  const id = '019a0000-0000-7000-8000-000000000004';
+  const locale = getLocale();
+  const directory = `/${locale}/library/collections?layout=previews&cursor=directory%2B%2F%3D%3D`;
+  const page = {
+    ...savedPage,
+    id,
+    cursor: 'second/+== 雪',
+    viewerActions: { ...savedPage.viewerActions, actions: [] },
+    members: [{ subject: { ...savedPage.members[0]!.subject, id: '019a0000-0000-7000-8000-000000000042' } }],
+  };
+  const html = renderPage(page, 'owner', directory);
+  expect(html).toContain(m.rwsavedrun_directory());
+  expect(html).toContain(m.rwsavedrun_continued());
+  expect(html).not.toContain(m.rwsavedrun_last());
+  expect(html).not.toContain(m.library_rule_edit());
+  const links = [...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]!.replaceAll('&amp;', '&'));
+  expect(links).toContain(`${directory}#saved-query-row-${id}`);
+  const via = links.map((href) => new URL(href, 'https://site.test').searchParams.get('via')).find(Boolean);
+  expect(via).toBe(savedQueryResultsAddress(locale, id, page.cursor, {}, { returnTo: directory }));
+  for (const viewer of ['another-reader', null]) {
+    expect(renderPage(page, viewer, directory)).not.toContain(m.rwsavedrun_directory());
+  }
+  const expired = renderPage({ ...page, cursorRestarted: true }, 'owner', directory);
+  expect(expired).toContain(m.rwsavedrun_first());
+  expect(expired).not.toContain(m.rwsavedrun_continued());
+  expect(expired).not.toContain(m.rwsavedrun_last());
+  const unavailable = renderPage({ ...page, members: [], unavailable: true }, 'owner', directory);
+  expect(unavailable).toContain(m.rwsavedrun_directory());
+  expect(unavailable).toContain(m.library_dynamic_page_reader_first_page());
+  expect(unavailable).not.toContain(m.rwsavedrun_last());
+  expect(renderPage({ ...page, members: [] }, 'owner', directory)).toContain(m.rwsavedrun_directory());
 });
 
 test('rule returns retain the directory origin and reset only the result cursor after save', () => {
@@ -283,6 +323,24 @@ test('failed exact targets stay staged, public reads cannot commit private moves
   ).toBe(true);
   expect(failSavedQueryResultsWindowMove(queries, base, 'session', sessionScope, 'failed/+==')).toBe(true);
   expect(hasPendingSavedQueryResultsWindowTarget(queries, base, 'session', 'failed/+==')).toBe(true);
+  const returnTo = `/${getLocale()}/library/collections?layout=rows&cursor=directory%2B%2F`;
+  const failed = renderToStaticMarkup(
+    createElement(SavedQueryResultsContext, {
+      id: 'saved',
+      revision: 2,
+      cursor: 'failed/+==',
+      search: { type: 'schema:Book' },
+      layout: 'grid',
+      returnTo,
+      unavailable: true,
+      failedWindow: readSavedQueryResultsWindow(queries, base, 'session', sessionScope, 'failed/+=='),
+    }),
+  );
+  expect(failed).toContain(m.rwsavedrun_last());
+  expect(failed.replaceAll('&amp;', '&')).toContain(
+    savedQueryResultsAddress(getLocale(), 'saved', 'second', { type: 'schema:Book' }, { layout: 'grid', returnTo }),
+  );
+  expect(failed).not.toContain('failed%2F');
 
   admitSavedQueryResultsWindow(queries, base, 'anonymous', publicScope, 'failed/+==', false);
   expect(readSavedQueryResultsWindow(queries, base, 'session', sessionScope, 'failed/+==')).toMatchObject({
@@ -325,6 +383,8 @@ test('a saved results page keeps unique subjects, omits counts, notes and the bu
   const text = html.replace(/<[^>]*>/g, ' ');
   expect(html).toContain('Saved query');
   expect(html).toContain('A book');
+  expect(html).toContain('data-saved-query-review');
+  expect(html.indexOf('A book')).toBeLessThan(html.indexOf('data-saved-query-review'));
   expect(html).toContain('/collections/saved/rule');
   expect(html).toContain('/collections/saved/publish');
   expect(html).not.toContain(m.library_collection_builtin_rule());
@@ -333,8 +393,19 @@ test('a saved results page keeps unique subjects, omits counts, notes and the bu
   expect(text).not.toMatch(/\b\d+ items?\b/);
   expect(text).not.toMatch(/\bAdd\b/);
   expect(text).not.toMatch(/\bNote\b/);
-  expect(renderPage(savedPage, 'reader')).not.toContain('/collections/saved/rule');
-  expect(renderPage(savedPage, 'reader')).not.toContain('/collections/saved/publish');
+  const noRuleUpdate = renderPage(
+    {
+      ...savedPage,
+      viewerActions: { state: 'ready', actions: [{ action: 'collection:update', operations: ['collection.update'] }] },
+    },
+    'owner',
+  );
+  expect(noRuleUpdate).not.toContain('/collections/saved/rule');
+  expect(noRuleUpdate).toContain('/collections/saved/publish');
+  const reader = renderPage(savedPage, 'reader');
+  expect(reader).not.toContain('data-saved-query-review');
+  expect(reader).not.toContain('/collections/saved/rule');
+  expect(reader).not.toContain('/collections/saved/publish');
   expect(renderPage({ ...savedPage, builtinKind: 'everything' })).toContain(m.library_collection_builtin_rule());
   expect(renderPage({ ...savedPage, builtinKind: 'everything' }, 'owner')).not.toContain('/publish');
 });
@@ -394,9 +465,15 @@ test('restarted cursors and named stories keep recovery, empty, denied and unava
   const html = renderPage({ ...savedPage, cursor: 'expired', cursorRestarted: true, next: 'more' });
   expect(html).toContain(m.library_collections_cursor_reset());
   expect(html).toContain(m.library_dynamic_page_reader_first_page());
+  const owner = renderPage({ ...savedPage, cursor: 'expired', cursorRestarted: true, next: 'more' }, 'owner');
+  const edit = owner.match(/href="([^"]+\/saved\/rule\?returnTo=[^"]+)"/)?.[1];
+  expect(edit).toBeDefined();
+  const address = new URL(edit!, 'https://site.test').searchParams.get('returnTo');
+  expect(address).toBe(savedQueryResultsAddress(getLocale(), 'saved', undefined));
   const story = source('../src/stories/lists/collections/library-saved-query-results.stories.tsx');
   expect([...story.matchAll(/export const (\w+): Story/g)].map((match) => match[1])).toEqual([
     'OwnerReady',
+    'OwnerWithoutRuleGrant',
     'Empty',
     'Preparing',
     'Denied',

@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import { boundedReadWindow } from '../database/bounded-read-window.ts';
 import { routeOf } from '../route/route.ts';
-import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
+import type { CursorBinding } from '../tokens/cursor.ts';
+import { readHostedReleaseCursor, writeHostedReleaseCursor } from './hosted-release-cursor.ts';
 import { hostedViewerKey } from './hosted-catalogue-subject-cursor.ts';
 import { listHostedCataloguesForSubject, hostedSubjectPageLimit } from './hosted-catalogue-subject.ts';
 import {
@@ -18,6 +19,7 @@ import {
   type HostedChapterRole,
 } from './hosted-chapters-model.ts';
 import { resolveHostedOccurrenceMetadata, selectHostedCatalogue } from './hosted-chapters-reads.ts';
+import { prepareManuscriptTarget } from './manuscript-disclosure.ts';
 import { hostedCatalogue } from './hosted-chapters-store.ts';
 import { hasHostedReadingSubjectAssociation } from './hosted-reading-association.ts';
 import type { AnchoredPosition, ReadContext } from './model.ts';
@@ -47,11 +49,11 @@ export type HostedChapterRelease = Readonly<{
   title: string;
   chapterRole?: HostedChapterRole;
   language: string | null;
-  targetPostId: string;
   targetRevisionId: string;
   targetSha256: string;
   releasedAt: string;
-}>;
+}> &
+  (Readonly<{ targetPostId: string }> | Readonly<{ targetDocumentId: string }>);
 export type HostedChapterReleasePage = Readonly<{
   items: readonly HostedChapterRelease[];
   nextCursor: string | null;
@@ -112,21 +114,20 @@ type Frontier = { before: ChapterReleasePosition | null; emitted: Set<string>; i
 function resume(deps: HostedDependencies, binding: CursorBinding, token?: string): Frontier {
   const now = deps.clock().getTime();
   if (token === undefined) return { before: null, emitted: new Set(), issuedAt: now };
-  const cursor = decodeCursor(deps.tokens, binding, token, now);
-  if (!cursor.ok || cursor.after.length !== 5) throw new InvalidHostedCursorError();
-  const [releasedAt, occurrenceId, workId, emitted, issuedAt] = cursor.after;
+  const cursor = readHostedReleaseCursor(deps.tokens, binding, token, now);
+  if (cursor.after.length !== 4) throw new InvalidHostedCursorError();
+  const [releasedAt, occurrenceId, workId, emitted] = cursor.after;
   if (
     typeof releasedAt !== 'string' ||
     typeof occurrenceId !== 'string' ||
     typeof workId !== 'string' ||
-    typeof emitted !== 'string' ||
-    typeof issuedAt !== 'number'
+    typeof emitted !== 'string'
   )
     throw new InvalidHostedCursorError();
   return {
     before: { releasedAt, occurrenceId, workId },
     emitted: new Set(emitted ? emitted.split(',') : []),
-    issuedAt,
+    issuedAt: cursor.issuedAt,
   };
 }
 
@@ -146,11 +147,30 @@ async function disclose(
     );
     const { occurrence } = result.value;
     if (
+      result.value.catalogueId !== catalogueId ||
+      result.value.revisionId !== revisionId ||
+      occurrence.occurrenceId !== occurrenceId ||
       occurrence.availability !== 'available' ||
       occurrence.kind !== 'chapter' ||
+      ('documentId' in occurrence.target &&
+        (occurrence.target.catalogueId !== catalogueId || occurrence.target.documentId === catalogueId)) ||
       (language !== null && occurrence.selectedLanguage !== language)
     )
       return null;
+    // The opening can remain public while a selected manuscript is restricted during other page reads.
+    const guard =
+      'documentId' in occurrence.target
+        ? await prepareManuscriptTarget(deps, occurrence.target, context, false, {
+            membership: {
+              catalogueId,
+              publicationId: revisionId,
+              occurrenceId,
+              sourceRevisionId: occurrence.target.revisionId,
+            },
+            language: occurrence.selectedLanguage ?? null,
+          })
+        : undefined;
+    if (guard === null) return null;
     const item: HostedChapterRelease = {
       workId,
       editionId,
@@ -161,15 +181,28 @@ async function disclose(
       title: occurrence.title,
       ...('chapterRole' in result && result.chapterRole !== undefined ? { chapterRole: result.chapterRole } : {}),
       language: occurrence.selectedLanguage ?? null,
-      targetPostId: occurrence.target.postId,
+      ...('documentId' in occurrence.target
+        ? { targetDocumentId: occurrence.target.documentId }
+        : { targetPostId: occurrence.target.postId }),
       targetRevisionId: occurrence.target.revisionId,
       targetSha256: occurrence.target.sha256,
     };
-    return { item, anchors: result.anchors };
+    return { item, anchors: result.anchors, guard };
   } catch (error) {
     if (error instanceof ContentNotFoundError) return null;
     throw error;
   }
+}
+
+type Disclosure = NonNullable<Awaited<ReturnType<typeof disclose>>>;
+
+async function finishDisclosure({ guard, item, anchors }: Disclosure, currentPublicationId = item.releaseRevisionId) {
+  if (!guard) return { item, anchors };
+  const current = await guard.final(async (client) => {
+    if ((await hostedCatalogue(client, item.catalogueId))?.publication_id !== currentPublicationId)
+      throw new ContentNotFoundError();
+  });
+  return current && { item, anchors: [...anchors, current.anchor] };
 }
 
 async function finishStream(deps: HostedDependencies, stream: Stream, context: ReadContext) {
@@ -188,7 +221,7 @@ async function finishStream(deps: HostedDependencies, stream: Stream, context: R
     const result = await stream.finish(async (client) => {
       if ((await hostedCatalogue(client, catalogueId))?.publication_id !== revisionId) throw new ContentNotFoundError();
     });
-    return result.post.visibility === 'published' ? result.anchor : null;
+    return result.opening.visibility === 'published' ? result.anchor : null;
   } catch (error) {
     if (error instanceof ContentNotFoundError) return null;
     throw error;
@@ -203,7 +236,10 @@ async function selectStreams(deps: HostedDependencies, works: readonly HostedCha
   );
 }
 
-export type HostedBookSerialStart = Readonly<{ startedAt: string }>;
+export type HostedBookSerialStart = Readonly<{
+  startedAt: string;
+  startChapter: HostedChapterRelease;
+}>;
 
 /** The first explicitly published main chapter is a witness, not a fallback order.
  * Both its original publication and the current occurrence must still be disclosed. */
@@ -214,20 +250,28 @@ export async function readHostedBookSerialStarts(
 ): Promise<ReadonlyMap<string, HostedBookSerialStart | null>> {
   const streams = await selectStreams(deps, declarations(works), context);
   const starts = new Map<string, HostedBookSerialStart | null>(works.map(({ workId }) => [workId, null]));
-  await boundedReadWindow(streams, 4, async (stream) => {
+  const witnesses = await boundedReadWindow(streams, 4, async (stream) => {
     const origin = await snapshot(deps, stream.catalogueId, context, (client) =>
       hostedSerialStart(client, stream.catalogueId, stream.language),
     );
     if (!origin.value || origin.anchor.epoch !== stream.epoch) return;
     const { occurrenceId, revisionId, startedAt } = origin.value;
     const row = { stream, workId: stream.workId, occurrenceId, releasedAt: startedAt };
+    let original: Disclosure | null = null;
     if (revisionId !== stream.revisionId) {
-      const original = await disclose(deps, { ...row, stream: { ...stream, revisionId } }, context);
+      original = await disclose(deps, { ...row, stream: { ...stream, revisionId } }, context);
       if (original?.item.chapterRole !== 'main') return;
     }
     const current = await disclose(deps, row, context);
     if (current?.item.chapterRole !== 'main' || !(await finishStream(deps, stream, context))) return;
-    starts.set(stream.workId, { startedAt });
+    return { original, current, startedAt };
+  });
+  await boundedReadWindow(witnesses, 4, async (witness) => {
+    if (!witness) return;
+    const { original, current, startedAt } = witness;
+    if (original && !(await finishDisclosure(original, current.item.releaseRevisionId))) return;
+    if (!(await finishDisclosure(current))) return;
+    starts.set(current.item.workId, { startedAt, startChapter: current.item });
   });
   return starts;
 }
@@ -275,44 +319,51 @@ export async function listHostedChapterReleases(
   });
   for (const page of pages) anchors.push(page.anchor);
   const candidates = pages.flatMap((page) => page.rows).sort(newest);
-  const items: HostedChapterRelease[] = [];
+  const pending: Disclosure[] = [];
+  const skipped = new Map<string, number>();
   let index = 0;
-  for (; index < Math.min(HOSTED_PAGE_LIMIT, candidates.length) && items.length < limit; index++) {
+  for (; index < Math.min(HOSTED_PAGE_LIMIT, candidates.length) && pending.length < limit; index++) {
     const row = candidates[index]!;
-    if (frontier.emitted.has(row.workId)) continue;
+    if (frontier.emitted.has(row.workId)) {
+      if (!skipped.has(row.workId)) skipped.set(row.workId, index);
+      continue;
+    }
     const result = await disclose(deps, row, context);
     if (!result) continue;
-    anchors.push(...result.anchors);
-    items.push(result.item);
+    pending.push(result);
     if (query.order === 'updated') frontier.emitted.add(row.workId);
   }
   const disclosed = new Set<string>();
   for (const stream of active) {
-    if (!items.some((item) => item.workId === stream.workId)) continue;
+    if (!pending.some(({ item }) => item.workId === stream.workId)) continue;
     const final = await finishStream(deps, stream, context);
     if (!final) continue;
     anchors.push(final);
     disclosed.add(stream.workId);
   }
+  const closed = await boundedReadWindow(pending, 4, async (entry) =>
+    disclosed.has(entry.item.workId) ? finishDisclosure(entry) : null,
+  );
+  const items: HostedChapterRelease[] = [];
+  for (const [position, result] of closed.entries()) {
+    if (!result) {
+      // Updated must resume before any older occurrence skipped for this provisional choice.
+      const workId = pending[position]!.item.workId;
+      if (frontier.emitted.delete(workId)) index = Math.min(index, skipped.get(workId) ?? index);
+      continue;
+    }
+    anchors.push(...result.anchors);
+    items.push(result.item);
+  }
   const last = candidates[index - 1];
   const more = candidates.slice(index).some((row) => !frontier.emitted.has(row.workId));
   const nextCursor =
     last && more
-      ? encodeCursor(
-          deps.tokens,
-          binding,
-          {
-            epoch: last.stream.epoch,
-            after: [
-              last.releasedAt,
-              last.occurrenceId,
-              last.workId,
-              [...frontier.emitted].join(','),
-              frontier.issuedAt,
-            ],
-          },
-          frontier.issuedAt,
-        )
+      ? writeHostedReleaseCursor(deps.tokens, binding, {
+          epoch: last.stream.epoch,
+          after: [last.releasedAt, last.occurrenceId, last.workId, [...frontier.emitted].join(',')],
+          issuedAt: frontier.issuedAt,
+        })
       : null;
-  return { value: { items: items.filter((item) => disclosed.has(item.workId)), nextCursor }, anchors };
+  return { value: { items, nextCursor }, anchors };
 }

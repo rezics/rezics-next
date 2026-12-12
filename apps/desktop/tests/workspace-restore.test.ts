@@ -95,9 +95,18 @@ test('accepts only a canonical Book chapter locator alongside the existing Subje
     };
     writeWorkspaceState(path, snapshot);
     expect(readWorkspaceState(path)).toEqual(snapshot);
-    for (const invalid of [`https://rezics.com${chapter}`, chapter + '&language=fr', chapter + '#paragraph']) {
+    const manuscript = chapter.replace('bodyPost=' + subjectId, 'bodyDocument=0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e02');
+    const restored = { ...snapshot, chapter: manuscript };
+    writeWorkspaceState(path, restored);
+    expect(readWorkspaceState(path)).toEqual(restored);
+    for (const invalid of [
+      `https://rezics.com${chapter}`,
+      chapter + '&language=fr',
+      chapter + '#paragraph',
+      manuscript + '&bodyPost=' + subjectId,
+    ]) {
       expect(() => writeWorkspaceState(path, { ...snapshot, chapter: invalid })).toThrow(TypeError);
-      expect(readWorkspaceState(path)).toEqual(snapshot);
+      expect(readWorkspaceState(path)).toEqual(restored);
     }
   });
 });

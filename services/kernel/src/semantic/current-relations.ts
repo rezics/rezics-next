@@ -179,7 +179,12 @@ export async function currentRelationFacts(
   client: CommandTransaction,
   routeKey: Uint8Array | undefined,
   candidates: readonly CurrentRelationCandidate[],
-  options: { sourceFences?: 'caller'; previews?: readonly GlobalRelationPreview[] } = {},
+  options: {
+    sourceFences?: 'caller';
+    previews?: readonly GlobalRelationPreview[];
+    /** Detail alone may display deprecated alternatives. They never enter the current relation map. */
+    deprecatedBySelection?: Map<FactRow, readonly FactRow[]>;
+  } = {},
 ): Promise<Map<string, FactRow>> {
   if (candidates.length > 500) throw new RangeError('Current relation checks accept at most 500 candidates');
   const facts = new Map<string, FactRow>();
@@ -331,8 +336,15 @@ export async function currentRelationFacts(
       );
       for (const entry of group) {
         const fact = view.facts.find((candidate) => candidate.statement_id === entry.candidate.candidate);
-        if (fact && (await matchesCandidate(client, fact, entry.candidate)))
-          facts.set(currentRelationKey(entry.candidate), fact);
+        if (!fact || !(await matchesCandidate(client, fact, entry.candidate))) continue;
+        facts.set(currentRelationKey(entry.candidate), fact);
+        if (options.deprecatedBySelection) {
+          // slotView has already applied Context inheritance and viewer-specific hiding.
+          const alternatives = view.facts.filter(
+            (row) => row !== fact && (row.body as { rank?: string }).rank === 'deprecated',
+          );
+          if (alternatives.length) options.deprecatedBySelection.set(fact, alternatives);
+        }
       }
     }
   }

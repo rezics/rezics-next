@@ -1,3 +1,4 @@
+import { manuscriptMediaQuery, type ManuscriptMediaSelection } from './manuscript.ts';
 import { knowledgeMediaQuery, type KnowledgeMediaSelection } from '@rezics/definitions/knowledge-media';
 import { createKernelClient, type KernelClient } from '@rezics/client';
 import type { ZoneImagePurpose } from '@rezics/composition';
@@ -198,10 +199,15 @@ export async function authorizeDownload(
   variant: string,
   credential: string | null,
   knowledge?: KnowledgeMediaSelection,
+  manuscript?: ManuscriptMediaSelection,
 ): Promise<DownloadDecision> {
   try {
     const { data, error } = await client.media({ id }).$authorizeDownload.get({
-      query: { variant, ...(knowledge ? knowledgeMediaQuery(knowledge) : {}) },
+      query: {
+        variant,
+        ...(knowledge ? knowledgeMediaQuery(knowledge) : {}),
+        ...(manuscript ? manuscriptMediaQuery(manuscript) : {}),
+      },
       headers: viewerHeaders(credential),
     });
     if (error) throwClientError(error);

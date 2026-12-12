@@ -576,9 +576,16 @@ export const SharedReadingAndReturn: Story = {
     await expect(canvas.queryByRole('button', { name: m.knowledge_private_save({}, options) })).toBeNull();
     await expect(canvas.queryByRole('textbox', { name: m.knowledge_private_document_title({}, options) })).toBeNull();
     const back = canvas.getByRole('link', { name: m.knowledge_navigation_return({}, options) });
+    await expect(back).not.toHaveAttribute('aria-current');
     back.focus();
     await userEvent.keyboard('{Enter}');
-    await expect(await canvas.findByRole('link', { name })).toHaveAttribute('aria-current', 'page');
+    const selected = await canvas.findByRole('link', { name });
+    await expect(selected).toHaveAttribute('aria-current', 'page');
+    const notebook = selected.closest<HTMLElement>('[data-private-knowledge-navigation]');
+    if (!notebook) throw new Error('Expected the selected document in the notebook outline');
+    await expect(
+      within(notebook).getByRole('link', { name: m.knowledge_navigation_heading({}, options) }),
+    ).not.toHaveAttribute('aria-current');
   },
 };
 

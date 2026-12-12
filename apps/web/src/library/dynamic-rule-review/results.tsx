@@ -28,7 +28,7 @@ type ReviewState =
   | { binding: string; phase: 'closed' | 'reading' | 'denied' | 'unavailable' }
   | { binding: string; phase: 'ready'; page: Extract<RulePage, { state: 'ready' }> };
 
-const buttonClass = 'h-auto min-h-7 min-w-0 max-w-full break-words';
+const buttonClass = 'h-auto min-h-11 min-w-0 max-w-full whitespace-normal wrap-anywhere sm:min-h-9';
 
 /**
  * An owner-only private read joins the admitted rule basis to this exact dynamic results page.
@@ -39,7 +39,7 @@ export function DynamicRuleResultsReview({
   page,
   pageObservation = 0,
   viewerId,
-  resultsHref,
+  editResultsHref,
   read = async (id) => {
     const { readCollectionRule } = await import('../collection-rule-actions');
     return readCollectionRule({ data: id });
@@ -48,7 +48,7 @@ export function DynamicRuleResultsReview({
   page: ResultsPage;
   pageObservation?: number;
   viewerId: string | null;
-  resultsHref: string;
+  editResultsHref: string | undefined;
   read?: (id: string) => Promise<RulePage>;
 }) {
   const owner = useCollectionOwnerCurrent(JSON.stringify(['dynamic-rule-results', page.id]), true);
@@ -135,43 +135,41 @@ export function DynamicRuleResultsReview({
   }
 
   return (
-    <section className="min-w-0 space-y-3 border-t border-border pt-4" aria-labelledby={headingId}>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 space-y-1">
-          <h2 id={headingId} className="text-lg font-semibold">
-            {m.library_rule_results_heading()}
-          </h2>
-          <p className="max-w-prose text-sm text-muted-foreground">{m.library_rule_review_no_evaluation()}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {visible.phase === 'ready' ? (
-            <Button type="button" variant="outline" className={buttonClass} onClick={closeReview}>
-              {m.library_rule_results_close()}
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="outline"
-              className={buttonClass}
-              disabled={visible.phase === 'reading' || !ownerCurrentRef.current()}
-              onClick={() => void openReview()}
-            >
-              {visible.phase === 'reading'
-                ? m.library_rule_results_loading()
-                : visible.phase === 'unavailable' || visible.phase === 'denied'
-                  ? m.library_rule_results_retry()
-                  : m.library_rule_results_review()}
-            </Button>
-          )}
-          <RuleEditLink
-            collection={{ id: page.id, curatorAccountId: ownerId, membershipKind: 'dynamic' }}
-            viewerId={viewerId}
-            allowed={liveOwner()}
-            resultsHref={resultsHref}
+    <section className="min-w-0 max-w-full space-y-3" aria-labelledby={headingId}>
+      <h2 id={headingId} className="sr-only">
+        {m.library_rule_details()}
+      </h2>
+      <div className="flex flex-wrap gap-2">
+        {visible.phase === 'ready' ? (
+          <Button type="button" variant="outline" className={buttonClass} onClick={closeReview}>
+            {m.library_rule_results_close()}
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="outline"
             className={buttonClass}
-          />
-        </div>
+            disabled={visible.phase === 'reading' || !ownerCurrentRef.current()}
+            onClick={() => void openReview()}
+          >
+            {visible.phase === 'reading'
+              ? m.library_rule_results_loading()
+              : visible.phase === 'unavailable' || visible.phase === 'denied'
+                ? m.library_rule_results_retry()
+                : m.library_rule_results_review()}
+          </Button>
+        )}
+        <RuleEditLink
+          collection={{ id: page.id, curatorAccountId: ownerId, membershipKind: 'dynamic' }}
+          viewerId={viewerId}
+          allowed={visible.phase === 'ready' && liveOwner() && !!editResultsHref}
+          resultsHref={editResultsHref}
+          className={buttonClass}
+        />
       </div>
+      {visible.phase !== 'closed' ? (
+        <p className="max-w-prose text-sm text-muted-foreground">{m.library_rule_review_no_evaluation()}</p>
+      ) : null}
       {visible.phase === 'reading' ? <p role="status">{m.library_rule_results_loading()}</p> : null}
       {visible.phase === 'denied' ? <p role="alert">{m.library_rule_denied()}</p> : null}
       {visible.phase === 'unavailable' ? <p role="alert">{m.library_rule_unavailable()}</p> : null}

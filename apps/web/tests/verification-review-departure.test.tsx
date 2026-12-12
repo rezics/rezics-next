@@ -1,37 +1,13 @@
 import { expect, test } from 'bun:test';
-import { dirname } from 'node:path';
+import './verification-review-dom';
+import { chooseSelect } from './select-interaction';
+import { selectTrigger, selectValue } from './support/select';
 import { createRequire } from 'node:module';
-import { act } from 'react';
-import { useState } from 'react';
+import { act, useState } from 'react';
 import type { AccountPage, Operation, OperationResult } from '../src/account-verification/transport';
 import { request } from '../src/stories/account/verification/fixtures';
 
 test('verification departures preserve all reviewed drafts and original commands, then retire responses on Leave or authority replacement', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://site.test/en/review' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    sessionStorage: window.sessionStorage,
-    HTMLElement: window.HTMLElement,
-    HTMLFormElement: window.HTMLFormElement,
-    Element: window.Element,
-    Node: window.Node,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    scrollTo: window.scrollTo.bind(window),
-    matchMedia: window.matchMedia.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
   const { createRoot } = await import('react-dom/client');
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } =
     await import('@tanstack/react-router');
@@ -116,9 +92,10 @@ test('verification departures preserve all reviewed drafts and original commands
     ),
   });
   const router = createRouter({
-    history: createMemoryHistory({ initialEntries: ['/en/review'] }),
+    history: createMemoryHistory({ initialEntries: ['/en/review/account-verifications'] }),
     routeTree: base.addChildren([
-      createRoute({ getParentRoute: () => base, path: '/en/review', component: review }),
+      createRoute({ getParentRoute: () => base, path: '/en/review/account-verifications', component: review }),
+      createRoute({ getParentRoute: () => base, path: '/en/accounts', component: () => <h1>{m.av_accounts()}</h1> }),
       createRoute({
         getParentRoute: () => base,
         path: '/en/accounts/$id/verification',
@@ -134,11 +111,6 @@ test('verification departures preserve all reviewed drafts and original commands
       }),
     ]),
   });
-  const render = async () =>
-    act(async () => {
-      await router.invalidate();
-      root.render(<RouterProvider router={router} />);
-    });
   const click = async (node: HTMLElement) =>
     act(async () => {
       await user.click(node);
@@ -154,24 +126,19 @@ test('verification departures preserve all reviewed drafts and original commands
       throw new Error(`Missing button: ${label}`);
     })();
   const fields = () => [...host.querySelectorAll('textarea')];
-  const fill = async (index: number, value: string) =>
-    act(async () => {
-      const field = fields()[index]!;
-      Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')!.set!.call(field, value);
-      field.dispatchEvent(new window.Event('input', { bubbles: true }));
-    });
+  const fill = async (index: number, value: string) => {
+    const field = fields()[index]!;
+    const evidence = field.closest('details');
+    if (evidence && !evidence.open) await click(evidence.querySelector('summary')!);
+    await act(async () => user.type(field, value));
+  };
   const popup = () => document.querySelector<HTMLElement>('[role="alertdialog"]');
   const unload = () => {
     const event = new window.Event('beforeunload', { cancelable: true });
     window.dispatchEvent(event);
     return event.defaultPrevented;
   };
-  const formSubmit = async (index = 0) =>
-    act(async () => {
-      host
-        .querySelectorAll('form')
-        [index]!.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
-    });
+  const formSubmit = () => click(host.querySelector<HTMLButtonElement>('form button[type="submit"]')!);
   const choose = async (leave: boolean, local = false) =>
     click(
       button(
@@ -185,14 +152,9 @@ test('verification departures preserve all reviewed drafts and original commands
       root.render(<RouterProvider router={router} />);
     });
     expect(unload()).toBe(false);
-    for (const details of host.querySelectorAll('details')) details.open = true;
     await fill(0, 'First evidence checked');
     await fill(1, 'Second evidence checked');
-    await act(async () => {
-      const select = host.querySelector('select')!;
-      select.value = 'reject';
-      select.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+    await chooseSelect(selectTrigger(host), m.av_reject());
     await formSubmit();
     expect(unload()).toBe(true);
     const next = button(m.av_next_page());
@@ -202,7 +164,7 @@ test('verification departures preserve all reviewed drafts and original commands
     expect(page).toBe(0);
     expect(history).toEqual([]);
     expect(fields().map((field) => field.value)).toEqual(['First evidence checked', 'Second evidence checked']);
-    expect(host.querySelector('select')!.value).toBe('reject');
+    expect(selectValue(selectTrigger(host))).toBe('reject');
     expect(host.textContent).toContain(m.av_confirm({ action: m.av_reject() }));
     expect(document.activeElement).toBe(next);
     await click(next);
@@ -213,11 +175,7 @@ test('verification departures preserve all reviewed drafts and original commands
     expect(fields()[0]!.value).toBe('');
     expect(unload()).toBe(false);
     await fill(0, 'Second window draft');
-    await act(async () => {
-      const select = host.querySelector('select')!;
-      select.value = 'reject';
-      select.dispatchEvent(new window.Event('change', { bubbles: true }));
-    });
+    await chooseSelect(selectTrigger(host), m.av_reject());
     await formSubmit();
     expect(host.textContent).toContain(m.av_confirm({ action: m.av_reject() }));
     expect(unload()).toBe(true);
@@ -232,7 +190,7 @@ test('verification departures preserve all reviewed drafts and original commands
     expect(history).toEqual([0]);
     expect(movements).toBe(beforePreviousLeave);
     expect(fields()[0]!.value).toBe('Second window draft');
-    expect(host.querySelector('select')!.value).toBe('reject');
+    expect(selectValue(selectTrigger(host))).toBe('reject');
     expect(host.textContent).toContain(m.av_confirm({ action: m.av_reject() }));
     await click(await waitFor(() => button(m.av_previous_page(), host)));
     await choose(true, true);
@@ -247,7 +205,7 @@ test('verification departures preserve all reviewed drafts and original commands
     await act(async () => calls[0]!.resolve({ state: 'uncertain' }));
     await click(host.querySelector<HTMLAnchorElement>('a[href*="/verification"]')!);
     await choose(false);
-    expect(router.state.location.pathname).toBe('/en/review');
+    expect(router.state.location.pathname).toBe('/en/review/account-verifications');
     expect(fields()[0]!.value).toBe('Unresolved original reason');
     await click(button(m.av_resume({ action: m.av_approve() })));
     expect(calls[1]!.input).toEqual(calls[0]!.input);
@@ -265,9 +223,8 @@ test('verification departures preserve all reviewed drafts and original commands
     await formSubmit();
     await act(async () => calls[2]!.resolve({ state: 'accepted', reversal: 'revoked' }));
     expect(unload()).toBe(false);
-    await act(async () => {
-      await router.navigate({ to: '/en/review' });
-    });
+    await click(host.querySelector<HTMLAnchorElement>('a[href="/en/review/account-verifications"]')!);
+    expect(router.state.location.pathname).toBe('/en/review/account-verifications');
     await fill(0, 'Detached window reason');
     const detachedNext = button(m.av_next_page());
     const selectedHistory = [...history];
@@ -298,13 +255,11 @@ test('verification departures preserve all reviewed drafts and original commands
     });
     expect(unload()).toBe(false);
     expect(popup()).toBeNull();
+    await click(host.querySelector<HTMLAnchorElement>('a[href="/en/accounts"]')!);
+    expect(router.state.location.pathname).toBe('/en/accounts');
+    expect(host.querySelector('h1')?.textContent).toBe(m.av_accounts());
   } finally {
     await act(async () => root.unmount());
     overwriteGetLocale(oldLocale);
-    await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
   }
 });

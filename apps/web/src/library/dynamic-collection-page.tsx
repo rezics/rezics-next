@@ -1,3 +1,4 @@
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { CollectionReadingToolbar } from './collection-reading-toolbar';
 import { CollectionFilteredActions } from './collection-filtered-actions';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -5,7 +6,6 @@ import { cn } from '@rezics/ui/utils';
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { displayLibraryTitle } from './title';
 import type { DynamicCollectionPage as DynamicCollectionPageData } from './dynamic-collection';
 import type { DynamicMembersResult } from './collection-load';
 import { CollectionFilterFeedback, CollectionFilters } from './collection-filters';
@@ -13,13 +13,18 @@ import { PinControlView, usePinControlActions } from './pin-control';
 import { CurrentLibraryNavigation } from './library-nav';
 import { useCurrentLibraryNavigation } from './pins-current';
 import { FollowTargetControl } from './follow-target-control';
-import { CollectionReadActions, CollectionReadMembers } from './collection-reading';
+import { CollectionReadActions, CollectionReadMembers, CollectionReadingTools } from './collection-reading';
 import { CollectionMembersStatus } from './collection-members-status';
-import { collectionComparisonHref } from './collection-comparison/model';
+import { copyCollectionMemberReference } from './collection-member-details';
 import { collectionViewerProjection } from './collection-viewer/model';
 import { CollectionPresentationSummary } from './showcase-collection/presentation';
 import { CollectionHeader } from './collection-header';
-import { isOrdinarySavedQuery, RuleEditLink, savedQueryResultsAddress } from './saved-query-results';
+import {
+  isOrdinarySavedQuery,
+  RuleEditLink,
+  savedQueryResultsAddress,
+  SavedQueryResultsContext,
+} from './saved-query-results';
 import { admitsCollectionOperation } from './collection-records';
 import { CollectionAccessState } from './collection-access';
 import { SavedQueryManagement } from './saved-query-management';
@@ -27,7 +32,7 @@ import { SavedQueryPublicationAction, savedQueryPublicationActionClassName } fro
 import { publicationHref } from './collection-publication-link';
 import { useOperationAdmission } from '../kernel/exposure';
 import { BuiltinCollectionMetadata } from './builtin-collection-metadata';
-import { SavedFilterReviewEntry, SavedFilterReviewScopeBoundary } from './saved-filter-review';
+import { SavedFilterReviewEntry } from './saved-filter-review';
 import type { ManagedSavedQuery } from './saved-query-management/controller';
 import type { QueryKey } from '@tanstack/react-query';
 import type { RulePage } from './collection-rule-read';
@@ -236,7 +241,21 @@ function DynamicCollectionPageLifetime({
     if (membersReady) {
       const admitted = windowNavigation.admit(current);
       if (admitted.changed) setWindowObservation((value) => value + 1);
-      if (admitted.focus?.keyboard && admitted.focus.eligible()) resultsHeading.current?.focus();
+      const heading = resultsHeading.current;
+      if (admitted.focus?.keyboard && admitted.focus.eligible()) heading?.focus();
+      // Rule return can show the public loader before the owner's results replace it.
+      // Complete the shell's focus handoff only while its main region still owns focus.
+      else if (
+        admitted.changed &&
+        !windows?.pendingTarget &&
+        !current.cursorRestarted &&
+        viewerId &&
+        viewerId === current.curatorAccountId &&
+        heading &&
+        heading.ownerDocument.activeElement === heading.closest('main#main-content')
+      ) {
+        heading.focus({ preventScroll: true });
+      }
     } else if (
       current.unavailable ||
       current.filterStatus === 'unsupported' ||
@@ -245,7 +264,7 @@ function DynamicCollectionPageLifetime({
     ) {
       if (windowNavigation.fail(current)) setWindowObservation((value) => value + 1);
     }
-  }, [current, membersReady, incompleteFilter, windowNavigation, windowObservation]);
+  }, [current, membersReady, incompleteFilter, viewerId, windowNavigation, windowObservation, windows?.pendingTarget]);
   function activateWindow(event: MouseEvent<HTMLAnchorElement>, target: ResultsCursor, movement: ResultsWindowMove) {
     if (
       !windowNavigation ||
@@ -279,24 +298,50 @@ function DynamicCollectionPageLifetime({
     current.curatorAccountId === viewerId &&
     (current.builtinKind === 'everything' || current.builtinKind === 'state');
   const ownerResults = Boolean(saved && viewerId && current.curatorAccountId === viewerId);
+  const canEditRule =
+    ownerResults && admitsCollectionOperation(current.viewerActions, 'collection:update', 'collection_rule.update');
   const savedIdentity = {
     id: current.id,
     curatorAccountId: current.curatorAccountId ?? null,
     membershipKind: 'dynamic' as const,
     ...(current.builtinKind ? { builtinKind: current.builtinKind } : {}),
   };
-  const resultsHref = savedQueryResultsAddress(locale, current.id, current.cursor, search, { layout, returnTo });
+  const resultCursor = current.cursorRestarted ? undefined : current.cursor;
+  const resultsHref = savedQueryResultsAddress(locale, current.id, resultCursor, search, { layout, returnTo });
   const firstPageHref = savedQueryResultsAddress(locale, current.id, undefined, search, { layout, returnTo });
   if (access === 'denied') return <CollectionAccessState state="not-found" />;
   if (access === 'closed') return <p role="alert">{m.platform_closed_message()}</p>;
   const reviewScope =
     saved && viewerId && current.curatorAccountId === viewerId
-      ? { id: current.id, title: current.title, ownerId: current.curatorAccountId, viewerId }
+      ? {
+          id: current.id,
+          title: current.title,
+          ownerId: current.curatorAccountId,
+          viewerId,
+          editResultsHref: canEditRule ? resultsHref : undefined,
+        }
       : null;
   return (
-    <div className="w-full min-w-0 space-y-6 text-foreground">
+    <div className="w-full min-w-0 space-y-3 text-foreground sm:space-y-4">
       <CurrentLibraryNavigation current={{ collectionId: current.id }} pins={pins} collections={collections} />
-      <article className="w-full min-w-0 space-y-6 text-foreground">
+      <article
+        className={cn(
+          'mx-auto w-full min-w-0 space-y-3 text-foreground sm:space-y-4',
+          layout === 'grid' ? 'max-w-6xl' : 'max-w-4xl',
+        )}
+      >
+        {ownerResults && (
+          <SavedQueryResultsContext
+            id={current.id}
+            revision={current.revision}
+            cursor={resultCursor}
+            layout={layout}
+            search={search}
+            returnTo={returnTo}
+            unavailable={current.unavailable}
+            failedWindow={!membersReady && !current.cursorRestarted ? windows : undefined}
+          />
+        )}
         <CollectionHeader
           collection={current}
           description={current.description}
@@ -308,10 +353,7 @@ function DynamicCollectionPageLifetime({
               <RuleEditLink
                 collection={savedIdentity}
                 viewerId={viewerId}
-                allowed={
-                  ownerResults &&
-                  admitsCollectionOperation(current.viewerActions, 'collection:update', 'collection_rule.update')
-                }
+                allowed={canEditRule}
                 resultsHref={resultsHref}
               />
               <SavedQueryPublicationAction collection={savedIdentity} viewerId={viewerId} allowed={ownerResults} />
@@ -326,56 +368,26 @@ function DynamicCollectionPageLifetime({
               <FollowTargetControl targetId={current.id} following={current.following ?? null} />
             </>
           }
-        >
-          {canPublishBuiltin && readCurrent && current.revision !== undefined && current.visibility ? (
-            <BuiltinCollectionMetadata
-              collectionId={current.id}
-              revision={current.revision}
-              title={current.title}
-              description={current.description}
-              visibility={current.visibility}
-              readCurrent={readCurrent}
-              onRead={(next) => {
-                if (!active.current) return;
-                setCurrent(next);
-                observed.current += 1;
-                setObservation(observed.current);
-              }}
-            />
-          ) : null}
-          <CollectionPresentationSummary
-            dynamic
-            kind={current.presentationKindSource === 'owner' ? current.presentationKind : null}
-          />
-        </CollectionHeader>
-        <SavedQueryManagement
-          key={observation}
-          page={current}
-          viewerId={viewerId}
-          {...(queryKey === undefined ? {} : { queryKey })}
-          {...(readCurrent === undefined ? {} : { readCurrent })}
-          {...(returnTo === undefined ? {} : { returnTo })}
-          onMetadata={(metadata: ManagedSavedQuery) => {
-            if (!active.current || observed.current !== observation || metadata.id !== id) return;
-            setCurrent((value) =>
-              value.id !== metadata.id
-                ? value
-                : {
-                    ...value,
-                    title: metadata.title,
-                    description: metadata.description ?? null,
-                    ...(metadata.revision === undefined ? {} : { revision: metadata.revision }),
-                    ...(metadata.curatorAccountId === undefined ? {} : { curatorAccountId: metadata.curatorAccountId }),
-                    ...(metadata.visibility === undefined ? {} : { visibility: metadata.visibility }),
-                    ...(metadata.viewerActions === undefined ? {} : { viewerActions: metadata.viewerActions }),
-                  },
-            );
-          }}
         />
-        <p className="text-sm text-muted-foreground">{m.library_collection_social_unavailable()}</p>
+        {canPublishBuiltin && readCurrent && current.revision !== undefined && current.visibility ? (
+          <BuiltinCollectionMetadata
+            collectionId={current.id}
+            revision={current.revision}
+            title={current.title}
+            description={current.description}
+            visibility={current.visibility}
+            readCurrent={readCurrent}
+            onRead={(next) => {
+              if (!active.current) return;
+              setCurrent(next);
+              observed.current += 1;
+              setObservation(observed.current);
+            }}
+          />
+        ) : null}
         {copyFailure ? <p role="alert">{m.error_message()}</p> : null}
         {saved ? null : <p className="text-sm text-muted-foreground">{m.library_collection_builtin_rule()}</p>}
-        <p ref={resultNotice} tabIndex={-1} role="status" aria-live="polite" className="outline-offset-4">
+        <p ref={resultNotice} tabIndex={-1} role="status" aria-live="polite" className="outline-offset-4 empty:sr-only">
           {retrying
             ? m.library_dynamic_retry_pending()
             : observation > 0 && membersReady
@@ -383,35 +395,24 @@ function DynamicCollectionPageLifetime({
               : null}
         </p>
         {current.cursorRestarted ? <p role="status">{m.library_collections_cursor_reset()}</p> : null}
-        {saved && viewerId && current.curatorAccountId === viewerId ? (
-          <DynamicRuleResultsReview
-            page={current}
-            pageObservation={observation}
-            viewerId={viewerId}
-            resultsHref={resultsHref}
-            {...(propsReadRule === undefined ? {} : { read: propsReadRule })}
-          />
-        ) : null}
         <CollectionReadingToolbar
           value={layout ?? 'list'}
           href={(next) =>
-            savedQueryResultsAddress(locale, current.id, current.cursor, search, { layout: next, returnTo })
+            savedQueryResultsAddress(locale, current.id, resultCursor, search, { layout: next, returnTo })
           }
         >
-          <SavedFilterReviewScopeBoundary key={observation} scope={reviewScope}>
-            {current.filterProperties && current.filterParams ? (
-              <CollectionFilters
-                id={current.id}
-                type={current.filterType}
-                properties={current.filterProperties}
-                params={current.filterParams}
-                {...(current.filterReleaseKey ? { filterReleaseKey: current.filterReleaseKey } : {})}
-                viewerKey={viewerId ?? 'anonymous'}
-              />
-            ) : (
-              <SavedFilterReviewEntry />
-            )}
-          </SavedFilterReviewScopeBoundary>
+          {current.filterProperties && current.filterParams ? (
+            <CollectionFilters
+              key={observation}
+              inspectType={!!reviewScope}
+              id={current.id}
+              type={current.filterType}
+              properties={current.filterProperties}
+              params={current.filterParams}
+              {...(current.filterReleaseKey ? { filterReleaseKey: current.filterReleaseKey } : {})}
+              viewerKey={viewerId ?? 'anonymous'}
+            />
+          ) : null}
         </CollectionReadingToolbar>
         <CollectionFilterFeedback
           id={current.id}
@@ -432,14 +433,6 @@ function DynamicCollectionPageLifetime({
           )}
           {...(current.unavailable !== undefined ? { unavailable: current.unavailable } : {})}
         />
-        <CollectionFilteredActions
-          key={observation}
-          page={current}
-          address={JSON.stringify([current.id, current.cursor, search, queryKey])}
-          removalBoundary={JSON.stringify([current.visibility, current.cursor, search])}
-          readReady={membersReady}
-          isCurrent={() => active.current}
-        />
         {current.preparing ? (
           current.filterStatus === 'preparing' ? null : (
             <CollectionMembersStatus state="preparing" headingLevel={2} />
@@ -457,14 +450,7 @@ function DynamicCollectionPageLifetime({
             currentHref={resultsHref}
             collection={{ ...(current.builtinKind ? { builtinKind: current.builtinKind } : {}) }}
             viewerProjection={collectionViewerProjection(current.viewerFacts, current.provenance, viewerId, mounted)}
-            onCopy={({ subject }) => {
-              if (!subject) return;
-              const title = displayLibraryTitle(subject.label, locale).text;
-              return navigator.clipboard.writeText(
-                new URL(collectionComparisonHref(subject.id, title, locale, resultsHref, undefined), location.origin)
-                  .href,
-              );
-            }}
+            onCopy={copyCollectionMemberReference}
           />
         ) : null}
         {current.unavailable || (current.preparing && retries >= 3) || explicitRetry ? (
@@ -539,6 +525,68 @@ function DynamicCollectionPageLifetime({
             ) : null}
           </nav>
         ) : null}
+        <SavedQueryManagement
+          key={observation}
+          page={current}
+          viewerId={viewerId}
+          {...(queryKey === undefined ? {} : { queryKey })}
+          {...(readCurrent === undefined ? {} : { readCurrent })}
+          {...(returnTo === undefined ? {} : { returnTo })}
+          onMetadata={(metadata: ManagedSavedQuery) => {
+            if (!active.current || observed.current !== observation || metadata.id !== id) return;
+            setCurrent((value) =>
+              value.id !== metadata.id
+                ? value
+                : {
+                    ...value,
+                    title: metadata.title,
+                    description: metadata.description ?? null,
+                    ...(metadata.revision === undefined ? {} : { revision: metadata.revision }),
+                    ...(metadata.curatorAccountId === undefined ? {} : { curatorAccountId: metadata.curatorAccountId }),
+                    ...(metadata.visibility === undefined ? {} : { visibility: metadata.visibility }),
+                    ...(metadata.viewerActions === undefined ? {} : { viewerActions: metadata.viewerActions }),
+                  },
+            );
+          }}
+        />
+        {reviewScope ? (
+          <NativeDisclosure label={m.library_rule_results_heading()} data-saved-query-review="">
+            <div className="flex min-w-0 flex-wrap items-start gap-3">
+              <SavedFilterReviewEntry key={observation} scope={reviewScope} />
+              <DynamicRuleResultsReview
+                page={current}
+                pageObservation={observation}
+                viewerId={reviewScope.viewerId}
+                editResultsHref={reviewScope.editResultsHref}
+                {...(propsReadRule === undefined ? {} : { read: propsReadRule })}
+              />
+            </div>
+          </NativeDisclosure>
+        ) : null}
+        <CollectionReadingTools
+          actions={
+            viewerId ? (
+              <CollectionFilteredActions
+                key={observation}
+                page={current}
+                address={JSON.stringify([current.id, current.cursor, search, queryKey])}
+                removalBoundary={JSON.stringify([current.visibility, current.cursor, search])}
+                readReady={membersReady}
+                isCurrent={() => active.current}
+              />
+            ) : null
+          }
+          details={
+            <div className="space-y-3">
+              {' '}
+              <CollectionPresentationSummary
+                dynamic
+                kind={current.presentationKindSource === 'owner' ? current.presentationKind : null}
+              />
+              <p className="text-sm text-muted-foreground">{m.library_collection_social_unavailable()}</p>
+            </div>
+          }
+        />
       </article>
     </div>
   );

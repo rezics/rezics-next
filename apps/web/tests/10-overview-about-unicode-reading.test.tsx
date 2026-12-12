@@ -103,15 +103,16 @@ test('mounted About keeps complete Unicode characters and the full admitted docu
     const plan = planReads(platformRegistry, composition, { subject: body.subject.id });
     expect(Object.values(plan.reads).every((read) => read.kind === 'subject')).toBe(true);
     const reads = Object.fromEntries(Object.keys(plan.reads).map((key) => [key, { status: 200, body: supplied }]));
-    const page = (
+    const visitKey = ++visit;
+    const page = ({ replaceResponse = false } = {}) => (
       <QueryClientProvider client={client}>
         <PageData
-          key={++visit}
+          key={visitKey}
           locale="en"
           readingView="overview"
           subject={body.subject.id}
           document={composition}
-          reads={reads}
+          reads={replaceResponse ? structuredClone(reads) : reads}
           reader={{ spoilerLevel: 0, suitability: 'blur' }}
           messages={{
             unknown: 'Unknown',
@@ -127,7 +128,7 @@ test('mounted About keeps complete Unicode characters and the full admitted docu
         </PageData>
       </QueryClientProvider>
     );
-    await act(async () => root.render(page));
+    await act(async () => root.render(page()));
     expect(supplied).toEqual(original);
     expect(host.querySelector('[data-slot="subject-summary"] h2')?.textContent).toBe(
       m.subject_about({}, { locale: 'en' }),
@@ -178,12 +179,30 @@ test('mounted About keeps complete Unicode characters and the full admitted docu
     const disclosure = host.querySelector<HTMLDetailsElement>('[data-slot="summary-disclosure"] > details')!;
     expect(disclosure.open).toBe(false);
     expect(disclosure.querySelector('summary')?.textContent).toContain(m.subject_summary_expand({}, { locale: 'en' }));
-    disclosure.open = true;
+    const toggle = disclosure.querySelector('summary')!;
+    toggle.focus();
+    const setExpanded = (open: boolean) =>
+      act(async () => {
+        disclosure.open = open;
+        disclosure.dispatchEvent(new window.Event('toggle'));
+      });
+    await setExpanded(true);
+    // Recreate PageData's section map and preferences while the supplied response is unchanged.
+    await act(async () => root.render(page()));
+    expect(host.querySelector('[data-slot="summary-disclosure"] > details')).toBe(disclosure);
+    expect(disclosure.open).toBe(true);
+    expect(window.document.activeElement).toBe(toggle);
     expect(documentBody()).toBe(full);
     expect(full.textContent).toContain('النهاية الكاملة');
-    disclosure.open = false;
+    await setExpanded(false);
+    await act(async () => root.render(page()));
+    expect(disclosure.open).toBe(false);
     expect(documentBody()).toBe(full);
-    expect(renderToStaticMarkup(page)).toContain('النهاية الكاملة');
+    expect(renderToStaticMarkup(page())).toContain('النهاية الكاملة');
+    await setExpanded(true);
+    expect(disclosure.open).toBe(true);
+    await act(async () => root.render(page({ replaceResponse: true })));
+    expect(host.querySelector<HTMLDetailsElement>('[data-slot="summary-disclosure"] > details')?.open).toBe(false);
     await show(fromMarkdown('First paragraph.\n\nSecond paragraph.', 'text'));
     expect(host.querySelector('details')).toBeNull();
 

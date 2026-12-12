@@ -1,4 +1,4 @@
-import { useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { QueryClientContext } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
@@ -11,7 +11,12 @@ import {
 } from '@rezics/ui/shadcn/dialog';
 import { X } from 'lucide-react';
 import * as v from 'valibot';
-import { hostedBookHref, hostedBookVisitSchema, type HostedBookVisitInput } from '../books/reader/address';
+import {
+  hostedBookHref,
+  hostedBookVisitSchema,
+  pinnedBookSelection,
+  type HostedBookVisitInput,
+} from '../books/reader/address';
 import { createNativeHostedBookSource } from '../books/reader/native-source';
 import { readHostedBookVisit } from '../books/reader/native-visit';
 import {
@@ -21,11 +26,13 @@ import {
   type BookSelection,
   type BookChapterPage,
 } from '../books/reader/source';
+import { isRecord } from '../features/pages/shared';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { readerSessionSource } from '../reader/lifetime';
 import { PostReadingBody } from '../threads/post-reading-body';
 import { threadLocation } from '../threads/thread-href';
+import { rememberBookOrigin } from './book-origin';
 import { isZoneSubjectId } from './destinations';
 
 /** The enclosing list supplies only currently disclosed rows and owns the scoped Work return. */
@@ -44,32 +51,55 @@ export type BookReviewTargetProps = Omit<BookTargetProps, 'title'> & {
   author?: string;
   excerpt?: string;
 };
-export type BookChapterDestination = Readonly<{
-  workId: string;
-  title: string;
-  editionId?: string | null;
-  catalogueId: string;
-  releaseRevisionId: string;
-  occurrenceId: string;
-  language: string | null;
-  targetPostId: string;
-  targetRevisionId: string;
-  targetSha256: string;
-}>;
+type ChapterSource = { targetDocumentId: string } | { targetPostId: string };
 
-export type BookChapterTargetProps = Omit<BookTargetProps, 'workId' | 'title'> & {
-  target: BookChapterDestination;
+function chapterSource(input: Record<string, unknown>): ChapterSource | undefined {
+  if ('targetDocumentId' in input) {
+    if (
+      'targetPostId' in input ||
+      typeof input.targetDocumentId !== 'string' ||
+      input.targetDocumentId === input.catalogueId
+    )
+      return;
+    return { targetDocumentId: input.targetDocumentId };
+  }
+  if (typeof input.targetPostId === 'string') return { targetPostId: input.targetPostId };
+}
+
+export type BookChapterDestination = Readonly<
+  ChapterSource & {
+    workId: string;
+    title: string;
+    editionId?: string | null;
+    catalogueId: string;
+    releaseRevisionId: string;
+    occurrenceId: string;
+    language: string | null;
+    targetRevisionId: string;
+    targetSha256: string;
+  }
+>;
+
+export type BookChapterTargetProps = Omit<BookTargetProps, 'workId' | 'title' | 'locale'> & {
   onWithdraw?: () => void;
-};
+} & ({ target: BookChapterDestination; locale: Locale } | { reader: NonNullable<ReturnType<typeof bookChapterReader>> });
 
 const linkClass =
   'inline-flex min-w-0 items-center rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11';
 
-function TargetLinks({ workTitle, workHref, title, href, children }: BookTargetProps & { href: string }) {
+function TargetLinks({
+  workTitle,
+  workHref,
+  title,
+  href,
+  children,
+  targetKey,
+  opener,
+}: BookTargetProps & { href: string; targetKey: string; opener?: RefObject<HTMLAnchorElement | null> }) {
   return (
     <div className="min-w-0 [overflow-wrap:anywhere]">
       <div className="flex flex-col items-start">
-        <a href={href} className={linkClass + ' font-medium'}>
+        <a ref={opener} href={href} className={linkClass + ' font-medium'} data-book-target={targetKey}>
           <bdi>{title}</bdi>
         </a>
         <a href={workHref} className={linkClass + ' text-sm text-muted-foreground'}>
@@ -86,6 +116,7 @@ export function BookReviewTarget({ threadId, author, excerpt, title, children, .
   return (
     <TargetLinks
       {...work}
+      targetKey={JSON.stringify([work.workId, threadId])}
       title={title?.trim() || author || m.conversation_review({}, { locale: work.locale })}
       href={threadLocation(work.locale, { id: threadId })}
     >
@@ -103,6 +134,7 @@ type Sample = 'loading' | 'unavailable' | 'withdrawn' | { page: BookChapterPage;
 
 type ChapterRowProps = BookTargetProps & {
   href: string;
+  targetKey: string;
   input: HostedBookVisitInput;
   selection: BookSelection;
   onWithdraw?: () => void;
@@ -143,7 +175,9 @@ async function readSample({ input, locale, selection }: ChapterRowProps, signal:
   return { page: result.page, signal };
 }
 
-export function BookChapterTarget({ target, ...props }: BookChapterTargetProps) {
+/** All chapter entries pin the same public reader selection without fetching its body. */
+export function bookChapterReader(target: unknown, locale: Locale) {
+  if (!isRecord(target)) return null;
   const {
     workId,
     title,
@@ -152,54 +186,60 @@ export function BookChapterTarget({ target, ...props }: BookChapterTargetProps) 
     releaseRevisionId,
     occurrenceId,
     language,
-    targetPostId,
     targetRevisionId,
     targetSha256,
   } = target;
+  const source = chapterSource(target);
   if (
+    !source ||
+    typeof workId !== 'string' ||
     !isZoneSubjectId(workId) ||
     editionId === workId ||
+    typeof title !== 'string' ||
     !title.trim() ||
-    !releaseRevisionId ||
-    !occurrenceId ||
-    !targetPostId ||
-    !targetRevisionId ||
-    !targetSha256 ||
     language === undefined
   )
     return null;
-  const selection: BookSelection = {
-    occurrenceId,
-    ...(language ? { bodyLanguage: language } : {}),
-    body: { postId: targetPostId, revisionId: targetRevisionId, sha256: targetSha256 },
-  };
   const input = v.safeParse(hostedBookVisitSchema, {
     catalogueId,
-    locale: props.locale,
+    locale,
     search: {
       view: 'chapter',
       release: releaseRevisionId,
       subject: editionId ?? workId,
       occurrence: occurrenceId,
       ...(language === null ? {} : { bodyLanguage: language }),
-      bodyPost: targetPostId,
+      ...('targetDocumentId' in source ? { bodyDocument: source.targetDocumentId } : { bodyPost: source.targetPostId }),
       bodyRevision: targetRevisionId,
       bodySha256: targetSha256,
     },
   });
   if (!input.success) return null;
-  const href = hostedBookHref(catalogueId, props.locale, input.output.search);
-  return (
-    <ChapterRow
-      key={JSON.stringify([workId, href])}
-      {...props}
-      workId={workId}
-      title={title}
-      href={href}
-      input={input.output}
-      selection={selection}
-    />
-  );
+  const selection = pinnedBookSelection(input.output.search);
+  if (!selection) return null;
+  return {
+    workId,
+    title,
+    locale,
+    href: hostedBookHref(input.output.catalogueId, locale, input.output.search),
+    input: input.output,
+    selection,
+    targetKey: JSON.stringify([
+      workId,
+      editionId,
+      catalogueId,
+      occurrenceId,
+      releaseRevisionId,
+      language,
+      targetRevisionId,
+    ]),
+  };
+}
+
+export function BookChapterTarget(props: BookChapterTargetProps) {
+  const reader = 'reader' in props ? props.reader : bookChapterReader(props.target, props.locale);
+  if (!reader) return null;
+  return <ChapterRow key={JSON.stringify([reader.workId, reader.href])} {...props} {...reader} />;
 }
 
 function ChapterRow(props: ChapterRowProps) {
@@ -207,6 +247,7 @@ function ChapterRow(props: ChapterRowProps) {
   const options = { locale };
   const session = readerSessionSource(useContext(QueryClientContext));
   const trigger = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLAnchorElement>(null);
   const fallback = useRef<HTMLParagraphElement>(null);
   const request = useRef<AbortController | null>(null);
   const [sample, setSample] = useState<Sample | null>(null);
@@ -252,7 +293,7 @@ function ChapterRow(props: ChapterRowProps) {
         </p>
       ) : (
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <TargetLinks {...props} />
+          <TargetLinks {...props} opener={opener} />
           <DialogTrigger ref={trigger} render={<Button type="button" variant="outline" className="min-h-11" />}>
             {m.authored_preview_step({}, options)}
             <span className="sr-only"> {title}</span>
@@ -262,7 +303,7 @@ function ChapterRow(props: ChapterRowProps) {
       <DialogContent
         finalFocus={() => trigger.current ?? fallback.current}
         showCloseButton={false}
-        className="max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)] gap-3 p-4 sm:max-w-2xl sm:p-6"
+        className="max-h-[90dvh] grid-rows-[auto_minmax(0,1fr)_auto] gap-3 p-4 sm:max-w-2xl sm:p-6"
       >
         <div className="flex min-w-0 items-start justify-between gap-2">
           <div className="min-w-0 [overflow-wrap:anywhere]">
@@ -307,6 +348,16 @@ function ChapterRow(props: ChapterRowProps) {
               returnFromFootnotes
             />
           </article>
+        )}
+        {page && (
+          <a
+            href={href}
+            className={linkClass + ' min-h-11 w-fit max-w-full text-sm font-medium underline'}
+            onClick={(event) => rememberBookOrigin(event, { opener: opener.current })}
+          >
+            {m.book_reader_open_chapter({}, options)}
+            <span className="sr-only"> {title}</span>
+          </a>
         )}
       </DialogContent>
     </Dialog>

@@ -1,5 +1,9 @@
 # Page story coverage map
 
+Each preview keeps its interface language in its own document. Check a second preview in a different
+language, then open a menu in the first one. Its labels, links and actions must keep the original locale.
+The Storybook toolbar and scripted language changes leave the site's language cookie alone.
+
 ## Book Library visit
 
 `apps/web/src/stories/library/reading/book-library-catalogue.stories.tsx` mounts the public `/books` entry and its installed destination
@@ -676,16 +680,22 @@ Readers Across Languages exercises the public and signed-in home, Categories, Ca
 
 `apps/web/src/stories/discover/search/search-rating.stories.tsx#MemberBookReturn`
 (`pages-discovery-search--member-book-return`) opens a Book with Enter and checks the restored Search address,
-results and composer focus after Back on phone and desktop. SignedOut and SignedIn check both recorded Books
-through an illustrative discovery response. Facets and ActiveFacet cover loading and restoring genre choices.
+query, results and title focus after Back on phone and desktop. SignedOut and SignedIn check both recorded Books
+through an illustrative discovery response. SignedOut also opens the index and rating explanation. Facets loads
+genre choices. ActiveFacet opens the Book by pointer and checks title focus and the selected genre after Back.
+
+NoResults keeps the signed-out reader's unrestricted query visible. MemberNoResults opens an exact Book search
+and follows the localized recovery link with Enter. Only the type selection expands to books, series and editions.
+Back restores the original address, query, recovery link and input focus. Both stories check the empty status
+inside the Search dialog, separate from Home and the blank composer in EmptyQuery.
 
 | Route                          | State                   | Viewer                          | Desktop                                                                  | Phone   |
 | ------------------------------ | ----------------------- | ------------------------------- | ------------------------------------------------------------------------ | ------- |
 | apps/web/src/routes/search.tsx | populated               | anonymous                       | apps/web/src/stories/discover/search/search-rating.stories.tsx#SignedOut | missing |
 | apps/web/src/routes/search.tsx | populated               | member                          | apps/web/src/stories/discover/search/search-rating.stories.tsx#SignedIn  | missing |
 | apps/web/src/routes/search.tsx | populated               | suspended                       | missing                                                                  | missing |
-| apps/web/src/routes/search.tsx | empty                   | anonymous                       | missing                                                                  | missing |
-| apps/web/src/routes/search.tsx | empty                   | member                          | missing                                                                  | missing |
+| apps/web/src/routes/search.tsx | empty                   | anonymous                       | apps/web/src/stories/discover/search/search-rating.stories.tsx#NoResults | apps/web/src/stories/discover/search/search-rating.stories.tsx#NoResults |
+| apps/web/src/routes/search.tsx | empty                   | member                          | apps/web/src/stories/discover/search/search-rating.stories.tsx#MemberNoResults | apps/web/src/stories/discover/search/search-rating.stories.tsx#MemberNoResults |
 | apps/web/src/routes/search.tsx | empty                   | suspended                       | missing                                                                  | missing |
 | apps/web/src/routes/search.tsx | long content            | anonymous                       | missing                                                                  | missing |
 | apps/web/src/routes/search.tsx | long content            | member                          | missing                                                                  | missing |
@@ -698,7 +708,7 @@ through an illustrative discovery response. Facets and ActiveFacet cover loading
 | apps/web/src/routes/search.tsx | error                   | suspended                       | missing                                                                  | missing |
 | apps/web/src/routes/search.tsx | empty query             | member or visitor as applicable | missing                                                                  | missing |
 | apps/web/src/routes/search.tsx | results                 | member or visitor as applicable | missing                                                                  | missing |
-| apps/web/src/routes/search.tsx | no results              | member or visitor as applicable | missing                                                                  | missing |
+| apps/web/src/routes/search.tsx | no results              | member or visitor as applicable | NoResults and MemberNoResults | NoResults and MemberNoResults |
 | apps/web/src/routes/search.tsx | facet type active       | member or visitor as applicable | missing                                                                  | missing |
 | apps/web/src/routes/search.tsx | sort changed            | member or visitor as applicable | missing                                                                  | missing |
 | apps/web/src/routes/search.tsx | facet index not ready   | member or visitor as applicable | missing                                                                  | missing |
@@ -1272,10 +1282,6 @@ certify native authorization. The native fixture retains its real response captu
 - apps/web/src/routes/search.tsx — populated — member — phone
 - apps/web/src/routes/search.tsx — populated — suspended — desktop
 - apps/web/src/routes/search.tsx — populated — suspended — phone
-- apps/web/src/routes/search.tsx — empty — anonymous — desktop
-- apps/web/src/routes/search.tsx — empty — anonymous — phone
-- apps/web/src/routes/search.tsx — empty — member — desktop
-- apps/web/src/routes/search.tsx — empty — member — phone
 - apps/web/src/routes/search.tsx — empty — suspended — desktop
 - apps/web/src/routes/search.tsx — empty — suspended — phone
 - apps/web/src/routes/search.tsx — long content — anonymous — desktop
@@ -1300,8 +1306,6 @@ certify native authorization. The native fixture retains its real response captu
 - apps/web/src/routes/search.tsx — empty query — member or visitor as applicable — phone
 - apps/web/src/routes/search.tsx — results — member or visitor as applicable — desktop
 - apps/web/src/routes/search.tsx — results — member or visitor as applicable — phone
-- apps/web/src/routes/search.tsx — no results — member or visitor as applicable — desktop
-- apps/web/src/routes/search.tsx — no results — member or visitor as applicable — phone
 - apps/web/src/routes/search.tsx — facet type active — member or visitor as applicable — desktop
 - apps/web/src/routes/search.tsx — facet type active — member or visitor as applicable — phone
 - apps/web/src/routes/search.tsx — sort changed — member or visitor as applicable — desktop

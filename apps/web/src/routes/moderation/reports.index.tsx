@@ -55,7 +55,6 @@ function ReporterHistoryRoute() {
   const focus = reporterHistoryFocusFor(router);
   const { queryClient } = Route.useRouteContext();
   const coordinates = routeHistoryCoordinates(queryClient);
-  coordinates.cancelFocus(focus.cancel);
   if (coordinates.bind(router)) {
     router.subscribe('onBeforeNavigate', ({ toLocation }) => {
       if (!coordinates.isRouter(router)) return;
@@ -67,6 +66,8 @@ function ReporterHistoryRoute() {
       );
     });
   }
+  // Bind clears the previous router's ticket. A first visit can already have a status handoff.
+  coordinates.cancelFocus(focus.cancel);
   const navigationKey = location.state.__TSR_key ?? location.href;
   const navigation = useMemo(() => {
     const matches = bindPrivateReaderRoute(router, initial);

@@ -121,7 +121,20 @@ export async function loadDiscussionPublicationPage(
       headers: { authorization },
       fetch: { cache: 'no-store', signal: request.signal },
     });
-    if (result.error || result.data?.realm.realmId !== placeId) throw notFound();
+    // A readable Realm need not allow participation. Check the same viewer observation as Realm Home.
+    if (
+      result.status !== 200 ||
+      result.error ||
+      result.data?.realm?.realmId !== placeId ||
+      result.data.realm.state !== 'active' ||
+      result.data.presentation?.realmId !== placeId ||
+      result.data.actions?.state !== 'current' ||
+      !result.data.viewer ||
+      'state' in result.data.viewer ||
+      result.data.viewer.readability !== 'allowed' ||
+      result.data.viewer.participation !== 'allowed'
+    )
+      throw notFound();
     const { readingSchedule: _schedule, ...presentation } = result.data.presentation;
     const community = boardCommunitySource({
       ...{ realmId: placeId, community: { ...presentation, join: { membership: 'unknown', action: null } } },

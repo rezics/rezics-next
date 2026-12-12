@@ -1,16 +1,13 @@
 import { bundledRelease } from '@rezics/definitions/bundled';
-import { Bookmark } from 'lucide-react';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { continueProgress } from '../../library/continue-source';
 import { progressView } from '../../library/progress-label';
 import { progressSessionProfile } from '../../library/progress-profile';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
-import { fullDateTime } from '../../threads/byline';
 import { PostImageGallery } from '../../threads/post-image-gallery';
 import { feedConversationActivity, formatConversationReplyCount } from '../../threads/activity';
-import { homeFeedDestination, homeFeedResume, homeFeedTitle } from '../pages/home-feed-destination';
+import { homeFeedDestination, homeFeedTitle } from '../pages/home-feed-destination';
 import type { FeedItem } from '../pages/home-feed-read';
 import type { FeedItemPresentation } from './feed-results';
 import { FeedCardAttribution } from './card-attribution';
@@ -43,7 +40,6 @@ export function homeFeedItemPresentation(
   const options = { locale: locale as Locale };
   const title = homeFeedTitle(item, locale);
   const href = homeFeedDestination(item, locale);
-  const resume = homeFeedResume(item, locale);
   const summary = item.summary;
   const activity =
     item.key.owner === 'content' && 'conversationActivity' in summary && summary.conversationActivity !== undefined
@@ -76,42 +72,34 @@ export function homeFeedItemPresentation(
         ? 'sm:gap-6 sm:py-6 [&_[data-content-item-slot=title]]:font-serif [&_[data-content-item-slot=title]]:text-2xl [&_[data-content-item-slot=title]]:leading-tight sm:[&_[data-content-item-slot=title]]:text-[2rem]'
         : !conversation &&
             'sm:gap-5 [&_[data-content-item-slot=title]]:text-xl sm:[&_[data-content-item-slot=title]]:text-2xl',
-      // Keep the independent reading actions in one wrapping row, with Library facts beneath them.
-      item.source === 'continue' && [
-        '[&_[data-content-item-slot=state]]:w-full [&_[data-content-item-slot=actions]]:gap-x-1',
-        '[&_[data-slot=feed-action-bar]]:contents [&_[data-slot=feed-secondary-actions]]:contents',
-        '[&_[data-slot=home-work-library-action]]:contents [&_[data-slot=home-work-library-action]>span]:order-last',
-      ],
       visual &&
-        'max-sm:grid max-sm:grid-cols-[auto_minmax(0,1fr)] max-sm:gap-y-2 max-sm:[&>div:last-child]:contents max-sm:[&>div:last-child>div+div]:col-span-full max-sm:[&>div:last-child>div+div]:mt-0',
+        'grid grid-cols-[auto_minmax(0,1fr)] gap-y-3 sm:gap-y-3 [&>div:last-child]:contents [&>div:last-child>div+div]:col-span-full [&>div:last-child>div+div]:mt-0',
     ),
     visual,
-    context: <FeedCardContext item={item} kind={kind} locale={locale} />,
+    context: (
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <FeedCardContext item={item} kind={kind} locale={locale} />
+        {conversation && <FeedCardAttribution item={item} kind={kind} locale={locale} />}
+      </div>
+    ),
     metadata: (
       <>
-        <FeedCardAttribution item={item} kind={kind} locale={locale} />
+        {!conversation && <FeedCardAttribution item={item} kind={kind} locale={locale} />}
         <FeedCardSubjectContext item={item} locale={locale} />
-        {activity?.state === 'current' && (item.destination.kind !== 'thread' || activity.lastActivityAt) ? (
+        {activity?.state === 'current' && item.destination.kind !== 'thread' ? (
           <p data-slot="conversation-activity" className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
-            {item.destination.kind !== 'thread' ? (
-              <span
-                aria-label={
-                  activity.count.kind === 'lower-bound'
-                    ? m.board_thread_replies_lower_bound(
-                        { count: formatConversationReplyCount(activity.count, locale).replace(/\+$/, '') },
-                        options,
-                      )
-                    : undefined
-                }
-              >
-                {m.board_thread_replies({ count: formatConversationReplyCount(activity.count, locale) }, options)}
-              </span>
-            ) : null}
-            {activity.lastActivityAt ? (
-              <time dateTime={activity.lastActivityAt} title={fullDateTime(activity.lastActivityAt, locale)}>
-                {m.board_thread_last_activity({ time: fullDateTime(activity.lastActivityAt, locale) }, options)}
-              </time>
-            ) : null}
+            <span
+              aria-label={
+                activity.count.kind === 'lower-bound'
+                  ? m.board_thread_replies_lower_bound(
+                      { count: formatConversationReplyCount(activity.count, locale).replace(/\+$/, '') },
+                      options,
+                    )
+                  : undefined
+              }
+            >
+              {m.board_thread_replies({ count: formatConversationReplyCount(activity.count, locale) }, options)}
+            </span>
           </p>
         ) : activity && activity.state !== 'current' ? (
           <div
@@ -145,21 +133,7 @@ export function homeFeedItemPresentation(
       </>
     ),
     state: progress?.text ? (
-      <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium tabular-nums">
-        <Bookmark aria-hidden className="size-4 shrink-0 text-primary" />
-        {progress.text}
-      </span>
+      <span className="inline-flex min-w-0 items-center gap-1.5 text-sm font-medium tabular-nums">{progress.text}</span>
     ) : undefined,
-    actions:
-      resume === undefined ? undefined : (
-        <a
-          href={resume}
-          data-slot="home-resume"
-          className={cn(buttonVariants({ size: 'sm' }), 'h-auto min-h-9 max-w-full whitespace-normal')}
-        >
-          <span aria-hidden>{m.home_continue_heading({}, options)}</span>
-          <span className="sr-only">{m.home_continue_label({ title }, options)}</span>
-        </a>
-      ),
   };
 }

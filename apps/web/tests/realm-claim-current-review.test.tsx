@@ -72,3 +72,40 @@ test('the current queue stays visible during explicit paging and is withheld on 
   await visit;
   expect(replacement.getSnapshot().read).toEqual(first);
 });
+
+test('only synchronous mount replay can retain an untouched queue, and disconnect retires pending reads', async () => {
+  const first: RealmClaimReviewRead = { kind: 'ready', page: { claimRequests: [row], next: null } };
+  let reads = 0;
+  let settle!: (value: RealmClaimReviewRead) => void;
+  const visit = () =>
+    createRealmClaimReview(realmId, first, {
+      read: () => {
+        reads++;
+        return new Promise<RealmClaimReviewRead>((resolve) => (settle = resolve));
+      },
+      approve: async () => ({ kind: 'denied' }),
+    });
+
+  const replay = visit();
+  replay.disconnect();
+  expect(replay.getSnapshot().read.kind).toBe('unavailable');
+  replay.reconnect();
+  await Promise.resolve();
+  expect(replay.getSnapshot().read).toEqual(first);
+  expect(reads).toBe(0);
+
+  const departed = visit();
+  departed.disconnect();
+  await Promise.resolve();
+  departed.reconnect();
+  expect(departed.getSnapshot().read.kind).toBe('unavailable');
+
+  const active = visit();
+  const refresh = active.refresh();
+  active.disconnect();
+  active.reconnect();
+  settle(first);
+  await refresh;
+  expect(active.getSnapshot().read.kind).toBe('unavailable');
+  expect(reads).toBe(1);
+});

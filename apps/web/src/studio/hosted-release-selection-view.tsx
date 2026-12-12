@@ -3,7 +3,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
-import type { HostedOutlineWindowPage } from './hosted-contract';
+import { hostedTargetId, type HostedOutlineWindowPage } from './hosted-contract';
+import { comparisonCopy } from './hosted-release-comparison-copy';
 import { hostedOwnerBookHref } from './hosted-inventory';
 import type { HostedReleasePreparationVisit, ReleaseState } from './hosted-release-preparation';
 import { releaseSelectionCopy } from './hosted-release-selection-copy';
@@ -150,6 +151,16 @@ export function HostedReleaseSelectionView({
                         <p className="break-all">
                           {m.studio_book_pinned_version({ revision: item.target.revisionId }, { locale })}
                         </p>
+                        <dl className="flex flex-wrap gap-x-2">
+                          <dt>
+                            {'documentId' in item.target
+                              ? comparisonCopy[locale].documentId
+                              : m.studio_revision_post({}, { locale })}
+                          </dt>
+                          <dd className="break-all">
+                            <bdi>{hostedTargetId(item.target)}</bdi>
+                          </dd>
+                        </dl>
                         <dl className="flex flex-wrap gap-x-2">
                           <dt>{copy.defaultLanguage}</dt>
                           <dd>

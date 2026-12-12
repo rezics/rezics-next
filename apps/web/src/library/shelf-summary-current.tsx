@@ -18,7 +18,8 @@ export function useShelfSummaryCurrent(
 ) {
   const href = useRouterState({ select: (state) => state.location.publicHref });
   const source = hydrated ? new URL(href, window.location.href).href : '';
-  const epoch = origin.version('library_entry.list');
+  // Capture follows dispatch authority. Initial admission and credential renewal can leave the intent version unchanged.
+  const epoch = origin.epoch?.('library_entry.list') ?? origin.version('library_entry.list');
   const observation = useMemo(() => {
     const admitted = origin.capture('library_entry.list');
     return {

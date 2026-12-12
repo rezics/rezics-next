@@ -1,31 +1,13 @@
+import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
 import { expect, test } from 'bun:test';
 import { act, createElement, useState } from 'react';
 import type { CreateType, TypeDirectoryPage, TypeDirectoryTransport } from '../src/features/catalogue/create-subject';
 
+const { window } = installCatalogueCreationDom();
+
 test('paged results cannot replace a current selection, and exact lookup selects only a current descriptor', async () => {
   const { createRequire } = await import('node:module');
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: 'https://site.invalid/en/catalogue/new' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 
   const { createRoot } = await import('react-dom/client');
   const testing = createRequire(require.resolve('storybook/test'));
@@ -164,10 +146,7 @@ test('paged results cannot replace a current selection, and exact lookup selects
     expect(canvas().getByTestId('selected').textContent).toBe(book.id);
   } finally {
     await act(async () => root.unmount());
-    window.close();
+    host.remove();
     setLocale(oldLocale, { reload: false });
-    for (const [key, descriptor] of saved)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
   }
 });

@@ -1,9 +1,10 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, within } from 'storybook/test';
+import { expect, userEvent, within } from 'storybook/test';
 import { human, selectManagementStory } from '../../../accounts/management/story-api';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory } from '../../page';
+import { directoryLinkName } from '../managed-accounts/support';
 import { selectVerificationStory, viewport } from '../verification/fixtures';
 
 function directory(mode: Parameters<typeof selectManagementStory>[0], reviewer = false) {
@@ -46,6 +47,14 @@ export const SignedIn: Story = {
     );
     await expect(main.queryByRole('link', { name: m.av_review_title() })).toBeNull();
     const identity = main.getByRole('region', { name: m.managed_your_account() });
+    const personal = within(identity);
+    await expect(personal.getByRole('heading', { level: 2, name: m.managed_your_account() })).toBeVisible();
+    await expect(personal.getByRole('link', { name: directoryLinkName(human) })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/accounts/${human.id}`,
+    );
+    const profile = personal.getByRole('link', { name: `${m.acctdirectory_profile()} · @${human.handle}` });
+    await expect(profile).toHaveAttribute('href', `/${getLocale()}/@${human.handle}`);
     const organizations = main.getByRole('region', { name: m.managed_organizations_title() });
     const directory = identity.closest('article')!;
     expect(directory.scrollWidth).toBeLessThanOrEqual(directory.clientWidth + 1);
@@ -69,6 +78,32 @@ export const Reviewer: Story = {
       `/${getLocale()}/review/account-verifications`,
     );
     await expect(view.getByRole('link', { name: m.av_my_verification() })).toBeVisible();
+  },
+};
+export const ReviewRoundTrip: Story = {
+  tags: ['interaction', '!dev'],
+  render: () => directory('populated', true),
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const reviewerLink = async () => {
+      const identity = await view.findByRole('region', { name: m.managed_your_account() });
+      return within(identity).findByRole('link', { name: m.av_review_title() });
+    };
+    const entry = await reviewerLink();
+    await userEvent.click(entry);
+    await view.findByRole('heading', { name: m.av_review_title() });
+    const evidence = await view.findByText(m.av_evidence());
+    await userEvent.click(evidence);
+    const decision = await view.findByRole('combobox', { name: m.av_decision() });
+    const main = within(await view.findByRole('main'));
+    const back = main.getByRole('link', { name: m.av_accounts() });
+    await expect(back).toHaveAttribute('href', `/${getLocale()}/accounts`);
+    for (const target of [evidence, decision, back, view.getByRole('button', { name: m.av_next_page() })]) {
+      expect(target.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    }
+    await userEvent.click(back);
+    await view.findByRole('link', { name: m.av_my_verification() });
+    await expect(await reviewerLink()).toBeVisible();
   },
 };
 export const Loading: Story = {

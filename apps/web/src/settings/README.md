@@ -19,6 +19,20 @@ Visited panels stay mounted, hidden and inert for the same viewer. Back and Forw
 original commands and failed requests. Withdrawing admission removes the affected panel. A retired session removes
 the private navigation, identity and all its panels. The shell never receives account data for navigation state.
 
+The Settings header links back to other admitted sections whose mounted editors still require a departure
+decision. These links use the existing section selection and show only labels. They never replay a save or
+expose draft values. Library view defaults return to Display and Collection privacy returns to Privacy.
+Profile and Public activity share one editor, but either can open first. Each edit or unresolved command
+points to its own section. Canceling departure preserves the current section and restores the initiating
+control. If that control disappeared with the phone Menu, focus falls back to the first review link or the
+Settings header.
+
+Session recovery places Retry and any requested return to Accounts before browser preferences. If the same
+account signs back in immediately, the return link and local controls remain available. Private drafts and
+commands from the retired session never pass to the new session. Signed-out visitors see the sign-in action
+first. Display, editor and Search controls stay local. A current reader without a write credential sees the
+confirmed Reading choices disabled with read-only guidance.
+
 The [Accounts directory](../accounts/management/pages.tsx) owns organization and responsibility lists.
 Personal Account opens no inventory. Direct `?managedAccount=` destinations still check their own target and
 return to the localized directory with the remaining query context. Account security opens the configured Auth
@@ -69,6 +83,11 @@ Eliminated ambient sites: Profile/avatar, Watches, verification, notifications, 
 **Decision:** Deliberate Collection privacy drafts survive current reads, including preexisting review, conflict and refusal intent. Clean fields adopt native values. A validated receipt consumes the acknowledged original and keeps only later edits. A denied read withdraws native advice while the exact row remains available for deliberate reload. Use current or Discard local choice retires only the draft. Only an explicit Save submits the reviewed choice against current advice.
 
 **Decision:** Collection privacy pins stalled Save and page deadlines, late-result isolation, retained drafts and receipt consumption in the existing focused tests. Conflict reload now reviews the kept choice; Use current discards it.
+
+Each title opens the corresponding Collection. Visibility applies to that Collection independently of personal
+Library view defaults. During recovery the row distinguishes the last confirmed visibility, the original request
+that Retry replays and any later unsaved choice. A replay confirmed by a newer read with different visibility
+reports the subsequent change. Denied reads hide the title and all three values until current access returns.
 
 **Decision:** Profile and public-view commands share one response-time admission deadline, separate from the current-read deadline; section changes, remounts and local edits cannot shorten it, and expiry only enables deliberate recovery.
 
@@ -187,6 +206,12 @@ Save uses the adopted version and a new key. This retained intent is bounded by 
 
 Settings Profile reads Content `GET /v1/media/avatar-upload-advice` for current `media:create` admission, independently of profile-reference `account:update` advice. Missing, malformed or wrong-viewer advice hides upload while name, biography and avatar-reference edits stay usable. One in-memory reservation intent binds the original File, avatar purpose, self container, request body, CSRF credential and idempotency key; a lost first acknowledgement retries that exact intent, and a known media id resumes it. A changed file, crop export or target mints a new intent. Uncertain reservations are retained without automatic cleanup or account-update acknowledgement. Eden supplies the Content callable at runtime; the existing reflective transport seam trusts that callable while the official [Kernel client declaration publication](../../../../services/kernel/README.md#client-declaration-output-placement) is unavailable because of unrelated producer compilation errors. Advice bodies still pass the HTTP-boundary decoder.
 
+The routed Storybook profile checks `GET /media/avatar-upload-advice` through the site session and Media handler.
+The recorded kernel fixture binds its response to the signed-in example viewer and the personal Settings scene.
+The ordinary self profile can choose an image. The `avatar-denied` and `avatar-unavailable` profile scenes keep
+that control disabled while other admitted fields remain editable. This preview exercises the read only.
+The isolated avatar stories own simulated file transfers. The native reservation still requires current authorization.
+
 **Decision:** An exact reservation replay may already return uploaded or available media; transfer bytes only for a reserved result, retain rejected media as rejected, and continue processing with the original File and credential. The 256 KiB bound applies to PNG/JPEG crop headers; native upload admission retains five image types and 20 MiB. Focused regressions cover installed advice and settled replay; seeded browser/native acceptance is deferred to integration.
 
 **Decision:** Web advice decoding binds the current viewer, self target and native constraints without a second UUID grammar; Content schemas remain the identifier authority.
@@ -198,6 +223,12 @@ Settings Profile reads Content `GET /v1/media/avatar-upload-advice` for current 
 **Decision:** Avatar crop reads at most 256 KiB of PNG/JPEG header. Advice, preparation, crop export and upload observation use the existing ten-second Profile deadline; timeout ends local busy presentation while retaining the exact upload identity and native waits, and late results cannot alter a successor.
 
 ## Notifications
+
+An Inbox reason addresses one optional row with `/settings?notification=<kind>#notifications`. The query selects a
+preference only. The row identifies the last confirmed value separately from a retained draft and leads directly to
+the existing recovery message. A disabled row can receive focus by name. Keeping the current values returns keyboard
+focus to the addressed preference when still available. Browser Back keeps the existing draft decision and leaves
+[return to the original notice](../inbox/README.md) to Inbox and its private, viewer-bound history receipt.
 
 The signed-in Settings notifications section reads the Access preference `page`: current optional kinds, compulsory
 notices as explained policy, honest defaults, and admitted `edit`/`reset` actions with the current version. Edit and
@@ -387,6 +418,10 @@ The Account card reads the current identity from the managed session and keeps r
 **Decision:** Session preparation for the rename read uses the existing ten-second managed deadline; timeout neither cancels the lookup nor enables rename. Profile and viewerActions remain the two exact current reads.
 
 **Decision:** Mixed native failures in one envelope present unavailable before denied before failed, keep the longest Retry-After, and never leave a previously available destination clickable.
+
+A valid Account or shell sign-out POST can leave without a draft warning. This exception applies to one
+document departure. A failed submission, deliberate recovery or new interaction clears it. If the document
+stays open, normal navigation still reviews unresolved drafts and never resubmits the POST.
 
 **Decision:** Sign-out recovery bounds the existing session query with that same deadline. Timeout keeps original uncertainty visible, unlocks only the deliberate Reload, and never submits sign-out or treats a late session as idle for an obsolete viewer.
 

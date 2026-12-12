@@ -1,6 +1,6 @@
 import { fromPlainText } from '@rezics/document';
 import type { ReadingPageResponse } from '@rezics/client';
-import type { NativeRealmHomePage } from '../../community/realm-home-native';
+import type { NativeRealmHomePage, NativeRealmPublicationPage } from '../../community/realm-home-native';
 import type { FeedItem } from '../../features/pages/home-feed-read';
 import type { MyRealmsNativePage } from '../../community/my-realms-current/contract';
 import { parseSearchResourceScope, removeSearchResourceScope } from '../../search/advanced-scope';
@@ -10,6 +10,8 @@ import { image, bannerImage } from './community';
 import { chosenLabels, isRecord, languageList } from './languages';
 import { authoredReadingPage } from './thread-reading-page';
 import { storyAccountId } from './identities';
+import { classicBook, classicFixtureId, classicSummary } from '../fixtures/classic-books';
+import classics from '../../../../../fixtures/literature/classics.json';
 import { communityCharacter } from './subject-community';
 
 // Deliberately synthetic installed-contract responses for the actual route stories.
@@ -266,6 +268,78 @@ function workSummary(languages: readonly string[]) {
   return { ...interfaceWork.summary, label: { language, value } };
 }
 
+function adoption(summary: ReturnType<typeof classicSummary>, publicationId: string) {
+  return {
+    publication: {
+      realmId: interfaceRealmId,
+      subjectId: summary.id,
+      publicationId,
+      verdict: 'adopt',
+      subjectRevisionId: null,
+      publishedAt: createdAt,
+    },
+    summary,
+  } satisfies NativeRealmPublicationPage['items'][number];
+}
+
+// Only these current publications belong to this Realm. Category pages retain the same order and identities.
+function adoptions(languages: readonly string[]) {
+  const locale = languages[0] ?? 'en';
+  const character = (subjectId: string) => adoption(classicSummary(subjectId, locale), classicFixtureId(subjectId, 800));
+  return [
+    adoption(workSummary(languages), id(22)),
+    adoption(
+      {
+        id: communityCharacter.id,
+        type: 'wd:Q95074',
+        types: ['wd:Q95074', 'schema:Thing'],
+        label: { language: 'en', value: communityCharacter.label },
+        creativeWork: false,
+        cover: null,
+      },
+      id(75),
+    ),
+    adoption(classicSummary(classics.concepts.familyRelationships.id, locale), id(7401)),
+    adoption(classicSummary(classicBook('dream-of-the-red-chamber').id, locale), id(7402)),
+    character('0193d100-0000-7000-8000-000000000111'), // Lin Daiyu
+    adoption(classicSummary(classics.concepts.society.id, locale), id(7403)),
+    adoption(classicSummary(classicBook('les-miserables').id, locale), id(7404)),
+    character('0193d100-0000-7000-8000-000000000310'), // Jean Valjean
+    adoption(classicSummary(classicBook('war-and-peace').id, locale), id(7405)),
+    character('0193d100-0000-7000-8000-000000000218'), // Prince Nikolai Bolkonsky
+    adoption(classicSummary(classicBook('ulysses').id, locale), id(7406)),
+    character('0193d100-0000-7000-8000-000000000414'), // Stephen Dedalus
+  ];
+}
+
+const categoryIds = { characters: id(74), works: id(7410), concepts: id(7411) };
+
+function categoryPage<Key extends keyof typeof categoryIds>(key: Key, languages: readonly string[]) {
+  return {
+    category: { id: categoryIds[key], key },
+    items: adoptions(languages).filter(({ summary }) => {
+      if (key === 'characters') return summary.type === 'wd:Q95074';
+      if (key === 'concepts') return summary.type === 'skos:Concept';
+      return (
+        key === 'works' && (summary.type === 'schema:CreativeWork' || summary.types.includes('schema:CreativeWork'))
+      );
+    }),
+    next: null,
+  };
+}
+
+export function interfaceCharacters(locale = 'en') {
+  return categoryPage('characters', [locale]);
+}
+
+export function interfaceWorks(locale = 'en') {
+  return categoryPage('works', [locale]);
+}
+
+export function interfaceConcepts(locale = 'en') {
+  return categoryPage('concepts', [locale]);
+}
+
 export function interfaceRealmHome(signedIn: boolean, languages: readonly string[] = ['en']): NativeRealmHomePage {
   return {
     realm: {
@@ -296,22 +370,7 @@ export function interfaceRealmHome(signedIn: boolean, languages: readonly string
         ...discussionEngagement(discussion.id, signedIn),
       })),
     },
-    publications: {
-      items: [
-        {
-          publication: {
-            realmId: interfaceRealmId,
-            subjectId: interfaceWork.id,
-            publicationId: id(22),
-            verdict: 'adopt',
-            subjectRevisionId: null,
-            publishedAt: createdAt,
-          },
-          summary: workSummary(languages),
-        },
-      ],
-      next: null,
-    },
+    publications: { items: adoptions(languages), next: null },
     viewer: signedIn ? { readability: 'allowed', membership, participation: 'allowed' } : { state: 'anonymous' },
     actions: signedIn
       ? {
@@ -547,27 +606,15 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: `/v1/realms/${interfaceRealmId}/publicationShelf`,
     story: ({ request }) => {
-      const shelf = interfaceRealmHome(false, requestLanguages(request)).publications;
-      if (new URL(request.url).searchParams.get('category') !== 'characters') return { status: 200, ...shelf };
-      const { publication, summary } = shelf.items[0]!;
-      return {
-        status: 200,
-        next: null,
-        category: { id: id(74), key: 'characters' },
-        items: [
-          {
-            publication: { ...publication, subjectId: communityCharacter.id, publicationId: id(75) },
-            summary: {
-              ...summary,
-              id: communityCharacter.id,
-              type: 'wd:Q95074',
-              types: ['wd:Q95074'],
-              label: { language: 'en', value: communityCharacter.label },
-              cover: null,
-            },
-          },
-        ],
-      };
+      const query = new URL(request.url).searchParams;
+      if (query.has('cursor')) return { status: 400, code: 'invalid_cursor' };
+      if (query.getAll('category').length > 1) return { status: 400, code: 'invalid_request' };
+      const languages = requestLanguages(request);
+      const category = query.get('category');
+      if (category === null) return { status: 200, items: adoptions(languages), next: null };
+      if (category !== 'characters' && category !== 'works' && category !== 'concepts')
+        return { status: 400, code: 'invalid_request' };
+      return { status: 200, ...categoryPage(category, languages) };
     },
   },
   {

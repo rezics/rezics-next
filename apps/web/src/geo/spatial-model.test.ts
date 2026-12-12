@@ -1,11 +1,11 @@
 import { expect, test } from 'bun:test';
 import * as v from 'valibot';
-import { spatialAnnotationSearch, spatialAnnotationPage } from './spatial-model';
+import { spatialAnnotationSearch, spatialAnnotationPage, type SpatialAnnotationSearch } from './spatial-model';
 
 const id = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
 
 test('annotation continuations belong to one frame, post or discussion opening', () => {
-  const opening = { sourceKind: 'discussion', postId: id, cursor: 'next' };
+  const opening = { sourceKind: 'discussion', postId: id, cursor: 'next' } satisfies SpatialAnnotationSearch;
   expect(spatialAnnotationSearch(opening)).toEqual(opening);
   expect(spatialAnnotationSearch({ ...opening, frameId: id })).toEqual({});
   expect(spatialAnnotationSearch({ postId: id, cursor: 'next' })).toEqual({});

@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type MouseEvent, type Ref } from 'react';
 import { Bookmark, ChevronDown, LockKeyhole, MessageCircle, MessagesSquare, Unlink } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
+import { Input } from '@rezics/ui/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
@@ -19,7 +20,14 @@ import {
 
 const controlClass = 'h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9';
 
+export type FavoriteFilters = { text: string; kind: 'all' | 'discussion' | 'post' | 'unavailable' };
+const allEntries: FavoriteFilters = { text: '', kind: 'all' };
+
 export function FavoritesList({
+  initialFilters,
+  returnEntry,
+  onVisit,
+  onEditing,
   entries,
   sort,
   loading,
@@ -35,6 +43,10 @@ export function FavoritesList({
   onNext,
   onCommand,
 }: {
+  initialFilters?: FavoriteFilters | undefined;
+  returnEntry?: string | undefined;
+  onVisit?: (event: MouseEvent<HTMLAnchorElement>, id: string, filters: FavoriteFilters) => void;
+  onEditing?: (editing: boolean) => void;
   entries: FavoriteEntry[];
   sort: FavoriteSort;
   loading: boolean;
@@ -50,14 +62,65 @@ export function FavoritesList({
   onNext: () => void;
   onCommand: (command: FavoriteCommand, onSuccess?: () => void) => void;
 }) {
+  const [filters, setFilters] = useState(initialFilters ?? allEntries);
+  const [editor, setEditor] = useState<string | null>(null);
+  const editing = canUpdate && entries.some((entry) => entry.id === editor);
+  useEffect(() => {
+    if (!editing) setEditor(null);
+    onEditing?.(editing);
+    return () => onEditing?.(false);
+  }, [editing, onEditing]);
+  const fold = (value: string) => value.normalize().toLocaleLowerCase(getLocale());
+  const needle = fold(filters.text.trim());
+  const filtered = !!needle || filters.kind !== 'all';
+  const visible = entries.filter(({ id, target, note }) => {
+    if (editing && editor === id) return true;
+    const kind = !target ? 'unavailable' : target.postId ? 'post' : 'discussion';
+    return (filters.kind === 'all' || filters.kind === kind) && (!needle || (note && fold(note).includes(needle)));
+  });
   const sortId = useId();
+  const textId = useId();
+  const kindId = useId();
+  const returning = useRef(returnEntry);
+  useEffect(() => {
+    if (!loading || !returning.current) return;
+    const cancel = () => {
+      returning.current = undefined;
+    };
+    document.addEventListener('pointerdown', cancel, true);
+    document.addEventListener('keydown', cancel, true);
+    document.addEventListener('wheel', cancel, true);
+    return () => {
+      document.removeEventListener('pointerdown', cancel, true);
+      document.removeEventListener('keydown', cancel, true);
+      document.removeEventListener('wheel', cancel, true);
+    };
+  }, [loading]);
+  const row = useRef<HTMLLIElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const moving = useRef(false);
+  const savedEntry = useRef<string | null>(null);
   useEffect(() => {
-    if (loading || !moving.current) return;
+    if (loading || updating) return;
+    if (returning.current) {
+      returning.current = undefined;
+      const active = document.activeElement;
+      if (!active || active === document.body || active.id === 'main-content') {
+        const target = row.current?.querySelector('a') ?? row.current ?? heading.current;
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView({ block: 'center' });
+      }
+    }
+    if (savedEntry.current) {
+      const id = savedEntry.current;
+      savedEntry.current = null;
+      if (document.activeElement === document.body && !visible.some((entry) => entry.id === id))
+        document.getElementById(textId)?.focus();
+    }
+    if (!moving.current) return;
     moving.current = false;
     heading.current?.focus();
-  }, [loading, entries]);
+  }, [loading, updating, textId, visible]);
   const date = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'long', timeZone: 'UTC' });
   return (
     <div className="mx-auto w-full min-w-0 max-w-3xl space-y-4 pb-8 wrap-anywhere">
@@ -77,7 +140,7 @@ export function FavoritesList({
             id={sortId}
             value={sort}
             className="max-w-full"
-            disabled={updating || (loading && entries.length === 0)}
+            disabled={editing || updating || loading}
             onChange={(event) => onSort(parseFavoriteSort(event.currentTarget.value))}
           >
             <NativeSelectOption value="manual">{m.favorites_order_manual()}</NativeSelectOption>
@@ -86,32 +149,93 @@ export function FavoritesList({
           </NativeSelect>
         </div>
       </div>
+      {entries.length || hasPrevious || hasNext || filtered ? (
+        <fieldset disabled={editing || updating || loading} className="min-w-0 space-y-2 text-sm">
+          <legend className="font-medium">{m.favorites_filter_page()}</legend>
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="min-w-0 flex-1 basis-48 space-y-1">
+              <label htmlFor={textId}>{m.favorites_filter_note()}</label>
+              <Input
+                id={textId}
+                type="search"
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={favoriteNoteLimit}
+                value={filters.text}
+                onChange={(event) => setFilters({ ...filters, text: event.currentTarget.value })}
+              />
+            </div>
+            <div className="max-w-full space-y-1">
+              <label htmlFor={kindId}>{m.favorites_filter_kind()}</label>
+              <NativeSelect
+                id={kindId}
+                className="max-w-full"
+                value={filters.kind}
+                onChange={(event) => {
+                  const kind = event.currentTarget.value;
+                  setFilters({
+                    ...filters,
+                    kind: kind === 'post' || kind === 'discussion' || kind === 'unavailable' ? kind : 'all',
+                  });
+                }}
+              >
+                <NativeSelectOption value="all">{m.favorites_filter_all()}</NativeSelectOption>
+                <NativeSelectOption value="discussion">{m.favorites_filter_discussions()}</NativeSelectOption>
+                <NativeSelectOption value="post">{m.favorites_filter_posts()}</NativeSelectOption>
+                <NativeSelectOption value="unavailable">{m.favorites_content_unavailable()}</NativeSelectOption>
+              </NativeSelect>
+            </div>
+            {filtered && (
+              <Button
+                type="button"
+                variant="ghost"
+                className={controlClass}
+                onClick={() => {
+                  setFilters(allEntries);
+                  document.getElementById(textId)?.focus();
+                }}
+              >
+                {m.favorites_filter_clear()}
+              </Button>
+            )}
+          </div>
+          {filtered && !loading && (
+            <p role="status" className="text-muted-foreground">
+              {m.favorites_filter_count({ shown: visible.length, total: entries.length })}
+            </p>
+          )}
+        </fieldset>
+      ) : null}
       {failed ? (
         <p role="alert" className="text-sm text-destructive">
           {m.favorites_action_failed()}
         </p>
       ) : null}
       <div aria-busy={loading || undefined}>
-        {entries.length ? (
+        {visible.length ? (
           <ul className="divide-y divide-border border-y border-border">
-            {entries.map((entry, index) => (
+            {visible.map((entry, index) => (
               <FavoriteRow
                 key={entry.id}
                 entry={entry}
+                rowRef={returnEntry === entry.id ? row : undefined}
+                onVisit={(event) => onVisit?.(event, entry.id, filters)}
+                onEdit={(open) => setEditor(open ? entry.id : null)}
                 day={
                   sort === 'manual'
                     ? null
-                    : index === 0 || entries[index - 1]?.createdAt.slice(0, 10) !== entry.createdAt.slice(0, 10)
+                    : index === 0 || visible[index - 1]?.createdAt.slice(0, 10) !== entry.createdAt.slice(0, 10)
                       ? date.format(new Date(entry.createdAt))
                       : ''
                 }
                 manual={sort === 'manual'}
-                busy={loading || updating}
+                busy={loading || updating || (editing && editor !== entry.id)}
                 canUpdate={canUpdate}
-                canMove={canUpdate && sort === 'manual' && (hasPrevious || index > 0)}
-                canRemove={canRemove}
+                canMove={!editing && canUpdate && sort === 'manual' && (hasPrevious || entry !== entries[0])}
+                canRemove={!editing && canRemove}
                 onCommand={(command, done) =>
                   onCommand(command, () => {
+                    if (command.kind === 'annotate') savedEntry.current = entry.id;
                     if (command.kind === 'remove' || command.kind === 'move') moving.current = true;
                     done?.();
                   })
@@ -125,6 +249,10 @@ export function FavoritesList({
             <Skeleton aria-hidden="true" className="h-5 w-3/4 motion-reduce:animate-none" />
             <Skeleton aria-hidden="true" className="h-4 w-2/5 motion-reduce:animate-none" />
           </div>
+        ) : filtered || hasPrevious || hasNext ? (
+          <p role="status" className="border-t py-8 text-sm text-muted-foreground">
+            {filtered ? m.favorites_filter_none() : m.favorites_page_empty()}
+          </p>
         ) : (
           <p role="status" className="flex flex-wrap items-center gap-2 border-t py-8 text-sm text-muted-foreground">
             <Bookmark className="size-4" aria-hidden="true" />
@@ -147,7 +275,7 @@ export function FavoritesList({
               moving.current = true;
               onPrevious();
             }}
-            disabled={!hasPrevious || updating || loading}
+            disabled={!hasPrevious || updating || loading || editing}
             className={controlClass}
           >
             {previousIsFirst ? m.footprint_first() : m.favorites_previous()}
@@ -159,7 +287,7 @@ export function FavoritesList({
               moving.current = true;
               onNext();
             }}
-            disabled={!hasNext || updating || loading}
+            disabled={!hasNext || updating || loading || editing}
             className={controlClass}
           >
             {m.favorites_next()}
@@ -171,6 +299,9 @@ export function FavoritesList({
 }
 
 function FavoriteRow({
+  rowRef,
+  onVisit,
+  onEdit,
   entry,
   day,
   manual,
@@ -180,6 +311,9 @@ function FavoriteRow({
   canRemove,
   onCommand,
 }: {
+  rowRef: Ref<HTMLLIElement> | undefined;
+  onVisit: (event: MouseEvent<HTMLAnchorElement>) => void;
+  onEdit: (open: boolean) => void;
   entry: FavoriteEntry;
   day: string | null;
   manual: boolean;
@@ -196,29 +330,26 @@ function FavoriteRow({
   const [removing, setRemoving] = useState(false);
   const remove = useRef<HTMLButtonElement>(null);
   const edit = useRef<HTMLButtonElement>(null);
+  const [draft, setDraft] = useState<string | null>(null);
+  const open = canUpdate && draft !== null;
   const saved = useRef(false);
   useEffect(() => {
-    if (!busy && saved.current) {
+    if (!busy && !open && saved.current) {
       saved.current = false;
       if (document.activeElement === document.body) edit.current?.focus();
     }
-  }, [busy, entry.note]);
+  }, [busy, open]);
   const noteId = useId();
-  const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(entry.note ?? '');
-  const note = draft.trim() ? draft : null;
+  const note = draft?.trim() ? draft : null;
   useEffect(() => {
     if (!canRemove) setRemoving(false);
-    if (!canUpdate) {
-      setOpen(false);
-      setDraft('');
-    }
+    if (!canUpdate) setDraft(null);
   }, [canUpdate, canRemove]);
   const target = entry.target;
   const Icon = !target ? Unlink : target.postId ? MessageCircle : MessagesSquare;
   const title = target?.title || m.threads_untitled();
   return (
-    <li className="min-w-0 space-y-2 py-4">
+    <li ref={rowRef} tabIndex={-1} className="min-w-0 space-y-2 py-4">
       {day && (
         <h2 className="pb-2 text-sm font-semibold">
           <time dateTime={entry.createdAt.slice(0, 10)}>{day}</time>
@@ -228,6 +359,7 @@ function FavoriteRow({
         <Icon className="mt-1 size-4 text-muted-foreground" aria-hidden="true" />
         {target ? (
           <a
+            onClick={onVisit}
             href={threadLocation(
               getLocale(),
               { id: target.threadId, title: target.title },
@@ -246,19 +378,18 @@ function FavoriteRow({
           {!manual && ' UTC'}
         </p>
       </div>
-      {entry.note === null || (open && canUpdate) ? null : (
+      {entry.note === null || open ? null : (
         <p className="ms-7 border-s-2 ps-3 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">{entry.note}</p>
       )}
       {(canUpdate || canRemove) && (
         <Collapsible
           className="sm:ms-5"
-          open={open && canUpdate}
+          open={open}
           onOpenChange={(next) => {
-            if (next) {
-              setDraft(entry.note ?? '');
-              setRemoving(false);
-            }
-            setOpen(next);
+            if (open && draft !== (entry.note ?? '')) return;
+            if (next) setRemoving(false);
+            onEdit(next);
+            setDraft(next ? (entry.note ?? '') : null);
           }}
         >
           <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -328,7 +459,8 @@ function FavoriteRow({
               </Button>
             </div>
           )}
-          {canUpdate ? (
+          {/* Retire the draft with the edit session, before the saved note returns to the row. */}
+          {open ? (
             <CollapsibleContent className="pt-3">
               <form
                 className="max-w-xl space-y-2"
@@ -337,7 +469,8 @@ function FavoriteRow({
                   if (busy) return;
                   onCommand({ kind: 'annotate', id: entry.id, note }, () => {
                     saved.current = true;
-                    setOpen(false);
+                    onEdit(false);
+                    setDraft(null);
                   });
                 }}
               >
@@ -346,11 +479,14 @@ function FavoriteRow({
                 </label>
                 <Textarea
                   id={noteId}
+                  data-favorite-editor=""
+                  autoComplete="off"
                   value={draft}
                   disabled={busy}
                   maxLength={favoriteNoteLimit}
                   onChange={(event) => setDraft(event.currentTarget.value)}
                 />
+                <p className="text-sm text-muted-foreground">{m.favorites_finish_edit()}</p>
                 <Button type="submit" size="sm" disabled={busy || note === entry.note} className={controlClass}>
                   {m.favorites_save_note()}
                 </Button>
@@ -361,7 +497,8 @@ function FavoriteRow({
                   disabled={busy}
                   className={controlClass}
                   onClick={() => {
-                    setOpen(false);
+                    onEdit(false);
+                    setDraft(null);
                     edit.current?.focus();
                   }}
                 >

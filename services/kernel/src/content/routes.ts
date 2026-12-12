@@ -82,10 +82,15 @@ import { mediaImportRoutes } from './media-import-routes.ts';
 import { reportRoutes } from './report-routes.ts';
 import { isErasedPlaceholder } from './model.ts';
 import type { Anchored, AnchoredPosition, ReadContext } from './model.ts';
-import { clearReaction, isReactionSetEnabled, setReaction, type ReactionKind } from './reactions.ts';
+import { REACTION_KINDS, clearReaction, isReactionSetEnabled, setReaction, type ReactionKind } from './reactions.ts';
 import { readThreadWatchState, unwatchThread, watchThread } from './watch.ts';
 import { watchRoutes } from './watch-routes.ts';
-import { readThreadReadingPosition, setThreadReadingPosition } from './thread-reading-position.ts';
+import {
+  listThreadReadingPositions,
+  readThreadReadingPosition,
+  setThreadReadingPosition,
+  THREAD_POSITION_PAGE_SIZE,
+} from './thread-reading-position.ts';
 import { ACCEPTED_ANSWER_ACTION, readAcceptedAnswer, setAcceptedAnswer } from './accepted-answer.ts';
 import {
   COMMUNITY_POLL_CLOSE_ACTION,
@@ -128,6 +133,7 @@ import {
   BoardThreadsResponseSchema,
   SitemapQuerySchema,
   SitemapThreadPageSchema,
+  ContentIdSchema,
   ContentPageQuerySchema,
   PostPageResponseSchema,
   RevisionPageResponseSchema,
@@ -169,6 +175,26 @@ export type Dependencies = ContentCommandDependencies &
     id: () => string;
   }>;
 const params = t.Object({ id: t.String() }, { additionalProperties: false });
+const positionCursor = t.String({ minLength: 1, maxLength: 4096 });
+const positionItem = t.Object(
+  {
+    threadId: ContentIdSchema,
+    title: t.Union([t.String({ maxLength: 1024 }), t.Null()]),
+    kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
+    position: t.Union([
+      t.Object({ state: t.Literal('saved'), postId: ContentIdSchema }, { additionalProperties: false }),
+      t.Object({ state: t.Literal('restart') }, { additionalProperties: false }),
+    ]),
+  },
+  { additionalProperties: false },
+);
+const positionPage = t.Object(
+  {
+    items: t.Array(positionItem, { maxItems: THREAD_POSITION_PAGE_SIZE }),
+    next: t.Union([positionCursor, t.Null()]),
+  },
+  { additionalProperties: false },
+);
 const answerSelectionId = t.Union([t.String({ format: 'uuid' }), t.Null()]);
 const answerReference = t.Union([
   t.Object(
@@ -236,7 +262,7 @@ const writeSecurity = [{ bearerAuth: [] }];
 function writeRate() {
   return memoizedValue(writeRate, () => defineRateLimit({ family: 'write', units: 1 }));
 }
-const subjectReactionKinds: ReadonlySet<string> = new Set(['like', 'love', 'laugh', 'insightful', 'sad']);
+const subjectReactionKinds: ReadonlySet<string> = new Set(REACTION_KINDS);
 function reactionInput() {
   return memoizedValue(reactionInput, () => strictContentSchema(ReactionInputSchema()));
 }
@@ -1964,6 +1990,40 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
             set.status = 204;
           }),
         );
+      },
+    )
+    .get(
+      '/v1/me/thread-reading-positions',
+      {
+        query: t.Object({ cursor: t.Optional(positionCursor) }, { additionalProperties: false }),
+        transform: ({ request }) => {
+          const cursors = new URL(request.url).searchParams.getAll('cursor');
+          if (cursors.length > 1 || cursors.some((cursor) => !cursor || cursor.length > 4096))
+            throw new ProblemError('invalid_cursor');
+        },
+        response: {
+          ...readFailures(),
+          200: withHeaders(positionPage, sessionHeader()),
+          400: problemSchema('invalid_request', 'invalid_cursor'),
+          403: problemSchema('forbidden', 'platform_closed', 'account_suspended'),
+        },
+        detail: {
+          operationId: 'thread.reading_positions',
+          'x-exposure': 'public',
+          'x-private-response': true,
+          'x-action': 'account:read',
+          security: writeSecurity,
+        },
+      },
+      async ({ query, actor, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        const page = await contentOperation(() =>
+          admission.run('normal', job, () =>
+            listThreadReadingPositions(dependencies, actor, query.cursor, job.deadline),
+          ),
+        );
+        for (const anchor of page.anchors) session.record(sessionComponent(anchor));
+        return page.value;
       },
     )
     .get(

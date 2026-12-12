@@ -1,7 +1,7 @@
 import { fromMarkdown, fromPlainText, withDocumentIds, type DocumentSnapshot } from '@rezics/document';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
   ownDraftStoryBody,
   ownDraftStoryEntry as entry,
@@ -147,6 +147,7 @@ const longTitles: Record<OwnDraftLocale, string> = {
 
 function readerFor(scenario: StoryArgs['scenario'], locale: OwnDraftLocale): OwnDraftReader {
   const structured = scenario.startsWith('structured-') || scenario === 'browser-unknown';
+  let withdrawnId: string | undefined;
   return {
     async list(request) {
       if (scenario === 'denied') return 'denied';
@@ -158,7 +159,7 @@ function readerFor(scenario: StoryArgs['scenario'], locale: OwnDraftLocale): Own
       if (scenario === 'sparse') return nativePage([], 'ready', 'opaque-native-cursor');
       const reviewPost = '0192f3a0-6c1e-7b2a-9d4e-000000000011';
       const reviewThread = '0192f3a0-6c1e-7b2a-9d4e-000000000012';
-      return nativePage([
+      const drafts = [
         entry({
           ...(structured ? { mediaIds: [mediaId], language: 'ja', kind: 'review' } : {}),
           title:
@@ -193,10 +194,14 @@ function readerFor(scenario: StoryArgs['scenario'], locale: OwnDraftLocale): Own
             erase: null,
           },
         }),
-      ]);
+      ];
+      return nativePage(drafts.filter((draft) => draft.id !== withdrawnId));
     },
     async resume(request) {
-      if (scenario === 'concealed') return 'concealed';
+      if (scenario === 'concealed') {
+        withdrawnId = request.id;
+        return 'concealed';
+      }
       const structuredSelection = structured && request.id === postId;
       const selected = entry({ id: request.id, mediaIds: structuredSelection ? [mediaId] : [] });
       return {
@@ -284,7 +289,7 @@ function OwnDraftStory(args: StoryArgs) {
   );
   const localWritingReader = useMemo(() => browserReaderFor(args.scenario), [args.scenario]);
   return (
-    <main>
+    <main className="min-w-0 px-4 py-5 sm:px-6">
       {args.scenario === 'structured-save' || args.scenario === 'structured-publish' ? (
         <aside role="note" className="border-b border-border bg-muted p-4 text-sm">
           Illustrative successful command and current read using installed contracts. This fixture does not establish
@@ -314,26 +319,90 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Ready: Story = {};
+export const FindAndResume: Story = {
+  tags: ['interaction'],
+  play: async ({ canvasElement, args }) => {
+    const view = within(canvasElement);
+    const options = { locale: args.locale };
+    const field = () => view.findByRole('searchbox', { name: m.rwdraftfind_label({}, options) });
+    const search = await field();
+    const address = window.location.href;
+    await userEvent.type(search, 'Everyday');
+    await expect(view.getAllByRole('listitem')).toHaveLength(2);
+    await userEvent.keyboard('  FOX');
+    const row = view.getByRole('listitem');
+    await expect(row).toHaveTextContent('What changes when the fox learns the sound of footsteps?');
+    await userEvent.keyboard('{Enter}');
+    await expect(within(row).getByRole('button', { name: m.own_drafts_inspect({}, options) })).toHaveFocus();
+    await expect(view.queryByRole('article')).not.toBeInTheDocument();
+    await userEvent.keyboard('{Enter}');
+    await expect(await view.findByRole('article')).toHaveTextContent(ownDraftStoryBody);
+    await userEvent.click(view.getByRole('button', { name: m.own_drafts_return({}, options) }));
+    const restored = await field();
+    await expect(restored).toHaveValue('Everyday  FOX');
+    await waitFor(() => expect(view.getByRole('button', { name: m.own_drafts_inspect({}, options) })).toHaveFocus());
+    await userEvent.clear(restored);
+    await userEvent.type(restored, 'translation say why');
+    await expect(view.getByText(m.rwdraftfind_no_match({}, options))).toBeVisible();
+    await expect(view.queryByText(m.own_drafts_empty({}, options))).not.toBeInTheDocument();
+    await expect(view.queryByRole('listitem')).not.toBeInTheDocument();
+    await userEvent.click(view.getByRole('button', { name: m.rwdraftfind_clear({}, options) }));
+    await expect(restored).toHaveFocus();
+    await expect(view.getAllByRole('listitem')).toHaveLength(3);
+    await userEvent.keyboard('reviews');
+    await expect(view.getByRole('listitem')).toHaveTextContent('A desert drawn from memory');
+    await userEvent.keyboard('{Escape}');
+    await expect(restored).toHaveValue('');
+    await expect(window.location.href).toBe(address);
+  },
+};
 export const InitialEmpty: Story = { args: { scenario: 'empty' } };
 export const EmptyTerminalReturn: Story = {
   args: { scenario: 'empty-terminal' },
   play: async ({ canvasElement, args }) => {
     const view = within(canvasElement);
+    const search = { name: m.rwdraftfind_label({}, { locale: args.locale }) };
+    await userEvent.type(await view.findByRole('searchbox', search), 'fox');
     await userEvent.click(
       await view.findByRole('button', { name: m.own_drafts_continue({}, { locale: args.locale }) }),
     );
     await expect(view.findByText(m.own_drafts_empty({}, { locale: args.locale }))).resolves.toBeVisible();
+    await expect(view.queryByRole('searchbox', search)).not.toBeInTheDocument();
     await expect(
       view.findByRole('button', { name: m.own_drafts_previous({}, { locale: args.locale }) }),
     ).resolves.toBeVisible();
     await expect(
       view.findByRole('button', { name: m.own_drafts_restart({}, { locale: args.locale }) }),
     ).resolves.toBeVisible();
+    await userEvent.click(view.getByRole('button', { name: m.own_drafts_previous({}, { locale: args.locale }) }));
+    await expect(await view.findByRole('searchbox', search)).toHaveValue('');
   },
 };
 export const PreparingWithRows: Story = { args: { scenario: 'preparing' } };
 export const SparseContinuation: Story = { args: { scenario: 'sparse' } };
-export const SelectedUnavailable: Story = { args: { scenario: 'concealed' } };
+export const SelectedUnavailable: Story = {
+  args: { scenario: 'concealed' },
+  tags: ['interaction'],
+  play: async ({ canvasElement, args }) => {
+    const view = within(canvasElement);
+    const options = { locale: args.locale };
+    const search = { name: m.rwdraftfind_label({}, options) };
+    await userEvent.type(await view.findByRole('searchbox', search), 'fox{Enter}');
+    await userEvent.keyboard('{Enter}');
+    const reload = await view.findByRole('button', { name: m.rwdraftcontinue_reload({}, options) });
+    await expect(reload).toHaveAccessibleDescription(m.own_drafts_selection_unavailable({}, options));
+    await expect(reload).toHaveFocus();
+    await expect(view.queryByRole('searchbox', search)).not.toBeInTheDocument();
+    await expect(view.queryByRole('article')).not.toBeInTheDocument();
+    await expect(view.queryByText(/sound of footsteps/)).not.toBeInTheDocument();
+    await userEvent.keyboard('{Enter}');
+    await expect(await view.findByRole('searchbox', search)).toHaveValue('');
+    await expect(view.getAllByRole('listitem')).toHaveLength(2);
+    await expect(view.queryByText(/sound of footsteps/)).not.toBeInTheDocument();
+    await expect(view.getByRole('heading', { name: m.own_drafts_title({}, options) })).toHaveFocus();
+    await expect(view.queryByText(m.own_drafts_unavailable({}, options))).not.toBeInTheDocument();
+  },
+};
 export const Denied: Story = { args: { scenario: 'denied' } };
 export const ReadOnlyWithoutCsrf: Story = {
   args: { scenario: 'read-only' },
@@ -364,7 +433,7 @@ const selectDraft: NonNullable<Story['play']> = async ({ canvasElement, args }) 
   inspect[0]!.focus();
   await userEvent.keyboard('{Enter}');
   const body = await view.findByRole('article');
-  await expect(body).toHaveTextContent('The exact selected draft body');
+  await expect(body).toHaveTextContent(ownDraftStoryBody);
   await expect(view.getByRole('heading', { level: 1 })).toHaveFocus();
 };
 

@@ -5,6 +5,7 @@ import * as v from 'valibot';
 import { hasKernelOrigin, kernelClient } from '../../kernel/client';
 import { recordPageReadCacheControl } from '../../security/page-cache';
 import { m } from '../../paraglide/messages.js';
+import { reportVerificationConfig } from '../../report/verification-config';
 import type { SessionEnv } from '../../session/client';
 import { carriesSession } from '../../session/csrf';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
@@ -39,7 +40,9 @@ export const readHostedBookVisit = createServerFn({ method: 'GET' })
         data.search.cursor,
         request.signal,
       );
-      return result.state === 'ready' ? { state: 'catalogues', page: result.value } : result;
+      return result.state === 'ready'
+        ? { state: 'catalogues', page: result.value, ...(subject && { sessionReader: subject }) }
+        : result;
     }
     let visit = await observeHostedBookVisit(
       createHostedCatalogueApi(client, authorization, request.signal),
@@ -50,6 +53,10 @@ export const readHostedBookVisit = createServerFn({ method: 'GET' })
     );
     if (visit.state !== 'ready') return visit;
     const release = visit.address.publication.releaseRevisionId;
+    if (visit.address.kind === 'chapter' && 'documentId' in visit.address.selection.body) {
+      const reportVerification = reportVerificationConfig(env as Parameters<typeof reportVerificationConfig>[0]);
+      if (reportVerification.sitekey) visit = { ...visit, reportVerification };
+    }
     const narrata = env as NarrataBookBinding;
     if (
       release &&

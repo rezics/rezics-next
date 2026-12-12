@@ -16,14 +16,14 @@ import {
   accessCheck,
   accessCommandAuthorization,
 } from './domain-ports.ts';
-import type { MembershipWorkInput } from '@rezics/auth-contract';
+import type { MembershipWorkInput, MembershipWorkPublication } from '@rezics/auth-contract';
 import type { RealmMembershipTransition, RealmMembershipProof } from '../access/realm-membership-transition.ts';
 import proofRead from './membership-proof-read.sql';
 import proofWrite from './membership-proof-write.sql';
 import legacySource from './membership-legacy-source.sql';
 import proofExists from './membership-proof-exists.sql';
 import { GrantDeniedError } from '../access/resource-access-errors.ts';
-import { classifyUnavailability } from '../access/unavailable.ts';
+import { AccessUnavailableError, classifyUnavailability } from '../access/unavailable.ts';
 import { resourceRoleHeld } from '../access/resource-role-held.ts';
 import type {
   DurableInitiatorReader,
@@ -155,6 +155,24 @@ function postgresCode(error: unknown): string | undefined {
   return typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
     ? error.code
     : undefined;
+}
+
+function memberRoleConflict(error: unknown): boolean {
+  if (
+    !error ||
+    typeof error !== 'object' ||
+    !('schema' in error) ||
+    error.schema !== 'access' ||
+    !('table' in error) ||
+    error.table !== 'resource_role_grant' ||
+    !('constraint' in error)
+  )
+    return false;
+  const code = postgresCode(error);
+  return (
+    (code === '23P01' && error.constraint === 'resource_role_grant_pkey') ||
+    (code === '23505' && error.constraint === 'resource_role_grant_open')
+  );
 }
 
 function asRow(value: unknown): Row | null {
@@ -785,6 +803,7 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
       role,
     };
     enter('open_command');
+    let retriedMemberGrant = false;
     const publication = await runCommand(
       pool,
       {
@@ -858,7 +877,21 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
           denyUnless(current?.reservationId === reservation.reservationId);
         } else denyUnless(written);
         enter('ensure_member_grant');
-        if (role === 'member') await ensureRealmMemberGrant(tx, { realmId });
+        if (role === 'member') {
+          try {
+            await ensureRealmMemberGrant(tx, { realmId });
+          } catch (error) {
+            // Consent restoration follows the time mint. A later join can
+            // commit the first group role before this earlier T reaches its
+            // grant check. Retry the complete command once with current
+            // authority. A conflicting future interval must still refuse.
+            if (retriedMemberGrant || !memberRoleConflict(error)) throw error;
+            retriedMemberGrant = true;
+            const retry = new AccessUnavailableError('contention');
+            retry.cause = error;
+            throw retry;
+          }
+        }
         enter('recheck_authority');
         denyUnless(await authorization.check(tx));
         const value = {
@@ -918,7 +951,7 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
       banFollowRemoval: {
         publicationTransactionId: publication.value.transactionId,
       },
-    };
+    } satisfies MembershipWorkPublication;
   }
 
   /** Exact mechanical obligation, not a user-result command. The source lock

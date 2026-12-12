@@ -4,6 +4,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import {
   ArrowLeft,
   ArrowRight,
+  UserRound,
   Users,
   BadgeCheck,
   Bot,
@@ -72,14 +73,15 @@ export function managementHref(account: Identity, directory?: Cursors) {
   );
 }
 
+function directoryCursors(cursors: ManagementSearch) {
+  return readCursors({
+    organizationsCursor: cursors.fromOrganizations,
+    operatorsCursor: cursors.fromOperators,
+  });
+}
+
 function directoryHref(cursors: ManagementSearch) {
-  return withCoordinates(
-    `/${getLocale()}/accounts`,
-    readCursors({
-      organizationsCursor: cursors.fromOrganizations,
-      operatorsCursor: cursors.fromOperators,
-    }),
-  );
+  return withCoordinates(`/${getLocale()}/accounts`, directoryCursors(cursors));
 }
 
 function name(account: Identity) {
@@ -87,6 +89,34 @@ function name(account: Identity) {
 }
 function publicProfileHref(handle: string) {
   return `/${getLocale()}/@${encodeURIComponent(handle)}`;
+}
+
+function detailAction(account: Identity) {
+  return account.displayName && account.handle
+    ? m.acctdirectory_details({ handle: `@${account.handle}` })
+    : m.rw_account_details();
+}
+
+function DetailAction({ label }: { label: string }) {
+  return (
+    <span className="inline-flex min-h-11 max-w-full items-center gap-1 text-sm font-medium text-primary wrap-anywhere">
+      {label}
+      <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+    </span>
+  );
+}
+
+function ProfileLink({ handle }: { handle: string }) {
+  return (
+    <a
+      className={cn(linkClass, 'gap-2 text-sm font-medium text-foreground no-underline hover:underline')}
+      href={publicProfileHref(handle)}
+      aria-label={`${m.acctdirectory_profile()} · @${handle}`}
+    >
+      <UserRound aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+      {m.acctdirectory_profile()}
+    </a>
+  );
 }
 
 function IdentityAvatar({ account, personal = false }: { account: Identity; personal?: boolean }) {
@@ -116,7 +146,7 @@ function ManagementIdentityRow({
   account,
   state,
   href,
-  handleHref,
+  onOpen,
   showHandle = true,
   notice,
   management = false,
@@ -124,44 +154,33 @@ function ManagementIdentityRow({
   account: Identity | null;
   state: string;
   href?: string | undefined;
-  handleHref?: string | undefined;
+  onOpen?: ((event: MouseEvent<HTMLElement>) => void) | undefined;
   showHandle?: boolean;
   notice?: string | undefined;
   management?: boolean;
 }) {
-  const handle = showHandle ? account?.handle : undefined;
-  const metadata = handle ? (
-    handleHref ? (
-      <a className={linkClass} href={handleHref}>
-        @{handle}
-      </a>
-    ) : account?.displayName ? (
-      <p>@{handle}</p>
-    ) : null
-  ) : null;
+  const identity = account && !showHandle ? { ...account, handle: null } : account;
+  const title = identity ? name(identity) : m.managed_missing_title();
+  const action = management && href && identity ? detailAction(identity) : null;
+  const handle = identity?.handle;
 
   return (
     <ContentItem
       {...(href ? { href } : {})}
+      {...(action ? { primaryLinkLabel: `${title} · ${action}`, primaryLinkDataSlot: 'management' } : {})}
+      onClick={action ? onOpen : undefined}
       className="min-h-14 [&_[data-content-item-slot=state]]:pointer-events-none"
       headingLevel={3}
-      visual={account && <IdentityAvatar account={account} />}
-      title={account ? name(account) : m.managed_missing_title()}
-      metadata={metadata}
+      visual={identity && <IdentityAvatar account={identity} />}
+      title={title}
+      metadata={action ? <DetailAction label={action} /> : handle && identity?.displayName ? <p>@{handle}</p> : null}
       preview={notice && <p className="max-w-prose text-muted-foreground">{notice}</p>}
       state={
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-          <Badge variant="secondary" className={badgeClass}>
-            {state}
-          </Badge>
-          {management && href && (
-            <span className="inline-flex min-w-0 items-center gap-1 text-sm font-medium text-primary">
-              {m.rw_account_details()}
-              <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-            </span>
-          )}
-        </div>
+        <Badge variant="secondary" className={badgeClass}>
+          {state}
+        </Badge>
       }
+      actions={management && handle && <ProfileLink handle={handle} />}
     />
   );
 }
@@ -251,6 +270,12 @@ function WindowControls({
   const previous = navigation?.previous(field);
   const next = readCursors({ [field]: cursor })[field];
   if (!previous && !cursors[field] && !next) return null;
+  const section =
+    field === 'organizationsCursor'
+      ? m.managed_organizations_title()
+      : field === 'membersCursor'
+        ? m.managed_holders_title()
+        : m.managed_operated_title();
   const control = (target: string | undefined, movement: 'next' | 'previous' | 'first', label: string) => {
     const search = { ...cursors };
     if (target === undefined) delete search[field];
@@ -258,6 +283,7 @@ function WindowControls({
     return (
       <a
         className={actionClass}
+        aria-label={`${label} · ${section}`}
         rel={movement === 'next' ? 'next' : movement === 'previous' ? 'prev' : undefined}
         href={`?${new URLSearchParams(search)}`}
         onClick={(event) => navigation?.move(event, field, target, movement)}
@@ -267,29 +293,21 @@ function WindowControls({
     );
   };
   return (
-    <nav
-      className={actionGroupClass}
-      aria-label={
-        field === 'organizationsCursor'
-          ? m.managed_organizations_title()
-          : field === 'membersCursor'
-            ? m.managed_holders_title()
-            : m.managed_operated_title()
-      }
-    >
+    <nav className={actionGroupClass} aria-label={section}>
       {previous ? control(previous.cursor, 'previous', m.prq_previous()) : null}
       {cursors[field] ? control(undefined, 'first', m.settings_managed_start_first_page()) : null}
       {next ? (
         control(next, 'next', m.managed_next())
       ) : previous ? (
-        <Button variant="outline" disabled className={retryClass}>
+        <Button variant="outline" disabled className={retryClass} aria-label={`${m.managed_next()} · ${section}`}>
           {m.managed_next()}
         </Button>
       ) : null}
     </nav>
   );
 }
-const regionClass = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+const regionClass =
+  'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 function Responsibilities({
   directory,
   page,
@@ -298,7 +316,7 @@ function Responsibilities({
 }: {
   directory?: boolean;
   page: Inventory['responsibilities'] | NonNullable<Detail['responsibilities']>;
-  cursors: Cursors;
+  cursors: ManagementSearch;
   navigation?: WindowNavigation | undefined;
 }) {
   return (
@@ -328,13 +346,16 @@ function Responsibilities({
                 account={item.account}
                 href={
                   item.account && item.state === 'current' && item.navigation?.state === 'admitted'
-                    ? managementHref(item.account, directory ? cursors : undefined)
+                    ? managementHref(item.account, directory ? cursors : directoryCursors(cursors))
                     : undefined
                 }
-                handleHref={
-                  item.account?.handle && item.navigation?.state !== 'concealed'
-                    ? publicProfileHref(item.account.handle)
-                    : undefined
+                onOpen={(event) =>
+                  navigation?.follow?.(
+                    event,
+                    directory
+                      ? { section: 'operatorsCursor', accountId: item.accountId, reservationId: item.reservationId }
+                      : undefined,
+                  )
                 }
                 showHandle={item.navigation?.state !== 'concealed'}
                 state={item.state === 'current' ? m.managed_current() : m.managed_reconciling()}
@@ -376,6 +397,7 @@ export function ManagedAccountsPage({
     );
   const create = page.organizationsAvailable === true ? issuerPage(page.issuer, '/organizations/new') : null;
   const account = page.value.viewer.account;
+  const personalAction = detailAction(account);
   const identityLink = cn(linkClass, 'gap-2 rounded-sm text-sm font-medium no-underline hover:underline');
   return (
     <Frame
@@ -387,31 +409,37 @@ export function ManagedAccountsPage({
         </Button>
       }
     >
-      <div className="grid min-w-0 items-start gap-5 border-t border-border pt-5 @4xl:grid-cols-[16rem_minmax(0,1fr)] @4xl:gap-9 @4xl:pt-7">
-        <section aria-label={m.managed_your_account()} className="grid min-w-0 gap-3 @4xl:gap-5">
-          <div className="flex min-w-0 items-center gap-3 @4xl:flex-col @4xl:items-start">
+      <div
+        ref={navigation?.directory}
+        className={cn(
+          'grid min-w-0 items-start gap-5 border-t border-border pt-5 @4xl:grid-cols-[16rem_minmax(0,1fr)] @4xl:gap-9 @4xl:pt-7',
+          'max-md:[&_:is(a,button,[data-management-feed])]:scroll-mb-[calc(5rem+env(safe-area-inset-bottom))]',
+        )}
+      >
+        <section
+          data-management-personal=""
+          aria-label={m.managed_your_account()}
+          tabIndex={-1}
+          className={cn(regionClass, 'grid min-w-0 gap-3 @4xl:gap-5')}
+        >
+          <ContentItemHeading level={2} className="flex min-h-11 items-center text-lg font-semibold">
+            {m.managed_your_account()}
+          </ContentItemHeading>
+          <div className="flex min-w-0 items-start gap-3">
             <IdentityAvatar account={account} personal />
-            <div className="min-w-0">
-              <ContentItemHeading level={2} className="text-lg font-semibold @4xl:text-xl">
-                <a
-                  href={managementHref(account, cursors)}
-                  className={cn(linkClass, 'gap-1 text-foreground no-underline hover:underline')}
-                >
-                  {name(account)}
-                  <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
-                </a>
-              </ContentItemHeading>
-              {account.handle && (
-                <a
-                  className={cn(linkClass, 'text-sm text-muted-foreground no-underline hover:underline')}
-                  href={publicProfileHref(account.handle)}
-                >
-                  @{account.handle}
-                </a>
-              )}
-            </div>
+            <a
+              href={managementHref(account, cursors)}
+              data-content-item-link="management"
+              onClick={(event) => navigation?.follow?.(event, { section: 'personal' })}
+              className={cn(linkClass, 'min-w-0 flex-col items-start text-foreground no-underline hover:underline')}
+              aria-label={`${name(account)} · ${personalAction}`}
+            >
+              <span className="text-lg font-semibold @4xl:text-xl">{name(account)}</span>
+              <DetailAction label={personalAction} />
+            </a>
           </div>
           <div className="flex min-w-0 flex-wrap gap-x-4 @4xl:grid @4xl:gap-1">
+            {account.handle && <ProfileLink handle={account.handle} />}
             <a className={identityLink} href={`/${getLocale()}/settings#account`}>
               <Settings aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
               {m.settings_heading()}
@@ -464,18 +492,14 @@ export function ManagedAccountsPage({
                 <p role="status">{m.managed_preparing_text()}</p>
               ) : page.value.organizations.items.length ? (
                 <ul className="space-y-2 px-1">
-                  {page.value.organizations.items.map(({ account, role, navigation }) => (
+                  {page.value.organizations.items.map(({ account, role, navigation: access }) => (
                     <ManagementIdentityRow
                       key={account.id}
                       account={account}
                       management
-                      href={navigation?.state === 'admitted' ? managementHref(account, cursors) : undefined}
-                      showHandle={navigation?.state !== 'concealed'}
-                      handleHref={
-                        account.handle && navigation?.state !== 'concealed'
-                          ? publicProfileHref(account.handle)
-                          : undefined
-                      }
+                      href={access?.state === 'admitted' ? managementHref(account, cursors) : undefined}
+                      onOpen={(event) => navigation?.follow?.(event, { section: 'organizationsCursor' })}
+                      showHandle={access?.state !== 'concealed'}
                       state={role === 'owner' ? m.managed_owner() : m.managed_member()}
                     />
                   ))}
@@ -515,7 +539,7 @@ export function AccountManagementPage({
     return (
       <Frame title={m.managed_detail_title()}>
         {page.state !== 'signed-out' && (
-          <a href={directoryHref(cursors)} className={actionClass}>
+          <a href={directoryHref(cursors)} className={actionClass} onClick={navigation?.follow}>
             {m.managed_back()}
           </a>
         )}
@@ -535,7 +559,7 @@ export function AccountManagementPage({
   return (
     <Frame title={name(value.account)}>
       <nav aria-label={m.managed_title()}>
-        <a href={directoryHref(cursors)} className={actionClass}>
+        <a href={directoryHref(cursors)} className={actionClass} onClick={navigation?.follow}>
           {m.managed_back()}
         </a>
       </nav>
@@ -657,7 +681,11 @@ function OrganizationManagement({
     <article className="@container mx-auto min-w-0 max-w-6xl space-y-5 pb-8 wrap-anywhere">
       <header className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-x-3">
-          <a href={directoryHref(cursors)} className={cn(quietLink, 'text-muted-foreground')}>
+          <a
+            href={directoryHref(cursors)}
+            className={cn(quietLink, 'text-muted-foreground')}
+            onClick={navigation?.follow}
+          >
             <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
             {m.managed_back()}
           </a>

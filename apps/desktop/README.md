@@ -42,6 +42,11 @@ Desktop accepts a complete localized Web chapter URL when it is passed to the ap
 existing Web view. The hosted Book reader resolves the frozen publication and occurrence, checks
 the selected body and its language, and applies the current viewer's authority.
 
+A chapter link pins one source. An original uses `bodyDocument` for a chapter of the catalogue in
+the path. A reused Post uses `bodyPost`. Both include `release`, `occurrence`, `bodyRevision`,
+`bodySha256` and any selected `bodyLanguage`. Playback returns to this reader address. Only the
+exact chapter coordinates survive restart. Navigation context such as the Subject return stays in Web.
+
 Desktop can restore the last exact public chapter after restart. It retains the interface locale,
 catalogue, publication, occurrence and exact body coordinates. Desktop asks Web for a fresh
 anonymous admission when saving and restoring that location. Confirmed withdrawal removes it and
@@ -55,6 +60,10 @@ retention. The Desktop process obtains and validates the Website's current offer
 digest, before saving it. Use **File → Downloaded Chapters** to open the shared library and reopen or
 remove individual copies. Each Website origin and verified account has up to eight retained chapters.
 A confirmed signed-out Website session uses a separate library.
+
+On download and reopen, the manifest must identify the same chapter by catalogue and document
+or by thread and Post. The catalogue opening cannot be a chapter. A mixed target, mismatched
+language or wrong digest prevents replacement and keeps an invalid record out of the library.
 
 When the Website transport is unavailable, the packaged reader can open an exact current checkpoint
 or the library under the last verified Website session. Account replacement retires the open local

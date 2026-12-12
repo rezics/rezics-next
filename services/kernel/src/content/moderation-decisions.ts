@@ -1,15 +1,18 @@
 import type { Pool } from 'pg';
+import { globalContextAnchor } from '../semantic/context.ts';
 import { t } from 'elysia';
 import { Value } from 'typebox/value';
-import { deadlineClient, notificationAllowed } from './access-port.ts';
+import { deadlineClient, notificationAllowed, readAccountCommandState } from './access-port.ts';
 import { CommandUnavailableError } from '../command/command.ts';
 import { discardConnection, withConnection } from '../database/pool.ts';
 import type { Effect } from '../events/effects.ts';
 import { readPartition } from '../partition/partition.ts';
 import { accessCheck } from './access-port.ts';
-import type { Access, AccessClient, Actor } from '../request/access.ts';
+import type { Access, AccessClient, AccountActor, Actor } from '../request/access.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { CONTENT_EVENTS } from './events.ts';
+import { appealPartyPresent } from './appeal-party.ts';
+import { manuscriptReviewerCurrent } from './manuscript-protection.ts';
 import { createAppealEffect } from './appeals.ts';
 import { withWritableNoticeRoute, writeNotices } from './notices.ts';
 import { moderationReadSnapshot as snapshot } from './moderation-read-connection.ts';
@@ -17,13 +20,15 @@ import readDecisionSource from './decision-page-source.sql';
 import readHistorySource from './moderation-history-source.sql';
 import projectHistory from './project-moderation-history.sql';
 
+const manuscriptDecisionType = 'com.rezics.content.manuscript.restricted.v1';
 const takedownType = 'com.rezics.content.moderation.takedown.v1';
 const revisionRestrictedType = 'com.rezics.content.moderation.revision-restricted.v1';
 const appealWindowMs = 183 * 24 * 60 * 60 * 1000;
 export const ModerationDecisionSchema = t.Object(
   {
     id: t.String(),
-    targetKind: t.Union([t.Literal('board'), t.Literal('thread'), t.Literal('post')]),
+    targetKind: t.Union([t.Literal('board'), t.Literal('thread'), t.Literal('post'), t.Literal('manuscript')]),
+    revisionId: t.Optional(t.String()),
     targetId: t.String(),
     action: t.Literal('takedown'),
     statement: t.String(),
@@ -55,12 +60,13 @@ function sameDecisionSource(left: DecisionSource, right: DecisionSource) {
 
 /** Only these retained fields leave the source reader. In particular, the
  * equality witness contains private identities and must never be serialized. */
-function decisionValue(decision: DecisionSource) {
+function decisionValue(decision: DecisionSource, resolverPresent: boolean) {
   const decidedAt = new Date(decision.decided_at);
   return {
     id: decision.decision_id,
-    targetKind: decision.target_kind as 'board' | 'thread' | 'post',
+    targetKind: decision.target_kind as 'board' | 'thread' | 'post' | 'manuscript',
     targetId: decision.target_id,
+    ...(decision.manuscript_revision_id ? { revisionId: decision.manuscript_revision_id } : {}),
     action: 'takedown' as const,
     statement: decision.statement,
     decidedAt: decidedAt.toISOString(),
@@ -72,10 +78,25 @@ function decisionValue(decision: DecisionSource) {
         : {
             id: decision.appeal_id,
             outcome: decision.outcome as 'upheld' | 'reversed' | null,
-            statement: decision.resolver_statement,
+            statement: resolverPresent ? decision.resolver_statement : null,
             resolvedAt: decision.resolved_at === null ? null : new Date(decision.resolved_at).toISOString(),
           },
   };
+}
+
+/** Manuscript decisions share the author's home. A session can be revoked
+ * after page preparation without changing the retained decision or its witness. */
+async function currentManuscriptAuthor(
+  client: AccessClient,
+  route: number,
+  source: DecisionSource,
+  viewer: AccountActor,
+) {
+  if (!source.author_account_id) return false;
+  const author = await readAccountCommandState(client, route, source.author_account_id);
+  if (author?.kind !== 'actor' || author.state !== 'active' || author.fenced) return false;
+  // A Global reviewer's session belongs to a different account.
+  return viewer.accountId !== source.author_account_id || BigInt(viewer.authnEpoch) >= author.minimumAuthnEpoch;
 }
 
 /** Author access is independent of the visibility of the taken-down target.
@@ -107,13 +128,14 @@ export async function composeModerationDecision<T extends object>(
   }>,
 ) {
   const route = routeOf(id);
-  if (route === null || context.actor.kind !== 'account') return null;
+  const viewer = context.actor;
+  if (route === null || viewer.kind !== 'account') return null;
   const selected = await snapshot(deps.pool, route, context.deadline, (client) =>
     readDecisionSource.run(client, { route, decision_id: id }),
   );
   if (!selected.value) return null;
   const needsModerator =
-    selected.value.target_kind === 'board' || selected.value.author_account_id !== context.actor.accountId;
+    selected.value.target_kind === 'board' || selected.value.author_account_id !== viewer.accountId;
   if (needsModerator && !selected.value.available) return null;
   const page = await prepare(selected.value);
   // Access may acquire other connections. Keep it outside the source checkout;
@@ -121,45 +143,64 @@ export async function composeModerationDecision<T extends object>(
   const check = needsModerator
     ? await accessCheck(
         deps.access,
-        context.actor,
+        viewer,
         'moderation:takedown',
-        { route, id: selected.value.target_id },
+        selected.value.target_kind === 'manuscript'
+          ? globalContextAnchor.resource
+          : { route, id: selected.value.target_id },
         { pool: deps.pool, deadline: context.deadline },
       )
     : null;
   if (!(await page.observe())) return null;
+  // The final source witness binds this released account check to the same resolver.
+  const resolverPresent = await appealPartyPresent(deps.pool, selected.value.resolver_account_id, context.deadline);
   const final = await snapshot(deps.pool, route, context.deadline, async (client, partition) => {
     if (partition.epoch !== selected.anchor.epoch) return null;
     const source = await readDecisionSource.run(client, { route, decision_id: id });
     if (!source || !sameDecisionSource(selected.value!, source)) return null;
+    if (source.target_kind === 'manuscript' && !(await currentManuscriptAuthor(client, route, source, viewer)))
+      return null;
     if (check && !(await check(client))) return null;
     return { source, page: await page.value(client, source) };
   });
   if (!final.value) return null;
-  return { value: { ...decisionValue(final.value.source), ...final.value.page }, anchor: final.anchor };
+  if (needsModerator && final.value.source.target_kind === 'manuscript' && !(await manuscriptReviewerCurrent(deps, context)))
+    return null;
+  return {
+    value: { ...decisionValue(final.value.source, resolverPresent), ...final.value.page },
+    anchor: final.anchor,
+  };
 }
 
-/** Inbox disclosure is limited to the current author of a post or thread.
+/** Inbox disclosure is limited to the current author of the moderated source.
  * This deliberately does not treat a moderator's inspection grant as notice ownership. */
 export async function readModerationDecisionForAuthor(
   deps: { pool: Pool; access: Access },
   id: string,
   context: { actor: Actor; deadline: number },
 ) {
-  if (context.actor.kind !== 'account') return null;
-  const accountId = context.actor.accountId;
+  const viewer = context.actor;
+  if (viewer.kind !== 'account') return null;
   const route = routeOf(id);
   if (route === null) return null;
-  const reference = () =>
+  const reference = (phase: 'select' | 'verify') =>
     snapshot(deps.pool, route, context.deadline, async (client) => {
       const source = await readDecisionSource.run(client, { route, decision_id: id });
-      return source && source.target_kind !== 'board' && source.author_account_id === accountId ? source : null;
+      if (!source || source.target_kind === 'board' || source.author_account_id !== viewer.accountId) return null;
+      if (
+        phase === 'verify' &&
+        source.target_kind === 'manuscript' &&
+        !(await currentManuscriptAuthor(client, route, source, viewer))
+      )
+        return null;
+      return source;
     });
-  const before = await reference();
+  const before = await reference('select');
   if (!before.value) return null;
   const current = await readModerationDecision(deps, id, context);
   if (!current?.value) return null;
-  const after = await reference();
+  const resolverPresent = await appealPartyPresent(deps.pool, before.value.resolver_account_id, context.deadline);
+  const after = await reference('verify');
   if (
     !after.value ||
     before.anchor.epoch !== after.anchor.epoch ||
@@ -169,11 +210,12 @@ export async function readModerationDecisionForAuthor(
     return null;
   // Match every exposed field too, including retention and the resolver's
   // statement; an intervening read must not substitute another source version.
-  const expected = decisionValue(after.value);
+  const expected = decisionValue(after.value, resolverPresent);
   if (
     current.value.id !== expected.id ||
     current.value.targetKind !== expected.targetKind ||
     current.value.targetId !== expected.targetId ||
+    current.value.revisionId !== expected.revisionId ||
     current.value.action !== expected.action ||
     current.value.statement !== expected.statement ||
     current.value.decidedAt !== expected.decidedAt ||
@@ -224,16 +266,18 @@ export function createModerationDecisionEffect(pool: Pool): Effect {
   const appeals = createAppealEffect(pool);
   return {
     name: 'content_moderation_decision',
-    types: [takedownType, revisionRestrictedType, ...appeals.types],
+    types: [takedownType, revisionRestrictedType, manuscriptDecisionType, ...appeals.types],
     async run(event) {
       if (appeals.types.includes(event.type)) return appeals.run(event);
       if (
-        (event.type !== takedownType && event.type !== revisionRestrictedType) ||
+        (event.type !== takedownType &&
+          event.type !== revisionRestrictedType &&
+          event.type !== manuscriptDecisionType) ||
         !Value.Check(CONTENT_EVENTS()[event.type], event.data)
       )
         throw new TypeError('Invalid moderation decision event');
       const data = event.data as {
-        targetKind: 'board' | 'thread' | 'post';
+        targetKind: 'board' | 'thread' | 'post' | 'manuscript';
         targetId: string;
         securityRevision: string;
       };
@@ -259,21 +303,23 @@ export function createModerationDecisionEffect(pool: Pool): Effect {
       });
       const boardId = decision.board_id;
       const decidedAt = decision.decided_at;
-      if (boardId === null) return;
+      if (boardId === null && decision.target_kind !== 'manuscript') return;
       if (decidedAt === null) throw new Error('Moderation decision timestamp missing');
-      const boardRoute = routeOf(boardId);
-      if (boardRoute === null) throw new TypeError('Invalid moderation history board');
-      // The source snapshot is released before projecting references onto the board partition.
-      await writeOnRoute(pool, boardRoute, deadline, (client) =>
-        projectHistory.run(client, {
-          route: boardRoute,
-          board_id: boardId,
-          decision_id: decision.decision_id,
-          target_kind: decision.target_kind,
-          target_id: decision.target_id,
-          decided_at: decidedAt,
-        }),
-      );
+      if (boardId !== null) {
+        const boardRoute = routeOf(boardId);
+        if (boardRoute === null) throw new TypeError('Invalid moderation history board');
+        // The source snapshot is released before projecting references onto the board partition.
+        await writeOnRoute(pool, boardRoute, deadline, (client) =>
+          projectHistory.run(client, {
+            route: boardRoute,
+            board_id: boardId,
+            decision_id: decision.decision_id,
+            target_kind: decision.target_kind,
+            target_id: decision.target_id,
+            decided_at: decidedAt,
+          }),
+        );
+      }
       const authorAccountId = decision.author_account_id;
       if (authorAccountId === null) return;
       const recipientRoute = routeOf(authorAccountId)!;

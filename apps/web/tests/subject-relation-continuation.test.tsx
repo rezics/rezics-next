@@ -137,6 +137,24 @@ export default {
       const firstStatus = first.locator('#side-stories-status');
       const otherStatus = other.locator('#adaptations-status');
       await more.waitFor({ timeout: 60_000 });
+      // Native summary activation requires browser input. Exercise both keys and the closed Tab path.
+      const tools = page.locator('details[data-slot="subject-tools"]');
+      const toggle = tools.locator(':scope > summary');
+      const overview = tools.locator('[data-view="overview"]');
+      await page.locator('#subject-heading a').focus();
+      await page.keyboard.press('Tab');
+      for (const key of ['Enter', 'Space']) {
+        expect(await toggle.evaluate((element) => element === document.activeElement)).toBe(true);
+        await page.keyboard.press(key);
+        expect(await overview.isVisible()).toBe(true);
+        await page.keyboard.press('Tab');
+        expect(await overview.evaluate((element) => element === document.activeElement)).toBe(true);
+        await page.keyboard.press('Escape');
+        expect(await overview.isVisible()).toBe(false);
+        expect(await toggle.evaluate((element) => element === document.activeElement)).toBe(true);
+      }
+      await page.keyboard.press('Tab');
+      expect(await first.evaluate((element) => element.contains(document.activeElement))).toBe(true);
       expect(await firstStatus.textContent()).toBe('');
       expect(await otherStatus.textContent()).toBe('');
       expect(await more.getAttribute('href')).toContain('node=side-stories&cursor=accessible-next');
@@ -247,11 +265,9 @@ export default {
       const { x, y, width } = (await more.boundingBox())!;
       await page.mouse.click(x + width / 2, y - 6);
       await held(page);
-      await page
-        .locator('[data-slot="view-tabs"]')
-        .getByRole('link', { name: /^Overview/ })
-        .click();
+      await page.locator('[data-slot="subject-header"] #subject-heading a').click();
       await page.waitForFunction(() => !document.querySelector('[data-slot="relation-stream"]'));
+      await page.locator('[data-slot="subject-other-views"] > summary').click();
       await page
         .locator('[data-slot="view-tabs"]')
         .getByRole('link', { name: /^Relations/ })

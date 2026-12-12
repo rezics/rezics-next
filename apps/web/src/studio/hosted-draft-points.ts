@@ -1,10 +1,17 @@
 import type { StudioResult, StudioRevision, StudioSelection } from './contract';
 import { m } from '../paraglide/messages.js';
-import type {
-  HostedDraftPointNative,
-  HostedDraftPointRequest,
-  HostedOutlineWindowPage,
-  HostedTarget,
+import {
+  isPointManuscript,
+  readPointVersion,
+  type PointManuscript,
+  type PointVersionReader,
+} from './hosted-draft-point-version';
+import {
+  sameHostedTarget,
+  type HostedDraftPointNative,
+  type HostedDraftPointRequest,
+  type HostedOutlineWindowPage,
+  type HostedPostTarget,
 } from './hosted-contract';
 import {
   HostedDraftCommandVisit,
@@ -12,6 +19,7 @@ import {
   type DraftCommandTransport,
   type HostedDraftCommandState,
 } from './hosted-draft-point-lifecycle';
+import { hostedOwnerBookHref } from './hosted-inventory';
 import { hostedOccurrenceId } from './hosted-structure';
 
 type AvailableOccurrence = Extract<HostedOutlineWindowPage['items'][number], { availability: 'available' }>;
@@ -28,18 +36,20 @@ export type DraftPointChoices = Readonly<{
   before: DraftPointAnchor | null;
   removal: DraftPointAnchor | null;
   versionHead: string | null;
+  manuscript: PointManuscript | null;
 }>;
 export type HostedDraftPointState = HostedDraftCommandState<HostedDraftPointRequest, DraftPointChoices>;
 export type DraftPointTransport = DraftCommandTransport & HostedDraftPointNative;
 type Options = Omit<
   DraftCommandOptions<HostedDraftPointRequest, DraftPointChoices>,
-  'choice' | 'prepare' | 'send' | 'refreshed' | 'selected' | 'native'
-> & {
-  native: DraftPointTransport;
-  readTarget?(target: HostedTarget, signal: AbortSignal): Promise<StudioResult<StudioRevision>>;
-  readDraft?(postId: string, signal: AbortSignal): Promise<StudioResult<StudioSelection>>;
-  readVersion(selection: StudioSelection, signal: AbortSignal): Promise<StudioResult<StudioRevision>>;
-};
+  'choice' | 'prepare' | 'send' | 'refreshed' | 'selected' | 'keepPlacementTitle' | 'native'
+> &
+  PointVersionReader & {
+    native: DraftPointTransport;
+    readTarget?(target: HostedPostTarget, signal: AbortSignal): Promise<StudioResult<StudioRevision>>;
+    readDraft?(postId: string, signal: AbortSignal): Promise<StudioResult<StudioSelection>>;
+    readVersion(selection: StudioSelection, signal: AbortSignal): Promise<StudioResult<StudioRevision>>;
+  };
 
 export function draftPointReady(state: Extract<HostedDraftPointState, { kind: 'active' }>): boolean {
   const { choice, head } = state;
@@ -53,6 +63,12 @@ export function draftPointReady(state: Extract<HostedDraftPointState, { kind: 'a
     const item = choice.update?.item;
     if (!item || !current(choice.update) || !state.title.trim() || [...state.title.trim()].length > 256) return false;
     if (item.kind === 'part') return true;
+    if ('documentId' in item.target)
+      return (
+        choice.versionHead === head &&
+        choice.manuscript !== null &&
+        sameHostedTarget(choice.manuscript.exact, item.target)
+      );
     return (
       choice.versionHead === head &&
       state.selection?.revision.exact.postId === item.target.postId &&
@@ -70,15 +86,29 @@ export function draftPointReady(state: Extract<HostedDraftPointState, { kind: 'a
 
 /** A few reviewed occurrences, never a cache of pages or a replacement outline. */
 export class HostedDraftPointVisit extends HostedDraftCommandVisit<HostedDraftPointRequest, DraftPointChoices> {
+  readonly editorHref: string;
+
   constructor(private readonly pointOptions: Options) {
     const send = pointOptions.native.writeDraftPoint.bind(pointOptions.native);
     super({
       ...pointOptions,
-      choice: { kind: 'part', move: null, update: null, parent: null, before: null, removal: null, versionHead: null },
+      choice: {
+        kind: 'part',
+        move: null,
+        update: null,
+        parent: null,
+        before: null,
+        removal: null,
+        versionHead: null,
+        manuscript: null,
+      },
+      // A repin changes the body. Its placement title may be localized independently of the Post.
+      keepPlacementTitle: (choice) => choice.kind === 'update',
       selected: (choice, _selection, head) => ({ ...choice, versionHead: head }),
       refreshed: (choice) => ({
         ...choice,
         versionHead: null,
+        manuscript: null,
         move: choice.move && { ...choice.move, confirmed: false },
         parent: choice.parent && { ...choice.parent, confirmed: false },
         before: choice.before && { ...choice.before, confirmed: false },
@@ -121,10 +151,12 @@ export class HostedDraftPointVisit extends HostedDraftCommandVisit<HostedDraftPo
               target:
                 choice.update!.item.kind === 'part'
                   ? null
-                  : {
-                      threadId: choice.update!.item.target.threadId,
-                      ...state.selection!.revision.exact,
-                    },
+                  : 'documentId' in choice.update!.item.target
+                    ? { ...choice.update!.item.target }
+                    : {
+                        threadId: choice.update!.item.target.threadId,
+                        ...state.selection!.revision.exact,
+                      },
             },
           };
         return {
@@ -145,13 +177,30 @@ export class HostedDraftPointVisit extends HostedDraftCommandVisit<HostedDraftPo
       },
       send,
     });
+    this.editorHref = hostedOwnerBookHref(pointOptions.owner.item, pointOptions.owner.viewer);
   }
 
   private choose(change: (choice: DraftPointChoices) => DraftPointChoices) {
     if (!this.current() || !this.canEdit() || this.state.kind !== 'active') return;
     const choice = change(this.state.choice);
     const placement = choice.kind === 'part' || choice.kind === 'chapter' || choice.kind === 'move';
-    const document = choice.kind === 'chapter' || choice.kind === 'update';
+    const manuscript =
+      choice.update?.item.kind === 'chapter' && 'documentId' in choice.update.item.target && choice.kind === 'update';
+    const previous = this.state.choice.update?.item;
+    const keepPost =
+      choice.kind === this.state.choice.kind &&
+      (choice.kind === 'chapter' ||
+        (choice.kind === 'update' &&
+          choice.update?.item.kind === 'chapter' &&
+          !manuscript &&
+          previous?.kind === 'chapter' &&
+          choice.update.item.occurrenceId === previous.occurrenceId &&
+          choice.update.item.selectedLanguage === previous.selectedLanguage &&
+          sameHostedTarget(choice.update.item.target, previous.target)));
+    if (!keepPost) {
+      this.picker.close();
+      this.picker.retainSelection(null);
+    }
     this.update({
       ...this.state,
       choice: {
@@ -161,9 +210,10 @@ export class HostedDraftPointVisit extends HostedDraftCommandVisit<HostedDraftPo
         removal: choice.kind === 'remove' ? choice.removal : null,
         parent: placement ? choice.parent : null,
         before: placement ? choice.before : null,
-        versionHead: document ? choice.versionHead : null,
+        versionHead: keepPost || manuscript ? choice.versionHead : null,
+        manuscript: manuscript ? choice.manuscript : null,
       },
-      selection: document ? this.state.selection : null,
+      selection: keepPost ? this.state.selection : null,
       phase: 'idle',
       intent: null,
       error: null,
@@ -183,7 +233,7 @@ export class HostedDraftPointVisit extends HostedDraftCommandVisit<HostedDraftPo
     const anchor: DraftPointAnchor = { revisionId: this.state.head, confirmed: true, item: { ...item } };
     this.choose((choice) => {
       if (role === 'move') return { ...choice, move: anchor, kind: 'move' };
-      if (role === 'update') return { ...choice, update: anchor, kind: 'update', versionHead: null };
+      if (role === 'update') return { ...choice, update: anchor, kind: 'update', versionHead: null, manuscript: null };
       if (role === 'parent')
         return item.kind === 'part'
           ? {
@@ -203,7 +253,14 @@ export class HostedDraftPointVisit extends HostedDraftCommandVisit<HostedDraftPo
     this.isCurrent() &&
     this.state.kind === 'active' &&
     this.state.choice.update?.item.kind === 'chapter' &&
+    'postId' in this.state.choice.update.item.target &&
     this.state.choice.update.item.target.postId === postId;
+
+  /** A manuscript repin was acknowledged outside this visit's own command loop. */
+  refresh = async () => {
+    if (!this.current() || !this.canEdit() || this.state.kind !== 'active' || this.state.phase === 'review') return;
+    await this.startNextEdit();
+  };
 
   chapterForEditor = (occurrenceId: string): EditableHostedChapter | null => {
     if (!this.current() || !this.canEdit() || this.state.kind !== 'active' || this.state.phase === 'review')
@@ -211,10 +268,16 @@ export class HostedDraftPointVisit extends HostedDraftCommandVisit<HostedDraftPo
     const page = this.state.outline.snapshot();
     if (page.kind !== 'ready' || page.page.revisionId !== this.state.head) return null;
     const item = page.page.items.find((row) => row.occurrenceId === occurrenceId);
-    return item?.availability === 'available' && item.kind === 'chapter' ? { revisionId: this.state.head, item } : null;
+    if (item?.availability !== 'available' || item.kind !== 'chapter') return null;
+    if ('documentId' in item.target && !isPointManuscript(this.options.owner, item.target)) return null;
+    return { revisionId: this.state.head, item };
   };
 
-  canReadDraft = () => this.pointOptions.readDraft !== undefined;
+  canReadDraft = () =>
+    this.pointOptions.readDraft !== undefined &&
+    this.state.kind === 'active' &&
+    this.state.choice.update?.item.kind === 'chapter' &&
+    'postId' in this.state.choice.update.item.target;
 
   readCurrentDraft = async () => {
     if (!this.current() || !this.canEdit() || this.state.kind !== 'active') return;
@@ -223,6 +286,7 @@ export class HostedDraftPointVisit extends HostedDraftCommandVisit<HostedDraftPo
     const readDraft = this.pointOptions.readDraft;
     if (!readDraft || !anchor?.confirmed || anchor.revisionId !== state.head || anchor.item.kind !== 'chapter') return;
     const target = anchor.item.target;
+    if ('documentId' in target) return;
     const request = new AbortController();
     this.request = request;
     this.update({ ...state, phase: 'preparing', selection: null, intent: null, error: null });
@@ -263,28 +327,43 @@ export class HostedDraftPointVisit extends HostedDraftCommandVisit<HostedDraftPo
   readUpdateVersion = async () => {
     if (!this.current() || !this.canEdit() || this.state.kind !== 'active') return;
     const state = this.state;
-    const item = state.choice.update?.item;
-    if (item?.kind !== 'chapter' || !this.pointOptions.readTarget) return;
+    const anchor = state.choice.update;
+    if (!anchor?.confirmed || anchor.revisionId !== state.head || anchor.item.kind !== 'chapter') return;
+    const item = anchor.item;
     const request = new AbortController();
     this.request = request;
-    this.update({ ...state, phase: 'preparing', intent: null, error: null });
+    const cleared = {
+      ...state,
+      selection: null,
+      choice: { ...state.choice, versionHead: null, manuscript: null },
+      intent: null,
+      error: null,
+    };
+    this.update({ ...cleared, phase: 'preparing' });
     try {
-      const result = await this.pointOptions.readTarget(item.target, request.signal);
-      if (!this.current(request)) return;
-      this.update(
-        result.ok
-          ? {
-              ...state,
-              phase: 'idle',
-              selection: {
-                revision: result.value,
-                permissions: { edit: true, publish: false },
-              },
-              choice: { ...state.choice, versionHead: state.head },
-              error: null,
-            }
-          : { ...state, phase: 'rejected', error: result.error },
+      const result = await readPointVersion(
+        this.pointOptions,
+        item.target,
+        this.pointOptions.readTarget,
+        request.signal,
       );
+      if (!this.current(request)) return;
+      if (!result.ok) {
+        this.update({ ...cleared, phase: 'rejected', error: result.error });
+        return;
+      }
+      const version = result.value;
+      const choice = { ...cleared.choice, versionHead: state.head };
+      if ('view' in version) {
+        this.update({ ...cleared, phase: 'idle', choice: { ...choice, manuscript: version } });
+      } else {
+        this.update({
+          ...cleared,
+          phase: 'idle',
+          choice,
+          selection: { revision: version, permissions: { edit: true, publish: false } },
+        });
+      }
     } finally {
       if (this.request === request) this.request = null;
     }

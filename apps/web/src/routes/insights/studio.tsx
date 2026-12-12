@@ -1,10 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router';
 import type { Scope } from '../../insights/contract';
 import { InsightsPage } from '../../insights/page';
-import { privateRoute, studioSearch } from '../../insights/route';
+import { activityRoute, studioSearch } from '../../insights/route';
 
 export const Route = createFileRoute('/insights/studio')({
-  ...privateRoute,
+  ...activityRoute,
   validateSearch: studioSearch,
   component: function StudioInsights() {
     const search = Route.useSearch();

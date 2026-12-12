@@ -93,7 +93,7 @@ test('Home names each affected lane while keeping the current row and recovery c
 
 const collectionId = '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7ba2';
 const reviewId = '01a17a3b-09b4-77bf-a24b-1234ebeab5b3';
-const spaceId = '01a1a000-0000-7000-8000-000000000811';
+const realmId = '01a1a000-0000-7000-8000-000000000811';
 const reviewedSubjectId = '12345678-1234-1234-1234-123456789abd';
 const questionId = '12345678-1234-1234-1234-123456789abe';
 const parentId = '12345678-1234-1234-1234-123456789abf';
@@ -176,7 +176,8 @@ function postWithParent(parent: unknown): FeedItem {
   } as FeedItem;
 }
 
-function reviewWithCitation(citation: unknown): FeedItem {
+type ReviewSummary = Extract<FeedItem['summary'], { reviewContext?: unknown }>;
+function reviewWithCitation(citation: NonNullable<ReviewSummary['reviewContext']>['citation']): FeedItem {
   const item = reviewRow();
   return {
     ...item,
@@ -197,33 +198,32 @@ function reviewWithCitation(citation: unknown): FeedItem {
   } as FeedItem;
 }
 
-function spaceRow(): FeedItem {
+function realmRow(): FeedItem {
   return {
-    id: `activity:${spaceId}`,
+    id: `discovery:community:${realmId}`,
     source: 'discovery',
-    key: { owner: 'content', kind: 'space', route: 4660, id: spaceId },
+    key: { owner: 'community', kind: 'realm', route: 0, id: realmId },
     occurredAt: null,
     summary: {
-      id: spaceId,
+      id: realmId,
       title: 'Home Reading Room',
       address: 'home-reading-room',
       summary: 'A quiet room.',
-      realm: { id: '01a1a000-0000-7000-8000-000000000812', title: 'Atlas' },
     },
-    destination: { kind: 'space', id: spaceId, title: 'Home Reading Room', address: 'home-reading-room' },
+    destination: { kind: 'realm', id: realmId, title: 'Home Reading Room', address: 'home-reading-room' },
   };
 }
 
-test('Collection, review and Space rows keep native identity and omit missing enrichment', () => {
+test('Collection, review and Realm rows keep native identity and omit missing enrichment', () => {
   const collection = homeFeedItemPresentation(collectionRow(), 'en');
   const review = homeFeedItemPresentation(reviewRow(), 'en');
-  const space = homeFeedItemPresentation(spaceRow(), 'en');
+  const realm = homeFeedItemPresentation(realmRow(), 'en');
   expect(homeFeedDestination(collectionRow(), 'en')).toBe(`/en/collections/${collectionId}`);
   expect(homeFeedDestination(collectionRow('discovery'), 'en')).toBe(`/en/collections/${collectionId}`);
   expect(review.href).toContain(`/en/threads/${reviewId}`);
   expect(review.href).not.toContain('/subjects/');
-  expect(homeFeedDestination(spaceRow(), 'en')).toBe('/en/realms/by-address/home-reading-room');
-  const html = [collection, review, space].map((item) => renderToStaticMarkup(<ContentItem {...item} />));
+  expect(homeFeedDestination(realmRow(), 'en')).toBe('/en/realms/by-address/home-reading-room');
+  const html = [collection, review, realm].map((item) => renderToStaticMarkup(<ContentItem {...item} />));
   expect(html[0]).toContain('Collection');
   expect(html[0]).toContain('Books I come back to');
   expect(html[0]).toContain('Short novels.');
@@ -234,17 +234,16 @@ test('Collection, review and Space rows keep native identity and omit missing en
   expect(html[1]).toContain('Does the ending hold up?');
   expect(html[1]).toContain(questionId);
   expect(html[1]).toContain('8 units');
-  expect(html[2]).toContain('Space');
+  expect(html[2]).toContain(m.library_following_kind_realm({}, { locale: 'en' }));
   expect(html[2]).toContain('Home Reading Room');
-  expect(html[2]).toContain('Atlas');
+  expect(html[2]).toContain('data-home-realm-address="home-reading-room"');
   expect(html[2]).toContain('A quiet room.');
-  // A supplied Realm stays linked by its native id.
-  expect(html[2]).toContain('href="/en/realms/01a1a000-0000-7000-8000-000000000812"');
+  expect(html[2]).toContain('href="/en/realms/by-address/home-reading-room"');
   expect(collection.visual).toBeUndefined();
   expect(review.visual).toBeUndefined();
-  expect(space.visual).toBeUndefined();
+  expect(realm.visual).toBeUndefined();
   const page: FeedPage = {
-    feedItems: [collectionRow(), reviewRow(), spaceRow()],
+    feedItems: [collectionRow(), reviewRow(), realmRow()],
     next: 'opaque-continuation',
     asOf: '2026-11-03T00:00:00.000Z',
     sources: { discovery: 'ready', following: 'ready', continue: 'not_requested' },
@@ -264,14 +263,16 @@ test('Collection, review and Space rows keep native identity and omit missing en
 
 test('Home review and reply cards keep current citation and immediate-parent identities exact', () => {
   const review = renderToStaticMarkup(<ContentItem {...homeFeedItemPresentation(reviewRow(), 'en')} />);
-  expect(review).toContain(`data-feed-review-subject="${reviewedSubjectId}"`);
-  expect(review).toContain(`data-feed-review-question="${questionId}"`);
-  expect(review).toContain('data-feed-review-question-revision="7"');
-  expect(review).toContain('data-feed-review-units="8"');
+  expect(review).toContain('data-feed-card-reviewed-subject');
+  expect(review).toContain(`href="/en/subjects/${reviewedSubjectId}/`);
+  expect(review).toContain(`data-question-id="${questionId}"`);
+  expect(review).toContain('data-question-revision="7"');
+  expect(review).toContain('data-units="8"');
 
   const absentHtml = renderToStaticMarkup(
     <ContentItem {...homeFeedItemPresentation(reviewWithCitation({ state: 'absent' }), 'en')} />,
   );
+  expect(absentHtml).toContain(m.thread_review_citation_absent({}, { locale: 'en' }));
   expect(absentHtml).not.toContain(questionId);
 
   const withheldHtml = renderToStaticMarkup(
@@ -279,12 +280,6 @@ test('Home review and reply cards keep current citation and immediate-parent ide
   );
   expect(withheldHtml).toContain(m.post_history_score_concealed({}, { locale: 'en' }));
   expect(withheldHtml).not.toContain(questionId);
-
-  const failedHtml = renderToStaticMarkup(
-    <ContentItem {...homeFeedItemPresentation(reviewWithCitation({ state: 'failed' }), 'en')} />,
-  );
-  expect(failedHtml).toContain(m.post_history_score_failed({}, { locale: 'en' }));
-  expect(failedHtml).not.toContain(questionId);
 
   const threadId = '12345678-1234-1234-1234-123456789abc';
   const thread = { id: threadId, title: 'A discussion' };
@@ -309,7 +304,8 @@ test('Home review and reply cards keep current citation and immediate-parent ide
   expect(available).toContain(`href="${exactRevisionHref({ postId: parentId, revisionId: parentRevisionId }, 'en')}"`);
   expect(available).toContain('Current Parent');
   expect(available).toContain('/en/@parent');
-  expect(available).toContain('data-feed-parent-language="ja"');
+  expect(available).toContain('Japanese');
+  expect(available).toContain(`data-feed-card-parent-revision="${parentRevisionId}"`);
   expect(available).not.toContain('Hidden parent spoiler');
 
   const removed = renderToStaticMarkup(

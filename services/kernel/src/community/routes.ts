@@ -394,7 +394,7 @@ function createRealmInput() {
         title,
         summary: t.Optional(summary),
         visibility: t.Union([t.Literal('public'), t.Literal('protected')]),
-        contextId: id,
+        contextId: t.Optional(id),
         votes: t.Optional(votes),
       },
       closed,
@@ -1398,7 +1398,7 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
                 title: body.title,
                 ...(body.summary === undefined ? {} : { summary: body.summary }),
                 visibility: body.visibility,
-                contextId: body.contextId,
+                ...(body.contextId === undefined ? {} : { contextId: body.contextId }),
                 ...(body.votes === undefined ? {} : { votes: body.votes }),
               },
               { idempotencyKey: key, deadline: job.deadline },
@@ -1460,8 +1460,10 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
           security: readSecurity,
         },
       },
-      async ({ params: { realmId }, query, actor, admission, job, set }) => {
+      async ({ params: { realmId }, query, request, actor, admission, job, set }) => {
         set.headers['cache-control'] = 'private, no-store';
+        for (const name of new URL(request.url).searchParams.keys())
+          if (!Object.hasOwn(RealmHomeQuerySchema().properties, name)) throw new ProblemError('invalid_request');
         try {
           const page = await admission.run('normal', job, () =>
             createRealmHomeReader({ ...realmDependencies(), tokens: dependencies.tokens })(
@@ -2068,8 +2070,10 @@ export function communityRoutes(app: ReturnType<typeof definitionRoutes>, depend
           security: readSecurity,
         },
       },
-      async ({ params: { realmId }, query, actor, admission, job, set }) => {
+      async ({ params: { realmId }, query, request, actor, admission, job, set }) => {
         set.headers['cache-control'] = 'private, no-store';
+        for (const name of new URL(request.url).searchParams.keys())
+          if (!Object.hasOwn(RealmHomePublicationQuerySchema.properties, name)) throw new ProblemError('invalid_request');
         try {
           const page = await admission.run('normal', job, () =>
             createRealmHomePublicationReader(realmDependencies())(realmId, { actor, deadline: job.deadline }, query),

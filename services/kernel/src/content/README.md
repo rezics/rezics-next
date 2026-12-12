@@ -45,18 +45,21 @@ hydration release their reads before opening the next owner phase.
 
 ## Hosted book profile of Studio
 
-Studio uses ordinary Post drafts, ownership, immutable body revisions, preview and publication. A hosted book
-adds one catalogue at an existing Post identity, in that Post's home; `post:revise` on that Post controls structure
-editing and release. Columns and individual articles need no catalogue. No Subject, edition benefit, separate
-editor, scheduler or global grant is created. Bibliographic associations remain with Semantic.
+An author starts an original Book by saving a [private manuscript](manuscript.md). The opening and empty
+outline are created together on the author's account route. A chapter save has its own revision history.
+It needs no community or posting permit. A writer who wants to collect existing Posts can instead start
+a catalogue at a Post they can revise. That source keeps its own author, visibility and container policy.
+An ordinary article or column needs no catalogue. Semantic owns bibliographic associations.
 
-`hosted-chapters` owns immutable structure revisions and release manifests. Ordered structures use bounded native
-operations; the 512-placement direct-request limit is not a total structure or release ceiling. Depth remains 16. Parts may be empty; a root-only list is a tree. Caller-supplied occurrence
-UUIDs identify placements permanently, including across moves and removals. Distinct occurrences may select the
-same Post. An occurrence cannot change kind or canonical default target Post; chapter revision/digest selections may change in a
-new structure revision. Sibling positions are dense zero-based integers; the stored preorder supplies navigation.
-Replacing the structure requires its exact head revision. Commands use native receipts and reauthorize retries;
-an attachment failure rolls back only the structure command, never the independently saved Post.
+[Hosted chapters](hosted-chapters.md) owns the shared outline and release operations. Parts can be empty.
+A list at the root is a tree. The maximum depth is 16. One direct request accepts up to 512 placements.
+Authors can build larger outlines with bounded edits. A permanent occurrence ID identifies each placement
+through moves and removals. Multiple occurrences may share a source. An occurrence keeps its kind and
+default source document or Post. A new structure revision may select a different revision of that source.
+Sibling positions are dense and zero-based. Stored preorder supplies navigation.
+
+Outline writes compare the current structure revision. Retrying a command rechecks authorization before
+returning its receipt. A failed placement leaves an independently saved manuscript or Post intact.
 
 Release selects an ancestor-closed subset of a specific current structure and compares the previous publication
 ID, atomically appending a frozen manifest and advancing its public pointer. Unselected placements are absent.
@@ -77,33 +80,20 @@ native eligibility and benefit decisions. Activation captures per-home authority
 pages at most 20 distinct targets, then locks only proved dependency homes for the final pointer CAS. It never
 rebuilds the candidate, reads target bodies or expands retained-root cleanup. Current reader checks remain separate.
 
-The mounted `/v1/hostedCatalogues` operations create and revise structures, append a root chapter, publish, read
-metadata, page children and resolve an occurrence at an explicit structure or publication revision.
-`GET /v1/subjects/{id}/hostedCatalogues`
-(`hosted_catalogue.for_subject`) lists current public publications for an existing Subject from indexed
-`subject_thread` candidates and same-route published catalogue-post subject references. Empty publications
-leave that page; historical exact reads stay on resolve and still obey current Access. Omitted read revision selects the current release;
-`kind=structure` selects the current draft head for Studio resume. An explicit `revisionId` pins either kind;
-an accompanying kind must match. Private structure revisions additionally require current `post:revise`. Every read retains and finally rechecks
-the ordinary catalogue Post disclosure. Chapter rows and bytes additionally retain the exact target Post read,
-including Board, Realm, ancestry, erasure and revision disclosure. Unavailable chapter slots expose occurrence,
-parent, order and kind only; their title, target, digest and attribution are withheld. Available resolution delivers
-canonical Document bytes, SHA-256, original Post author and licence. No bodies are copied into hosted storage.
+Use [the catalogue API](hosted-chapters.md#reading) to select the current release, read an older release
+or open the draft with current edit authority. A reader needs current access to the opening and the exact
+selected chapter. An unavailable chapter exposes only its occurrence, parent, order and kind. An available
+chapter resolves to canonical Document bytes, SHA-256, original author and licence. Placements store references.
 
-Decision: books and columns share ordinary Post ownership; the book profile adds immutable placements and release
-snapshots. A release never globally publishes a target Post; Book-scoped exact source consent is the hosted-chapters
-contract. Source-side persistence is the native `revision-disclosure` primitive mounted at
-`POST /v1/posts/{id}:issueRevisionDisclosure` and `POST /v1/posts/{id}:revokeRevisionDisclosure`: one exact private
-opening revision, indexed full-key lookup, bounded source erasure locator, and explicit revoke. Catalogue ownership
-and a path UUID alone do not admit. Public eligibility stays independent. Fewest tests: private draft issue/reuse/revoke,
-unauthorized and mismatch refusal, unchanged direct Post visibility, native HTTP author issue/replay, unauthorized
-source and mismatch refusal, exact Book point read after consent, revoke/replay and immediate Book read denial.
+[Subject discovery](hosted-catalogue-subject.md) lists Books with a visible opening and a nonempty current
+release. It uses the original opening's references for a manuscript and the Post and Thread associations for
+a Post catalogue. Content rechecks the exact release and current disclosure when Library resumes reading.
+A withdrawn listing never substitutes another edition or chapter for a saved address.
 
-Decision: `hosted_catalogue.for_subject` lists current public publications for an existing Subject from indexed
-`subject_thread` rows and same-route published catalogue-post subject references. Empty publications leave that
-page. Content's hosted-reading adapter validates exact publication selections for Library and rechecks current
-Access on resume. Historical exact reads stay on resolve. Fewest tests: current discovery SQL/page bounds,
-position bounds, withheld resume keeping the saved address.
+A source author can [allow or revoke reuse](hosted-chapters.md#private-to-public-boundary) of an exact
+private Post revision in one Book. The Book's author cannot grant this by placing a reference. Public Posts
+retain ordinary eligibility. A private manuscript chapter belongs to one Book and requires exact membership
+in a released outline for public reading.
 
 Children and directional chapter navigation inspect at most 20 raw occurrences per page. Continuations bind the
 catalogue, selected revision, parent/direction, original frontier and actor; sparse results never refill or lose
@@ -228,6 +218,10 @@ Author and Subject page handlers accept the limit as a decimal-digit query strin
 Selected reading references validate each Board’s own routed identity. Current thread-to-Board membership supplies
 placement authority; the Board and thread need not share a native home. Subject discussion cards keep the Subject
 key and confirm it on the disclosed thread; they do not treat the Board id as a Subject place.
+Subject discussion selection and final confirmation each prepare fresh Subject access before opening the
+Subject snapshot. That snapshot reads the current reference, partition state, redirect and visible label for
+the same identity. This keeps a slow page from depending on expired selection evidence. A changed label,
+head or position still prevents the original context from being returned.
 Native tests create identities, Boards, threads, replies and revisions through HTTP and run production effects/relays.
 They cover anonymous takedown and protected read-grant revocation for heads, exact revisions, Subject discussions,
 author activity, all three Board orders and thread posts, including first/continuing pages and eligible controls.
@@ -1726,6 +1720,9 @@ Responses are private/no-store and the history is not a public feed or search so
 
 ## Appeals
 
+For original Books, [manuscript protection](manuscript-protection.md) covers exact reports, Global review,
+restoration, title disposal and account erasure.
+
 Each thread or post takedown stores a decision with its target, action, moderator's statement (the takedown
 `reason`), internal decider identity and time. The takedown response exposes only `securityRevision`; the author's
 inbox supplies the decision link. Its author can read the decision even though the target is taken down, including
@@ -1884,6 +1881,19 @@ appellant's current public identity allowlist, a `targetContext` with an allowed
 exact `moderation_appeal.resolve` command path. Identity and destination context report `concealed` separately from
 `unavailable`; no decider identity, private account field or target body is returned. Resolving always repeats
 authorization at command time.
+
+Account erasure removes each [appeal party](account-erasure-moderation.ts) and their own statement together.
+Creation and resolution deliver separate [locators](party-locator.ts) through the registered effects frontier.
+Each event carries the appeal ID and the party's numeric home route. The home fence directs late work to an
+exact open obligation, recoverable by route and locator even after the source commit removes the party ID.
+The participant checks both roles before acknowledgement. Appeal text has no decision-statement retention period.
+
+Erasing the appellant ends pending review. The board projection stays closed on redelivery. Exact inspection
+of a minimized appellant is unavailable. If a public identity becomes deleted or unavailable while an exact
+outcome is being read, its account ID and submission text are empty strings. Removing the resolver preserves
+the outcome and timestamp for the surviving appellant. The decision returns a null resolution statement and
+exact moderator inspection returns an empty string. Notice delivery holds the recipient's erasure fence and exposes only the outcome and its decision link.
+[Erasure tests](../../test/content/account-erasure-appeals.test.ts) interrupt both ordinary and late cleanup.
 
 An optional `inspect=<appealId>` query adds `selectedAppeal` independently of the pending page and cursor. It admits
 one exact appeal only when the current queue scope, native decision link and target link still match. It can return
@@ -2438,9 +2448,10 @@ select(threadIds: readonly string[], deadline: number): Promise<readonly Convers
 confirm(selected: readonly ConversationActivitySelection[], deadline: number): Promise<readonly ConversationActivitySelection[]>;
 ```
 
-Both methods accept at most 100 raw keys, deduplicate them, group by represented Content partition, and release
-each read-only snapshot before the next home starts. A thread and its board have independently routed identities.
-The batch reads the board and its generation at the board's encoded route. Board invalidation pages seek the
+Both methods accept at most 100 raw keys and deduplicate them. Each phase runs one fresh read-only
+repeatable-read snapshot on the database that currently holds all Content partitions. Each thread retains its
+own partition anchor. A second routed batch reads each distinct publication policy and its generation at its
+own home. Every represented thread and policy home must still be available. Board invalidation pages seek the
 board's thread IDs across thread homes. Each repaired opening retains its own partition's source position.
 The `ConversationActivitySelection` union is either
 `{threadId,status:'current',cohort:'public',replyCount,lastContributionAt,witness}` or a typed withholding
@@ -2535,17 +2546,20 @@ in this producer task. The source candidate API remains available to existing in
 
 ### Cost: selected batch and native confirmation
 
-- Touches: only represented Content homes, sequentially, with one batch of at most 100 raw `(route,thread_id)`
-  keys per home. Each read sees the partition anchor, thread, board, opening summary and board frontier; it does
-  not run Access, Realm, account, label, media or page hydration.
-- Bound: `select` executes begin, one partition lookup, one indexed batch query and commit per represented home
-  (`4h`, `h <= 100`; rollback replaces commit on failure), returning at most 100 metadata rows. `confirm` runs
-  one further selection for the current subset and compares bounded witnesses in memory. The query probes at
-  most one thread PK, board PK, opening partial-unique key and board-frontier PK per input key; JSON input and
-  output are fixed to 100 UUID keys and small metadata DTOs. Disclosure, Access and current page re-observation
-  belong to the receiving consumer and are not counted as producer work.
-- Growth check: the focused native test verifies exact zero, populated count/time, withheld invalidation and
-  stale confirmation. Three-scale selected-history and all-pool disclosure/page work checks are deferred.
+- Touches: only represented thread and publication policy homes. Each phase reads their partition anchors,
+  thread and opening metadata, publication policies and board frontiers. The caller owns Access, Realm,
+  account, label, media and page disclosure work.
+- Bound: empty selections run no SQL. A nonempty selection uses begin, a partition probe, a thread and opening
+  batch, and commit. If threads reference policies, add one policy and frontier batch and at most one more
+  partition probe for additional homes. That is at most six statements for the whole snapshot. Rollback replaces
+  commit on a settled failure. The policy lookup can add two statements to a single-home selection. Confirmation
+  starts a new snapshot over only the current subset and rechecks the witnesses. Each phase admits up to 100 raw
+  keys, 100 thread and opening rows, 100 policy and frontier rows and 200 partition anchors. Full routed keys
+  probe the thread and policy primary keys, the opening partial unique index and the frontier primary key.
+- Growth check: [native activity batches](../../test/content/conversation-activity-batch.test.ts) check exact zero,
+  one reply, duplicate and missing keys, distinct anchors, a moved policy home and changed native disclosure.
+  The native plans check 256, 1,024 and 4,096 removed episodes and unrelated policy frontiers. Full consumer
+  growth, retained authority history, all pools and background repair remain separate checks.
 
 ### Cost: resumable coverage repair page
 
@@ -2711,6 +2725,17 @@ per-field currentness. Exact stored review citations remain on the entry and are
 state. Erased or withheld sources do not gain author, media, action, comment, or rating disclosure. Missing media
 does not trigger a refill, and unavailable activity never becomes a zero count.
 
+On a mounted Subject page, an authenticated reader's watch state is independent of the Realm follow.
+For two to twenty distinct threads about that Subject in one publication place, each watch observation
+reopens current thread disclosures together and then reads the viewer's edges by route, viewer and the
+disclosed IDs. Each query seeks the unique route, thread and account key once per disclosed ID, so no
+viewer history or hot subscriber list is scanned. The confirmation uses a fresh disclosure and a fresh
+edge query. Only a successful query can confirm an unwatched thread. A changed edge or failed check makes
+watch advice retryable while the authorized opening remains readable. Withdrawing a thread never
+exposes its earlier card or actions.
+A changed public activity witness fails the page and cursor. A fresh request re-evaluates the candidate
+interval. Guests need no personal query. Single-thread and mixed source reads keep their existing point checks.
+
 Decision: preserve the Subject page envelope, attach closed card disclosures to each retained thread, and expose
 only mounted selected-card action preconditions. Creation advice is separate and requires the explicit selected
 Board entry described above.
@@ -2727,7 +2752,7 @@ action/recovery after installation; no rendered Web completion is claimed here.
 
 ### Cost: listSubjectThreads context
 
-- Touches: selection performs one released Subject Access snapshot and a bounded `(route,subject_id,place_id,kind,last_activity_at DESC,thread_id ASC)` prefix read. Subject context prepares and finalizes one Semantic reference/current-label observation and, for Realm places, two separate ordinary Realm reads with Realm binding, membership/ban and native Access work. Candidate disclosure reads at most 80 raw keys until it retains 20 through native Board batches. Card composition adds the shared selected-card batch, including one bounded reaction count/viewer-slot projection, plus final source/author/reaction/action/watch observations and fresh Subject-scoped thread batches in preparation and finish; Home's bounded feed-context factory reads the exact opening post, immediate parent, identity summaries and recorded question/revision/scale/units citation, then rechecks selected thread/post/parent and owner observations with a Subject-scoped thread batch. Conversation activity selects and confirms at most 20 keys in one released read-only repeatable-read transaction per represented partition per phase. Media presents only IDs on each available opening post, in chunks of at most 32; each media key performs exact native enumeration and two ordinary source/authority validations, including media Access, container/ancestor/Board, Realm and rights/credit checks. Each phase releases its checkout before opening a foreign home or preparing/evaluating Access; transaction controls, pool releases, nested Access executor/fence work, retries and the actual Subject, Semantic, Realm, Content, account-discovery, activity, reaction and media runner phases remain charged. Empty, denied, withheld and dependency-failure branches pay their reached work and never turn a failed observation into a successful empty result.
+- Touches: selection performs one released Subject Access snapshot and a bounded `(route,subject_id,place_id,kind,last_activity_at DESC,thread_id ASC)` prefix read. Subject context prepares and finalizes one Semantic reference/current-label observation and, for Realm places, two separate ordinary Realm reads with Realm binding, membership/ban and native Access work. Candidate disclosure reads at most 80 raw keys until it retains 20 through native Board batches. Card composition adds the shared selected-card batch, including one bounded reaction count/viewer-slot projection, plus final source/author/reaction/action/watch observations and fresh Subject-scoped thread batches in preparation and finish; Home's bounded feed-context factory reads the exact opening post, immediate parent, identity summaries and recorded question/revision/scale/units citation, then rechecks selected thread/post/parent and owner observations with a Subject-scoped thread batch. Conversation activity selects and confirms at most 20 keys in one released read-only repeatable-read transaction per database per phase. Media presents only IDs on each available opening post, in chunks of at most 32; each media key performs exact native enumeration and two ordinary source/authority validations, including media Access, container/ancestor/Board, Realm and rights/credit checks. Each phase releases its checkout before opening a foreign home or preparing/evaluating Access; transaction controls, pool releases, nested Access executor/fence work, retries and the actual Subject, Semantic, Realm, Content, account-discovery, activity, reaction and media runner phases remain charged. Empty, denied, withheld and dependency-failure branches pay their reached work and never turn a failed observation into a successful empty result.
 - Bound: raw scanning is at most 80 candidates, output and all per-card context batches are at most 20, each thread body is bounded by the native 2 MiB body admission, each opening post has at most 32 unique media IDs and the page therefore presents at most 640 media IDs through at most 20 chunks. Feed context admits at most 20 exact keys, up to three authors per key, one immediate parent preview capped at 640 bytes per key, and one exact review question per key; action references are limited to each selected thread and available opening post, with the mounted operation catalogue's existing 256-operation ceiling. Reaction rows remain at most seven count rows and one viewer slot per target. The activity batch selects no protected cohort and returns only current coverage or typed unavailable state. Retained memory includes initial/final selected entries, parsed documents, parent excerpts, author and citation intermediates, reaction/activity maps, image metadata and final serialized entries; repeated source comparisons retain bounded native bodies and JSON witnesses. Semantic redirect/history/current-term rows, label aggregation, ordinary Realm summaries, nested Access materialization and database examined history inherit their owners' physical behavior and have no claimed output-derived ceiling. No total serialized-byte or examined-work ceiling is inferred from Page20/raw80 or the per-image caps.
 - Growth check: worker tests pin populated, empty, concealed, unavailable and same-cursor retry behavior on the real Kernel path. Independent native 256/1024/4096 growth, strict physical-prefix evidence, fixed selected-key/home/byte caps while each unrelated and retained-history axis grows, all-pool runner accounting, concurrent authority changes and uncertain-write/replay outcomes remain deferred to the controller's independent acceptance. The Web owner must review phone and desktop consumers and one real action/recovery using populated, empty, concealed, unavailable and revoked examples after the generated client is installed. No source review, generated declaration, or test fixture claims native, generated and rendered completion together.
 
@@ -2865,13 +2890,17 @@ with a continuation. The next request starts after the last examined key and pre
 ## Reactions
 
 People have one reaction slot per thread, post or subject. The mounted product accepts new upvotes and downvotes on
-threads and posts. Other mounted set requests return forbidden. Current reads and authorized clears can still handle
+threads, posts and Subjects. Other mounted set requests return forbidden. Current reads and authorized clears can still handle
 historical reactions; Subject likes and loves still supply Library Liked. Subject rating is a separate operation.
 
+[Content's enabled choices](contract/bounds.ts) supply the thread, post and Subject set checks and the choices
+in current feed advice. The client publishes this dependency-free module for Web. A choice in that list still
+requires the target's own access checks. Arrow layout, Realm scoring weights and the wider stored vocabulary
+have no role in granting a write. Clearing a slot does not require its old kind to be enabled.
+
 The retained Content slot implementation understands upvote, downvote, like, love, laugh, insightful and sad.
-A Subject slot accepts the five non-vote kinds. The internal Subject operation requires an admitted actor with
-`reaction:set` on the Global Context (route 0),
-then require the subject to be readable at the same authorization time as a subject read. After semantic setup,
+A Subject reaction requires an admitted actor with `reaction:set` on the Global Context (route 0)
+and a readable Subject at the same authorization time. After semantic setup,
 `setupContent` installs this standing grant for every active account. Its independent `content.setup` installation
 runs once across restarts, including after platform governance revokes the grant. Suspension ends standing for that
 account. A grant on an individual subject does not authorize reactions. Unknown or unreadable subjects return not
@@ -3767,7 +3796,7 @@ populations, routes and schema triggers stay in force.
 | Reaction count aggregation                                                    | Apply fixed event changes to totals and relay projections.                                                                                                                                                                                                                                                                                                                                                                                                              | Constant rows/statements for fixed changes; logarithmic blocks.                                                                                                                                                                                                                                                                                                                             | `test/content/reaction-projection.test.ts`: “aggregation cost is O(changes) as reactions and targets grow”                                                                                                                                                                   |
 | Reaction count read                                                           | `reaction-projection.readReactionCounts` reads <= 7 totals/target; page <= 7L rows per partition for L targets.                                                                                                                                                                                                                                                                                                                                                         | Linear rows in fixed L; constant statements per partition, independent of contributors.                                                                                                                                                                                                                                                                                                     | `test/content/subject-reactions-http.test.ts`: “subject reaction read”                                                                                                                                                                                                       |
 | Report outcome                                                                | Per page, at most 100 reports by an index range on `report_target`, with one notice each. Dismiss is one report row, one authorization check and one notice.                                                                                                                                                                                                                                                                                                            | Amortized one resolution per report.                                                                                                                                                                                                                                                                                                                                                        | Reports per target at scales [64, 256, 1024], with constant rows per page.                                                                                                                                                                                                   |
-| Subject reaction count batch                                                  | One keyed page statement for <= 100 IDs; <= 5 totals/ID.                                                                                                                                                                                                                                                                                                                                                                                                                | O(n) rows, n <= 100; one statement for the page, independent of reactors.                                                                                                                                                                                                                                                                                                                   | `test/content/subject-reactions-http.test.ts`: “batched subject reaction counts”                                                                                                                                                                                             |
+| Subject reaction count batch                                                  | One keyed page statement for <= 100 IDs; <= 7 totals/ID.                                                                                                                                                                                                                                                                                                                                                                                                                | O(n) rows, n <= 100; one statement for the page, independent of reactors.                                                                                                                                                                                                                                                                                                                   | `test/content/subject-reactions-http.test.ts`: “batched subject reaction counts”                                                                                                                                                                                             |
 | Subject own reaction read                                                     | Subject visibility/redirect/Access then caller-home slot read; no reactor scan.                                                                                                                                                                                                                                                                                                                                                                                         | Constant rows/statements at fixed target; logarithmic blocks.                                                                                                                                                                                                                                                                                                                               | `test/content/subject-reactions-http.test.ts`: “subject own reaction read”                                                                                                                                                                                                   |
 | Liked version write                                                           | Reaction statement: at most two actor primary-key upserts of `content.reaction_liked_version` for eligible changes; otherwise only the trigger predicate.                                                                                                                                                                                                                                                                                                               | Constant rows; statements unchanged (trigger work is inside the write); logarithmic blocks in versions per partition.                                                                                                                                                                                                                                                                       | `test/content/growth-reactions.test.ts`: “Subject reaction slot”, at 64, 512 and 4096, unchanged.                                                                                                                                                                            |
 | Liked version read                                                            | One primary-key read in the actor's partition, joined in page and membership statements.                                                                                                                                                                                                                                                                                                                                                                                | Constant rows and one statement; logarithmic blocks.                                                                                                                                                                                                                                                                                                                                        | `test/content/liked-read.test.ts`: raw primitive check at 0, 1,000 and 10,000 other reactions.                                                                                                                                                                               |
@@ -3860,6 +3889,12 @@ check uses scales [256, 1024, 4096] with the series rule.
 
 ### Mention notices
 
+Reply and mention delivery check both the current post and the exact revision that triggered the notice.
+An edit cannot make a withheld first publication eligible again. For each otherwise readable recipient,
+probe that revision once using the routed post and thread. A public-only restriction requires an independent
+post grant and a second revision probe after the permission read. Hard restrictions and erased revisions
+suppress delivery. No extra revision body is fetched. These checks do not modify earlier deliveries.
+
 - **Touches:** One thread-route first-revision body read (at most 2 MiB), one independent board point read, and, for up to ten recipients, one preference check, one current Access read check and one notice row.
 - **Bound:** Constant source rows and statements plus a bounded board point and bounded thread/board/Realm read checks per recipient; logarithmic blocks in their indexed histories.
 - **Growth check:** `test/content/growth-mention-notices.test.ts`; mention nodes per post at scales [16, 64, 256], with at most ten notices and constant database rows beyond ten. `test/content/mention-notices.test.ts` proves native first-publication delivery when board and thread routes differ.
@@ -3867,7 +3902,7 @@ check uses scales [256, 1024, 4096] with the series rule.
 ### Cost: notification inbox projection
 
 - Touches: One recipient index range of C = 4 × limit <= 200 raw notice rows, one seen-frontier lookup and up to C exact acknowledgement probes. Initial list selection uses the recipient prefix; resumed selection uses a direct `(created_at, notice_id)` tuple seek. Disclosure is dispatched for every fetched candidate before the output loop stops, including candidates beyond its cursor frontier. D distinct post/thread refs are grouped by native partition and chunks of 100; G is the board-ref count. Each chunk runs two fresh current-witness rounds. A round issues P post-depth reads (P <= 33), one thread-header read, Hb board-home reads, Hr Realm-home reads, one initial partition batch, E optional extra partition batches (E is 0 or 1), and two transaction controls. Author decisions run three snapshots per notice; reporter outcomes run two report-reference snapshots, two reporter account:read proofs and at most one post-to-thread locator per post report. Current actor labels use two Accounts identity passes grouped by H routes and up to two profile point reads per listed actor. The viewer's active account/session check runs before and after hydration.
-- Bound: With D post/thread refs, G board refs, M author decisions, R reporter outcomes and B = Σ ceil(D_partition / 100) + Σ ceil(G_partition / 100), the two rounds issue `2 × Σ_chunks(P + 1 + Hb + Hr + 1 + E + 2)` local source/header/partition statements. The +2 is the round's controls; with P <= 33 and up to 100 board and Realm homes, a coarse round has 236 data statements plus two controls. The `72D + 4G` target-header rows are a logical projection, not a physical-table bound: post-header reads join the head revision and optional current moderation decision, and plans must include joined rows, misses and rejected candidates. Stable author proofs cost 15 local SQL statements each before nested authority; a race can dispatch another moderator snapshot and Access preparation. Stable reporter proofs cost 16–20 local SQL statements each before two nested Access preparations. Duplicate notices still dispatch duplicate proofs. Each round freshly prepares board, Realm, ban, thread and post Access decisions, including eligibility callees; board-only context evaluates `board:read` twice. Actor work is at most `2H + 2U` queries and `4U` logical rows for U <= 50; that is up to 200 queries/rows at 50 actors, and profile source bytes include biography, links, avatar metadata and public views later dropped by the wrapper. Include both viewer points, failure branches, cursor/token work, serialization and retained copies, and every participating pool and runner. No full post-body read occurs; revision metadata is not zero. The current and resumed tuple plans still require controller acceptance.
+- Bound: With D post/thread refs, G board refs, M author decisions, R reporter outcomes and B = Σ ceil(D_partition / 100) + Σ ceil(G_partition / 100), the two rounds issue `2 × Σ_chunks(P + 1 + Hb + Hr + 1 + E + 2)` local source/header/partition statements. The +2 is the round's controls; with P <= 33 and up to 100 board and Realm homes, a coarse round has 236 data statements plus two controls. The `72D + 4G` target-header rows are a logical projection, not a physical-table bound: post-header reads join the head revision and optional current moderation decision, and plans must include joined rows, misses and rejected candidates. Stable author proofs cost 15 local SQL statements each before nested authority, plus up to two resolver account snapshots for a resolved appeal; a race can dispatch another moderator snapshot and Access preparation. Stable reporter proofs cost 16–20 local SQL statements each before two nested Access preparations. Duplicate notices still dispatch duplicate proofs. Each round freshly prepares board, Realm, ban, thread and post Access decisions, including eligibility callees; board-only context evaluates `board:read` twice. Actor work is at most `2H + 2U` queries and `4U` logical rows for U <= 50; that is up to 200 queries/rows at 50 actors, and profile source bytes include biography, links, avatar metadata and public views later dropped by the wrapper. Include both viewer points, failure branches, cursor/token work, serialization and retained copies, and every participating pool and runner. No full post-body read occurs; revision metadata is not zero. The current and resumed tuple plans still require controller acceptance.
 - Growth check: `test/content/growth-notice-inbox.test.ts` covers 256/1024/4096 unrelated Inbox rows, an independently routed post and summary truncation. `test/content/notice-inbox-unread-prefix.test.ts` grows same-recipient acknowledged and seen prefixes at a fixed visible result. `test/content/notice-inbox-http.test.ts` covers target withholding, retry continuity and current actor/context output. Strict initial/resumed prefix plans and full three-scale captures remain controller-deferred.
 
 ### Cost: current-visible unread summary
@@ -3903,7 +3938,8 @@ Limits: board candidates <= 200, collection <= 100, public pages <= 100 results 
 ### Reply notices
 
 - Touches: per post, at most two parent or thread primary-key reads and, per recipient, one `notificationAllowed`,
-  one complete post read check (including board, Realm and bounded ancestors), and one notice row.
+  one complete post read check (including board, Realm and bounded ancestors), the same
+  [first-publication checks](#mention-notices) as a mention, and one notice row.
 - Bound: constant rows and statements per post at fixed reply depth; logarithmic blocks in thread history.
 - Growth check: `test/content/growth-reply-notices.test.ts`, posts per thread at scales [64, 256, 1024], with
   constant rows per post.
@@ -3913,7 +3949,7 @@ Limits: board candidates <= 200, collection <= 100, public pages <= 100 results 
 #### Cost
 
 - Touches: The queue prepares Access `moderation:read_reports` once and evaluates it in initial/final Content snapshots. Its routed index seeks L + 1 raw candidates without refill. Each of at most L candidates gets an exact appeal/decision/target read; admitted rows get a second exact read and a fresh Access `moderation:takedown` preparation/evaluation on the actual target. Two Accounts public-identity batches and two Content target-location/disclosure rounds share the queue and optional selected keys. The final target round follows final identity, case and action observations. Ordinary board/thread disclosure includes Content source, Access account/grant/session/eligibility and Realm authority dependencies; every participating pool remains charged, including Auth for request admission. No foreign checkout spans these rounds. Reads dispatch no effect runner; registered appeal creation, resolution/notification and exact workflow replay have separate captures.
-- Bound: L <= 100; I <= 1 exact selection; N <= L + I original keys, deduplicated per round. Excluding nested Access/ordinary reads, successful Content snapshots number at most `3 + 2L + 2I + P + 2Hidentity + 2Htarget`, where the three are initial scope, raw page and final scope, and P <= L + I is the number of pending action checks. Each snapshot adds BEGIN, partition point, work and COMMIT (ROLLBACK on failure); Hidentity counts participating identity partitions and Htarget target routes. The raw query materializes at most L + 1 keys. Identity/target batches return at most N keys each per round, using exact routed keys, never a retained-history scan. Physical appeal/decision/target/parent join rows, missing probes and filtered candidates count in strict plans. Ordinary readers can materialize a 2 MiB opening body, 32 media references, 1,024-character title and 64 KiB rules per destination per round; dropped bodies and profile fields still count as raw/materialized bytes. Retained maps and serialized allowlisted identity, 2,000-character statements, commands, anchors and cursor remain O(N); escaping and overlapping reader copies are charged separately. No output cap proves the physical-work or byte bound. Nested authority preparation/evaluation, transaction controls, every pool and actual runner phases remain part of the owner Cost, with logarithmic indexed-history blocks rather than fitted ceilings.
+- Bound: L <= 100; I <= 1 exact selection; N <= L + I original keys, deduplicated per round. Excluding nested Access/ordinary reads, successful Content snapshots number at most `3 + 2L + 2I + P + 2Hidentity + 2Htarget + I`, where the three are initial scope, raw page and final scope, and P <= L + I is the number of pending action checks. The last I allows one resolver account snapshot for a resolved exact selection. Each snapshot adds BEGIN, partition point, work and COMMIT (ROLLBACK on failure); Hidentity counts participating identity partitions and Htarget target routes. The raw query materializes at most L + 1 keys. Identity/target batches return at most N keys each per round, using exact routed keys, never a retained-history scan. Physical appeal/decision/target/parent join rows, missing probes and filtered candidates count in strict plans. Ordinary readers can materialize a 2 MiB opening body, 32 media references, 1,024-character title and 64 KiB rules per destination per round; dropped bodies and profile fields still count as raw/materialized bytes. Retained maps and serialized allowlisted identity, 2,000-character statements, commands, anchors and cursor remain O(N); escaping and overlapping reader copies are charged separately. No output cap proves the physical-work or byte bound. Nested authority preparation/evaluation, transaction controls, every pool and actual runner phases remain part of the owner Cost, with logarithmic indexed-history blocks rather than fitted ceilings.
 - Growth check: `test/content/growth-appeal-boundaries.test.ts` independently grows pending/retained target and decision rows, routed identities and expired same-principal queue grants at 256/1024/4096 with fixed two-row budget, selected keys/homes and byte caps. All-pool request and registered creation/resolution/replay phase capture and strict physical-prefix plans remain controller acceptance. `test/content/appeal-review-page-currentness.test.ts` changes native disclosure after preparation and pins concealed/unavailable context without losing operational review or restoring earlier identity labels.
 
 ### Operation: Exact selected appeal inspection
@@ -3948,6 +3984,9 @@ The outer native command boundary in `discovery-mutation.ts` commits preparation
 actor/action/receipt intent before entering any source mutation. The opaque intent hashes the native identity,
 command kind/key/digest and exact source; the journal stores no actor, credentials or submitted body. Preparation
 checks the original command's completion only after current authorization, so an authorized replay adds no fence.
+A probe that finds a completed command, a non-qualifying source such as a reply, or an existing generation rolls
+back its transaction before returning. This discards any provisional governance attribution. The original
+executor still checks fresh authority and records actual governance use with the committed mutation.
 Each generation binds the native security revision, contribution version and original Realm epoch. Board takedown
 binds the current same-home Realm epoch and emits an exact board-version fact, never scans its threads.
 
@@ -4005,7 +4044,10 @@ are unchanged.
 Realm dependency failure fails disclosure, rather than manufacturing a Global board or another container.
 Board title/purpose remain separate from current Realm title/summary; `description` preserves even an empty summary.
 The current native Realm heads, lifecycle versions, active state, read authority and placement epochs are checked before
-and at final disclosure. The native `contextId` remains independent of Global identity and editorial grants.
+and at final disclosure. A community without a catalogue carries `contextId: null`. Its identity, read access,
+membership and discussions remain independent of Global identity and editorial grants. Home and My Realms
+pass `{ includeJoin: false }` because their own viewer observations supply current action advice. Standalone
+presentation still reads join advice. Both modes verify ordinary Realm read authority and protected bans.
 
 `readCommunityPresentations({pool, access, clock?}, realmIds, {actor, deadline})` accepts at most 100 distinct
 routed Realm identities and returns a map of currently readable verified presentations. It batches full keys by
@@ -4814,6 +4856,27 @@ Web retains the page/composer consumer and its phone/desktop recovery review; th
 - Growth check: the focused native journey exercises real source delivery and exact retry. Independently grow
   published history and revisions for projection/acknowledgement costs before adopting a physical-work ceiling.
 
+## Private discussion positions
+
+`PUT /v1/threads/{id}/reading-position` saves one explicit post for the acting account, or clears it with
+`postId: null`. The matching GET returns `none`, `saved` with a current post ID, or `restart` for a readable thread
+whose saved post is unavailable. Opening a thread never saves a position. Account erasure removes the same rows.
+
+`GET /v1/me/thread-reading-positions` lists those positions in ascending thread ID order. It returns private,
+no-store `{items, next}` pages. Each item contains the thread ID, nullable title, discussion or review kind and
+a saved or restart position. The list omits inaccessible threads and openings. A withheld post or ancestor
+leaves only restart. Opening the thread or [locating the post](#linked-post-location) checks access again.
+
+Omit the cursor on the first request. Continue with `next` until null, including after a short or empty page.
+The encrypted cursor binds the account, client, delegation, authentication epoch, home partition epoch and page
+size. Invalid, expired or mismatched cursors return 400 `invalid_cursor`. The page exposes no total or timestamps.
+
+The account range seeks strictly after the last examined thread in the existing `(route, account_id, thread_id)`
+primary key. Selection and final confirmation each read at most eight rows and one lookahead. Two native header
+rounds batch the selected threads, publication places, openings and up to 33 post levels per saved target.
+They compare current disclosure witnesses without loading post bodies. Only the account and returned threads
+contribute session anchors. The account owner and session fence are checked before returning the page.
+
 ## Current thread reading page
 
 `GET /v1/threads/{id}/reading-page` composes the existing `readThread` and signed-cursor `listThreadPosts` readers.
@@ -4831,9 +4894,20 @@ thread-watch reader. The current board slow-mode summary is included as context;
 mounted parent-thread action, and the command remains authoritative for admission. Author review citation remains the
 existing disclosed `readThread` value; no extra vote or provenance reader is introduced.
 
-The page uses native reaction-total coverage. If any live target lacks a current total row, `currentness.reactions`
-is `unavailable` and the page omits both totals and viewer selections for that component; an empty object or `null`
-does not stand in for an unknown reaction.
+The page reads personal choices independently of public totals. A successful signed-in slot read supplies
+`viewerReaction` on each available target. A kind records the reader's choice and `null` confirms no choice.
+Guests, withheld entries and failed slot reads omit the field. Mounted action permissions still govern voting.
+A new discussion can therefore receive its first vote while the count worker has no entry for it.
+
+If any live target lacks a native total row or the count read fails, `currentness.reactions` is `unavailable`.
+The page omits aggregate `reactions` and returns `reactionsAsOf: null` while retaining confirmed personal choices.
+A failed private read also leaves the component unavailable. A covered zero appears only after native confirmation.
+Following and selected-card reads retain their own failure and retry contracts.
+
+The [native first-vote journey](../../test/content/reading-vote-coverage.test.ts) checks a new page, a
+missing opening count, fully covered totals and a confirmed zero after clear. It switches between two
+accounts and a guest, loses and retries each write response, and checks aggregate and personal read failures
+separately while the source and exact action references remain available.
 
 Action projection receives the production Kernel's complete mounted resource and binding catalogues. Parent-post
 creation is evaluated on `content.thread`, matching the command anchor. Guest sign-in state comes from the mounted
@@ -4849,8 +4923,8 @@ the actual mounted operation and metadata projection and reserves 16 KiB for rea
 allowance. A serialized author summary must fit 32 KiB. Native content can scan at most 200 ordered candidates per
 `listThreadPosts` call; the reading
 composition calls it once for the response and once for its final check. Each exact candidate disclosure retains the
-existing maximum of 33 post ancestors in each internal observation, so sparse pages can examine up to 400 candidates and 26,400 candidate ancestry
-rows across both calls, in addition to the opening/root and board checks. Reaction counts use one target seek per
+existing maximum of 33 post rows per path in each internal observation. Sparse pages can examine up to 400
+candidates across both calls. Each observation, including any exact fallback, has its own ancestry and Access work. Reaction counts use one target seek per
 target in each represented content partition (at most seven kind rows); own reactions use one viewer-home batch.
 Accounts, handle claims, avatars, verified Subjects, Access preparation, mounted bindings, watch state, and slow-mode
 admission retain their source owners and may span their represented homes. No table scan or unbounded identifier
@@ -4936,13 +5010,54 @@ Decision: duplicate mention identities keep the first disclosed row; mixed docum
   body copies, including discarded work. Use shared catalog classification, async-context background attribution
   and the established invisible-MVCC exclusion. No executed growth measurement is claimed here.
 
+### Exact Thread and Post metadata
+
+In each ordinary source snapshot, `read-chain.sql` can return a Thread and its selected Post in one dispatch.
+An opening follows the Thread's actual first Post ID. A requested Post must have that exact ID and belong to the
+selected Thread and route. Each row keeps its native moderation, availability and current head evidence. Both
+modes select metadata only. A separate exact revision probe checks the Post parent, including for catalogue
+and chapter authorizations. Only a later authorized body read may select canonical bytes. Ancestors still require
+a terminal null parent and at most 33 Posts in total. Metered Realm and Subject reads keep their existing point
+dispatch and accounting.
+
+### Published discussion reply pages
+
+A native post candidate interval with 2–21 keys in one published discussion can use the existing routed metadata
+batches. Each key must resolve to an available, published Post and its unrestricted current head. The reader
+follows each distinct parent once per depth and requires a terminal null parent. Missing, cyclic, foreign,
+moderated, erased, protected, draft or oversized initial paths use the original exact reader. Metered callers
+retain their existing exact work accounting.
+
+The initial and retained phases each prepare independent Access and Realm evidence for the same exact discussion.
+For authenticated readers, every selected Post keeps its own buyer probe at the live read time for that phase.
+An ancestor's ordinary check is independent even when that Post is also selected. Guests have no personal buyer
+facts. Each phase checks the exact Thread and its Realm binding on the reopened snapshot. For guests the
+ordinary Access page reader decides the distinct selected and ancestor Post IDs on that same snapshot. An
+ineligible ancestor removes every path through it. Each phase reopens all native paths and checks
+the original fingerprints in its own snapshot, withholds changed entries and rechecks publication before releasing
+bytes to the caller. The reader loads bodies only for authorized keys. It retains the original candidate interval
+and cursor through reactions and the last disclosure. The enclosing reading page still reopens the raw selection
+after hydration. Each round owns one initial Thread observation, bound to its actor, cursor and page size.
+It retains the matching final Thread check until all selected Posts have been revalidated. The initial and
+post-hydration rounds have independent erasure admission, policy checks and root observations.
+
+The [native reply-page check](../../test/content/post-page-batch.test.ts) exercises two children sharing off-page
+ancestors, an independent sibling and a Commerce failure. It changes client, account and authentication epoch,
+withdraws an ancestor during guest and member reads, and inserts an invisible draft during hydration.
+Withdrawn and erased slots must withhold personal votes and controls, even when adjacent replies remain votable.
+The [discussion journey](../../test/content/discussion-vote-journey.test.ts) records a full guest and member
+page and the exact return cursor under `REZICS_DISCUSSION_TIMING=1`. Its SQL trace and repeated handler timings
+run separately.
+
 ### Cost: mounted thread reading page
 
-- Touches: the two outer `readThread` calls and the initial/final root in each of the two `listThreadPosts` calls
-  invoke six native thread disclosures before nested watch, erasure, slow-mode and action work. Each candidate
-  disclosure reads its selected ancestry initially and again for native confirmation; 400 candidates at depth 33
-  therefore admit 26,400 ancestry-row visits before thread, revision, Board/Realm and Access work. Each live
-  candidate also loads its revision body after authorization. The six root disclosures load six opening bodies;
+- Touches: two `prepareThreadPostPage` calls each select and confirm the Thread with fresh evidence. This
+  invokes four native thread disclosures before nested watch, erasure, slow-mode and action work. A published
+  interval reads at most 100 distinct Post metadata keys across at most 33 ancestry batches per observation,
+  plus one thread probe and one head batch. Charge the initial metadata check, the disclosure snapshot and
+  retained recheck independently. Each successful disclosure phase adds a body batch, fresh selected Post and
+  ancestor authorization, the actor's Commerce facts and current Realm confirmation. Ineligible intervals pay
+  for the reached metadata and exact reader work. The four root disclosures load four opening bodies;
   the two account-only outer erasure-admission confirmations add two more. Count additional native source reads
   inside Accounts, Semantic/citations, watch, slow-mode, actions and reactions separately, across their own homes.
 - Bound: preserve both original rounds of at most 200 raw candidates, one 21-row initial output interval or 20-row
@@ -4977,11 +5092,12 @@ activity retries the same page frontier, while incomplete activity stays withhel
   installed producer limits. Preserve physical-prefix bounds for initial/final observations. Include duplicate keys,
   known-zero/lower-bound/withheld, sparse, guest/private, dependency-failure and exact retry branches. Output length
   alone cannot bound authority/history work.
-- **Growth check:** independently grow unrelated threads/posts, selected removed/contribution history, account/
-  authority history and source repair backlog at 256/1024/4096 while T, H, page limits and admitted bytes stay fixed.
-  Measure the complete consumer operation, including strict indexed plans, actual examined rows/blocks, SQL/control
-  work, retained/materialized/serialized UTF-8 bytes and all owner phases. Keep producer repair measurements with
-  its original owner; this journey measures how page consumers call it.
+- **Growth check:** independently grow unrelated threads and posts, selected contribution history, account
+  authority history, source repair backlog, other watches and other follows at 256/1024/4096. Keep T, H, page limits
+  and admitted bytes fixed. The [consumer fixture](../../test/content/conversation-card-growth.test.ts) measures
+  the first complete request to each page and records all subsequent SQL, control, plan and JSON work.
+  [Feed growth](../../../../docs/feeds.md#cost-home-and-subject-conversation-activity-assembly) covers the operation and
+  its selected inputs. Producer repair measurements stay with their original owner.
 
 ## Current Home personal Library composition
 

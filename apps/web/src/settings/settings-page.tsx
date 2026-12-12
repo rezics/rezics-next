@@ -22,6 +22,7 @@ import {
   type MouseEvent,
   type MouseEventHandler,
   type ReactNode,
+  type RefObject,
 } from 'react';
 import { ArrowLeft, CircleUserRound } from 'lucide-react';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
@@ -57,6 +58,7 @@ import { ContributionProgressSettings } from '../features/engagement/progression
 import { ProposalRecoverySettings } from '../features/catalogue/proposal-recovery-view';
 import {
   SectionsNavigation,
+  SettingsReviewLinks,
   selectedSettingsSection,
   settingsSections,
   type SettingsSection,
@@ -357,6 +359,7 @@ export function SettingsWatchesOwner({
 }
 
 function SettingsSections({
+  header,
   page,
   csrfToken,
   Workspace,
@@ -369,6 +372,7 @@ function SettingsSections({
   ShelfCard = BoundShelfPreferencesCard,
   PrivacySection = BoundCollectionPrivacySection,
 }: {
+  header: RefObject<HTMLElement | null>;
   page: Extract<SettingsPage, { signedIn: true }> & { accountId: string };
   csrfToken: string | null;
   Workspace?: ComponentType<SettingsWorkspaceProps> | undefined;
@@ -382,6 +386,7 @@ function SettingsSections({
   PrivacySection?: typeof BoundCollectionPrivacySection;
 }) {
   const { PageHeading } = useSettingsShell();
+  const drafts = useSettingsNavigationOwner();
   const hydrated = useSettingsHydrated();
   const collectionsAdmission = useSettingsOperationAdmission('account.collections');
   const collectionsAdmitted = collectionsAdmission === 'available';
@@ -627,7 +632,7 @@ function SettingsSections({
   );
   return (
     <SettingsReturnProvider initialProfile={profileReturn} sectionFocus={activeSelection?.input ?? null}>
-      <header className="min-w-0 space-y-2">
+      <header ref={header} tabIndex={-1} className="min-w-0 scroll-mt-20 space-y-2">
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
           <PageHeading>{m.settings_heading()}</PageHeading>
           {hydrated && Workspace ? <Workspace current={current.label}>{navigation}</Workspace> : null}
@@ -638,6 +643,9 @@ function SettingsSections({
             {m.managed_your_account()} · <bdi className="font-medium text-foreground">{page.accountId}</bdi>
           </span>
         </p>
+        {hydrated && drafts ? (
+          <SettingsReviewLinks drafts={drafts} sections={sections} selected={selected} onSelect={selectSection} />
+        ) : null}
       </header>
       {!hydrated ? (
         <nav aria-label={m.settings_sections_label()} className="flex flex-wrap items-center gap-x-4">
@@ -729,6 +737,7 @@ export function SettingsSessionRecovery({
   sessionRead,
   retrying = false,
   retryFailed = false,
+  managedBackHref,
   onRetry,
   editorPreferences,
 }: {
@@ -736,6 +745,7 @@ export function SettingsSessionRecovery({
   sessionRead?: Pick<QueryState, 'status' | 'fetchStatus'> | undefined;
   retrying?: boolean;
   retryFailed?: boolean;
+  managedBackHref?: string | undefined;
   onRetry: () => void;
   editorPreferences?: ReactNode;
 }) {
@@ -758,6 +768,11 @@ export function SettingsSessionRecovery({
           {m.settings_retry()}
         </Button>
       ) : null}
+      {managedBackHref ? (
+        <section id="account" aria-labelledby="settings-account-heading" className="scroll-mt-6">
+          <ManagedAccountSelectionUnavailable backHref={managedBackHref} />
+        </section>
+      ) : null}
       <div id="display" className="scroll-mt-20">
         <DisplayPreferences />
         {editorPreferences}
@@ -779,12 +794,12 @@ export function SignedOutSettings({
 }) {
   return (
     <div className="space-y-8">
+      <AccountSafetyCard state="signed-out" returnTo={returnTo} SignInPrompt={SignInPrompt} />
       <div id="display" className="scroll-mt-20">
         <DisplayPreferences />
         {editorPreferences}
       </div>
       <SearchPreferences />
-      <AccountSafetyCard state="signed-out" returnTo={returnTo} SignInPrompt={SignInPrompt} />
     </div>
   );
 }
@@ -797,7 +812,7 @@ function OwnedSettingsPage({
   watchesIO,
   mutedDiscussionsIO,
   content,
-  onRetry,
+  recovery,
   ShelfCard = BoundShelfPreferencesCard,
   PrivacySection = BoundCollectionPrivacySection,
 }: {
@@ -808,12 +823,13 @@ function OwnedSettingsPage({
   watchesIO?: WatchManagementIO | undefined;
   mutedDiscussionsIO?: MutedDiscussionsIO | undefined;
   content: SettingsContentPort;
-  onRetry: () => void;
+  recovery: ReactNode;
   ShelfCard?: typeof BoundShelfPreferencesCard;
   PrivacySection?: typeof BoundCollectionPrivacySection;
 }) {
   const { PageHeading } = useSettingsShell();
   const owner = useSettingsSessionOwner(csrfToken, page.accountId)!;
+  const header = useRef<HTMLElement>(null);
   const [returnEntry] = useState(() =>
     typeof globalThis.window === 'undefined'
       ? { receipt: null, profile: null, present: false }
@@ -828,13 +844,18 @@ function OwnedSettingsPage({
     return (
       <>
         <PageHeading>{m.settings_heading()}</PageHeading>
-        <SettingsSessionRecovery state="unavailable" onRetry={onRetry} />
+        {recovery}
       </>
     );
   return (
     <SettingsSessionContext.Provider value={owner}>
-      <SettingsNavigationProvider>
+      <SettingsNavigationProvider
+        fallbackFocus={() =>
+          header.current?.querySelector<HTMLAnchorElement>('[data-settings-review] a') ?? header.current
+        }
+      >
         <SettingsSections
+          header={header}
           page={page}
           csrfToken={csrfToken}
           preferenceIO={preferenceIO}
@@ -912,6 +933,21 @@ export function SettingsPageView({
       .catch(() => setRetryFailed(true))
       .finally(() => setRetrying(false));
   };
+  // A synchronous viewer change can retire the mounted owner while the query already shows the
+  // original subject again. Keep the same local controls and directory return in both recovery paths.
+  const recovery = (
+    <SettingsSessionRecovery
+      state={ready ? 'unavailable' : session.state}
+      sessionRead={sessionRead}
+      retrying={retrying}
+      retryFailed={retryFailed}
+      managedBackHref={
+        page.signedIn && requestedManagedTarget !== undefined ? accountsDirectoryHref(location.publicHref) : undefined
+      }
+      onRetry={retry}
+      editorPreferences={<EditorPreferencesCard />}
+    />
+  );
   return (
     <article className="mx-auto w-full min-w-0 max-w-3xl space-y-5 px-1 text-foreground sm:px-4">
       {!ready && <PageHeading>{m.settings_heading()}</PageHeading>}
@@ -925,7 +961,7 @@ export function SettingsPageView({
           watchesIO={watchesIO}
           mutedDiscussionsIO={mutedDiscussionsIO}
           content={content}
-          onRetry={retry}
+          recovery={recovery}
           ShelfCard={ShelfCard}
           PrivacySection={PrivacySection}
         />
@@ -936,22 +972,7 @@ export function SettingsPageView({
           editorPreferences={<EditorPreferencesCard />}
         />
       ) : (
-        <div className="space-y-3">
-          <SettingsSessionRecovery
-            state={session.state}
-            sessionRead={sessionRead}
-            retrying={retrying}
-            retryFailed={retryFailed}
-            onRetry={retry}
-            editorPreferences={<EditorPreferencesCard />}
-          />
-          {/* Any requested account selection keeps its Back link while this session cannot open the detail. */}
-          {page.signedIn && requestedManagedTarget !== undefined ? (
-            <section id="account" aria-labelledby="settings-account-heading" className="scroll-mt-6 space-y-6">
-              <ManagedAccountSelectionUnavailable backHref={accountsDirectoryHref(location.publicHref)} />
-            </section>
-          ) : null}
-        </div>
+        recovery
       )}
     </article>
   );

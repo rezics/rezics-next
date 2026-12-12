@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import { hostedBookHref, parseHostedBookSearch } from '../books/reader/address';
+import { hostedBookHref, parseHostedBookSearch, pinnedBookSelection } from '../books/reader/address';
 import { hostedId } from '../books/reader/native-api';
 import type { Locale } from '../paraglide/runtime';
 
@@ -10,14 +10,15 @@ export function parsePlaySearch(search: Record<string, unknown>) {
 }
 
 export function playReadingLinks(catalogueId: string, locale: Locale, search: ReturnType<typeof parsePlaySearch>) {
-  const chapter = search.view === 'chapter' && search.occurrence && search.bodyPost;
+  const isOpening = search.bodyDocument === catalogueId;
+  const chapter = !isOpening && search.view === 'chapter' && pinnedBookSelection(search);
   const contents = chapter
     ? {
         ...search,
         parent: search.returnParent,
         cursor: search.returnCursor,
       }
-    : search.view === 'contents'
+    : !isOpening && search.view === 'contents'
       ? search
       : { release: search.release };
   return {

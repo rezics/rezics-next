@@ -2,6 +2,15 @@
   container-type: inline-size;
 }
 
+/* Keep the shared hover and focus surface inside its grid track without clipping controls. */
+[data-zone-directory-entry] [data-discovery-card='tile'] {
+  padding-inline: 0.5rem;
+}
+
+[data-zone-directory-entry] [data-discovery-card='tile']::before {
+  inset-inline: 0;
+}
+
 /* The title and primary language stay together even beside a long translated action. */
 [data-zone-directory-entry] [data-discovery-card='tile'] > div:first-child {
   display: grid;

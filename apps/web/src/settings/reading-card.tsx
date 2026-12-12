@@ -554,7 +554,7 @@ export function ReadingCard({
   const adviceReady = readingAdviceReady(state.advice);
   const defaults = readingDefaults(state.advice);
   const reset = state.knownCurrent ? readingReset(state.known, ambient.id) : null;
-  const ownerMayChange = adviceReady && ownerMayChangeReading(state.advice);
+  const ownerMayChange = !!csrfToken && adviceReady && ownerMayChangeReading(state.advice);
   const mayWrite = credentialed && ownerMayChange;
   const offered = adviceReady ? state.advice!.reading.supported.spoilerLevels : [];
   const offeredImages = adviceReady ? state.advice!.reading.supported.suitability : [];
@@ -620,12 +620,21 @@ export function ReadingCard({
         <ContentSectionTitle>
           <h2 id="settings-reading-heading">{m.settings_reading_heading()}</h2>
         </ContentSectionTitle>
-        <ContentSectionDescription className="min-w-0 max-w-full wrap-anywhere">
-          {m.settings_reading_text()}
-        </ContentSectionDescription>
-        {choicesReady ? (
+        {choicesReady && !ownerMayChange ? (
+          <Alert className="min-w-0 max-w-full">
+            <AlertTitle className="min-w-0 max-w-full wrap-anywhere">{m.settings_reading_read_only_title()}</AlertTitle>
+            <AlertDescription className="min-w-0 max-w-full wrap-anywhere">
+              {m.settings_reading_read_only_text()}
+            </AlertDescription>
+          </Alert>
+        ) : (
           <ContentSectionDescription className="min-w-0 max-w-full wrap-anywhere">
-            {ownerMayChange ? m.settings_automatic_save_help() : m.settings_reading_read_only_text()}
+            {m.settings_reading_text()}
+          </ContentSectionDescription>
+        )}
+        {choicesReady && ownerMayChange ? (
+          <ContentSectionDescription className="min-w-0 max-w-full wrap-anywhere">
+            {m.settings_automatic_save_help()}
           </ContentSectionDescription>
         ) : null}
       </ContentSectionHeader>
@@ -782,14 +791,6 @@ export function ReadingCard({
               >
                 {m.settings_reload()}
               </Button>
-            </AlertDescription>
-          </Alert>
-        ) : null}
-        {choicesReady && !ownerMayChange && state.advice ? (
-          <Alert className="min-w-0 max-w-full">
-            <AlertTitle className="min-w-0 max-w-full wrap-anywhere">{m.settings_reading_read_only_title()}</AlertTitle>
-            <AlertDescription className="min-w-0 max-w-full wrap-anywhere">
-              {m.settings_reading_read_only_text()}
             </AlertDescription>
           </Alert>
         ) : null}

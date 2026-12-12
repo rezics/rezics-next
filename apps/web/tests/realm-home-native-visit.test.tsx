@@ -1,16 +1,17 @@
-import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:test';
+import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import type { NativeRealmHomeOperations, NativeRealmHomePage } from '../src/community/realm-home-native';
 import type { RealmJoinAdvice } from '../src/community/native-operations';
 import type { RealmPageData } from '../src/community/realm-page-model';
-import { createKernelClient, type KernelClient } from '@rezics/client';
+import { createKernelClient } from '@rezics/client';
 import type { RealmPageAdmission } from '../src/community/realm-page-lifetime';
 import * as start from '../.storybook/react-start';
 import { available, image } from '../src/kernel/fake/community';
 import { realmMembershipTestReaders } from './realm-membership-test-fixture';
-import { boardSearch, admittedBoardReturn } from '../src/threads/board-navigation';
+import { interfaceRealmHome } from '../src/kernel/fake/realm-home-interface';
+import type { FollowControlProps } from '../src/library/follow-control';
 import { threadLocation } from '../src/threads/thread-href';
 import { realmBanEpisodeFixture } from './helpers/realm-ban-episode';
 
@@ -85,8 +86,8 @@ mock.module('../src/session/query', () => ({
     );
   },
 }));
-const spaceActions = await import('../src/community/realm-actions');
-let readRealmBans = spaceActions.readRealmBans;
+const realmActions = await import('../src/community/realm-actions');
+let readRealmBans = realmActions.readRealmBans;
 let joinAdvice: RealmJoinAdvice = { state: 'current', allowed: true };
 const joinAdviceReads: string[] = [];
 let membershipAction: () => Promise<unknown> = async () => ({ outcome: 'accepted', workflowId: 'membership-visit' });
@@ -100,7 +101,7 @@ mock.module('../src/community/realm-membership-actions', () => ({
   },
 }));
 mock.module('../src/community/realm-actions', () => ({
-  ...spaceActions,
+  ...realmActions,
   readRealmBans: (...args: Parameters<typeof readRealmBans>) => readRealmBans(...args),
   changeRealmMembership: (input: { data: { realmId: string; action: string } }) => {
     membershipActionCalls.push(`${input.data.realmId}:${input.data.action}`);
@@ -109,9 +110,9 @@ mock.module('../src/community/realm-actions', () => ({
 }));
 const followTargets: string[] = [];
 mock.module('../src/library/follow-target-control', () => ({
-  FollowTargetControl: ({ targetId }: { targetId: string }) => {
+  FollowTargetControl: ({ targetId, renderAction }: Pick<FollowControlProps, 'targetId' | 'renderAction'>) => {
     followTargets.push(targetId);
-    return null;
+    return renderAction?.({ following: false, entry: null }) ?? null;
   },
 }));
 mock.module('../src/accounts/resource-access/link', () => ({ ResourceAccessLink: () => null }));
@@ -155,11 +156,12 @@ const { bindNativeRealmHomeOperations, readNativeRealmHome, nativeRealmHomeShelv
   await import('../src/community/realm-home-native');
 const { readRealmJoinAdvice: readInstalledRealmJoinAdvice } = await import('../src/community/native-operations');
 const { loadRealmPageWithOrigin } = await import('../src/community/realm-page-model');
-const { RealmPage, RealmShelf, useCommunityApplication } = await import('../src/session/community-application');
+const { RealmPage, useCommunityApplication } = await import('../src/session/community-application');
 const { RealmManagement } = await import('../src/community/realm-management/workspace');
-function ModerationWorkspace({ page, section }: { page: RealmPageData; section: 'bans' | 'moderation' }) {
+type ManagementVisit = { section: 'bans' | 'moderation'; from?: string };
+function ModerationWorkspace({ page, search }: { page: RealmPageData; search: ManagementVisit }) {
   const application = useCommunityApplication();
-  return <RealmManagement application={application} page={page} search={{ section }} />;
+  return <RealmManagement application={application} page={page} search={search} />;
 }
 const { bindRealmPageResult, captureRealmPageAdmission, RealmPageLifetimeHost, releaseRealmPageSessionSource } =
   await import('../src/community/realm-page-lifetime');
@@ -173,7 +175,7 @@ const originalGetLocale = getLocale;
 let visitLocale: (typeof locales)[number] = 'en';
 overwriteGetLocale(() => visitLocale);
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
-const input = { realmId: id(1), spaceId: id(2), languages: ['en'], credentialMode: 'session' as const };
+const input = { realmId: id(1), languages: ['en'], credentialMode: 'session' as const };
 type FixtureViewer = 'anonymous' | 'none' | 'member';
 function fixture(
   count = 1,
@@ -198,9 +200,8 @@ function fixture(
   const realm: NativeRealmHomePage['realm'] = {
     ...metadata,
     realmId: id(1),
-
     contextId: id(3),
-    boardSchemeId: null,
+    address: 'realm',
     visibility: options.visibility ?? 'public',
     title: 'Native Realm',
     summary: '',
@@ -258,10 +259,8 @@ function fixture(
         };
   return {
     realm,
-
     presentation: {
       realmId: id(1),
-
       contextId: id(3),
       name: 'Native Realm',
       description: '',
@@ -270,7 +269,7 @@ function fixture(
       rules: { state: 'none', value: null },
       members: { state: 'unknown', count: null, version: null },
     },
-    boards: { items: [], next: 'boards-one' },
+    discussions: { state: 'current', threads: [], complete: true, pinRevision: '0' },
     publications: {
       items: Array.from({ length: count }, (_, n) => ({
         publication: {
@@ -298,68 +297,47 @@ function fixture(
 }
 const calls: string[] = [];
 let native = fixture();
-let boardRead: NativeRealmHomeOperations['boardShelf'] = async () => ({ status: 200, data: { items: [], next: null } });
+let publicationRead: NativeRealmHomeOperations['publicationShelf'] = async () => ({
+  status: 200,
+  data: { items: [], next: null },
+});
 const operations: NativeRealmHomeOperations = {
   home: async () => {
     calls.push('home');
     return { status: 200, data: native };
   },
-  boardShelf: (input) => {
-    calls.push(`boards:${input.cursor}`);
-    return boardRead(input);
-  },
-  publicationShelf: async (input) => {
+  publicationShelf: (input) => {
     calls.push(`publications:${input.cursor}`);
-    return { status: 200, data: { items: [], next: null } };
+    return publicationRead(input);
   },
 };
 
-test('public Space reading remains available when the mounted Realm Home endpoint is unavailable', async () => {
-  const calls: string[] = [];
-  const client = {
-    spaceAddresses: () => ({
-      get: async () => {
-        calls.push('address');
-        return { status: 200, data: { spaceId: id(2) } };
-      },
-    }),
-    spaces: () => ({
-      get: async () => {
-        calls.push('space');
-        return {
-          status: 200,
-          data: {
-            space: {
-              spaceId: id(2),
-              realmId: id(1),
-              headRevisionId: id(4),
-              title: 'Carrying Space',
-              summary: '',
-            },
-          },
-        };
-      },
-    }),
-    realms: ({ realmId }: { realmId: string }) => ({
-      home: {
-        get: async () => {
-          calls.push(`home:${realmId}`);
-          return { status: 503 };
-        },
-      },
-    }),
-  } as unknown as KernelClient;
+test('named visits require a fresh matching Home and do not fall back to a different Realm', async () => {
+  const paths: string[] = [];
+  let status = 503;
+  const home = fixture(0, 'anonymous');
+  const kernel = createKernelClient('https://kernel.test', {
+    fetch: async (input, init) => {
+      const request = new Request(input, init);
+      const path = new URL(request.url).pathname;
+      paths.push(path);
+      expect(request.headers.has('authorization')).toBe(false);
+      if (path === '/v1/realmAddresses/realm') return Response.json({ realmId: id(1) });
+      return Response.json(status === 200 ? home : { code: 'unavailable' }, { status });
+    },
+  });
   const request = new Request('https://site.test/en/realms/by-address/realm');
-  const loaded = await loadRealmPageWithOrigin(
-    client,
-    request,
-    {},
-    { address: 'realm', languages: ['en', 'ja'] },
-    'anonymous',
+  const read = () =>
+    loadRealmPageWithOrigin(kernel, request, {}, { address: 'realm', languages: ['en', 'ja'] }, 'anonymous');
+  await expect(read()).rejects.toThrow('Kernel community read failed');
+  status = 200;
+  home.realm.address = 'replacement';
+  await expect(read()).rejects.toMatchObject({ isNotFound: true });
+  home.realm.address = 'realm';
+  expect((await read()).value.realm.id).toBe(id(1));
+  expect(paths).toEqual(
+    Array.from({ length: 3 }, () => ['/v1/realmAddresses/realm', `/v1/realms/${id(1)}/home`]).flat(),
   );
-  expect(calls).toEqual(['address', 'space', `home:${id(1)}`]);
-  expect(loaded.value.space?.title).toBe('Carrying Space');
-  expect(loaded.value.realmCarrier).toBe('unavailable');
 });
 
 test('Realm Home and shelves use the installed root-derived client transport with the prepared viewer', async () => {
@@ -390,14 +368,14 @@ test('Realm Home and shelves use the installed root-derived client transport wit
   });
   const bound = bindNativeRealmHomeOperations(client, { headers: { authorization: 'Bearer prepared' } });
   const home = await bound.home({ realmId: id(1), languages: ['zh-Hant', 'en'] });
-  const boards = await bound.boardShelf({ realmId: id(1), cursor: 'boards-raw' });
+  const publicationsFirst = await bound.publicationShelf({ realmId: id(1), languages: ['en'], cursor: 'works-raw' });
   const publications = await bound.publicationShelf({
     realmId: id(1),
     languages: ['ja'],
     cursor: 'publications-raw',
     category: 'characters',
   });
-  expect([home.status, boards.status, publications.status]).toEqual([200, 200, 200]);
+  expect([home.status, publicationsFirst.status, publications.status]).toEqual([200, 200, 200]);
   expect(home.data?.realm.realmId).toBe(id(1));
   expect(requests).toEqual([
     {
@@ -411,9 +389,9 @@ test('Realm Home and shelves use the installed root-derived client transport wit
     },
     {
       method: 'GET',
-      path: `/v1/realms/${id(1)}/boardShelf`,
-      languages: [],
-      cursor: 'boards-raw',
+      path: `/v1/realms/${id(1)}/publicationShelf`,
+      languages: ['en'],
+      cursor: 'works-raw',
       category: null,
       authorization: 'Bearer prepared',
       cache: 'no-store',
@@ -428,6 +406,93 @@ test('Realm Home and shelves use the installed root-derived client transport wit
       cache: 'no-store',
     },
   ]);
+});
+
+test('Home preserves the disclosed primary type independently of type closure order', async () => {
+  const home = fixture(1);
+  const row = home.publications.items[0]!;
+  row.summary.type = 'skos:Concept';
+  row.summary.types = ['schema:Thing', 'skos:Concept'];
+  const page = await readNativeRealmHome({ ...operations, home: async () => ({ status: 200, data: home }) }, input);
+  expect(page.realm.published).toMatchObject([
+    { id: row.summary.id, primaryType: 'skos:Concept', types: ['schema:Thing', 'skos:Concept'] },
+  ]);
+});
+
+test('each Realm category reads exactly its supplying window and admits only the disclosed kind', async () => {
+  const calls: URL[] = [];
+  let response: unknown;
+  const client = createKernelClient('https://kernel.test', {
+    fetch: async (request, init) => {
+      calls.push(new URL((request instanceof Request ? request : new Request(request, init)).url));
+      return Response.json(response);
+    },
+  });
+  const shelves = nativeRealmHomeShelves(bindNativeRealmHomeOperations(client, {}), {
+    realmId: id(1),
+    languages: ['ja', 'en'],
+  });
+  const published = fixture(2).publications.items;
+  const first = published[0]!;
+  const second = published[1]!;
+  const work = {
+    ...first,
+    summary: { ...first.summary, type: 'schema:CreativeWork', types: [] },
+  };
+  const derived = {
+    ...second,
+    summary: { ...second.summary, type: 'schema:Movie', types: ['schema:Thing', 'schema:CreativeWork'] },
+  };
+  const character = { ...first, summary: { ...first.summary, type: 'wd:Q95074', types: ['schema:Thing'] } };
+  const concept = { ...first, summary: { ...first.summary, type: 'skos:Concept', types: ['schema:Thing'] } };
+  for (const [key, categoryId, items] of [
+    ['characters', id(55), [character]],
+    ['works', id(56), [derived, work]],
+    ['concepts', id(57), [concept]],
+  ] as const) {
+    const category = { id: categoryId, key };
+    const cursor = `${key}-window`;
+    response = { category, items, next: 'opaque-next' };
+    const page = await shelves.publications({ category: key, cursor });
+    expect(page).toMatchObject({
+      kind: 'page',
+      category,
+      items: items.map(({ publication, summary }) => ({
+        id: summary.id,
+        publicationId: publication.publicationId,
+        primaryType: summary.type,
+      })),
+      next: 'opaque-next',
+      unavailable: 0,
+    });
+    const request = calls.at(-1)!;
+    expect(request.pathname).toBe(`/v1/realms/${input.realmId}/publicationShelf`);
+    expect(request.searchParams.getAll('category')).toEqual([key]);
+    expect(request.searchParams.getAll('languages')).toEqual(['ja', 'en']);
+    expect(request.searchParams.getAll('cursor')).toEqual([cursor]);
+  }
+  expect(calls).toHaveLength(3);
+
+  const category = { id: id(56), key: 'works' };
+  const misleading = { ...first, summary: { ...first.summary, creativeWork: true } };
+  for (const invalid of [
+    { items: [] },
+    { category: { ...category, key: 'concepts' }, items: [] },
+    { category: { ...category, id: 'not-a-category-id' }, items: [work] },
+    { category, items: [derived, misleading] },
+    { category, items: [{ ...work, publication: { ...work.publication, realmId: id(2) } }] },
+    { category, items: [{ ...work, publication: { ...work.publication, verdict: 'withdraw' } }] },
+    { category, items: [{ ...work, publication: { ...work.publication, subjectId: id(3) } }] },
+  ]) {
+    response = { ...invalid, next: 'must-not-escape' };
+    expect(await shelves.publications({ category: 'works' })).toEqual({ kind: 'unavailable' });
+  }
+  for (const key of ['characters', 'concepts'] as const) {
+    const indirect = { ...first, summary: { ...first.summary, types: ['wd:Q95074', 'skos:Concept'] } };
+    response = { category: { id: id(55), key }, items: [indirect], next: null };
+    expect(await shelves.publications({ category: key })).toEqual({ kind: 'unavailable' });
+    expect(await shelves.publications({})).toEqual({ kind: 'unavailable' });
+  }
 });
 
 test('Realm join advice needs both the exact action and mounted operation', async () => {
@@ -472,6 +537,9 @@ test('Realm join advice needs both the exact action and mounted operation', asyn
 });
 const Frame = createContext<ReactNode>(null);
 const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+// This visit mounts without the shell query observer. Keep its session alive until explicit replacement or teardown.
+const sessionKey = sessionModule.sessionQuery.queryKey;
+client.setQueryDefaults(sessionKey, { gcTime: Infinity });
 const host = document.createElement('main');
 document.body.append(host);
 let root = createRoot(host);
@@ -496,27 +564,21 @@ const target = { kind: 'address' as const, address: 'realm' };
 function capture() {
   return captureRealmPageAdmission(client, { target, locale: 'en', credentialMode: 'session' });
 }
-function keepSessionInCache() {
-  const queryKey = sessionModule.sessionQuery.queryKey;
-  client.removeQueries({ queryKey });
-  client.getQueryCache().build(client, { queryKey, gcTime: Infinity });
-  client.setQueryData(queryKey, session);
-  return queryKey;
-}
 async function paint(
   page: RealmPageData,
   source = operations,
   admission?: RealmPageAdmission,
   realmTabs = false,
-  section?: 'bans' | 'moderation',
+  management?: ManagementVisit,
 ) {
-  const content = section ? (
-    <ModerationWorkspace page={page} section={section} />
+  const content = management ? (
+    <ModerationWorkspace page={page} search={management} />
   ) : (
     <RealmPage page={page} nativeOperations={source} realmTabs={realmTabs} />
   );
   await settle(() => {
-    if (!admission) client.setQueryData(sessionModule.sessionQuery.queryKey, session);
+    // Even an equal session write retires the previous visit.
+    if (!admission && client.getQueryData(sessionKey) !== session) client.setQueryData(sessionKey, session);
     root.render(
       <Frame.Provider
         value={
@@ -545,6 +607,7 @@ async function paint(
 }
 beforeEach(() => {
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  native = fixture();
   followTargets.length = 0;
   visitLocale = 'en';
   joinAdviceReads.length = 0;
@@ -566,14 +629,14 @@ afterEach(async () => {
   releaseRealmPageSessionSource(client);
   releaseRealmMembershipLifetime(client);
   releasePublicationSessionSource(client);
-  session = { state: 'signed-in', subject: 'reader', csrfToken: 'one' };
-  client.setQueryData(sessionModule.sessionQuery.queryKey, session);
+  router.history.destroy();
   router = makeRouter();
+  await router.load();
   calls.length = 0;
   joinAdviceReads.length = 0;
   membershipActionCalls.length = 0;
   membershipAction = async () => ({ outcome: 'accepted', workflowId: 'membership-visit' });
-  boardRead = async () => ({ status: 200, data: { items: [], next: null } });
+  publicationRead = async () => ({ status: 200, data: { items: [], next: null } });
   joinAdvice = { state: 'current', allowed: true };
   visitLocale = 'en';
 });
@@ -586,6 +649,7 @@ afterAll(async () => {
   releaseRealmMembershipLifetime(client);
   releasePublicationSessionSource(client);
   host.remove();
+  router.history.destroy();
   await window.happyDOM.close();
   overwriteGetLocale(originalGetLocale);
   mock.module('@rezics/ui/menu', () => menuLib);
@@ -600,7 +664,6 @@ test('one typed native page renders 0/1/6/12 works and explicit nonmember advice
   for (const count of [0, 1, 6, 12]) {
     native = fixture(count);
     native.publications.next = null;
-    native.boards.next = null;
     await paint(await readNativeRealmHome(operations, input));
     expect(calls.splice(0)).toEqual(['home']);
     expect(host.textContent).toContain('Native Realm');
@@ -643,7 +706,6 @@ test('discussion moderation and Insights require the exact publication-place rep
 });
 
 test('Realm Home offers only the report scope admitted for its promoted signed-in reader', async () => {
-  const sessionKey = keepSessionInCache();
   const readerOrigin = { subject: session.subject, csrfFingerprint: await privateReaderFingerprint(session.csrfToken) };
   const advice = mock(async ({ data }: Parameters<typeof originalQueueTargets>[0]) => ({
     readerOrigin,
@@ -668,7 +730,7 @@ test('Realm Home offers only the report scope admitted for its promoted signed-i
     const moderation = [...host.querySelectorAll('a')].find((link) => link.textContent === m.rw_realm_moderation());
     expect(new URL(moderation!.href).searchParams.get('section')).toBe('moderation');
     expect(controls()).not.toContain(m.rw_realm_manage());
-    await paint(signedInPage, operations, signedIn, false, 'moderation');
+    await paint(signedInPage, operations, signedIn, false, { section: 'moderation' });
     const reports = [...host.querySelectorAll('a')].find(
       (link) => link.textContent === m.moderation_scope_realm_reports(),
     );
@@ -685,7 +747,6 @@ test('Realm Home offers only the report scope admitted for its promoted signed-i
 });
 
 test('a Realm moderator without manage or report advice can open current ban review and reopen it after closing', async () => {
-  const sessionKey = keepSessionInCache();
   native = fixture(0, 'none');
   const page = await readNativeRealmHome(operations, input);
   expect(page.realm?.nativeObservation?.actions.manage).toBe('denied');
@@ -742,8 +803,12 @@ test('a Realm moderator without manage or report advice can open current ban rev
     expect(adviceRequests[0]!.headers.get('authorization')).toBe(authorization);
     expect(banRequests).toHaveLength(0);
     expect(open()).toBeDefined();
-    await paint(page, operations, admission, false, 'bans');
+    const from = new URL(open()!.href).searchParams.get('from')!;
+    expect(from).toBe('/en/realms/by-address/realm');
+    await paint(page, operations, admission, false, { section: 'bans', from });
     await settle(() => {});
+    const returnLink = [...host.querySelectorAll('a')].find((link) => link.textContent === m.rw_realm_view());
+    expect(returnLink?.getAttribute('href')).toBe(from);
     expect(host.textContent).toContain(ban.reason);
     expect(controls()).toContain(m.realm_bans_unban());
     expect(controls()).not.toContain(m.moderation_scope_realm_reports());
@@ -753,7 +818,7 @@ test('a Realm moderator without manage or report advice can open current ban rev
     await paint(page, operations, admission);
     expect(host.textContent).not.toContain(ban.reason);
     expect(new URL(open()!.href).searchParams.get('section')).toBe('bans');
-    await paint(page, operations, admission, false, 'bans');
+    await paint(page, operations, admission, false, { section: 'bans' });
     await settle(() => {});
     expect(adviceRequests).toHaveLength(4);
     expect(banRequests.map((request) => [request.method, request.url, request.headers.get('authorization')])).toEqual(
@@ -774,7 +839,6 @@ test('a Realm moderator without manage or report advice can open current ban rev
 });
 
 test('Realm ban advice for a different reader cannot reveal a management entry', async () => {
-  keepSessionInCache();
   native = fixture(0, 'none');
   const page = await readNativeRealmHome(operations, input);
   const advice = mock(async () => ({
@@ -818,42 +882,120 @@ test('unavailable, refused and empty Realm advice never hide public reading or i
   expect(host.textContent).toContain(m.realm_published_empty());
 });
 
-test('native sparse continuation retries the same board cursor and leaves publication continuation independent', async () => {
+function publicationButton(label = m.realm_publications_more()) {
+  const section = host.querySelector('[data-slot="realm-community-publications"]')!;
+  const action = [...section.querySelectorAll('button')].find((button) => button.textContent?.trim() === label);
+  if (!action) throw new Error(`Missing publication action: ${label}`);
+  return action;
+}
+
+test('publication retry reuses the sparse cursor and leaves category continuation independent', async () => {
   native = fixture(0);
-  const page = await readNativeRealmHome(operations, input);
   let attempt = 0;
-  boardRead = async () =>
-    ++attempt === 1 ? { status: 503 } : { status: 200, data: { items: [], next: 'boards-two' } };
-  await paint(page);
-  const button = () =>
-    host.querySelector('#realm-boards-heading')!.closest('section')!.querySelector<HTMLButtonElement>('button')!;
+  const identity = { id: id(55), key: 'characters' } as const;
+  publicationRead = async ({ category }) =>
+    category === 'characters'
+      ? { status: 200, data: { items: [], next: null, category: identity } }
+      : ++attempt === 1
+        ? { status: 503 }
+        : { status: 200, data: { items: [], next: 'publications-two' } };
+  await paint(await readNativeRealmHome(operations, input));
   await settle(() => {
-    button().focus();
-    button().click();
+    publicationButton().focus();
+    publicationButton().click();
   });
-  expect(button().textContent).toBe(m.realm_shelf_retry());
-  await settle(() => button().click());
-  expect(document.activeElement?.id).toBe('realm-boards-heading');
-  expect(calls).toEqual(['home', 'boards:boards-one', 'boards:boards-one']);
+  await settle(() => publicationButton(m.realm_shelf_retry()).click());
+  expect(document.activeElement?.id).toBe('realm-published-heading');
+  expect(calls).toEqual(['home', 'publications:publications-one', 'publications:publications-one']);
   const shelf = nativeRealmHomeShelves(operations, input);
-  expect(await shelf.publications({ cursor: 'publications-one' })).toEqual({
+  expect(await shelf.publications({ cursor: 'characters-one', category: 'characters' })).toEqual({
     kind: 'page',
+    category: identity,
     items: [],
     next: null,
     unavailable: 0,
   });
-  expect(calls.at(-1)).toBe('publications:publications-one');
+  expect(calls.at(-1)).toBe('publications:characters-one');
+  await settle(() => publicationButton().click());
+  expect(calls.at(-1)).toBe('publications:publications-two');
+});
+
+test('a social Realm keeps the feed and management without mounting catalogue or category reads', async () => {
+  const configured = fixture(0, 'member', { manage: true });
+  const social: NativeRealmHomePage = {
+    ...configured,
+    realm: { ...configured.realm, contextId: null },
+    presentation: { ...configured.presentation, contextId: null },
+    publications: { items: [], next: null },
+    discussions: { state: 'current', complete: true, pinRevision: '0', threads: [] },
+  };
+  let current = social;
+  const source = { ...operations, home: async () => ({ status: 200, data: current }) };
+  const path = '/en/realms/by-address/realm';
+  let publicationReturn: string | null = null;
+  for (const suffix of [
+    '',
+    '?view=categories',
+    '?view=catalogue',
+    '?view=publications',
+    '?node=characters&cursor=stale',
+    '?node=works&cursor=stale',
+    '?node=concepts&cursor=stale',
+  ]) {
+    router.history.push(path + suffix);
+    await router.load();
+    const page = await readNativeRealmHome(source, input);
+    await paint(page, source, undefined, true);
+    if (!suffix) {
+      expect(host.querySelector('[data-slot="realm-discussion-feed"]')).not.toBeNull();
+      expect(host.querySelector(`a[href*="/discussions/new/${id(1)}"]`)).not.toBeNull();
+      expect(host.querySelector('[data-entry="overview"]')).not.toBeNull();
+    } else {
+      expect(host.textContent).toContain(m.realm_catalogue_not_configured());
+      const settings = new URL(host.querySelector<HTMLAnchorElement>('a[data-entry="settings"]')!.href);
+      expect(settings.pathname.endsWith(`/realms/${id(1)}/manage`)).toBe(true);
+      expect(settings.searchParams.get('section')).toBe('settings');
+      expect(settings.searchParams.get('from')).toBe(path + suffix);
+      if (suffix === '?view=publications') publicationReturn = settings.searchParams.get('from');
+    }
+    expect(
+      host.querySelector('a[href*="view=categories"], a[href*="view=publications"], a[href*="view=catalogue"]'),
+    ).toBeNull();
+    expect(
+      host.querySelector(
+        '#realm-published-heading, #realm-catalogue-works, #realm-characters-heading, #realm-works-heading, #realm-concepts-heading',
+      ),
+    ).toBeNull();
+    expect(host.querySelector('a[href*="node=characters"], a[href*="node=works"], a[href*="node=concepts"]')).toBeNull();
+  }
+  expect(calls).toEqual([]);
+  expect(new Set(followTargets)).toEqual(new Set([id(1)]));
+
+  // The original public address becomes a shelf only after the configured head is read.
+  current = {
+    ...configured,
+    realm: { ...configured.realm, headRevisionId: id(76) },
+    publications: { items: [], next: null },
+  };
+  router.history.push(publicationReturn!);
+  await router.load();
+  await paint(await readNativeRealmHome(source, input), source, undefined, true);
+  expect(host.querySelector('[data-slot="realm-community-publications"]')).not.toBeNull();
+  expect(host.querySelector('[data-entry="overview"]')).not.toBeNull();
+  expect(host.querySelector('[data-entry="settings"]')).toBeNull();
+  expect(host.textContent).not.toContain(m.realm_catalogue_not_configured());
 });
 
 test('Characters continue through a sparse category page and open Discussion with the supplying window as the return', async () => {
   const page = await readNativeRealmHome(operations, input);
-  page.realm!.boards.push({ id: id(80), title: 'Existing Board', purpose: 'discussion', visibility: 'published' });
-  const character = fixture(1).publications.items[0]!;
+  const unrelatedWork = page.realm.published[0]!;
+  const character = fixture(2).publications.items[1]!;
   character.summary = {
     ...character.summary,
     type: 'wd:Q95074',
     types: ['wd:Q95074'],
     label: { value: 'Adopted character', language: 'en' },
+    cover: null,
   };
   const identity = { id: id(55), key: 'characters' } as const;
   const reads: { realmId: string; cursor?: string; category?: string }[] = [];
@@ -869,13 +1011,31 @@ test('Characters continue through a sparse category page and open Discussion wit
       };
     },
   };
-  router.history.push('/en/realms/by-address/realm?view=categories');
+  const home = '/en/realms/by-address/realm';
+  router.history.push(`${home}?view=categories`);
   await router.load();
   await paint(page, source, undefined, true);
+  const characters = host.querySelector<HTMLAnchorElement>(
+    `a[href="${home}?node=characters#realm-characters-heading"]`,
+  )!;
+  expect(characters).not.toBeNull();
+  const directory = characters.closest('nav')!;
+  expect(directory.querySelectorAll('a[href]')).toHaveLength(3);
+  for (const key of ['works', 'concepts']) {
+    expect(directory.querySelector(`a[href="${home}?node=${key}#realm-${key}-heading"]`)).not.toBeNull();
+  }
+  expect(reads).toEqual([]);
+  expect(followTargets).not.toContain(identity.id);
+  expect(host.querySelector('[data-slot="realm-community-characters"]')).toBeNull();
+  await act(async () => {
+    router.history.push(characters.getAttribute('href')!);
+    await router.load();
+  });
+  await settle(() => {});
   const category = host.querySelector('[data-slot="realm-community-characters"]')!;
   expect(category).not.toBeNull();
-  expect(host.querySelector('[data-slot="realm-community-boards"]')).toBeNull();
-  expect(host.textContent).not.toContain('Existing Board');
+  expect(host.querySelector('[data-slot="realm-community-publications"]')).toBeNull();
+  expect(host.querySelector(`#realm-publication-${unrelatedWork.id}`)).toBeNull();
   expect(category.textContent).toContain(m.character_person_page_empty());
   expect(followTargets).toContain(identity.id);
   expect(reads).toMatchObject([{ realmId: id(1), category: 'characters' }]);
@@ -886,6 +1046,13 @@ test('Characters continue through a sparse category page and open Discussion wit
     { realmId: id(1), category: 'characters', cursor: 'continue-characters' },
   ]);
   const link = category.querySelector<HTMLAnchorElement>('a[href*="/discussion"]')!;
+  const row = link.closest('li')!;
+  expect(row.querySelector('h3')?.textContent).toBe('Adopted character');
+  expect(row.querySelector('[data-slot="cover"]')).toBeNull();
+  expect(row.querySelectorAll('a')).toHaveLength(1);
+  const action = document.getElementById(link.getAttribute('aria-describedby')!);
+  expect(action?.textContent).toBe(m.subject_discussion());
+  expect(action?.classList.contains('sr-only')).toBe(true);
   const destination = new URL(link.href);
   expect(destination.pathname).toBe(`/en/subjects/${character.summary.id}/adopted-character/discussion`);
   expect(destination.searchParams.get('realm')).toBe(id(1));
@@ -907,16 +1074,11 @@ test('presentation replacement and credential, account or reader retirement disc
     native = fixture();
     native.presentation.description = native.realm.summary = 'Original presentation';
     const page = await readNativeRealmHome(operations, input);
-    const late = Promise.withResolvers<Awaited<ReturnType<NativeRealmHomeOperations['boardShelf']>>>();
-    boardRead = () => late.promise;
+    const late = Promise.withResolvers<Awaited<ReturnType<NativeRealmHomeOperations['publicationShelf']>>>();
+    publicationRead = () => late.promise;
     await paint(page);
-    await settle(() =>
-      host
-        .querySelector('#realm-boards-heading')!
-        .closest('section')!
-        .querySelector<HTMLButtonElement>('button')!
-        .click(),
-    );
+    await settle(() => publicationButton().click());
+    expect(calls.at(-1)).toBe('publications:publications-one');
     if (replacement === 'presentation') {
       native = fixture(0);
       native.presentation.description = native.realm.summary = 'Replacement presentation';
@@ -927,25 +1089,10 @@ test('presentation replacement and credential, account or reader retirement disc
       if (replacement === 'locale') visitLocale = 'ja';
       await paint(page, replacement === 'reader' ? { ...operations } : operations);
     }
-    await settle(() =>
-      late.resolve({
-        status: 200,
-        data: {
-          items: [
-            {
-              id: id(80),
-              realmId: id(1),
-              title: 'Late board',
-              purpose: 'discussion',
-              visibility: 'published',
-              availability: 'available',
-            },
-          ],
-          next: null,
-        },
-      }),
-    );
-    expect(host.textContent, replacement).not.toContain('Late board');
+    const lateItem = fixture(2).publications.items[1]!;
+    lateItem.summary.label = { value: 'Late publication', language: 'en' };
+    await settle(() => late.resolve({ status: 200, data: { items: [lateItem], next: null } }));
+    expect(host.textContent, replacement).not.toContain('Late publication');
     expect(host.textContent).not.toContain('Original presentation');
     if (replacement !== 'presentation') {
       session = { state: 'signed-in', subject: 'reader', csrfToken: 'one' };
@@ -958,20 +1105,23 @@ test('presentation replacement and credential, account or reader retirement disc
   }
 });
 
-test('anonymous advice remains localized and a missing or replaced carrier never becomes a home', async () => {
+test('anonymous advice stays localized and a mismatched Realm never becomes Home', async () => {
   for (const locale of locales) {
     visitLocale = locale;
     session = { state: 'signed-out', subject: '', csrfToken: '' };
     native = fixture(0, 'anonymous');
-    await paint(await readNativeRealmHome(operations, input));
+    await paint(await readNativeRealmHome(operations, { ...input, credentialMode: 'anonymous' }));
     expect(host.textContent).not.toContain(m.realm_sign_in_to_join());
     const join = host.querySelector('[data-native-advice] button[aria-haspopup="dialog"]');
     expect(join?.textContent).toBe(m.realm_join());
     expect(join?.className).toContain('min-h-11');
   }
   native = fixture();
-  native.space.realmId = null;
-  await expect(readNativeRealmHome(operations, input)).rejects.toThrow('Realm home source changed');
+  await expect(readNativeRealmHome(operations, { ...input, realmId: id(2) })).rejects.toThrow(
+    'Realm home source changed',
+  );
+  native.realm.realmId = id(2);
+  await expect(readNativeRealmHome(operations, input)).rejects.toThrow('Realm home action source changed');
   await expect(
     readNativeRealmHome({ ...operations, home: async () => ({ status: 404 }) }, input),
   ).rejects.toBeDefined();
@@ -1003,9 +1153,8 @@ test('member actions use current native advice while denied participation and or
 });
 
 test.each([true, false])(
-  'Space Home offers contextual Check-in inside More actions (reports configured: %s)',
+  'Realm Home offers contextual Check-in inside More actions (reports configured: %s)',
   async (reports) => {
-    keepSessionInCache();
     async function paintHome(viewer: FixtureViewer) {
       native = fixture(0, viewer);
       const page = await readNativeRealmHome(operations, input);
@@ -1013,17 +1162,17 @@ test.each([true, false])(
       const admission = bindRealmPageResult(page, capture(), { kind: 'signed-in', subject: session.subject })!;
       await paint(page, operations, admission, true);
     }
-    const checkIn = () => document.querySelector<HTMLAnchorElement>('a[href*="/check-in?space="]');
+    const checkIn = () => document.querySelector<HTMLAnchorElement>('a[href*="/check-in?realm="]');
     const trigger = () =>
       host.querySelector<HTMLButtonElement>(
         `[data-slot="community-home-actions"] button[aria-label="${m.report_more()}"]`,
       );
 
     await paintHome('member');
-    expect(host.textContent).toContain('Carrying Space');
+    expect(host.textContent).toContain('Native Realm');
     expect(checkIn()).toBeNull();
     expect(trigger()).not.toBeNull();
-    async function openSpaceActions() {
+    async function openRealmActions() {
       menuOpenings.length = 0;
       await act(async () => {
         trigger()!.focus();
@@ -1033,18 +1182,18 @@ test.each([true, false])(
       expect(openedMenu?.title).toBe(m.report_more());
       return openedMenu?.entries;
     }
-    const entries = await openSpaceActions();
+    const entries = await openRealmActions();
     expect(entries).toContainEqual(
       expect.objectContaining({
         type: 'link',
         label: m.checkin_title(),
-        href: `/en/check-in?space=${input.spaceId}`,
+        href: `/en/check-in?realm=${input.realmId}`,
       }),
     );
     const labels = entries?.flatMap((entry) => ('label' in entry ? [entry.label] : []));
     expect(labels?.[0]).toBe(m.report_copy());
     if (reports) {
-      expect(labels).not.toContain(m.report_space_title());
+      expect(labels?.filter((label) => label === m.report_realm_title())).toHaveLength(1);
       expect(labels?.at(-1)).toBe(m.report_realm_title());
     }
 
@@ -1052,7 +1201,7 @@ test.each([true, false])(
     await paintHome('none');
     expect(checkIn()).toBeNull();
     expect(trigger()).not.toBeNull();
-    expect(await openSpaceActions()).not.toContainEqual(expect.objectContaining({ label: m.checkin_title() }));
+    expect(await openRealmActions()).not.toContainEqual(expect.objectContaining({ label: m.checkin_title() }));
   },
 );
 
@@ -1078,20 +1227,19 @@ test('route admission retires native media and pending shelves on nested source 
     native.realm.presentation!.bannerMediaId = id(90);
     const page = await readNativeRealmHome(operations, input);
     const admission = bindRealmPageResult(page, original, { kind: 'signed-in', subject: session.subject })!;
-    const late = Promise.withResolvers<Awaited<ReturnType<NativeRealmHomeOperations['boardShelf']>>>();
-    boardRead = () => late.promise;
+    const late = Promise.withResolvers<Awaited<ReturnType<NativeRealmHomeOperations['publicationShelf']>>>();
+    publicationRead = () => late.promise;
     await paint(page, operations, admission);
     expect(host.querySelector('[data-slot="community-banner-image"]')).not.toBeNull();
-    await settle(() =>
-      host.querySelector('#realm-boards-heading')!.closest('section')!.querySelector('button')!.click(),
-    );
+    await settle(() => publicationButton().click());
+    expect(calls.at(-1)).toBe('publications:publications-one');
     const realm = { ...page.realm! };
     if (replacement === 'presentation') page.realm!.presentation = { state: 'unavailable', value: null };
     if (replacement === 'observation') page.realm!.nativeObservation = { ...page.realm!.nativeObservation! };
     if (replacement === 'lifecycle') page.realm!.continuity = { ...page.realm!.continuity!, governanceReadOnly: true };
-    if (replacement === 'head') page.realm!.nativeSource!.space.headRevisionId = id(91);
+    if (replacement === 'head') page.realm!.nativeSource!.realm.headRevisionId = id(91);
     if (replacement === 'selection') page.realm!.nativeSource!.realm.presentation!.bannerMediaId = id(91);
-    if (replacement === 'advice') page.realm!.nativeObservation!.actions.manage = 'admitted';
+    if (replacement === 'advice') Object.assign(page.realm!.nativeObservation!.actions, { manage: 'admitted' });
     await paint(replacement === 'page' ? { ...page } : page, operations, admission);
     await settle(() => late.resolve({ status: 200, data: { items: [], next: 'late-cursor' } }));
     expect(host.textContent).toBe('');
@@ -1108,7 +1256,7 @@ test('standalone visits cannot lose native advice or reuse shelves on a fresh re
   await paint(await readNativeRealmHome(operations, input));
   expect(host.querySelectorAll('a[href*="?realm="]')).toHaveLength(1);
   native = fixture(0);
-  native.boards.next = native.publications.next = null;
+  native.publications.next = null;
   const page = await readNativeRealmHome(operations, input);
   await paint(page);
   expect(host.querySelectorAll('a[href*="?realm="]')).toHaveLength(0);
@@ -1150,200 +1298,65 @@ test('late initial native home cannot bind to a retired route observation', asyn
   expect(host.textContent).toBe('');
 });
 
+function suppliedWork() {
+  const item = fixture(1).publications.items[0]!;
+  item.summary.label = { value: 'Supplied work', language: 'en' };
+  return item;
+}
+
+function selectedPublication(id: string) {
+  const link = host.querySelector<HTMLAnchorElement>(`#realm-publication-${id} a[href*="?realm="]`)!;
+  const target = new URL(link.href);
+  expect(target.searchParams.get('realm')).toBe(input.realmId);
+  return target.searchParams.get('via');
+}
+
 test.each(['en', 'zh-Hant', 'ja'] as const)(
-  'the mounted Board seam preserves the %s supplying shelf through thread return',
+  'a localized publication returns to its exact supplying window in %s',
   async (locale) => {
     visitLocale = locale;
-    native = fixture(0);
-    client.setQueryData(sessionModule.sessionQuery.queryKey, session);
-    const page = await readNativeRealmHome(operations, input);
-    const realm = page.realm!;
-    const restored: (string | undefined)[] = [];
-    const returnTo = `/${locale}/realms/by-address/realm?node=boards&cursor=selected-window`;
-    await settle(() =>
-      root.render(
-        <Frame.Provider
-          value={
-            <RealmShelf
-              realm={realm}
-              returnTo={returnTo}
-              transport={{
-                publications: async () => ({ kind: 'page', items: [], next: null, unavailable: 0 }),
-                change: async () => ({ kind: 'denied' }),
-                boards: async ({ cursor }) => {
-                  restored.push(cursor);
-                  return {
-                    kind: 'page',
-                    items: [
-                      {
-                        id: id(80),
-                        title: 'Supplied Board',
-                        description: 'Independent description',
-                        purpose: 'discussion',
-                        visibility: 'published',
-                        recent: {
-                          state: 'current',
-                          complete: true,
-                          threads: [
-                            {
-                              id: id(81),
-                              title: 'Ordinary thread',
-                              comments: { state: 'current', kind: 'exact', value: 1 },
-                            },
-                            {
-                              id: id(84),
-                              title: 'Popular thread',
-                              comments: { state: 'current', kind: 'lower-bound', value: 5 },
-                            },
-                            {
-                              id: id(85),
-                              title: 'Unknown replies thread',
-                              comments: { state: 'unavailable' },
-                            },
-                            {
-                              id: id(86),
-                              title: 'Beyond recent prefix',
-                              comments: { state: 'current', kind: 'exact', value: 99 },
-                            },
-                          ],
-                        },
-                      },
-                      {
-                        id: id(82),
-                        title: 'Quiet Board',
-                        purpose: 'discussion',
-                        visibility: 'protected',
-                        recent: { state: 'current', complete: true, threads: [] },
-                      },
-                      {
-                        id: id(83),
-                        title: 'Unavailable Board',
-                        purpose: 'discussion',
-                        visibility: 'draft',
-                        recent: { state: 'unavailable' },
-                      },
-                    ],
-                    next: null,
-                    unavailable: 0,
-                  };
-                },
-              }}
-            />
-          }
-        >
-          <QueryClientProvider client={client}>
-            <RouterProvider router={router} />
-          </QueryClientProvider>
-        </Frame.Provider>,
-      ),
-    );
+    session = { state: 'signed-out', subject: '', csrfToken: '' };
+    native = fixture(0, 'anonymous');
+    const item = suppliedWork();
+    const selected = `/${locale}/realms/by-address/realm?node=publications&cursor=selected-window`;
+    const via = `${selected}#realm-publication-${item.summary.id}`;
+    router.history.push(via);
+    await router.load();
+    publicationRead = async () => ({ status: 200, data: { items: [item], next: null } });
+    const page = await readNativeRealmHome(operations, { ...input, credentialMode: 'anonymous' });
+    await paint(page, operations, undefined, true);
     await settle(() => {});
-    expect(restored).toEqual(['selected-window']);
-    const section = host.querySelector('[data-slot="realm-community-boards"]')!;
-    const boardLinks = [...section.querySelectorAll<HTMLAnchorElement>('[data-slot="realm-board-link"]')];
-    expect(boardLinks.map((item) => item.textContent)).toEqual(['Supplied Board', 'Quiet Board', 'Unavailable Board']);
-    const link = boardLinks[0]!;
-    expect(link.textContent).toBe('Supplied Board');
-    expect(link.closest('h3')).not.toBeNull();
-    expect(link.textContent).not.toContain('Independent description');
-    expect(link.className).not.toContain('absolute');
-    expect(section.querySelectorAll('a')).toHaveLength(9);
-    const recent = section.querySelector<HTMLAnchorElement>('[data-content-item-link="realm-board-recent-link"]')!;
-    expect(recent.textContent).toBe('Ordinary thread');
-    const comments = [...section.querySelectorAll('[data-slot="community-activity"]')];
-    expect(comments.map((link) => link.textContent)).toEqual(['1', '5+', '']);
-    expect(comments.map((link) => new URL((link as HTMLAnchorElement).href).hash)).toEqual(
-      Array.from({ length: 3 }, () => '#thread-posts-heading'),
-    );
-    expect(section.querySelectorAll('[data-content-item-link="realm-board-recent-link"]')).toHaveLength(3);
-    expect(section.textContent).not.toContain('Beyond recent prefix');
-    expect(section.querySelector('[data-slot="realm-board-recent-empty"]')?.textContent).toBe(
-      m.realm_board_recent_empty(),
-    );
-    expect(section.querySelector('[data-slot="realm-board-recent-unavailable"]')?.textContent).toBe(
-      m.realm_board_recent_unavailable(),
-    );
-    const destination = new URL(link.href, 'https://site.test');
-    expect(destination.pathname).toBe(`/${locale}/audiences/${id(80)}`);
-    expect(destination.searchParams.get('returnTo')).toBe(`${returnTo}#realm-board-${id(80)}`);
-    const thread = new URL(
-      threadLocation(
-        locale,
-        { id: id(81), title: 'Ordinary thread' },
-        undefined,
-        undefined,
-        undefined,
-        link.getAttribute('href')!,
-      ),
-      'https://site.test',
-    );
-    expect(new URL(recent.href, 'https://site.test').href).toBe(thread.href);
-    const backToBoard = admittedBoardReturn(thread.searchParams.get('boardReturn'))!;
-    expect(backToBoard).toBe(link.getAttribute('href')!);
-    expect(
-      boardSearch(Object.fromEntries(new URL(backToBoard, 'https://site.test').searchParams), locale).returnTo,
-    ).toBe(`${returnTo}#realm-board-${id(80)}`);
-    expect(document.activeElement?.id).toBe('realm-boards-heading');
+    expect(calls).toEqual(['home', 'publications:selected-window']);
+    expect(host.textContent).toContain('Supplied work');
+    expect(selectedPublication(item.summary.id)).toBe(via);
+    expect(document.activeElement?.id).toBe(`realm-publication-${item.summary.id}`);
+    const returnHome = host.querySelector('h1 a')!;
+    expect(returnHome.getAttribute('href')).toBe(`/${locale}/realms/by-address/realm`);
+    expect(host.querySelector('nav a[aria-current="page"]')?.textContent).toBe(m.realm_view_publications());
   },
 );
 
-test('acknowledged native membership refresh keeps the selected Board visit current through thread return', async () => {
-  visitLocale = 'en';
-  router.history.push('/en/realms/by-address/realm?node=boards&cursor=selected-window');
+test('acknowledged membership keeps the selected publication window current through subject return', async () => {
+  router.history.push('/en/realms/by-address/realm?node=publications&cursor=selected-window');
   await router.load();
   native = fixture(0, 'none');
   native.presentation.members = { state: 'current', count: 7, version: 'members-7' };
+  const item = suppliedWork();
   const shelfCursorReads: string[] = [];
-  boardRead = async ({ cursor }) => {
+  publicationRead = async ({ cursor }) => {
     shelfCursorReads.push(cursor ?? '');
-    return {
-      status: 200,
-      data: {
-        items: [
-          {
-            id: id(80),
-            realmId: id(1),
-            route: 1,
-            visibility: 'published',
-            securityRevision: '1',
-            createdAt: '2026-10-01T00:00:00Z',
-            title: 'Supplied Board',
-            purpose: 'discussion',
-            availability: 'available',
-            recent: {
-              state: 'current',
-              complete: true,
-              threads: [
-                {
-                  thread: { id: id(81), title: 'Ordinary thread' },
-                  target: { kind: 'thread', id: id(81), boardId: id(80) },
-                  comments: {
-                    state: 'current',
-                    cohort: 'public',
-                    count: { kind: 'exact', value: 1 },
-                    lastActivityAt: '2026-11-01T00:00:00Z',
-                    source: { epoch: 1, position: '16' },
-                  },
-                },
-              ],
-            },
-          },
-        ],
-        next: null,
-      },
-    };
+    return { status: 200, data: { items: [item], next: null } };
   };
-  client.setQueryData(sessionModule.sessionQuery.queryKey, session);
   const initialRead = capture();
   const initialPage = await readNativeRealmHome(operations, input);
   const initialAdmission = bindRealmPageResult(initialPage, initialRead, {
     kind: 'signed-in',
     subject: session.subject,
   })!;
-  await paint(initialPage, operations, initialAdmission);
+  await paint(initialPage, operations, initialAdmission, true);
   await settle(() => {});
   expect(shelfCursorReads).toEqual(['selected-window']);
-  expect(host.querySelector('[data-slot="realm-community-boards"]')).not.toBeNull();
+  expect(host.querySelector('[data-slot="realm-community-publications"]')).not.toBeNull();
 
   const join = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
     (button) => button.textContent === m.realm_join(),
@@ -1359,7 +1372,7 @@ test('acknowledged native membership refresh keeps the selected Board visit curr
   native = fixture(0, 'member');
   native.presentation.members = { state: 'current', count: 7, version: 'members-7' };
   const refreshedPage = await readNativeRealmHome(operations, input);
-  await paint(refreshedPage, operations, initialAdmission);
+  await paint(refreshedPage, operations, initialAdmission, true);
   await settle(() => {});
   await settle(() => {});
 
@@ -1369,232 +1382,117 @@ test('acknowledged native membership refresh keeps the selected Board visit curr
     m.board_community_members({ count: 7 }),
   );
   expect(host.textContent).not.toContain(m.realm_membership_command_uncertain());
-  expect(document.activeElement?.id).toBe('realm-boards-heading');
-  await settle(() => {});
+  expect(document.activeElement?.id).toBe('realm-published-heading');
   await settle(() => {});
   expect(shelfCursorReads).toEqual(['selected-window', 'selected-window']);
-  const section = host.querySelector('[data-slot="realm-community-boards"]')!;
-  const boardLink = section.querySelector<HTMLAnchorElement>('[data-slot="realm-board-link"]')!;
-  const realmReturn = new URL(boardLink.href, 'https://site.test').searchParams.get('returnTo');
-  expect(realmReturn).toBe(`/en/realms/by-address/realm?node=boards&cursor=selected-window#realm-board-${id(80)}`);
-  const threadLink = section.querySelector<HTMLAnchorElement>('[data-content-item-link="realm-board-recent-link"]')!;
-  const thread = new URL(threadLink.href, 'https://site.test');
-  const boardReturn = admittedBoardReturn(thread.searchParams.get('boardReturn'))!;
-  expect(boardReturn).toBe(boardLink.getAttribute('href'));
-  expect(boardSearch(Object.fromEntries(new URL(boardReturn, 'https://site.test').searchParams), 'en').returnTo).toBe(
-    realmReturn,
+  expect(selectedPublication(item.summary.id)).toBe(
+    `/en/realms/by-address/realm?node=publications&cursor=selected-window#realm-publication-${item.summary.id}`,
   );
 });
 
-test('installed Home and Board shelf mappings retain native recent and Board visibility fields', async () => {
-  native = fixture(0);
-  native.boards = {
-    items: [
-      {
-        id: id(80),
-        realmId: id(1),
-        route: 1,
-        securityRevision: '1',
-        createdAt: '2026-10-01T00:00:00Z',
-        title: 'Supplied Board',
-        purpose: 'discussion',
-        visibility: 'protected',
-        availability: 'available',
-        recent: {
-          state: 'current',
-          complete: true,
-          threads: [
-            {
-              thread: { id: id(81), title: 'Ordinary thread' },
-              target: { kind: 'thread', id: id(81), boardId: id(80) },
-              comments: {
-                state: 'current',
-                cohort: 'public',
-                count: { kind: 'exact', value: 1 },
-                lastActivityAt: '2026-11-01T00:00:00Z',
-                source: { epoch: 1, position: '16' },
-              },
-            },
-          ],
-        },
-      },
-    ],
-    next: null,
-  };
-  const page = await readNativeRealmHome(operations, input);
-  expect(page.realm!.boards).toEqual([
-    {
-      id: id(80),
-      title: 'Supplied Board',
-      purpose: 'discussion',
-      visibility: 'protected',
-      recent: {
-        state: 'current',
-        complete: true,
-        threads: [{ id: id(81), title: 'Ordinary thread', comments: { state: 'current', kind: 'exact', value: 1 } }],
-      },
-    },
-  ]);
-
-  const shelf = nativeRealmHomeShelves(
-    {
-      ...operations,
-      boardShelf: async ({ cursor }) => {
-        expect(cursor).toBe('boards-next');
-        return {
-          status: 200,
-          data: {
-            items: [
-              {
-                id: id(82),
-                realmId: id(1),
-                route: 1,
-                visibility: 'draft',
-                securityRevision: '1',
-                createdAt: '2026-10-02T00:00:00Z',
-                title: 'Continued Board',
-                purpose: 'discussion',
-                availability: 'available',
-                recent: { state: 'unavailable' },
-              },
-            ],
-            next: null,
-          },
-        };
-      },
-    },
-    input,
-  );
-  expect(await shelf.boards({ cursor: 'boards-next' })).toEqual({
-    kind: 'page',
-    items: [
-      {
-        id: id(82),
-        title: 'Continued Board',
-        purpose: 'discussion',
-        visibility: 'draft',
-        recent: { state: 'unavailable' },
-      },
-    ],
-    next: null,
-    unavailable: 0,
-  });
-});
-
-test('Realm Home receives the native pin generation and keeps older pins above newer discussions', async () => {
-  native = fixture(0, 'anonymous');
-  const placePolicyId = id(80);
-  const opening = (threadId: string, title: string, createdAt: string, pinned: boolean) => ({
-    thread: { id: threadId, title, createdAt },
-    target: { kind: 'thread' as const, id: threadId, boardId: placePolicyId },
-    comments: { state: 'unavailable' as const },
-    pinned,
-  });
-  native.boards.defaultDiscussion = {
-    id: placePolicyId,
-    realmId: id(1),
-    route: 1,
-    securityRevision: '1',
-    createdAt: '2026-10-01T00:00:00Z',
-    title: 'Native Realm',
-    purpose: 'discussion',
-    visibility: 'published',
-    availability: 'available',
-    recent: {
-      state: 'current',
-      complete: true,
-      pinRevision: '7',
-      threads: [
-        opening(id(81), 'Pinned older discussion', '2026-10-02T00:00:00Z', true),
-        opening(id(82), 'Newer discussion', '2026-10-03T00:00:00Z', false),
-      ],
-    },
-  } as NonNullable<typeof native.boards.defaultDiscussion>;
-  session = { state: 'signed-out', subject: '', csrfToken: '' };
-  router.history.push('/en/realms/by-address/realm?view=home');
-  await router.load();
-  const page = await readNativeRealmHome(operations, input);
-  expect(page.realm?.boards.find((row) => row.defaultDiscussion)?.recent).toMatchObject({
+function discussions() {
+  const preview = interfaceRealmHome(false).discussions;
+  if (preview.state !== 'current' || preview.threads.length !== 3 || preview.complete)
+    throw new Error('Expected a full, continuing native discussion preview');
+  return {
+    ...preview,
     pinRevision: '7',
-    threads: [{ id: id(81), pinned: true }, { id: id(82) }],
+    threads: preview.threads.map((item, index) => ({
+      ...item,
+      thread: { ...item.thread, placeId: input.realmId, createdAt: `2026-10-0${index + 1}T00:00:00Z` },
+      pinned: index === 0,
+    })),
+  };
+}
+
+test('native discussion ordering, public counts and scoped links survive the named Home visit', async () => {
+  session = { state: 'signed-out', subject: '', csrfToken: '' };
+  native = fixture(0, 'anonymous');
+  const recent = discussions();
+  native.discussions = recent;
+  const page = await readNativeRealmHome(operations, { ...input, credentialMode: 'anonymous' });
+  expect(page.realm.discussions).toMatchObject({
+    state: 'current',
+    complete: false,
+    pinRevision: '7',
+    threads: recent.threads.map(({ thread, pinned, comments }) => ({
+      id: thread.id,
+      title: thread.title,
+      ...(pinned ? { pinned: true } : {}),
+      comments:
+        comments.state === 'current' && comments.cohort === 'public'
+          ? { state: 'current', ...comments.count }
+          : { state: 'unavailable' },
+    })),
   });
   await paint(page, operations, undefined, true);
-  const links = [...host.querySelectorAll('[data-content-item-link="realm-discussion-link"]')];
-  expect(links.map((link) => link.textContent)).toEqual(['Pinned older discussion', 'Newer discussion']);
-  expect(host.querySelector('[data-slot="realm-discussion-feed"]')?.textContent).toContain(m.board_pin_badge());
-});
-
-test('the initial public native Board link is canonical and recent discussion retains the supplying shelf', async () => {
-  native = fixture(1, 'anonymous');
-  native.boards.items.push({
-    id: id(80),
-    realmId: id(1),
-    route: 1,
-    securityRevision: '1',
-    createdAt: '2026-10-01T00:00:00Z',
-    title: 'A long community name for patient readers, careful notes, and shared discoveries · Discussion',
-    purpose: 'discussion',
-    visibility: 'published',
-    availability: 'available',
-    recent: {
-      state: 'current',
-      complete: true,
-      threads: [
-        {
-          thread: { id: id(81), title: 'Ordinary thread' },
-          target: { kind: 'thread', id: id(81), boardId: id(80) },
-          comments: { state: 'unavailable' },
-        },
-      ],
-    },
-  });
-  session = { state: 'signed-out', subject: '', csrfToken: '' };
-  await paint(await readNativeRealmHome(operations, input));
-
-  const board = host.querySelector<HTMLAnchorElement>('[data-slot="realm-board-link"]')!;
-  expect(board.textContent).toBe(native.boards.items[0]!.title);
-  expect(board.getAttribute('href')).toBe(`/en/audiences/${id(80)}`);
-  const recent = host.querySelector<HTMLAnchorElement>('[data-content-item-link="realm-board-recent-link"]')!;
-  const boardReturn = new URL(recent.href).searchParams.get('boardReturn')!;
-  expect(new URL(boardReturn, recent.origin).searchParams.get('returnTo')).toBe(
-    `/en/realms/by-address/realm?node=boards#realm-board-${id(80)}`,
-  );
-  const navigate = spyOn(window.location, 'assign').mockImplementation(() => {});
-  try {
-    board.click();
-    expect(navigate).toHaveBeenCalledWith(boardReturn);
-  } finally {
-    navigate.mockRestore();
+  const feed = host.querySelector('[data-slot="realm-discussion-feed"]')!;
+  const links = [...feed.querySelectorAll<HTMLAnchorElement>('[data-content-item-link="realm-discussion-link"]')];
+  expect(links.map((link) => link.textContent)).toEqual(recent.threads.map((item) => item.thread.title));
+  expect(feed.textContent).toContain(m.board_pin_badge());
+  const home = `/en/realms/${input.realmId}`;
+  for (const [index, link] of links.entries()) {
+    expect(link.getAttribute('href')).toBe(
+      threadLocation('en', recent.threads[index]!.thread, undefined, undefined, undefined, home),
+    );
+    expect(new URL(link.href).searchParams.get('placeReturn')).toBe(home);
   }
+  expect(feed.querySelector('[data-history-return-key="all-discussions"]')?.getAttribute('href')).toBe(
+    `${home}/discussions`,
+  );
 });
 
-test('an admitted anonymous native Board stays mounted when the initial browser session arrives', async () => {
-  session = { state: 'unknown', subject: '', csrfToken: '' };
-  client.removeQueries({ queryKey: sessionModule.sessionQuery.queryKey });
-  client.getQueryCache().build(client, { queryKey: sessionModule.sessionQuery.queryKey, gcTime: Infinity });
+test('a mismatched native discussion cannot leak into the public preview or masquerade as an empty Realm', async () => {
+  session = { state: 'signed-out', subject: '', csrfToken: '' };
   native = fixture(0, 'anonymous');
+  const recent = discussions();
+  recent.threads[1]!.thread.placeId = id(99);
+  native.discussions = recent;
   const page = await readNativeRealmHome(operations, { ...input, credentialMode: 'anonymous' });
-  page.realm!.boards.push({ id: id(80), title: 'Published Board', purpose: 'discussion', visibility: 'published' });
+  expect(page.realm.discussions).toEqual({ state: 'unavailable' });
+  await paint(page, operations, undefined, true);
+  const feed = host.querySelector('[data-slot="realm-discussion-feed"]')!;
+  expect(feed.textContent).toContain(m.realm_board_recent_unavailable());
+  expect(feed.textContent).not.toContain(m.realm_board_recent_empty());
+  expect(feed.querySelector('a[href*="/threads/"], [data-history-return-key="all-discussions"]')).toBeNull();
+  native = fixture(0, 'anonymous');
+  await paint(
+    await readNativeRealmHome(operations, { ...input, credentialMode: 'anonymous' }),
+    operations,
+    undefined,
+    true,
+  );
+  expect(host.textContent).toContain(m.realm_board_recent_empty());
+  expect(host.querySelector('a[href$="?view=categories"]')).not.toBeNull();
+});
+
+test('anonymous Home retains its public discussion when the initial browser session arrives', async () => {
+  session = { state: 'unknown', subject: '', csrfToken: '' };
+  client.removeQueries({ queryKey: sessionKey });
+  client.getQueryCache().build(client, { queryKey: sessionKey });
+  native = fixture(0, 'anonymous');
+  const recent = discussions();
+  native.discussions = recent;
+  const page = await readNativeRealmHome(operations, { ...input, credentialMode: 'anonymous' });
   const original = captureRealmPageAdmission(client, { target, locale: 'en', credentialMode: 'anonymous' });
   const admission = bindRealmPageResult(page, original, { kind: 'anonymous' })!;
-  await paint(page, operations, admission);
-  const boardLink = () => host.querySelector('[data-slot="realm-board-link"]');
-  expect(boardLink()?.textContent).toBe('Published Board');
-
+  await paint(page, operations, admission, true);
+  const link = () => host.querySelector('[data-content-item-link="realm-discussion-link"]');
+  expect(link()?.textContent).toBe(recent.threads[0]!.thread.title);
+  expect(controls()).not.toContain(m.board_start_thread());
   await settle(() => {
     session = { state: 'signed-out', subject: '', csrfToken: '' };
     client.setQueryData(sessionModule.sessionQuery.queryKey, session);
   });
-  expect(boardLink()?.textContent).toBe('Published Board');
-  expect(boardLink()?.getAttribute('href')).toBe(`/en/audiences/${id(80)}`);
-
+  expect(link()?.textContent).toBe(recent.threads[0]!.thread.title);
+  expect(controls()).toContain(m.board_start_thread());
   await settle(() => client.setQueryData(sessionModule.sessionQuery.queryKey, { ...session }));
-  expect(boardLink()).toBeNull();
+  expect(link()).toBeNull();
 });
 
 test('a banned current reader keeps public shelves and never receives a join control', async () => {
   native = fixture(0, 'none');
-  native.boards.next = native.publications.next = null;
+  native.publications.next = null;
   const page = await readNativeRealmHome(operations, input);
   page.realm!.nativeObservation = {
     viewer: { state: 'banned' },
@@ -1611,18 +1509,19 @@ test('a banned current reader keeps public shelves and never receives a join con
   expect(controls()).not.toContain(m.realm_join());
   expect(controls()).not.toContain(m.realm_leave());
   expect(host.textContent).toContain(m.realm_published_empty());
-  expect(host.querySelector('[data-slot="realm-community-boards"]')).not.toBeNull();
+  expect(host.querySelector('[data-slot="realm-community-publications"]')).not.toBeNull();
 });
 
 test('unrelated query chatter does not remount membership or repeat native advice reads', async () => {
   native = fixture(0, 'none');
-  native.boards.next = native.publications.next = null;
+  native.publications.next = null;
   client.setQueryData(sessionModule.sessionQuery.queryKey, session);
-  const admission = bindRealmPageResult(await readNativeRealmHome(operations, input), capture(), {
+  const page = await readNativeRealmHome(operations, input);
+  const admission = bindRealmPageResult(page, capture(), {
     kind: 'signed-in',
     subject: session.subject,
   })!;
-  await paint(await readNativeRealmHome(operations, input), operations, admission);
+  await paint(page, operations, admission);
   const membership = host.querySelector('[data-slot="realm-membership"]');
   expect(membership).not.toBeNull();
   const adviceReads = joinAdviceReads.length;

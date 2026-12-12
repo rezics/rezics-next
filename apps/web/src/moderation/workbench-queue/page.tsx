@@ -19,7 +19,7 @@ import type { ReportQueueAction } from '../reports-view-action';
 import { createWorkbenchSelection, WorkbenchSelectionBoundary } from '../workbench-selection';
 import { workbenchReadKey, workbenchSearch, workbenchWithoutContinuation, type WorkbenchSearch } from './scope';
 import { loadWorkbench, type WorkbenchCaseReference, type WorkbenchRead, type WorkbenchReader } from './read';
-import { WorkbenchView } from './view';
+import { WorkbenchView, type WorkbenchCaseActivation } from './view';
 import { workbenchHistoryWindows } from '../workbench-history/window-history';
 import {
   isWorkbenchHistoryTransition,
@@ -55,6 +55,7 @@ export function WorkbenchPage({
     isCurrent: () => boolean;
     subscribe: (retire: () => void) => () => void;
     visitId?: string;
+    isReloading?: () => boolean;
   };
   read?: WorkbenchReader;
 }) {
@@ -244,7 +245,7 @@ export function WorkbenchPage({
       return;
     onRetry?.();
   }
-  function openCase(item: WorkbenchCaseReference, href: string, source?: HTMLAnchorElement, keyboard = false) {
+  function openCase(item: WorkbenchCaseActivation, href: string, source?: HTMLAnchorElement, keyboard = false) {
     if (!isCurrent()) return;
     if (item.kind === 'report' && windowHistory && navigation?.visitId && windowFence)
       windowHistory.beginCaseDeparture({
@@ -252,6 +253,7 @@ export function WorkbenchPage({
         search,
         fence: windowFence,
         reportId: item.id,
+        ...(item.relatedAnchorId ? { relatedAnchorId: item.relatedAnchorId } : {}),
       });
     if (item.kind === 'appeal' && windowHistory && navigation?.visitId)
       windowHistory.beginAppealDeparture({
@@ -357,13 +359,17 @@ export function WorkbenchPage({
   }
   useLayoutEffect(() => {
     if (owner && (!owner.available() || getLocale() !== locale.current || navigation?.isCurrent() === false)) {
-      if (navigation?.isCurrent() !== false && !owner.healthy()) {
+      // Invalidation retires the reader before the same visit can admit its replacement.
+      // Keep coordinates and focus pending until admission checks the new reader fence.
+      if (navigation?.isCurrent() !== false && !navigation?.isReloading?.() && !owner.healthy()) {
         historyWindows?.clear();
         windowHistory?.clearForVisit(navigation?.visitId);
         windowHistory?.clearAppealForVisit(navigation?.visitId);
       }
       return;
     }
+    // The first render can be verified before subscription mounts the interactive rows.
+    if (owner && !owner.isCurrent()) return;
     const historyFocus = historyWindows?.admit(
       navigation?.visitId,
       search,
@@ -395,14 +401,20 @@ export function WorkbenchPage({
           )
         : null;
     if (focus) {
+      const relatedToggle =
+        focus.kind === 'case-return' && focus.relatedAnchorId
+          ? boundary.current?.querySelector<HTMLButtonElement>(
+              `[data-workbench-related-activator="${encodeURIComponent(focus.relatedAnchorId)}"]:enabled`,
+            )
+          : null;
       const returnTarget =
         focus.kind === 'case-return' && focus.reportId
-          ? document
-              .getElementById(`workbench-case-${encodeURIComponent(focus.reportId)}`)
-              ?.querySelector<HTMLElement>('a')
+          ? boundary.current?.querySelector<HTMLAnchorElement>(
+              `[data-workbench-report-activator="${encodeURIComponent(focus.reportId)}"]`,
+            )
           : null;
       const queueHeading = boundary.current?.querySelector<HTMLElement>('[data-workbench-current-queue]');
-      (returnTarget ?? queueHeading ?? boundary.current?.querySelector<HTMLElement>('article'))?.focus();
+      (relatedToggle ?? returnTarget ?? queueHeading ?? boundary.current?.querySelector<HTMLElement>('article'))?.focus();
     } else if (historyFocus) {
       const row = historyFocus.row
         ? [...(boundary.current?.querySelectorAll<HTMLElement>('[data-history-receipt]') ?? [])].find(

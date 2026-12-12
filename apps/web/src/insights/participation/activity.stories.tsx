@@ -50,8 +50,8 @@ function fixture(mode: Mode) {
     const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : String(input), location.href);
       if (url.origin !== storyKernelOrigin) return original(input, init);
-      const request = new Request(input instanceof Request ? input.clone() : input, init);
-      if (!request.headers.has('authorization')) return original(input, init);
+      const request = new Request(input, init);
+      if (!request.headers.has('authorization')) return original(request);
       if (mode !== 'reports' && url.pathname === '/v1/viewerActions' && request.method === 'POST') {
         const { resources } = (await request.clone().json()) as { resources: { type: string; id: string }[] };
         if (resources?.length === 1 && resources[0]?.type === 'community.realm' && resources[0].id === interfaceRealmId)
@@ -63,7 +63,7 @@ function fixture(mode: Mode) {
         if (!allowed) return Response.json({ code: 'not_found' }, { status: 404 });
         return Response.json({ snapshot: { ...realm, head: realm.headRevisionId, canManage: true } });
       }
-      if (url.pathname !== '/v1/publication-places/' + interfaceRealmId + '/threads') return original(input, init);
+      if (url.pathname !== '/v1/publication-places/' + interfaceRealmId + '/threads') return original(request);
       reads++;
       if (hold) await hold.promise;
       if (unavailable) return Response.json({ code: 'dependency_unavailable' }, { status: 503 });
@@ -187,12 +187,16 @@ export const FromManagement: Story = {
     const overview = within(await canvas.findByRole('main'));
     await overview.findByRole('heading', { level: 1, name: m.rw_realm_overview() });
     const entry = await overview.findByRole('link', { name: m.rw_activity_title() });
+    const origin = '/' + getLocale() + '/realms/by-address/' + interfaceRealmAddress + '?view=about';
+    await expect(new URL(entry.getAttribute('href')!, entry.baseURI).searchParams.get('from')).toBe(origin);
     await expect(overview.queryByRole('link', { name: m.rw_activity_reports() })).toBeNull();
     const navigation = await managementNavigation(canvasElement);
     await expect(navigation.queryByRole('link', { name: m.rw_activity_reports() })).toBeNull();
     const shortcut = navigation.getByRole('link', { name: m.rw_activity_title() });
     await expect(shortcut).toHaveAttribute('href', entry.getAttribute('href'));
+    const sheet = shortcut.closest('[role="dialog"]');
     await userEvent.click(shortcut);
+    if (sheet) await expect(sheet).not.toBeInTheDocument();
     const page = await activity(canvasElement);
     const source = loaded.source as Fixture;
     const reads = source.reads();
@@ -286,8 +290,20 @@ export const Sparse: Story = {
     await expect(page.getByText(m.rw_activity_empty_page())).toBeVisible();
     await expect(within(canvasElement).getByRole('progressbar')).toBeVisible();
     source.resume();
-    await expect(await page.findByRole('link', { name: newestRealmDiscussions[4]!.title })).toBeVisible();
+    const thread = newestRealmDiscussions[4]!;
+    const opener = await page.findByRole('link', { name: thread.title });
+    await expect(opener).toBeVisible();
+    await expect(opener).toHaveAttribute('href', threadLocation(getLocale(), thread));
     await expect(page.getByRole('heading', { name: m.rw_activity_title(), level: 1 })).toHaveFocus();
+    await expect(page.queryByText(m.rw_insights_covered())).toBeNull();
+    const origin = source.href();
+    opener.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await within(canvasElement).findByRole('heading', { level: 1, name: thread.title })).toBeVisible();
+    source.back();
+    await waitFor(() => expect(page.getByRole('link', { name: thread.title })).toHaveFocus());
+    await expect(source.href()).toBe(origin);
+    await expect(page.getByText(m.rw_activity_partial())).toBeVisible();
     await expect(page.queryByText(m.rw_insights_covered())).toBeNull();
     await userEvent.click(page.getByRole('link', { name: m.realms_first_page() }));
     await expect(await page.findByText(m.rw_activity_empty_page())).toBeVisible();
@@ -314,7 +330,12 @@ export const ReplacingWindow: Story = {
     await expect(current).toHaveAttribute('aria-pressed', 'true');
     await expect(week).toHaveAttribute('aria-pressed', 'true');
     await expect(week).toHaveAttribute('aria-disabled', 'true');
-    await expect(page.getByRole('link', { name: first.title })).toBeVisible();
+    const retained = page.getByRole('link', { name: first.title });
+    await expect(retained).toBeVisible();
+    await expect(retained.closest('[role="list"]')).toHaveAttribute('aria-disabled', 'true');
+    const incoming = source.href();
+    await fireEvent.click(retained);
+    await expect(source.href()).toBe(incoming);
     await expect(page.getByText(m.rw_insights_covered())).toBeVisible();
     source.resume();
     await expect(await page.findByRole('link', { name: newestRealmDiscussions[4]!.title })).toBeVisible();
@@ -396,7 +417,9 @@ export const RevokedDuringRefresh: Story = {
     await waitFor(() => expect(source.reads()).toBeGreaterThan(reads));
     await expect(refresh).toHaveFocus();
     await expect(within(canvasElement).getByRole('progressbar')).toBeVisible();
-    await expect(page.getByRole('link', { name: first.title })).toBeVisible();
+    const retained = page.getByRole('link', { name: first.title });
+    await expect(retained).toBeVisible();
+    await expect(retained.closest('[role="list"]')).not.toHaveAttribute('aria-disabled', 'true');
     source.revoke();
     await expect(await page.findByText(m.rw_activity_denied())).toBeVisible();
     await expect(page.queryByText(interfaceRealmTitle)).toBeNull();

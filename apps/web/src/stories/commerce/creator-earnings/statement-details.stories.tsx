@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { CreatorStatementPage } from '../../../checkout/creator-statement-page';
 import {
   creatorLineFixture,
@@ -10,7 +10,7 @@ import {
   type CreatorStatementStory,
 } from '../../../kernel/fake/creator-statements';
 import { m } from '../../../paraglide/messages.js';
-import { getLocale } from '../../../paraglide/runtime.js';
+import { getLocale, isLocale } from '../../../paraglide/runtime.js';
 import { AppShell } from '../../../shell/shell';
 import { PageStory, PatternStory, pageReady } from '../../page';
 
@@ -45,30 +45,85 @@ function render(state: CreatorStatementStory, id = creatorStatementFixture.id, s
 
 const laterLineSearch = '?cursor=story-lines-next&from=story-statements-next';
 
+// Use the preview's language throughout a play, even when another preview changes the locale cookie.
+function statementLanguage(canvas: HTMLElement) {
+  const lang = canvas.ownerDocument.documentElement.lang;
+  return { locale: isLocale(lang) ? lang : getLocale() };
+}
+
+async function inspectLine(
+  view: ReturnType<typeof within>,
+  transaction: string,
+  options: ReturnType<typeof statementLanguage>,
+) {
+  const source = await view.findByText(transaction, { exact: true });
+  const row = within(source.closest('li')!);
+  const toggle = row.getByRole('button', { name: m.statements_line_source_details({}, options) });
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(source).not.toBeVisible();
+  await userEvent.click(toggle);
+  await waitFor(() => expect(source).toBeVisible());
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+}
+
 export const Creator: Story = {
   render: () => render('creator'),
   play: async (context) => {
     await pageReady(context);
     const view = within(within(context.canvasElement).getByRole('main'));
-    const breakdown = await view.findByText(m.rw_creator_breakdown());
-    await expect(view.getByText(m.statements_refunds())).not.toBeVisible();
+    const options = statementLanguage(context.canvasElement);
+    const breakdown = await view.findByText(m.rw_creator_breakdown({}, options), { selector: 'summary' });
+    const details = breakdown.closest('details')!;
+    const refunds = within(details).getByText(m.statements_refunds({}, options), { selector: 'dt' });
+    const accounting = within(view.getByRole('region', { name: m.statements_summary({}, options) }));
+    const usd = new Intl.NumberFormat(options.locale, { style: 'currency', currency: 'USD' });
+    await expect(accounting.getByText(usd.format(-3.15), { normalizer: (value) => value })).toBeVisible();
+    await expect(accounting.getByText(usd.format(-3.5), { normalizer: (value) => value })).toBeVisible();
+    await expect(accounting.getByText(m.statements_amount_note({}, options))).toBeVisible();
+    const units = accounting.getByText(m.rwstatement_units({}, options), { selector: 'summary' });
+    const recorded = within(units.closest('details')!);
+    const refundRecord = recorded.getByText(m.statements_refunds({}, options), { selector: 'dt' });
+    await expect(refunds).not.toBeVisible();
     breakdown.focus();
-    await userEvent.keyboard('{Enter}');
-    await expect(view.getByText(m.statements_refunds())).toBeVisible();
-    await expect(view.getByRole('link', { name: m.statements_lines() })).toHaveAttribute('href', '#statement-lines');
-    await expect(view.getByRole('link', { name: m.statements_payment_heading() })).toHaveAttribute(
+    await expect(breakdown).toHaveFocus();
+    // Synthetic keyboard events do not trigger the browser's native summary action.
+    await userEvent.click(breakdown);
+    await expect(details).toHaveAttribute('open');
+    await waitFor(() => expect(refunds).toBeVisible());
+    await expect(refunds.nextElementSibling?.textContent).toBe(usd.format(-12));
+    await expect(refundRecord).not.toBeVisible();
+    await userEvent.click(units);
+    await waitFor(() => expect(refundRecord).toBeVisible());
+    await expect(refundRecord.nextElementSibling?.textContent).toBe(
+      m.money_formatted_recorded_minor(
+        {
+          display: usd.format(-12),
+          amount: '-1200',
+          currency: 'USD',
+          exponent: '2',
+        },
+        options,
+      ),
+    );
+    await userEvent.click(units);
+    await expect(refundRecord).not.toBeVisible();
+    await expect(refunds).toBeVisible();
+    await expect(view.getByRole('link', { name: m.statements_lines({}, options) })).toHaveAttribute(
+      'href',
+      '#statement-lines',
+    );
+    await expect(view.getByRole('link', { name: m.statements_payment_heading({}, options) })).toHaveAttribute(
       'href',
       '#statement-payment',
     );
-    await userEvent.click(view.getByRole('button', { name: m.statements_line_source_details() }));
-    await expect(await view.findByText('txn_creatorCharge')).toBeVisible();
-    await expect(
-      view.getByText(new Intl.NumberFormat(getLocale(), { style: 'currency', currency: 'USD' }).format(-3.15)),
-    ).toBeVisible();
-    const disclosure = view.getByText(m.statements_provenance(), { exact: true });
+    await inspectLine(view, 'txn_creatorCharge', options);
+    await expect(view.getByText(usd.format(-3.15), { normalizer: (value) => value })).toBeVisible();
+    const disclosure = view.getByRole('button', { name: m.statements_provenance({}, options) });
     disclosure.focus();
     await userEvent.keyboard('{Enter}');
-    await expect(view.getByText(creatorStatementFixture.weightedNetMinor, { exact: true })).toBeVisible();
+    await waitFor(() =>
+      expect(view.getByText(creatorStatementFixture.weightedNetMinor, { exact: true })).toBeVisible(),
+    );
   },
 };
 export const NegativeAdjustment: Story = {
@@ -76,18 +131,14 @@ export const NegativeAdjustment: Story = {
   play: async (context) => {
     await pageReady(context);
     const view = within(within(context.canvasElement).getByRole('main'));
-    await userEvent.click(await view.findByRole('link', { name: m.statements_next_lines() }));
-    await view.findByText('txn_creatorRefund');
-    await userEvent.click(view.getByRole('button', { name: m.statements_line_source_details() }));
-    await expect(await view.findByText('txn_creatorRefund')).toBeVisible();
-    await expect(view.getByRole('heading', { name: m.statements_refund() })).toBeVisible();
-    await expect(
-      view.getAllByText(new Intl.NumberFormat(getLocale(), { style: 'currency', currency: 'USD' }).format(-11))[0],
-    ).toBeVisible();
-    await userEvent.click(view.getByRole('link', { name: m.statements_restart_lines() }));
-    await view.findByText('txn_creatorCharge');
-    await userEvent.click(view.getByRole('button', { name: m.statements_line_source_details() }));
-    await expect(await view.findByText('txn_creatorCharge')).toBeVisible();
+    const options = statementLanguage(context.canvasElement);
+    await userEvent.click(await view.findByRole('link', { name: m.statements_next_lines({}, options) }));
+    await inspectLine(view, 'txn_creatorRefund', options);
+    await expect(view.getByRole('heading', { name: m.statements_refund({}, options) })).toBeVisible();
+    const amount = new Intl.NumberFormat(options.locale, { style: 'currency', currency: 'USD' }).format(-11);
+    await expect(view.getByText(amount, { normalizer: (value) => value })).toBeVisible();
+    await userEvent.click(view.getByRole('link', { name: m.statements_restart_lines({}, options) }));
+    await inspectLine(view, 'txn_creatorCharge', options);
   },
 };
 
@@ -108,32 +159,56 @@ export const BoundedJourney: Story = {
   play: async (context) => {
     await pageReady(context);
     const view = within(within(context.canvasElement).getByRole('main'));
-    await userEvent.click(view.getByRole('link', { name: m.statements_next() }));
-    await expect(await view.findByText(m.statements_paid())).toBeVisible();
-    await userEvent.click(view.getByRole('link', { name: m.statements_previous() }));
-    await expect(await view.findByText(m.statements_open())).toBeVisible();
-    await userEvent.click(view.getByRole('link', { name: /USD/ }));
-    await expect(await view.findByRole('heading', { name: m.statements_detail_heading() })).toBeVisible();
+    const options = statementLanguage(context.canvasElement);
+    const body = within(context.canvasElement.ownerDocument.body);
+    const confirmDeparture = async () => {
+      await userEvent.click(await view.findByRole('link', { name: m.statements_next_lines({}, options) }));
+      const dialog = await body.findByRole('alertdialog', {
+        name: m.payment_reference_draft_navigation_title({}, options),
+      });
+      await waitFor(() => expect(dialog).toBeVisible());
+      return within(dialog);
+    };
+    await userEvent.click(await view.findByRole('link', { name: m.statements_next({}, options) }));
+    await expect(await view.findByText(m.statements_paid({}, options))).toBeVisible();
+    await userEvent.click(view.getByRole('link', { name: m.statements_previous({}, options) }));
+    await expect(await view.findAllByText(m.statements_open({}, options))).toHaveLength(2);
+    const statementHref = `/${options.locale}/creator/statements/${creatorStatementFixture.id}`;
+    const usdStatement = await view.findByRole('link', { name: /USD/ });
+    await expect(usdStatement).toHaveAttribute('href', statementHref);
+    await expect(within(usdStatement.closest('li')!).getByText(m.statements_open({}, options))).toBeVisible();
+    await userEvent.click(usdStatement);
+    await expect(await view.findByRole('heading', { name: m.statements_detail_heading({}, options) })).toBeVisible();
 
-    const reference = view.getByLabelText(m.statements_paid_reference());
+    const reference = await view.findByLabelText(m.statements_paid_reference({}, options));
     await userEvent.type(reference, 'bank-reference-for-this-month');
-    const nextLines = view.getByRole('link', { name: m.statements_next_lines() });
-    await userEvent.click(nextLines);
-    await expect(await view.findByRole('alertdialog')).toBeVisible();
-    await userEvent.click(view.getByRole('button', { name: m.payment_reference_draft_navigation_stay() }));
+    for (const name of [m.statements_payment_heading({}, options), m.statements_lines({}, options)]) {
+      await userEvent.click(view.getByRole('link', { name }));
+      await waitFor(() => expect(view.getByRole('heading', { name, level: 2 })).toHaveFocus());
+      await expect(reference).toHaveValue('bank-reference-for-this-month');
+      await expect(body.queryByRole('alertdialog')).toBeNull();
+    }
+    const first = await confirmDeparture();
+    await userEvent.click(first.getByRole('button', { name: m.payment_reference_draft_navigation_stay({}, options) }));
+    await waitFor(() => expect(reference).toHaveFocus());
     await expect(reference).toHaveValue('bank-reference-for-this-month');
-    await userEvent.click(view.getByRole('link', { name: m.statements_next_lines() }));
-    await userEvent.click(view.getByRole('button', { name: m.payment_reference_draft_navigation_discard() }));
-    await expect(await view.findByText('txn_creatorRefund')).toBeVisible();
-    await expect(view.getByRole('link', { name: m.statements_previous_lines() })).toBeVisible();
-
-    await userEvent.click(view.getByRole('link', { name: m.statements_previous_lines() }));
-    await expect(await view.findByText('txn_creatorCharge')).toBeVisible();
-    await userEvent.click(view.getByRole('link', { name: m.statements_next_lines() }));
-    await expect(await view.findByText('txn_creatorRefund')).toBeVisible();
-    await userEvent.click(view.getByRole('link', { name: m.statements_back() }));
-    await expect(await view.findByRole('heading', { name: m.statements_heading() })).toBeVisible();
-    await expect(view.getByText(m.statements_open())).toBeVisible();
+    const second = await confirmDeparture();
+    await userEvent.click(
+      second.getByRole('button', { name: m.payment_reference_draft_navigation_discard({}, options) }),
+    );
+    await inspectLine(view, 'txn_creatorRefund', options);
+    await expect(view.getByLabelText(m.statements_paid_reference({}, options))).toHaveValue('');
+    const previous = view.getByRole('link', { name: m.statements_previous_lines({}, options) });
+    await expect(previous).toBeVisible();
+    await userEvent.click(previous);
+    await inspectLine(view, 'txn_creatorCharge', options);
+    await userEvent.click(view.getByRole('link', { name: m.statements_next_lines({}, options) }));
+    await inspectLine(view, 'txn_creatorRefund', options);
+    await userEvent.click(view.getByRole('link', { name: m.statements_back({}, options) }));
+    await expect(await view.findByRole('heading', { name: m.statements_heading({}, options) })).toBeVisible();
+    const returned = await view.findByRole('link', { name: /USD/ });
+    await expect(returned).toHaveAttribute('href', statementHref);
+    await expect(within(returned.closest('li')!).getByText(m.statements_open({}, options))).toBeVisible();
   },
 };
 

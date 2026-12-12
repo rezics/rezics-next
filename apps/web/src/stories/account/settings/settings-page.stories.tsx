@@ -144,6 +144,44 @@ export const SignedIn: Story = {
   render: () => verificationStory('none'),
 };
 
+async function expectAvatarAdvice(canvasElement: HTMLElement, state: 'allowed' | 'denied' | 'unavailable') {
+  const main = within(await within(canvasElement).findByRole('main'));
+  const avatar = within(await main.findByRole('group', { name: m.settings_profile_avatar() }));
+  const message = {
+    allowed: m.settings_profile_avatar_advice_allowed,
+    denied: m.settings_profile_avatar_advice_denied,
+    unavailable: m.settings_profile_avatar_advice_unavailable,
+  }[state]();
+  await expect(await avatar.findByText(message, { selector: '[role="status"]' })).toBeVisible();
+  const choose = avatar.getByRole('button', { name: m.settings_profile_choose_avatar() });
+  const retry = avatar.queryByRole('button', { name: m.settings_profile_avatar_advice_retry() });
+  if (state === 'allowed') {
+    await expect(choose).toBeEnabled();
+    await expect(retry).toBeNull();
+  } else {
+    await expect(choose).toBeDisabled();
+    await expect(retry).toBeEnabled();
+    const name = main.getByRole('textbox', { name: m.settings_profile_display_name() });
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Avery Lin');
+    await expect(main.getByRole('button', { name: m.settings_profile_save() })).toBeEnabled();
+    await expect(name).toHaveValue('Avery Lin');
+    await expect(choose).toBeDisabled();
+  }
+}
+
+export const AvatarUploadDenied: Story = {
+  name: 'Profile with avatar uploads denied',
+  render: () => <PageStory visitor="Signed In" path="/settings?profile=avatar-denied#profile" />,
+  play: ({ canvasElement }) => expectAvatarAdvice(canvasElement, 'denied'),
+};
+
+export const AvatarUploadUnavailable: Story = {
+  name: 'Profile with avatar availability unknown',
+  render: () => <PageStory visitor="Signed In" path="/settings?profile=avatar-unavailable#profile" />,
+  play: ({ canvasElement }) => expectAvatarAdvice(canvasElement, 'unavailable'),
+};
+
 export const ProfileWorkspace: Story = {
   name: 'Profile draft and section navigation',
   globals: { viewport: { value: 'phone390', isRotated: false } },
@@ -154,6 +192,7 @@ export const ProfileWorkspace: Story = {
     const main = within(within(canvasElement).getByRole('main'));
     const name = await main.findByRole('textbox', { name: m.settings_profile_display_name() });
     await expect(main.getByText('story-viewer', { selector: 'bdi' })).toBeVisible();
+    await expectAvatarAdvice(canvasElement, 'allowed');
     await userEvent.clear(name);
     await userEvent.type(name, 'Mira Chen');
     const navigation = await settingsNavigation(canvasElement);
@@ -169,12 +208,25 @@ export const ProfileWorkspace: Story = {
       current.focus();
       await expect(current).toHaveFocus();
       await userEvent.keyboard('{Escape}');
-      await waitFor(() => expect(page.queryByRole('dialog', { name: m.shell_navigation() })).toBeNull());
+      await waitFor(() => expect(menu).not.toBeInTheDocument());
+      await expect(page.queryByRole('dialog', { name: m.shell_navigation() })).toBeNull();
+      await waitFor(() =>
+        expect(
+          main.getByRole('button', { name: `${m.settings_sections_label()} · ${m.settings_profile_heading()}` }),
+        ).toHaveFocus(),
+      );
     }
     await expect(main.getByRole('textbox', { name: m.settings_profile_display_name() })).toBe(name);
     await selectSettingsCategory(canvasElement, m.settings_search_heading());
     await expect(name).not.toBeVisible();
+    const review = await main.findByRole('group', { name: m.rwunsavedprefs_review() });
+    await expect(within(review).getByRole('link', { name: m.settings_profile_heading() })).toHaveAttribute(
+      'href',
+      '#profile',
+    );
+    await expect(review.scrollWidth).toBeLessThanOrEqual(review.clientWidth + 1);
     await selectSettingsCategory(canvasElement, m.settings_profile_heading(), 'keyboard');
+    await expect(main.queryByRole('group', { name: m.rwunsavedprefs_review() })).toBeNull();
     await expect(name).toHaveValue('Mira Chen');
     await waitFor(() => expect(name).toHaveFocus());
     await expect(page.queryByRole('alertdialog')).toBeNull();
@@ -238,9 +290,9 @@ export const FocusedCategories: Story = {
         const writes = () => categoryRequests.filter((request) => request.method !== 'GET');
         await selected('reading', m.settings_reading_heading());
         await expect(context.canvasElement.querySelector('[data-settings-panel="profile"]')).toBeNull();
-        await expect(categoryRequests.some(({ path }) => /\/profile$|\/collections|verification/.test(path))).toBe(
-          false,
-        );
+        await expect(
+          categoryRequests.some(({ path }) => /\/profile$|\/collections|verification|avatar-upload-advice/.test(path)),
+        ).toBe(false);
 
         // Keyboard selection focuses the selected heading without a discard decision.
         const navigation = await settingsNavigation(context.canvasElement);
@@ -251,6 +303,13 @@ export const FocusedCategories: Story = {
         await expect(canvas.getByRole('heading', { level: 2, name: m.settings_profile_heading() })).toHaveFocus();
         await userEvent.clear(name);
         await userEvent.type(name, 'Unfinished profile name');
+        await expectAvatarAdvice(context.canvasElement, 'allowed');
+        await expect(categoryRequests).toContainEqual({
+          method: 'GET',
+          path: '/v1/media/avatar-upload-advice',
+          key: null,
+          body: '',
+        });
         await expect(writes()).toHaveLength(0);
         const profileReads = categoryRequests.filter(({ path }) => path.endsWith('/profile')).length;
 
@@ -267,6 +326,12 @@ export const FocusedCategories: Story = {
         await selected('profile', m.settings_profile_heading());
         await expect(canvas.getByRole('textbox', { name: m.settings_profile_display_name() })).toBe(name);
         await expect(name).toHaveValue('Unfinished profile name');
+        const review = within(await canvas.findByRole('group', { name: m.rwunsavedprefs_review() }));
+        await expect(review.getByRole('link', { name: m.settings_reading_heading() })).toHaveAttribute(
+          'href',
+          '#reading',
+        );
+        await expect(review.getAllByRole('link')).toHaveLength(1);
         await expect(writes()).toEqual([original]);
         await expect(categoryRequests.filter(({ path }) => path.endsWith('/profile'))).toHaveLength(profileReads);
         await expect(within(document.body).queryByRole('alertdialog')).toBeNull();
@@ -280,6 +345,7 @@ export const FocusedCategories: Story = {
         await waitFor(() => expect(writes()).toEqual([original, original]));
         await selectSettingsCategory(context.canvasElement, m.settings_profile_heading());
         await expect(name).toHaveValue('Unfinished profile name');
+        await expectAvatarAdvice(context.canvasElement, 'allowed');
         await expect(writes().filter(({ path }) => !path.endsWith('/preferences'))).toHaveLength(0);
       },
     );
@@ -494,14 +560,42 @@ export const OrganizationProfile: Story = {
   name: 'Organization owner',
   play: async (context) => {
     await pageReady(context);
-    const view = within(within(context.canvasElement).getByRole('main'));
+    const canvas = within(context.canvasElement);
+    const view = within(canvas.getByRole('main'));
+    const page = within(context.canvasElement.ownerDocument.body);
+    const activity = await view.findByRole('switch', { name: m.settings_public_speakers() });
+    await expect(context.canvasElement.querySelector('[data-settings-panel="profile"]')).toBeNull();
+    await expect(activity).not.toBeChecked();
+    await userEvent.click(activity);
+    await expect(activity).toBeChecked();
+    await selectSettingsCategory(context.canvasElement, m.settings_search_heading());
+    const review = await view.findByRole('group', { name: m.rwunsavedprefs_review() });
+    const back = within(review).getByRole('link', { name: m.settings_public_activity_heading() });
+    await expect(back).toHaveAttribute('href', '#public-activity');
+    await expect(within(review).getAllByRole('link')).toHaveLength(1);
+    const home = canvas.getByRole('link', { name: 'REZICS' });
+    home.focus();
+    await userEvent.keyboard('{Enter}');
+    const dialog = within(await page.findByRole('alertdialog', { name: m.rwunsavedprefs_activity_leave() }));
+    await waitFor(() => expect(dialog.getByRole('button', { name: m.settings_profile_stay() })).toHaveFocus());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(home).toHaveFocus());
+    await expect(activity).not.toBeVisible();
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(activity).toHaveFocus());
+    await expect(activity).toBeChecked();
+    await expect(new URL(requestForStory().url).searchParams.get('profile')).toBe('organization');
+    await userEvent.click(activity);
+    await expect(activity).not.toBeChecked();
     await selectSettingsCategory(context.canvasElement, m.settings_profile_heading());
+    await expect(view.queryByRole('group', { name: m.rwunsavedprefs_review() })).toBeNull();
     await view.findByRole('heading', { level: 2, name: m.settings_profile_heading() });
     await selectSettingsCategory(context.canvasElement, m.settings_public_activity_heading());
     await view.findByRole('switch', { name: m.settings_public_speakers() });
     await selectSettingsCategory(context.canvasElement, m.settings_profile_heading());
   },
-  render: () => <PageStory visitor="Signed In" path="/settings?profile=organization" />,
+  render: () => <PageStory visitor="Signed In" path="/settings?profile=organization#public-activity" />,
 };
 
 export const OrganizationWithAvatarAndFiveLinks: Story = {

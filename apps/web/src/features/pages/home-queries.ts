@@ -7,7 +7,7 @@ import type { SessionEnv } from '../../session/client';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../../session/request';
 import { kernelClient } from '../../kernel/client';
 import { requestLanguages } from '../../kernel/languages';
-import { readDiscoveryKindDirectory, type DiscoveryKindsState } from '../../search/discovery';
+import { readDiscoveryKindDirectory } from '../../search/discovery';
 import { readDirectoryDescriptor } from '../catalogue/type-directory-client';
 import {
   homeFeedId,
@@ -16,7 +16,8 @@ import {
   type HomeRealmRequest,
   type HomeRealmResult,
 } from './home-feed-realms';
-import { homeFeedKind } from './home-feed-kinds';
+import { homeFeedKind, type HomeKindsState } from './home-feed-kinds';
+import { homeKindDescriptions } from './home-kind-descriptions';
 import {
   homeQuestionId,
   readHomeQuestionPage,
@@ -142,7 +143,7 @@ export const readHomeKinds = createServerFn({ method: 'GET', strict: false })
       throw new Error('Invalid kind cursor');
     return input;
   })
-  .handler(async ({ data }): Promise<DiscoveryKindsState> => {
+  .handler(async ({ data }): Promise<HomeKindsState> => {
     const client = kernelClient(data.locale);
     const { signal } = getRequest();
     const result = await readDiscoveryKindDirectory(requestLanguages(data.locale), data.cursor, (body) =>
@@ -151,6 +152,7 @@ export const readHomeKinds = createServerFn({ method: 'GET', strict: false })
     if (result.status === 'ready') {
       try {
         for (const kind of result.kinds.values) homeFeedKind(kind.id);
+        return { ...result, kinds: homeKindDescriptions(result.kinds) };
       } catch {
         return { status: 'unavailable' };
       }
@@ -164,14 +166,14 @@ export const readHomeKinds = createServerFn({ method: 'GET', strict: false })
     if (descriptors.length !== BOOK_CATALOGUE_TYPES.length) return { status: 'unavailable' };
     return {
       status: 'ready',
-      kinds: {
+      kinds: homeKindDescriptions({
         values: descriptors.map(({ typeId, label, language }) => ({
           id: typeId,
           labels: { [language ?? 'und']: label },
           icon: 'file-text',
         })),
         next: null,
-      },
+      }),
       asOf: new Date().toISOString(),
     };
   });

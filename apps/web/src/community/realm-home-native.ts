@@ -1,4 +1,6 @@
 import type { KernelClient } from '@rezics/client';
+import * as v from 'valibot';
+import { matchesCategory } from './realm-category';
 import type { ReadCredentialMode } from '../kernel/credential';
 import { boardCommunitySource } from '../threads/board-community-source';
 import { realmClaimSnapshot } from './realm-claim';
@@ -57,29 +59,50 @@ export function bindNativeRealmHomeOperations(
   };
 }
 
+const categoryId = v.pipe(v.string(), v.uuid());
+
+function categoryIdentity(
+  page: NativeRealmPublicationPage,
+  category: RealmPublicationCategory | undefined,
+): RealmCategoryIdentity | undefined {
+  const identity = page.category;
+  if (category === undefined && identity === undefined) return;
+  if (!identity || category === undefined || identity.key !== category || !v.is(categoryId, identity.id))
+    throw new Error('Realm publication category source changed');
+  return { id: identity.id, key: category };
+}
+
+/** Keep the supplied window intact. A mismatched head or category invalidates its continuation too. */
 function publications(
   page: NativeRealmPublicationPage,
   realmId: string,
   category?: RealmPublicationCategory,
-): PublishedSubject[] {
-  if (
-    page.items.length > 12 ||
-    page.items.some(
-      ({ publication, summary }) =>
-        publication.realmId !== realmId ||
-        publication.subjectId !== summary.id ||
-        (category === 'characters' && summary.type !== 'wd:Q95074'),
+): { items: PublishedSubject[]; category?: RealmCategoryIdentity } {
+  const identity = categoryIdentity(page, category);
+  if (page.items.length > 12) throw new Error('Realm home publication source changed');
+  const items = page.items.map(({ publication, summary }) => {
+    if (
+      publication.realmId !== realmId ||
+      publication.verdict !== 'adopt' ||
+      publication.subjectRevisionId !== null ||
+      publication.subjectId !== summary.id ||
+      typeof summary.type !== 'string' ||
+      !summary.type ||
+      !Array.isArray(summary.types) ||
+      (identity && !matchesCategory(summary, identity.key))
     )
-  )
-    throw new Error('Realm home publication source changed');
-  return page.items.map(({ publication, summary }) => ({
-    id: summary.id,
-    publicationId: publication.publicationId,
-    types: summary.types.length ? summary.types : [summary.type],
-    labels: summary.label ? { [summary.label.language]: summary.label.value } : {},
-    label: summary.label?.value ?? null,
-    cover: summary.cover,
-  }));
+      throw new Error('Realm home publication source changed');
+    return {
+      id: summary.id,
+      publicationId: publication.publicationId,
+      primaryType: summary.type,
+      types: summary.types.length ? summary.types : [summary.type],
+      labels: summary.label ? { [summary.label.language]: summary.label.value } : {},
+      label: summary.label?.value ?? null,
+      cover: summary.cover,
+    };
+  });
+  return { items, ...(identity ? { category: identity } : {}) };
 }
 
 type CurrentRealmHomeActions = Extract<NativeRealmHomePage['actions'], { state: 'current' }>;
@@ -152,6 +175,7 @@ export function presentNativeRealmHome(
   if (
     !continuity ||
     !selected ||
+    (page.realm.contextId === null && (page.publications.items.length !== 0 || page.publications.next !== null)) ||
     page.realm.state !== 'active' ||
     page.realm.realmId !== input.realmId ||
     page.presentation.realmId !== input.realmId ||
@@ -199,7 +223,7 @@ export function presentNativeRealmHome(
       ...(readingSchedule === undefined ? {} : { readingSchedule }),
       boards: [],
       discussions: presentRealmBoardRecent(page.discussions, input.realmId),
-      published: publications(page.publications, input.realmId),
+      published: publications(page.publications, input.realmId).items,
       publicationNext: page.publications.next,
       credentialMode: input.credentialMode,
       viewer: null,
@@ -231,25 +255,6 @@ function failure(result: Result<unknown>): ShelfPage<never> | null {
   return null;
 }
 
-function categoryIdentity(
-  page: NativeRealmPublicationPage,
-  category: RealmPublicationCategory | undefined,
-): RealmCategoryIdentity | null {
-  const identity = page.category;
-  if (identity === undefined) return null;
-  if (
-    category === undefined ||
-    !identity ||
-    typeof identity !== 'object' ||
-    !('id' in identity) ||
-    typeof identity.id !== 'string' ||
-    !('key' in identity) ||
-    identity.key !== category
-  )
-    throw new Error('Realm publication category source changed');
-  return { id: identity.id, key: category };
-}
-
 /** Each continuation retains its exact cursor; a sparse native page is never refilled. */
 export function nativeRealmHomeShelves(
   operations: NativeRealmHomeOperations,
@@ -265,13 +270,11 @@ export function nativeRealmHomeShelves(
         const refusal = failure(result);
         if (refusal) return refusal;
         const page = readCommunity(result);
-        const category = categoryIdentity(page, input.category);
         return {
           kind: 'page',
-          items: publications(page, source.realmId, input.category),
+          ...publications(page, source.realmId, input.category),
           next: page.next,
           unavailable: 0,
-          ...(category === null ? {} : { category }),
         };
       } catch {
         return { kind: 'unavailable' };

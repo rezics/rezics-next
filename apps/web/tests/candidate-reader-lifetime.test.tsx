@@ -8,7 +8,7 @@ import type { CandidateCommand, CandidateRead, CandidateResult } from '../src/su
 import * as start from '../.storybook/react-start';
 import recorded from '../src/kernel/recorded/definitions-release.json';
 
-// Authored UNRUN: one mounted, connected Subject / Context / catalogue regression.
+// One mounted, connected Subject / Context / catalogue regression.
 // The BFF uses real prepareSession and its per-Request subject/credential maps. Only the
 // session store and native HTTP boundary are request mocks; they establish no native proof.
 const original = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e10';
@@ -123,7 +123,8 @@ const { contextFixture } = await import('../src/kernel/fake/context-curation');
 const { identifiersProfileFixture, identifiersCandidate } =
   await import('../src/kernel/fake/catalogue-identifiers-profile');
 const { candidateSession } = await import('../src/subject/candidate-lifetime');
-const { SubjectCandidateCuration } = await import('../src/features/pages/curate-view');
+const { SubjectCandidateCuration } = await import('../src/features/pages/subject-candidate-curation');
+const { subjectReviewArrival } = await import('../src/features/pages/subject-review-arrival');
 const { ContextCurationSession } = await import('../src/features/catalogue/context-curation-session');
 const { IdentifiersProfileSession } = await import('../src/features/catalogue/identifiers-profile-session');
 const { readSubjectCandidates, confirmSubjectCandidate } = await import('../src/features/pages/curate-actions');
@@ -169,7 +170,7 @@ const ExactCatalogue = candidateSession(function ExactCatalogue({
   });
 });
 
-async function mounted() {
+async function mounted(path = '/', initialSession?: Promise<ReturnType<typeof signedIn>>) {
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
@@ -178,6 +179,7 @@ async function mounted() {
     window,
     document: window.document,
     navigator: window.navigator,
+    scrollTo: window.scrollTo.bind(window),
     HTMLElement: window.HTMLElement,
     Element: window.Element,
     Node: window.Node,
@@ -189,7 +191,8 @@ async function mounted() {
   for (const [key, value] of Object.entries(globals))
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  client.setQueryData(sessionQuery.queryKey, signedIn());
+  if (initialSession) void client.fetchQuery({ ...sessionQuery, queryFn: () => initialSession });
+  else client.setQueryData(sessionQuery.queryKey, signedIn());
   let changeContent!: (node: ReactNode) => void;
   function Surface() {
     const [content, setContent] = useState<ReactNode>(null);
@@ -197,7 +200,7 @@ async function mounted() {
     return content;
   }
   const route = createRootRoute({ component: Surface });
-  const router = createRouter({ routeTree: route, history: createMemoryHistory({ initialEntries: ['/'] }) });
+  const router = createRouter({ routeTree: route, history: createMemoryHistory({ initialEntries: [path] }) });
   await router.load();
   const host = window.document.createElement('div');
   window.document.body.append(host);
@@ -278,6 +281,75 @@ async function mounted() {
     },
   };
 }
+
+test('Global Details keeps the exact public source through sign-in and leaves unrelated destinations alone', () => {
+  const { id, property } = candidateFixture();
+  const base = `/en/subjects/${id}/the-little-prince`;
+  const direct = `${base}/details#candidate-review`;
+  const scoped = new URLSearchParams({
+    candidateField: property,
+    via: `${base}/sources#subject-sources-heading`,
+    sourceStatement: original,
+  });
+  const href = `${base}/details?${scoped}#candidate-review`;
+  expect(subjectReviewArrival(direct, id, 'en')).toBe(direct);
+  expect(subjectReviewArrival(href, id, 'en')).toBe(href);
+  for (const other of [
+    direct.replace('/details', ''),
+    direct.replace(id, replacement),
+    direct.replace('/en/', '/ja/'),
+    direct.replace('#candidate-review', '#connections'),
+    direct.replace('#', `?realm=${replacement}#`),
+    direct.replace('#', `?board=${replacement}#`),
+  ])
+    expect(subjectReviewArrival(other, id, 'en')).toBeUndefined();
+  for (const via of ['https://outside.invalid', `${base.replace(id, replacement)}/sources#subject-sources-heading`]) {
+    scoped.set('via', via);
+    expect(subjectReviewArrival(`${base}/details?${scoped}#candidate-review`, id, 'en')).toBe(
+      `${base}/details?candidateField=${encodeURIComponent(property)}#candidate-review`,
+    );
+  }
+});
+
+test('a late reader reveals only the targeted proposal opener and never claims a moved focus or reads proposals', async () => {
+  const { id } = candidateFixture();
+  const path = `/en/subjects/${id}/the-little-prince/details#candidate-review`;
+  for (const moved of [false, true]) {
+    const session = deferred<ReturnType<typeof signedIn>>();
+    const ui = await mounted(path, session.promise);
+    const before = envelopes.length;
+    try {
+      await ui.render(
+        createElement(
+          'details',
+          null,
+          createElement('summary', null, 'Details'),
+          createElement('details', null, createElement(SubjectCandidateCuration, { id, locale: 'en' })),
+          createElement('details', { id: 'sibling' }),
+        ),
+      );
+      expect(ui.host.querySelector('#candidate-review')).toBeNull();
+      if (moved) {
+        ui.outside.focus();
+        ui.outside.blur();
+      }
+      await act(async () => session.resolve(signedIn()));
+      await ui.until(() => ui.buttons(m.candidate_entry()).length === 1);
+      await new Promise<void>((resolve) => ui.window.requestAnimationFrame(() => resolve()));
+      const entry = ui.button(m.candidate_entry());
+      expect(ui.window.document.activeElement === entry).toBe(!moved);
+      expect(ui.host.querySelectorAll('details[open]')).toHaveLength(moved ? 0 : 2);
+      expect(ui.host.querySelector('#sibling[open]')).toBeNull();
+      expect(ui.host.querySelector('#candidate-field')).toBeNull();
+      expect(envelopes).toHaveLength(before);
+      await ui.update(signedIn(replacement));
+      await new Promise<void>((resolve) => ui.window.requestAnimationFrame(() => resolve()));
+      expect(ui.window.document.activeElement).not.toBe(ui.button(m.candidate_entry()));
+    } finally {
+      await ui.close();
+    }
+  }
+});
 
 // This is intentionally a single connected mounted campaign. Do not replace its wiring
 // with a helper-only lifecycle oracle or mark it as executed in this source delivery.

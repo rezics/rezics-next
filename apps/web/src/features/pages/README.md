@@ -1,5 +1,12 @@
 # Subject page composition
 
+The public Subject route loads the [Knowledge discovery panel](../../knowledge/discovery-panel.tsx)
+directly. Its query admission, original visit and return link stay with Knowledge. Private document
+authoring belongs to the workspace. [Candidate review](./subject-candidate-curation.tsx) keeps its
+current reader and contribution transport on the Subject. Opening a Subject does not require the
+separate [presentation editor](./curate-view.tsx). The production startup graph reports those
+dependencies for the overview, thread and private workspace independently.
+
 Decision: Account and Agent list assembly uses the consumer-owned `AccountProfilePort`, installed by
 `PublicProfilePage` through `AccountPageApplication` and the concrete Accounts `page-binding` adapter. The application
 owns profile selection, planned response admission, window composition and the supported contribution
@@ -367,12 +374,18 @@ existing facts/correction controls available. A missing or mismatched release gi
 does not infer predicates or hydrate private or historical evidence. A bounded association page links to the ordinary
 Relations view, and a validated single-hop `via` address provides the return to the source page.
 
+Recording rows use the shared reading date at its supplied precision. Inspecting a fact keeps the full calendar
+and precision alongside the statement-specific value explanation. The bounded window notice and the final
+navigation share one Relations destination.
+
 Selection names an immutable statement id, independently of equal scalar values or repeated target Subject ids.
 Evidence always comes from the current visit. Correction and related destinations carry that exact statement's
 current localized address, retaining the admitted context and single-hop return intent. A deliberate return selects
 the same current statement in place; it locates the statement only while focus is otherwise unowned. A removed
 statement offers restart after admission succeeds. Pending, failed and unsupported reads retain no evidence body.
-Viewer, credential, locale and source observation replacement retire the old selection without replaying its locator.
+The first successful session lookup prepares the existing public reading without discarding its immutable release
+or rereading it. Subsequent session, credential, locale and source replacements retire the old selection without
+replaying its locator.
 
 The reader/recovery regressions and original Recording story IDs cover local placement in all three groups,
 keyboard/pointer opening, Close/Escape, repeated-target identity, exact correction/related return and retirement.
