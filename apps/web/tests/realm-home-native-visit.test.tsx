@@ -840,8 +840,10 @@ test('a social Realm keeps the feed and management without mounting catalogue or
     publications: { items: [], next: null },
     discussions: { state: 'current', complete: true, pinRevision: '0', threads: [] },
   };
-  const source = { ...operations, home: async () => ({ status: 200, data: social }) };
+  let current = social;
+  const source = { ...operations, home: async () => ({ status: 200, data: current }) };
   const path = '/en/realms/by-address/realm';
+  let publicationReturn: string | null = null;
   for (const suffix of [
     '',
     '?view=categories',
@@ -859,7 +861,11 @@ test('a social Realm keeps the feed and management without mounting catalogue or
       expect(host.querySelector('[data-entry="overview"]')).not.toBeNull();
     } else {
       expect(host.textContent).toContain(m.realm_catalogue_not_configured());
-      expect(host.querySelector('a[href*="section=settings"]')).not.toBeNull();
+      const settings = new URL(host.querySelector<HTMLAnchorElement>('a[data-entry="settings"]')!.href);
+      expect(settings.pathname.endsWith(`/realms/${id(1)}/manage`)).toBe(true);
+      expect(settings.searchParams.get('section')).toBe('settings');
+      expect(settings.searchParams.get('from')).toBe(path + suffix);
+      if (suffix === '?view=publications') publicationReturn = settings.searchParams.get('from');
     }
     expect(
       host.querySelector('a[href*="view=categories"], a[href*="view=publications"], a[href*="view=catalogue"]'),
@@ -870,6 +876,20 @@ test('a social Realm keeps the feed and management without mounting catalogue or
   }
   expect(calls).toEqual([]);
   expect(new Set(followTargets)).toEqual(new Set([id(1)]));
+
+  // The original public address becomes a shelf only after the configured head is read.
+  current = {
+    ...configured,
+    realm: { ...configured.realm, headRevisionId: id(76) },
+    publications: { items: [], next: null },
+  };
+  router.history.push(publicationReturn!);
+  await router.load();
+  await paint(await readNativeRealmHome(source, input), source, undefined, true);
+  expect(host.querySelector('[data-slot="realm-community-publications"]')).not.toBeNull();
+  expect(host.querySelector('[data-entry="overview"]')).not.toBeNull();
+  expect(host.querySelector('[data-entry="settings"]')).toBeNull();
+  expect(host.textContent).not.toContain(m.realm_catalogue_not_configured());
 });
 
 test('Characters continue through a sparse category page and open Discussion with the supplying window as the return', async () => {

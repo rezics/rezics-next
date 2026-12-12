@@ -61,7 +61,9 @@ apply to both operations. Display controls add no body read or language inferenc
 [reader address](#production-admission-and-links) stay separate from `language` and `preferred` for future destinations.
 Omission of the language key pins the semantic canonical default, not a guessed tag. Contents, ancestors and
 previous/next propagate preference while preserving the current body's exact selector. A different preference
-retires revealed outline pages so their labels and targets cannot leak into the replacement choice.
+retires revealed outline pages, including across pending route remounts. Content binds each continuation to the
+language query. When readers switch preferences, Contents keeps the parent and exact new chapter selection and
+opens that parent's first page. With the same preference it keeps the originating page.
 
 A ready online chapter shows an earlier published version note beside the heading when its selected release and
 the independently observed current release are both known and differ. The heading refers to the note as its

@@ -3,6 +3,7 @@ import {
   type BookContentsNavigation,
   type BookContentsMovement,
 } from './contents-navigation';
+import { sameBookLanguagePreference } from './languages';
 import {
   BOOK_ANCESTOR_LIMIT,
   BOOK_CONTENTS_LIMIT,
@@ -286,6 +287,22 @@ export function createBookReader(
         outline.origin(address.selection.occurrenceId) ??
         (snapshot.address.kind === 'contents' ? snapshot.address : null);
       if (origin) contentsReturn = { ...origin, selection: address.selection };
+      if (!sameBookLanguagePreference(snapshot.address.languagePreference, address.languagePreference)) {
+        // A contents continuation is bound to the old language query. Keep the parent and the new exact body.
+        if (contentsReturn)
+          contentsReturn = {
+            ...address,
+            kind: 'contents',
+            parentOccurrenceId: contentsReturn.parentOccurrenceId,
+            cursor: null,
+          };
+        if (!options.navigate) {
+          for (const { controller } of branchRequests.values()) controller.abort();
+          branchRequests.clear();
+          contents.retire();
+          contentsGeneration = contents.generation();
+        }
+      }
       move(address, focus);
     },
     openContents(

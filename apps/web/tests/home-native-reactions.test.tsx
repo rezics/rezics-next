@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactionKind } from '@rezics/ui/reactions';
-import type { FeedItem, FeedPage } from '../src/features/pages/home-feed-read';
+import type { FeedInput, FeedItem, FeedPage } from '../src/features/pages/home-feed-read';
 
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
@@ -342,7 +342,7 @@ test('a Home baseline retires across session, request, provider and route incarn
     busy = false,
   }: {
     current?: typeof result;
-    realmId?: string;
+    realmId?: FeedInput['realmId'];
     busy?: boolean;
   }) {
     const scope = useHomeReactionCurrentness(
@@ -393,7 +393,7 @@ test('a Home baseline retires across session, request, provider and route incarn
   await paint(<Probe current={fresh} />);
   expect(host.textContent).toBe('current');
   const requestOrigin = latestOrigin!;
-  await paint(<Probe current={fresh} realmId="another-realm" />);
+  await paint(<Probe current={fresh} realmId="00000000-0000-7000-8000-000000000002" />);
   expect(host.textContent).toBe('retired');
   expect(requestOrigin.isCurrent()).toBe(false);
   await paint(<Probe current={fresh} />);
