@@ -70,6 +70,16 @@ Editorial previews and configured Zones use the shell's `SecondaryNavigation` fo
 supply their own catalogue links and use the compact replacement header. Configured Zones supply admitted route
 links and choose compact replacement or scroll auto-hide through their configuration.
 
+The first toolbar link shows a localized count for the registered catalogue. Books counts distinct work
+Subjects in All Books (`works`), excluding editions and chapter releases. Software counts applications in
+All Applications (`tools`). Games counts games in All Games (`games`). Zones and Realms count their respective
+entries in All Zones and All Realms (`directory`). A game promoted on Software belongs to the Games catalogue.
+
+Register the complete local array with `sampleCataloguePage`. It deduplicates the rows before filtering or
+pagination so the counter and result pages share one population. The link starts at the first page without
+filters, sort, shelf or tab state. Omit the count when the target is missing, scoped or unverified. An empty
+registered catalogue can show zero. Editorial changes to a home shelf do not affect the total.
+
 ## Software feature media
 
 Flathub's home joins its scheduled selection to the software's AppStream metadata. The banner uses the

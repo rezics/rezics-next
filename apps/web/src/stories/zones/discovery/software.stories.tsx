@@ -7,6 +7,7 @@ import { followZoneHome } from '../zone-navigation';
 import { softwarePreview } from '../../../zones/previews/software';
 import { EditorialZoneSettings } from '../owner-workspace/editorial-settings';
 import { discoveryHomePlay, zonePreviewState, ZonePreview } from '../preview';
+import { openPreviewCatalogue } from './preview-statistic';
 
 const meta = {
   title: 'Zones/Discovery/Software',
@@ -31,18 +32,18 @@ export const Home: Story = zonePreviewState('', 'Software');
 export const Guest: Story = { args: { visitor: 'Signed Out' } };
 
 export const Categories: Story = { ...zonePreviewState('topics', 'Tasks') };
-export const Catalogue: Story = { ...zonePreviewState('tools', 'All Tools') };
+export const Catalogue: Story = { ...zonePreviewState('tools', 'All Applications') };
 export const IOSAndAndroid: Story = {
   name: 'Phone and tablet apps',
-  ...zonePreviewState('tools', 'All Tools', 'platform=mobile', 'Pocket Scene'),
+  ...zonePreviewState('tools', 'All Applications', 'platform=mobile', 'Pocket Scene'),
 };
 export const WindowsMacOSAndLinux: Story = {
   name: 'Desktop apps',
-  ...zonePreviewState('tools', 'All Tools', 'platform=desktop', 'Framecast'),
+  ...zonePreviewState('tools', 'All Applications', 'platform=desktop', 'Framecast'),
 };
 export const CataloguePageTwo: Story = {
   tags: ['!dev'],
-  ...zonePreviewState('tools', 'All Tools', 'sort=title&page=2'),
+  ...zonePreviewState('tools', 'All Applications', 'sort=title&page=2'),
 };
 export const RecordingOnLinux: Story = {
   name: 'Stream on Linux',
@@ -86,7 +87,10 @@ export const MissingTask: Story = {
 };
 export const HomeBrowsingInteraction: Story = {
   tags: ['!dev', 'interaction'],
-  play: discoveryHomePlay('Software', 'On the go', 'We ♥ Games', true),
+  play: async ({ canvasElement }) => {
+    await discoveryHomePlay('Software', 'On the go', 'We ♥ Games', true)({ canvasElement });
+    await openPreviewCatalogue(canvasElement, softwarePreview, 'tools', m.zone_statistic_applications());
+  },
 };
 
 const homeSelection = 'tab=popular&collection=emulators&tabPage=2&collectionPage=2';
@@ -123,8 +127,8 @@ export const PreviewHomeReturn: Story = {
     expect(panel.getByRole('region', { name: 'Popular' })).toHaveAttribute('data-discovery-page', '2');
     expect(canvas.getByRole('tab', { name: 'Emulators' })).toHaveAttribute('aria-selected', 'true');
 
-    await enter(canvas.getByRole('link', { name: 'Browse all tools' }));
-    await canvas.findByRole('heading', { level: 1, name: 'All Tools' });
+    await enter(canvas.getByRole('link', { name: 'Browse all applications' }));
+    await canvas.findByRole('heading', { level: 1, name: 'All Applications' });
     const main = within(canvas.getByRole('main'));
     await userEvent.type(main.getByRole('searchbox', { name: 'Search' }), 'Framecast');
     await userEvent.click(main.getByRole('button', { name: 'Apply filters' }));

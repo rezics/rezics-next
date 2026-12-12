@@ -13,7 +13,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { DiscoveryHome, rankedDiscoveryTabs, type DiscoveryHomeData } from './discovery-home';
-import { SampleCataloguePage, sampleListPage, type SampleCatalogue } from './sample-catalogue';
+import { sampleCataloguePage, sampleListPage, type SampleCatalogue } from './sample-catalogue';
 import { sampleEntries, type SamplePage, type SampleWork, type SampleZone } from './sample-page';
 
 type Group = {
@@ -268,10 +268,7 @@ function directory({
   ];
   const pages = new Map<string, SamplePage>([
     ['', { title: name, render: (visit, zone) => <DiscoveryHome data={zone.home} visit={visit} /> }],
-    [
-      catalogue.path,
-      { title: catalogue.title, render: (visit) => <SampleCataloguePage catalogue={catalogue} visit={visit} /> },
-    ],
+    [catalogue.path, sampleCataloguePage(catalogue)],
     [
       selection.destination.path,
       sampleListPage({ title: 'Featured picks', entries: sampleEntries(selection.works) }, catalogue),

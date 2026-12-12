@@ -6,7 +6,10 @@ import { useEffect, useRef, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { SecondaryNavigation } from '../../shell/secondary-navigation';
 import { ResourceMoreActions } from '../../report/content-actions';
+import { ZoneStatistic } from '../zone-statistic';
 import { sampleMenu, type SampleDestination, type SampleVisit } from './address';
+import { previewStatistic } from './catalogue-population';
+import type { SampleCatalogue } from './sample-catalogue';
 import type { DiscoveryHomeData } from './discovery-home';
 import './sample-page.css';
 
@@ -15,6 +18,7 @@ export { sampleDestinationHref, sampleVisit, type SampleDestination, type Sample
 export type SamplePage = {
   title: string;
   list?: SampleList;
+  catalogue?: SampleCatalogue;
   render: (visit: SampleVisit, zone: SampleZone) => ReactNode;
 };
 export type SampleZone = {
@@ -66,6 +70,7 @@ export function SampleFrame({
         branding={{ mark: sampleZoneMarks[zone.slug] }}
         actions={
           <>
+            <ZoneStatistic statistic={previewStatistic(zone, visit)} />
             {follow}
             <ResourceMoreActions
               target={{ kind: 'zone', id: zone.slug }}
@@ -141,6 +146,8 @@ export function SampleLinks({ links, label }: { links: readonly SampleLink[]; la
 
 export type SampleWork = {
   id: string;
+  /** Books use a route key in id and the canonical work identity here. */
+  subjectId?: string;
   title: string;
   creator: string;
   category: string;

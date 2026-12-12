@@ -1,4 +1,7 @@
 import { expect, test } from 'bun:test';
+import { m } from '../src/paraglide/messages.js';
+import { distinctWorks, previewStatistic } from '../src/zones/previews/catalogue-population';
+import type { SamplePage } from '../src/zones/previews/sample-page';
 import { sampleHomeLink, sampleMenu, sampleVisit, shelfDestinationHref } from '../src/zones/previews/address';
 
 const software = {
@@ -69,4 +72,41 @@ test('repeated menu destinations have one current marker and keep only the local
   const links = menu.flatMap((group) => group.children);
   expect(links.map((link) => link.current)).toEqual([true, false]);
   expect(links[0]?.href).toBe('/ja/zones/preview/software/tools?tab=popular&platform=desktop');
+});
+
+test('one book can have multiple route keys and separate books can have identical titles', () => {
+  const work = { id: 'first', subjectId: 'canonical', title: 'The same title' };
+  const another = { ...work, subjectId: 'second', id: 'another' };
+  expect(distinctWorks([work, { ...work, id: 'alias' }, another])).toEqual([work, another]);
+});
+
+test('the preview count opens only its complete local catalogue without retaining a page, filters or tab', () => {
+  const primary = { id: 'tool', title: 'Editor', creator: '', category: '', summary: '', intent: '', modes: [] };
+  const works = distinctWorks([primary, primary, { ...primary, id: 'other' }]);
+  const catalogue = {
+    path: 'tools',
+    title: 'All Applications',
+    works,
+    description: '',
+    intent: { label: '', options: [] },
+  };
+  const page = { title: catalogue.title, catalogue, render: () => null };
+  const pages = new Map<string, SamplePage>([['tools', page]]);
+  const zone = { ...software, pages, home: { ...software.home, catalogue: 'tools' } };
+  const visit = sampleVisit('zh-Hant', zone, 'tasks/edit-audio', 'tab=popular&q=editor&platform=mobile&page=2');
+  expect(previewStatistic(zone, visit)).toEqual({
+    count: 2,
+    label: m.zone_statistic_applications({}, { locale: 'zh-Hant' }),
+    href: '/zh-Hant/zones/preview/software/tools',
+    locale: 'zh-Hant',
+    lang: 'zh-Hant',
+  });
+  pages.set('tools', { ...page, catalogue: { ...catalogue, works: [] } });
+  expect(previewStatistic(zone, visit)?.count).toBe(0);
+  pages.set('tools', { ...page, catalogue: { ...catalogue, fixedFilters: { mode: 'stream' } } });
+  expect(previewStatistic(zone, visit)).toBeUndefined();
+  pages.set('tools', { ...page, catalogue: { ...catalogue, path: 'other' } });
+  expect(previewStatistic(zone, visit)).toBeUndefined();
+  pages.clear();
+  expect(previewStatistic(zone, visit)).toBeUndefined();
 });

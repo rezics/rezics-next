@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { videoGameZoneIds, videoGameWorks } from '../../../zones/candidates/game';
 import { gamesPreview } from '../../../zones/previews/games';
@@ -7,6 +8,7 @@ import { PageStory, pageReady } from '../../page';
 import { followZoneHome, followZoneMenu } from '../zone-navigation';
 import { EditorialZoneSettings } from '../owner-workspace/editorial-settings';
 import { discoveryHomePlay, zonePreviewState, ZonePreview } from '../preview';
+import { openPreviewCatalogue } from './preview-statistic';
 
 const meta = {
   title: 'Zones/Discovery/Game',
@@ -60,6 +62,7 @@ export const CataloguePageTwo: Story = {
       expect(pages().getByRole('button', { name: 'Page 1' })).toHaveAttribute('aria-current', 'page'),
     );
     await expect(canvas.getByRole('combobox', { name: 'Sort' })).toHaveValue('title');
+    await openPreviewCatalogue(canvasElement, gamesPreview, 'games', m.discover_games());
   },
 };
 export const GenreWithMode: Story = {

@@ -18,6 +18,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { PageStory, pageReady, type PageStoryContext } from '../../page';
 import { prepareDirectoryZoneBindings } from '../directory/directory-bindings';
 import { discoveryHomePlay, ZonePreview } from '../preview';
+import { openPreviewCatalogue } from './preview-statistic';
 
 const path = `/zones/${directoryZoneFixtureIds.realms}`;
 const popularCursor = 'zone-realm-directory-next';
@@ -107,7 +108,10 @@ export const Catalogue: Story = {
 export const EditorialBrowse: Story = {
   ...Home,
   tags: ['!dev', 'interaction'],
-  play: discoveryHomePlay('Realms', 'Meet the makers', 'Find your people'),
+  play: async ({ canvasElement }) => {
+    await discoveryHomePlay('Realms', 'Meet the makers', 'Find your people')({ canvasElement });
+    await openPreviewCatalogue(canvasElement, realmsPreview, 'directory', m.following_kind_realm());
+  },
 };
 
 export const AllRealms: Story = {

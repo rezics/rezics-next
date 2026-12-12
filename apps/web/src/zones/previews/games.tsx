@@ -12,7 +12,7 @@ import {
   games,
   playTogether,
 } from './games-data';
-import { SampleCataloguePage, sampleListPage, samplePlatformWorks, type SampleCatalogue } from './sample-catalogue';
+import { sampleCataloguePage, sampleListPage, samplePlatformWorks, type SampleCatalogue } from './sample-catalogue';
 import {
   SampleHeading,
   SampleLinks,
@@ -193,10 +193,7 @@ function GamesTopics(visit: SampleVisit) {
 
 const pages = new Map<string, SamplePage>([
   ['', { title: home.title, render: (visit, zone) => <DiscoveryHome data={zone.home} visit={visit} /> }],
-  [
-    catalogue.path,
-    { title: catalogue.title, render: (visit) => <SampleCataloguePage catalogue={catalogue} visit={visit} /> },
-  ],
+  [catalogue.path, sampleCataloguePage(catalogue)],
   [topics.path, { title: topics.title, render: GamesTopics }],
 ]);
 

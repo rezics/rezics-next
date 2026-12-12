@@ -2,11 +2,13 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { lazy, Suspense } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { classicBook, classicSummary } from '../../../kernel/fixtures/classic-books';
+import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { PendingPage } from '../../../shell/pending';
 import { createBooksPreview } from '../../../zones/previews/books';
 import { followZoneHome } from '../zone-navigation';
 import { zonePreviewState, ZonePreview } from '../preview';
+import { openPreviewCatalogue } from './preview-statistic';
 
 const SampleBookOverview = lazy(() =>
   import('./book-overview').then(({ SampleBookOverview }) => ({ default: SampleBookOverview })),
@@ -160,18 +162,23 @@ export const IndexBookReturn: Story = {
 };
 export const CataloguePageReturn: Story = {
   tags: ['!dev', 'interaction'],
-  args: { path: 'works' },
+  args: { visitor: 'Signed Out' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText('27 results');
+    const total = await openPreviewCatalogue(canvasElement, preview, 'works', m.rw_home_books());
     const pageLinks = () => within(canvas.getByRole('navigation', { name: 'Result pages' }));
     const results = () => within(canvas.getByRole('list', { name: 'Book results' }));
     const titles = () =>
       results()
         .getAllByRole('link')
         .map((link) => link.textContent!);
+    const workIds = () =>
+      results()
+        .getAllByRole('listitem')
+        .map((row) => row.id);
 
     const first = titles();
+    const ids = workIds();
     await expect(first).toHaveLength(12);
     await expect(first).toContain('The Atlas of Quiet Harbours');
     const sparse = results().getByRole('link', { name: 'A Map Still Unfolding' }).closest('li')!;
@@ -182,6 +189,7 @@ export const CataloguePageReturn: Story = {
       expect(pageLinks().getByRole('button', { name: 'Page 2' })).toHaveAttribute('aria-current', 'page'),
     );
     const second = titles();
+    ids.push(...workIds());
     await expect(second).toHaveLength(12);
 
     await userEvent.click(pageLinks().getByRole('button', { name: 'Page 3' }));
@@ -190,8 +198,8 @@ export const CataloguePageReturn: Story = {
     );
     await expect(pageLinks().queryByRole('button', { name: 'Next page' })).not.toBeInTheDocument();
     const last = titles();
-    await expect(last).toHaveLength(3);
-    await expect(new Set([...first, ...second, ...last]).size).toBe(27);
+    await expect(last).toHaveLength(total - first.length - second.length);
+    await expect(new Set([...ids, ...workIds()]).size).toBe(total);
     const title = 'The Salt Road: Guests of the House';
     await expect(last.at(-1)).toBe(title);
     await userEvent.click(results().getByRole('link', { name: title }));
