@@ -1,4 +1,3 @@
-import { siteNavigation } from '../shell/site-navigation';
 import { needsSessionRead, type SessionReread } from '../shell/session-reread';
 import { CurrentReadingHead, CurrentReadingOutlet } from '../shell/current-reading';
 import { NavigationLoadingFeedback } from '../shell/loading-feedback';
@@ -134,9 +133,7 @@ export function ApplicationShell({ children }: { children: ReactNode }) {
             <InboxAmbientProvider ambient={performanceAmbient.inbox}>
               <LocaleNavigationProvider>
                 <RecentSearchBinding>
-                  <AppShell navigation={siteNavigation} subjectPurchase={subjectPurchaseRegions}>
-                    {children}
-                  </AppShell>
+                  <AppShell subjectPurchase={subjectPurchaseRegions}>{children}</AppShell>
                 </RecentSearchBinding>
               </LocaleNavigationProvider>
             </InboxAmbientProvider>

@@ -242,7 +242,7 @@ test('main navigation limits fixed destinations and groups only the supplied Zon
         pathname="/library"
         library
         session="signed-in"
-        actions={[]}
+
         account={<button>You</button>}
       />,
     );
@@ -256,7 +256,7 @@ test('main navigation limits fixed destinations and groups only the supplied Zon
 
 test('the phone You fallback is a settings link, not serialized markup', () => {
   const phone = html(
-    <PhoneNavigationView pathname="/library" library session="signed-in" actions={[]} account={<button>You</button>} />,
+    <PhoneNavigationView pathname="/library" library session="signed-in" account={<button>You</button>} />,
   );
   expect(phone).toMatch(/<a[^>]*href="\/en\/settings"[^>]*>You<\/a>/);
   expect(phone).not.toMatch(/contents">[^<]*href="\/en\/settings"/);
@@ -276,13 +276,9 @@ test('the pending top bar gives script-free desktop and standalone readers a set
 test('Create gives the same session feedback on phone and desktop and preserves the admitted localized return', () => {
   const destination = '/en/books?q=The%20Prince&cursor=next%2Fpage';
   const signIn = `/auth/sign-in?return_to=${encodeURIComponent(destination)}`;
-  const actions = [{ id: 'studio', label: 'Continue writing in Studio', href: '/en/studio' }];
   for (const session of ['unknown', 'signed-out', 'unavailable', 'signed-in'] as const) {
-    const panel = html(
-      <PhoneCreationLinks actions={actions} pathname="/en/books" session={session} returnTo={destination} />,
-    );
-    if (session === 'signed-in') expect(panel).toContain('href="/en/studio"');
-    else expect(panel).not.toContain('href="/en/studio"');
+    const panel = html(<PhoneCreationLinks pathname="/en/books" session={session} returnTo={destination} />);
+    if (session === 'signed-in') expect(panel).not.toContain('/auth/sign-in');
     if (session === 'unknown') {
       expect(panel).toContain('role="status" aria-busy="true"');
       expect(panel).not.toContain('/auth/sign-in');
@@ -294,7 +290,7 @@ test('Create gives the same session feedback on phone and desktop and preserves 
         session={session}
         returnTo={destination}
         library
-        actions={actions}
+
         account={null}
       />,
     );
@@ -302,9 +298,7 @@ test('Create gives the same session feedback on phone and desktop and preserves 
     if (session === 'unknown' || session === 'unavailable')
       expect(phone).toMatch(/data-phone-inbox-js[^>]*aria-disabled="true"/);
   }
-  const home = html(
-    <PhoneNavigationView pathname="/en" session="signed-out" library={false} actions={[]} account={null} />,
-  );
+  const home = html(<PhoneNavigationView pathname="/en" session="signed-out" library={false} account={null} />);
   expect(home).toContain('href="/en" aria-current="page"');
   expect(home).toContain('/auth/sign-in?return_to=%2Fen');
 });

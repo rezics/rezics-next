@@ -56,7 +56,7 @@ test('desktop and phone offer the same admitted creation journeys; Global discus
   const ui = (session: NavigationSession, phone = false) => (
     <NavigationProvider contributions={contributions}>
       {phone ? (
-        <PhoneCreationLinks actions={[]} pathname={context.pathname} session={session} />
+        <PhoneCreationLinks pathname={context.pathname} session={session} />
       ) : (
         <NavigationLinks context={context} session={session} desktop label="Navigation" />
       )}

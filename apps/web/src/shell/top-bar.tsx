@@ -8,7 +8,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { UnreadBadge, UnreadBadgeView, type UnreadCount } from '../inbox';
 import { LanguageControl, ThemeControl } from './appearance-controls';
-import { ShellCreationMenu, ShellInboxLink, shellSignInHref, useShellCreationActions } from './phone-navigation';
+import { ShellCreationMenu, ShellInboxLink, shellSignInHref } from './phone-navigation';
 import { navigationPathMatches, type NavigationSession } from './navigation';
 import { ShellPathLink } from './path-link';
 import { ShellSearch } from '../search/header-search/shell-search';
@@ -162,13 +162,11 @@ export function ShellTopActions({
   unread?: UnreadCount;
   notifications?: ReactNode;
 }) {
-  const actions = useShellCreationActions(session);
   const zoneHeader = useShellZoneHeader();
   const signIn = shellSignInHref(pathname, returnTo);
   return (
     <>
       <ShellCreationMenu
-        actions={actions}
         pathname={pathname}
         session={session}
         returnTo={returnTo}

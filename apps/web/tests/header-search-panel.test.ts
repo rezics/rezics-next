@@ -430,45 +430,6 @@ test('recent history is bounded and isolated per account and guest, rejects corr
   expect(readRecentHistory(storage, alice)).toEqual([]);
 });
 
-test('phone Create consumes shared contextual creation links without exposing navigation leaves or private entries', async () => {
-  const { NavigationProvider } = await import('../src/shell/navigation-view');
-  const { PhoneCreationLinks } = await import('../src/shell/phone-navigation');
-  const { getLocale } = await import('../src/paraglide/runtime.js');
-  const locale = getLocale();
-  const render = (pathname: string) =>
-    renderToStaticMarkup(
-      createElement(NavigationProvider, {
-        contributions: [
-          {
-            id: 'fixture.creation',
-            kind: 'creation',
-            group: 'create',
-            order: 0,
-            label: 'Contextual creation',
-            href: ({ pathname }) => (pathname === '/context' ? '/context/new' : null),
-          },
-          {
-            id: 'fixture.private',
-            kind: 'creation',
-            group: 'create',
-            order: 1,
-            label: 'Private creation',
-            href: '/private/new',
-            signedIn: true,
-            operation: 'collection.create',
-          },
-        ],
-        children: createElement(PhoneCreationLinks, { actions: [], pathname, session: 'signed-out' }),
-      }),
-    );
-  const supported = render(`/${locale}/context`);
-  expect(supported).toContain(`href="/${locale}/context/new"`);
-  expect(supported).toContain('Contextual creation');
-  expect(supported).not.toContain('/private/new');
-  expect(supported).not.toContain(`href="/${locale}/search"`);
-  expect(render('/other')).not.toContain('/context/new');
-});
-
 test('phone composer keeps shared failure recovery and never points at a missing suggestion', () => {
   let state = reduceHeaderSearchState(initialHeaderSearchState(undefined, 'Prince'), { type: 'open-phone' });
   state = reduceHeaderSearchState(state, { type: 'suggestions', state: 'ready', result });

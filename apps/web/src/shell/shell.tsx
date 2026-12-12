@@ -1,15 +1,10 @@
+import { siteNavigation } from './site-navigation';
 import { AppearanceControls, AppearancePreferenceSync } from './appearance-controls';
 import './detail-layout.css';
 import { TopBar, ShellTopActions } from './top-bar';
 import { SideNavProvider, useSideNavCommunities } from './side-nav';
 import { RezicsMark } from './mobile-mark';
-import {
-  PhoneNavigation,
-  PhoneCreationProvider,
-  PhoneUnreadDot,
-  phoneTabClass,
-  shellSignInHref,
-} from './phone-navigation';
+import { PhoneNavigation, PhoneUnreadDot, phoneTabClass, shellSignInHref } from './phone-navigation';
 import { useOperation, useOperationAdmission } from '../kernel/exposure';
 import { EconomyAccountMenuLink } from '../economy/account-menu-link';
 import { subjectHref } from '../subject/subject-href';
@@ -557,11 +552,18 @@ const settingsShell = createSettingsShellPort({
 });
 export const boundSettingsShellPort = settingsShell;
 
-export function AppShell({ children, navigation, subjectPurchase, search, communities, notifications }: AppShellProps) {
+export function AppShell({
+  children,
+  navigation = siteNavigation,
+  subjectPurchase,
+  search,
+  communities,
+  notifications,
+}: AppShellProps) {
   return (
     <SettingsShellProvider port={settingsShell}>
       <InboxShellProvider port={inboxShell}>
-        <NavigationProvider {...(navigation ? { contributions: navigation } : {})}>
+        <NavigationProvider contributions={navigation}>
           <FeatureSlotsProvider {...(subjectPurchase ? { subjectPurchase } : {})}>
             <Toaster closeLabel={m.shell_dismiss_notification()} viewportLabel={m.settings_notifications_heading()}>
               <AppearancePreferenceSync />
@@ -639,72 +641,67 @@ function ShellContent({
   return (
     <ShellStyleNonceProvider nonce={router.options.ssr?.nonce}>
       <PhoneNavigationClearance>
-        <PhoneCreationProvider>
-          <HeaderSearchFilterProvider>
-            <SidebarProvider
-              className="flex-col [--shell-rail-top:var(--shell-header-height)] [--sidebar:var(--background)] [--sidebar-foreground:var(--foreground)] [--sidebar-accent:var(--accent)] [--sidebar-accent-foreground:var(--accent-foreground)] has-[>[data-zone-header-state=hidden]]:[--shell-rail-top:0px]"
-              open={!railCollapsed}
-              onOpenChange={(open) => {
-                setCollapsed(!open);
-                // The sidebar writes its own cookie after this call; the shell keeps one preference in rezics_nav.
-                setTimeout(() => {
-                  document.cookie = 'sidebar_state=; Max-Age=0; Path=/';
-                });
-              }}
-            >
-              <link rel="preload" href={manropeFontUrl} as="font" type="font/woff2" crossOrigin="anonymous" />
-              <TopBar
-                skipNavigation={
-                  <a href="#main-content" className={skipLink}>
-                    {m.shell_skip_to_content()}
-                  </a>
-                }
-                navigation={
-                  <NavigationToggle visit={visit} session={session} navigationAddress={location.publicHref} />
-                }
-                logo={<Logo />}
-                search={search}
-                actions={
-                  <ShellTopActions
-                    notifications={notifications}
-                    session={session}
-                    pathname={location.pathname}
-                    returnTo={location.publicHref.split('#')[0]!}
-                    account={<AccountMenu session={session} csrfToken={csrfToken} />}
-                  />
-                }
-              />
-              <ScriptFreeNavigation visit={visit} session={session} />
-              <div className="flex min-w-0 flex-1">
-                <NavigationColumn visit={visit} session={session} />
-                <SidebarInset
-                  id="main-content"
-                  tabIndex={-1}
-                  className="min-w-0 scroll-mt-[calc(var(--shell-header-height)+1rem)] px-3 py-6 pb-[calc(var(--bottom-nav-height)+1.5rem)] outline-none md:p-6"
+        <HeaderSearchFilterProvider>
+          <SidebarProvider
+            className="flex-col [--shell-rail-top:var(--shell-header-height)] [--sidebar:var(--background)] [--sidebar-foreground:var(--foreground)] [--sidebar-accent:var(--accent)] [--sidebar-accent-foreground:var(--accent-foreground)] has-[>[data-zone-header-state=hidden]]:[--shell-rail-top:0px]"
+            open={!railCollapsed}
+            onOpenChange={(open) => {
+              setCollapsed(!open);
+              // The sidebar writes its own cookie after this call; the shell keeps one preference in rezics_nav.
+              setTimeout(() => {
+                document.cookie = 'sidebar_state=; Max-Age=0; Path=/';
+              });
+            }}
+          >
+            <link rel="preload" href={manropeFontUrl} as="font" type="font/woff2" crossOrigin="anonymous" />
+            <TopBar
+              skipNavigation={
+                <a href="#main-content" className={skipLink}>
+                  {m.shell_skip_to_content()}
+                </a>
+              }
+              navigation={<NavigationToggle visit={visit} session={session} navigationAddress={location.publicHref} />}
+              logo={<Logo />}
+              search={search}
+              actions={
+                <ShellTopActions
+                  notifications={notifications}
+                  session={session}
+                  pathname={location.pathname}
+                  returnTo={location.publicHref.split('#')[0]!}
+                  account={<AccountMenu session={session} csrfToken={csrfToken} />}
+                />
+              }
+            />
+            <ScriptFreeNavigation visit={visit} session={session} />
+            <div className="flex min-w-0 flex-1">
+              <NavigationColumn visit={visit} session={session} />
+              <SidebarInset
+                id="main-content"
+                tabIndex={-1}
+                className="min-w-0 scroll-mt-[calc(var(--shell-header-height)+1rem)] px-3 py-6 pb-[calc(var(--bottom-nav-height)+1.5rem)] outline-none md:p-6"
+              >
+                <div
+                  data-shell-page
+                  className={cn(
+                    'mx-auto w-full min-w-0',
+                    navigationPathMatches({ locale: getLocale(), pathname: location.pathname }, '/studio', 'prefix')
+                      ? 'max-w-[92rem]'
+                      : 'max-w-5xl',
+                  )}
                 >
-                  <div
-                    data-shell-page
-                    className={cn(
-                      'mx-auto w-full min-w-0',
-                      navigationPathMatches({ locale: getLocale(), pathname: location.pathname }, '/studio', 'prefix')
-                        ? 'max-w-[92rem]'
-                        : 'max-w-5xl',
-                    )}
-                  >
-                    {children}
-                  </div>
-                </SidebarInset>
-              </div>
-              <PhoneNavigation
-                session={session}
-                csrfToken={csrfToken}
-                pathname={location.pathname}
-                returnTo={location.publicHref.split('#')[0]!}
-                account={<AccountMenu session={session} csrfToken={csrfToken} phone />}
-              />
-            </SidebarProvider>
-          </HeaderSearchFilterProvider>
-        </PhoneCreationProvider>
+                  {children}
+                </div>
+              </SidebarInset>
+            </div>
+            <PhoneNavigation
+              session={session}
+              pathname={location.pathname}
+              returnTo={location.publicHref.split('#')[0]!}
+              account={<AccountMenu session={session} csrfToken={csrfToken} phone />}
+            />
+          </SidebarProvider>
+        </HeaderSearchFilterProvider>
       </PhoneNavigationClearance>
     </ShellStyleNonceProvider>
   );

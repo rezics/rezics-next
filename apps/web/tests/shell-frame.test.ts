@@ -139,6 +139,32 @@ test(
 );
 
 test(
+  'the rail remains below the header while a long page scrolls',
+  async () => {
+    const page = await open('/en');
+    try {
+      const copy = await messages('en');
+      const rail = page.getByRole('navigation', { name: copy.shell_navigation!, exact: true });
+      await rail.waitFor();
+      await page.getByRole('main').evaluate((main) => {
+        main.style.minHeight = '300vh';
+      });
+      await page.evaluate(() => window.scrollTo(0, innerHeight));
+      await page.waitForFunction(() => window.scrollY > 0);
+      const header = await page.getByRole('banner').boundingBox();
+      const links = await rail.boundingBox();
+      const home = await rail.getByRole('link', { name: copy.nav_home!, exact: true }).boundingBox();
+      expect(home!.y).toBeGreaterThanOrEqual(header!.y + header!.height - 1);
+      expect(home!.y + home!.height).toBeLessThanOrEqual(desktop.height);
+      expect(links!.y + links!.height).toBeGreaterThanOrEqual(desktop.height - 2);
+    } finally {
+      await page.context().close();
+    }
+  },
+  timeout,
+);
+
+test(
   'the desktop rail hides its links and releases its width, and the first paint remembers it',
   async () => {
     for (const locale of locales) {

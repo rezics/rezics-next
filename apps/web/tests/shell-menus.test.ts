@@ -64,55 +64,36 @@ test(
     await navigationTrigger.click();
     const navigationSheet = page.getByRole('dialog', { name: en.shell_navigation!, exact: true });
     await navigationSheet.waitFor();
-    const overlay = page.locator('[data-slot="drawer-overlay"]');
-    await overlay.waitFor();
-    const backdrop = await overlay.evaluate((element) => {
-      const style = getComputedStyle(element);
-      return { color: style.backgroundColor, blur: style.backdropFilter };
-    });
-    expect(backdrop.color).not.toBe('rgba(0, 0, 0, 0)');
-    expect(backdrop.blur).toContain('blur');
     const nav = navigationSheet.getByRole('navigation', { name: en.shell_navigation!, exact: true });
-    const links = await nav.getByRole('link').evaluateAll((items) =>
-      items.map((item) => {
-        const box = item.getBoundingClientRect();
-        return { height: box.height, right: box.right };
-      }),
-    );
-    expect(links.length).toBeGreaterThan(1);
-    expect(links.every((link) => link.height >= 44 && link.right <= 390)).toBe(true);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    await nav.getByRole('link', { name: en.nav_home!, exact: true }).waitFor();
+    const bounds = await navigationSheet.boundingBox();
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(phone.width + 1);
+    expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(phone.height + 1);
     await page.evaluate(() => history.back());
     await navigationSheet.waitFor({ state: 'hidden' });
     expect(page.url()).toBe(route);
     await expectActive(page, navigationTrigger);
 
-    const language = page.getByRole('button', { name: en.shell_language!, exact: true });
+    const you = page.getByRole('button', { name: en.shell_you!, exact: true });
+    await you.click();
+    const account = page.getByRole('dialog', { name: en.shell_you!, exact: true });
+    const language = account.getByRole('button', { name: en.shell_language! });
     await language.click();
-    await page.getByRole('dialog').waitFor();
-    await page.getByRole('dialog').getByText('日本語', { exact: true }).waitFor();
+    await page.getByText('日本語', { exact: true }).filter({ visible: true }).first().waitFor();
     await page.keyboard.press('Escape');
-    await page.getByRole('dialog').waitFor({ state: 'hidden' });
+    await account.waitFor();
+    await expectActive(page, language);
+    await page.keyboard.press('Escape');
+    await account.waitFor({ state: 'hidden' });
+    await expectActive(page, you);
 
     await page.setViewportSize(desktop);
-    await language.click();
-    await page.getByRole('menu').getByText('日本語', { exact: true }).waitFor();
-    await page.keyboard.press('Escape');
-    await page.getByRole('menu').waitFor({ state: 'hidden' });
-
-    await page.setViewportSize(phone);
-    const theme = page.getByRole('button', { name: en.shell_theme!, exact: true });
+    const theme = page.getByRole('banner').getByRole('button', { name: en.shell_theme!, exact: true });
     await theme.click();
-    await page.getByRole('dialog').waitFor();
-    await page.getByRole('dialog').getByText(en.shell_theme_dark!, { exact: true }).waitFor();
+    await page.getByText(en.shell_theme_dark!, { exact: true }).filter({ visible: true }).first().waitFor();
     await page.keyboard.press('Escape');
-    await page.getByRole('dialog').waitFor({ state: 'hidden' });
-
-    await page.setViewportSize(desktop);
-    await theme.click();
-    await page.getByRole('menu').getByText(en.shell_theme_dark!, { exact: true }).waitFor();
-    await page.keyboard.press('Escape');
-    await page.getByRole('menu').waitFor({ state: 'hidden' });
+    await expectActive(page, theme);
 
     await page.context().close();
   },

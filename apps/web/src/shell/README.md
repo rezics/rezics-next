@@ -69,10 +69,9 @@ the shared feed information sidebar. The information sidebar follows the feed at
 
 ## Navigation contributions
 
-Journey owners supply leaves and creation links through `AppShellProps.navigation` in
-[`shell/shell.tsx`](shell.tsx). The shell retains desktop, phone and script-free rendering;
-owners do not copy its layout, menus, settings or Appearance controls. Phone CreateSheet consumes the same
-`NavigationEntries` with `kind="creation"`; the current navigation also renders contributed creation links.
+Use the [site navigation](site-navigation.ts) for shared destinations. The shell renders desktop, phone
+and script-free views. Both Create menus use `NavigationEntries` with `kind="creation"`. A standalone
+composition can override the complete contribution list with `AppShellProps.navigation`.
 
 [`shell/navigation.ts`](navigation.ts) exports `NavigationContribution`,
 `NavigationContext`, `NavigationOperation`, `NavigationSession`, `ResolvedNavigationEntry`, `createNavigation`,
@@ -101,44 +100,9 @@ Fixed Subject, Realm and provider-review entries use exact operation markers fro
 
 The [Subject purchase slot](../features/pages/README.md#subject-purchase-entry-slot) owns optional purchase regions and their public/private boundaries.
 
-A root composition can accept a real Commerce-owned private component and add a contextual native creation link
-without changing the shell (all imports below exist):
-
-```tsx
-import { AppShell, type AppShellProps } from '../../shell/shell';
-import { createNavigation } from '../../shell/navigation';
-import type { SubjectPurchaseRegions } from './subject-slots';
-import { m } from '../../paraglide/messages.js';
-
-const navigation = createNavigation([
-  {
-    id: 'library.create-collection',
-    kind: 'creation',
-    group: 'create',
-    order: 0,
-    label: ({ locale }) => m.library_collection_new({}, { locale }),
-    href: ({ pathname }) => (pathname.startsWith('/library') ? '/collections/new' : null),
-    signedIn: true,
-    operation: 'collection.create',
-  },
-]);
-
-function JourneyRoot({
-  children,
-  PurchaseEntry,
-}: {
-  children: AppShellProps['children'];
-  PurchaseEntry: NonNullable<SubjectPurchaseRegions['privateRegion']>;
-}) {
-  return (
-    <AppShell navigation={navigation} subjectPurchase={{ privateRegion: PurchaseEntry }}>
-      {children}
-    </AppShell>
-  );
-}
-```
-
-The shared navigation pattern is `Patterns/Navigation/Contributions` (public leaf, private pending, offered/gated creation, locale/path). It uses the delivered components; source integration and prepared patterns establish neither native journey acceptance nor full page/visual review.
+See [the navigation stories](../stories/patterns/navigation.stories.tsx) for public links, private pending
+states and contextual destinations. The [Library contribution](../library/navigation.ts) shows how to
+offer a creation action under its own operation.
 
 ## Current workspace navigation
 
@@ -230,8 +194,9 @@ header while the server-rendered session is unknown.
 
 ## Session and navigation continuity
 
-Decision: both Create menus share the same session panel: preparing shows progress, signed-out offers sign-in,
-unavailable explains the failure and offers sign-in recovery, and signed-in shows the current admitted creations.
+Both Create menus use the same site navigation entries. The Library contribution supplies Create collection
+once. Sessions in preparation show progress. Signed-out readers see sign-in, and an unavailable session
+also explains the failure. A signed-in reader sees only actions admitted for that visit.
 The phone Inbox waits while preparation is pending or unavailable. Shell sign-in links receive the router's existing
 localized public URL, including its admitted query and excluding its fragment; they do not rebuild it from pathname.
 Account and unread queries retain their existing owners, private exposure and viewer retirement.
