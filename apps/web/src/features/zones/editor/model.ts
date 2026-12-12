@@ -77,6 +77,11 @@ export function readerHref(id: string, route: string, locale: string): string {
   return `/${encodeURIComponent(locale)}/zones/${encodeURIComponent(id)}${route ? `/${route.split('/').map(encodeURIComponent).join('/')}` : ''}`;
 }
 
+export function savedReaderHref(saved: ZoneConfigurationResponse, route: string, locale: string) {
+  const page = saved.configuration.pages.find((item) => item.route === route);
+  return page ? readerHref(saved.zone.id, page.route, locale) : undefined;
+}
+
 export type EditorState = {
   loaded: Loaded;
   saved?: ZoneConfigurationResponse | undefined;
@@ -85,7 +90,7 @@ export type EditorState = {
   failure?: Failure | undefined;
   violations: CompositionViolation[];
   conflict?: Loaded | undefined;
-  preview?: Preview | undefined;
+  preview?: Preview | { kind: 'changed' } | undefined;
   notice?: 'saved' | 'published' | undefined;
   generation: number;
 };
@@ -349,11 +354,12 @@ export class ZoneEditorSession {
   }
   async preview(route: string) {
     if (!this.current()) return;
+    const { saved } = this.state;
     if (
       this.state.busy ||
       this.state.conflict ||
       this.dirty() ||
-      !this.state.saved?.configuration.pages.some((page) => page.route === route)
+      !saved?.configuration.pages.some((page) => page.route === route)
     )
       return;
     this.update({ busy: true, preview: undefined, notice: undefined });
@@ -361,6 +367,17 @@ export class ZoneEditorSession {
       if (!this.current()) return;
       const preview = await this.transport.preview(route);
       if (!this.current() || !this.matchesOwner(preview)) return;
+      // A different saved head cannot identify blocks or filters in this editor's basis.
+      if (
+        preview.kind === 'ready' &&
+        (preview.value.zone.id !== saved.zone.id ||
+          preview.value.zone.revision !== saved.zone.revision ||
+          preview.value.template.scope !== 'route' ||
+          preview.value.template.key !== route)
+      ) {
+        this.update({ preview: { kind: 'changed' }, busy: false });
+        return;
+      }
       this.update({ preview, busy: false });
     } catch {
       if (!this.current()) return;
