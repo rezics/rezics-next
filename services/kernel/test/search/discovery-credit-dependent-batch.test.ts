@@ -4,6 +4,7 @@ import type { Pool } from 'pg';
 import { newId, partitionOf } from '../../src/route/route.ts';
 import { createDiscoveryProjection } from '../../src/search/account-discovery.ts';
 import { discoveryDocumentId, discoveryIndexDefinition } from '../../src/search/discovery-documents.ts';
+import { CreditDependentRun } from '../../src/search/credit-dependent-run.ts';
 import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
 import { DISCOVERY_DOCUMENT_FORMAT, type DiscoveryKey } from '../../src/search/discovery.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
@@ -262,6 +263,19 @@ test('one full walk preserves local precedence, old kinds, home order and native
     [2, foreign.slice(256)],
   ]);
   expect(result.length).toBe(1_000);
+});
+
+test('a local key excludes only the same kind and the run keeps no mutable input objects', () => {
+  const run = new CreditDependentRun(registry);
+  const first = works(1, 0xffff)[0]!;
+  const second = { ...first, owner: 'semantic', kind: 'schema:Person' } as const;
+  const mutable = { ...first };
+  run.append(mutable, nativeHit(first).sort);
+  run.append(second, nativeHit(second).sort);
+  mutable.id = newId(0xffff);
+  expect([...run]).toEqual([first, second]);
+  expect([...run.batches(4095, [second, second])]).toEqual([[4095, [second, first]]]);
+  expect([...run.batches(4095, [first])]).toEqual([[4095, [first, second]]]);
 });
 
 test('a failed, repeated or mismatched continuation cannot deliver an earlier full page', async () => {

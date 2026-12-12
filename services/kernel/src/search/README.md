@@ -3028,12 +3028,14 @@ Re-read all ordinary projection evidence before writing. Separate walks
 can overlap and still require the ordinary union. Failure leaves the relay
 position pending for an independent walk.
 
-Each retained address uses a four-byte kind index and a 16-byte UUID. For
-`D` distinct addresses across `H` nonempty homes the block storage is at
-most `20 × min(2D − H, D + 255H)` bytes. Charge the block objects, registry,
-kind table, 500-hit input, local prefix, and writer's transient work
-separately. This [memory bound](../../../../docs/development/performance/launch-costs.md#a-credited-creator-changes)
-still grows with fanout and does not establish a stable snapshot across pages.
+Retain one validated UUID string per address and one group per nonempty
+home and kind. Each tagged address is validated before grouping. A local key
+suppresses its exact kind and UUID only. At `D` addresses over `H` homes and
+`K` kinds, charge `D` UUIDs, up to `min(D, H × K)` groups, the home directory,
+the 500-hit page, local prefix and writer work. These are logical counts.
+The [memory comparison](../../../../docs/development/performance/launch-costs.md#a-credited-creator-changes)
+shows why representation matters. The retained set still grows with fanout.
+Cross-page snapshot consistency remains open.
 
 Decision: facets and kind refinements preserve credited name text and same-credit qualifiers in generation, cursor
 and query bindings. Facet preparation evaluates the complete nested predicate in its retained PIT, then verifies the

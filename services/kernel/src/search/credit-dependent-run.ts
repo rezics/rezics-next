@@ -4,8 +4,8 @@ import type { DiscoveryKey, DiscoveryRegistry } from './discovery.ts';
 import { SearchUnavailableError } from './opensearch.ts';
 
 export const SEMANTIC_PROJECTION_CHUNK = 256;
-const RECORD_BYTES = 20;
-type Home = { blocks: Buffer[]; used: number };
+type KindGroup = { kind: string; ids: string[] };
+type Home = KindGroup[];
 export type CreditDependents = DiscoveryKey[] | CreditDependentRun;
 
 /**
@@ -16,7 +16,6 @@ export type CreditDependents = DiscoveryKey[] | CreditDependentRun;
 export class CreditDependentRun {
   private readonly registry: DiscoveryRegistry;
   private readonly homes = new Map<number, Home>();
-  private readonly kinds: string[] = [];
   private previous = '';
   private count = 0;
 
@@ -40,32 +39,22 @@ export class CreditDependentRun {
       throw new SearchUnavailableError('Invalid credited-name dependent order');
     this.previous = identity;
 
-    // The escaped kind precedes the UUID. All entries of each kind are contiguous.
-    if (this.kinds.at(-1) !== key.kind) this.kinds.push(key.kind);
+    // The sort puts every ID of a kind in one contiguous range even after routing.
+    // Keep only the canonical strings. No hit, JSON object or page is retained.
     const partition = partitionOf(key.route);
     let home = this.homes.get(partition);
-    if (!home) this.homes.set(partition, (home = { blocks: [], used: 0 }));
-    let block = home.blocks.at(-1);
-    if (!block || home.used === block.length) {
-      const bytes = block ? Math.min(block.length * 2, RECORD_BYTES * SEMANTIC_PROJECTION_CHUNK) : RECORD_BYTES;
-      block = Buffer.alloc(bytes);
-      home.blocks.push(block);
-      home.used = 0;
-    }
-    block.writeUInt32LE(this.kinds.length - 1, home.used);
-    if (block.write(key.id.replaceAll('-', ''), home.used + 4, 16, 'hex') !== 16)
-      throw new RangeError('Invalid credited-name dependent UUID');
-    home.used += RECORD_BYTES;
+    if (!home) this.homes.set(partition, (home = []));
+    const last = home[home.length - 1];
+    if (last?.kind === key.kind) last.ids.push(key.id);
+    else home.push({ kind: key.kind, ids: [key.id] });
     this.count++;
   }
 
-  private *keys(home: Home): Generator<DiscoveryKey> {
-    for (const block of home.blocks) {
-      const end = block === home.blocks.at(-1) ? home.used : block.length;
-      for (let offset = 0; offset < end; offset += RECORD_BYTES) {
-        const kind = this.kinds[block.readUInt32LE(offset)]!;
-        const hex = block.toString('hex', offset + 4, offset + RECORD_BYTES);
-        const id = `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  private *keys(home: Home, local?: ReadonlyMap<string, ReadonlySet<string>>): Generator<DiscoveryKey> {
+    for (const { kind, ids } of home) {
+      const excluded = local?.get(kind);
+      for (const id of ids) {
+        if (excluded?.has(id)) continue;
         const route = routeOf(id);
         if (route === null) throw new RangeError('Invalid credited-name dependent UUID');
         yield { owner: 'semantic', kind, route, id };
@@ -111,11 +100,17 @@ export class CreditDependentRun {
   }
 
   private *semanticKeys(partition: number, prefix?: ReadonlyMap<string, DiscoveryKey>) {
-    if (prefix) yield* prefix.values();
-    const home = this.homes.get(partition);
-    if (!home) return;
-    for (const key of this.keys(home)) {
-      if (!prefix?.size || !prefix.has(discoveryDocumentId(this.registry, key))) yield key;
+    let local: Map<string, Set<string>> | undefined;
+    if (prefix?.size) {
+      local = new Map();
+      for (const key of prefix.values()) {
+        let ids = local.get(key.kind);
+        if (!ids) local.set(key.kind, (ids = new Set()));
+        ids.add(key.id);
+        yield key;
+      }
     }
+    const home = this.homes.get(partition);
+    if (home) yield* this.keys(home, local);
   }
 }
