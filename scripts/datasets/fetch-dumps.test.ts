@@ -154,10 +154,11 @@ for (const pinned of [false, true]) {
       ? 'Pinned VNDB acquisition replaces stale manifests, reopens exact bytes and refuses changed or missing snapshots'
       : 'Rotating VNDB acquisition resolves a missing archive through the index and reopens verified bytes',
     async () => {
-      expect(parseVndbDumpIndex(INDEX_HTML)).toEqual({
-        file: 'vndb-db-2026-11-03.tar.zst',
-        url: CURRENT_DUMP_URL,
-      });
+      if (!pinned)
+        expect(parseVndbDumpIndex(INDEX_HTML)).toEqual({
+          file: 'vndb-db-2026-11-03.tar.zst',
+          url: CURRENT_DUMP_URL,
+        });
       const { cacheRoot, dispose } = await tempCache();
       try {
         const packed = `${cacheRoot}.packed.tar.zst`;
@@ -216,7 +217,20 @@ for (const pinned of [false, true]) {
         expect(await readFile(join(repaired.vndb, 'db', 'releases_media'), 'utf8')).toBe('v1\n');
         expect(await readFile(join(repaired.vndb, 'db', 'releases_platforms.header'), 'utf8')).toBe('id\tplatform\n');
         if (pin) {
+          // A restored extraction can serve the pinned data without opening the damaged archive.
+          const marker = join(repaired.vndb, '.cross-media-dump-sha256');
+          await writeFile(repaired.vndbArchive, 'not-the-verified-archive');
+          for (const marked of [true, false]) {
+            if (!marked) await rm(marker);
+            const reused = await fetchVndbDump({ cacheRoot, fetchImpl, pin });
+            expect(reused.vndb).toBe(repaired.vndb);
+            expect(reused.manifest).toEqual(result.manifest);
+            expect(await readFile(join(reused.vndb, 'README.txt'), 'utf8')).toBe('VNDB dump\n');
+            expect(await readFile(marker, 'utf8')).toBe(`${digest}\n`);
+            expect(await readFile(reused.vndbArchive, 'utf8')).toBe('not-the-verified-archive');
+          }
           expect(seen).toEqual([VNDB_ARCHIVE_URL]);
+          await writeFile(repaired.vndbArchive, bytes);
           await expect(
             fetchVndbDump({ cacheRoot, fetchImpl, pin: { ...pin, timestamp: '2026-11-03 08:00:24+00' } }),
           ).rejects.toThrow('Verified dump is missing required files');
@@ -276,62 +290,6 @@ test('VNDB fetch fails when the dump index lists no database dump', async () => 
       'VNDB dump index does not list a current database dump',
     );
     await expect(readFile(vndbDumpManifestPath(cacheRoot))).rejects.toMatchObject({ code: 'ENOENT' });
-  } finally {
-    await dispose();
-  }
-});
-
-test('a restored pinned VNDB extraction is reused without hashing the archive', async () => {
-  const { cacheRoot, dispose } = await tempCache();
-  try {
-    const packed = `${cacheRoot}.packed.tar.zst`;
-    await packVndbArchive(packed);
-    const bytes = await readFile(packed);
-    const digest = createHash('sha256').update(bytes).digest('hex');
-    const pin = { ...DEVELOPMENT_VNDB_PIN, sha256: digest };
-    const fetchImpl = Object.assign(
-      async (input: Parameters<typeof fetch>[0]) => {
-        const url = String(input);
-        if (url === VNDB_ARCHIVE_URL) return new Response(bytes);
-        throw new Error(`unexpected fetch ${url}`);
-      },
-      { preconnect() {} },
-    );
-    const first = await fetchVndbDump({ cacheRoot, fetchImpl, pin });
-    await writeFile(first.vndbArchive, 'not-the-verified-archive');
-    const reused = await fetchVndbDump({ cacheRoot, fetchImpl, pin });
-    expect(reused.vndb).toBe(first.vndb);
-    expect(reused.manifest).toEqual(first.manifest);
-    expect(await readFile(join(reused.vndb, 'README.txt'), 'utf8')).toBe('VNDB dump\n');
-    expect(await readFile(reused.vndbArchive, 'utf8')).toBe('not-the-verified-archive');
-  } finally {
-    await dispose();
-  }
-});
-
-test('a restored extraction without a pin marker is reused and then marked', async () => {
-  const { cacheRoot, dispose } = await tempCache();
-  try {
-    const packed = `${cacheRoot}.packed.tar.zst`;
-    await packVndbArchive(packed);
-    const bytes = await readFile(packed);
-    const digest = createHash('sha256').update(bytes).digest('hex');
-    const pin = { ...DEVELOPMENT_VNDB_PIN, sha256: digest };
-    const fetchImpl = Object.assign(
-      async (input: Parameters<typeof fetch>[0]) => {
-        const url = String(input);
-        if (url === VNDB_ARCHIVE_URL) return new Response(bytes);
-        throw new Error(`unexpected fetch ${url}`);
-      },
-      { preconnect() {} },
-    );
-    const first = await fetchVndbDump({ cacheRoot, fetchImpl, pin });
-    await rm(join(first.vndb, '.cross-media-dump-sha256'));
-    await writeFile(first.vndbArchive, 'not-the-verified-archive');
-    const reused = await fetchVndbDump({ cacheRoot, fetchImpl, pin });
-    expect(reused.vndb).toBe(first.vndb);
-    expect(await readFile(join(reused.vndb, '.cross-media-dump-sha256'), 'utf8')).toBe(`${digest}\n`);
-    expect(await readFile(reused.vndbArchive, 'utf8')).toBe('not-the-verified-archive');
   } finally {
     await dispose();
   }
