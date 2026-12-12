@@ -25,7 +25,7 @@ import {
   knowledgeViewports,
 } from './knowledge-document-fixtures';
 import { m } from '../../../paraglide/messages.js';
-import { locales, setLocale, type Locale } from '../../../paraglide/runtime.js';
+import { getLocale, locales, setLocale, type Locale } from '../../../paraglide/runtime.js';
 
 const notebookId = '0192f3a0-6c1e-7b2a-9d4e-000000000010';
 const notebookSubjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000044';
@@ -156,7 +156,7 @@ function scenarioOperations(scenario: string): KnowledgePrivateOperations {
   };
 }
 
-function KnowledgePrivateAuthoringExample({ scenario, locale = 'en' }: { scenario: string; locale?: Locale }) {
+function KnowledgePrivateAuthoringExample({ scenario, locale = getLocale() }: { scenario: string; locale?: Locale }) {
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }),
   );
@@ -193,7 +193,7 @@ const meta = {
   title: 'Content/Knowledge/Private Authoring',
   id: 'pages-knowledge-private-authoring',
   component: KnowledgePrivateAuthoringExample,
-  args: { scenario: 'existing', locale: 'en' },
+  args: { scenario: 'existing' },
   argTypes: { scenario: { control: false }, locale: { options: locales, control: 'select' } },
   parameters: {
     layout: 'fullscreen',
@@ -230,15 +230,20 @@ function targetSize(element: HTMLElement) {
 async function chooseExisting(canvas: ReturnType<typeof within>) {
   const existing = await canvas.findByRole('button', { name: m.knowledge_private_existing_notebook() });
   await waitFor(() => expect(existing).toBeEnabled());
+  targetSize(existing);
   await userEvent.click(existing);
+  await expect(existing).toHaveAttribute('aria-pressed', 'true');
   const openNotebooks = await canvas.findByRole('button', { name: m.knowledge_private_open_notebooks() });
   targetSize(openNotebooks);
   await tabTo(openNotebooks);
-  await userEvent.click(openNotebooks);
-  await userEvent.click(await canvas.findByRole('button', { name: m.knowledge_private_select_notebook() }));
+  await userEvent.keyboard('{Enter}');
+  const selectNotebook = await canvas.findByRole('button', { name: m.knowledge_private_select_notebook() });
+  targetSize(selectNotebook);
+  await userEvent.click(selectNotebook);
   const openOutline = await canvas.findByRole('button', { name: m.knowledge_private_open_outline() });
   targetSize(openOutline);
-  await userEvent.click(openOutline);
+  await tabTo(openOutline);
+  await userEvent.keyboard('{Enter}');
 }
 
 export const ExistingNotebook: Story = {
@@ -255,6 +260,9 @@ export const ExistingNotebook: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_template_inspiration() }));
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_create_document() }));
     await expect(await canvas.findByRole('heading', { level: 1, name: 'Saved inspiration' })).toBeVisible();
+    const back = canvas.getByRole('link', { name: m.knowledge_navigation_return() });
+    targetSize(back);
+    await expect(back).toHaveAttribute('href', `/knowledge/notebooks/${notebookId}`);
   },
 };
 

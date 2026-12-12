@@ -391,6 +391,8 @@ test('direct creation opens the existing composer once and honors its capability
       expect(Boolean(form)).toBe(canCreateDraft);
       expect(fixture.createCalls).toHaveLength(0);
       if (form) {
+        expect(getByRole(mounted.host, 'heading', { name: m.rw_studio_discussion_drafts() })).toBeTruthy();
+        expect(queryByRole(mounted.host, 'heading', { name: m.studio_workspace_articles() })).toBeNull();
         await act(async () => getByRole(mounted.host, 'button', { name: workbenchCopy.en.newDraft }).click());
         expect(getByRole(mounted.host, 'form', { name: m.studio_account_create() })).toBe(form);
       }
@@ -738,24 +740,24 @@ test('pending and invalid editor snapshots cannot preview or submit a stale body
   }
 });
 
-test.each(['references', 'code'] as const)(
-  'unsent %s inspection retires on body, Write, visit and locale replacement without late copy focus',
-  async (panel) => {
-    const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
-    let finishCopy!: () => void;
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: {
-        writeText: () =>
-          new Promise<void>((resolve) => {
-            finishCopy = resolve;
-          }),
-      },
-    });
-    const outside = document.createElement('button');
-    document.body.append(outside);
-    try {
-      for (const departure of ['body', 'write', 'visit', 'locale'] as const) {
+for (const panel of ['references', 'code'] as const) {
+  for (const departure of ['body', 'write', 'visit', 'locale'] as const) {
+    test(`unsent ${panel} inspection retires on ${departure} replacement without late copy focus`, async () => {
+      const copied: string[] = [];
+      const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+      const copy = Promise.withResolvers<void>();
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: {
+          writeText: (text: string) => {
+            copied.push(text);
+            return copy.promise;
+          },
+        },
+      });
+      const outside = document.createElement('button');
+      document.body.append(outside);
+      try {
         const f = port();
         const v = await mountComposer(f);
         try {
@@ -775,28 +777,31 @@ test.each(['references', 'code'] as const)(
               exact: true,
             }).click(),
           );
+          expect(copied).toHaveLength(1);
+          expect(copied[0]).toContain(panel === 'references' ? 'https://example.org/source' : 'const draft');
           if (departure === 'write') await act(async () => write.click());
           else if (departure === 'body') await v.paste('<p>A newer working snapshot</p>', editor);
           else await v.replace(departure);
           await waitFor(() => expect(queryByRole(document.body, 'dialog')).toBeNull());
           outside.focus();
-          await act(async () => finishCopy());
+          await act(async () => copy.resolve());
           expect(document.activeElement).toBe(outside);
           expect(v.host.textContent).not.toContain(m.post_references_copy_success({}, { locale: 'en' }));
           expect(v.host.textContent).not.toContain(m.wide_document_code_copied({}, { locale: 'en' }));
           expect(f.createCalls).toHaveLength(0);
         } finally {
           await v.close();
-          setAuthoringFixtureLocale('en');
         }
+      } finally {
+        copy.resolve();
+        setAuthoringFixtureLocale('en');
+        outside.remove();
+        if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
+        else Reflect.deleteProperty(navigator, 'clipboard');
       }
-    } finally {
-      outside.remove();
-      if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
-      else Reflect.deleteProperty(navigator, 'clipboard');
-    }
-  },
-);
+    });
+  }
+}
 
 test('unknown creation replays its original structured intent and preserves later local edits after acknowledgement', async () => {
   const f = port({ uncertainCreate: true });

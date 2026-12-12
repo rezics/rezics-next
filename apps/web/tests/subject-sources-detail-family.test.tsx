@@ -223,13 +223,15 @@ test('independent detailed roots own their selected/property headings, localized
       const page = rich(explainSubjectSources(fixture.read, locale, sourceDefinitions));
       const before = structuredClone(page);
       const show = (index: number, result: ComponentProps<typeof SubjectSourcesPage>['result']) =>
-        render(index, h(SubjectSourcesPage, { result, locale }));
+        render(index, h(SubjectSourcesPage, { result, locale, readerHeadingId: `reader-${index}` }));
       await show(0, { kind: 'loading' });
       await show(1, { kind: 'ready', page });
       const rightIds = ownHeadings(right, page, m.sources_selected({}, o), m.subject_value_unlabelled({}, o));
       await show(0, { kind: 'ready', page });
       const leftIds = ownHeadings(left, page, m.sources_selected({}, o), m.subject_value_unlabelled({}, o));
       expect(new Set([...leftIds, ...rightIds]).size).toBe(leftIds.length + rightIds.length);
+      expect(left.querySelector('#reader-0')?.textContent).toBe(m.subject_sources({}, o));
+      expect(right.querySelector('#reader-1')?.textContent).toBe(m.subject_sources({}, o));
       const rows = [...left.querySelectorAll('[data-slot="source-statement"]')];
       expect(rows.map((row) => row.querySelector('h4')?.textContent).slice(1)).toEqual([
         '9780156012195',
@@ -242,6 +244,8 @@ test('independent detailed roots own their selected/property headings, localized
         m.subject_value_unknown({}, o),
       ]);
       const row = rows[2]!;
+      expect(row.querySelector('h4')?.getAttribute('dir')).toBe('auto');
+      expect(row.querySelector('h4 a')?.closest('[lang]')?.getAttribute('lang')).toBe('ja');
       expect(row.parentElement?.tagName).toBe('LI');
       expect(row.parentElement?.parentElement?.tagName).toBe('UL');
       expect(row.querySelector('[data-slot="source-statement"]')).toBeNull();

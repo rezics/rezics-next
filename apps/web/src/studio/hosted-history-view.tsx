@@ -18,8 +18,10 @@ import type { StudioFailure } from './contract';
 import { HostedHistoryVisit, type HostedHistoryBinding, type HostedHistorySelection } from './hosted-history';
 import { hostedTargetId, type HostedHistoryEntry, type HostedOutlineWindowPage } from './hosted-contract';
 
+type HistoryProps = { binding: HostedHistoryBinding; inventory?: boolean };
+
 /** Closing this disclosure unmounts the private directory and aborts both kinds of read. */
-export function HostedHistoryDisclosure({ binding }: { binding: HostedHistoryBinding }) {
+export function HostedHistoryDisclosure({ binding, inventory = false }: HistoryProps) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const options = { locale: getLocale() };
@@ -35,12 +37,12 @@ export function HostedHistoryDisclosure({ binding }: { binding: HostedHistoryBin
       >
         {open ? m.studio_book_history_hide({}, options) : m.studio_book_history_show({}, options)}
       </Button>
-      <div id={id}>{open ? <MountedHistory binding={binding} /> : null}</div>
+      <div id={id}>{open ? <MountedHistory binding={binding} inventory={inventory} /> : null}</div>
     </div>
   );
 }
 
-function MountedHistory({ binding }: { binding: HostedHistoryBinding }) {
+function MountedHistory({ binding, inventory = false }: HistoryProps) {
   const queryClient = useQueryClient();
   const source = useMemo(() => historicalReaderSource(queryClient), [queryClient]);
   const [visit, setVisit] = useState<HostedHistoryVisit | null>(null);
@@ -60,7 +62,7 @@ function MountedHistory({ binding }: { binding: HostedHistoryBinding }) {
     };
   }, [binding, source]);
   return visit ? (
-    <HostedHistoryPanel visit={visit} />
+    <HostedHistoryPanel visit={visit} inventory={inventory} />
   ) : (
     <p role="status">{m.studio_book_history_loading({}, options)}</p>
   );
@@ -96,7 +98,7 @@ function HistoryFailure({ kind, outline = false }: { kind: StudioFailure['kind']
 }
 
 /** The view reads only directory metadata until the author explicitly selects one exact version. */
-export function HostedHistoryPanel({ visit }: { visit: HostedHistoryVisit }) {
+export function HostedHistoryPanel({ visit, inventory = false }: { visit: HostedHistoryVisit; inventory?: boolean }) {
   const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const locale = getLocale();
   const options = { locale };
@@ -146,7 +148,9 @@ export function HostedHistoryPanel({ visit }: { visit: HostedHistoryVisit }) {
       <h3 id={headingId} ref={pageHeading} tabIndex={-1}>
         {m.studio_book_history_heading({}, options)}
       </h3>
-      <p className="studio-help">{m.studio_book_history_intro({}, options)}</p>
+      <p className="studio-help">
+        {inventory ? m.rw_studio_history_help({}, options) : m.studio_book_history_intro({}, options)}
+      </p>
       {state.kind === 'loading' ? <p role="status">{m.studio_book_history_loading({}, options)}</p> : null}
       {state.kind === 'ended' ? <p role="alert">{m.studio_book_history_ended({}, options)}</p> : null}
       {state.kind === 'failed' ? (

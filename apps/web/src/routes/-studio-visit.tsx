@@ -250,12 +250,16 @@ function StudioAccountVisit({
       if (!isCurrent()) return;
       if (typeof page === 'string') {
         const message =
-          page === 'denied' ? m.own_drafts_denied({}, { locale }) : m.own_drafts_unavailable({}, { locale });
+          page === 'denied' ? m.own_drafts_denied({}, { locale }) : m.rw_studio_drafts_unavailable({}, { locale });
         setLoaded({ state: 'failed', cursor: requestedCursor, message });
         return;
       }
       if (page.viewer.accountId !== accountId || page.drafts.length > 20) {
-        setLoaded({ state: 'failed', cursor: requestedCursor, message: m.own_drafts_unavailable({}, { locale }) });
+        setLoaded({
+          state: 'failed',
+          cursor: requestedCursor,
+          message: m.rw_studio_drafts_unavailable({}, { locale }),
+        });
         return;
       }
       if (mode === 'overview' || mode === 'drafts') {
@@ -329,7 +333,11 @@ function StudioAccountVisit({
       });
     })().catch(() => {
       if (isCurrent())
-        setLoaded({ state: 'failed', cursor: requestedCursor, message: m.own_drafts_unavailable({}, { locale }) });
+        setLoaded({
+          state: 'failed',
+          cursor: requestedCursor,
+          message: m.rw_studio_drafts_unavailable({}, { locale }),
+        });
     });
     return () => controller.abort();
   }, [
@@ -367,12 +375,15 @@ function StudioAccountVisit({
   }
   if (loaded.state === 'failed')
     return (
-      <div role="alert" className="studio-stack">
-        <p>{loaded.message}</p>
+      <section aria-labelledby="studio-drafts-heading" className="studio-stack">
+        <h2 id="studio-drafts-heading" className="text-lg font-semibold">
+          {m.own_drafts_title({}, { locale })}
+        </h2>
+        <p role="alert">{loaded.message}</p>
         <Button type="button" variant="outline" onClick={() => setAttempt((value) => value + 1)}>
-          {m.own_drafts_retry({}, { locale })}
+          {m.rw_studio_retry_drafts({}, { locale })}
         </Button>
-      </div>
+      </section>
     );
   return (
     <>
