@@ -319,8 +319,8 @@ per row. The [Zone reader](../services/kernel/src/zones/page-runtime.ts) also re
 the count-free classification menu when a catalogue is present.
 
 This example uses a six-work source and the most expensive active tab in each group. The menu
-has its own charge outside the Composition read count. The table describes static allocation
-only. It cannot establish runtime cost, admission or a usable population.
+adds one request-local read to the nine Composition reads, for ten reads in total. The table
+describes static allocation only. It cannot establish runtime cost, admission or a usable population.
 
 | Region | Composition reads | Slots |
 | --- | ---: | ---: |

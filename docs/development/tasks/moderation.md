@@ -3,14 +3,16 @@
 Moderation owns the case, private notice and appeal. Web owns the report dialog and the production preview
 fixture. Use the [Content contract](../../goals/content.md) and the W32 [evidence record](../continuous-improvement.md).
 
-Prepare the target and an unrelated discussion under separate [publication places](../../../services/kernel/src/content/README.md#realm-subject-discussion).
-The last recorded preview stopped before the report request. Verify the fixture binding from `290d54e438daf`
-at native preview startup. Keep the existing production verification policy.
+The native Post case reached the first appeal on `03593dab772de`. Preserve the same report, private
+decision, reporter and author through the remaining transitions. Keep the unrelated discussion in
+a separate [publication place](../../../services/kernel/src/content/README.md#realm-subject-discussion).
 
-1. Open the admitted Post as the reporter. Match its form payload to the Website response and the native case ID.
-2. Have an authorized reviewer decide that case. Check the intended recipient's private notice and appeal.
-3. Verify the reversal on the same case. Check that outsiders and reviewers acting outside their place cannot
-   access or decide the case. Reuse refusal evidence only where the authority and resource boundaries match.
+1. Prepare both appeal drafts before submitting the first. Verify that the second submission is refused
+   and the original appeal remains unique.
+2. Have an independent authorized reviewer reverse the decision. Require the exact Post to become
+   readable again and the resolved appeal to leave the active queue.
+3. Match the reporter's final receipt to the original report. Keep private reasons and statements hidden
+   and retain outsider and wrong-place refusals.
 
-Record the revision, case identity and first failed transition if the journey stops. A generic POST or transient
-announcement cannot establish the submission.
+`69dc046b28030` corrected the form sequence and workbench entry. The remaining steps have no result
+on that source. Keep case identities in the local owner record.
