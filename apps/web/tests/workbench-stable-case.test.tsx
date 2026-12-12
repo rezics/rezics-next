@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import type { Appeal } from '../src/moderation/appeals-read';
@@ -50,12 +49,6 @@ const boardId = 'board/one';
 
 function source(overrides: Partial<WorkbenchNativeSource> = {}): WorkbenchNativeSource {
   return {
-    async realms() {
-      return { items: [], next: null };
-    },
-    async boards() {
-      return { items: [], next: null };
-    },
     async boardReports() {
       return { reports: [report], next: null };
     },
@@ -63,7 +56,7 @@ function source(overrides: Partial<WorkbenchNativeSource> = {}): WorkbenchNative
       return { appeals: [appeal], next: 'later-page' };
     },
     async catalogueReports() {
-      throw new Error('catalogue must not run for a board case');
+      throw new Error('catalogue must not run for a publication case');
     },
     ...overrides,
   };
@@ -72,6 +65,7 @@ function source(overrides: Partial<WorkbenchNativeSource> = {}): WorkbenchNative
 test('selected report references keep the native ID and return to the captured workbench queue', () => {
   const search = parseWorkbenchCaseSearch({
     boardId,
+    publicationKind: 'review',
     realm: 'realm-1',
     directory: true,
     directoryCursor: 'directory-frontier',
@@ -83,20 +77,26 @@ test('selected report references keep the native ID and return to the captured w
     queue: 'reports',
   });
   expect(search).not.toBeNull();
-  const href = workbenchCaseHref(report.id, search!);
-  expect(href).toContain('/moderation/cases/report-1?');
-  expect(href).toContain('boardId=board%2Fone');
-  expect(href).toContain('cursor=cursor+one');
-  expect(href).toContain('targetKind=post');
-  expect(href).toContain('order=oldest');
-  expect(href).toContain('queue=reports');
-  expect(href).toContain('realm=realm-1');
-  expect(href).toContain('directory=true');
-  expect(href).toContain('directoryCursor=directory-frontier');
-  expect(href).toContain('directoryRealm=directory-realm');
-  expect(workbenchCaseQueueHref(search!)).toBe(
-    '/moderation/workbench?queue=reports&board=board%2Fone&targetKind=post&order=oldest&realm=realm-1&directory=true&directoryCursor=directory-frontier&directoryRealm=directory-realm&cursor=cursor+one',
-  );
+  const address = new URL(workbenchCaseHref(report.id, search!), 'https://workbench.test');
+  expect(address.pathname).toBe('/moderation/cases/report-1');
+  expect(address.searchParams.get('boardId')).toBe(boardId);
+  const captured = parseWorkbenchCaseSearch(Object.fromEntries(address.searchParams));
+  expect(captured).toEqual(search);
+  const queue = new URL(workbenchCaseQueueHref(captured!), address);
+  expect(queue.pathname).toBe('/moderation/workbench');
+  expect(workbenchSearch(Object.fromEntries(queue.searchParams))).toEqual({
+    queue: 'reports',
+    place: boardId,
+    publicationKind: 'review',
+    status: 'pending',
+    targetKind: 'post',
+    order: 'oldest',
+    realm: 'realm-1',
+    cursor: 'cursor one',
+    directory: true,
+    directoryCursor: 'directory-frontier',
+    directoryRealm: 'directory-realm',
+  });
   expect(workbenchCaseInput(search!).boardId).toBe(boardId);
 });
 
@@ -115,7 +115,8 @@ test('same-session exact case return rereads the captured queue and restores its
     readerOrigin: { subject: 'moderator', csrfFingerprint: 'private' },
   };
   const first = workbenchSearch({
-    board: boardId,
+    place: boardId,
+    publicationKind: 'review',
     realm: 'realm-1',
     queue: 'reports',
     targetKind: 'post',
@@ -150,6 +151,7 @@ test('same-session exact case return rereads the captured queue and restores its
 
   const captured = parseWorkbenchCaseSearch({
     boardId,
+    publicationKind: 'review',
     realm: 'realm-1',
     queue: 'reports',
     status: 'pending',
@@ -220,6 +222,8 @@ test('same-session exact case return rereads the captured queue and restores its
     admitted: true,
   });
   expect(history.previousAddress('queue-return-visit', returned)).toBeNull();
+  expect(returned.place).toBe(boardId);
+  expect(returned.publicationKind).toBe('review');
   expect(returned.cursor).toBe('queue-cursor-2');
   expect(returned.directoryCursor).toBe('directory-frontier');
   expect(returned.targetKind).toBe('post');
@@ -227,15 +231,15 @@ test('same-session exact case return rereads the captured queue and restores its
 });
 
 test('workbench rows open the exact report or appeal within each scope', () => {
-  const reports = workbenchSearch({ board: boardId, realm: 'realm-1', queue: 'reports', cursor: 'page-2' });
+  const reports = workbenchSearch({ place: boardId, realm: 'realm-1', queue: 'reports', cursor: 'page-2' });
   expect(workbenchRowHref({ kind: 'report', id: report.id }, reports)).toContain(`/moderation/cases/${report.id}`);
   expect(workbenchRowHref({ kind: 'report', id: report.id }, reports)).toContain('cursor=page-2');
-  const appeals = workbenchSearch({ board: boardId, queue: 'appeals', cursor: 'appeal-cursor' });
+  const appeals = workbenchSearch({ place: boardId, queue: 'appeals', cursor: 'appeal-cursor' });
   const appealHref = workbenchRowHref({ kind: 'appeal', id: appeal.id }, appeals);
   expect(appealHref).toContain('/moderation/workbench?');
   expect(appealHref).toContain(`case=${appeal.id}`);
   expect(appealHref).toContain('cursor=appeal-cursor');
-  expect(appealHref).toContain(`board=${encodeURIComponent(boardId)}`);
+  expect(appealHref).toContain(`place=${encodeURIComponent(boardId)}`);
   expect(workbenchRowHref({ kind: 'report', id: report.id }, workbenchSearch({ scope: 'catalogue' }))).toBe(
     `/moderation/catalogue?reportId=${encodeURIComponent(report.id)}`,
   );
@@ -246,14 +250,20 @@ test('exact appeal inspection stays independent of the captured sparse page and 
   const calls: unknown[] = [];
   const page = await readWorkbench(
     source({
-      async boardAppeals(board, cursor, inspect) {
-        calls.push([board, cursor, inspect]);
+      async boardAppeals(place, cursor, inspect, publicationKind) {
+        calls.push([place, cursor, inspect, publicationKind]);
         return { appeals: [], next: 'later-page', selectedAppeal: appeal };
       },
     }),
-    workbenchSearch({ board: boardId, queue: 'appeals', cursor: 'captured-page', case: appeal.id }),
+    workbenchSearch({
+      place: boardId,
+      publicationKind: 'review',
+      queue: 'appeals',
+      cursor: 'captured-page',
+      case: appeal.id,
+    }),
   );
-  expect(calls).toEqual([[boardId, 'captured-page', appeal.id]]);
+  expect(calls).toEqual([[boardId, 'captured-page', appeal.id, 'review']]);
   expect(workbenchAppealFromPage(page, appeal.id).state).toBe('ready');
   expect(page.next).toBe('later-page');
   expect(workbenchAppealFromPage(page, 'missing-appeal').state).toBe('unavailable');
@@ -267,13 +277,13 @@ test('the selected report page returns to the workbench snapshot', () => {
       report,
       target: undefined,
       revision: null,
-      queueHref: '/moderation/workbench?queue=reports&board=board-1',
+      queueHref: '/moderation/workbench?queue=reports&place=realm-1',
       isCurrent: () => true,
       register: () => () => {},
       onAction: async () => ({ ok: true }),
     }),
   );
-  expect(markup).toContain('href="/moderation/workbench?queue=reports&amp;board=board-1"');
+  expect(markup).toContain('href="/moderation/workbench?queue=reports&amp;place=realm-1"');
   expect(markup).toContain(m.moderation_workbench_history_return());
   expect(workbenchCaseFromPage({ state: 'ready', reports: [report], targets: [], revisions: [] }, 'other').state).toBe(
     'unavailable',

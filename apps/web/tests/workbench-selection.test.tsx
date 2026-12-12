@@ -1,4 +1,4 @@
-import { expect, mock, test } from 'bun:test';
+import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import type { Report } from '../src/moderation/reports-read';
 import { m } from '../src/paraglide/messages.js';
@@ -9,7 +9,7 @@ const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
 const window = new Window({ url: 'https://site.test/en/moderation/workbench' });
-for (const [key, value] of Object.entries({
+const globals = {
   window,
   document: window.document,
   navigator: window.navigator,
@@ -19,7 +19,9 @@ for (const [key, value] of Object.entries({
   MutationObserver: window.MutationObserver,
   getComputedStyle: window.getComputedStyle.bind(window),
   IS_REACT_ACT_ENVIRONMENT: true,
-}))
+};
+const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 
 const React = await import('react');
@@ -44,14 +46,28 @@ const pending = (id: string, extra: Partial<Report> = {}): Report => ({
   ...extra,
 });
 
-const boardSearch = workbenchSearch({ board: 'board-club', queue: 'reports' });
+const place = 'reading-club';
+const search = workbenchSearch({ place, queue: 'reports' });
+let root: ReturnType<typeof createRoot> | undefined;
+afterEach(async () => {
+  await act(async () => root?.unmount());
+  root = undefined;
+});
+afterAll(async () => {
+  mock.restore();
+  await window.happyDOM.close();
+  for (const [key, descriptor] of saved) {
+    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+    else Reflect.deleteProperty(globalThis, key);
+  }
+});
 
 async function mount(node: React.ReactNode) {
   const host = document.createElement('main');
   document.body.replaceChildren(host);
-  const root = createRoot(host);
+  root = createRoot(host);
   await act(async () => {
-    root.render(node);
+    root!.render(node);
   });
   return host;
 }
@@ -64,12 +80,6 @@ test('selection keeps original revision fields and excludes appeals, resolved ca
   ];
   const page = await readWorkbench(
     {
-      async realms() {
-        return { items: [], next: null };
-      },
-      async boards() {
-        return { items: [], next: null };
-      },
       async boardReports() {
         return { reports: reports.slice(0, 20), next: 'more' };
       },
@@ -83,26 +93,26 @@ test('selection keeps original revision fields and excludes appeals, resolved ca
         };
       },
     },
-    boardSearch,
+    search,
   );
   expect(page.reports[0]?.revisionId).toBe('revision-r1');
   expect(page.reports[1]?.resolvedAt).toBe('2026-10-02T00:00:00.000Z');
-  const loaded = workbenchLoadedReports(page.reports, boardSearch);
+  const loaded = workbenchLoadedReports(page.reports, search);
   expect(loaded.map((report) => report.id)).toEqual([
     'r1',
     ...Array.from({ length: 18 }, (_, index) => `extra-${index}`),
   ]);
   expect(loaded).toHaveLength(19);
-  expect(workbenchLoadedReports(page.reports, workbenchSearch({ board: 'board-club', queue: 'appeals' }))).toEqual([]);
-  expect(workbenchLoadedReports(page.reports, workbenchSearch({ board: 'board-club', queue: 'resolved' }))).toEqual([]);
+  expect(workbenchLoadedReports(page.reports, workbenchSearch({ place, queue: 'appeals' }))).toEqual([]);
+  expect(workbenchLoadedReports(page.reports, workbenchSearch({ place, queue: 'resolved' }))).toEqual([]);
   expect(workbenchLoadedReports(page.reports, workbenchSearch({ scope: 'catalogue', queue: 'reports' }))).toEqual([]);
 });
 
-test('review names the board and selected reports, confirm stops after a failure, and retry keeps the original command', async () => {
+test('review identifies the place and selected reports and keeps the original sender on exact retry', async () => {
   const reports = [pending('r1'), pending('r2'), pending('r3')];
   let current = true;
   const commands: unknown[] = [];
-  const controller = createWorkbenchSelection(reports, boardSearch, () => current);
+  const controller = createWorkbenchSelection(reports, search, () => current);
   controller.selectLoaded();
   controller.toggle('r3');
   expect(controller.getSnapshot().selected).toEqual(['r1', 'r2']);
@@ -110,7 +120,7 @@ test('review names the board and selected reports, confirm stops after a failure
   const host = await mount(
     <WorkbenchSelection
       controller={controller}
-      boardId="board-club"
+      boardId={place}
       reports={reports}
       onAction={async (command) => {
         commands.push(command);
@@ -120,7 +130,7 @@ test('review names the board and selected reports, confirm stops after a failure
     />,
   );
   expect(host.textContent).toContain(
-    m.moderation_workbench_selection_identity({ board: 'board-club', reports: 'r1, r2' }),
+    m.moderation_workbench_selection_identity({ board: place, reports: 'r1, r2' }),
   );
   await act(async () => {
     await controller.confirm(async (command) => {
@@ -135,37 +145,38 @@ test('review names the board and selected reports, confirm stops after a failure
     ['r2', 'conflict'],
   ]);
   expect(commands).toHaveLength(2);
-  const retry = createWorkbenchSelection(reports, boardSearch, () => current);
+  const retry = createWorkbenchSelection(reports, search, () => current);
   retry.toggle('r1');
   retry.toggle('r2');
   retry.review();
   const keys: string[] = [];
   await retry.confirm(async (command) => {
     keys.push(command.idempotencyKey);
-    return command.reportId === 'r1' ? { ok: true } : { ok: false, state: 'uncertain' };
+    return keys.length === 2 ? { ok: false, state: 'uncertain' } : { ok: true };
   });
   expect(retry.getSnapshot().items.map((item) => item.state)).toEqual(['dismissed', 'uncertain']);
-  await retry.retry('r2', async (command) => {
-    expect(command.idempotencyKey).toBe(keys[1]);
-    expect(command.reportId).toBe('r2');
-    return { ok: true };
+  await retry.retry('r2', async () => {
+    throw new Error('The replacement sender must never dispatch the original command');
   });
+  expect(keys).toHaveLength(3);
+  expect(keys[2]).toBe(keys[1]);
+  expect(keys[1]).not.toBe(keys[0]);
   expect(retry.getSnapshot().items.map((item) => item.state)).toEqual(['dismissed', 'dismissed']);
   current = false;
-  const retired = createWorkbenchSelection(reports, boardSearch, () => current);
+  const retired = createWorkbenchSelection(reports, search, () => current);
   retired.selectLoaded();
   expect(retired.getSnapshot().selected).toEqual([]);
 });
 
 test('replacing the workbench reading retires selection, and locales keep interpolation', async () => {
   const reports = [pending('r1')];
-  const controller = createWorkbenchSelection(reports, boardSearch, () => true);
+  const controller = createWorkbenchSelection(reports, search, () => true);
   controller.selectLoaded();
   const host = await mount(
     <WorkbenchView
       page={{
         state: 'ready',
-        search: boardSearch,
+        search,
         realms: [],
         realmsNext: null,
         boards: [],
@@ -193,14 +204,14 @@ test('replacing the workbench reading retires selection, and locales keep interp
   );
   expect(host.querySelector('a[href*="/moderation/cases/r1"]')).toBeTruthy();
   expect(host.textContent).toContain(m.moderation_bulk_select_report({ number: 1 }));
-  controller.retire();
+  await act(async () => controller.retire());
   expect(controller.selectable('r1')).toBe(false);
   const locale = getLocale();
   try {
     for (const next of ['en', 'de', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'] as const) {
       await setLocale(next, { reload: false });
-      const text = m.moderation_workbench_selection_identity({ board: 'board-club', reports: 'r1' });
-      expect(text).toContain('board-club');
+      const text = m.moderation_workbench_selection_identity({ board: place, reports: 'r1' });
+      expect(text).toContain(place);
       expect(text).toContain('r1');
     }
   } finally {
