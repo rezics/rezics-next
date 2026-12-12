@@ -160,7 +160,15 @@ transaction, authority and retention invariants match.
 ### Content identity, publication and routed presentation
 
 The content owner assigns the identity of a work, release, document or post. A route, publication or new
-presentation continues to address that identity. Realms and Zones share routed site capabilities. Each product owns its resource identities, lifecycle and Access actions.
+presentation continues to address that identity. Each product owns its resource identities, lifecycle
+and Access actions.
+
+A [Realm](../services/kernel/src/community/README.md#realm-commands-and-reads) can host discussions,
+admit members and enforce moderation decisions from its first day. Its optional Context selects an
+editorial view of the encyclopedia. While the Realm has no Context, catalogue features stay absent.
+Selecting a Context later keeps the same Realm and discussions. A chapter can likewise cite a Subject
+without becoming a catalogue entry. The manuscript owns the references on each saved version, and
+the encyclopedia decides which entries the reader can open.
 
 A Realm publication records which content is admitted in that venue and which venue rules apply. A Zone route
 selects a configured document over its admitted catalogue scope or mounted Collection. A scoped route resolves
