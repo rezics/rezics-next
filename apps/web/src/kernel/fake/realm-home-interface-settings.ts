@@ -5,7 +5,7 @@ import type { NativeRealmHomePage } from '../../community/realm-home-native';
 import { boardPinAdviceInput } from '../../threads/board-pins/advice';
 import type { FakeRoute } from '../fake-modules';
 import { storyAccountId } from './identities';
-import { interfaceRealmHome, interfaceRealmId } from './realm-home-interface';
+import { interfaceRealmHome, interfaceRealmId, participationAccountId } from './realm-home-interface';
 
 const home = interfaceRealmHome(true);
 export const realmSettingsOwnerId = home.realm.creator!;
@@ -186,6 +186,8 @@ export const routes: FakeRoute[] = [
     story: async ({ request }) => {
       if (request.headers.get('authorization') !== 'Bearer recorded-story-token') return;
       const viewer = storyAccountId();
+      // The public participation fixture owns this reader's exact Join advice.
+      if (viewer === participationAccountId) return;
       const { resources } = (await request.json()) as { resources: { id: string; type: string }[] };
       const advice = (resource: (typeof resources)[number]) => {
         if (resource.type !== 'community.realm' || resource.id !== interfaceRealmId) return;

@@ -1,13 +1,13 @@
-import { Button } from '@rezics/ui/shadcn/button';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
-import { useEffect, useId, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { m } from '../paraglide/messages.js';
 import { browserObservation } from '../session/observation';
 import { useSession } from '../session/query';
 import { economyHref, walletFundingHref, type EconomyDestination, type MarketSearch } from './address';
 import { AuctionView } from './auctions';
-import { EconomyFrame, EconomyNotice } from './frame';
+import { EconomyFrame, EconomyLink, EconomyNotice } from './frame';
 import { ItemView } from './items';
 import { PredictionView } from './prediction';
 import { SellerItemView } from './seller-item';
@@ -30,7 +30,7 @@ export function EconomyCurrent({
 }: {
   destination: EconomyDestination;
   locale: string;
-  navigateMarket?: (search: MarketSearch) => void;
+  navigateMarket?: (search: MarketSearch, hash?: 'market-sell') => void;
 }) {
   const client = useQueryClient();
   const fragment = useLocation({ select: (location) => location.hash });
@@ -48,8 +48,9 @@ export function EconomyCurrent({
     };
   }, [href]);
 
+  const queryKey = ['economy', visit, observation?.subject, observation?.id, href];
   const page = useQuery({
-    queryKey: ['economy', visit, observation?.subject, observation?.id, href],
+    queryKey,
     queryFn: ({ signal }) =>
       readEconomyPage({ data: { subject: observation!.subject, locale, address: destination }, signal }),
     enabled: observation !== null && typeof window !== 'undefined',
@@ -63,7 +64,14 @@ export function EconomyCurrent({
 
   const requested = destination.kind === 'wallet' ? 'wallet' : (destination.search.panel ?? 'spot');
   const { refetch } = page;
-  const refresh = () => void refetch({ cancelRefetch: false });
+  const [manualRead, setManualRead] = useState<string>();
+  useLoadingFeedback(manualRead === href && page.isFetching);
+  const refresh = () => void refetch();
+  function refreshPage() {
+    if (page.isFetching) return;
+    setManualRead(href);
+    void refetch().finally(() => setManualRead(undefined));
+  }
   useEffect(() => {
     if (!observation) return;
     const restored = (event: PageTransitionEvent) => {
@@ -77,7 +85,7 @@ export function EconomyCurrent({
       ? 'denied'
       : session.state === 'unavailable'
         ? 'unavailable'
-        : !observation || page.isPending || page.isFetching
+        : !observation || page.isPending
           ? 'loading'
           : page.data?.kind === 'denied' || page.data?.kind === 'missing' || page.data?.kind === 'unavailable'
             ? page.data.kind
@@ -87,14 +95,24 @@ export function EconomyCurrent({
   const data = page.data;
   const focusedAddress = useRef<string | null>(null);
   useEffect(() => {
-    const address = `${href}#${fragment}`;
+    const search = destination.kind === 'market' ? destination.search : null;
+    const target =
+      fragment ||
+      (search?.receipt ? 'market-receipt' : search?.auction ? 'market-auction' : search?.order ? 'market-order' : '');
+    const address = `${href}#${target}`;
     if (focusedAddress.current === address || failure) return;
     focusedAddress.current = address;
-    if (data?.kind !== 'wallet' || !walletSectionIds.some((section) => section === fragment)) return;
-    const heading = document.getElementById(fragment);
+    if (!target || !data || !('admission' in data)) return;
+    const heading = document.getElementById(target);
+    if (
+      data.kind === 'wallet'
+        ? !walletSectionIds.some((section) => section === target)
+        : !heading?.hasAttribute('data-market-heading')
+    )
+      return;
     heading?.focus({ preventScroll: true });
     heading?.closest('section')?.scrollIntoView({ block: 'start' });
-  }, [data?.kind, failure, fragment, href]);
+  }, [data?.kind, destination, failure, fragment, href]);
 
   if (failure || !observation || !data || !('admission' in data)) {
     const restart = economyHref(
@@ -106,7 +124,23 @@ export function EconomyCurrent({
 
     return (
       <EconomyFrame current={requested} locale={locale}>
-        <EconomyNotice kind={failure ?? 'unavailable'} retry={observation ? refresh : undefined} restart={restart} />
+        {failure === 'loading' ? (
+          <>
+            <div className="[@media(scripting:none)]:hidden">
+              <EconomyNotice kind="loading" />
+            </div>
+            <noscript>
+              <p>{m.rw_economy_script_required()}</p>
+              <EconomyLink href={`/${locale}/settings#account`}>{m.payment_methods_back()}</EconomyLink>
+            </noscript>
+          </>
+        ) : (
+          <EconomyNotice
+            kind={failure ?? 'unavailable'}
+            retry={observation ? refreshPage : undefined}
+            restart={restart}
+          />
+        )}
       </EconomyFrame>
     );
   }
@@ -115,6 +149,11 @@ export function EconomyCurrent({
     const live = owner.getSnapshot();
     return mounted.current === href && live.state === 'signed-in' && live.observation === observation;
   };
+  function withdrawAccess() {
+    // Retire the private render before any older read can complete.
+    void client.cancelQueries({ queryKey, exact: true });
+    client.setQueryData(queryKey, { kind: 'denied' });
+  }
   const submit: SubmitEconomyCommand = async (command) => {
     if (!stillOwns() || !session.csrfToken) return { kind: 'denied' };
     try {
@@ -123,7 +162,10 @@ export function EconomyCurrent({
         headers: { 'X-CSRF-Token': session.csrfToken },
       });
       if (!stillOwns()) return { kind: 'denied' };
-      if (result.kind === 'denied' && !result.transferUnavailable) refresh();
+      if (result.kind === 'denied' && !result.transferUnavailable) {
+        withdrawAccess();
+        refresh();
+      }
       return result;
     } catch {
       return { kind: 'uncertain' };
@@ -136,7 +178,10 @@ export function EconomyCurrent({
       refresh();
       return;
     }
-    navigateMarket({ ...search, panel: 'items', item, ...(cancelledListing ? { cancelledListing } : {}) });
+    navigateMarket(
+      { ...search, panel: 'items', item, ...(cancelledListing ? { cancelledListing } : {}) },
+      'market-sell',
+    );
   };
   const walletActions =
     data.kind === 'wallet' && destination.kind === 'wallet' && !destination.search.transaction
@@ -153,7 +198,9 @@ export function EconomyCurrent({
                 const result = await readEconomyTransferRecipient({
                   data: { subject: observation.subject, locale, handle },
                 });
-                return stillOwns() ? result : { kind: 'denied' };
+                if (!stillOwns()) return { kind: 'denied' };
+                if (result.kind === 'denied') withdrawAccess();
+                return result;
               }}
               submit={submit}
             />
@@ -176,7 +223,7 @@ export function EconomyCurrent({
                     signal,
                   });
                   if (!stillOwns()) return { kind: 'denied' };
-                  if (result.kind === 'denied') refresh();
+                  if (result.kind === 'denied') withdrawAccess();
                   return result;
                 }}
                 openIntent={(intent) => {
@@ -190,18 +237,20 @@ export function EconomyCurrent({
       : {};
 
   return (
-    <EconomyFrame current={data.kind} admission={data.admission} locale={locale}>
-      {data.kind !== 'wallet' && (
-        <Button size="sm" variant="outline" onClick={refresh}>
-          {m.economy_refresh()}
-        </Button>
-      )}
+    <EconomyFrame
+      key={JSON.stringify([observation.id, href])}
+      current={data.kind}
+      admission={data.admission}
+      locale={locale}
+      selected={Object.keys(destination.search).some((key) => key !== 'panel')}
+      refresh={refreshPage}
+      refreshing={page.isFetching}
+    >
       {data.kind === 'wallet' && destination.kind === 'wallet' && (
         <WalletView
           data={data.data}
           search={destination.search}
           locale={locale}
-          refresh={refresh}
           {...walletActions}
           readForExport={async (signal) => {
             if (signal.aborted || !stillOwns()) return null;
@@ -210,7 +259,7 @@ export function EconomyCurrent({
               signal,
             });
             if (signal.aborted || !stillOwns()) return null;
-            if (current.kind === 'denied') refresh();
+            if (current.kind === 'denied') withdrawAccess();
             return current.kind === 'wallet' ? current.data : null;
           }}
         />
@@ -258,7 +307,7 @@ export function EconomyCurrent({
           findItem={(item) => {
             if (!stillOwns()) return;
             if (item === destination.search.item) refresh();
-            else navigateMarket({ ...destination.search, panel: 'auctions', item });
+            else navigateMarket({ ...destination.search, panel: 'auctions', item }, 'market-sell');
           }}
           submit={submit}
           readAccepted={(auction) => {
@@ -269,39 +318,40 @@ export function EconomyCurrent({
         />
       )}
       {data.kind === 'items' && destination.kind === 'market' && (
-        <>
-          {data.seller && navigateMarket && (
-            <SellerItemView
-              key={`${observation.subject}:${destination.search.item ?? ''}`}
-              data={data.seller}
-              locale={locale}
-              subject={observation.subject}
-              canList={!!session.csrfToken && data.admission.listItem}
-              canCancel={!!session.csrfToken && data.admission.cancelListing}
-              findItem={readSellerItem}
-              submit={submit}
-              readAccepted={(command, listingId) =>
-                readSellerItem(command.item, command.kind === 'cancel-listing' ? listingId : undefined)
-              }
-            />
-          )}
-          <ItemView
-            data={data.data}
-            search={destination.search}
-            locale={locale}
-            subject={observation.subject}
-            canBuy={!!session.csrfToken && data.admission.buyItem}
-            ownedListingId={
-              data.seller?.ownedItem.kind === 'ready' ? (data.seller.ownedItem.item.listing?.listingId ?? null) : null
-            }
-            submit={submit}
-            readAccepted={(receipt) => {
-              if (!stillOwns() || !navigateMarket) return;
-              if (destination.search.receipt === receipt) refresh();
-              else navigateMarket({ panel: 'items', receipt });
-            }}
-          />
-        </>
+        <ItemView
+          seller={
+            data.seller &&
+            navigateMarket && (
+              <SellerItemView
+                key={`${observation.subject}:${destination.search.item ?? ''}`}
+                data={data.seller}
+                locale={locale}
+                subject={observation.subject}
+                canList={!!session.csrfToken && data.admission.listItem}
+                canCancel={!!session.csrfToken && data.admission.cancelListing}
+                findItem={readSellerItem}
+                submit={submit}
+                readAccepted={(command, listingId) =>
+                  readSellerItem(command.item, command.kind === 'cancel-listing' ? listingId : undefined)
+                }
+              />
+            )
+          }
+          data={data.data}
+          search={destination.search}
+          locale={locale}
+          subject={observation.subject}
+          canBuy={!!session.csrfToken && data.admission.buyItem}
+          ownedListingId={
+            data.seller?.ownedItem.kind === 'ready' ? (data.seller.ownedItem.item.listing?.listingId ?? null) : null
+          }
+          submit={submit}
+          readAccepted={(receipt) => {
+            if (!stillOwns() || !navigateMarket) return;
+            if (destination.search.receipt === receipt) refresh();
+            else navigateMarket({ ...destination.search, panel: 'items', receipt });
+          }}
+        />
       )}
     </EconomyFrame>
   );

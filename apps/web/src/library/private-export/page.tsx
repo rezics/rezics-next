@@ -1,3 +1,4 @@
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { useOperation } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
@@ -184,6 +185,7 @@ export function ExportVisitView({
 }) {
   const headingId = useId();
   const locked = snap.notice?.kind === 'unknown';
+  useLoadingFeedback(snap.busy);
   const complete = snap.stage === 'ready' || snap.stage === 'empty' || snap.stage === 'save-failed';
   const terminal =
     snap.stage === 'cancelled' ||
@@ -192,11 +194,13 @@ export function ExportVisitView({
     snap.stage === 'conflict' ||
     snap.stage === 'limit' ||
     snap.stage === 'denied' ||
-    snap.stage === 'unavailable';
+    snap.stage === 'unavailable'
+      ? snap.stage
+      : null;
   const text = noticeText(snap.notice);
 
   return (
-    <main className="h-auto mx-auto w-full max-w-3xl space-y-6 px-4 py-6 [overflow-wrap:anywhere]">
+    <main className="mx-auto min-w-0 w-full max-w-4xl space-y-6 px-4 py-5 sm:py-7 [overflow-wrap:anywhere]">
       <PageHeading>{m.library_export_title()}</PageHeading>
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {announcement(snap)}
@@ -206,15 +210,16 @@ export function ExportVisitView({
           ref={headingRef}
           id={headingId}
           tabIndex={-1}
-          className="text-xl font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+          className={
+            snap.stage === 'coverage' && !locked
+              ? 'sr-only focus:not-sr-only focus:text-xl focus:font-semibold'
+              : 'text-xl font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-ring'
+          }
         >
           {stageHeading(snap)}
         </h2>
         {locked ? (
-          <div
-            className="space-y-3 rounded-lg border border-amber-600/40 bg-amber-500/5 p-4"
-            data-export-outcome="unknown"
-          >
+          <div className="space-y-3 border-l-2 border-primary pl-4" data-export-outcome="unknown">
             <p>{text}</p>
             <ExportAction type="button" disabled={snap.busy} onClick={(event) => onAction(event, 'retryUnknown')}>
               {m.library_export_retry_command()}
@@ -260,15 +265,11 @@ export function ExportVisitView({
           )
         ) : null}
         {terminal ? (
-          <ExportTerminal
-            stage={snap.stage as 'cancelled' | 'stale' | 'expired' | 'conflict' | 'limit' | 'denied' | 'unavailable'}
-            notice={text}
-            onRestart={(event) => onAction(event, 'restart')}
-          />
+          <ExportTerminal stage={terminal} notice={text} onRestart={(event) => onAction(event, 'restart')} />
         ) : null}
       </section>
-      {passageNotebook}
       <ArchiveRecoveryDestinations current="export" />
+      {passageNotebook}
       {!terminal ? <LibraryReturnLink /> : null}
       <ExportDeparture
         active={snap.stage !== 'coverage' && !terminal}

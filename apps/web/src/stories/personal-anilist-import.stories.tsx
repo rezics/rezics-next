@@ -1,4 +1,6 @@
 import { useMemo } from 'react';
+import { expect, userEvent, within } from 'storybook/test';
+import { m } from '../paraglide/messages.js';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { PersonalAniListImportPage } from '../library/personal-anilist-import/page';
 import { AniListImportPortContext } from '../library/personal-anilist-import/port';
@@ -382,3 +384,25 @@ export const RetainedEdgeFirst: Story = { args: { navigation: 'retained-edge' } 
 
 export const ReplacementCleanupUnknown: Story = { args: { cleanup: 'unknown' } };
 export const ReplacementCleanupUnavailable: Story = { args: { cleanup: 'unavailable' } };
+
+export const ScoreScaleAndPreview: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const sample = JSON.stringify(titles.map((_, index) => makeSource(index).evidence));
+    await userEvent.upload(
+      await canvas.findByLabelText(m.library_anilist_file_label()),
+      new File([sample], 'list.json', { type: 'application/json' }),
+    );
+    const scale = canvas.getByRole('combobox', { name: m.library_anilist_score_format() });
+    await expect(scale).toHaveValue('');
+    await userEvent.selectOptions(scale, 'POINT_10');
+    await expect(scale).toHaveValue('POINT_10');
+    await userEvent.click(canvas.getByRole('button', { name: m.library_anilist_upload() }));
+    await expect(await canvas.findByText(m.rw_portability_reviewed({ count: 0 }))).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.library_anilist_continue_confirm() })).toBeDisabled();
+    await expect(canvas.getByRole('link', { name: m.library_anilist_return_library() })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/library$/),
+    );
+  },
+};

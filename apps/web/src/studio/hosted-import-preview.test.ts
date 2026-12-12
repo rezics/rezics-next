@@ -125,6 +125,34 @@ test('previews a complete compressed EPUB in spine order, with navigation labels
     expect(canonical).not.toContain('private active markup');
   }));
 
+test('EPUB preserves references and moves detached footnotes after the chapter in source order', () =>
+  withXml(async () => {
+    const content = [
+      '<p>A <a href="https://example.test/map">map</a><a epub:type="noteref" href="#north">1</a></p>',
+      '<aside epub:type="footnote" id="north"><p>North bank</p></aside>',
+      '<p>Cross the river<a epub:type="noteref" href="#south">2</a></p>',
+      '<aside epub:type="footnote" id="south"><p>South bank</p></aside>',
+    ].join('');
+    const archive = zip({ ...files, 'book/b.xhtml': chapter('Crossing', content) });
+    const preview = await previewHostedImport([new File([archive], 'notes.epub')]);
+    const first = preview.chapters[0]!.document;
+    const blocks = first.doc.content ?? [];
+    expect(blocks.map((node) => node.type)).toEqual([
+      'paragraph',
+      'paragraph',
+      'footnoteDefinition',
+      'footnoteDefinition',
+    ]);
+    expect(blocks.slice(2).map((node) => node.attrs?.label)).toEqual(['north', 'south']);
+    const references = blocks.flatMap(
+      (node) => node.content?.filter((item) => item.type === 'footnoteReference') ?? [],
+    );
+    expect(references.map((node) => node.attrs?.label)).toEqual(['north', 'south']);
+    expect(serializeDocument(first)).toContain('https://example.test/map');
+    expect(documentText(first)).toContain('North bank');
+    expect(documentText(first)).toContain('South bank');
+  }));
+
 test('previews separately chosen Markdown chapters using canonical body snapshots and selected order', async () => {
   const preview = await previewHostedImport([
     new File(

@@ -102,7 +102,7 @@ test('Shared creator edition summaries preserve fixed identity state licence and
     for (const [index, edition] of [published, draft, withdrawn].entries()) {
       const row = rows[index]!;
       expect(row.getAttribute('data-slot')).toBe('list-row');
-      expect(row.parentElement?.className).not.toMatch(/divide-|border/);
+      expect(row.parentElement?.classList.contains('divide-y')).toBe(true);
       expect(
         row.querySelector('li, a a, a button, a summary, h2 a, img, [data-content-item-slot="visual"]'),
       ).toBeNull();

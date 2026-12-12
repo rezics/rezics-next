@@ -7,6 +7,44 @@ keep their existing APIs and authority. A selected scalar `schema:name` statemen
 Scripts and agents can use the [on-demand importer](../services/importer/README.md#on-demand-contribution)
 to submit a cited candidate through the same native proposal API.
 
+## Choosing a creation page
+
+At `/{locale}/catalogue/new`, a contributor can search all released Types by name prefix or exact ID, or
+follow a named shortcut. The four groups describe tasks. Links are existing standalone creation destinations
+and make no assertion about availability or permission. A work or ISBN is still required for Publication.
+A related-work visit keeps its offered targets and return controls separate from the standalone directory.
+
+The [desktop reference review of 2026-12-12](../ref/web/reference-structure.md#outside-references) found
+named groups of links in LINUX DO and a visible selected category beside GitHub Discussions results.
+Use those two patterns to make the first choice easy to scan and to keep the current Type identifiable
+when the search is reopened. Show two groups across on wide screens and one on phones. Each link wraps
+within its row. The shortcuts add no reads, counts or per-Type sections.
+
+The direct form opens after an exact current descriptor read. A specialist Type opens its editor in a new
+tab and leaves the generic draft in place. Change type reopens the last search and cursor. Escape returns
+focus to that control. A failed choice leaves the prior selection intact. Keyboard Add a language focuses
+the new language input. On wide screens the name sits beside its data language and the description beside
+aliases. On phones the same controls stack in reading order. A separate review precedes the generic write.
+A standalone editor links back to Subject types through normal departure protection. Visits carrying work,
+series or private handoff context retain their own navigation.
+
+### Creation regression matrix
+
+Exercise the localized routes at 390 × 844 and 1280 × 900. Use the [Create Subject stories](../apps/web/src/stories/catalogue-create.stories.tsx)
+for entry, directory and review, then the specialist examples for their own fields and admission. Confirm Back,
+reload and authority changes in the mounted application. Each row below is an acceptance requirement.
+
+| Visit under `/catalogue/` | What to verify |
+| --- | --- |
+| `new` → `literary`, `manga`, `story-arc`, `character` | Reach all four by keyboard. Identify the work, series, volume or independent identity. Return from Manga to the grouped directory. A work-bound visit keeps its source. |
+| `new` → `screen`, `game`, `addon` | Preserve season and episode choices, release-specific fields and allowed base-work targets. Switching Type keeps the owning editor's draft policy. |
+| `new` → `people`, `concept`, `recipe` | Keep people and organizations distinct, retain classification and credit handoffs, and require current recipe review. |
+| `new` → `album`, `music-context`, `file` | Check album review, configured music Types, files and release groups. Empty or withdrawn definitions grant no write. |
+| `publication?work=…` or `publication?isbn=…` | Resolve the work before review. Return to that work and retain exact-ID recovery. No unbound shortcut. |
+| `new` with a generic Type | Compare sparse, delayed, failed, stale, empty and long multilingual results. Change Type and cancel. Edit a language from review. Retain the draft through rejection and retry the exact command after uncertain delivery. |
+| `new` as guest or refused contributor | Search for matches without a write. Sign-in returns to the localized visit. Recheck authority on confirmation. A failed match search requires explicit acknowledgement. |
+| `new?relatedWorkHandoff=…` | Reject expired and foreign visits. An admitted visit retains exact relation targets, its source and the return to the private draft. |
+
 ## Browser flow: direct generic identity intake
 
 The direct `/{locale}/catalogue/new` visit asks for the current released Type and explicit data language, then
@@ -1389,6 +1427,12 @@ a neighbour. The exact returned UUID is reread before offering the readable publ
 the original work. Unknown delivery retries the sealed body and key; a confirmed unread result retries only the
 read. Returning or changing language after a confirmed result cannot create another publication.
 
+The independent-identity confirmation sits with the selected grain, before the language rows. Review takes
+focus. Editing the work assertion returns focus to that exact holder and keeps evidence on every other holder.
+While the final eligibility read is pending, the reviewed values stay visible and cannot be edited or submitted
+again. A refusal leaves the review intact. Field help keeps the canonical publication return with its exact Work
+and optional validated ISBN.
+
 ### Observe current publication creation authority
 
 - Touches: one disclosed work, independently bounded definitions, one Global Context `subject.create` action observation, and existing target/suggestion readers.
@@ -1466,6 +1510,24 @@ are not definition changes. Comparison does not require the return URL, but the 
 Decision: comparison reads stay bounded to the active pointer and the two exact releases; Type directory
 search is not used. Opening, switching and closing comparison keeps the original editor return, including
 its field and statement.
+
+Keep the selected Type ID beside its meaning. Show label-prefix results and the selected Type together on
+desktop. On phones keep the result list short enough to reach the selection. During paging and prefix changes
+keep the previous rows visible and busy until the new page resolves. A different address retires local choices.
+
+### Publish a definition
+
+A publisher opens a separate visit scoped to the platform or one exact Context. The opening and imported
+preview must both admit each operation. Compare the candidate with its own editorial head. Include additions,
+changes and removals for Types and properties or extension terms, preserving full identifiers. A first extension
+has no prior extension head even when its base release is active.
+
+Publishing and activation are separate decisions. Verify the returned digest or build root before activation.
+A failed verification retries the read alone. An uncertain write retains its original command and key. A stale
+activation requires another comparison and explicit activation. A closed grant removes the file and actions.
+After activation, creating a Subject requires a deliberate Type choice and separate current creation eligibility.
+Only link to the resulting Subject after reading back its exact UUID and Type. These decisions add no scans or
+polling to the bounded import, build and point reads.
 
 ## Browser flow: music-context creation
 

@@ -200,7 +200,10 @@ export function CurrentViewerOwnVotesPage({
   );
 }
 
-/** The page state and interaction owner; stories inject the same command/readback boundary. */
+const windowLink =
+  'inline-flex min-h-11 max-w-full items-center text-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2';
+
+/** The page state and interaction owner. Stories inject the same command/readback boundary. */
 export function OwnVotesWorkspace({
   state,
   page,
@@ -558,11 +561,13 @@ export function OwnVotesWorkspace({
   };
 
   return (
-    <main ref={workspace} className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6 sm:px-6 sm:py-10">
-      <PageHeading ref={headingRef} tabIndex={-1}>
-        {m.library_my_ratings_heading()}
-      </PageHeading>
-      <p className="max-w-3xl text-muted-foreground">{m.library_my_ratings_description()}</p>
+    <main ref={workspace} className="mx-auto min-w-0 w-full max-w-4xl space-y-5 px-4 py-6 [overflow-wrap:anywhere]">
+      <header className="space-y-2">
+        <PageHeading ref={headingRef} tabIndex={-1}>
+          {m.library_my_ratings_heading()}
+        </PageHeading>
+        <p className="max-w-prose text-muted-foreground">{m.library_my_ratings_description()}</p>
+      </header>
       {message ? (
         <section
           className="space-y-3"
@@ -574,7 +579,7 @@ export function OwnVotesWorkspace({
           ) : null}
           {visibleState === 'invalid-cursor' && firstAvailable ? (
             <Link
-              className="inline-flex items-center underline"
+              className={windowLink}
               to="/library/ratings"
               onClick={(event: MouseEvent<HTMLAnchorElement>) => navigateLink(event, { kind: 'first', cursor: null })}
             >
@@ -660,7 +665,7 @@ export function OwnVotesWorkspace({
           <nav className="flex flex-wrap items-center gap-x-5 gap-y-2" aria-label={m.library_my_ratings_heading()}>
             {cursor !== null ? (
               <Link
-                className="inline-flex items-center underline"
+                className={windowLink}
                 to="/library/ratings"
                 onClick={(event: MouseEvent<HTMLAnchorElement>) => navigateLink(event, { kind: 'first', cursor: null })}
               >
@@ -669,7 +674,7 @@ export function OwnVotesWorkspace({
             ) : null}
             {hasPrevious ? (
               <Link
-                className="inline-flex items-center underline"
+                className={windowLink}
                 to="/library/ratings"
                 search={previousCursor === null ? {} : { cursor: previousCursor }}
                 onClick={(event: MouseEvent<HTMLAnchorElement>) =>
@@ -681,7 +686,7 @@ export function OwnVotesWorkspace({
             ) : null}
             {visiblePage.next ? (
               <Link
-                className="inline-flex items-center underline"
+                className={windowLink}
                 to="/library/ratings"
                 search={{ cursor: visiblePage.next }}
                 onClick={(event: MouseEvent<HTMLAnchorElement>) =>

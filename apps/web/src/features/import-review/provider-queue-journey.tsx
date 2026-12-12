@@ -178,19 +178,31 @@ export function ProviderQueueJourney({
     );
   return (
     <>
-      <ProviderQueue
-        key={`${admission.id}:${visit.id}`}
-        personReviewHref="#provider-person-review"
-        transport={bound.transport}
-        contexts={bound.contexts}
-        current={visit.live}
-        canWrite={!!admission.csrfToken}
-        initialReturn={restored.visit}
-        onReviewCandidate={(state) => {
-          return visit.live() ? !!saveProviderQueueReturn(source, admission, state) : false;
-        }}
-      />
-      <div id="provider-person-review" tabIndex={-1} className="scroll-mt-20">
+      <div id="provider-review-queue" tabIndex={-1} className="min-w-0 scroll-mt-24">
+        <ProviderQueue
+          key={`${admission.id}:${visit.id}`}
+          personReviewHref="#provider-person-review"
+          transport={bound.transport}
+          contexts={bound.contexts}
+          current={visit.live}
+          canWrite={!!admission.csrfToken}
+          initialReturn={restored.visit}
+          onReviewCandidate={(state) => {
+            return visit.live() ? !!saveProviderQueueReturn(source, admission, state) : false;
+          }}
+        />
+      </div>
+      <div
+        id="provider-person-review"
+        tabIndex={-1}
+        className="mx-auto mt-10 w-full max-w-5xl min-w-0 scroll-mt-24 border-t pt-5"
+      >
+        <a
+          href="#provider-review-queue"
+          className="mb-2 inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground underline underline-offset-4"
+        >
+          {m.prq_return_to_queue()}
+        </a>
         <ProviderPersonReview
           key={`persons:${admission.id}:${visit.id}`}
           transport={bound.persons}

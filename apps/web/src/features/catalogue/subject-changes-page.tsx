@@ -1,5 +1,7 @@
 import { useCatalogueLifetime, type CandidateSessionLease } from '../../subject/candidate-lifetime';
 import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type MouseEvent, type Ref } from 'react';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { SubjectFrame, ViewHeading } from '../pages/subject-frame';
@@ -58,9 +60,9 @@ type Props = {
   relationSelection?: RelationHistorySelection;
 };
 const actionClassName =
-  'relative z-10 h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'relative z-10 h-auto min-h-11 min-w-11 max-w-full whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const currentLinkClassName =
-  'relative z-10 inline-flex max-w-full items-center whitespace-normal underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'relative z-10 inline-flex min-h-11 min-w-11 max-w-full items-center whitespace-normal underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 function Failure({ failure, locale }: { failure: ChangesFailure; locale: string }) {
   const o = { locale: locale as never };
@@ -118,6 +120,7 @@ export function SubjectChangesPage({
 }: Props) {
   const [adoptionsOnly, setAdoptionsOnly] = useState(false);
   const explanationHeadingId = useId();
+  const filterId = useId();
   const o = { locale: locale as never };
   const busy = !!state.loading;
   const page = state.page;
@@ -187,11 +190,57 @@ export function SubjectChangesPage({
         </RelationHistorySelectionView>
       </section>
     );
+  // A single live explanation follows its trigger, even on a phone or a long continuation.
+  const explanation = (
+    <section
+      id={`${explanationHeadingId}-panel`}
+      aria-labelledby={explanationHeadingId}
+      className="min-w-0 md:col-start-2"
+    >
+      <ContentItemFrame as="div" className="min-w-0 space-y-4 py-3 md:py-1">
+        <ContentItemHeading
+          level={2}
+          id={explanationHeadingId}
+          tabIndex={-1}
+          data-changes-focus="detail"
+          className="scroll-mt-24 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          {selected !== undefined
+            ? m.changes_revision({ revision: String(selected) }, o)
+            : m.changes_explanation({}, o)}
+        </ContentItemHeading>
+        {selected === undefined && <p className="text-muted-foreground">{m.changes_choose({}, o)}</p>}
+        {showSelection && state.loading === 'detail' && <p role="status">{m.changes_detail_loading({}, o)}</p>}
+        {detailState && detailState.kind !== 'ready' && (
+          <div className="space-y-3" tabIndex={-1} data-changes-focus="detail-failure">
+            <Failure failure={detailState} locale={locale} />
+            {onDetailRetry && (
+              <Button variant="outline" className={actionClassName} disabled={busy} onClick={onDetailRetry}>
+                {m.changes_retry_detail({}, o)}
+              </Button>
+            )}
+          </div>
+        )}
+        {detail && !reading && <p className="text-sm text-muted-foreground">{m.changes_current_notice({}, o)}</p>}
+        {detail && (
+          <ChangeExplanation
+            detail={detail}
+            revision={detail.revision}
+            locale={locale}
+            pageHref={page?.href}
+            onReviewCandidate={onReviewCandidate}
+            currentOperations={state.currentOperations ?? detailState?.currentOperations}
+            onCorrectCurrent={onCorrectCurrent}
+          />
+        )}
+      </ContentItemFrame>
+    </section>
+  );
   return (
     <article
       ref={rootRef}
       data-slot="subject-changes"
-      className="flex min-w-0 flex-col gap-8 [overflow-wrap:anywhere]"
+      className="mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-5 [overflow-wrap:anywhere]"
       aria-busy={busy}
     >
       {page && (
@@ -211,9 +260,6 @@ export function SubjectChangesPage({
               <a className={currentLinkClassName} href={page.href}>
                 {m.changes_current({}, o)}
               </a>
-              <span aria-current="page" className="font-medium">
-                {m.changes_title({}, o)}
-              </span>
             </nav>
           }
         />
@@ -250,21 +296,25 @@ export function SubjectChangesPage({
         </div>
       )}
       {page && (
-        <div className="grid min-w-0 gap-8 md:grid-cols-[minmax(12rem,1fr)_minmax(0,2fr)]">
-          <section className="min-w-0 space-y-4" aria-label={m.changes_revisions({}, o)}>
-            <ContentItemHeading level={2} className="text-xl font-semibold">
-              {m.changes_revisions({}, o)}
-            </ContentItemHeading>
-            <label className="flex min-h-7 w-fit max-w-full items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="size-4 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                checked={adoptionsOnly}
-                disabled={busy}
-                onChange={(event) => setAdoptionsOnly(event.currentTarget.checked)}
-              />
-              {m.changes_adoptions_only({}, o)}
-            </label>
+        <div className="min-w-0">
+          <section className="min-w-0 space-y-3" aria-label={m.changes_revisions({}, o)}>
+            <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-1">
+              <ContentItemHeading level={2} className="text-xl font-semibold">
+                {m.changes_revisions({}, o)}
+              </ContentItemHeading>
+              <Field orientation="horizontal" className="w-fit min-w-0 max-w-full">
+                <Checkbox
+                  id={filterId}
+                  checked={adoptionsOnly}
+                  disabled={busy}
+                  onCheckedChange={(checked) => setAdoptionsOnly(checked === true)}
+                />
+                <FieldLabel className="min-h-11 min-w-0 whitespace-normal" htmlFor={filterId}>
+                  {m.changes_adoptions_only({}, o)}
+                </FieldLabel>
+              </Field>
+            </div>
+            {!!revisions.length && selected === undefined && explanation}
             {!adoptionsOnly && !revisions.length && (
               <p className="text-muted-foreground">
                 {page.next === null ? m.changes_empty({}, o) : m.changes_empty_page({}, o)}
@@ -275,26 +325,28 @@ export function SubjectChangesPage({
                 {adoptionStatus}
               </p>
             )}
-            <ol className="space-y-2">
+            <ol className="min-w-0 divide-y divide-border border-y border-border">
               {revisions.map((row) => (
                 <li key={row.revision}>
                   {batchRevision === row.revision && batchBoundary}
-                  <ContentItemFrame as="div" className="min-w-0">
+                  <div className="grid min-w-0 items-start gap-x-6 py-2 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
                     <Button
                       variant={selected === row.revision ? 'secondary' : 'ghost'}
-                      className={`${actionClassName} w-full justify-start py-3 text-start`}
+                      className={`${actionClassName} w-full justify-start py-3 text-start ${selected === row.revision ? '' : 'md:col-span-2'}`}
+                      aria-controls={selected === row.revision ? `${explanationHeadingId}-panel` : undefined}
                       aria-pressed={selected === row.revision}
                       disabled={busy || !onSelect}
                       onClick={(event) => onSelect?.(row.revision, event)}
                     >
-                      <span className="flex min-w-0 max-w-full flex-col gap-1">
+                      <span className="flex w-full min-w-0 max-w-full flex-wrap items-baseline justify-between gap-x-4 gap-y-1 tabular-nums">
                         <span>{m.changes_revision({ revision: String(row.revision) }, o)}</span>
-                        <span className="text-xs font-normal text-muted-foreground">
+                        <span className="text-sm font-normal text-muted-foreground">
                           {revisionKind(row.kind, locale)}
                         </span>
                       </span>
                     </Button>
-                  </ContentItemFrame>
+                    {selected === row.revision && explanation}
+                  </div>
                 </li>
               ))}
             </ol>
@@ -306,49 +358,6 @@ export function SubjectChangesPage({
             )}
             {state.loading === 'more' && <p role="status">{m.changes_loading({}, o)}</p>}
           </section>
-          {!!revisions.length && (
-            <section aria-labelledby={explanationHeadingId} className="min-w-0">
-              <ContentItemFrame as="div" className="min-w-0 space-y-4 p-4 sm:p-5">
-                <ContentItemHeading
-                  level={2}
-                  id={explanationHeadingId}
-                  tabIndex={-1}
-                  data-changes-focus="detail"
-                  className="text-xl font-semibold"
-                >
-                  {selected !== undefined
-                    ? m.changes_revision({ revision: String(selected) }, o)
-                    : m.changes_explanation({}, o)}
-                </ContentItemHeading>
-                {selected === undefined && <p className="text-muted-foreground">{m.changes_choose({}, o)}</p>}
-                {showSelection && state.loading === 'detail' && <p role="status">{m.changes_detail_loading({}, o)}</p>}
-                {detailState && detailState.kind !== 'ready' && (
-                  <div className="space-y-3" tabIndex={-1} data-changes-focus="detail-failure">
-                    <Failure failure={detailState} locale={locale} />
-                    {onDetailRetry && (
-                      <Button variant="outline" className={actionClassName} disabled={busy} onClick={onDetailRetry}>
-                        {m.changes_retry_detail({}, o)}
-                      </Button>
-                    )}
-                  </div>
-                )}
-                {detail && !reading && (
-                  <p className="text-sm text-muted-foreground">{m.changes_current_notice({}, o)}</p>
-                )}
-                {detail && (
-                  <ChangeExplanation
-                    detail={detail}
-                    revision={detail.revision}
-                    locale={locale}
-                    pageHref={page?.href}
-                    onReviewCandidate={onReviewCandidate}
-                    currentOperations={state.currentOperations ?? detailState?.currentOperations}
-                    onCorrectCurrent={onCorrectCurrent}
-                  />
-                )}
-              </ContentItemFrame>
-            </section>
-          )}
         </div>
       )}
     </article>

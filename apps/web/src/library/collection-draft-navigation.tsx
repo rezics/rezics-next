@@ -1,5 +1,5 @@
 import { useBlocker } from '@tanstack/react-router';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -14,6 +14,8 @@ import { m } from '../paraglide/messages.js';
 
 type CollectionDraftNavigationOptions = {
   dirty: boolean;
+  /** The workspace return stays on this address and needs the same review as leaving the route. */
+  confirmDeparture?: Ref<() => Promise<boolean>>;
   locked: boolean;
   isCurrent: () => boolean;
   /** A new Collection can discard its caller without undoing an already dispatched creation. */
@@ -63,6 +65,7 @@ export function useCollectionDraftNavigation(options: CollectionDraftNavigationO
       pending.current = resolve;
     });
   }
+  useImperativeHandle(options.confirmDeparture, () => confirm);
   const confirmRef = useRef(confirm);
   confirmRef.current = confirm;
   useLayoutEffect(() => {

@@ -3,6 +3,7 @@ import {
   parseImportedText,
   publicationHref,
   repairableDiagnostics,
+  reviewedHead,
   workspacePhase,
 } from '../src/features/catalogue/definition-publication/model';
 import { definitionPublicationFixture } from '../src/features/catalogue/definition-publication/fixtures';
@@ -199,6 +200,8 @@ test('mounted publication retains the original uncertain command and locks repla
     await act(async () => {
       input.dispatchEvent(new window.Event('change', { bubbles: true }));
     });
+    expect(host.textContent).toContain('ex:playerCount');
+    expect(host.textContent).toContain('ex:recommendedAgeForIndependentPlay');
     expect(commands).toHaveLength(0);
     await act(async () => button(m.definition_publication_publish({}, options)).click());
     expect(commands).toHaveLength(1);
@@ -212,6 +215,52 @@ test('mounted publication retains the original uncertain command and locks repla
     await act(async () => button(m.definition_publication_activate({}, options)).click());
     expect(commands.at(-1)?.body).toEqual({ expected_head: 4 });
     expect(host.textContent).toContain(m.definition_publication_completed({}, options));
+    expect(button(m.definition_publication_publish({}, options))).toBeUndefined();
+    expect(button(m.definition_publication_create_subject({}, options))).toBeUndefined();
+
+    const readback = definitionPublicationFixture('readback');
+    const retryTransport = { ...readback.transport, submit: transport.submit };
+    await act(async () =>
+      root.render(
+        <DefinitionPublicationWorkspace
+          key="receipt"
+          locale="en"
+          scope="platform"
+          initial={readback.initial}
+          transport={retryTransport}
+        />,
+      ),
+    );
+    const replacement = host.querySelector<HTMLInputElement>('input[type=file]')!;
+    Object.defineProperty(replacement, 'files', {
+      configurable: true,
+      value: [{ name: 'release.json', text: async () => JSON.stringify(readback.preview.document) }],
+    });
+    await act(async () => {
+      replacement.dispatchEvent(new window.Event('change', { bubbles: true }));
+    });
+    await act(async () => button(m.definition_publication_publish({}, options)).click());
+    expect(replacement.disabled).toBe(true);
+    expect(button(m.definition_publication_publish({}, options))).toBeUndefined();
+    expect(button(m.definition_publication_activate({}, options))).toBeUndefined();
+    const sent = commands.length;
+    await act(async () => button(m.rw_authoring_verify({}, options)).click());
+    expect(commands).toHaveLength(sent);
+    expect(button(m.definition_publication_activate({}, options)).disabled).toBe(false);
+    await act(async () =>
+      root.render(
+        <DefinitionPublicationWorkspace
+          locale="en"
+          key="receipt"
+          scope="platform"
+          initial={{ ok: false, reason: 'denied' }}
+          transport={retryTransport}
+        />,
+      ),
+    );
+    expect(host.textContent).not.toContain('ex:playerCount');
+    expect(host.querySelector('input,button')).toBeNull();
+    expect(host.textContent).toContain(m.definition_publication_denied({}, options));
   } finally {
     await act(async () => root.unmount());
     host.remove();
@@ -221,4 +270,17 @@ test('mounted publication retains the original uncertain command and locks repla
       else Reflect.deleteProperty(globalThis, key);
     }
   }
+});
+
+test('first extension does not borrow its base release head and the review includes changed terms', async () => {
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { ImportReview } = await import('../src/features/catalogue/definition-publication/review');
+  const { preview } = definitionPublicationFixture();
+  preview.kind = 'extension';
+  preview.reconciliation = { current: null, intended: preview.identity!.digest, stale: false };
+  preview.comparison = { addedTerms: [], removedTerms: [], changedTerms: ['ex:playingTime'] };
+  expect(reviewedHead(preview)).toBeNull();
+  const html = renderToStaticMarkup(<ImportReview preview={preview} locale="en" />);
+  expect(html).toContain('ex:playingTime');
+  expect(html).not.toContain(preview.current!.digest);
 });

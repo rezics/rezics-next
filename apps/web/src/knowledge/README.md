@@ -27,6 +27,13 @@ block entry to preview. Returning to editing, closing the phone menu and retryin
 The saved history remains independently available. Document actions group saved-source publication, transfer and
 lifecycle controls. A collaborator receives no owner actions. Conflicts and uncertain saves stay by the save control.
 
+The editor admits a head only for the current viewer, notebook and document. A mismatched document during conflict
+review leaves the draft intact and allows another read. A matching read shows both versions’ metadata and bodies
+before the writer chooses a new base. An unresolved save locks new edits and new saves while exact retry reuses
+the original payload and key. After creation, retrying a failed first read keeps the receipt and issues no new
+creation command. The [private editor stories](../stories/content/knowledge/knowledge-private.stories.tsx)
+exercise these transitions.
+
 The [November 11, 2026 workspace study](../../../../docs/research/knowledge-workspaces-product-astra.md) describes
 Notion's source permissions and Obsidian's explicit publication selection. Keep notebook membership separate from
 access to a specific head, and local draft preview separate from reviewing a saved public revision. The

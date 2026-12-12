@@ -767,10 +767,11 @@ test(
       expect(await row.getByRole('link').getAttribute('href')).toContain(`/library/progress/${id(20)}`);
       expect(await row.getByRole('link').innerText()).toContain('Night watch');
       expect(await row.locator('.work-title').count()).toBe(0);
-      const start = main(page).getByRole('heading', { level: 2, name: 'Start tracking', exact: true });
+      const start = main(page).locator('[data-progress-start] > summary');
+      expect(await start.innerText()).toBe('Start tracking');
       expect(
         await start.evaluate((el) =>
-          Boolean(el.compareDocumentPosition(document.querySelector('main ol')!) & Node.DOCUMENT_POSITION_PRECEDING),
+          Boolean(el.compareDocumentPosition(document.querySelector('main ol')!) & Node.DOCUMENT_POSITION_FOLLOWING),
         ),
       ).toBe(true);
       await row.getByRole('button', { name: 'More actions', exact: true }).click();
@@ -793,6 +794,7 @@ test(
     layoutSeed();
     const { page } = await open(`/en/library/progress?subjectId=${subjectId}`);
     try {
+      await main(page).locator('[data-progress-start] > summary').press('Enter');
       const picker = main(page).getByRole('combobox', { name: 'Subject', exact: true });
       expect(await picker.inputValue()).toBe('Night watch');
       expect(await main(page).locator('input[name="subjectId"][type="hidden"]').inputValue()).toBe(subjectId);
@@ -835,6 +837,7 @@ test(
     layoutSeed();
     const { page } = await open(`/en/library/progress?subjectId=${subjectId}`);
     try {
+      await main(page).locator('[data-progress-start] > summary').press('Enter');
       await main(page).getByRole('radio', { name: 'Amount', exact: true }).check();
       const unit = main(page).getByRole('combobox', { name: 'Unit', exact: true });
       await unit.selectOption('chapter');
@@ -953,12 +956,10 @@ test(
       expect(await header.getByText('Active', { exact: true }).count()).toBe(1);
       expect(await header.getByText('Part 2, chapter 14', { exact: true }).count()).toBe(1);
       expect(await header.getByRole('progressbar').count()).toBe(0);
-      expect(await main(page).getByRole('heading', { level: 2 }).allTextContents()).toEqual([
-        'Change history',
-        'Completed units',
-        'Publish a reading log',
-        'Published logs',
-      ]);
+      for (const name of ['Session actions', 'Change history', 'Completed units', 'Published logs']) {
+        expect(await main(page).getByRole('heading', { level: 2, name, exact: true }).count()).toBe(1);
+      }
+      expect(await main(page).locator('summary #publish-log-heading').textContent()).toBe('Publish a reading log');
       expect(await header.locator('p.text-2xl').getAttribute('class')).not.toContain('work-title');
       expect(await main(page).getByRole('button', { name: 'Update progress', exact: true }).count()).toBe(1);
       const changes = main(page).getByRole('region', { name: 'Change history', exact: true });
@@ -972,9 +973,10 @@ test(
       expect(await empty.innerText()).toContain('No units have been completed yet.');
       expect(await empty.innerText()).not.toContain('No progress sessions');
       const gap = await empty.evaluate(
-        (el) => el.nextElementSibling!.getBoundingClientRect().top - el.getBoundingClientRect().bottom,
+        (el) => el.getBoundingClientRect().top - el.previousElementSibling!.getBoundingClientRect().bottom,
       );
-      expect(gap).toBeGreaterThanOrEqual(32);
+      expect(gap).toBeGreaterThanOrEqual(16);
+      expect(await main(page).evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       expect(await main(page).getByText('Mira Okabe', { exact: true }).count()).toBe(1);
       expect(await main(page).getByText('@mira', { exact: true }).getAttribute('class')).toContain(
         'text-muted-foreground',
@@ -1017,6 +1019,7 @@ test(
         expect(calls.filter((call) => call.method === 'GET').map((call) => call.path)).toEqual([
           '/v1/progressSessions',
         ]);
+        await main(page).locator('[data-progress-start] > summary').press('Enter');
         const picker = main(page).getByRole('combobox', { name: 'Subject', exact: true });
         await picker.fill('Night');
         await page.getByRole('option', { name: /Night watch/ }).waitFor();
@@ -1048,6 +1051,7 @@ test(
           expect(await main(plain).getByRole('heading', { level: 1 }).count()).toBe(1);
           expect(await main(plain).innerText()).toContain('Night watch');
           if (path.includes('?')) {
+            await main(plain).locator('[data-progress-start] > summary').press('Enter');
             expect(await main(plain).getByRole('combobox', { name: 'Subject', exact: true }).count()).toBe(1);
             expect(await main(plain).locator('select[name="unit"]').count()).toBe(1);
           } else

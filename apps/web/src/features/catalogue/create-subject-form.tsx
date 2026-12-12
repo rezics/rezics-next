@@ -1,9 +1,12 @@
+import { FormFields } from '@rezics/ui/form-layout';
+import { ArrowRight, LoaderCircle, Plus } from 'lucide-react';
+import { CreateSubjectChoices } from './create-subject-choices';
+import { CreateSubjectActions } from './create-subject-layout';
+import { useSpecialistLanguageAddFocus } from './specialist-language-add-focus';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { CreateSubjectLifetime, CreateSubjectProfileDraft, hasInitialDraft } from './create-subject-lifetime';
-import { LiteraryProfileEntry } from './literary-profile-entry';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { LoaderCircle } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -23,28 +26,19 @@ import { readWithin } from '../../kernel/read-deadline';
 import { PageHeading } from '../../shell/page-heading';
 import { DefinitionGuideLink } from './definition-guide-view';
 import { DefinitionMeaning } from './definition-meaning';
-import { GameProfileEntry } from './game-profile-entry';
 import type { ReactNode } from 'react';
 import type { InitialSubject } from './create-subject';
 import type { Violation } from '@rezics/definitions/validate';
-import { RecipeEditorEntry } from './recipe-editor-entry';
-import { CharacterProfileEntry } from './character-profile-entry';
-import { ScreenProfileEntry } from './screen-profile-entry';
 import { TypeDirectoryPicker } from './type-directory-picker';
-import { MangaProfileEntry } from './manga-profile-entry';
-import { PeopleProfileEntry } from './people-profile-entry';
-import { AlbumProfileEntry } from './album-profile-entry';
-import { MusicContextCreateEntry } from './music-context-create-entry';
-import { ConceptCreateEntry } from './concept-create-entry';
 import {
   identityIntentKey,
   isAllowedCreateAuthority,
   observedCreateAuthority,
   type CreateAuthority,
   type IdentityIntakeInput,
+  type readIdentityIntake,
 } from './identity-intake';
 import { CreateAuthorityStatus, IdentityIntakePanel } from './identity-intake-view';
-import { CatalogueFileCreateEntry } from './catalogue-file-create-entry';
 import { createSubjectControls, createSubjectGuidance } from './create-subject-guidance';
 import type { EditCreateTerm } from './create-terms-review';
 import {
@@ -252,7 +246,7 @@ function CreateSubjectFormLive({
     unavailable?: readonly string[];
     admitType?: (type: CreateType) => boolean;
   };
-  identityIntake?: { viewerKey: string; viewerState: Session };
+  identityIntake?: { viewerKey: string; viewerState: Session; read?: typeof readIdentityIntake };
   /** Restore only a known native acknowledgement; its reader state is always retried separately. */
   restoredAcknowledgementId?: string;
   /** Render the shared exact-ID recovery panel without loading creation definitions or controls. */
@@ -261,7 +255,9 @@ function CreateSubjectFormLive({
   const lifetime = useEditorLifetime();
   const options = { locale: locale as never };
   const client = useQueryClient();
+  const focusAddedLanguage = useSpecialistLanguageAddFocus();
   const directoryMode = !profile && !!transport.typeDirectory;
+  const directDirectory = directoryMode && !typeAdmission;
   const usesDefinitions = !recoveryOnly && !directoryMode && !!transport.definitions;
   const queryKey = ['catalogue-create', 'definitions', locale, String(lifetime.generation)];
   if (profile) queryKey.push(profile.scope);
@@ -367,6 +363,7 @@ function CreateSubjectFormLive({
   const [profileDirty, setProfileDirty] = useState(false);
   const article = useRef<HTMLElement>(null);
   const outcome = useRef<HTMLDivElement>(null);
+  const reviewStart = useRef<HTMLDivElement>(null);
   const outcomeIntent = useRef<{ owner: object; opener: HTMLElement } | null>(null);
   const keyboardActivation = useRef<{ owner: object; opener: HTMLElement } | null>(null);
   function retireOutcomeIntent() {
@@ -424,19 +421,24 @@ function CreateSubjectFormLive({
   }, [identityIntake?.viewerKey, lifetime, locale, profile?.scope, restoredAcknowledgementId]);
   useLayoutEffect(() => {
     const intent = outcomeIntent.current;
-    if (!intent || busy || (!created && !failure)) return;
+    if (!intent || busy) return;
+    const freshReview = !created && !failure && itemReview && !itemReview.stale && reviewStart.current;
+    if (!created && !failure && !freshReview) return;
     outcomeIntent.current = null;
     keyboardActivation.current = null;
     if (intent.owner !== lifetime || !lifetime.active()) return;
-    const target = outcome.current;
+    const target = freshReview || outcome.current;
     if (!isConnectedVisible(target)) return;
     const document = target.ownerDocument;
     const active = document.activeElement;
     const openerAvailable = isConnectedVisible(intent.opener) && !intent.opener.matches(':disabled');
     const openerStillFocused = active === intent.opener && openerAvailable;
     const focusIsVacant = !active || active === document.body || active === document.documentElement;
-    if (!openerStillFocused && (focusIsVacant || !openerAvailable)) target.focus();
-  }, [busy, created, failure, lifetime]);
+    if (freshReview && (openerStillFocused || focusIsVacant)) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'start' });
+    } else if (!openerStillFocused && (focusIsVacant || !openerAvailable)) target.focus();
+  }, [busy, created, failure, itemReview, lifetime]);
   const running = useRef(false);
   const unresolvedDelivery = useRef(false);
   const request = useRef<CreateSubjectCommand | null>(null);
@@ -478,6 +480,8 @@ function CreateSubjectFormLive({
   const identityKey = identityIntentKey(identityInput, identityRevision, identityIntake?.viewerKey ?? '');
   const identityConfirmed = !directIdentityIntake || (!!identityKey && identityConfirmation?.key === identityKey);
   const draftDisabled = directIdentityIntake ? locked : disabled;
+  const showDraft = !directDirectory || (!!directoryType && !specializedCreatePath);
+  const needsReview = (directoryMode || !!profile?.review) && (!itemReview || itemReview.stale);
   // Retrying an uncertain command needs its original identity, even while definitions are unavailable.
   const definitionsFailed = directoryMode ? false : profile?.metadata ? !profile.metadata.ready : definitions.isError;
   const hasCurrentType = directoryMode
@@ -634,6 +638,7 @@ function CreateSubjectFormLive({
     keyboardActivation.current = null;
     if (
       running.current ||
+      !showDraft ||
       session !== 'signed-in' ||
       confirmed.current ||
       failure?.reason === 'conflict' ||
@@ -642,7 +647,13 @@ function CreateSubjectFormLive({
     )
       return;
     retireOutcomeIntent();
-    const intent = activation?.owner === lifetime ? beginOutcomeIntent(activation.opener) : null;
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const intent =
+      activation?.owner === lifetime
+        ? beginOutcomeIntent(activation.opener)
+        : directDirectory && needsReview && submitter instanceof HTMLElement
+          ? beginOutcomeIntent(submitter)
+          : null;
     running.current = true;
     setBusy(true);
     setFailure(undefined);
@@ -670,6 +681,10 @@ function CreateSubjectFormLive({
           if (!lifetime.active()) return;
           if (!result.ok) {
             setDirectoryCheckError(result.reason);
+            return;
+          }
+          if (result.type.id !== selected.id) {
+            setDirectoryCheckError('unavailable');
             return;
           }
           if (typeAdmission?.admitType && !typeAdmission.admitType(result.type)) {
@@ -717,6 +732,7 @@ function CreateSubjectFormLive({
             directoryMode ? [currentDescriptor?.releaseDigest, draft.item] : [draft.item, profile?.reviewRevision],
           );
           if (!itemReview || itemReview.stale || itemReview.fingerprint !== fingerprint) {
+            outcomeCommitted = true;
             setItemReview({
               item: structuredClone(draft.item),
               fingerprint,
@@ -826,17 +842,18 @@ function CreateSubjectFormLive({
   return (
     <article
       ref={article}
-      className="mx-auto min-w-0 w-full max-w-3xl space-y-6 text-foreground [overflow-wrap:anywhere]"
+      className="mx-auto min-w-0 w-full max-w-3xl space-y-5 text-foreground [overflow-wrap:anywhere] sm:space-y-6"
     >
       {navigation ? navigation(departure) : <CreateSubjectLifetime {...departure} />}
       {!profile?.hideHeading && !recoveryOnly && (
-        <header className="space-y-3">
-          {profile ? (
-            <PageHeading>{profile.title}</PageHeading>
-          ) : (
-            <PageHeading>{m.catalogue_create_title({}, options)}</PageHeading>
+        <header className="space-y-2">
+          <PageHeading>{profile?.title ?? m.catalogue_create_title({}, options)}</PageHeading>
+          {!created && (!directDirectory || !directoryType) && (
+            <p className="max-w-prose text-pretty text-muted-foreground">
+              {profile?.intro ??
+                (directDirectory ? m.rw_catalogue_intro({}, options) : m.catalogue_create_intro({}, options))}
+            </p>
           )}
-          <p className="text-muted-foreground">{profile?.intro ?? m.catalogue_create_intro({}, options)}</p>
         </header>
       )}
       {transport.eligibility && !directIdentityIntake && !created ? (
@@ -899,7 +916,7 @@ function CreateSubjectFormLive({
           {(session === 'unknown' || (usesDefinitions && definitions.isPending)) && (
             <p role="status">{m.catalogue_create_loading({}, options)}</p>
           )}
-          {session === 'signed-out' && (
+          {session === 'signed-out' && !transport.eligibility && (
             <p role="status">
               {m.catalogue_create_signed_out({}, options)}{' '}
               <a
@@ -939,7 +956,7 @@ function CreateSubjectFormLive({
             (!!profile?.metadata?.ready && (types.length > 0 || hasDraft))) && (
             <form
               ref={form}
-              className="space-y-6"
+              className="min-w-0 space-y-6 sm:space-y-8"
               noValidate
               onKeyDownCapture={(event: ReactKeyboardEvent<HTMLFormElement>) => {
                 const target = event.target;
@@ -970,118 +987,6 @@ function CreateSubjectFormLive({
               onSubmit={(event) => void submit(event)}
               aria-busy={busy}
             >
-              {rows.map((row, index) => (
-                <fieldset
-                  key={index}
-                  disabled={draftDisabled || !typeEditable}
-                  className="grid min-w-0 gap-x-6 gap-y-4 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
-                >
-                  <legend className="max-w-full px-1 text-base font-semibold">
-                    {m.catalogue_create_terms({}, options)}
-                    {row.language.trim() && (
-                      <bdi className="ms-2 rounded bg-muted px-1.5 py-0.5 font-mono text-xs font-medium text-muted-foreground">
-                        {row.language}
-                      </bdi>
-                    )}
-                  </legend>
-                  {(['label', 'language', 'description', 'aliases'] as const).map((field) => {
-                    const id = `create-${field}-${index}`;
-                    const describedBy =
-                      [field !== 'description' ? `${id}-help` : undefined, invalid(id) ? `${id}-error` : undefined]
-                        .filter(Boolean)
-                        .join(' ') || undefined;
-                    const label =
-                      field === 'language'
-                        ? m.catalogue_create_language({}, options)
-                        : field === 'label'
-                          ? m.catalogue_create_label({}, options)
-                          : field === 'description'
-                            ? m.catalogue_create_description({}, options)
-                            : m.catalogue_create_aliases({}, options);
-                    return (
-                      <Field
-                        key={field}
-                        className={field === 'description' || field === 'aliases' ? 'min-w-0 sm:col-span-2' : 'min-w-0'}
-                        data-invalid={invalid(id) || undefined}
-                      >
-                        <FieldLabel htmlFor={id}>{label}</FieldLabel>
-                        {field === 'aliases' ? (
-                          <Textarea
-                            id={id}
-                            className="min-h-10 text-base sm:text-sm"
-                            value={row[field]}
-                            rows={3}
-                            aria-invalid={invalid(id)}
-                            aria-describedby={describedBy}
-                            onChange={(event) => update(index, field, event.target.value)}
-                          />
-                        ) : (
-                          <Input
-                            id={id}
-                            className="min-h-10 text-base sm:text-sm"
-                            value={row[field]}
-                            maxLength={field === 'language' ? 64 : 250}
-                            required={field === 'language' || field === 'label'}
-                            aria-invalid={invalid(id)}
-                            aria-describedby={describedBy}
-                            onChange={(event) => update(index, field, event.target.value)}
-                          />
-                        )}
-                        {field === 'label' && (
-                          <FieldDescription id={`${id}-help`}>
-                            {m.catalogue_create_duplicate_help({}, options)}{' '}
-                            <a
-                              className="inline-flex items-center text-primary underline underline-offset-4"
-                              href={`/${locale}/search${row.label.trim() ? `?q=${encodeURIComponent(row.label.trim())}` : ''}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              {m.catalogue_create_search({}, options)}
-                              <span className="sr-only"> · {m.guide_new_tab({}, options)}</span>
-                            </a>
-                          </FieldDescription>
-                        )}
-                        {field === 'language' && (
-                          <FieldDescription id={`${id}-help`}>
-                            {m.catalogue_create_language_help({}, options)}
-                          </FieldDescription>
-                        )}
-                        {field === 'aliases' && (
-                          <FieldDescription id={`${id}-help`}>
-                            {m.catalogue_create_aliases_help({}, options)}
-                          </FieldDescription>
-                        )}
-                        {invalid(id) && <FieldError id={`${id}-error`}>{guidance(id, field, index)}</FieldError>}
-                      </Field>
-                    );
-                  })}
-                  {rows.length > 1 && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="min-h-10 justify-self-start sm:col-span-2"
-                      onClick={() => {
-                        writeRows(rowsRef.current.filter((_, at) => at !== index));
-                        setFailure(undefined);
-                        invalidateReview();
-                      }}
-                    >
-                      {m.catalogue_create_remove_language({}, options)}
-                    </Button>
-                  )}
-                </fieldset>
-              ))}
-              <Button
-                type="button"
-                variant="outline"
-                disabled={draftDisabled}
-                onClick={() => {
-                  writeRows([...rowsRef.current, { language: '', label: '', description: '', aliases: '' }]);
-                  invalidateReview();
-                }}
-              >
-                {m.catalogue_create_add_language({}, options)}
-              </Button>
               <Field
                 hidden={!!profile?.type && profile.hideHeading && !readOnlyType}
                 data-invalid={invalid('create-type') || undefined}
@@ -1109,14 +1014,17 @@ function CreateSubjectFormLive({
                     aria-invalid={invalid('create-type')}
                     aria-describedby={`create-grain create-type-help${invalid('create-type') ? ' create-type-error' : ''}`}
                   >
-                    <p id="create-type-label" className="text-sm font-medium">
+                    <p
+                      id="create-type-label"
+                      className={directoryType ? 'text-sm font-medium text-muted-foreground' : 'sr-only'}
+                    >
                       {m.catalogue_create_type({}, options)}
                     </p>
                     <TypeDirectoryPicker
                       locale={locale}
                       transport={transport.typeDirectory!}
                       selected={directoryType}
-                      disabled={draftDisabled}
+                      disabled={directDirectory && session === 'signed-out' ? locked : draftDisabled}
                       invalid={invalid('create-type')}
                       describedBy={`create-grain create-type-help${invalid('create-type') ? ' create-type-error' : ''}`}
                       refreshToken={directoryRefreshToken}
@@ -1127,7 +1035,9 @@ function CreateSubjectFormLive({
                         setDirectoryType(nextType);
                         setType(nextType?.id ?? '');
                         if (nextType) {
-                          setFailure(undefined);
+                          // The picker has checked this exact descriptor. The previous render may still have another ID.
+                          setDirectoryDescriptorState('current');
+                          if (previous?.id !== nextType.id) setFailure(undefined);
                           setDirectoryCheckError(null);
                           if (
                             previous?.id === nextType.id &&
@@ -1164,8 +1074,12 @@ function CreateSubjectFormLive({
                       {...(typeAdmission?.offered ? { offered: typeAdmission.offered } : {})}
                       {...(typeAdmission?.unavailable ? { unavailable: typeAdmission.unavailable } : {})}
                       {...(typeAdmission?.admitType ? { admitType: typeAdmission.admitType } : {})}
-                    />
-                    <FieldDescription id="create-grain">{m.catalogue_create_grain({}, options)}</FieldDescription>
+                    >
+                      {directDirectory && <CreateSubjectChoices locale={locale} />}
+                    </TypeDirectoryPicker>
+                    <FieldDescription id="create-grain" className="mt-3">
+                      {m.catalogue_create_grain({}, options)}
+                    </FieldDescription>
                   </div>
                 ) : (
                   <>
@@ -1176,6 +1090,7 @@ function CreateSubjectFormLive({
                       onValueChange={(nextSelectValue) => changeType(nextSelectValue ?? '')}
                     >
                       <SelectTrigger
+                        className="min-h-11 w-full min-w-0 whitespace-normal wrap-anywhere data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none"
                         id="create-type"
                         aria-invalid={invalid('create-type')}
                         aria-describedby={`create-grain create-type-help${invalid('create-type') ? ' create-type-error' : ''}`}
@@ -1211,7 +1126,7 @@ function CreateSubjectFormLive({
                     <FieldDescription id="create-grain">{m.catalogue_create_grain({}, options)}</FieldDescription>
                   </>
                 )}
-                <FieldDescription id="create-type-help">
+                <FieldDescription id="create-type-help" className="empty:hidden">
                   {type && (
                     <DefinitionMeaning
                       text={selectedType?.description}
@@ -1220,28 +1135,154 @@ function CreateSubjectFormLive({
                     />
                   )}
                 </FieldDescription>
-                {type ? (
-                  <details className="min-w-0 text-sm">
-                    <NativeDisclosureSummary className="cursor-pointer content-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                      {m.catalogue_creation_technical_details({}, options)}
-                    </NativeDisclosureSummary>
-                    <dl className="flex min-w-0 flex-col gap-1 py-2">
-                      <dt>{m.catalogue_creation_type_id({}, options)}</dt>
-                      <dd>
-                        <code className="select-all break-all">{type}</code>
-                      </dd>
-                    </dl>
-                  </details>
-                ) : null}
-                <DefinitionGuideLink locale={locale} address={{ type, returnTo: `/${locale}/catalogue/new` }} />
+                <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+                  {type ? (
+                    <details className="min-w-0 text-sm text-muted-foreground">
+                      <NativeDisclosureSummary className="cursor-pointer content-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                        {m.catalogue_creation_technical_details({}, options)}
+                      </NativeDisclosureSummary>
+                      <dl className="flex min-w-0 flex-col gap-1 py-2">
+                        <dt>{m.catalogue_creation_type_id({}, options)}</dt>
+                        <dd>
+                          <code className="select-all break-all">{type}</code>
+                        </dd>
+                      </dl>
+                    </details>
+                  ) : null}
+                  <DefinitionGuideLink locale={locale} address={{ type, returnTo: `/${locale}/catalogue/new` }} />
+                </div>
                 {invalid('create-type') && (
                   <FieldError id="create-type-error">{guidance('create-type', 'type')}</FieldError>
                 )}
               </Field>
+              {showDraft && (
+                <div className="min-w-0 space-y-5 border-t pt-5 sm:pt-6">
+                  {rows.map((row, index) => (
+                    <fieldset key={index} disabled={draftDisabled || !typeEditable} className="min-w-0 space-y-4">
+                      <legend className="mb-4 max-w-full text-lg font-semibold tracking-tight">
+                        {m.catalogue_create_terms({}, options)}
+                        {row.language.trim() && (
+                          <bdi className="ms-2 rounded bg-muted px-1.5 py-0.5 font-mono text-xs font-medium text-muted-foreground">
+                            {row.language}
+                          </bdi>
+                        )}
+                      </legend>
+                      <FormFields className="sm:gap-x-6">
+                        {(['label', 'language', 'description', 'aliases'] as const).map((field) => {
+                          const id = `create-${field}-${index}`;
+                          const describedBy =
+                            [
+                              field !== 'description' ? `${id}-help` : undefined,
+                              invalid(id) ? `${id}-error` : undefined,
+                            ]
+                              .filter(Boolean)
+                              .join(' ') || undefined;
+                          const label =
+                            field === 'language'
+                              ? m.catalogue_create_language({}, options)
+                              : field === 'label'
+                                ? m.catalogue_create_label({}, options)
+                                : field === 'description'
+                                  ? m.catalogue_create_description({}, options)
+                                  : m.catalogue_create_aliases({}, options);
+                          return (
+                            <Field key={field} className="min-w-0" data-invalid={invalid(id) || undefined}>
+                              <FieldLabel htmlFor={id}>{label}</FieldLabel>
+                              {field === 'aliases' ? (
+                                <Textarea
+                                  id={id}
+                                  className="min-h-10 text-base sm:text-sm"
+                                  value={row[field]}
+                                  rows={3}
+                                  aria-invalid={invalid(id)}
+                                  aria-describedby={describedBy}
+                                  onChange={(event) => update(index, field, event.target.value)}
+                                />
+                              ) : (
+                                <Input
+                                  id={id}
+                                  className="min-h-10 text-base sm:text-sm"
+                                  value={row[field]}
+                                  maxLength={field === 'language' ? 64 : 250}
+                                  required={field === 'language' || field === 'label'}
+                                  aria-invalid={invalid(id)}
+                                  aria-describedby={describedBy}
+                                  onChange={(event) => update(index, field, event.target.value)}
+                                />
+                              )}
+                              {field === 'label' && (
+                                <FieldDescription id={`${id}-help`}>
+                                  {(index !== 0 || !directIdentityIntake) && (
+                                    <>{m.catalogue_create_duplicate_help({}, options)} </>
+                                  )}
+                                  <a
+                                    className="inline-flex items-center text-primary underline underline-offset-4"
+                                    href={`/${locale}/search${row.label.trim() ? `?q=${encodeURIComponent(row.label.trim())}` : ''}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                  >
+                                    {m.catalogue_create_search({}, options)}
+                                    <span className="sr-only"> · {m.guide_new_tab({}, options)}</span>
+                                  </a>
+                                </FieldDescription>
+                              )}
+                              {field === 'language' && (
+                                <FieldDescription id={`${id}-help`}>
+                                  {m.catalogue_create_language_help({}, options)}
+                                </FieldDescription>
+                              )}
+                              {field === 'aliases' && (
+                                <FieldDescription id={`${id}-help`}>
+                                  {m.catalogue_create_aliases_help({}, options)}
+                                </FieldDescription>
+                              )}
+                              {invalid(id) && <FieldError id={`${id}-error`}>{guidance(id, field, index)}</FieldError>}
+                            </Field>
+                          );
+                        })}
+                      </FormFields>
+                      {rows.length > 1 && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          className="h-auto min-h-11 max-w-full whitespace-normal"
+                          onClick={() => {
+                            writeRows(rowsRef.current.filter((_, at) => at !== index));
+                            setFailure(undefined);
+                            invalidateReview();
+                          }}
+                        >
+                          {m.catalogue_create_remove_language({}, options)}
+                        </Button>
+                      )}
+                    </fieldset>
+                  ))}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={draftDisabled}
+                    className="h-auto min-h-11 max-w-full whitespace-normal"
+                    onClick={(event) => {
+                      const index = rowsRef.current.length;
+                      writeRows([...rowsRef.current, { language: '', label: '', description: '', aliases: '' }]);
+                      invalidateReview();
+                      focusAddedLanguage(
+                        event,
+                        `create-language-${index}`,
+                        () => lifetime.active() && !!rowsRef.current[index],
+                      );
+                    }}
+                  >
+                    <Plus aria-hidden />
+                    {m.catalogue_create_add_language({}, options)}
+                  </Button>
+                </div>
+              )}
               {directIdentityIntake && identityIntake ? (
                 <IdentityIntakePanel
                   locale={locale}
                   intent={identityInput}
+                  {...(identityIntake.read ? { read: identityIntake.read } : {})}
                   version={identityRevision}
                   viewerKey={identityIntake.viewerKey}
                   viewerState={identityIntake.viewerState}
@@ -1297,30 +1338,38 @@ function CreateSubjectFormLive({
                   specializedPath={specializedCreatePath}
                 />
               )}
-              {directoryMode && itemReview?.descriptor && itemReview.item.type === type && (
-                <GenericCreateReview
-                  item={itemReview.item}
-                  descriptor={itemReview.descriptor}
-                  facts={itemReview.facts ?? genericFacts}
-                  factTargets={itemReview.factTargets ?? {}}
-                  locale={locale}
-                  stale={itemReview.stale}
-                  editTerm={editTerm}
-                  onJump={(id) => {
-                    const target = document.getElementById(id);
-                    if (!target) return;
-                    for (let parent = target.parentElement; parent; parent = parent.parentElement)
-                      if (parent.tagName === 'DETAILS') (parent as HTMLDetailsElement).open = true;
-                    const focus = target.matches('input, select, textarea, button, [role="combobox"]')
-                      ? target
-                      : target.querySelector<HTMLElement>(
-                          'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [role="combobox"]',
-                        );
-                    focus?.focus();
-                  }}
-                />
+              {showDraft && itemReview && (!directoryMode || itemReview.item.type === type) && (
+                <div
+                  ref={reviewStart}
+                  tabIndex={-1}
+                  className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                >
+                  {directoryMode && itemReview.descriptor && (
+                    <GenericCreateReview
+                      item={itemReview.item}
+                      descriptor={itemReview.descriptor}
+                      facts={itemReview.facts ?? genericFacts}
+                      factTargets={itemReview.factTargets ?? {}}
+                      locale={locale}
+                      stale={itemReview.stale}
+                      editTerm={editTerm}
+                      onJump={(id) => {
+                        const target = document.getElementById(id);
+                        if (!target) return;
+                        for (let parent = target.parentElement; parent; parent = parent.parentElement)
+                          if (parent.tagName === 'DETAILS') (parent as HTMLDetailsElement).open = true;
+                        const focus = target.matches('input, select, textarea, button, [role="combobox"]')
+                          ? target
+                          : target.querySelector<HTMLElement>(
+                              'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), [role="combobox"]',
+                            );
+                        focus?.focus();
+                      }}
+                    />
+                  )}
+                  {!directoryMode && profile?.review?.({ ...itemReview, editTerm })}
+                </div>
               )}
-              {!directoryMode && itemReview && profile?.review?.({ ...itemReview, editTerm })}
               {failure && (
                 <div
                   ref={outcome}
@@ -1387,6 +1436,7 @@ function CreateSubjectFormLive({
                       variant="outline"
                       onClick={() => {
                         request.current = null;
+                        if (directDirectory) invalidateReview();
                         setFailure(undefined);
                       }}
                     >
@@ -1395,50 +1445,46 @@ function CreateSubjectFormLive({
                   )}
                 </div>
               )}
-              <div>
-                <Button
-                  id="create-subject-submit"
-                  type="submit"
-                  disabled={
-                    busy ||
-                    session !== 'signed-in' ||
-                    failure?.reason === 'conflict' ||
-                    definitionsBlocked ||
-                    (directIdentityIntake && !identityConfirmed) ||
-                    eligibilityBlocksNewCreate
+              {showDraft && (
+                <CreateSubjectActions
+                  name={itemReview && !itemReview.stale ? undefined : rows[0]?.label}
+                  detail={
+                    needsReview && !uncertain ? (
+                      m.rw_catalogue_review_hint({}, options)
+                    ) : hasTypeName ? (
+                      <span lang={profile?.labelLanguage?.(type) ?? selectedType?.labelLanguage}>
+                        {selectedTypeName}
+                      </span>
+                    ) : null
                   }
                 >
-                  {busy
-                    ? m.catalogue_create_saving({}, options)
-                    : uncertain
-                      ? m.catalogue_create_retry({}, options)
-                      : m.catalogue_create_submit({}, options)}
-                </Button>
-              </div>
+                  <Button
+                    id="create-subject-submit"
+                    size="lg"
+                    type="submit"
+                    disabled={
+                      busy ||
+                      session !== 'signed-in' ||
+                      failure?.reason === 'conflict' ||
+                      definitionsBlocked ||
+                      (directIdentityIntake && !identityConfirmed) ||
+                      eligibilityBlocksNewCreate
+                    }
+                  >
+                    {busy
+                      ? directoryMode && needsReview
+                        ? m.catalogue_create_type_reading({}, options)
+                        : m.catalogue_create_saving({}, options)
+                      : uncertain
+                        ? m.catalogue_create_retry({}, options)
+                        : directDirectory && needsReview
+                          ? m.rw_catalogue_review({}, options)
+                          : m.catalogue_create_submit({}, options)}
+                    {!busy && !uncertain && needsReview && <ArrowRight aria-hidden className="rtl:rotate-180" />}
+                  </Button>
+                </CreateSubjectActions>
+              )}
             </form>
-          )}
-          {!profile && (
-            <details className="border-t border-border pt-4">
-              <NativeDisclosureSummary className="cursor-pointer content-center font-medium">
-                {m.facts_other_editors({}, options)}
-              </NativeDisclosureSummary>
-              <nav
-                aria-label={m.facts_other_editors({}, options)}
-                className="mt-3 flex flex-wrap gap-2 [&>a]:h-auto [&>a]:min-h-7 [&>a]:max-w-full [&>a]:whitespace-normal"
-              >
-                <LiteraryProfileEntry locale={locale} />
-                <GameProfileEntry locale={locale} />
-                <RecipeEditorEntry locale={locale} />
-                <CharacterProfileEntry locale={locale} />
-                <ScreenProfileEntry locale={locale} />
-                <MangaProfileEntry locale={locale} />
-                <PeopleProfileEntry locale={locale} />
-                <AlbumProfileEntry locale={locale} />
-                <MusicContextCreateEntry locale={locale} />
-                <CatalogueFileCreateEntry locale={locale} />
-                <ConceptCreateEntry locale={locale} />
-              </nav>
-            </details>
           )}
         </>
       )}

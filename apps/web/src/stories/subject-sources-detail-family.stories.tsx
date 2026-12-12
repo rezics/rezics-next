@@ -14,7 +14,7 @@ import { subjectBody, type SubjectPageData } from '../features/pages/subject';
 import { AppShell } from '../shell/shell';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
-import { PatternStory } from './page';
+import { pagePaths, PatternStory } from './page';
 
 const arabic = 'المؤلف ومعلومات الطبعة الأصلية والمراجع المرتبطة بالرحلة الطويلة عبر المكتبات والأرشيفات';
 const japanese = '旅人の物語 — 長い道のりを越えて、ふたたび出会う人々と終わらない読書の記録';
@@ -172,7 +172,7 @@ function DetailJourney({
   coverUnknown?: boolean;
 }) {
   return (
-    <PatternStory path={allRecords ? '/?sourceRecords=all' : '/'} visitor="Signed Out">
+    <PatternStory path={`${pagePaths.subject}/sources${allRecords ? '?sourceRecords=all' : ''}`} visitor="Signed Out">
       <AppShell>
         <div className="min-w-0 space-y-12">
           <div dir="rtl" data-reader="first">
@@ -234,6 +234,17 @@ export const IndependentReaders: Story = {
     }
     expect(new Set(ids).size).toBe(ids.length);
     const first = readers[0]!;
+    const summary = within(first).getByText(m.candidate_choose_field());
+    summary.focus();
+    await userEvent.keyboard('{Enter}');
+    const index = within(within(first).getByRole('navigation', { name: m.candidate_choose_field() }));
+    const linksToFields = index.getAllByRole('link');
+    expect(linksToFields).toHaveLength(first.querySelectorAll('[data-slot="source-property"]').length);
+    for (const link of linksToFields) {
+      const target = first.ownerDocument.getElementById(link.getAttribute('href')!.slice(1));
+      expect(first).toContainElement(target);
+    }
+    expect(within(readers[1]!).queryByRole('navigation', { name: m.candidate_choose_field() })).toBeNull();
     const value = within(first).getByRole('heading', { level: 4, name: japanese });
     const row = value.closest('[data-slot="source-statement"]') as HTMLElement;
     expect(within(first).getByRole('heading', { level: 3, name: arabic })).toHaveAttribute('lang', 'ar');
