@@ -29,20 +29,6 @@ function AdviceStatus({ action, advice }: { action: MyRealmsCurrentActionName; a
   );
 }
 
-function ImageState({ slot, state }: { slot: 'avatar' | 'banner'; state: string }) {
-  if (state === 'available') return null;
-  return (
-    <div className="min-w-0" data-media-state={state}>
-      <dt className="inline font-medium">
-        {slot === 'avatar' ? m.realm_appearance_icon() : m.realm_appearance_banner()}:{' '}
-      </dt>
-      <dd className="inline">
-        {state === 'none' ? m.realm_appearance_no_image() : m.realm_appearance_image_unavailable()}
-      </dd>
-    </div>
-  );
-}
-
 function Avatar({ row }: { row: MyRealmsCurrentRow }) {
   const avatar = row.current.avatar;
   return avatar.state === 'available' ? (
@@ -141,28 +127,6 @@ export function MyRealmsCurrentRowView({
           <AdviceStatus action="manage" advice={actions.manage} />
         </div>
       </div>
-      <div className="min-w-0 space-y-2 sm:ms-20">
-        {banner.state === 'available' ? (
-          <MediaImage
-            media={banner.value.id}
-            width={banner.value.width}
-            height={banner.value.height}
-            placeholder={banner.value.placeholder}
-            variants={banner.value.variants}
-            src={({ media, format, width }) => coverSrc(media, format, width)}
-            alt=""
-            sizes="(min-width: 768px) 48rem, 100vw"
-            frame={6}
-            className="max-h-28 overflow-hidden rounded-lg"
-          />
-        ) : null}
-        {row.current.avatar.state !== 'available' || banner.state !== 'available' ? (
-          <dl className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
-            <ImageState slot="avatar" state={row.current.avatar.state} />
-            <ImageState slot="banner" state={banner.state} />
-          </dl>
-        ) : null}
-      </div>
       <footer className="min-w-0 space-y-3 border-t border-border pt-3 text-sm sm:ms-20">
         {actions.leave.state === 'available' && controller?.ready ? (
           <Button
@@ -185,6 +149,20 @@ export function MyRealmsCurrentRowView({
         )}
         {review}
       </footer>
+      {banner.state === 'available' ? (
+        <MediaImage
+          media={banner.value.id}
+          width={banner.value.width}
+          height={banner.value.height}
+          placeholder={banner.value.placeholder}
+          variants={banner.value.variants}
+          src={({ media, format, width }) => coverSrc(media, format, width)}
+          alt=""
+          sizes="(min-width: 768px) 48rem, 100vw"
+          frame={6}
+          className="max-h-28 overflow-hidden rounded-lg"
+        />
+      ) : null}
     </article>
   );
 }
