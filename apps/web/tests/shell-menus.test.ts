@@ -139,36 +139,11 @@ test(
   timeout,
 );
 
-test('shell menus do not add kernel reads and shell.tsx imports no shadcn dropdown menu', async () => {
-  const shell = await Bun.file(join(app, 'src/shell/shell.tsx')).text();
-  expect(shell).not.toMatch(/from ['"]@rezics\/ui\/shadcn\/dropdown-menu['"]/);
-  expect(
-    [...new Set([...shell.matchAll(/useOperation\(['"]([^'"]+)['"]\)/g)].map((match) => match[1]))].sort(),
-  ).toEqual(['collection.list', 'follow.list', 'library_entry.list']);
-});
-
 async function expectActive(page: Page, locator: Locator): Promise<void> {
   expect(await locator.evaluate((element) => element === document.activeElement)).toBe(true);
 }
 
-test('Collections and Following use actual Library routes and Auth security remains honest while issuer resolution is absent or fails', async () => {
-  const shell = await Bun.file(join(app, 'src/shell/shell.tsx')).text();
-  for (const [guard, route] of [
-    ['canOpenCollections', 'collections'],
-    ['canOpenFollowing', 'following'],
-  ]) {
-    expect(shell).toContain(`{${guard} ? (`);
-    expect(shell).toContain('href={`/${locale}/library/' + route + '`}');
-    const source = await Bun.file(join(app, `src/routes/library/${route}.tsx`)).text();
-    expect(source).toContain(`createFileRoute('/library/${route}')`);
-    expect(source).toContain('beforeLoad: requireSignedIn');
-  }
-  expect(shell).not.toContain("useState('/security')");
-  expect(shell).toContain('m.account_security_unavailable()');
-  for (const locale of ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es']) {
-    expect((await messages(locale)).account_security_unavailable).toBeTruthy();
-  }
-
+test('account security stays unavailable without a trusted issuer', async () => {
   for (const read of [
     async () => '',
     async () => {

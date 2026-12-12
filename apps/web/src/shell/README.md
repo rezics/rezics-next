@@ -34,7 +34,9 @@ directory sites are themselves Zones and use the same selection rules. An unset 
 
 For signed-in readers, two parallel indexed Follow reads each request one 12-row FULL page, for
 `targetType=zone` and `targetType=space`. The shell displays current admitted Zone and Realm destinations and
-omits groups with no links. Confirmed Follow changes refresh the acting reader's shell queries. A Manage following
+omits groups with no links. An empty shortcut list leaves Manage following in place. It says nothing about
+other follow types or pages. A partial failure keeps the available group and a short warning. Only the full
+Following page describes an empty result. Confirmed Follow changes refresh the acting reader's shell queries. A Manage following
 link opens the existing authority for all follow types, including ordinary Spaces. Desktop and phone share
 disclosure state. Closing a group hides its links from focus. Collapsing the desktop
 sidebar hides the whole navigation panel and releases its width apart from a 32px reopening gutter. If focus was
@@ -82,6 +84,9 @@ prefix removed. Returning a null href omits an unsupported context. Matching is 
 descendants at a path-segment boundary. Query/fragment links retain their suffix and use the path for current state.
 Duplicate ids and destinations within the same kind are rejected. Snapshots copy and freeze metadata; callbacks
 must be pure, route-static functions, never close over account data, credentials or request state.
+
+[`siteNavigation`](site-navigation.ts) collects the feature destinations for the root, App Shell stories and
+navigation checks. Add each contribution once here.
 
 [`shell/navigation-view.tsx`](navigation-view.tsx) exports `defaultNavigation`,
 `NavigationProvider({contributions?, children})`, `NavigationEntries({context, session, kind?, children})` (a render

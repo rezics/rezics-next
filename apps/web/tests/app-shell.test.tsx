@@ -219,7 +219,15 @@ test('main navigation limits fixed destinations and groups only the supplied Zon
     expect(realms).not.toContain('href="/en/realms/directory"');
     expect(realms).toContain('Reading together');
     expect(communities.match(/href="\/en\/library\/following"/g)).toHaveLength(1);
-    expect(communities).toContain('focus-visible:ring-ring');
+    const empty = html(<SideNav pathname="/en" items={[]} />);
+    expect(empty).toContain('href="/en/library/following"');
+    expect(empty).not.toContain('role="status"');
+    const partial = html(
+      <SideNav pathname="/en" unavailable items={[{ id: 'z', kind: 'zone', title: 'Atlas', path: '/zones/z' }]} />,
+    );
+    expect(partial).toContain('href="/en/zones/z"');
+    expect(partial).toContain('role="status"');
+    expect(partial).toContain('href="/en/library/following"');
     const onlyZones = html(
       <SideNav
         showFollowing={false}

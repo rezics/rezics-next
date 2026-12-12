@@ -11,8 +11,10 @@ import { NotificationsLink } from '../../../shell/top-bar';
 import type { NavigationSession } from '../../../shell/navigation';
 import { sessionQuery } from '../../../session/query';
 import { directoryZoneFixtureIds } from '../../../kernel/fake/directory-zone-identity';
-import { catalogueNavigation } from '../../../features/catalogue/navigation';
-import { contextsNavigation } from '../../../features/contexts/navigation';
+import { siteNavigation } from '../../../shell/site-navigation';
+import { classicBooks, classicSummary } from '../../../kernel/fixtures/classic-books';
+import { subjectHref } from '../../../subject/subject-href';
+import { BookCard } from '../../../books/book-card';
 import { UnreadBadgeView } from '../../../inbox/unread-badge';
 import { m } from '../../../paraglide/messages.js';
 import { PatternStory, pageReady } from '../../page';
@@ -36,7 +38,7 @@ type PreviewProps = {
 };
 const previewPath = '/books?q=Prince&cursor=next%2Fpage';
 const compactPhone = () => window.matchMedia('(max-width: 767px)').matches;
-const longCreationLabel = () => `${m.ctxw_create()} · ${m.ctxw_title()} · ${m.nav_library()}`;
+const longCreationLabel = () => `${m.ctxw_create()} · ${classicSummary(classicBooks[0]!.id, getLocale()).label.value}`;
 
 function PreparedShellPreview({
   visitor = 'Signed In',
@@ -66,13 +68,10 @@ function PreparedShellPreview({
     <AppShell
       navigation={
         longLabels
-          ? [
-              ...catalogueNavigation,
-              ...contextsNavigation.map((entry) =>
-                entry.kind === 'creation' ? { ...entry, label: longCreationLabel() } : entry,
-              ),
-            ]
-          : []
+          ? siteNavigation.map((entry) =>
+              entry.id === 'semantic.create-context' ? { ...entry, label: longCreationLabel() } : entry,
+            )
+          : siteNavigation
       }
       communities={
         member ? (
@@ -82,16 +81,14 @@ function PreparedShellPreview({
               {
                 id: 'reading',
                 kind: 'realm',
-                title: longLabels
-                  ? `${m.library_following_heading()} · ${m.realms_heading()} · ${m.nav_library()}`
-                  : 'Reading together',
+                title: longLabels ? 'Classics in Translation and Annotated Editions Reading Group' : 'Reading together',
                 path: '/realms/reading',
               },
               { id: 'field-notes', kind: 'zone', title: 'Field Notes', path: '/zones/field-notes' },
               {
                 id: directoryZoneFixtureIds.zones,
                 kind: 'zone',
-                title: 'Zone directory fixture',
+                title: 'Independent bookshops',
                 path: `/zones/${directoryZoneFixtureIds.zones}`,
               },
             ]}
@@ -118,32 +115,38 @@ function PreparedShellPreview({
         ) : undefined
       }
     >
-      <PageHeading>
-        {longLabels
-          ? `${m.books_catalogue_title()} · ${m.library_nav_collections()} · ${m.library_following_heading()}`
-          : m.books_catalogue_title()}
-      </PageHeading>
-      <p className="mt-3 max-w-prose text-muted-foreground">Your reading, collections and communities in one place.</p>
-      {workspace && <WorkspacePreview />}
-      <div className="mt-8 space-y-6 border-t border-border/60 pt-6">
-        {[m.nav_home(), m.nav_library(), m.realms_heading()].map((heading) => (
-          <section key={heading} className="space-y-2">
-            <h2 className="text-lg font-semibold wrap-anywhere">{heading}</h2>
-            <p className="max-w-prose leading-7 text-muted-foreground">
-              {m.library_nav_collections()} · {m.realms_heading()}
-            </p>
-          </section>
-        ))}
-      </div>
+      <PageHeading>{workspace ? m.studio_title() : m.books_catalogue_title()}</PageHeading>
+      {workspace ? <WorkspacePreview /> : <BookSelection />}
     </AppShell>
   );
 }
+function BookSelection() {
+  const locale = getLocale();
+  return (
+    <ul className="mt-6 grid min-w-0 grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+      {classicBooks.map(({ id, author }) => {
+        const { label, cover } = classicSummary(id, locale);
+        const title = label.value;
+        return (
+          <li key={id} className="min-w-0">
+            <BookCard
+              book={{ id, title, author: classicSummary(author.id, locale).label.value, cover: cover ?? null }}
+              href={subjectHref({ id, label: title }, locale).href}
+              headingLevel={2}
+            />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 function WorkspacePreview() {
   const [selected, setSelected] = useState(0);
   const [draft, setDraft] = useState('An unsaved chapter title');
   return (
     <>
-      <ShellContextNavigation workspace label={m.studio_workspace_book_navigation()}>
+      <ShellContextNavigation workspace label={m.studio_workspace_navigation()}>
         <ul className="grid min-w-0 gap-1">
           {[m.book_reader_root(), m.book_reader_contents()].map((label, index) => (
             <li key={index}>
@@ -170,12 +173,7 @@ function WorkspacePreview() {
         <label htmlFor="shell-workspace-title" className="text-sm font-medium">
           {m.studio_workspace_title()}
         </label>
-        <Input
-          id="shell-workspace-title"
-
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-        />
+        <Input id="shell-workspace-title" value={draft} onChange={(event) => setDraft(event.target.value)} />
         <p className="text-sm text-muted-foreground">{m.studio_workspace_unsaved()}</p>
       </div>
     </>
@@ -246,6 +244,10 @@ export const SignedIn: Story = {
     const name = compactPhone() ? m.shell_you() : m.account_menu();
     await userEvent.click((compactPhone() ? canvas : header).getByRole('button', { name }));
     const menu = within(await within(document.body).findByRole('dialog', { name }));
+    await expect(menu.getByRole('link', { name: m.settings_heading() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/settings`,
+    );
     await expect(await menu.findByRole('button', { name: m.shell_theme() })).toBeVisible();
     await expect(await menu.findByRole('button', { name: new RegExp(m.shell_language()) })).toBeVisible();
   },
@@ -300,7 +302,7 @@ export const FoldedCommunities: Story = {
     const realm = within(realms).getByRole('link', { name: 'Reading together' });
     await expect(zone).toBeVisible();
     await expect(realm).toBeVisible();
-    await expect(within(zones).getByRole('link', { name: 'Zone directory fixture' })).toHaveAttribute(
+    await expect(within(zones).getByRole('link', { name: 'Independent bookshops' })).toHaveAttribute(
       'href',
       `/${getLocale()}/zones/${directoryZoneFixtureIds.zones}`,
     );
@@ -437,7 +439,7 @@ export const CurrentWorkspaceNavigation: Story = {
       const expand = canvas.queryByRole('button', { name: m.shell_expand_navigation() });
       if (expand) await userEvent.click(expand);
     }
-    const region = await within(document.body).findByRole('region', { name: m.studio_workspace_book_navigation() });
+    const region = await within(document.body).findByRole('region', { name: m.studio_workspace_navigation() });
     await expect(region).toBeVisible();
     const rail = region.closest('nav')!;
     expect(
@@ -445,7 +447,7 @@ export const CurrentWorkspaceNavigation: Story = {
     ).toBeNull();
     expect(within(rail).queryByRole('region', { name: m.library_following_heading() })).toBeNull();
     expect(document.querySelectorAll('[data-shell-context-navigation]')).toHaveLength(1);
-    expect(main.queryByRole('region', { name: m.studio_workspace_book_navigation() })).toBeNull();
+    expect(main.queryByRole('region', { name: m.studio_workspace_navigation() })).toBeNull();
     await expect(within(region).getByRole('link', { name: m.book_reader_root() })).toHaveAttribute(
       'aria-current',
       'location',
@@ -475,7 +477,7 @@ export const CollapsedWorkspaceNavigation: Story = {
       expect(gap.getBoundingClientRect().width).toBe(0);
     });
     await userEvent.click(reopen);
-    const region = await within(document.body).findByRole('region', { name: m.studio_workspace_book_navigation() });
+    const region = await within(document.body).findByRole('region', { name: m.studio_workspace_navigation() });
     await expect(region).toBeVisible();
     await expect(editor).toHaveValue('Keep this unsaved title');
   },
@@ -494,7 +496,7 @@ export const WorkspaceNavigationDrawer: Story = {
       trigger.focus();
       await userEvent.keyboard('{Enter}');
       const dialog = await within(document.body).findByRole('dialog', { name: m.shell_navigation() });
-      const region = await within(dialog).findByRole('region', { name: m.studio_workspace_book_navigation() });
+      const region = await within(dialog).findByRole('region', { name: m.studio_workspace_navigation() });
       expect(document.querySelectorAll('[data-shell-context-navigation]')).toHaveLength(1);
       return within(region);
     };

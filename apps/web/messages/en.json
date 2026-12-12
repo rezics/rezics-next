@@ -13756,6 +13756,7 @@
   "shell_open_navigation": "Open navigation",
   "shell_phone_tabs": "Phone navigation",
   "shell_privacy_contact": "Privacy contact",
+  "shell_shortcuts_unavailable": "Some shortcuts couldn’t be loaded.",
   "shell_skip_to_content": "Skip to content",
   "shell_theme": "Appearance",
   "shell_theme_dark": "Dark",

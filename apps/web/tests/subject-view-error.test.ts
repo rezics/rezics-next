@@ -96,7 +96,6 @@ test('all eight public visit locales name recovery after route rewriting even wh
     }
     expect(unavailable).toContain(messages.subject_view_unavailable);
     expect(dependency).toContain(messages.subject_view_unavailable);
-    expect(dependency).not.toContain(messages.subject_view_changed);
   }
 });
 

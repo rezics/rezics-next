@@ -308,24 +308,23 @@ export function AccountMenu({
   );
   const settings = (
     <div className="space-y-4 border-t border-border pt-4">
-      {phone && <h2 className="text-base font-semibold">{m.settings_heading()}</h2>}
-      <AppearanceControls />
       {phone && settingsLink}
+      <AppearanceControls />
     </div>
   );
   const trigger = phone ? (
     <Button
       id="phone-account-menu-button"
-      aria-controls="phone-account-menu"
+      aria-controls={session === 'signed-in' ? 'phone-account-menu' : undefined}
       aria-label={m.shell_you()}
-      aria-describedby="phone-account-state"
+      aria-describedby={session === 'signed-in' ? undefined : 'phone-account-state'}
       type="button"
       variant="ghost"
       className={`${phoneTabClass} h-auto min-h-7 shrink whitespace-normal`}
       aria-current={
         navigationPathMatches({ locale, pathname: location.pathname }, '/settings', 'prefix') ||
         navigationPathMatches({ locale, pathname: location.pathname }, '/accounts', 'prefix') ||
-        navigationPathMatches({ locale: getLocale(), pathname: location.pathname }, '/check-in', 'exact') ||
+        navigationPathMatches({ locale, pathname: location.pathname }, '/check-in', 'exact') ||
         (canOpenFavorites && navigationPathMatches({ locale, pathname: location.pathname }, '/favorites', 'exact'))
           ? 'page'
           : undefined
@@ -335,15 +334,15 @@ export function AccountMenu({
         <UserRound className="size-3.5" />
       </span>
       <span>{m.shell_you()}</span>
-      <span id="phone-account-state" className="sr-only">
-        {session === 'signed-in'
-          ? m.shell_avatar_unavailable()
-          : session === 'signed-out'
+      {session !== 'signed-in' && (
+        <span id="phone-account-state" className="sr-only">
+          {session === 'signed-out'
             ? m.account_sign_in()
             : session === 'unknown'
               ? m.candidate_loading()
               : m.shell_account_unavailable()}
-      </span>
+        </span>
+      )}
     </Button>
   ) : undefined;
   if (session === 'unknown' || session === 'unavailable')
@@ -488,7 +487,7 @@ export function AccountMenu({
                 <ShieldCheck aria-hidden="true" className="size-3.5" />
                 {m.account_security_settings()}
               </a>
-            ) : (
+            ) : security?.lifecycle === lifecycle ? (
               <span
                 role="link"
                 aria-disabled="true"
@@ -498,7 +497,7 @@ export function AccountMenu({
                 <ShieldCheck aria-hidden="true" className="size-3.5" />
                 {m.account_security_unavailable()}
               </span>
-            )}
+            ) : null}
             <a href={websiteAccountSwitchHref(location.publicHref)} className={accountMenuLinkClass}>
               <LogIn aria-hidden="true" className="size-3.5" />
               {m.account_switch()}

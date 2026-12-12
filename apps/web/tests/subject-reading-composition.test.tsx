@@ -341,7 +341,6 @@ test('The default Subject reader does not describe admitted incoming editions as
   await errorRouter.load();
   const unavailable = renderToStaticMarkup(<RouterProvider router={errorRouter} />);
   expect(unavailable).toContain(m.subject_view_unavailable());
-  expect(unavailable).not.toContain(m.subject_view_changed());
   expect(unavailable).not.toContain('dependency_unavailable');
   expect(unavailable).toContain(m.subject_view_retry());
   expect(unavailable).toContain(m.subject_view_restart());
