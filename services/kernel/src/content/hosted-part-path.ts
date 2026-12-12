@@ -3,6 +3,8 @@ import type { OrderedHostedPlacement } from './hosted-chapters-model.ts';
 
 export type HostedPart = Readonly<{ occurrenceId: string; parentId: string | null; title: string }>;
 
+type PathMember = Pick<OrderedHostedPlacement, 'kind' | 'occurrenceId' | 'parentId' | 'title'>;
+
 type HostedPartPath =
   | Readonly<{ state: 'available'; parts: readonly HostedPart[] }>
   | Readonly<{ state: 'not-found' }>
@@ -11,7 +13,7 @@ type HostedPartPath =
 /** Follow the product parent edges using exact point membership in one chosen revision. */
 export async function collectHostedPartPath(
   firstPartId: string,
-  readPlacement: (occurrenceId: string) => Promise<OrderedHostedPlacement | null>,
+  readPlacement: (occurrenceId: string) => Promise<PathMember | null>,
 ): Promise<HostedPartPath> {
   const parts: HostedPart[] = [];
   const seen = new Set<string>();

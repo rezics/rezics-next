@@ -27,10 +27,15 @@ import { hostedCatalogue } from './hosted-chapters-store.ts';
 import { readHostedDraftPointSnapshot, snapshotForDescriptor } from './hosted-version-draft-write.ts';
 import type { HostedPointSelectionReads } from './hosted-publication-point-selection.ts';
 import { collectHostedPartPath } from './hosted-part-path.ts';
+import { measurePartPath, partTrial } from './hosted-part-trial.ts';
 import { resolveHostedVersionRevision } from './hosted-version-revision.ts';
 import { readHostedVersionSnapshot } from './hosted-version-store.ts';
 import type { HostedVersionSnapshot } from './hosted-version-model.ts';
-import { pageVersionedHostedPlacements, readVersionedHostedPlacement } from './hosted-chapters-version-reads.ts';
+import {
+  pageVersionedHostedPlacements,
+  readVersionedHostedPartPath,
+  readVersionedHostedPlacement,
+} from './hosted-chapters-version-reads.ts';
 import {
   selectHostedChapterBody,
   hostedLanguageQuery,
@@ -372,16 +377,22 @@ export async function readHostedPublicationPartPath(
     if (routeOf(id) !== selected.route) throw new InvalidHostedStructureError('Invalid occurrence');
   };
   checkRoute(firstPartId);
+  const trial = partTrial.getStore();
   const found = await snapshot(deps, catalogueId, context, async (client) => {
     const versioned = await readHostedDraftPointSnapshot(client, catalogueId, selected.view.revisionId);
     if (!versioned) throw new ContentNotFoundError();
-    return collectHostedPartPath(firstPartId, (id) => {
+    const scalar = (source: AccessClient) => collectHostedPartPath(firstPartId, (id) => {
       checkRoute(id);
-      return readVersionedHostedPlacement(client, versioned, id);
+      return readVersionedHostedPlacement(source, versioned, id);
     });
+    if (!trial) return scalar(client);
+    return measurePartPath(trial, client, (metered) => trial.arm === 'batch'
+      ? readVersionedHostedPartPath(metered, versioned, firstPartId, checkRoute)
+      : scalar(metered));
   });
   if (found.anchor.epoch !== selected.epoch || found.value.state === 'not-found') throw new ContentNotFoundError();
   const final = await selected.finish();
+  if (trial && found.value.state === 'available') trial.closed++;
   return { value: { ...selected.view, ...found.value }, anchors: [found.anchor, final.anchor] };
 }
 

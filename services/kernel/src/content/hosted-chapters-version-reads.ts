@@ -1,4 +1,5 @@
 import type { AccessClient } from '../request/access.ts';
+import { collectHostedPartPath } from './hosted-part-path.ts';
 import { ContentNotFoundError } from './reads.ts';
 import {
   InvalidHostedCursorError,
@@ -191,6 +192,65 @@ export async function readVersionedHostedPlacement(
   const siblingRoot = await readHostedVersionSiblingRoot(client, snapshot, occurrence.parentOccurrenceId);
   const position = await siblingPosition(access.write, siblingRoot?.rootNodeId ?? null, occurrenceId);
   return asPlacement(occurrenceId, occurrence.parentOccurrenceId, position, wireRank(preorderRank), occurrence.value);
+}
+
+/** Keep a detached or malformed starting point from authorizing a parent walk.
+ * Follow only the selected product edges. The collected values are provisional
+ * until both exact index memberships have closed for every remaining Part. */
+export async function readVersionedHostedPartPath(
+  client: AccessClient,
+  snapshot: HostedVersionSnapshot,
+  firstPartId: string,
+  checkRoute: (id: string) => void,
+) {
+  const ancestors: HostedVersionOccurrenceValue<HostedVersionPointValue>[] = [];
+  const path = await collectHostedPartPath(firstPartId, async (id) => {
+    checkRoute(id);
+    if (id === firstPartId) return readVersionedHostedPlacement(client, snapshot, id);
+    const occurrence = await readHostedVersionOccurrence<HostedVersionPointValue>(client, snapshot, id);
+    if (!occurrence) return null;
+    if (occurrence.occurrenceId !== id) throw new Error('Invalid hosted ancestor identity');
+    ancestors.push(occurrence);
+    return {
+      occurrenceId: id,
+      parentId: occurrence.parentOccurrenceId,
+      kind: occurrence.value.kind,
+      title: occurrence.value.title,
+    };
+  });
+  if (!ancestors.length) return path;
+
+  // These are the same ranks as readVersionedHostedPlacement, partitioned
+  // by index and ordered leaf to root. A deleted subtree can retain point rows.
+  const access = pageIndexes(client, snapshot);
+  const preorder = await rankVersionedOutlineSequenceNodes(
+    access.preorder,
+    ancestors.map(({ occurrenceId }) => ({ rootId: snapshot.preorderRootId, nodeId: occurrenceId })),
+  );
+  if (preorder.length !== ancestors.length || preorder.some((rank) => rank === null))
+    return { state: 'not-found' as const };
+  const roots = await readHostedVersionSiblingRoots(
+    client,
+    snapshot,
+    ancestors.map(({ parentOccurrenceId }) => parentOccurrenceId),
+  );
+  const positions = await rankVersionedOutlineSequenceNodes(
+    access.sibling,
+    ancestors.map(({ occurrenceId, parentOccurrenceId }) => ({
+      rootId: roots.get(parentOccurrenceId)?.rootNodeId ?? null,
+      nodeId: occurrenceId,
+    })),
+  );
+  for (const [index, occurrence] of ancestors.entries()) {
+    const position = positions[index];
+    if (position === null || position === undefined)
+      throw new Error('Hosted version occurrence is missing from its sibling index');
+    wireRank(position);
+    wireRank(preorder[index]!);
+    if (occurrence.value.kind === 'chapter' && !occurrence.value.target)
+      throw new Error('Hosted version chapter is missing its exact target');
+  }
+  return path;
 }
 
 async function pageChildren(

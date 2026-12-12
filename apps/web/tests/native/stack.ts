@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { partTrial, type PartTrial } from '../../../../services/kernel/src/content/hosted-part-trial.ts';
 import type { Access, AccessConfig } from '../../../../services/kernel/src/request/access.ts';
 import { fork, spawn, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -90,6 +91,7 @@ export type NativeKernelRequest = {
   body?: string;
   responseStatus?: number;
   threadHandleMs?: number;
+  j3Path?: PartTrial;
   feedHandleMs?: number;
   feedProofMs?: number;
   feedProof?: {
@@ -180,6 +182,7 @@ export type NativeWebStackOptions = {
   externalConsentClient?: { clientId: string; displayName: string; scopes: string[] };
   /** Observe actual Access results for the frozen personal boundary contract. */
   observePersonalAccess?: boolean;
+  j3PathArm?: PartTrial['arm'];
   /** Bind one real private contribution recipient in the isolated Kernel database. */
   contributionProgressTrial?: boolean;
   /** Give the isolated showcase governor the native Global Board-creation grant. */
@@ -1340,6 +1343,7 @@ async function startStack(): Promise<
       : undefined;
     const discoveryTarget = search && searchConfig && { search, prefix: searchConfig.prefix };
     const accessRequest = new AsyncLocalStorage<NativeKernelRequest>();
+    const j3PathArm = process.env.NATIVE_WEB_J3_PATH_ARM;
     const observeAccess = (base: Access): Access => {
       if (process.env.NATIVE_WEB_OBSERVE_PERSONAL_ACCESS !== '1') return base;
       const overrides: Partial<Access> = {};
@@ -1752,7 +1756,17 @@ async function startStack(): Promise<
           const feed = process.env.NATIVE_WEB_OBSERVE_FEED_VISIT === '1' && !observed.fixtureRequest &&
             request.method === 'GET' && url.pathname === '/v1/feedItems';
           const start = observed.discovery || timedThread || feed ? performance.now() : 0;
-          const response = await accessRequest.run(observed, () => sourceApp.handle(request));
+          const pathProbe: PartTrial | undefined = (j3PathArm === 'scalar' || j3PathArm === 'batch') &&
+              !observed.fixtureRequest && request.method === 'GET' &&
+              /^\/v1\/hostedCatalogues\/[^/]+\/occurrences\/[^/]+\/partPath$/u.test(url.pathname)
+            ? { arm: j3PathArm, started: 0, closed: 0, sql: 0, readMs: 0, handleMs: 0 }
+            : undefined;
+          if (pathProbe) observed.j3Path = pathProbe;
+          const pathStart = pathProbe ? performance.now() : 0;
+          const response = await accessRequest.run(observed, () => pathProbe
+            ? partTrial.run(pathProbe, () => sourceApp.handle(request))
+            : sourceApp.handle(request));
+          if (pathProbe) pathProbe.handleMs = performance.now() - pathStart;
           if (feed) {
             const ended = performance.now();
             observed.feedHandleMs = ended - start;
@@ -2400,6 +2414,7 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
     NATIVE_WEB_SEMANTIC_FIRST_PUBLIC_EDITOR: options.semanticFirstPublicEditor ? '1' : '0',
     NATIVE_WEB_LOCAL_SHOWCASE_BOARD_CREATION: options.localShowcaseBoardCreation ? '1' : '0',
     NATIVE_WEB_OBSERVE_PERSONAL_ACCESS: options.observePersonalAccess ? '1' : '0',
+    NATIVE_WEB_J3_PATH_ARM: options.j3PathArm ?? 'off',
     NATIVE_WEB_CONTRIBUTION_TRIAL: options.contributionProgressTrial ? '1' : '0',
     NATIVE_WEB_OBSERVE_FEED_VISIT: options.observeFeedVisit ? '1' : '0',
     NATIVE_WEB_MIXED_DISCOVERY: options.mixedDiscovery ? '1' : '0',
