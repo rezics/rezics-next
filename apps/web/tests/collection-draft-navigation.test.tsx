@@ -189,7 +189,7 @@ test('curated draft departure preserves loaded edits and selection; revert, save
     await begin();
     const memberCanvas = host.querySelector('[data-collection-member-canvas]')!;
     const secondary = host.querySelector('[data-collection-authoring-details]')!;
-    expect(memberCanvas.compareDocumentPosition(secondary) & window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(secondary.compareDocumentPosition(memberCanvas) & window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(host.querySelector<HTMLDetailsElement>('[data-collection-details]')!.open).toBe(false);
     const commandCount =
       update.mock.calls.length + move.mock.calls.length + remove.mock.calls.length + note.mock.calls.length;
@@ -209,6 +209,13 @@ test('curated draft departure preserves loaded edits and selection; revert, save
     await settle(() => members.onSelectionChange!(page.members[0]!.id, true));
     expect(unload()).toBe(false);
     await settle(() => metadata.onTitleChange('Draft'));
+    expect(unload()).toBe(true);
+    const rail = host.querySelector('[data-shell-context-navigation]')!;
+    const back = [...rail.querySelectorAll('button')].find((button) => button.textContent === m.rw_collections_back())!;
+    await settle(() => back.click());
+    expect(dialog()).not.toBeNull();
+    await click(m.library_collection_draft_navigation_stay());
+    expect(metadata.title).toBe('Draft');
     expect(unload()).toBe(true);
     await settle(() => metadata.onTitleChange(page.title));
     expect(unload()).toBe(false);

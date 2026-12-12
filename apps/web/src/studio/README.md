@@ -9,6 +9,10 @@ authorization epoch, project, Post and exact starting revision. A confirmation i
 settled. On this device an unlocked draft can continue in the shared Editor after connection loss. Its dedicated
 offline Studio page can reopen an enrolled copy using its local passphrase after the browser page closes.
 
+While a device write or removal is pending or failed, Studio requests the browser's leave warning. Retry uses
+the latest pending edit or removal and the last confirmed storage token. A changed token stops retries so another
+copy cannot be overwritten.
+
 Online Studio checks the current grant and exact draft even if the browser reports it is offline. Connectivity
 events, focus and Retry can start a new check. While a check is pending or Web cannot confirm access, Studio
 keeps local edits and pauses server saves. It preserves the original read, the saved base, the authored working
@@ -38,7 +42,8 @@ An author with the explicit `studio_book_import` account grant opens **Import Bo
 Book draft. One EPUB proposes new root chapters in reading order. Ordered Markdown chapter files each propose one
 root chapter. The author can include, rename, reorder and read the proposed chapters through the shared Document
 reader before writing. The optional Book title and chapter languages are suggestions. Media references appear as
-review notices, with available alt text preserved. The preview keeps selected files in the browser.
+review notices, with available alt text preserved. EPUB chapter previews keep supported footnote references inline
+and place the definitions after the chapter text in source order. The preview keeps selected files in the browser.
 
 The preview allows one ZIP-based EPUB of up to 32 MiB and 2,048 entries, at most 64 chapters, and up to 1 MiB per
 selected source document. Expanded selected input and canonical draft documents have separate 16 MiB totals.

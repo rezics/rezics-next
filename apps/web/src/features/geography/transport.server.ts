@@ -22,7 +22,9 @@ import { readGeoSearchVisit } from './search-handoff';
 import type { GeoClusterReply } from './use-scoped-geo-clusters';
 import type { WebGeoRequest, WebGeoResult } from './transport';
 
-type SearchBody = Parameters<KernelClient['subjects']['$search']['post']>[0];
+type SearchBody = NonNullable<Parameters<KernelClient['subjects']['$search']['post']>[0]> & {
+  geo: GeoSearchCriteria;
+};
 
 type GeoFailure = Exclude<GeoReply<never>, { state: 'ready' }>;
 type ConcreteLayer = Exclude<GeoLayer, 'all' | 'other'>;
@@ -122,7 +124,7 @@ function layerFilter(layer: GeoLayer | undefined) {
   return { type: { in: layerTypes[layer] } };
 }
 
-function geographicSearchRequest(read: Read, query: GeoQuery): (SearchBody & { geo: GeoSearchCriteria }) | undefined {
+function geographicSearchRequest(read: Read, query: GeoQuery): SearchBody | undefined {
   if (query.searchVisit !== undefined) {
     const visit = readGeoSearchVisit(query.searchVisit);
     if (!visit?.geo) return;
