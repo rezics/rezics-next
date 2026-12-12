@@ -429,6 +429,31 @@ test('zero amount, absent amount and absent session are distinct single-manual m
   if (absent.state === 'ready' && absent.progress.meaning === 'absent') expect(absent.progress.session).toBeUndefined();
 });
 
+test('a released copy-only Subject needs only the owner inventory and distinguishes platforms privately', async () => {
+  const copies = ['Juniper Arcade', 'Lantern Quay'].map((platformLabel, index) => ({
+    ...copyRow(index, SERIES, 'digital'),
+    platformId: id(820 + index),
+    platformLabel,
+    platformAccount: 'Weekend player',
+  }));
+  const store = populate(0, { copies, sessions: [] });
+  for (const type of ['schema:SoftwareApplication', 'schema:MusicAlbum', MANGA_VOLUME_TYPE]) {
+    const loaded = await visit(type, SERIES, store, { release: bundledRelease });
+    expect(loaded).toMatchObject({
+      state: 'ready',
+      entry: { meaning: 'unsupported' },
+      progress: { meaning: 'unsupported' },
+      work: { nativeCalls: ['copies.get'], nativeCallCount: 1, pageRows: 2 },
+    });
+    const html = markup(loaded, { id: SERIES, type, label: 'After the Rain' });
+    expect(html).toContain(m.library_configured_add_copy());
+    for (const copy of copies) expect(html).toContain(copy.platformLabel);
+    expect(html).not.toContain('Weekend player');
+    expect(html).not.toContain(m.library_configured_absent_state());
+    expect(html).not.toContain(m.library_configured_progress_heading());
+  }
+});
+
 test('released work profiles keep their exact manual Progress choices', () => {
   const releasedPairs = [
     ['wd:Q689445', 'percent'],

@@ -102,3 +102,92 @@ test('owner-filter HTTP denies anonymous and reduced scopes in every Boolean bra
     await f.close();
   }
 }, 180_000);
+
+test('copy-only albums and software share a platform while inventory and holding predicates stay viewer-specific', async () => {
+  const f = await createOwnerFilterFixture();
+  try {
+    const { native } = f;
+    const juniper = await native.createSubject('rezics:Platform', 'Juniper Arcade');
+    const lantern = await native.createSubject('rezics:Platform', 'Lantern Quay');
+    const album = await native.createSubject('schema:MusicAlbum', 'Hills at Midnight');
+    const software = await native.createSubject('schema:SoftwareApplication', 'Cloud Sketch');
+    const profileId = native.release.definition.types['schema:SoftwareApplication']!.library!.profileId;
+    expect(native.release.definition.types['schema:MusicAlbum']!.library!.profileId).toBe(profileId);
+    for (const subject of [album, software]) {
+      ownerStatus(
+        await native.request(
+          'alice',
+          'POST',
+          `/v1/collections/${f.collectionId}/members`,
+          { subjectId: subject.id },
+          discoveryKey(),
+        ),
+        201,
+      );
+    }
+    async function hold(
+      viewer: 'alice' | 'bob',
+      subjectId: string,
+      platformId: string,
+      kind: 'physical' | 'digital',
+      externalItemId: string,
+      status = 'owned',
+    ) {
+      const input = { subjectId, platformId, kind, status, externalItemId, platformAccount: viewer + ' private shelf' };
+      const result = await native.request(viewer, 'POST', '/v1/copies', input, discoveryKey());
+      ownerStatus(result, 201);
+      const copy = result.body.copy;
+      ownerRecord(copy);
+      expect(copy).toMatchObject(input);
+      return copy;
+    }
+    const record = await hold('alice', album.id, juniper.id, 'physical', 'J-23');
+    const app = await hold('alice', software.id, juniper.id, 'digital', 'J-45');
+    await hold('alice', software.id, juniper.id, 'physical', 'J-46', 'disposed');
+    const otherPlatform = await hold('alice', album.id, lantern.id, 'digital', 'L-30');
+    const otherAccount = await hold('bob', album.id, juniper.id, 'digital', 'J-60');
+
+    async function inventory(viewer: 'alice' | 'bob', platformId: string) {
+      const query = new URLSearchParams({ platformId, status: 'owned', view: 'FULL', limit: '24' });
+      const response = await native.request(viewer, 'GET', `/v1/copies?${query}`);
+      ownerStatus(response, 200);
+      expect(response.headers.get('cache-control')).toContain('private');
+      expect(response.headers.get('cache-control')).toContain('no-store');
+      expect(response.body.next).toBeNull();
+      expect(JSON.stringify(response.body)).not.toContain(
+        viewer === 'alice' ? 'bob private shelf' : 'alice private shelf',
+      );
+      const copies = response.body.copies;
+      if (!Array.isArray(copies)) throw new Error('Expected native copies');
+      return copies;
+    }
+    const own = await inventory('alice', juniper.id);
+    expect(own).toHaveLength(2);
+    expect(own).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ ...record, platformLabel: expect.stringContaining('Juniper Arcade') }),
+        expect.objectContaining({
+          ...app,
+          subject: expect.objectContaining({ id: software.id, type: 'schema:SoftwareApplication' }),
+        }),
+      ]),
+    );
+    expect(await inventory('alice', lantern.id)).toMatchObject([otherPlatform]);
+    expect(await inventory('bob', juniper.id)).toMatchObject([otherAccount]);
+    expect(await inventory('bob', lantern.id)).toEqual([]);
+
+    await native.prepareCollectionSource('alice', f.collectionId);
+    await native.prepareOwnerIndex('alice');
+    await native.prepareOwnerIndex('bob');
+    const holding = (platformId: string, kind: string) => ({
+      owner: { holding: { profileId, platformId, kind, status: 'owned' } },
+    });
+    // Each predicate must be true of one copy, even when this viewer has several copies of the title.
+    expect(await f.members(holding(juniper.id, 'digital'))).toEqual([software.id]);
+    expect(await f.members(holding(juniper.id, 'physical'))).toEqual([album.id]);
+    expect(await f.members(holding(lantern.id, 'digital'))).toEqual([album.id]);
+    expect(await f.members(holding(juniper.id, 'digital'), 'bob')).toEqual([album.id]);
+  } finally {
+    await f.close();
+  }
+}, 180_000);
