@@ -46,7 +46,8 @@ export const CurrentSelf: Story = {
     await userEvent.keyboard('{Enter}');
     await expect(activated).toBe(true);
     await expect(link).toHaveFocus();
-    await expect(canvas.getByText(m.settings_account_rename_confirmation())).toBeVisible();
+    await expect(canvas.getByText(m.rwsafetymenu_confirm())).toBeVisible();
+    await expect(canvas.getByText(m.rwsafetymenu_forward())).toBeVisible();
   },
 };
 export const Handleless: Story = {

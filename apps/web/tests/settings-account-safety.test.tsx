@@ -408,6 +408,57 @@ test('same-viewer return after an Auth destination keeps current native links an
   });
 });
 
+test('keyboard retry explains a wait without moving focus away from another account action', async () => {
+  await withAccountSafetyDom(async (host) => {
+    const root = createRoot(host);
+    let retries = 0;
+    const render = (loading: boolean, waiting = false) => (
+      <AccountSafetyCard
+        state="signed-in"
+        csrfToken="fresh"
+        securityHref="https://auth.test/security"
+        onReload={() => {}}
+        renameRead={{
+          loading,
+          reload: () => {
+            retries++;
+          },
+          failures: loading ? [] : [{ kind: 'failed', status: waiting ? 429 : 503 }],
+          retryAt: waiting ? settingsAmbient.now() + 60_000 : 0,
+        }}
+      >
+        <a href="/accounts">Accounts</a>
+      </AccountSafetyCard>
+    );
+    await act(async () => root.render(render(false)));
+    const security = host.querySelector<HTMLAnchorElement>('a[href="https://auth.test/security"]')!;
+    const retry = host.querySelector<HTMLButtonElement>(
+      `button[aria-label="${m.settings_reload()}: ${m.settings_account_rename_heading()}"]`,
+    )!;
+    expect([...host.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
+      'https://auth.test/security',
+      '/accounts',
+      'https://auth.test/account/delete',
+    ]);
+    for (const moveFocus of [false, true]) {
+      retry.focus();
+      await act(async () => {
+        retry.dispatchEvent(new window.MouseEvent('click', { bubbles: true, detail: 0 }));
+        root.render(render(true));
+      });
+      expect(host.textContent).toContain(m.rwsafetymenu_loading());
+      if (moveFocus) security.focus();
+      await act(async () => root.render(render(false, true)));
+      expect(retry.disabled).toBe(true);
+      expect(host.textContent).toContain(m.settings_retry_wait());
+      expect(document.activeElement).toBe(moveFocus ? security : host.querySelector('[role="status"]'));
+      await act(async () => root.render(render(false)));
+    }
+    expect(retries).toBe(2);
+    await act(async () => root.unmount());
+  });
+});
+
 test('deliberate current recovery renders the native available destination once or the honest unavailable outcome', async () => {
   await withAccountSafetyDom(async (host) => {
     const root = createRoot(host);

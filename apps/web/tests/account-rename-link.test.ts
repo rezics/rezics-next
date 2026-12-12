@@ -90,10 +90,15 @@ test('Expose safe handle rename from the current Accounts settings journey prese
     expect(html).toContain('referrerPolicy="no-referrer"');
     expect(html).toContain(accountId);
     expect(html).toContain(handle ? '@alice' : m.settings_account_rename_handleless());
-    expect(html).toContain(m.settings_account_rename_confirmation());
-    expect(html).toContain(m.settings_account_rename_policy());
+    expect(html).toContain(m.rwsafetymenu_confirm());
+    expect(html).toContain(m.rwsafetymenu_forward());
+    expect(m.rwsafetymenu_forward({}, { locale: 'en' })).toContain('30 days');
     expect(html).toContain('href="https://auth.example.test/security"');
     expect(html).toContain('href="https://auth.example.test/account/delete"');
+    expect(html.indexOf('/security"')).toBeLessThan(html.indexOf('/auth/sign-out"'));
+    expect(html.indexOf('/auth/sign-out"')).toBeLessThan(html.indexOf('/account/rename"'));
+    expect(html.indexOf('/account/rename"')).toBeLessThan(html.indexOf('<details'));
+    expect(html.indexOf('<details')).toBeLessThan(html.indexOf('/account/delete"'));
     expect(html).not.toContain('/@');
     expect(html).not.toContain('private-website-token');
     expect(html).not.toContain('account-operations/approve');
@@ -107,6 +112,8 @@ test('rename stays unavailable without an explicit valid deployment even with cu
     const html = render(context, { ...deployment, AUTH_MANAGEMENT_PAGE_ROUTES });
     expect(html).not.toContain('/account/rename');
     expect(html).toContain(m.settings_account_rename_unavailable());
+    expect(html).not.toContain(m.rwsafetymenu_confirm());
+    expect(html).not.toContain(m.rwsafetymenu_forward());
     expect(html).toContain('href="https://auth.example.test/security"');
     expect(html).toContain('href="https://auth.example.test/account/delete"');
   }
