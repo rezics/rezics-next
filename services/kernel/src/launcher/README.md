@@ -2,12 +2,12 @@
 
 The [desktop owner contract](../../../../docs/launcher.md) describes how the Launcher uses this catalogue.
 
-The Launcher catalogue owns curated, versioned download metadata. It exposes four anonymous reads under
+The Launcher catalogue owns curated, versioned download metadata. It exposes anonymous reads under
 `/v1/launcher/packages`.
 
 | Read                                                         | Result                                                                                                                                                                                                                |
 | ------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /v1/launcher/packages?kind=overlay-panel&q=guide`       | One page of public packages. The required kind is `overlay-panel`, `minecraft-mod` or `native-game`. Omit `q` to browse by package ID or use a normalized title prefix.                                               |
+| `GET /v1/launcher/packages?kind=overlay-panel&q=guide`       | One page of public packages. The required kind is `overlay-panel`, `minecraft-mod`, `native-game` or `workbench-extension`. Omit `q` to browse by package ID or use a normalized title prefix.                        |
 | `GET /v1/launcher/packages/{packageId}`                      | The package and its optional currently visible Subject link.                                                                                                                                                          |
 | `GET /v1/launcher/packages/{packageId}/releases`             | The newest published releases first.                                                                                                                                                                                  |
 | `GET /v1/launcher/packages/{packageId}/releases/{releaseId}` | The exact version, kind-specific compatibility and required release IDs. Each artifact has an HTTPS URL, byte size and SHA-256. Native game releases include source provenance and a platform-specific artifact list. |
@@ -17,7 +17,7 @@ package ID. Reads use current state and the client verifies the artifact against
 Withdrawing the last published release removes a package from discovery. Existing local installations remain
 under the Launcher's control. A missing required release prevents a fresh install that depends on it.
 
-A curator with `launcher:publish` on the Global Context can POST `{ package, release }` to the package's release
+For games, mods and panels, a curator with `launcher:publish` on the Global Context can POST `{ package, release }` to the package's release
 collection. The package ID is namespaced and must agree with both request records. Compatibility declares
 a Launcher version range for Overlay panels or an exact Minecraft game version and Fabric loader for mods.
 A release may require one already published release each from up to 16 other packages of the same kind. Minecraft dependencies
@@ -38,6 +38,79 @@ withdrawal use the ordinary `launcher_distribution` exposure gate, native comman
 withdrawal state retains the identity, so another publish cannot assign new bytes to it. The kernel records
 where to download an artifact of up to 2 GiB, with a 16 KiB limit for an Overlay panel. The external host serves
 the bytes directly.
+
+## Publish a workbench extension
+
+An author and a curator use the [registry CLI](../../../../packages/launcher-core/src/registry-cli.ts).
+Run `bun run registry help` in `packages/launcher-core`. Use absolute paths for local files. Set
+`REZICS_API_ORIGIN` to the trusted HTTPS API origin without a path. Private commands use a provisioned
+bearer in `REZICS_TOKEN`. Give each command that changes server state a fresh UUID in
+`REZICS_COMMAND_KEY`. Reuse the exact key and body if delivery is uncertain. Writes and the moderator
+queue use the existing `launcher_distribution` gate. No new grants are implicit.
+
+1. Follow [GitHub release preparation](../../../../docs/launcher/github-releases.md). Use the SHA-256 of
+   your reviewed local file and the exact stable asset URL. Create a small immutable package card, for example
+   `{"id":"studio.guide","kind":"workbench-extension","title":"Guide","publisher":"Studio","summary":"In-game guide"}`.
+   An optional `subjectId` follows normal public visibility rules.
+2. Use `bun run registry keygen PRIVATE_KEY_FILE` once. Set `REZICS_SIGNING_KEY` to the protected PEM
+   path. Keep the key private and backed up. Development keys belong in the primary checkout's
+   `.temp/.vault/`. Run `bun run registry sign CARD_JSON ACCOUNT_ID ASSET_URL SHA256 SUBMISSION_JSON`.
+   The command fetches the GitHub asset without credentials, validates the file and signs the release.
+   Review the public key, account and permissions. Never give the curator a private key or bearer.
+3. Run `bun run registry submit SUBMISSION_JSON` with `launcher:submit` on your own account.
+   `POST /v1/launcher/submissions` verifies that the signing account matches the caller. Only the latest
+   submission digest per author and package can be approved, for seven days. Submitting reserves no name.
+   Give the curator the same submission JSON, which includes the public manifest bytes.
+4. The curator runs `bun run registry inspect SUBMISSION_JSON`. Confirm the account and key through a
+   trusted channel, review namespace ownership, read the scripts, check game targets and permissions
+   and test the package separately. Use `bun run registry publish SUBMISSION_JSON` with the Global
+   `launcher:publish` grant. Inspection and publication each re-fetch the exact GitHub repository,
+   release and asset and compare IDs, bytes and signature. A transferred repository or replaced asset
+   stops the command.
+5. `POST /v1/launcher/packages/{packageId}/releases:publishExtension` accepts the identical submission.
+   Kernel verifies the file, signature and current authenticated digest again. GitHub availability
+   and repository ownership checks belong to the curator. Kernel makes no outbound requests.
+   The first approval binds the extension namespace before the dot to the account, publisher name and key.
+   Later versions also require the original repository name and numeric ID for that package.
+   Withdrawal retains custody. Key replacement and namespace transfer have no automatic path.
+
+The [shared contract](../../../../packages/launcher-contract/src/registry.ts) defines the JSON packet
+`{ package, artifact, provenance, content }`. The artifact pins GitHub owner/repository, repository ID,
+stable version tag, release ID, asset filename and ID, HTTPS URL, size and SHA-256. The tag is the
+catalogue release ID. The UTF-8 manifest bytes use unpadded base64url. The release includes schema version,
+sorted game targets, host-derived permissions and the manifest's required and optional dependency ranges.
+Local dependency resolution remains independent of the catalogue. The exact-release `requires` array stays
+empty. The signature covers the UTF-8 result of `extensionSigningPayload`, including the account, public key,
+release identity, artifact and derived fields. Keys and signatures use raw Ed25519 bytes in unpadded
+base64url. The authenticated submission digest also binds the package card. The publisher proof attests to
+the signing account and key. Players still review the behavior and decide whether to install.
+
+## Report and retire an extension
+
+Use `bun run registry status PACKAGE_ID TAG` or `history PACKAGE_ID [CURSOR]` without credentials.
+`GET /v1/launcher/packages/{packageId}/releases/{releaseId}/status` returns the immutable signed
+release, `state` and a public `reason` for a revocation. `GET /v1/launcher/packages/{packageId}/history`
+adds publication, withdrawal and revocation times for each version, newest publication first. Use these
+audit reads for existing receipts. Fresh installs require an exact published release from ordinary reads.
+
+- A signed-in player with `launcher:report` can run `report PACKAGE_ID TAG PRIVATE_REASON`.
+  POST to the exact release's `/reports` collection with `{ reason }`. Use a single line of up to
+  1,000 characters and omit credentials and local paths. One report per account and version returns
+  `{ reportId }`. Reports can cover an already withdrawn release.
+- With Global `launcher:moderate`, use `reports [CURSOR]` for `GET /v1/launcher/reports`. The private
+  queue omits reporter identities. Inspect the release and its history before deciding.
+- Use `withdraw PACKAGE_ID TAG` with `launcher:withdraw` to delist. For an unsafe release use
+  `revoke PACKAGE_ID TAG PUBLIC_REASON` with the separate Global `launcher:revoke` grant.
+  The exact release's `:revoke` method accepts `{ reason }`. It can also mark a withdrawn release
+  unsafe, preserving its withdrawal time. The first revocation is final. The public reason must be
+  suitable for players. Private reports never populate this field.
+- Run `resolve REPORT_ID dismissed|withdrawn|revoked` with `launcher:moderate` to close an open case.
+  `POST /v1/launcher/reports/{reportId}:resolve` accepts `{ decision }` and checks that any claimed
+  withdrawal or revocation actually occurred.
+
+Both retirement decisions remove that release from ordinary discovery. They leave installed files,
+independent GitHub and file distribution, entitlement and commerce decisions under their existing owners.
+Neither publication nor a successful report installs, removes or executes code.
 
 ## Web release handoff
 
@@ -66,6 +139,12 @@ list uses a partial index keyed by package, publish time and ID. A page seeks on
 and probes at most 25 unique Subject keys through Semantic. Exact release lookup uses the composite primary
 key. Work depends on index depth, page size and required releases. Withdrawn releases and unrelated packages
 add no page work beyond index depth.
+
+Extension submission and publication accept up to 360 KiB on the wire, including up to 256 KiB of
+manifest bytes. The signing payload is bounded at 64 KiB. Approval consumes one pending digest and checks
+one namespace in the publication transaction. History and the open report queue seek their own indexes
+for at most 26 candidates. Resolving a report or revoking a release touches one exact release and at
+most one associated report or package row. Revoking an already withdrawn version leaves the count unchanged.
 
 Handoff minting checks the package, exact release and one public Subject after the shared direct-grant
 admission. Resolution validates one proof of at most 4,096 characters and up to four build identities in

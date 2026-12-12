@@ -10,7 +10,12 @@ export function launcherEvents() {
     { additionalProperties: false },
   );
 
+  const report = Type.Object({ reportId: Type.String() }, { additionalProperties: false });
   return {
+    'com.rezics.launcher.release.submitted.v1': release,
+    'com.rezics.launcher.release.revoked.v1': release,
+    'com.rezics.launcher.report.created.v1': report,
+    'com.rezics.launcher.report.resolved.v1': report,
     'com.rezics.launcher.release.published.v1': release,
     'com.rezics.launcher.release.withdrawn.v1': release,
   } as const;

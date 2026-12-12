@@ -1,3 +1,4 @@
+import type { LauncherRegistryRoutes } from './launcher-registry.ts';
 import { treaty, type Treaty } from '@elysia/eden';
 import type { Static } from 'typebox';
 import type { CommunityPollDirectoryRoutes } from './community-poll-directory.ts';
@@ -338,6 +339,7 @@ type ClientApp = Elysia<
     [Prefix in keyof KernelType['~Routes']]: Prefix extends 'v1'
       ? Omit<
           Routes,
+          | 'launcher'
           | 'subjects'
           | 'zones'
           | 'definitions'
@@ -348,6 +350,7 @@ type ClientApp = Elysia<
           | 'paymentMethods'
           | 'realms'
         > & {
+          launcher: LauncherRegistryRoutes<Routes['launcher']>;
           subjects: SubjectRoutes;
           realms: InstalledRealmRoutes;
           zones: InstalledZoneRoutes;

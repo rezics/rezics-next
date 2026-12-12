@@ -4,6 +4,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./registry": "./src/registry.ts",
     "./extension.schema.json": "./extension.schema.json"
   },
   "scripts": {

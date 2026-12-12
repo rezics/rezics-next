@@ -1,3 +1,11 @@
+import type { ExtensionSubmission } from '@rezics/launcher-contract/registry';
+import { newId, routeOf } from '../route/route.ts';
+import { verifyExtensionSubmission } from './extension-verification.ts';
+import submissionSave from './submission-save.sql';
+import submissionApprove from './submission-approve.sql';
+import reportCreate from './report-create.sql';
+import reportResolve from './report-resolve.sql';
+import releaseRevoke from './release-revoke.sql';
 import { PLATFORM_RESOURCE } from '../access/bootstrap-governance.ts';
 import { authoritativeTimeValue, noEffect, runCommand, type CommandAuthorization } from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
@@ -8,6 +16,7 @@ import type { AccountActor } from '../request/access.ts';
 import { launcherSearchKey, readLauncherRelease } from './catalogue.ts';
 import {
   LAUNCHER_TITLE_KEY_BYTES,
+  type LauncherPackage,
   type LauncherRelease,
   type LauncherReleaseReference,
   type PublishLauncherRelease,
@@ -28,14 +37,18 @@ type CommandContext = {
 function commandOptions(
   config: CommandConfig,
   context: CommandContext,
-  action: 'publish' | 'withdraw',
+  action: 'publish' | 'withdraw' | 'submit' | 'report' | 'moderate' | 'revoke',
   input: unknown,
 ) {
   const { actor, deadline, key, authorization } = context;
+  const resource =
+    action === 'submit' || action === 'report'
+      ? { id: actor.accountId, route: routeOf(actor.accountId) }
+      : PLATFORM_RESOURCE;
   if (
     authorization.action !== `launcher:${action}` ||
-    authorization.resource.id !== PLATFORM_RESOURCE.id ||
-    authorization.resource.route !== PLATFORM_RESOURCE.route
+    authorization.resource.id !== resource.id ||
+    authorization.resource.route !== resource.route
   )
     throw new ProblemError('forbidden');
   const operation = `launcher.release.${action}`;
@@ -49,7 +62,10 @@ function commandOptions(
   };
 }
 
-function releaseEvent(action: 'published' | 'withdrawn', reference: LauncherReleaseReference) {
+function releaseEvent(
+  action: 'published' | 'withdrawn' | 'revoked' | 'submitted',
+  reference: LauncherReleaseReference,
+) {
   return {
     type: `com.rezics.launcher.release.${action}.v1`,
     subject: PLATFORM_RESOURCE.id,
@@ -77,7 +93,7 @@ function validateArtifactUrl(artifactUrl: string) {
     });
 }
 
-function validatePublication(packageId: string, input: PublishLauncherRelease) {
+function validatePublication(packageId: string, input: { package: LauncherPackage; release: LauncherRelease }) {
   const { package: pkg, release } = input;
   if (pkg.id !== packageId || release.packageId !== packageId || release.compatibility.kind !== pkg.kind)
     throw new ProblemError('invalid_request', {
@@ -128,11 +144,28 @@ export function publishLauncherRelease(
   config: CommandConfig,
   context: CommandContext,
   packageId: string,
-  input: PublishLauncherRelease,
+  input: PublishLauncherRelease | ExtensionSubmission,
 ) {
-  const titleKey = validatePublication(packageId, input);
-  const { package: pkg, release } = input;
+  const pkg = input.package;
+  const approved = 'content' in input ? verifyExtensionSubmission(input) : undefined;
+  const release = approved?.release ?? ('release' in input ? input.release : undefined);
+  if (!release || (!approved && pkg.kind === 'workbench-extension')) throw new ProblemError('invalid_request');
+  const titleKey = validatePublication(packageId, { package: pkg, release });
   return runCommand(config.pool, commandOptions(config, context, 'publish', input), async (tx, { time }) => {
+    if (approved) {
+      const { provenance } = approved.release;
+      const claimed = await submissionApprove.run(tx, {
+        account_id: provenance.accountId,
+        package_id: packageId,
+        digest: approved.digest,
+        at: authoritativeTimeValue(time),
+        namespace: packageId.split('.')[0]!,
+        publisher: pkg.publisher,
+        public_key: provenance.publicKey,
+      });
+      if (!claimed?.accepted)
+        throw new ProblemError('conflict', { detail: 'Check publisher custody and the current signed submission.' });
+    }
     // Resolve only explicitly pinned predecessors. Earlier publication prevents cycles.
     for (const requirement of release.requires) {
       const dependency = await readLauncherRelease(tx, requirement.packageId, requirement.releaseId);
@@ -149,6 +182,8 @@ export function publishLauncherRelease(
       title_key: titleKey,
       summary: pkg.summary,
       subject_id: pkg.subjectId ?? null,
+      repository: approved?.release.artifact.repository.toLowerCase() ?? null,
+      repository_id: approved ? BigInt(approved.release.artifact.repositoryId) : null,
     });
     if (!reserved) throw new ProblemError('conflict', { detail: 'Published package metadata is immutable.' });
     const native = 'artifacts' in release ? release : undefined;
@@ -162,6 +197,7 @@ export function publishLauncherRelease(
       artifact_size: artifact ? BigInt(artifact.size) : null,
       artifact_sha256: artifact?.sha256 ?? null,
       provenance: native ? jsonParameter(native.provenance) : null,
+      extension: approved ? jsonParameter(approved.release) : null,
       artifacts: native ? jsonParameter(native.artifacts) : null,
       requirements: JSON.stringify(release.requires),
       published_at: authoritativeTimeValue(time),
@@ -190,4 +226,102 @@ export function withdrawLauncherRelease(
     if (!reduced) throw new Error('Launcher package visibility counter is inconsistent');
     return { value, events: [releaseEvent('withdrawn', reference)] };
   });
+}
+
+export function submitExtension(config: CommandConfig, context: CommandContext, input: ExtensionSubmission) {
+  if (input.provenance.accountId !== context.actor.accountId) throw new ProblemError('forbidden');
+  const { release, digest } = verifyExtensionSubmission(input);
+  validatePublication(input.package.id, { package: input.package, release });
+  const reference = { packageId: release.packageId, releaseId: release.id };
+  return runCommand(config.pool, commandOptions(config, context, 'submit', input), async (tx, { time }) => {
+    await submissionSave.run(tx, {
+      account_id: context.actor.accountId,
+      package_id: release.packageId,
+      digest,
+      at: authoritativeTimeValue(time),
+    });
+    return { value: reference, events: [releaseEvent('submitted', reference)] };
+  });
+}
+
+function requireReason(reason: string) {
+  if (!reason || reason !== reason.trim() || /[\u202a-\u202e\u2066-\u2069]/u.test(reason))
+    throw new ProblemError('invalid_request', { detail: 'Supply a short, single-line explanation.' });
+}
+
+export function revokeExtension(
+  config: CommandConfig,
+  context: CommandContext,
+  reference: LauncherReleaseReference,
+  reason: string,
+) {
+  requireReason(reason);
+  return runCommand(
+    config.pool,
+    commandOptions(config, context, 'revoke', { ...reference, reason }),
+    async (tx, { time }) => {
+      const result = await releaseRevoke.run(tx, {
+        package_id: reference.packageId,
+        release_id: reference.releaseId,
+        reason,
+        at: authoritativeTimeValue(time),
+      });
+      if (!result?.present) throw new ProblemError('not_found');
+      if (!result.changed) throw new ProblemError('conflict', { detail: 'This release already has a revocation.' });
+      if (result.visible && !(await packageWithdraw.run(tx, { id: reference.packageId })))
+        throw new Error('Launcher package visibility counter is inconsistent');
+      return { value: { revoked: true as const }, events: [releaseEvent('revoked', reference)] };
+    },
+  );
+}
+
+export function reportExtension(
+  config: CommandConfig,
+  context: CommandContext,
+  reference: LauncherReleaseReference,
+  reason: string,
+) {
+  requireReason(reason);
+  const reportId = newId(0);
+  return runCommand(
+    config.pool,
+    commandOptions(config, context, 'report', { ...reference, reason }),
+    async (tx, { time }) => {
+      const result = await reportCreate.run(tx, {
+        id: reportId,
+        package_id: reference.packageId,
+        release_id: reference.releaseId,
+        reporter: context.actor.accountId,
+        reason,
+        at: authoritativeTimeValue(time),
+      });
+      if (!result?.present) throw new ProblemError('not_found');
+      if (!result.submitted) throw new ProblemError('conflict');
+      return {
+        value: { reportId },
+        events: [{ type: 'com.rezics.launcher.report.created.v1', subject: PLATFORM_RESOURCE.id, data: { reportId } }],
+      };
+    },
+  );
+}
+
+export function resolveExtensionReport(
+  config: CommandConfig,
+  context: CommandContext,
+  reportId: string,
+  decision: 'withdrawn' | 'revoked' | 'dismissed',
+) {
+  return runCommand(
+    config.pool,
+    commandOptions(config, context, 'moderate', { reportId, decision }),
+    async (tx, { time }) => {
+      const resolved = await reportResolve.run(tx, { id: reportId, decision, at: authoritativeTimeValue(time) });
+      if (!resolved?.resolved)
+        throw new ProblemError('conflict', { detail: 'The report is closed, missing or awaiting that action.' });
+      return {
+        value: { reportId },
+        events: [{ type: 'com.rezics.launcher.report.resolved.v1', subject: PLATFORM_RESOURCE.id, data: { reportId } }],
+      };
+    },
+  );
 }
