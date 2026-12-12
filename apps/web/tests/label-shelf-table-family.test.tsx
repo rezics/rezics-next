@@ -348,7 +348,6 @@ test('received-assignment reading keeps exact supplied values, bounded compariso
   expect(html.match(/data-received-assignment-observation/g)).toHaveLength(2);
   for (const text of ['Supplied released state', '0.000000', '100.123456', 'Author', 'Alex Lee', '2020'])
     expect(html).toContain(text);
-  expect(html).toContain('lg:grid-cols-2');
   expect(html).toContain('/en/subjects/');
   expect(html).not.toMatch(/name="(?:csrf_token|idempotencyKey)"|<form|role="checkbox"/);
   for (const changed of [

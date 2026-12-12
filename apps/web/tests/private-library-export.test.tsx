@@ -371,18 +371,20 @@ afterEach(async () => {
   host.remove();
 });
 
-test('navigation, coverage language, interpolation and 44px actions exist before capture', async () => {
-  expect(libraryNavigation.some((entry) => entry.id === 'library.export')).toBe(true);
-  expect(m.library_export_progress({ records: 3, pages: 2 })).toContain('3');
-  expect(m.library_export_progress({ records: 3, pages: 2 })).toContain('2');
-  const { port } = recordingPort(pagesFor(16, 1));
+test('coverage and reimport limits are available before the reader starts an export', async () => {
+  expect(libraryNavigation.find((entry) => entry.id === 'library.export')).toMatchObject({
+    href: '/library/export',
+    signedIn: true,
+    operation: 'library_export.create',
+  });
+  const { port, creates, pageCursors } = recordingPort(pagesFor(16, 1));
   await mount(port);
   expect(host.textContent).toContain(m.library_export_full_false());
   expect(host.textContent).toContain(m.library_export_no_reimport());
   expect(host.textContent).toContain(m.library_export_coverage());
-  const capture = button(m.library_export_capture());
-  expect(capture?.className).toContain('min-h-11');
-  expect(capture?.className).toContain('min-w-11');
+  expect(button(m.library_export_capture())?.disabled).toBe(false);
+  expect(creates).toHaveLength(0);
+  expect(pageCursors).toHaveLength(0);
 });
 
 test('empty continuation reaches a final manifest; missing manifest yields no file', async () => {

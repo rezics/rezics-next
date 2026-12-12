@@ -724,14 +724,17 @@ test('Signed label first/debounced/next/retry pages require actual viewer and ex
       more.onPage({ state: 'loaded', labels });
     });
     expect(ui.assign).not.toHaveBeenCalled(); // Replacement page retired the old choice and callback.
-    const input = document.querySelector<HTMLInputElement>('input[autoComplete="off"]')!;
-    const query = handler(input, 'onChange');
-    await ui.run(() => query({ currentTarget: { value: 'old' } }));
+    const searchFor = (value: string) =>
+      ui.run(() => {
+        const input = document.querySelector<HTMLInputElement>('input[autoComplete="off"]')!;
+        Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+        input.dispatchEvent(new window.Event('input', { bubbles: true }) as unknown as Event);
+      });
+    await searchFor('old');
     await ui.debounce();
     const oldResult = ui.searches.at(-1)!;
-    await ui.run(() =>
-      handler(document.querySelector('input[autoComplete="off"]')!, 'onChange')({ currentTarget: { value: 'new' } }),
-    );
+    expect(oldResult.input.data.query).toBe('old');
+    await searchFor('new');
     await ui.settle(oldResult.work, {
       state: 'loaded',
       labels: [{ ...labels[0]!, name: 'Obsolete old query' }],
@@ -813,9 +816,7 @@ test('selected labels review exact entries across cursor pages, skip a replaceme
     });
     await ui.run(() =>
       document
-        .querySelector('[role="dialog"] [role="checkbox"][aria-label="Exact selected label"]')!
-        .closest('label')!
-        .querySelector<HTMLInputElement>('input[type="checkbox"]')!
+        .querySelector<HTMLElement>('[role="dialog"] [role="checkbox"][aria-label="Exact selected label"]')!
         .click(),
     );
     const reviewAction = ui.dialogButton(ui.m.library_selection_review());

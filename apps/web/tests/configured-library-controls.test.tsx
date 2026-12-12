@@ -599,11 +599,12 @@ test('refresh updates pristine Progress, preserves local edits, and keeps exact 
     (button) => button.textContent === m.library_progress_index_refresh(),
   )!;
   const amount = () => host.querySelector('input')!;
-  const editAmount = async (value: string) => {
-    const input = amount();
-    const propsKey = Object.keys(input).find((key) => key.startsWith('__reactProps$'))!;
-    await act(async () => Reflect.get(input, propsKey).onChange({ currentTarget: { value } }));
-  };
+  const editAmount = (value: string) =>
+    act(async () => {
+      const input = amount();
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+      input.dispatchEvent(new window.Event('input', { bubbles: true }));
+    });
   current = false;
   await act(async () => refresh.click());
   expect(read).toHaveBeenCalledTimes(0);

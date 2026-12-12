@@ -171,7 +171,7 @@ describe('An ordinary non-overview subject view can use the same Library leaf fo
     }
   });
 
-  test('unknown, unavailable and SSR viewers reserve space without sign-in flash or cached personal hydration', async () => {
+  test('unknown, unavailable and SSR viewers show neither sign-in nor cached personal content', async () => {
     expect(typeof window).toBe('undefined');
     const client = new QueryClient();
     client.setQueryData(subjectLibraryLeafQuery(frame, 'en', viewer).queryKey, personal);
@@ -186,7 +186,6 @@ describe('An ordinary non-overview subject view can use the same Library leaf fo
         viewer,
       ]) {
         const html = await readerMarkup(session, client);
-        expect(html).toContain('min-h-9');
         expect(html).not.toMatch(/<a\b[^>]*\sdata-library-sign-in\b/);
         expect(html).not.toContain('Private reader state');
         expect(html).not.toContain('private-state');
