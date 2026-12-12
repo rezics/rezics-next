@@ -65,9 +65,14 @@ retires revealed outline pages, including across pending route remounts. Content
 language query. When readers switch preferences, Contents keeps the parent and exact new chapter selection and
 opens that parent's first page. With the same preference it keeps the originating page.
 
-A ready online chapter shows an earlier published version note beside the heading when its selected release and
+A ready online chapter or contents page shows an earlier published version note when its selected release and
 the independently observed current release are both known and differ. The heading refers to the note as its
-accessible description. The served language and current contents location remain separate observations.
+accessible description. **Open the current publication** starts at the first page of root contents for the same
+Book, resolving the public release on activation. A moved occurrence can have a different body, translation or
+parent in that release. The link keeps the reader's language preference and independent work and chooser returns.
+It carries no release, occurrence, body selection, chapter position, branch or contents cursor. The original
+chapter, language choices and neighbouring chapters stay on the selected release. Browser Back reopens the
+earlier address under fresh admission.
 
 ## Production admission and links
 
@@ -194,7 +199,8 @@ selects an occurrence and its exact source, revision and digest. Contents preser
 slots. Sparse or empty windows can continue. Expand reveals one immediate branch page in place; More appends one page to that branch. Failure retries its exact original parent/cursor/selection without hiding retained rows or another branch.
 Pages separately report current release/structure, bounded ancestors and previous/next. Known ends and unavailable
 navigation remain different states. Returning to contents retains the exact selection and focuses its row when
-present, otherwise the heading; a moved selection retains an exact chapter return and current-location control.
+present, otherwise the heading. A moved selection retains its exact chapter return. The current-location control
+only opens a branch within the same publication. Earlier publications offer the separate current contents link.
 
 `native-api.ts` calls the generated `KernelClient.hostedCatalogues` catalogue, children, occurrence and navigation
 operations, including occurrence metadata. Response types derive from those operations; runtime schemas validate external responses. Canonical
