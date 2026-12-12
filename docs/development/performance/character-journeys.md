@@ -213,6 +213,57 @@ each selection first became available. Check user work after the sweep and count
 maintenance separately. These widths are cumulative. A later width also has a longer history.
 The [fixed-width observations](#what-changes-when-a-community-forms) control unrelated growth.
 
+A `mxk22kwq-68a907f3` used the mounted scenario from `104f3e44c3117` on `59db2b7c6db50`.
+All 304 [planned reads](models/correction_audit.csv) completed correctly, with no failed,
+unfinished or unissued work. Proposal acceptance preserved the prior values. The separate
+selection changed exactly the intended addresses. Both forms retained the original citation.
+Every round added one Character revision and one Character event. Work revisions, publication
+counts and non-Global adoption row counts stayed fixed during the two reading sweeps.
+
+| Realms | Updated views / local pins | Selection SQL / ms | First changed answer ms | All changed views once / both routes ms | Further drain ms |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 2 / 0 | 102 / 165 | 190 | 287 / 602 | 1,459 |
+| 8 | 7 / 2 | 90 / 80 | 148 | 2,773 / 2,798 | 2 |
+| 64 | 49 / 16 | 104 / 91 | 302 | 14,314 / 14,339 | 213 |
+
+The [observed reach](models/correction_reach.csv) includes the cost of the preceding probes.
+At 64, visiting 65 views on two surfaces means 130 **serial** requests after selection. There
+is no independent observation of a 14 s propagation delay. The [write ledger](models/correction_updates.csv)
+counts net workflow rows across the measurement interval, including concurrent activity
+(+367 / +21 / +1,596). User-work checkpoints reported no pending, failed or behind work.
+Maintenance still had 3 / 10 / 1 outstanding tasks. Remaining unready witnesses were 1 / 8 / 0.
+These are sampled gauges. The [phase ledger](models/correction_costs.csv) keeps creating
+additional Realms, review, adoption, foreground reads and settling separate.
+
+| Surface and phase | Timely / offered at 100 ms | Correct p50 / p95 / p99 ms | SQL submissions |
+| --- | ---: | ---: | ---: |
+| Anonymous zh-Hant page, accepted | 0 / 76 | 217 / 317 / 1,041 | 35,777 |
+| Anonymous zh-Hant page, selected | 0 / 76 | 195 / 314 / 402 | 35,793 |
+| Signed English detail, accepted | 75 / 76 | 27 / 53 / 114 | 3,566 |
+| Signed English detail, selected | 76 / 76 | 23 / 43 / 63 | 3,559 |
+
+The [visits](models/correction_visits.csv) expose a page problem. Route, viewer, order and
+language vary together. Compare the same width, selection, viewer and language on both routes
+before attributing the difference. At 64 the last Global page took 245 submissions. The 48
+inheriting and 16 pinned pages needed medians of 482 and 474. Their current Context and receiver
+coverage are checked both on entry and when resolving the selected relationships. Combining
+four owner queries and one pending-range read **within** each of these snapshots would save
+at most 40 submissions across five inverse lists. Preserve both observations, denial precedence,
+creator eligibility, default inheritance and the exact relation seek. Recheck withdrawal and
+all five returned groups. This alone cannot account for the 100 ms gap at proportional prices.
+
+With 100 reads/s, half per surface, uniformly chosen views and one correction/minute, the
+[64-Realm sensitivity](models/correction_exposure.csv) prices 26,177 foreground SQL submissions/s,
+6.91 process cores and 11.02 concurrent reads at the observed post-selection prices. One shared
+selection avoids 48 additional destinations per change relative to rewriting only inheriting
+communities. That comparison prices hypothetical copies. The measured workload still pays
+for current disclosure at each visit, plus publication and any deferred work. Process CPU
+includes fixture work and excludes the database. These are extrapolations from serial reads.
+
+From the models directory run `python3 -B character_reach.py character-reach.jsonl TABLE` on
+the private ledger, choosing `audit`, `visits`, `reach`, `costs`, `updates` or `exposure`.
+Keep the audit with any subset. A partial sweep cannot establish reach.
+
 ## What belongs to the links receiver?
 
 Each changed credit in the [projection check](../../../services/kernel/test/semantic/growth-inverse-projection.test.ts)
