@@ -92,9 +92,7 @@ export async function prepareHostedPublicationPoint(
     )
   ).value;
   if (!catalogueOpening) throw new ContentNotFoundError();
-  const changedTargets = selected.flatMap((placement) =>
-    placement.kind === 'chapter' ? [placement.target] : [],
-  );
+  const changedTargets = selected.flatMap((placement) => (placement.kind === 'chapter' ? [placement.target] : []));
   const disclosureEligibility = await prepareHostedPointDisclosureEligibility(
     deps,
     catalogueOpening,

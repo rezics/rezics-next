@@ -551,7 +551,10 @@ export async function commitHostedVersionWrite<Value extends object>(
   checkSnapshot(snapshot);
   // Check only payloads written by this overlay. Moves and rotations must carry the same
   // exact pin into every changed index, including writes with no occurrence-state change.
-  const bindings = new Map<string, HostedVersionBinding>();
+  // Offsets let the database verify structural copies against the same physical keys at
+  // the selected sequence without duplicating payloads or re-reading the whole overlay.
+  type Binding = HostedVersionBinding & { nodeOffsets: number[]; occurrenceOffset?: number };
+  const bindings = new Map<string, Binding>();
   const bind = (id: string, value: unknown) => {
     const binding = hostedVersionBinding(snapshot.catalogueId, value);
     const previous = bindings.get(id);
@@ -564,8 +567,12 @@ export async function commitHostedVersionWrite<Value extends object>(
     ) {
       throw new InvalidHostedVersionIdentityError();
     }
-    bindings.set(id, binding);
+    if (previous) return previous;
+    const entry: Binding = { ...binding, nodeOffsets: [] };
+    bindings.set(id, entry);
+    return entry;
   };
+  let nodeOffset = 0;
   const nodeRows = [...overlay.sequences].flatMap(([indexKind, sequence]) =>
     [...sequence.nodeWrites.values()].map((node) => {
       const {
@@ -576,7 +583,7 @@ export async function commitHostedVersionWrite<Value extends object>(
         maximumSubtreeOccurrenceId,
         ...state
       } = node;
-      bind(nodeId, node.value);
+      bind(nodeId, node.value).nodeOffsets.push(nodeOffset++);
       return {
         index_kind: indexKind,
         node_id: nodeId,
@@ -589,8 +596,8 @@ export async function commitHostedVersionWrite<Value extends object>(
       };
     }),
   );
-  const occurrenceRows = [...overlay.occurrences.values()].map((row) => {
-    if (row.value !== null) bind(row.occurrenceId, row.value);
+  const occurrenceRows = [...overlay.occurrences.values()].map((row, offset) => {
+    if (row.value !== null) bind(row.occurrenceId, row.value).occurrenceOffset = offset;
     return {
       occurrence_id: row.occurrenceId,
       parent_occurrence_id: row.parentOccurrenceId,
@@ -600,12 +607,15 @@ export async function commitHostedVersionWrite<Value extends object>(
       is_deleted: row.value === null,
     };
   });
-  const identityRows = [...bindings].map(([occurrence_id, { kind, target }]) => ({
+  const identityRows = [...bindings].map(([occurrence_id, { kind, target, nodeOffsets, occurrenceOffset }]) => ({
     occurrence_id,
     kind,
     ...hostedSourceColumns(target),
     revision_id: target?.revisionId ?? null,
     sha256: target?.sha256 ?? null,
+    ...(target && 'documentId' in target && snapshot.sequence > 0n
+      ? { node_offsets: nodeOffsets, occurrence_offset: occurrenceOffset }
+      : {}),
   }));
   const siblingRootRows = [...overlay.siblingRoots.values()].map((row) => ({
     parent_id: row.parentOccurrenceId,

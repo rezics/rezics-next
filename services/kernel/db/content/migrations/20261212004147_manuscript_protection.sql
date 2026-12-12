@@ -43,7 +43,7 @@ ALTER TABLE content.moderation_appeal
   ADD CHECK ((manuscript_id IS NOT NULL AND board_id IS NULL AND thread_id IS NULL)
           OR (manuscript_id IS NULL AND board_id IS NOT NULL AND thread_id IS NOT NULL));
 CREATE INDEX manuscript_pending_appeals ON content.moderation_appeal(route,manuscript_id,created_at DESC,appeal_id DESC)
-  WHERE outcome IS NULL AND manuscript_id IS NOT NULL;
+  WHERE outcome IS NULL AND manuscript_id IS NOT NULL AND appellant_account_id IS NOT NULL;
 
 ALTER TABLE content.report
   DROP CONSTRAINT report_target_kind_check, DROP CONSTRAINT report_check2,

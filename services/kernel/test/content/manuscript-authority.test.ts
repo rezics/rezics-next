@@ -124,8 +124,21 @@ test('a new author with only manuscript scopes receives one private catalogue ro
   const path = '/' + catalogueId + '/documents/' + catalogueId;
   expect((await request(author.bearer, path)).status).toBe(200);
   const ownerActions = (await viewerActions(author.bearer, catalogueId)).viewerActions;
-  expect(ownerActions?.find(({ action }) => action === 'manuscript:revise')?.operations).toContain(
-    'manuscript.get_document',
+  const edits = ownerActions?.find(({ action }) => action === 'manuscript:revise')?.operations;
+  expect(edits).toEqual(
+    expect.arrayContaining([
+      'manuscript.get_document',
+      'hosted_catalogue.revise',
+      'hosted_catalogue.bind_chapter_language',
+      'hosted_catalogue.history',
+      'hosted_catalogue.publish_chapter',
+      'hosted_catalogue.prepare_release_activate',
+    ]),
+  );
+  expect(edits).not.toContain('hosted_catalogue.create');
+  expect(ownerActions?.some(({ action }) => action.startsWith('post:'))).toBe(false);
+  expect(ownerActions?.find(({ action }) => action === 'manuscript:read')?.operations).toContain(
+    'hosted_catalogue.resolve',
   );
   expect((await viewerActions(other.bearer, catalogueId)).error).toBe('not_found');
   expect((await request(other.bearer, path)).status).toBe(404);

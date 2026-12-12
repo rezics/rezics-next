@@ -353,8 +353,8 @@ export function MessagingWorkspace({
         <div
           ref={reader}
           tabIndex={split ? -1 : undefined}
-          role="region"
-          aria-label={m.messaging_chat_history_label()}
+          role="group"
+          aria-label={openDetail ? withFallbackTitle(openDetail).title : m.nav_messages()}
           className={`min-w-0 flex-col overflow-y-auto px-1 outline-none @3xl:border-s @3xl:ps-5 ${split ? 'flex' : 'hidden @3xl:flex @3xl:justify-center'}`}
         >
           {split ? (

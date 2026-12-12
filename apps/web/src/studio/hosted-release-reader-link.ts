@@ -23,7 +23,11 @@ export function publishedChapterEntries(
     publication?.state !== 'published' ||
     publication.publicationId !== releaseRevisionId ||
     publication.revision !== releaseRevisionId ||
-    !publication.entries.every(({ document }) => 'postId' in document || hostedChapterFor(catalogueId, document))
+    !publication.entries.every(({ document }) =>
+      'documentId' in document
+        ? !('postId' in document || 'threadId' in document) && hostedChapterFor(catalogueId, document)
+        : 'postId' in document && !('catalogueId' in document),
+    )
   )
     return [];
   return publication.entries;

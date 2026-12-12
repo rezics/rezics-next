@@ -10,14 +10,11 @@ import type {
   ResolvedInboxPage,
   UnreadCount,
 } from '../src/inbox/inbox-read';
-import { performanceAmbientTree } from './performance-ambient';
+import type { InboxViewer } from '../src/inbox/inbox-viewer';
+import { inboxAmbient, performanceAmbientTree } from './performance-ambient';
 import { readyInboxPage } from '../src/inbox/inbox-read';
-import { createBrowserInboxAmbient } from '../src/inbox/adapters/ambient';
 
-const inboxAmbient = createBrowserInboxAmbient();
-
-// UNRUN: production callers, real QueryClient/session observers and shared UI, with held IO only.
-// Native admission, browser journeys and original acceptance are deferred by the launch contract.
+// Mount the page and badge together so held responses exercise the same viewer and cache.
 let sessionRequests = 0;
 let failSession = false;
 let sessionSubject = 'alice';
@@ -172,6 +169,15 @@ async function failedSession(client: InstanceType<typeof QueryClient>) {
   }
 }
 
+// Each admission has a mounted instance and read ID. A default key would seed an unobserved cache entry.
+function activePageKey(client: InstanceType<typeof QueryClient>, viewer: InboxViewer, cursor: string | null = null) {
+  const pages = client.getQueryCache().findAll({ queryKey: inboxViewerQueryKey(viewer), type: 'active' });
+  expect(pages).toHaveLength(1);
+  const key = pages[0]!.queryKey;
+  expect(key.slice(-5, -2)).toEqual(['all', null, cursor]);
+  return key;
+}
+
 async function screen(strict = false) {
   callbacks.clear();
   sessionSubject = 'alice';
@@ -233,7 +239,8 @@ async function screen(strict = false) {
           ),
         ),
       );
-      root.render(strict ? createElement(StrictMode, null, contents) : contents);
+      const tree = performanceAmbientTree(contents);
+      root.render(strict ? createElement(StrictMode, null, tree) : tree);
     });
   const button = (label: string) => {
     const node = [...host.querySelectorAll('button')].find((node) => node.textContent === label);
@@ -314,7 +321,7 @@ test('keyboard continuation keeps sparse pages and exact retries usable, focuses
     const filter = button(m.rw_messages_all());
     filter.focus();
     await act(async () => {
-      client.setQueryData(inboxPageQuery(viewer).queryKey, ready([]));
+      client.setQueryData(activePageKey(client, viewer), ready([]));
     });
     await tick();
     expect(document.activeElement).toBe(filter);
@@ -350,7 +357,7 @@ test('keyboard continuation keeps sparse pages and exact retries usable, focuses
     expect(host.contains(retry)).toBe(false);
     filter.focus();
     await act(async () => {
-      client.setQueryData(inboxPageQuery(viewer, third).queryKey, ready(['fresh']));
+      client.setQueryData(activePageKey(client, viewer, third), ready(['fresh']));
     });
     await tick();
     expect(document.activeElement).toBe(filter);
@@ -381,7 +388,7 @@ test('Inbox session failure retires retained private rows badges and exact marke
       expect(view.rows()).toEqual([['newest', 'true']]);
       expect(host.querySelector('[data-badge]')?.textContent).toBe('7');
       const alice = currentInboxViewer(client)!;
-      const oldPageKey = inboxPageQuery(alice).queryKey;
+      const oldPageKey = activePageKey(client, alice);
       const oldCountKey = unreadCountQueryFor(alice, inboxAmbient.now).queryKey;
       const mark = view.retain(m.inbox_triage_mark());
       const more = view.retain(m.inbox_load_more());
@@ -437,10 +444,7 @@ test('Inbox session failure retires retained private rows badges and exact marke
       await tick();
       expect(view.rows()).toEqual([['recovered', 'true']]);
       expect(host.querySelector('[data-badge]')?.textContent).toBe('2');
-      const newPageKey = client
-        .getQueryCache()
-        .findAll({ queryKey: inboxViewerQueryKey(recovered) })
-        .find(({ queryKey }) => queryKey.at(-2) === 'all' && queryKey.at(-1) === null)!.queryKey;
+      const newPageKey = activePageKey(client, recovered);
       const newCountKey = unreadCountQueryFor(recovered, inboxAmbient.now).queryKey;
       const freshReads = pageCalls.length;
       await act(async () => {
@@ -672,10 +676,7 @@ test('a delayed access page cannot complete an old marker recovery after session
       expect(view.commands).toHaveLength(1);
       expect(view.pageCalls).toHaveLength(freshReads);
       expect(sessionRequests).toBe(requests);
-      const freshPageKey = view.client
-        .getQueryCache()
-        .findAll({ queryKey: inboxViewerQueryKey(fresh) })
-        .find(({ queryKey }) => queryKey.at(-2) === 'all' && queryKey.at(-1) === null)!.queryKey;
+      const freshPageKey = activePageKey(view.client, fresh);
       expect(view.client.getQueryState(freshPageKey)?.isInvalidated).toBe(false);
     } finally {
       await view.close();
@@ -786,8 +787,9 @@ test('continuation retry and restart callbacks retire before they can refetch or
     });
     await tick();
     const fresh = currentInboxViewer(view.client)!;
-    const key = inboxPageQuery(fresh).queryKey;
+    const key = activePageKey(view.client, fresh);
     const installed = view.client.getQueryData(key);
+    expect(installed).toEqual(ready(['fresh-first'], null));
     const countBefore = view.pageCalls.length;
     await act(async () => {
       retry();
@@ -816,8 +818,11 @@ test('refreshing a successful continuation retires older pages and preserves an 
     await act(async () => view.commands[0]!.work.reject(new Error('response lost')));
     await tick();
     expect(view.host.textContent).toContain(m.inbox_seen_unknown());
-    const retiredKey = inboxPageQuery(currentInboxViewer(view.client)!, third).queryKey;
-    view.client.setQueryData(retiredKey, ready(['retired-page'], null));
+    const owner = currentInboxViewer(view.client)!;
+    const retiredKey = activePageKey(view.client, owner, continuation);
+    const inactiveKey = inboxPageQuery(owner, third).queryKey;
+    view.client.setQueryData(inactiveKey, ready(['retired-page'], null));
+    expect(view.client.getQueryData(retiredKey)).toEqual(ready(['older', 'oldest'], null));
     view.respond((cursor) => (cursor ? ready(['older', 'oldest'], null) : ready(['arrival', 'newest'], continuation)));
     await view.click(m.inbox_start_first_page());
     await tick();
@@ -826,6 +831,7 @@ test('refreshing a successful continuation retires older pages and preserves an 
       ['newest', 'true'],
     ]);
     expect(view.client.getQueryData(retiredKey)).toBeUndefined();
+    expect(view.client.getQueryData(inactiveKey)).toBeUndefined();
     expect(view.commands).toHaveLength(1);
     await view.click(m.inbox_retry());
     expect(view.commands[1]!.data).toEqual(original);

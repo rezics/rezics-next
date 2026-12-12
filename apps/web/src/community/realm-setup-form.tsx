@@ -20,6 +20,7 @@ import {
 import {
   applySetupResult,
   setupAttempt,
+  setupMetadataChanges,
   retainSetupAttempt,
   type SetupSnapshot,
   type SetupFailure,
@@ -107,6 +108,8 @@ function RealmSetupFormVisit({
   const [saved, setSaved] = useState(false);
   const inFlight = useRef(false);
   const { realm, permitted } = snapshot;
+  const readOnly = realm?.governanceReadOnly;
+  const showSettings = loaded && !created && !readOnly && (!realm || permitted.settings);
   const [title, setTitle] = useState(realm?.title ?? '');
   const [summary, setSummary] = useState(realm?.summary ?? '');
   const [address, setAddress] = useState(realm?.address ?? '');
@@ -122,21 +125,19 @@ function RealmSetupFormVisit({
   const selectionVersion = picker.selectionVersion();
   useCallerLayoutEffect(() => picker.connect(), [picker]);
   useCallerLayoutEffect(() => {
-    if (catalogueOpen && loaded && !created && permitted.settings)
-      void picker.current(realm?.contextId ?? null, realm?.head);
-  }, [catalogueOpen, loaded, created, permitted.settings, picker, realm?.contextId, realm?.head]);
+    if (showSettings && catalogueOpen && realm) void picker.current(realm.contextId, realm.head);
+  }, [showSettings, catalogueOpen, picker, realm]);
   const contextId = context.selected?.phase === 'ready' ? context.selected.id : undefined;
   const incomplete = context.edited && !contextId;
-  const changed =
-    title !== (realm?.title ?? '') ||
-    summary !== (realm?.summary ?? '') ||
-    address !== (realm?.address ?? '') ||
-    visibility !== (realm?.visibility ?? 'public') ||
-    context.edited;
+  const metadata = setupMetadataChanges(realm, { title, summary, visibility });
+  const settingsChanged = Object.keys(metadata).length > 0 || context.edited;
+  const addressChanged = address !== (realm?.address ?? '');
+  const changed = settingsChanged || addressChanged;
   const active = caller.current();
   const readReady = caller.binding.readReady ?? caller.binding.ready;
   const commandReady = caller.binding.commandReady ?? caller.binding.ready;
   const locked = busy || pending !== null || needsRefresh || !active || !commandReady;
+  const settingsDisabled = locked || !title.trim() || incomplete || (realm !== null && !settingsChanged);
   const departure = useAuthoringDeparture(
     active && loaded && (changed || pending !== null),
     pending !== null,
@@ -154,13 +155,6 @@ function RealmSetupFormVisit({
     if (created) resultHeading.current?.focus();
   }, [created]);
 
-  function adoptDraft(current: SetupSnapshot) {
-    setTitle(current.realm?.title ?? '');
-    setSummary(current.realm?.summary ?? '');
-    setAddress(current.realm?.address ?? '');
-    setVisibility(current.realm?.visibility ?? 'public');
-  }
-
   async function refresh() {
     if (inFlight.current || !readReady || !caller.current()) return;
     const ticket = caller.ticket();
@@ -177,7 +171,10 @@ function RealmSetupFormVisit({
         }
         return;
       }
-      if (!loaded && !changed) adoptDraft(current);
+      setTitle(metadata.title ?? current.realm?.title ?? '');
+      setSummary(metadata.summary ?? current.realm?.summary ?? '');
+      setVisibility(metadata.visibility ?? current.realm?.visibility ?? 'public');
+      if (!addressChanged) setAddress(current.realm?.address ?? '');
       if (!picker.getSnapshot().edited) picker.reset(current.realm?.contextId ?? null);
       if (!current.permitted.settings && current.realm) setCatalogueOpen(false);
       setSnapshot(current);
@@ -244,7 +241,8 @@ function RealmSetupFormVisit({
           {m.realm_setup_retry()}
         </Button>
       ) : null}
-      {(!loaded || needsRefresh) && !pending ? (
+      {loaded && readOnly ? <p role="status">{m.realm_claim_orphaned()}</p> : null}
+      {(!loaded || needsRefresh || readOnly) && !pending ? (
         <Button type="button" onClick={() => void refresh()} disabled={!active || !readReady || busy}>
           {m.realm_setup_refresh()}
         </Button>
@@ -272,17 +270,17 @@ function RealmSetupFormVisit({
           ) : null}
         </div>
       ) : null}
-      {loaded && !created && (!realm || permitted.settings) ? (
+      {showSettings ? (
         <form
           className="space-y-5"
           onSubmit={(event) => {
             event.preventDefault();
-            if (locked || !title.trim() || incomplete) return;
-            const settings = { title, summary, visibility, ...(contextId ? { contextId } : {}) };
+            if (settingsDisabled) return;
+            const choice = contextId ? { contextId } : {};
             void submit(
               realm
-                ? { step: 'settings', realmId: realm.id, head: realm.head, ...settings }
-                : { step: 'realm', ...settings },
+                ? { step: 'settings', realmId: realm.id, head: realm.head, ...metadata, ...choice }
+                : { step: 'realm', title, summary, visibility, ...choice },
             );
           }}
         >
@@ -361,12 +359,12 @@ function RealmSetupFormVisit({
               </div>
             ) : null}
           </div>
-          <Button type="submit" disabled={locked || !title.trim() || incomplete}>
+          <Button type="submit" disabled={settingsDisabled}>
             {realm ? m.realm_setup_save_settings() : m.realm_setup_create_realm()}
           </Button>
         </form>
       ) : null}
-      {loaded && realm && permitted.address ? (
+      {loaded && realm && !readOnly && permitted.address ? (
         <form
           className="space-y-4 border-t pt-5"
           onSubmit={(event) => {

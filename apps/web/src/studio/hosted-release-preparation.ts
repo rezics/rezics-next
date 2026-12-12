@@ -315,7 +315,7 @@ export class HostedReleasePreparationVisit {
         return;
       }
 
-      const window = new HostedReleaseSelectionWindow(
+      const window: HostedReleaseSelectionWindow = new HostedReleaseSelectionWindow(
         this.options.selectionNative,
         this.options.source,
         owner.viewer.accountId,

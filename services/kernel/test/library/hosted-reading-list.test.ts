@@ -223,15 +223,17 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
   const secondThread = await f.native.thread('published', secondDocument);
   const firstTarget = f.target(firstThread);
   const secondTarget = f.target(secondThread);
-  const firstOccurrence = f.newOccurrenceId();
-  const secondOccurrence = f.newOccurrenceId();
-  const cataloguePath = `/v1/hostedCatalogues/${f.catalogueId}`;
+  const opening = await f.native.thread('draft');
+  const catalogueId = opening.firstPost.id;
+  const firstOccurrence = f.newOccurrenceIdFor(catalogueId);
+  const secondOccurrence = f.newOccurrenceIdFor(catalogueId);
+  const cataloguePath = `/v1/hostedCatalogues/${catalogueId}`;
   const structure = await f.native.call(
     'POST',
     '/v1/hostedCatalogues',
     {
-      postId: f.catalogueId,
-      threadId: f.threadId,
+      postId: catalogueId,
+      threadId: opening.id,
       placements: [
         {
           occurrenceId: firstOccurrence,
@@ -254,21 +256,9 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     { key: crypto.randomUUID() },
   );
   expect(structure.status).toBe(201);
-  const publication = await f.native.call(
-    'POST',
-    `${cataloguePath}:publish`,
-    {
-      expectedRevisionId: structure.value.revisionId,
-      expectedPublicationId: null,
-      occurrenceIds: [firstOccurrence, secondOccurrence],
-    },
-    { key: crypto.randomUUID() },
-  );
-  expect(publication.status).toBe(200);
-
   const ownerId = f.native.system.actors.other.actor.accountId;
   const ownerRoute = routeOf(ownerId)!;
-  const catalogueRoute = routeOf(f.catalogueId)!;
+  const catalogueRoute = routeOf(catalogueId)!;
   const subjectRoutes = [
     catalogueRoute,
     catalogueRoute ^ 0x10,
@@ -284,19 +274,22 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
   const subjects = [subjectOne, subjectTwo, subjectThree, subjectFour, subjectFive];
   expect(subjects.map((subjectId) => routeOf(subjectId))).toEqual(subjectRoutes);
   expect(new Set(subjects.map((subjectId) => partitionOf(routeOf(subjectId)!))).size).toBe(subjects.length);
-  const catalogueState = await f.native.state(f.catalogueId);
-  const associationRevision = await f.native.revise(
+  const publishedOpening = await f.publishOpening(opening.firstPost, subjects);
+  const publication = await f.native.call(
+    'POST',
+    `${cataloguePath}:publish`,
     {
-      id: f.catalogueId,
-      revisionId: String(catalogueState.head_revision_id),
-      visibility: 'published',
+      expectedRevisionId: structure.value.revisionId,
+      expectedPublicationId: null,
+      occurrenceIds: [firstOccurrence, secondOccurrence],
     },
-    { subjectIds: subjects },
+    { key: crypto.randomUUID() },
   );
-  expect(associationRevision.status, JSON.stringify(associationRevision.value)).toBe(200);
+  expect(publication.status).toBe(200);
+
   const saveOne = {
     subjectId: subjectOne,
-    catalogueId: f.catalogueId,
+    catalogueId,
     publicationRevisionId: publication.value.revisionId,
     occurrenceId: firstOccurrence,
     targetPostId: firstTarget.postId,
@@ -319,19 +312,20 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     key: 'hosted-reading-save-one',
   });
   expect(savedOne.status, JSON.stringify(savedOne.value)).toBe(200);
-  const directAssociationProjection = await f.native.pool.query(
-    `SELECT 1 FROM content.subject_thread
-     WHERE route=$1 AND subject_id=$2 AND thread_route=$3 AND thread_id=$4`,
-    [routeOf(subjectOne), subjectOne, catalogueRoute, f.threadId],
-  );
-  expect(directAssociationProjection.rows).toHaveLength(0);
-  await f.projectSubjectThread(f.threadId);
-  const projectedCrossHomeAssociation = await f.native.pool.query(
-    `SELECT 1 FROM content.subject_thread
-     WHERE route=$1 AND subject_id=$2 AND thread_route=$3 AND thread_id=$4`,
-    [routeOf(subjectTwo), subjectTwo, catalogueRoute, f.threadId],
-  );
-  expect(projectedCrossHomeAssociation.rows).toHaveLength(1);
+  const projectedThreads = async (subjectId: string) =>
+    (
+      await f.native.pool.query(
+        `SELECT 1 FROM content.subject_thread
+         WHERE route=$1 AND subject_id=$2 AND thread_route=$3 AND thread_id=$4`,
+        [routeOf(subjectId), subjectId, catalogueRoute, opening.id],
+      )
+    ).rows;
+  expect(await projectedThreads(subjectOne)).toHaveLength(0);
+  expect(await projectedThreads(subjectTwo)).toHaveLength(0);
+  const unprojected = await ownerCall('PUT', '/v1/libraryHostedReading', saveTwo, crypto.randomUUID());
+  expect(unprojected.status, JSON.stringify(unprojected.value)).toBe(404);
+  await f.projectSubjectThread(opening.id);
+  expect(await projectedThreads(subjectTwo)).toHaveLength(1);
   const savedTwo = await f.native.call('PUT', '/v1/libraryHostedReading', saveTwo, {
     other: true,
     key: 'hosted-reading-save-two',
@@ -550,7 +544,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
       subjectId: subjectFour,
       revision: '1',
       address: {
-        catalogueId: f.catalogueId,
+        catalogueId,
         publicationRevisionId: publication.value.revisionId,
         occurrenceId: secondOccurrence,
         targetRevisionId: secondTarget.revisionId,
@@ -574,7 +568,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     expect(secondPage.value.items[0]).toMatchObject({
       subjectId: subjectThree,
       address: {
-        catalogueId: f.catalogueId,
+        catalogueId,
         publicationRevisionId: publication.value.revisionId,
         occurrenceId: firstOccurrence,
         targetRevisionId: firstTarget.revisionId,
@@ -673,45 +667,9 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     bodyReads.restore();
   }
 
-  const beforeRetirement = await f.native.state(f.catalogueId);
-  const retiredAssociation = await f.native.revise(
-    {
-      id: f.catalogueId,
-      revisionId: String(beforeRetirement.head_revision_id),
-      visibility: 'published',
-    },
-    { subjectIds: [subjectOne] },
-  );
-  expect(retiredAssociation.status, JSON.stringify(retiredAssociation.value)).toBe(200);
-  await f.projectSubjectThread(f.threadId);
-  const retiredProjection = await f.native.pool.query(
-    `SELECT 1 FROM content.subject_thread
-     WHERE route=$1 AND subject_id=$2 AND thread_route=$3 AND thread_id=$4`,
-    [routeOf(subjectTwo), subjectTwo, catalogueRoute, f.threadId],
-  );
-  expect(retiredProjection.rows).toHaveLength(0);
-  const beforeRejectedSave = await f.native.pool.query(
-    `SELECT revision::text,activity_sequence::text,changed_at::text,publication_revision_id,occurrence_id
-     FROM library.hosted_reading WHERE route=$1 AND account_id=$2 AND subject_id=$3`,
-    [ownerRoute, ownerId, subjectTwo],
-  );
-  const retiredSave = await f.native.call(
-    'PUT',
-    '/v1/libraryHostedReading',
-    {
-      ...saveTwo,
-      documentPosition: { blockId: 'retired-association', offset: 4 },
-      expectedRevision: savedTwo.value.revision,
-    },
-    { other: true, key: crypto.randomUUID() },
-  );
-  expect(retiredSave.status).toBe(404);
-  const afterRejectedSave = await f.native.pool.query(
-    `SELECT revision::text,activity_sequence::text,changed_at::text,publication_revision_id,occurrence_id
-     FROM library.hosted_reading WHERE route=$1 AND account_id=$2 AND subject_id=$3`,
-    [ownerRoute, ownerId, subjectTwo],
-  );
-  expect(afterRejectedSave.rows).toEqual(beforeRejectedSave.rows);
+  const frozen = await f.native.revise(publishedOpening, { subjectIds: [subjectOne] });
+  expect(frozen.status, JSON.stringify(frozen.value)).toBe(412);
+  expect((await f.native.state(catalogueId)).head_revision_id).toBe(publishedOpening.revisionId);
 
   const moved = await f.native.call(
     'POST',
@@ -838,6 +796,32 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
   );
   expect(withdrawn.status).toBe(200);
 
+  // Withdrawal closes new writes even while the Thread projection and exact history survive.
+  expect(await projectedThreads(subjectTwo)).toHaveLength(1);
+  const storedCheckpoint = async () =>
+    (
+      await f.native.pool.query(
+        `SELECT revision::text,activity_sequence::text,changed_at::text,publication_revision_id,occurrence_id,
+                document_block_id,document_offset
+         FROM library.hosted_reading WHERE route=$1 AND account_id=$2 AND subject_id=$3`,
+        [ownerRoute, ownerId, subjectTwo],
+      )
+    ).rows;
+  const beforeRejectedSave = await storedCheckpoint();
+  expect(beforeRejectedSave).toHaveLength(1);
+  const withdrawnSave = await ownerCall(
+    'PUT',
+    '/v1/libraryHostedReading',
+    {
+      ...saveTwo,
+      documentPosition: { blockId: 'withdrawn-catalogue', offset: 4 },
+      expectedRevision: savedTwo.value.revision,
+    },
+    crypto.randomUUID(),
+  );
+  expect(withdrawnSave.status, JSON.stringify(withdrawnSave.value)).toBe(404);
+  expect(await storedCheckpoint()).toEqual(beforeRejectedSave);
+
   const historicalBodyReads = watchChapterBodyReads(f.native.pool);
   try {
     historicalBodyReads.reset();
@@ -855,7 +839,8 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     expect(historical.address).toEqual(currentWrite.value.address);
     expect(current.value.items.find((item: { subjectId: string }) => item.subjectId === subjectTwo)).toMatchObject({
       subjectId: subjectTwo,
-      address: { occurrenceId: secondOccurrence, targetRevisionId: secondTarget.revisionId },
+      revision: savedTwo.value.revision,
+      address: savedTwo.value.address,
     });
     expect(historicalBodyReads.count()).toBe(0);
     const opened = await f.native.call('GET', `/v1/libraryHostedReading?subjectId=${subjectOne}`, undefined, {
@@ -907,8 +892,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
   const afterClear = await f.native.call('GET', '/v1/libraryHostedReading/checkpoints', undefined, { other: true });
   expect(afterClear.value.items.map((item: { subjectId: string }) => item.subjectId)).toEqual([subjectOne]);
 
-  const protectedTarget = await f.native.revise(firstThread.firstPost, { visibility: 'protected' });
-  expect(protectedTarget.status).toBe(200);
+  await f.native.command(`/v1/posts/${firstTarget.postId}:erase`, { reason: 'Withdraw chapter source' }, 200);
   const unavailablePort = watchHostedReadingPort();
   const unavailableBodyReads = watchChapterBodyReads(f.native.pool);
   try {
@@ -982,11 +966,9 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
 });
 
 test('checkpoint languages retain the exact published body and advance the existing owner source fence', async () => {
-  const opening = await f.native.thread('published', fromPlainText('Language catalogue'));
+  const opening = await f.native.thread('draft', fromPlainText('Language catalogue'));
   const catalogueId = opening.firstPost.id;
   const subjectId = await f.subjectOnRoute(routeOf(catalogueId)!);
-  const association = await f.native.revise(opening.firstPost, { subjectIds: [subjectId] });
-  expect(association.status, JSON.stringify(association.value)).toBe(200);
   const canonical = await f.native.thread('published', fromPlainText('Canonical chapter'));
   const alternative = await f.native.thread('published', fromPlainText('Published alternate chapter'));
   const canonicalTarget = f.target(canonical);
@@ -999,6 +981,7 @@ test('checkpoint languages retain the exact published body and advance the exist
     placements: [],
   });
   expect(created.status, JSON.stringify(created.value)).toBe(201);
+  await f.publishOpening(opening.firstPost, [subjectId]);
   const inserted = await f.native.call('POST', `${path}:insertDraftPoint`, {
     expectedRevisionId: created.value.revisionId,
     occurrenceId,

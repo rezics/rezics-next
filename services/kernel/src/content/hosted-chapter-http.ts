@@ -64,16 +64,30 @@ export const readDetail = {
   'x-exposure': 'public',
   'x-resource-types': ['content.post'],
   'x-action': 'post:read',
+  'x-alternate-resource-actions': { 'content.manuscript': 'manuscript:read' },
   security: readSecurity,
 };
 export const ownerDetail = { 'x-exposure': 'public', 'x-action': 'account:read', security: [{ bearerAuth: [] }] };
+const postAuthorDetail = {
+  'x-exposure': 'public',
+  'x-resource-types': ['content.post'],
+  'x-action': 'post:revise',
+  security: [{ bearerAuth: [] }],
+};
+export const authorDetail = {
+  ...postAuthorDetail,
+  'x-alternate-resource-actions': { 'content.manuscript': 'manuscript:revise' },
+};
+export function createDetail() {
+  return memoizedValue(createDetail, () => ({
+    ...postAuthorDetail,
+    'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }),
+  }));
+}
 export function writeDetail() {
   return memoizedValue(writeDetail, () => ({
-    'x-exposure': 'public',
-    'x-resource-types': ['content.post'],
-    'x-action': 'post:revise',
+    ...authorDetail,
     'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }),
-    security: [{ bearerAuth: [] }],
   }));
 }
 

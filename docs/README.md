@@ -81,6 +81,7 @@ Continue brings them back to the saved paragraph in that edition. A different tr
 adaptation has a separate identity. The reader's place belongs to them, even when thousands of readers
 are following the same release.
 
+[Write an original book](../apps/web/src/studio/manuscript-workspace.md) ·
 [Hosted books](../services/kernel/src/content/README.md#hosted-book-profile-of-studio) ·
 [Library and Collections](library-and-collections.md) · [Continue reading](library-continue.md)
 

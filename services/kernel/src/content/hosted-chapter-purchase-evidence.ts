@@ -59,7 +59,8 @@ function activeHome({ partition, epoch }: AnchoredPosition) {
 
 function exactPublicOpening(value: NativePostMetadata | null, row: PurchaseBinding) {
   return (
-    value?.id === row.targetPostId &&
+    value !== null &&
+    value.id === row.targetPostId &&
     value.threadId === row.targetThreadId &&
     value.revisionId === row.targetRevisionId &&
     value.sha256 === row.targetSha256 &&
@@ -222,7 +223,7 @@ export function createHostedChapterPurchaseReader(
       const catalogueVersion: { current?: NonNullable<Awaited<ReturnType<typeof readOpeningVersion>>> } = {};
       const catalogue = await selected.finish(async (client) => {
         const current = await hostedCatalogue(client, row.catalogueId);
-        if (current?.publication_id !== row.publicationRevisionId || current.thread_id === null) return;
+        if (!current || current.publication_id !== row.publicationRevisionId || current.thread_id === null) return;
         const observed = await readOpeningVersion(client, current.thread_id, row.catalogueId);
         if (observed) catalogueVersion.current = observed;
       });

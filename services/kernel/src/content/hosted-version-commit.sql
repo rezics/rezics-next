@@ -17,7 +17,8 @@ WITH write_input AS (
   SELECT 1
   FROM write_input input
   CROSS JOIN LATERAL jsonb_to_recordset($13::jsonb) AS binding(
-    occurrence_id uuid,kind text,thread_id uuid,post_id uuid,document_id uuid,revision_id uuid,sha256 text
+    occurrence_id uuid,kind text,thread_id uuid,post_id uuid,document_id uuid,revision_id uuid,sha256 text,
+    node_offsets integer[],occurrence_offset integer
   )
   LEFT JOIN content.hosted_occurrence identity
     ON identity.route=input.route AND identity.catalogue_id=input.catalogue_id
@@ -29,9 +30,45 @@ WITH write_input AS (
     -- Only originals share this transaction home. Reused Posts keep their own attachment proof.
     OR (binding.document_id IS NOT NULL AND NOT EXISTS (
       SELECT FROM content.manuscript_revision revision
+      JOIN content.manuscript document USING (route,catalogue_id,document_id)
       WHERE revision.route=input.route AND revision.catalogue_id=input.catalogue_id
         AND revision.document_id=binding.document_id AND revision.revision_id=binding.revision_id
-        AND revision.body_sha256=decode(binding.sha256,'hex')
+        AND CASE WHEN document.availability='erased' THEN EXISTS (
+          -- A rotation or move may carry an erased chapter, never attach it again. Select
+          -- the latest state before testing for a tombstone so removal cannot be undone.
+          SELECT FROM (
+            SELECT occurrence_state,is_deleted FROM content.hosted_occurrence_state_version
+            WHERE route=input.route AND catalogue_id=input.catalogue_id AND generation_id=input.generation_id
+              AND occurrence_id=binding.occurrence_id AND sequence<=input.expected_sequence
+            ORDER BY sequence DESC LIMIT 1
+          ) previous
+          WHERE NOT previous.is_deleted
+            AND (binding.occurrence_offset IS NOT NULL OR cardinality(binding.node_offsets)>0)
+            AND (binding.occurrence_offset IS NULL OR (
+              input.occurrence_rows->binding.occurrence_offset->>'occurrence_id'=binding.occurrence_id::text
+              AND input.occurrence_rows->binding.occurrence_offset->'occurrence_state'=previous.occurrence_state
+            ))
+            -- Check each index independently. Its tree links and aggregates can change,
+            -- but its encoded product value must be an exact copy at that same key.
+            AND NOT EXISTS (
+              SELECT FROM unnest(binding.node_offsets) AS changed(row_offset)
+              CROSS JOIN LATERAL (SELECT input.node_rows->changed.row_offset AS node) incoming
+              WHERE NOT EXISTS (
+                SELECT FROM (
+                  SELECT node_state FROM content.hosted_order_node_version
+                  WHERE route=input.route AND catalogue_id=input.catalogue_id AND generation_id=input.generation_id
+                    AND index_kind=incoming.node->>'index_kind' AND node_id=binding.occurrence_id
+                    AND sequence<=input.expected_sequence
+                  ORDER BY sequence DESC LIMIT 1
+                ) prior
+                WHERE incoming.node->>'node_id'=binding.occurrence_id::text
+                  AND jsonb_path_query_first(prior.node_state,'strict $.value[*] ? (@[0] == "value")[1]') =
+                      jsonb_path_query_first(incoming.node->'node_state','strict $.value[*] ? (@[0] == "value")[1]')
+              )
+            )
+        ) ELSE document.availability='available' AND revision.availability='available'
+          AND revision.body_sha256=decode(binding.sha256,'hex')
+        END
     ))
   LIMIT 1
 ), advanced AS (

@@ -74,20 +74,22 @@ function frameElement(session?: Session) {
   });
 }
 
-async function readerMarkup(session: Session, client = new QueryClient(), path = current) {
+async function readerMarkup(session: Session | undefined, client = new QueryClient(), path = current) {
   client.setQueryData(['exposure', 'anonymous'], ['personal_library']);
   const root = createRootRoute({
     component: () =>
-      createElement(SubjectViewPage, {
-        page: loaded.page,
-        subjectLabel: frame.title.text,
-        locale: 'en',
-        messages: subjectPageMessages(),
-        view: 'credits',
-        frame: frameElement(session),
-        label: 'Credits',
-        renderJsonLd: false,
-      }),
+      session
+        ? createElement(SubjectViewPage, {
+            page: loaded.page,
+            subjectLabel: frame.title.text,
+            locale: 'en',
+            messages: subjectPageMessages(),
+            view: 'credits',
+            frame: frameElement(session),
+            label: 'Credits',
+            renderJsonLd: false,
+          })
+        : frameElement(),
   });
   const router = createRouter({
     routeTree: root,
@@ -112,6 +114,9 @@ describe('An ordinary non-overview subject view can use the same Library leaf fo
     try {
       const html = await readerMarkup(signedOut, client);
       expect(html.match(/data-slot="subject-library"/g)).toHaveLength(1);
+      expect(html).toMatch(
+        /<details[^>]*data-slot="subject-tools"[^>]*><summary[^>]*>[\s\S]+?data-slot="subject-library"/,
+      );
       expect(html.match(/data-library-sign-in/g)).toHaveLength(1);
       expect(html).toContain(`href="/auth/sign-in?return_to=${encodeURIComponent(current)}"`);
       expect(html).toContain('data-slot="subject-header"');
@@ -138,11 +143,20 @@ describe('An ordinary non-overview subject view can use the same Library leaf fo
     }
   });
 
-  test('plain companion frames still render without query or router context and make no personal read', () => {
-    const html = renderToStaticMarkup(frameElement());
-    expect(html).toContain('data-slot="subject-header"');
-    expect(html).toContain('data-slot="view-tabs"');
-    expect(html).not.toContain('data-slot="subject-library"');
+  test('a routed companion without a Library leaf offers navigation without starting any Library read', async () => {
+    const client = new QueryClient();
+    sent.length = 0;
+    try {
+      const html = await readerMarkup(undefined, client);
+      expect(html).toContain('data-slot="subject-header"');
+      expect(html).toContain('data-slot="subject-tools"');
+      expect(html).toContain('data-slot="view-tabs"');
+      expect(html).not.toContain('data-slot="subject-library"');
+      expect(client.getQueryCache().findAll({ queryKey: ['subject-library'] })).toHaveLength(0);
+      expect(sent).toEqual([]);
+    } finally {
+      client.clear();
+    }
   });
 
   test('unknown, unavailable and SSR viewers reserve space without sign-in flash or cached personal hydration', async () => {

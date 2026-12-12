@@ -46,7 +46,8 @@ function fixture(body: unknown, status = 200, identity = realmId, contextId: str
 test('the fourth discussion follows the native pins, with one author batch and no Global or board read', async () => {
   const { client, requests } = fixture(page);
   const search = realmDiscussionSearch({ placeId: PAGE_GLOBAL_CONTEXT, kind: 'review' });
-  expect(await readRealmDiscussions(client, realmId, search, signal)).toMatchObject({
+  const result = await readRealmDiscussions(client, realmId, search, signal);
+  expect(result).toMatchObject({
     state: 'ready',
     realmId,
     realmTitle: 'Readers',
@@ -55,6 +56,16 @@ test('the fourth discussion follows the native pins, with one author batch and n
     threads: [{ id: id(2) }, { id: id(3) }, { id: id(4), excerpt: 'Opening 4' }],
     next: page.next,
   });
+  expect(Object.keys(result).sort()).toEqual([
+    'authors',
+    'next',
+    'now',
+    'pinnedThreads',
+    'realmId',
+    'realmTitle',
+    'state',
+    'threads',
+  ]);
   expect(requests.map((request) => new URL(request.url).pathname)).toEqual([
     `/v1/realms/${realmId}`,
     `/v1/publication-places/${realmId}/threads`,

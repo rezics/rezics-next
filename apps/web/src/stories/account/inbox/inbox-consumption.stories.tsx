@@ -15,6 +15,7 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { AppShell } from '../../../shell/shell';
 import { PageStory, PatternStory } from '../../page';
+import { openWatchGroup } from './watch.interaction';
 import { inboxTriageStory, resetInboxTriageStory } from '../../../kernel/fake/notifications';
 import { storyAccountId } from '../../../kernel/fake/identities';
 import recordedWatch from '../../../kernel/recorded/notifications-inbox-thread-watch.json';
@@ -36,12 +37,6 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const watchHref = inboxContent.threadHref(getLocale(), {
-  id: '01a17a3b-0884-721b-91ef-d7ffd7bb58f1',
-  title: 'Reading together',
-  postId: '01a17a3b-0884-721b-91ef-d7ffd7bb58f2',
-});
-
 function InboxStory({ fixture }: { fixture: string }) {
   return <PageStory visitor="Signed In" path={`/inbox?fixture=${fixture}`} />;
 }
@@ -49,13 +44,29 @@ function InboxStory({ fixture }: { fixture: string }) {
 async function installedWatch({ canvasElement }: { canvasElement: HTMLElement }) {
   const view = within(canvasElement);
   const list = await view.findByRole('list', { name: m.inbox_heading() });
-  await expect(within(list).getByText(m.inbox_kind_thread_activity())).toBeVisible();
-  await expect(within(list).getByRole('link', { name: /^A new post on a thread you watch\./ })).toHaveAttribute(
-    'href',
-    watchHref,
-  );
+  const watch = await openWatchGroup(list);
   await expect(recordedWatch.items[0]?.kind).toBe('thread_watch');
   await expect(recordedWatch.items[0]?.actor).toMatchObject({ state: 'available', avatar: null, avatarUrl: null });
+  const delivery = watch.getByText(m.rw_messages_delivery(), { selector: 'summary' });
+  await userEvent.click(delivery);
+  delivery.focus();
+  await userEvent.tab();
+  const preference = { name: `${m.inbox_notification_preferences()} · ${m.settings_notification_thread_watch()}` };
+  const link = watch.getByRole('link', preference);
+  await expect(link).toHaveAttribute('href', `/${getLocale()}/settings?notification=thread_watch#notifications`);
+  await expect(link).toHaveFocus();
+  await userEvent.keyboard('{Enter}');
+  const setting = await view.findByRole('switch', { name: m.settings_notification_thread_watch() });
+  await waitFor(() => expect(setting).toHaveFocus());
+
+  window.history.back();
+  await view.findByText(m.inbox_return_notice_restored());
+  const returned = within(await view.findByRole('list', { name: m.inbox_heading() }));
+  const restored = returned.getByRole('link', preference);
+  await waitFor(() => expect(restored).toBeVisible());
+  await expect(restored).toHaveFocus();
+  await expect(restored.closest('[data-notice-id]')).toHaveAttribute('data-notice-id', recordedWatch.items[0]!.id);
+  await expect(restored.closest('[data-notice-id]')).toHaveAttribute('data-unread', 'true');
 }
 
 export const InstalledWatch: Story = {
@@ -63,8 +74,7 @@ export const InstalledWatch: Story = {
   parameters: {
     docs: {
       description: {
-        story:
-          'The current example is [Inbox Watch Updates](?path=/story/pages-account-inbox-watch-updates--mixed-watch).',
+        story: 'Open the watched discussion, visit its notification preference and return to the same unread member.',
       },
     },
   },

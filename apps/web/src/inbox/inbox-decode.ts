@@ -265,6 +265,14 @@ function validOpenAction(value: unknown): value is NativeActions['open'] {
   return false;
 }
 
+// A moderation receipt can survive the target. Its action opens only the private case.
+function matchesModerationAction(open: NativeActions['open'], decisionId: unknown, reportId: unknown) {
+  if (decisionId !== null && reportId !== null) return false;
+  if (open === null) return true;
+  if (open.kind === 'moderation_decision') return decisionId === open.decisionId;
+  return open.kind === 'report_outcome' && reportId === open.reportId;
+}
+
 function openMatchesNotice(open: NativeActions['open'], item: Record<string, unknown>) {
   if (open === null) return true;
   const target = item.target as NativeTarget;
@@ -273,9 +281,7 @@ function openMatchesNotice(open: NativeActions['open'], item: Record<string, unk
     return item.kind === 'geo_subscription' && target.state === 'available' && target.subjectId === open.subjectId;
   if (open.kind === 'thread_post')
     return target.state === 'available' && target.threadId === open.threadId && target.postId === open.postId;
-  if (open.kind === 'moderation_decision')
-    return item.kind === 'moderation_decision' && item.decisionId === open.decisionId;
-  return item.kind === 'moderation_decision' && item.reportId === open.reportId;
+  return false;
 }
 
 function validNotice(value: unknown, accountId?: string): value is NativeNotice {
@@ -394,11 +400,7 @@ function validNotice(value: unknown, accountId?: string): value is NativeNotice 
       value.reportId === null &&
       openMatchesNotice(open, value)
     );
-  if (value.kind === 'moderation_decision') {
-    if (value.decisionId === null && value.reportId === null) return open === null;
-    if (value.decisionId !== null && value.reportId !== null) return false;
-    return openMatchesNotice(open, value);
-  }
+  if (value.kind === 'moderation_decision') return matchesModerationAction(open, value.decisionId, value.reportId);
   return false;
 }
 
@@ -576,6 +578,7 @@ export function inboxOpenHref(item: InboxNotice, threadHref: InboxContentPort['t
   if (
     !open ||
     !item.target ||
+    (item.kind === 'moderation_decision' && !matchesModerationAction(open, item.decisionId, item.reportId)) ||
     (item.target.state !== 'available' && open.kind !== 'report_outcome' && open.kind !== 'moderation_decision')
   )
     return undefined;

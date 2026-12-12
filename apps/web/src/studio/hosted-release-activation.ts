@@ -1,7 +1,7 @@
 import type { Locale } from '../paraglide/runtime.js';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import { sameHostedViewer, type HostedOwnedBook } from './hosted-contract';
-import type { ReleaseProgress } from './hosted-release-preparation-contract';
+import { releaseReadiness, type ReleaseProgress } from './hosted-release-preparation-contract';
 import type {
   ActivationFailure,
   ActivationKind,
@@ -31,15 +31,14 @@ export type ActivationReview = Readonly<{
 export function preparedActivationReview(owner: HostedOwnedBook, prepared: ReleaseProgress): ActivationReview | null {
   const { stage, candidate } = prepared;
   if (
-    !prepared.candidateReady ||
-    !candidate?.sealed ||
-    !candidate.coverageComplete ||
+    !candidate ||
+    releaseReadiness(prepared) !== 'prepared' ||
     prepared.catalogueId !== owner.item.catalogueId ||
     stage.locator.catalogueId !== prepared.catalogueId ||
     stage.locator.stageId !== prepared.stageId ||
     !stage.sourceRevisionId ||
     stage.sourceRevisionId !== stage.expectedHeadRevisionId ||
-    !Object.prototype.hasOwnProperty.call(stage, 'expectedPublicationId')
+    stage.expectedPublicationId === undefined
   )
     return null;
   return {
@@ -49,7 +48,7 @@ export function preparedActivationReview(owner: HostedOwnedBook, prepared: Relea
     stageId: prepared.stageId,
     sourceRevisionId: stage.sourceRevisionId,
     expectedHeadRevisionId: stage.expectedHeadRevisionId,
-    expectedPublicationId: stage.expectedPublicationId!,
+    expectedPublicationId: stage.expectedPublicationId,
     candidateId: candidate.candidateId,
     candidateGenerationId: candidate.generationId,
     placementCount: candidate.placementCount,
@@ -398,7 +397,8 @@ export class HostedReleaseActivationVisit {
       if (
         metadata.value.catalogueId !== owner.catalogueId ||
         metadata.value.kind !== 'publication' ||
-        metadata.value.revisionId !== receipt.publicationId
+        metadata.value.revisionId !== receipt.publicationId ||
+        metadata.value.sourceRevisionId !== state.review.sourceRevisionId
       ) {
         this.update({ ...this.state, busy: false, readback: 'different' });
         return;

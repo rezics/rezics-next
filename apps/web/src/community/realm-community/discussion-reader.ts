@@ -1,10 +1,9 @@
 import type { KernelClient, PublicationThreadsResponse } from '@rezics/client';
 import { checkDocument } from '@rezics/document';
 import { documentExcerpt } from '../../features/pages/document-excerpt';
-import { readPageAuthors } from '../../identity/read';
+import { readPageAuthors, type PageAuthors } from '../../identity/read';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../../kernel/platform-closed';
 import { problemCode } from '../../kernel/problem-code';
-import type { DiscussionPage } from '../../threads/publication-discussions';
 import { isPublicationScopeId } from '../../threads/publication-scope';
 import { isRealmContextId } from '../realm-context';
 import { discussionCursor, realmPlace, type RealmDiscussionSearch } from './discussion-address';
@@ -12,7 +11,17 @@ import { discussionCursor, realmPlace, type RealmDiscussionSearch } from './disc
 const limit = 20;
 type NativeDiscussion = PublicationThreadsResponse['threads'][number];
 export type RealmDiscussionPage =
-  | (Extract<DiscussionPage, { state: 'ready' }> & { realmId: string; realmTitle: string; hasCatalogue: boolean })
+  | {
+      state: 'ready';
+      realmId: string;
+      realmTitle: string;
+      hasCatalogue: boolean;
+      pinnedThreads: ReturnType<typeof project>[];
+      threads: ReturnType<typeof project>[];
+      next: PublicationThreadsResponse['next'];
+      authors: PageAuthors;
+      now: string;
+    }
   | { state: 'unavailable' | 'denied' | 'expired' | 'closed' };
 
 function project(realmId: string, row: NativeDiscussion) {

@@ -1,11 +1,16 @@
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
+import * as v from 'valibot';
 import { createKernelClient } from '@rezics/client';
 import type { HostedOutlineWindowNative, HostedOwnedBook } from '../src/studio/hosted-contract';
 import type { HistoricalReaderObservation, HistoricalReaderSource } from '../src/threads/historical-reader-provenance';
 import { HostedReleasePreparationVisit, type ReleaseTransport } from '../src/studio/hosted-release-preparation';
 import { createReleaseCommand } from '../src/studio/hosted-release-preparation-native';
-import type { ReleaseProgress, ReleaseRequest } from '../src/studio/hosted-release-preparation-contract';
+import {
+  releaseRequest,
+  type ReleaseProgress,
+  type ReleaseRequest,
+} from '../src/studio/hosted-release-preparation-contract';
 import { releaseCopy } from '../src/studio/hosted-release-preparation-copy';
 import { releaseSelectionCopy } from '../src/studio/hosted-release-selection-copy';
 import { installPostReadingDom } from './post-reading-dom';
@@ -430,7 +435,11 @@ test('reload resumes the same selected stage and adds another exact outline page
   firstVisit.choosePlacement(id(60));
   await firstVisit.appendSelection();
   expect(inputCount).toBe(1);
-  const retainedStageId = firstVisit.snapshot().kind === 'active' ? firstVisit.snapshot().stageId! : '';
+  const retained = firstVisit.snapshot();
+  if (retained.kind !== 'active' || !retained.stageId) throw new Error('Missing acknowledged selection stage');
+  expect(retained.phase).toBe('selecting');
+  const retainedStageId = retained.stageId;
+  expect(retainedStageId).toBe(stageId);
   firstVisit.dispose();
 
   const resumed = new HostedReleasePreparationVisit({
@@ -521,9 +530,10 @@ test('selection transport refuses wrong stage or mode and unacknowledged batches
     stageId,
     expectedViewer: owner.viewer,
     expectedMode: 'selection',
-    idempotencyKey: 'exact-batch',
+    idempotencyKey: crypto.randomUUID(),
     body: { batchId: id(50), occurrenceIds: [id(61)] },
   };
+  expect(v.is(releaseRequest, request)).toBe(true);
   const good = {
     ...progress(stageId, '1'),
     batch: { replayed: true, inputVersion: '1', firstInputPosition: '0', itemCount: 1 },
@@ -577,8 +587,8 @@ test('selection transport refuses wrong stage or mode and unacknowledged batches
     visit.dispose();
   }
   const identity = session();
-  let release!: (result: { ok: true; value: ReleaseProgress }) => void;
-  let signal!: AbortSignal;
+  const dispatched = Promise.withResolvers<{ signal: AbortSignal; stageId: string }>();
+  const response = Promise.withResolvers<{ ok: true; value: ReleaseProgress }>();
   const visit = new HostedReleasePreparationVisit({
     owner,
     source: identity.source,
@@ -589,10 +599,9 @@ test('selection transport refuses wrong stage or mode and unacknowledged batches
       readOwn: async () => ({ ok: true, value: owner }),
       command: async (input, requestSignal) => {
         if (input.kind === 'start') return { ok: true, value: progress(input.stageId) };
-        signal = requestSignal;
-        return new Promise((resolve) => {
-          release = resolve;
-        });
+        expect(input.kind).toBe('append');
+        dispatched.resolve({ signal: requestSignal, stageId: input.stageId });
+        return response.promise;
       },
     },
   });
@@ -600,11 +609,11 @@ test('selection transport refuses wrong stage or mode and unacknowledged batches
   await visit.start('selection');
   visit.choosePlacement(id(60));
   const appending = visit.appendSelection();
-  // The routed batch ID is prepared asynchronously before transport dispatch.
-  await new Promise<void>((resolve) => setTimeout(resolve, 0));
+  const { signal, stageId: pendingStage } = await dispatched.promise;
+  expect(signal.aborted).toBe(false);
   identity.replace();
   expect(signal.aborted).toBe(true);
-  release({ ok: true, value: good });
+  response.resolve({ ok: true, value: { ...progress(pendingStage, '1'), batch: good.batch } });
   await appending;
   expect(visit.snapshot()).toEqual({ kind: 'ended', reason: 'session' });
 });

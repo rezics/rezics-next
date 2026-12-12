@@ -1360,7 +1360,8 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
   // All mounts are complete: share one view across native catalogue validation.
   const routes = zones.routes;
   declareKernelWriteRates(zones, routes);
-  viewerBindings = compileViewerActionBindings(routes);
+  const actions = actionCatalogue({ routes }, new Map([...communityHttp.actions, ...declared.actions]));
+  viewerBindings = compileViewerActionBindings(routes, actions);
   viewerGuestSecurity = compileGuestSecurity(routes);
   for (const [type, resource] of mountedViewerResources) {
     const actions = new Set([
@@ -1400,7 +1401,6 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
       throw new Error(`${route.method.toUpperCase()} ${route.path}: invalid x-exposure declaration`, { cause });
     }
   }
-  const actions = actionCatalogue({ routes }, new Map([...communityHttp.actions, ...declared.actions]));
   const consentedScopeCount = accessActionCatalogue(actions).size;
   if (consentedScopeCount > MAX_CONSENTED_SCOPES)
     throw new Error(

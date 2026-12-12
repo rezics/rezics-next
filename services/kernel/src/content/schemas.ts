@@ -1,4 +1,3 @@
-import { MAX_LANGUAGE_KEY_LENGTH } from '@rezics/definitions/language';
 import { memoizedValue } from '../memoized.ts';
 import { CommunityPollInputSchema } from './community-poll-schemas.ts';
 import { SUBJECT_REVIEW_TITLE_LIMIT, ZONE_IMAGE_PURPOSES } from '@rezics/composition';

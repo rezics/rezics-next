@@ -3,7 +3,9 @@
 A Realm needs a name and visibility. Its summary and encyclopedia catalogue are optional. The creation receipt
 links to the Realm home and the settings section of its management workspace. The workspace checks current setup
 access before offering the editor. The editor reads the Realm and viewer actions, then uses the current head
-and a request key for settings or address changes. Boards have their own editor.
+and a request key for settings or address changes. An orphaned Realm is read-only even at a bookmarked editor
+URL. Both forms stay hidden until a fresh read confirms writable governance and the relevant viewer actions.
+Boards have their own editor.
 
 Leaving the catalogue closed requires no Context lookup. Untouched settings omit `contextId` on both create and
 update. Creation then returns a null choice. An update preserves the saved choice, even when it cannot currently
@@ -23,7 +25,10 @@ only serializable observation data. The session counters can detect replacements
 A session change, query error or removal, target or locale change, and final unmount retire the mounted caller.
 Every command and read rechecks the caller before accepting a result. Commands retain their exact operands and
 request key after an uncertain outcome. A definite conflict requires refreshing the current Realm head before
-editing again. Accepted fields update their saved baseline while edits to other fields stay pending.
+editing again. Before replacing the saved baseline, the editor compares each field with the previous head.
+It adopts the new values for untouched fields and retains local edits for review. A settings PATCH carries only
+changed metadata and an explicitly selected Context. This preserves a second manager’s visibility restriction
+when the first organizer sets up a catalogue. Address edits remain independent.
 
 Changed settings, address and Context inputs and unsettled commands participate in authoring departure. Leaving
 retires the current caller and its local retry state. A command that the server accepted may finish after departure.

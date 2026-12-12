@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import { boundedReadWindow } from '../database/bounded-read-window.ts';
 import { routeOf } from '../route/route.ts';
-import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
+import type { CursorBinding } from '../tokens/cursor.ts';
+import { readHostedReleaseCursor, writeHostedReleaseCursor } from './hosted-release-cursor.ts';
 import { hostedViewerKey } from './hosted-catalogue-subject-cursor.ts';
 import { listHostedCataloguesForSubject, hostedSubjectPageLimit } from './hosted-catalogue-subject.ts';
 import {
@@ -112,21 +113,20 @@ type Frontier = { before: ChapterReleasePosition | null; emitted: Set<string>; i
 function resume(deps: HostedDependencies, binding: CursorBinding, token?: string): Frontier {
   const now = deps.clock().getTime();
   if (token === undefined) return { before: null, emitted: new Set(), issuedAt: now };
-  const cursor = decodeCursor(deps.tokens, binding, token, now);
-  if (!cursor.ok || cursor.after.length !== 5) throw new InvalidHostedCursorError();
-  const [releasedAt, occurrenceId, workId, emitted, issuedAt] = cursor.after;
+  const cursor = readHostedReleaseCursor(deps.tokens, binding, token, now);
+  if (cursor.after.length !== 4) throw new InvalidHostedCursorError();
+  const [releasedAt, occurrenceId, workId, emitted] = cursor.after;
   if (
     typeof releasedAt !== 'string' ||
     typeof occurrenceId !== 'string' ||
     typeof workId !== 'string' ||
-    typeof emitted !== 'string' ||
-    typeof issuedAt !== 'number'
+    typeof emitted !== 'string'
   )
     throw new InvalidHostedCursorError();
   return {
     before: { releasedAt, occurrenceId, workId },
     emitted: new Set(emitted ? emitted.split(',') : []),
-    issuedAt,
+    issuedAt: cursor.issuedAt,
   };
 }
 
@@ -305,21 +305,11 @@ export async function listHostedChapterReleases(
   const more = candidates.slice(index).some((row) => !frontier.emitted.has(row.workId));
   const nextCursor =
     last && more
-      ? encodeCursor(
-          deps.tokens,
-          binding,
-          {
-            epoch: last.stream.epoch,
-            after: [
-              last.releasedAt,
-              last.occurrenceId,
-              last.workId,
-              [...frontier.emitted].join(','),
-              frontier.issuedAt,
-            ],
-          },
-          frontier.issuedAt,
-        )
+      ? writeHostedReleaseCursor(deps.tokens, binding, {
+          epoch: last.stream.epoch,
+          after: [last.releasedAt, last.occurrenceId, last.workId, [...frontier.emitted].join(',')],
+          issuedAt: frontier.issuedAt,
+        })
       : null;
   return { value: { items: items.filter((item) => disclosed.has(item.workId)), nextCursor }, anchors };
 }

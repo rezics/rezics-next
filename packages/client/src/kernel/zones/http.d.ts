@@ -8595,6 +8595,15 @@ export declare function zoneRoutes(app: ReturnType<typeof definitionRoutes>, dep
                                 view?: "appearances" | "characters" | "collections" | "contents" | "credits" | "details" | "discussion" | "editions" | "gallery" | "lists" | "overview" | "posts" | "relations" | "releases" | "requirements" | "reviews" | "works";
                             };
                             languages?: string[];
+                            selection?: {
+                                tabs?: Record<string, string>;
+                                filters?: {
+                                    node: string;
+                                    property: "schema:genre" | "schema:keywords";
+                                    scheme: string;
+                                    concept: string;
+                                }[];
+                            };
                             geoClusters?: {
                                 viewport: [number, number, number, number];
                                 zoom: number;
@@ -8762,6 +8771,13 @@ export declare function zoneRoutes(app: ReturnType<typeof definitionRoutes>, dep
                                         route: string;
                                     }[];
                                 };
+                                classifications?: {
+                                    node: string;
+                                    property: "schema:genre" | "schema:keywords";
+                                    scheme: string;
+                                    concept: string;
+                                    label: string;
+                                }[];
                             };
                             202: {
                                 next: string;

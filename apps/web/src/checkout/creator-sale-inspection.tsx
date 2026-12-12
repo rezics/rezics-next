@@ -3,7 +3,7 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import type { CreatorSale } from './creator-sales';
 import { creatorSaleDestinations, creatorSaleStatementDestination } from './creator-sale-destinations';
@@ -125,14 +125,19 @@ export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareD
       }}
     >
       <div className="space-y-2">
-        <h2
-          id="creator-sale-inspection-heading"
-          ref={heading}
-          tabIndex={-1}
-          className="scroll-mt-24 text-xl font-semibold"
-        >
-          {m.creator_sale_inspection()}
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2
+            id="creator-sale-inspection-heading"
+            ref={heading}
+            tabIndex={-1}
+            className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] text-xl font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+          >
+            {m.creator_sale_inspection()}
+          </h2>
+          <Button className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9" variant="outline" onClick={close}>
+            {m.creator_sale_close()}
+          </Button>
+        </div>
         <p className="whitespace-pre-wrap font-medium [overflow-wrap:anywhere]">{sale.title}</p>
         <p className="text-sm text-muted-foreground">{m.creator_review_recorded_title_hint()}</p>
         <dl className="grid min-w-0 gap-4 pt-2 sm:grid-cols-2">
@@ -155,7 +160,7 @@ export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareD
         <p className="text-sm text-muted-foreground">{settlementMeaning(sale.settlement)}</p>
         <p className="text-sm text-muted-foreground">{m.creator_sale_statements_hint()}</p>
       </section>
-      <CreatorSaleReturn close={close} returned={returned} locale={locale} cursor={cursor} orderId={sale.orderId} />
+      <CreatorSaleReturn returned={returned} locale={locale} cursor={cursor} orderId={sale.orderId} />
       <section className="space-y-3 border-t pt-4" aria-labelledby="creator-sale-terms">
         <h3 id="creator-sale-terms" className="font-medium">
           {m.creator_sale_terms()}
@@ -293,35 +298,24 @@ export function CreatorSaleInspection({ sale, locale, close, isCurrent, prepareD
             ] as const
           ).map(([href, label]) =>
             href ? (
-              <Button
+              <a
                 key={label}
-                variant="outline"
-                className="h-auto min-h-7 whitespace-normal"
-                nativeButton={false}
-                render={
-                  <a
-                    href={href}
-                    onClick={(event) => {
-                      if (!isCurrent()) {
-                        event.preventDefault();
-                        return;
-                      }
-                      if (
-                        event.button === 0 &&
-                        !event.metaKey &&
-                        !event.ctrlKey &&
-                        !event.shiftKey &&
-                        !event.altKey &&
-                        prepareDeparture &&
-                        !prepareDeparture(href)
-                      )
-                        event.preventDefault();
-                    }}
-                  />
-                }
+                href={href}
+                className={buttonVariants({
+                  variant: 'outline',
+                  className: 'h-auto min-h-11 max-w-full py-2 text-center whitespace-normal sm:min-h-9',
+                })}
+                onClick={(event) => {
+                  if (!isCurrent()) {
+                    event.preventDefault();
+                    return;
+                  }
+                  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  if (prepareDeparture && !prepareDeparture(href)) event.preventDefault();
+                }}
               >
                 {label}
-              </Button>
+              </a>
             ) : (
               <p key={label} className="text-sm">
                 {label}: {m.creator_sale_destination_unavailable()}

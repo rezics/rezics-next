@@ -1,4 +1,3 @@
-import { CreatorCommerceAccess } from '../src/checkout/creator-commerce-navigation';
 import { chooseSelect } from './select-interaction';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
@@ -38,6 +37,7 @@ const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPr
 for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 const { createRoot } = await import('react-dom/client');
+const { CreatorCommerceAccess } = await import('../src/checkout/creator-commerce-navigation');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
 const { CreatorOfferEditor } = await import('../src/checkout/creator-offer-editor');

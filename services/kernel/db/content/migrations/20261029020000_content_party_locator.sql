@@ -66,7 +66,7 @@ ALTER TABLE content.report ADD CONSTRAINT report_outcome_shape CHECK (
 CREATE TABLE content.party_locator (
   route integer NOT NULL CHECK (route BETWEEN 0 AND 65535),
   account_id uuid NOT NULL,
-  kind text NOT NULL CHECK (kind IN ('decision','operation')),
+  kind text NOT NULL CHECK (kind IN ('decision','operation','appellant','resolver')),
   due_at timestamptz NOT NULL CHECK (isfinite(due_at)),
   owner_route integer NOT NULL CHECK (owner_route BETWEEN 0 AND 65535),
   owner_id uuid NOT NULL,

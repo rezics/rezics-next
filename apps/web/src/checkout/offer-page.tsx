@@ -14,7 +14,6 @@ import { isMoneyUnit } from './money-schema';
 import { formatMinorAmount } from './money';
 import { createOfferRequest, type AcquisitionProblem } from './offer-recovery';
 import { OfferPurchaseWorkspace } from './offer-purchase-workspace';
-import { PurchaseAmountRow } from './purchase-summary';
 
 type Phase = 'ready' | 'submitting' | 'retry' | 'terms-changed' | 'unavailable' | 'closed' | 'existing';
 type Authority = ReturnType<typeof useBuyerCurrentOrigin>;
@@ -182,31 +181,29 @@ function OfferPurchase({
           </div>
         </header>
       }
+      revision={m.offer_terms_revision({ revision: String(offer.revision) })}
       priceDecision={
-        <div ref={decision} className="min-w-0 space-y-3" data-slot="offer-decision">
-          <p>
-            <span
-              className={`block font-semibold tracking-tight leading-tight text-foreground tabular-nums [overflow-wrap:anywhere] ${price.length > 24 ? 'text-xl' : 'text-4xl'}`}
-            >
-              {price}
-            </span>
-          </p>
-          <dl className="divide-y divide-border border-y border-border text-sm">
-            <PurchaseAmountRow label={m.order_currency()} value={offer.currency.toUpperCase()} />
-            <PurchaseAmountRow
-              label={m.subject_choice_tax_label()}
-              value={offer.taxBehavior === 'exclusive' ? m.commerce_before_tax() : m.commerce_tax_unknown()}
-            />
-          </dl>
-          {price !== offer.price && (
-            <NativeDisclosure label={m.subject_choice_money_references()}>
-              <p className="text-muted-foreground">{offer.price}</p>
-            </NativeDisclosure>
-          )}
-          <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">
-              {m.offer_terms_revision({ revision: String(offer.revision) })}
+        <div ref={decision} className="min-w-0 space-y-3">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <p className="min-w-0 max-w-full">
+              <span
+                className={`block font-semibold tracking-tight leading-tight text-foreground tabular-nums [overflow-wrap:anywhere] ${price.length > 24 ? 'text-xl' : 'text-4xl'}`}
+              >
+                {price}
+              </span>
             </p>
+            <dl className="min-w-0 flex-[1_1_14rem] space-y-1 text-sm [&_dt]:text-muted-foreground [&_dd]:font-medium">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                <dt>{m.order_currency()}</dt>
+                <dd>{offer.currency.toUpperCase()}</dd>
+              </div>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                <dt>{m.subject_choice_tax_label()}</dt>
+                <dd>{offer.taxBehavior === 'exclusive' ? m.commerce_before_tax() : m.commerce_tax_unknown()}</dd>
+              </div>
+            </dl>
+          </div>
+          <div className="space-y-3">
             {note && (
               <Alert role="status" tabIndex={-1} className="focus-visible:ring-2 focus-visible:ring-ring">
                 <AlertDescription className="text-foreground">{note}</AlertDescription>
@@ -264,6 +261,11 @@ function OfferPurchase({
               </Button>
             )}
           </div>
+          {price !== offer.price && (
+            <NativeDisclosure label={m.subject_choice_money_references()}>
+              <p className="text-muted-foreground">{offer.price}</p>
+            </NativeDisclosure>
+          )}
         </div>
       }
       benefitReview={

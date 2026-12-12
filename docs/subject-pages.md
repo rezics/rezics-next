@@ -274,7 +274,7 @@ Decision: Literary facts include the released work form, tag (`schema:keywords`)
 
 Decision: Generic Recipe and software-release templates have no Statements node; the overview projects those released facts from the current anonymous page so visible copy, sharing metadata and JSON-LD stay the same. Anonymous Game work overviews SSR admitted work facts from that same page; edition destinations stay the existing inverse window. SoftwareApplication pages overlay `schema:sameAs` and `schema:url`; Person and Organization keep their existing overviews. Route pages use that same current catalogue release so home TypeList selectors stay admitted.
 
-Decision: Book, Series and Edition Overview share the composition-owned cover, title, synopsis, available rating/review entry and essential facts. Use light/dark neutral surfaces, separators and purposeful whitespace; long prose expands in place. Long memberships, editions and related works belong in existing detailed destinations, with concise Overview links. Never repeat framed cards, action bars or identity headers, and never introduce a native select. Preserve canonical routes and supplied rating populations. Book and manga navigation gives Overview, Contents and Reviews primary positions when offered. Reach other views from More and their contextual links.
+Decision: Book, Series and Edition Overview share the composition-owned cover, title, synopsis, available rating/review entry and essential facts. Use light/dark neutral surfaces, separators and purposeful whitespace; long prose expands in place. Long memberships, editions and related works belong in existing detailed destinations, with concise Overview links. Never repeat framed cards, action bars or identity headers, and never introduce a native select. Preserve canonical routes and supplied rating populations. Book and manga overviews promote Overview, Contents and Reviews when offered. Reach other views from More and their contextual links.
 
 Every supplied membership and Edition window is discoverable in native order within its detailed destination,
 labelled by its released property and direction. Contents retains one membership page; Editions retains one Edition
@@ -1563,9 +1563,12 @@ Phones put the picker first. Deletion and restoration stay separate from Subject
 link back to Editorial Contexts. Catalogue entries with a validated Subject and slug also offer a return to
 that Subject. Neither path transfers permission.
 
-Names, policy selection and review share one creation draft across widths. Filtering policies keeps the selected
-option available even outside the matching page. Enter in that filter never creates a Context. If the chosen
-policy disappears, withhold its preview and require a new selection or an explicit return to built-in defaults.
+Names, policy selection and review share one creation draft across widths. The form shows pending or denied
+creation access before the name fields. A confirmed response uses the returned name when available and
+offers an explicit link to the Context before the captured policy. Opening it checks current access again.
+Filtering policies keeps the selected option available even outside the matching page. Enter in that filter
+never creates a Context. If the chosen policy disappears, withhold its preview and require a new selection or
+an explicit return to built-in defaults.
 
 `/{locale}/my/contexts/{id}` reads the native Context and read-only settings/defaults. A disclosed subject picker
 links to the existing subject Context review with the selected Context; reading grants no acceptance or adoption.
@@ -1598,7 +1601,8 @@ removed on actor retirement, logout and denial, and hidden during current reread
 the same phone390/desktop1280 behavior stories. Ordinary Web visual review receives these exact story IDs, each
 reviewed at both widths through viewport globals:
 
-- `context-workspace--directory`, `context-workspace--empty`, `context-workspace--search-empty`
+- `context-workspace--directory`, `context-workspace--directory-return`, `context-workspace--multilingual-directory`
+- `context-workspace--deleted-directory`, `context-workspace--empty`, `context-workspace--search-empty`
 - `context-workspace--loading`, `context-workspace--unavailable`, `context-workspace--stale-cursor`
 - `context-workspace--create`, `context-workspace--create-denied`, `context-workspace--active`
 - `context-workspace--global`, `context-workspace--read-only`, `context-workspace--permission-unavailable`
@@ -1848,17 +1852,22 @@ URL redirects to the overview. Omit empty views except Reviews and Discussion, w
 contribution. When an unfiltered list fits in its overview preview, omit its navigation and See all links. Its
 direct URL still renders. Keep a defined but temporarily unavailable list reachable without an invented count.
 
-Promote Overview, one structural destination (Contents, Works or Appearances in that order) and Reviews when
-offered. Outside Books and manga, Discussion can fill the community position when Reviews is absent. Keep the
-remaining admitted links in their original order in More, with their counts when known. More shows the current
-secondary destination by name. A single current link needs no bar unless the reader can also change language.
-A template can label Contents as Episodes or Volumes. On narrow screens the primary links scroll horizontally
-beside More. Keep the bar below the shell header and preserve the Book cover handoff. Use ordinary links with
-`aria-current` for page destinations. Escape closes the current disclosure and restores focus to its control.
+On the overview, promote Overview, one structural destination (Contents, Works or Appearances in that order)
+and Reviews when offered. Outside Books and manga, Discussion can fill the community position when Reviews
+is absent. Keep the remaining admitted links in their original order in More, with their counts when known.
+A single current link needs no bar unless the reader can also change language. A template can label Contents
+as Episodes or Volumes. On phones let labels and counts reflow in the available width beside More. Keep the
+sticky links below the shell header and preserve the Book cover handoff.
 
-A full-view frame supplies one compact identity. A single paged list owns its heading and continuation.
-The frame adds a page heading only for documents with several groups or without a list heading. It never repeats
-a list's continuation.
+A named view starts with a small cover and a title linking back to the overview. Keep the full accessible
+title and show up to two lines while the Subject tools are closed. Opening the native disclosure reveals the
+full title, original title, type and date when supplied, admitted destinations in order with their counts,
+Library and other available actions. Keep explicit return links and the task’s own actions outside it.
+Use ordinary links with `aria-current` for the current destination. The links work without JavaScript.
+Escape closes the current disclosure and restores focus to its control.
+
+A single paged list owns its heading and continuation. The frame adds a page heading only for documents with
+several groups or without a list heading. It never repeats a list's continuation.
 
 Relations retain one native page per stream: successful More replaces it, pending or transport failure preserves its exact retry, native refusal removes it, and repeated cursors or 64 successful requests (including the supplied page, excluding retries) require a native first-page restart; empty pages follow their actual continuation and announcements count only the accepted window.
 
@@ -2467,9 +2476,12 @@ Cost:
 ## Subject Discussion and Questions
 
 Offer Questions alongside the open Discussion preview on the general Subject overview and as a link at the
-mixed feed. It filters that feed at `/questions`. Keep it out of the Subject header. Use the current window
-for the active filter link. A rating question defines a score, and Realm question management configures rating
-questions. Neither belongs in reader Q&A. The overview link adds no feed read and carries no question count.
+mixed feed. It filters that feed at `/questions`. Keep it out of the overview bar and the view directory.
+The mixed feed links to Questions and Quotations. On Questions, link directly to Discussion beside the work
+identity and place the admitted Ask action by the heading. Each page names the task once, without an active
+filter linking back to itself. Keep the current window in continuation, publication and question returns.
+A rating question defines a score, and Realm question management configures rating questions. Neither belongs
+in reader Q&A. The overview link adds no feed read and carries no question count.
 
 On wide screens show related Realms beside Discussion. On phones put the feed first and link to the directory
 below it. Each list keeps its own continuation. The Questions page shows only the filtered list. Choosing Ask

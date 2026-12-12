@@ -2,7 +2,7 @@ import type { DocumentSnapshot } from '@rezics/document';
 import { type RealmPresentationImage, type RealmPresentationOptional } from './realm-presentation-image.ts';
 export type CommunityPresentation = Readonly<{
     realmId: string;
-    contextId: string;
+    contextId: string | null;
     name: string;
     description: string;
     avatar: RealmPresentationOptional<RealmPresentationImage>;
@@ -30,7 +30,7 @@ export type CommunityPresentation = Readonly<{
 }>;
 export declare function CommunityPresentationSchema(): import("typebox").TObject<{
     realmId: import("typebox").TString;
-    contextId: import("typebox").TString;
+    contextId: import("typebox").TUnion<[import("typebox").TString, import("typebox").TNull]>;
     name: import("typebox").TString;
     description: import("typebox").TString;
     avatar: import("typebox").TUnion<[import("typebox").TObject<{

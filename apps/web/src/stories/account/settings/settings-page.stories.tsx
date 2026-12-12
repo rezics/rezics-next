@@ -144,6 +144,44 @@ export const SignedIn: Story = {
   render: () => verificationStory('none'),
 };
 
+async function expectAvatarAdvice(canvasElement: HTMLElement, state: 'allowed' | 'denied' | 'unavailable') {
+  const main = within(await within(canvasElement).findByRole('main'));
+  const avatar = within(await main.findByRole('group', { name: m.settings_profile_avatar() }));
+  const message = {
+    allowed: m.settings_profile_avatar_advice_allowed,
+    denied: m.settings_profile_avatar_advice_denied,
+    unavailable: m.settings_profile_avatar_advice_unavailable,
+  }[state]();
+  await expect(await avatar.findByText(message, { selector: '[role="status"]' })).toBeVisible();
+  const choose = avatar.getByRole('button', { name: m.settings_profile_choose_avatar() });
+  const retry = avatar.queryByRole('button', { name: m.settings_profile_avatar_advice_retry() });
+  if (state === 'allowed') {
+    await expect(choose).toBeEnabled();
+    await expect(retry).toBeNull();
+  } else {
+    await expect(choose).toBeDisabled();
+    await expect(retry).toBeEnabled();
+    const name = main.getByRole('textbox', { name: m.settings_profile_display_name() });
+    await userEvent.clear(name);
+    await userEvent.type(name, 'Avery Lin');
+    await expect(main.getByRole('button', { name: m.settings_profile_save() })).toBeEnabled();
+    await expect(name).toHaveValue('Avery Lin');
+    await expect(choose).toBeDisabled();
+  }
+}
+
+export const AvatarUploadDenied: Story = {
+  name: 'Profile with avatar uploads denied',
+  render: () => <PageStory visitor="Signed In" path="/settings?profile=avatar-denied#profile" />,
+  play: ({ canvasElement }) => expectAvatarAdvice(canvasElement, 'denied'),
+};
+
+export const AvatarUploadUnavailable: Story = {
+  name: 'Profile with avatar availability unknown',
+  render: () => <PageStory visitor="Signed In" path="/settings?profile=avatar-unavailable#profile" />,
+  play: ({ canvasElement }) => expectAvatarAdvice(canvasElement, 'unavailable'),
+};
+
 export const ProfileWorkspace: Story = {
   name: 'Profile draft and section navigation',
   globals: { viewport: { value: 'phone390', isRotated: false } },
@@ -154,6 +192,7 @@ export const ProfileWorkspace: Story = {
     const main = within(within(canvasElement).getByRole('main'));
     const name = await main.findByRole('textbox', { name: m.settings_profile_display_name() });
     await expect(main.getByText('story-viewer', { selector: 'bdi' })).toBeVisible();
+    await expectAvatarAdvice(canvasElement, 'allowed');
     await userEvent.clear(name);
     await userEvent.type(name, 'Mira Chen');
     const navigation = await settingsNavigation(canvasElement);
@@ -244,9 +283,9 @@ export const FocusedCategories: Story = {
         const writes = () => categoryRequests.filter((request) => request.method !== 'GET');
         await selected('reading', m.settings_reading_heading());
         await expect(context.canvasElement.querySelector('[data-settings-panel="profile"]')).toBeNull();
-        await expect(categoryRequests.some(({ path }) => /\/profile$|\/collections|verification/.test(path))).toBe(
-          false,
-        );
+        await expect(
+          categoryRequests.some(({ path }) => /\/profile$|\/collections|verification|avatar-upload-advice/.test(path)),
+        ).toBe(false);
 
         // Keyboard selection focuses the selected heading without a discard decision.
         const navigation = await settingsNavigation(context.canvasElement);
@@ -257,6 +296,13 @@ export const FocusedCategories: Story = {
         await expect(canvas.getByRole('heading', { level: 2, name: m.settings_profile_heading() })).toHaveFocus();
         await userEvent.clear(name);
         await userEvent.type(name, 'Unfinished profile name');
+        await expectAvatarAdvice(context.canvasElement, 'allowed');
+        await expect(categoryRequests).toContainEqual({
+          method: 'GET',
+          path: '/v1/media/avatar-upload-advice',
+          key: null,
+          body: '',
+        });
         await expect(writes()).toHaveLength(0);
         const profileReads = categoryRequests.filter(({ path }) => path.endsWith('/profile')).length;
 
@@ -286,6 +332,7 @@ export const FocusedCategories: Story = {
         await waitFor(() => expect(writes()).toEqual([original, original]));
         await selectSettingsCategory(context.canvasElement, m.settings_profile_heading());
         await expect(name).toHaveValue('Unfinished profile name');
+        await expectAvatarAdvice(context.canvasElement, 'allowed');
         await expect(writes().filter(({ path }) => !path.endsWith('/preferences'))).toHaveLength(0);
       },
     );

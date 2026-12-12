@@ -14,6 +14,8 @@ import {
   failures,
   readDetail,
   ownerDetail,
+  authorDetail,
+  createDetail,
   writeDetail,
   operation,
   commandContext,
@@ -164,7 +166,7 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
         headers,
         body: strictContentSchema(HostedCreateSchema),
         response: { 201: withHeaders(strictContentSchema(HostedCommandSchema), responseHeaders), ...failures() },
-        detail: { ...writeDetail(), operationId: 'hosted_catalogue.create' },
+        detail: { ...createDetail(), operationId: 'hosted_catalogue.create' },
       },
       async ({ actor, body, request, admission, job, session, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
@@ -417,10 +419,7 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
         query: strictContentSchema(HostedHistoryQuerySchema),
         response: { 200: withHeaders(strictContentSchema(HostedHistoryPageSchema), responseHeaders), ...failures() },
         detail: {
-          'x-exposure': 'public',
-          'x-resource-types': ['content.post'],
-          'x-action': 'post:revise',
-          security: [{ bearerAuth: [] }],
+          ...authorDetail,
           operationId: 'hosted_catalogue.history',
         },
       },
@@ -450,10 +449,7 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
         query: strictContentSchema(HostedOutlineQuerySchema),
         response: { 200: withHeaders(strictContentSchema(HostedPageSchema), responseHeaders), ...failures() },
         detail: {
-          'x-exposure': 'public',
-          'x-resource-types': ['content.post'],
-          'x-action': 'post:revise',
-          security: [{ bearerAuth: [] }],
+          ...authorDetail,
           operationId: 'hosted_catalogue.outline',
         },
       },

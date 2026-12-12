@@ -44,19 +44,18 @@ const ready = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
   await canvas.findByRole('heading', { level: 1, name: m.entitlements_detail_heading() });
 };
 
-// Authored disclosure interactions remain UNRUN at this source boundary.
 async function accessDetails(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
-  await expect(await canvas.findByRole('link', { name: m.order_receipt() })).toHaveAttribute(
-    'href',
-    `/${getLocale()}/orders/${activeEntitlement.orderId}`,
-  );
+  const receipt = await canvas.findByRole('link', { name: m.order_receipt() });
+  await expect(receipt).toHaveAttribute('href', `/${getLocale()}/orders/${activeEntitlement.orderId}`);
   const summary = await canvas.findByText(m.entitlements_technical_details());
   const details = summary.closest('details')!;
   await expect(details).not.toHaveAttribute('open');
   await expect(within(details).getByText(activeEntitlement.orderId)).not.toBeVisible();
-  summary.focus();
-  await userEvent.keyboard('{Enter}');
+  receipt.focus();
+  await userEvent.tab();
+  await expect(summary).toHaveFocus();
+  await userEvent.click(summary);
   await expect(details).toHaveAttribute('open');
   await expect(within(details).getByRole('link', { name: activeEntitlement.orderId })).toHaveAttribute(
     'href',
@@ -70,6 +69,11 @@ export const Active: Story = {
     await ready(context);
     const canvas = within(context.canvasElement);
     await canvas.findByText(m.benefit_details_unknown());
+    const main = within(canvas.getByRole('main'));
+    await expect(main.getByRole('link', { name: m.entitlements_heading() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/entitlements`,
+    );
     await accessDetails(context.canvasElement);
     await expect(canvas.getByRole('link', { name: activeEntitlement.orderId })).toHaveAttribute(
       'href',
@@ -141,8 +145,10 @@ export const LongTitles: Story = {
     await canvas.findByText(m.benefit_details_unknown());
     const expand = canvas.getByText(m.literary_reader_read_more()).closest('summary')!;
     expand.focus();
-    await userEvent.keyboard('{Enter}');
+    await expect(expand).toHaveFocus();
+    await userEvent.click(expand);
     await expect(expand.closest('details')).toHaveAttribute('open');
+    await expect(expand).toHaveAccessibleName(m.literary_reader_show_less());
     await expect(canvas.queryByRole('link', { name: m.benefit_open_reader() })).toBeNull();
     await accessDetails(context.canvasElement);
   },

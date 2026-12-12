@@ -1,3 +1,4 @@
+import { hostedCatalogue } from './hosted-chapters-store.ts';
 import { prepareManuscriptReport, type ReportManuscriptSelection } from './manuscript-protection-reports.ts';
 import { communityReportReadCheck, communityReportTargetFacts } from '../community/report-targets.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -809,27 +810,48 @@ async function loadReport(
   });
 }
 
+/** The exact case and reporter history share the same immutable release selection.
+ * Only public address components leave this reader, never the stored witness. */
+export async function observeReportedManuscript(
+  dependencies: ReportDependencies,
+  report: Pick<ReportView, 'id' | 'target' | 'revisionId'>,
+  context: ReadContext,
+) {
+  const { target, revisionId } = report;
+  if (target.kind !== 'manuscript' || !revisionId) return null;
+  const { value: selection } = await snapshot(dependencies, report.id, context.deadline, async (client) => {
+    const result = await client.query<{ target_witness: ReportManuscriptSelection | null }>(
+      `SELECT target_witness FROM content.report
+       WHERE route=$1 AND report_id=$2 AND target_kind='manuscript' AND target_id=$3 AND revision_id=$4`,
+      [route(report.id), report.id, target.id, revisionId],
+    );
+    return result.rows[0]?.target_witness;
+  });
+  if (!selection) return null;
+  const source = await prepareManuscriptReport(dependencies, target.id, revisionId, selection, context);
+  if (!source) return null;
+  const { catalogueId, publicationId, occurrenceId, language } = selection;
+  // An opening may be published before its first outline. The public catalogue
+  // GET cannot resolve a destination until that first release exists.
+  if (target.id === catalogueId) {
+    const catalogue = await snapshot(dependencies, catalogueId, context.deadline, (client) =>
+      hostedCatalogue(client, catalogueId),
+    );
+    if (!catalogue.value?.publication_id) return null;
+  }
+  return { catalogueId, publicationId, occurrenceId, language, verify: source.verify };
+}
+
 /** Native exact reads own current target/container/Realm disclosure. Each checkout
  * is released before the next home is touched; failures propagate to the caller. */
 async function targetAvailability(
   dependencies: ReportDependencies,
   target: ReportTarget,
   context: ReadContext,
-  report?: Pick<ReportView, 'id' | 'revisionId'>,
+  report?: Pick<ReportView, 'id' | 'target' | 'revisionId'>,
 ): Promise<ReporterReportView['targetAvailability']> {
-  if (target.kind === 'manuscript') {
-    if (!report?.revisionId) return 'unavailable';
-    const selection = await snapshot(dependencies, report.id, context.deadline, async (client) => {
-      const result = await client.query<{ target_witness: ReportManuscriptSelection }>(
-        `SELECT target_witness FROM content.report
-         WHERE route=$1 AND report_id=$2 AND target_kind='manuscript' AND target_id=$3 AND revision_id=$4`,
-        [route(report.id), report.id, target.id, report.revisionId],
-      );
-      return result.rows[0]?.target_witness;
-    });
-    const observed = await prepareManuscriptReport(dependencies, target.id, report.revisionId, selection.value, context);
-    return observed ? 'available' : 'unavailable';
-  }
+  if (target.kind === 'manuscript')
+    return report && (await observeReportedManuscript(dependencies, report, context)) ? 'available' : 'unavailable';
   if (target.kind === 'realm')
     return (await readableCommunityTarget(dependencies, target, context)) ? 'available' : 'unavailable';
   if (target.kind === 'subject')

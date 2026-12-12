@@ -1,7 +1,7 @@
 export { RealmInputError } from './contract/index.ts';
 export { readRealm, readRealmSettingsHead, realmReadEligibility, allowRealmRead, realmViewerActionResource, } from './realm-read.ts';
 import type { Pool } from 'pg';
-import { type Access, type Actor } from '../request/access.ts';
+import type { Access, Actor } from '../request/access.ts';
 import { type RealmContinuity } from './realm-governance.ts';
 import type { RealmVotes } from './realm-votes.ts';
 import { type CommunityAmbient } from './ambient.ts';
@@ -21,7 +21,7 @@ export type RealmInput = Readonly<{
     title: string;
     summary?: string;
     visibility: 'public' | 'protected';
-    contextId: string;
+    contextId?: string;
     votes?: RealmVotes;
 }>;
 export type RealmUpdate = Readonly<{
@@ -40,7 +40,7 @@ export type Realm = Readonly<{
     address: string | null;
     state: string;
     visibility: string;
-    contextId: string;
+    contextId: string | null;
     headRevisionId: string;
     createdAt: string;
     creator: string;

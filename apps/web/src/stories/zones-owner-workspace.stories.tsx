@@ -57,7 +57,7 @@ export const List: Story = {
 export const DirectoryReturn: Story = {
   args: { scenario: 'empty' },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const canvas = within(await within(canvasElement).findByRole('main'));
     const locale = getLocale();
     const directory = `/${locale}/my/zones`;
     await canvas.findByText(m.zones_owner_empty());
@@ -86,11 +86,18 @@ export const DirectoryReturn: Story = {
     await userEvent.click(back);
     await userEvent.click(await canvas.findByRole('button', { name: m.zone_editor_discard() }));
     await expect(await canvas.findByText(m.zones_owner_empty())).toBeVisible();
-    await expect(canvas.getByRole('link', { name: m.zones_owner_create() })).toHaveAttribute(
-      'href',
-      `${directory}/new`,
-    );
+    const again = canvas.getByRole('link', { name: m.zones_owner_create() });
+    await expect(again).toHaveAttribute('href', `${directory}/new`);
     await expect(canvas.queryByRole('combobox', { name: m.zones_create_starter() })).toBeNull();
+
+    await userEvent.click(again);
+    const fresh = await canvas.findByRole('combobox', { name: m.zones_create_starter() });
+    await expect(fresh).toHaveTextContent(m.zones_create_choose());
+    await expect(canvas.queryByRole('textbox', { name: m.zone_name_primary() })).toBeNull();
+    await expect(canvas.queryByText('/editions')).toBeNull();
+    await userEvent.click(canvas.getByRole('link', { name: m.zones_owner_title() }));
+    await expect(await canvas.findByText(m.zones_owner_empty())).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.zone_editor_stay() })).toBeNull();
   },
 };
 
