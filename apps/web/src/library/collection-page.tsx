@@ -5,7 +5,6 @@ import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { CollectionReadingToolbar } from './collection-reading-toolbar';
 import { CollectionPresentationSummary } from './showcase-collection/presentation';
 import { CollectionEditReview } from './showcase-collection/edit-review';
-import { collectionComparisonHref } from './collection-comparison/model';
 import { CollectionFilteredActions } from './collection-filtered-actions';
 import { collectionTextIssue } from './collection-text-input';
 import {
@@ -31,7 +30,11 @@ import {
 import { CollectionTransferReceiptPanel } from './collection-transfer-receipt';
 import { CollectionTransferReviewPanel } from './collection-transfer-review';
 import { CollectionAddMembers } from './collection-add-members';
-import { collectionPositionScopeMessage, type CollectionReadMember } from './collection-member-details';
+import {
+  collectionPositionScopeMessage,
+  copyCollectionMemberReference,
+  type CollectionReadMember,
+} from './collection-member-details';
 import { CollectionMemberFinder } from './collection-member-finder';
 import { ResourceMoreActions } from '../report/content-actions';
 import type { CollectionPageOrder } from './collection-page-order';
@@ -2259,21 +2262,7 @@ function CollectionPageLifetime({
                   listPresentations={page.listPresentations}
                   comparisonDefinitions={page.comparisonDefinitions}
                   shareMembers={shareMembers}
-                  onCopy={(member) => {
-                    if (member.subject)
-                      return navigator.clipboard.writeText(
-                        new URL(
-                          collectionComparisonHref(
-                            member.subject.id,
-                            pageText(libraryTitleValue(member.subject.label), getLocale()).text,
-                            getLocale(),
-                            currentHref,
-                            member.id,
-                          ),
-                          location.origin,
-                        ).href,
-                      );
-                  }}
+                  onCopy={copyCollectionMemberReference}
                 />
               ) : (
                 <CollectionMemberList
