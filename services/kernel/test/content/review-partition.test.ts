@@ -25,12 +25,17 @@ test('review threads, posts, revisions and vote citations share the author parti
   const authorRoute = routeOf(actor.accountId)!;
   const board = (
     await fixture.reader.query<{ route: number; board_id: string }>(
-      "SELECT route, board_id FROM content.board WHERE realm_id IS NULL AND purpose = 'reviews'",
+      "SELECT route, board_id FROM content.publication_policy WHERE realm_id IS NULL AND purpose = 'reviews'",
     )
   ).rows[0]!;
   expect(partitionOf(board.route)).not.toBe(partitionOf(authorRoute));
-  await fixture.grant(actor.accountId, 'thread:create', { route: board.route, id: board.board_id });
+  await fixture.grant(actor.accountId, 'thread:create', { route: 0, id: GLOBAL_CONTEXT });
   const subjectId = newId(0x6b30);
+  await fixture.reader.query(
+    `INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id,visibility,security_revision)
+     VALUES($1,$2,'schema:Book',$2,'visible',1)`,
+    [routeOf(subjectId), subjectId],
+  );
   const citation = { questionId: STANDARD_QUESTION_ID, units: 14, revision: 3 };
   await fixture.reader.query(
     `INSERT INTO rating.vote(route, voter_id, question_id, target_id, units, revision, changed_at, transaction_id)
@@ -46,8 +51,8 @@ test('review threads, posts, revisions and vote citations share the author parti
       title: 'A routed review',
       body: fromPlainText('Opening review'),
       licence: 'MIT',
-      subjectIds: [subjectId],
-      boardId: board.board_id,
+      subjectId,
+      placeId: GLOBAL_CONTEXT,
       visibility: 'published',
       voteCitation: citation,
     },
@@ -127,22 +132,21 @@ for (const boardExists of [false, true]) {
     const route = 0x5432;
     const boardRoute = 0x6789;
     expect(partitionOf(route)).not.toBe(partitionOf(boardRoute));
-    const boardId = newId(boardRoute);
-    if (boardExists) {
-      await fixture.reader.query(
-        `INSERT INTO content.board
-           (route, board_id, subject_id, title, visibility, security_revision, recorded_transaction_id)
-         VALUES ($1, $2, $3, 'Other partition', 'published', 1, $4)`,
-        [boardRoute, boardId, newId(boardRoute), newId(boardRoute)],
-      );
-    }
+    const boardId = boardExists
+      ? (
+          await fixture.reader.query<{ board_id: string }>(
+            "SELECT board_id FROM content.publication_policy WHERE realm_id IS NULL AND purpose='discussion'",
+          )
+        ).rows[0]!.board_id
+      : newId(boardRoute);
+    expect(partitionOf(routeOf(boardId)!)).not.toBe(partitionOf(route));
     const threadId = newId(route);
     await fixture.reader.query(
       `INSERT INTO content.thread
          (route, thread_id, author_account_id, board_id, title, visibility,
-          security_revision, recorded_transaction_id, publication_place_id, publication_audience_id)
+          security_revision, recorded_transaction_id, publication_place_id)
        VALUES ($1, $2, $3, $4, 'Direct thread', 'published', 1, $5,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
+         COALESCE((SELECT audience.realm_id FROM content.publication_policy audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid))`,
       [route, threadId, newId(route), boardId, newId(route)],
     );
     const updated = await fixture.reader.query(
@@ -161,9 +165,9 @@ test('review placement follows the author route and a removed review never becom
     fixture.reader.query(
       `INSERT INTO content.thread
          (route, thread_id, author_account_id, board_id, title, visibility, security_revision,
-          recorded_transaction_id, kind, review_subject_id, review_live, publication_place_id, publication_audience_id)
+          recorded_transaction_id, kind, review_subject_id, review_live, publication_place_id)
        VALUES ($1, $2, $3, $4, 'Direct review', 'published', 1, $5, 'review', $6, $7,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)
+         COALESCE((SELECT audience.realm_id FROM content.publication_policy audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid))
        RETURNING thread_id`,
       [threadRoute, newId(threadRoute), authorId, boardId, newId(threadRoute), newId(route), live],
     );
