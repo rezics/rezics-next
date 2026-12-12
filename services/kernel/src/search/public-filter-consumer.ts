@@ -107,6 +107,7 @@ import { assertCompleteSearch, exactSearchWindow } from './complete-search.ts';
 import {
   subjectIndexName,
   discoveryIndexName,
+  currentDiscoveryAliasMatches,
   discoveryPhysicalTargetMatches,
   observeBookPhysicalTarget,
   readCalendarPhysicalIndexUuid,
@@ -2351,6 +2352,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     m: Meter,
     context: PublicFilterConsumerContext,
     bookCheck: 'current' | 'rank' | 'seal' = 'current',
+    servingPage = false,
   ) {
     const scope = requirePhysicalBinding(q);
     if (scope) {
@@ -2375,6 +2377,8 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           m.check();
           if (!observed.matches) throw new ConsumerFailure('incarnation_changed');
         } else await qualifyCurrentBookTarget(scope, m);
+      } else if (servingPage && !config.discoveryPreparation && q.snapshot.kind === 'pit') {
+        if (!(await currentDiscoveryAliasMatches(m.native, scope))) throw new ConsumerFailure('incarnation_changed');
       } else if (!(await discoveryAliasMatches(m.native, scope))) throw new ConsumerFailure('incarnation_changed');
       m.check();
       return;
@@ -3814,7 +3818,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       owned.delete(pit.snapshot.observation);
       work.materializing = null;
       if (incarnation.status === 'rejected') throw incarnation.reason;
-    } else if (!freshCleanRankedPage) await physical(q, m, context);
+    } else if (!freshCleanRankedPage) await physical(q, m, context, 'current', !!servingDiscovery);
     let transferred = false;
     // A mixed page transfers the adopted PIT directly from its original registration.
     // Both the first delivery and recovery use the same guarded handoff.
@@ -5141,7 +5145,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       const observed = page ? undefined : await observe(q, null, undefined, m, context);
       if (observed && !observationIsDisclosableFromUnknown(observed)) return preparing();
       if ((await finishPreparationBuild(work, q, m, context)) !== 'complete') return preparing();
-      if (!rankedBook) await physical(q, m, context);
+      if (!rankedBook) await physical(q, m, context, 'current', !!page);
       // Reserve this attempt before external dispatch. An uncertain engine result cannot regain allowance.
       const execution = resumed?.execution ?? firstBookReservation?.execution ?? randomUUID();
       let encoded: string;
@@ -6617,7 +6621,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
             if (rank?.status === 'changed' || rank?.status === 'unproven') throw new ConsumerFailure('source_pending');
             return rank;
           };
-          const checkPhysical = () => physical(page.queried!, page.m, context, bookScope ? 'seal' : 'current');
+          const checkPhysical = () => physical(page.queried!, page.m, context, bookScope ? 'seal' : 'current', true);
           const shared = page.stockRank && bookGroup;
           const checkDisclosure = async () => {
             if (!checkBookDisclosure) return;

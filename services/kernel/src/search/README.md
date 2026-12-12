@@ -2198,6 +2198,12 @@ Confidential continuations retain actual observation, execution/consumed and roo
 existing principal/query/language and generation/comparator guards. Public kind
 metadata carries no inferred counts. Aggregate facets retain readiness until their native aggregate proof exists.
 
+Ordinary mixed PIT serving checks the sole public alias, physical name, UUID, incarnation and
+calendar format in one filtered index response per checkpoint. The target set stays complete
+even for an empty alias descriptor because each physical target still contributes its UUID.
+Every check makes a fresh request. No earlier result is evidence for a later page or seal.
+Repair, Book publication checks, historical reads and generation transitions keep their own protocols.
+
 ### Request handle disclosure and Cost
 
 - Touches: the existing shared consumer's capture, raw-window traversal and native final Source observation;
