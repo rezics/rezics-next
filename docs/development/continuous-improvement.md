@@ -157,6 +157,19 @@ on a script-initiated network response. The returned journal and cleanup were ve
 passed those observations. The persisted-document case was inconclusive because Chromium restored neither original
 document. Profile Web owns the remaining persisted Back witness.
 
+The [prebuilt browser case](../../apps/web/tests/native/README.md#persisted-back-observation) on
+`3d0cbc0de7b65` completed 40 assertions on A. None of the three documents loaded Vite or opened a WebSocket.
+Back produced new documents again, with a 302 followed by a 200 for the named view and a 200 for the overview.
+The withdrawn row and Next were absent. The original public Collection still opened with HTTP 200. Both
+trusted `pageshow` events had `persisted === false`, so the case exited nonzero and remains **inconclusive**.
+Chromium reported no-store for the document and a script request, no browsing instance swap and cookie
+modification. The locale cookie expiry advanced on both navigations. Its causal role is unproven.
+
+Profile Web can repeat the native check when a supported internal environment can restore the original
+documents with the existing cookie, network and cache policies. The [mounted route checks](../../apps/web/tests/public-account-collection-windows.test.tsx)
+exercise withdrawal and retry under simulated transitions. They cannot establish browser eligibility or
+first-frame privacy.
+
 ### CI-GROWTH-01 · Open Check-in for the current Space · verified
 
 Published `0bd78e2e504f` opens the standalone Check-in page from the joined Space's existing More menu and
