@@ -152,7 +152,11 @@ export function createReporterStatusJourney(
             if (!afterWithdrawal && source !== undefined && source !== nextSource) return owner.retire();
             source = nextSource;
           }
-          if (next.result.state !== 'unavailable') withdrawalReadback = false;
+          // A lagging pending report has not observed the confirmed write yet. The next explicit
+          // read can still receive its new native position under this same reader and report.
+          if (next.result.state !== 'unavailable')
+            withdrawalReadback =
+              withdrawalConfirmed && next.result.state === 'loaded' && next.result.report.outcome === null;
           resultOrigin = next.readerOrigin;
           publish(next.result);
         }
@@ -194,7 +198,7 @@ export function createReporterStatusJourney(
       withdrawalReadback = true;
       return reread('loaded', true);
     },
-    retry: () => reread(withdrawalConfirmed ? 'withdrawn' : 'unavailable', withdrawalReadback),
+    retry: () => reread(snapshot().state === 'withdrawn' ? 'withdrawn' : 'unavailable', withdrawalReadback),
     refresh: () => reread('loaded'),
   };
 }
