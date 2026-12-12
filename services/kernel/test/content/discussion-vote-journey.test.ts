@@ -179,7 +179,7 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
             expect(plans.get(preparedName) ?? statement).toBe(statement);
             plans.set(preparedName, statement);
           }
-          expect(plans.size).toBeLessThanOrEqual(6);
+          expect(plans.size).toBeLessThanOrEqual(5);
           if (op === 'reading-member' || op === 'reading-guest') {
             expect(plans.has('content_reading_post_batch_v1')).toBeTrue();
             expect(plans.has('content_reading_revision_batch_v1')).toBeTrue();
@@ -190,14 +190,6 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
           const exactBodyReads = selected.filter(
             ({ parameters }) => parameters[chain.params.indexOf('include_body')] === true,
           ).length;
-          if (op === 'reading-member' || op === 'reading-guest') {
-            const signed = op === 'reading-member';
-            expect(openingReads).toBe(signed ? 4 : 2);
-            expect(exactBodyReads).toBe(signed ? 8 : 4);
-            expect(selected).toHaveLength(signed ? 16 : 8);
-            expect(trace.records.filter(({ preparedName }) => preparedName === 'content_reading_confirm_root_v1'))
-              .toHaveLength(signed ? 8 : 4);
-          }
           console.info(
             'discussion-sql',
             JSON.stringify({ op, count: trace.records.length, buyerReads, openingReads, exactBodyReads }),

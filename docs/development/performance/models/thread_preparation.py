@@ -17,6 +17,8 @@ CLOCK_ARMS = (*ARMS, 'clock')
 CLOCK_ORDERS = [tuple(CLOCK_ARMS[(i + j) % 4] for j in (0, 1, 3, 2)) for i in range(4)] * 2
 PLAN_ARMS = ('unnamed', 'named')
 PLAN_ORDERS = [PLAN_ARMS, PLAN_ARMS[::-1]] * 4
+ROOT_ARMS = ('named', 'rows', 'combined')
+ROOT_ORDERS = list(itertools.permutations(ROOT_ARMS))
 SHAPES = ('point', 'member', 'guest', 'locate', 'return')
 TIMED = ('member', 'guest', 'return')
 SLOTS = ('member',) * 4 + ('guest',)
@@ -32,6 +34,10 @@ def decode(path, arms, orders):
         raise ValueError('Changed schedule')
     if arms == PLAN_ARMS and (raw[0].get('treatment'), raw[0].get('base')) != ('named-chain', 'c6b9768f44a7d'):
         raise ValueError('Unexpected reading page source')
+    if arms == ROOT_ARMS and tuple(raw[0].get(k) for k in ('treatment', 'base', 'source')) != (
+        'root-metadata', '2632350df9fe9', '13048be98cd6c'
+    ):
+        raise ValueError('Unexpected discussion root source')
     calls = {}
     for row in raw[1:-1]:
         event = row['event']
@@ -68,6 +74,19 @@ def decode(path, arms, orders):
             active = shape in TIMED
             if active != bool(after['plans'].get('chain_v1')):
                 raise ValueError('Unexpected chain call scope')
+    if arms == ROOT_ARMS:
+        for shape in SHAPES:
+            base, rows, combined = (calls['sql', shape, arm, 0] for arm in arms)
+            for key in ('buyerReads', 'openingReads', 'exactBodyReads', 'sampled', 'bytes'):
+                if not base[key] == rows[key] == combined[key]:
+                    raise ValueError(f'Changed {key} for {shape}')
+            for arm, item in zip(arms, (base, rows, combined), strict=True):
+                plans = item['plans']
+                if item['sampled'] or bool(plans) != (shape in TIMED):
+                    raise ValueError('Unexpected access clock or statement scope')
+                expected = {'member': 8, 'guest': 4, 'return': 8}.get(shape, 0) if arm == 'combined' else 0
+                if plans.get('confirm_root_v1', 0) != expected:
+                    raise ValueError('Unexpected number of opening confirmations')
     return calls
 
 
@@ -119,7 +138,9 @@ def sequential(calls, arms):
                 'shape': shape, 'arm': arm, 'trace_correct': 1, 'bytes': trace['bytes'],
                 **{k: trace[k] for k in ('statements', 'buyerReads', 'openingReads', 'exactBodyReads')},
                 **({'inverseClocks': trace['sampled']} if arms == CLOCK_ARMS else {}),
-                **(dict(named=sum(trace['plans'].values()), names=len(trace['plans'])) if arms == PLAN_ARMS else {}),
+                **(dict(named=sum(trace['plans'].values()), names=len(trace['plans']))
+                   if arms in (PLAN_ARMS, ROOT_ARMS) else {}),
+                **(dict(confirmations=trace['plans'].get('confirm_root_v1', 0)) if arms == ROOT_ARMS else {}),
                 **outcomes(times(arm), times(arms[0]), times('setup') if 'setup' in arms else None,
                            times('window') if arms == CLOCK_ARMS else None),
                 **(resource(samples(arm)) if shape in TIMED else {k: None for k in resource([trace])}),
@@ -152,12 +173,15 @@ def main():
     parser.add_argument('ledger', type=Path)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--plans', action='store_true', help='named versus unnamed page statements')
+    mode.add_argument('--roots', action='store_true', help='current metadata and joined opening observations')
     mode.add_argument('--clock', action='store_true', help='solo listing and inverse clock matrix')
     parser.add_argument('--table', choices=['visits', 'simultaneous', 'resources'], default='visits')
     args = parser.parse_args()
     arms, orders = (CLOCK_ARMS, CLOCK_ORDERS) if args.clock else (ARMS, ORDERS)
     if args.plans:
         arms, orders = PLAN_ARMS, PLAN_ORDERS
+    if args.roots:
+        arms, orders = ROOT_ARMS, ROOT_ORDERS
     calls = decode(args.ledger, arms, orders)
     rows = list(sequential(calls, arms) if args.table == 'visits'
                 else concurrent(calls, args.table == 'resources', arms, orders))

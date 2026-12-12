@@ -482,12 +482,44 @@ Keep the named statements. Eight guest observations give a maximum for p95 and p
 Do not extrapolate this timing to a sustained feed or a browser.
 
 In the [separate traces](models/thread_plans_sql.csv), 52 serial chain reads fell from
-80.3 to 37.7 ms while 161 principal-assignment executions stayed at 163.4 ms. Even
+80.3 to 37.7 ms while 161 permission statements stayed at 163.4 ms. The family
+name comes from a source relation in the statement, even for a direct actor. Even
 eliminating those 163.4 ms would leave 269.4 ms covered by SQL in this member trace.
 Next measure repeated proof of the same root within a snapshot and permission work
 across siblings. Preserve final publication and viewer checks, reject any disclosure
 change and charge connection occupancy under contention. Use `--plans` with both
 reducers above. The combined job also recorded [failed Character reads](character-journeys.md#which-child-failed).
+
+### Reusing the Thread row in the same snapshot
+
+A `mxk9umqm-ecc9a017` ran all six orders of the named control, current-row reuse,
+and reuse plus joint root confirmation from `13048be98cd6c`. All 108 timed
+[single visits](models/root_visits.csv) and 90 [simultaneous visits](models/root_simultaneous.csv)
+were correct. The job failed separately on Character projection and erasure fixture setup.
+Every member missed 250 ms. Each guest met it. On return, 2 / 5 / 4 of 12 missed.
+
+| Visit | Per arm | Named p50/p95/p99 ms | Reuse | Reuse and confirm |
+| --- | ---: | ---: | ---: | ---: |
+| Member | 12 | 382/495/495 | 371/451/451 | 372/402/402 |
+| Guest | 12 | 131/173/173 | 138/164/164 | 136/164/164 |
+| Return | 12 | 225/286/286 | 222/291/291 | 233/258/258 |
+| Member with three members and a guest | 24 | 599/656/677 | 574/663/666 | 568/706/713 |
+| Guest with four members | 6 | 169/225/225 | 187/241/241 | 184/232/232 |
+
+The [release ledger](models/root_resources.csv) has 11,400 checkouts per arm, peak
+five of ten sessions and no acquisition queue. Total held seconds fell from 14.70 to
+14.44 and 14.25. The combined arm won only one of the six simultaneous guest pairs.
+Both changes lost member and guest p95 under contention. We withdrew both and kept
+the named control. Treat the p95 for six or twelve samples as the observed maximum.
+
+The [independent traces](models/root_sql.csv) kept the same response sizes. Member
+SQL submissions fell from 1,085 to 1,065 to 1,057. Keeping the original named
+control, 161 permission statements accounted for 148.44 of the 503.77 ms traced.
+At fixed prices even eliminating them all scales the 381.78 ms median to about
+269 ms. Next isolate a direct actor's exact Post permission formula, preserving
+the current denial, buyer, grants, deadline and fresh eligibility at each call.
+Reject a changed decision, an unpriced failure or harm to another reader. Run both
+reducers above with `--roots` for these three arms.
 
 ### Confirmed reactions across the same visits
 

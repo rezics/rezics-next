@@ -11,7 +11,6 @@ import {
   type RetainContentRead,
 } from '../../src/content/reads.ts';
 import chain from '../../src/content/read-chain.sql';
-import confirmRoot from '../../src/content/confirm-reading-root.sql';
 import posts from '../../src/content/read-post-batch.sql';
 import revisions from '../../src/content/read-revision-batch.sql';
 import { createReactionRelayBase, type ReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
@@ -104,95 +103,6 @@ async function checkOpeningVoteReadback(world: ReactionRelayBase) {
   }
 }
 
-async function checkMountedRootWatch(world: ReactionRelayBase) {
-  const { threadId } = await world.createThread(world.mainBoardId, 'Watch under current Thread authority');
-  const base = '/v1/threads/' + threadId;
-  await world.command('POST', base + '/posts', {
-    body: fromPlainText('Current visible sibling'),
-    subjectIds: [],
-    licence: 'CC0-1.0',
-  });
-  const viewer = { bearer: world.other.bearer };
-  const read = () => world.call('GET', base + '/reading-page', viewer);
-  const trace = observeSql(world.system.database.pool);
-  const watchReads = () => trace.records.filter(({ statement }) => statement.includes('FROM content.thread_watch'));
-  try {
-    const page = await read();
-    expect(page.response.status, page.text).toBe(200);
-    expect(page.value?.watch).toEqual({ state: 'current', watching: false });
-    expect(page.value?.replies.items).toHaveLength(1);
-    const queries = trace.records.filter(({ statement }) => statement === chain.sql);
-    const kinds = queries.map(({ parameters }) => parameters[chain.params.indexOf('kind')]);
-    expect(kinds.filter((kind) => kind === 'opening')).toHaveLength(4);
-    expect(kinds.filter((kind) => kind === 'thread_post')).toHaveLength(0);
-    const confirmations = trace.records.filter(({ statement }) => statement === confirmRoot.sql);
-    expect(confirmations).toHaveLength(8);
-    for (const confirmation of confirmations) {
-      expect(confirmation.parameters[confirmRoot.params.indexOf('thread_id')]).toBe(threadId);
-      expect(confirmation.parameters[confirmRoot.params.indexOf('post_id')]).toBe(page.value?.thread.firstPost.id);
-      expect(confirmation.parameters[confirmRoot.params.indexOf('head_id')]).toBe(page.value?.thread.firstPost.revisionId);
-    }
-    expect(kinds.filter((kind) => kind === 'thread' || kind === 'post')).toHaveLength(0);
-    expect(queries.filter(({ parameters }) => parameters[chain.params.indexOf('include_body')] === true)).toHaveLength(8);
-    expect(watchReads()).toHaveLength(2);
-    trace.armFault({
-      match: { statement: confirmRoot.sql },
-      boundary: 'before',
-      error: new AccessUnavailableError('overloaded'),
-    });
-    const unavailable = await read();
-    expect(unavailable.response.status, unavailable.text).toBe(503);
-    expect(unavailable.value).not.toHaveProperty('thread');
-    expect(unavailable.value).not.toHaveProperty('watch');
-
-    const beforeStandalone = trace.records.length;
-    const personal = await world.call('GET', base + '/watch', viewer);
-    expect(personal.response.status, personal.text).toBe(200);
-    const separate = trace.records.slice(beforeStandalone).filter(({ statement }) => statement === chain.sql);
-    expect(separate.map(({ parameters }) => parameters[chain.params.indexOf('kind')])).toContain('thread');
-    expect(separate.map(({ parameters }) => parameters[chain.params.indexOf('kind')])).toContain('post');
-
-    // Watch still observes both edges around personal slots and counts.
-    const duringCounts = async (change: () => Promise<void>) => {
-      const hold = trace.hold({ statement: counts.sql }, 'after');
-      const pending = read();
-      try {
-        await Promise.race([
-          hold.entered,
-          pending.then((result) => {
-            throw new Error('Reader returned before counts with status ' + result.response.status);
-          }),
-        ]);
-        await change();
-      } finally {
-        hold.release();
-      }
-      return pending;
-    };
-    const changed = await duringCounts(async () => {
-      const watch = await world.call('PUT', base + '/watch', viewer);
-      expect(watch.response.status, watch.text).toBe(204);
-    });
-    expect(changed.response.status, changed.text).toBe(200);
-    expect(changed.value?.watch).toEqual({ state: 'unavailable', retryable: true });
-
-    // A lost Thread after counts must stop the second private watch query itself.
-    const beforeRemoval = watchReads().length;
-    const hidden = await duringCounts(async () => {
-      await world.command('POST', base + ':takeDown', { reason: 'Withdraw before second watch' }, {
-        bearer: world.governance.bearer,
-        expectedStatus: 200,
-      });
-    });
-    expect(hidden.response.status, hidden.text).toBe(404);
-    expect(watchReads()).toHaveLength(beforeRemoval + 1);
-    expect(hidden.text).not.toContain('Current visible sibling');
-    expect(hidden.value).not.toHaveProperty('watch');
-  } finally {
-    await trace.close();
-  }
-}
-
 test('a reply page rechecks its off-page ancestors and exact buyer evidence before exposing bodies', async () => {
   const world = await createReactionRelayBase(undefined, { includeRetainedReactionSets: false });
   const { pool } = world.system.database;
@@ -210,7 +120,6 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
   };
   try {
     await checkOpeningVoteReadback(world);
-    await checkMountedRootWatch(world);
     const top = await create('Root reply');
     // The catalogue and chapter metadata readers require the exact opening
     // revision at both observations, without selecting the document body.

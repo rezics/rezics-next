@@ -5014,19 +5014,6 @@ kind-specific batch statements on each physical connection. Only the SQL plan ca
 the checkout. Each read still sends its own parameters, reads current rows and pays for
 each authorization. Realm-root and metered reads keep their existing query protocol.
 
-The mounted reader confirms the previously selected parentless opening with one
-same-route statement for the exact Thread, Post and head revision metadata.
-A changed key fails the confirmation. The first observation still selects the
-actual opening and the later authorized body point remains separate.
-
-For a published discussion, each matching repeatable-read snapshot can supply its
-Thread and opening Post metadata to that observation's ordinary eligibility checks.
-A published reply pass can supply its own exact Thread row. The original row,
-actor, supplied time (if any), evidence and live client including deadline wrappers
-must match. Only the metadata point is removed. Access clocks, membership,
-decisions, fresh publication checks, both independent watch reads and authorized
-body reads remain in their original order. The binding ends before snapshot release.
-
 Personal data is bounded to the current actor and this page. One deduplicated Accounts summary call admits at most 21
 author identities. Existing viewer-reaction and reaction-count readers receive at most 22 targets (thread, opening,
 and 20 replies); the opening's post reaction remains distinct from the thread reaction. Watch state uses the native
