@@ -32,9 +32,7 @@ function ContributionStory({ scenario = 'ready' }: { scenario?: ContributionScen
       tabs={subjectTabs(page)}
       tabLabels={viewTabLabels()}
       curation={
-        scenario === 'empty' ? (
-          <p>{m.contribution_empty()}</p>
-        ) : (
+        scenario !== 'empty' && (
           <div className="space-y-4">
             {!cleared && (
               <div data-testid="contribution-private-value">
@@ -208,7 +206,12 @@ export const Loading: Story = {
     expect(region.queryByRole('button', { name: m.contribution_withdraw() })).toBeNull();
   },
 };
-export const Empty: Story = { args: { scenario: 'empty' } };
+export const Empty: Story = {
+  args: { scenario: 'empty' },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).queryByRole('region', { name: m.contribution_title() })).toBeNull();
+  },
+};
 export const CurrentWithholding: Story = {
   args: { scenario: 'withheld' },
   play: async ({ canvasElement }) => {

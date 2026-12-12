@@ -156,7 +156,7 @@ async function inspectGroups(canvasElement: HTMLElement) {
   await expect(within(genre).getByText(m.classification_absence({}, options()))).toBeVisible();
   await expect(within(genre).getByRole('button', { name: m.facts_edit_field({}, options()) })).toBeEnabled();
   const language = canvas.getByRole('region', { name: name('schema:inLanguage') });
-  await expect(within(language).getByText(m.facts_no_value({}, options()))).toBeVisible();
+  await expect(within(language).getByRole('button', { name: m.facts_edit_field({}, options()) })).toBeEnabled();
   const count = canvas.getByRole('heading', { level: 2, name: m.facts_selection({ count: 0, limit: 12 }, options()) });
   await expect(count).toBeVisible();
   const batch = within(count.parentElement!);

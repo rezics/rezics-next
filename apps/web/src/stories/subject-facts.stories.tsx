@@ -1,4 +1,4 @@
-import { chooseSelectOptionByName, chooseSelectValue, expectSelectValue } from './select-option';
+import { chooseSelectOptionByName, expectSelectValue } from './select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -83,6 +83,7 @@ async function editFields(canvasElement: HTMLElement) {
   const name = (property: 'schema:datePublished' | 'schema:inLanguage') =>
     pickText(definitions.release.properties[property].labels, locale).text;
   const date = within(await canvas.findByRole('region', { name: name('schema:datePublished') }));
+  await expect(date.queryByRole('combobox', { name: m.facts_choose_value() })).toBeNull();
   await userEvent.click(date.getByRole('button', { name: m.facts_edit_field() }));
   const year = date.getByRole('textbox', { name: m.correction_year() });
   await userEvent.clear(year);
@@ -101,6 +102,7 @@ async function editFields(canvasElement: HTMLElement) {
 }
 async function submitFields(canvasElement: HTMLElement) {
   const canvas = await editFields(canvasElement);
+  await userEvent.click(canvas.getByRole('button', { name: m.facts_review() }));
   await userEvent.click(canvas.getByRole('button', { name: m.facts_submit() }));
   return canvas;
 }
@@ -430,7 +432,9 @@ export const LongSelectedEvidence: Story = {
     citation.focus();
     await expect(citation).toHaveFocus();
     await waitFor(() => expect(getComputedStyle(citation).outlineStyle).not.toBe('none'));
-    await chooseSelectValue(field.getByRole('combobox', { name: m.facts_choose_value() }), chosenStatement);
+    const source = field.getByRole('combobox', { name: m.facts_choose_value() });
+    await chooseSelectOptionByName(source, m.facts_selected_value({ number: 2 }));
+    await expectSelectValue(source, chosenStatement);
     await userEvent.click(field.getByRole('button', { name: m.facts_edit_field() }));
     const value = field.getAllByRole('textbox', { name: m.correction_value() })[0]!;
     await expect(value).toHaveValue(longSelectedValue);

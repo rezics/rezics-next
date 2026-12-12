@@ -195,7 +195,12 @@ function RevisionFilters({
         ))}
       </div>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
-        <span id={`${id}-scope`} aria-live="polite" aria-atomic="true" className="tabular-nums">
+        <span
+          id={`${id}-scope`}
+          aria-live="polite"
+          aria-atomic="true"
+          className={filter === 'all' ? 'sr-only' : 'tabular-nums'}
+        >
           {m.wikitimeline_scope({ shown: number.format(shown), loaded: number.format(loaded) }, o)}
         </span>
         {filter !== 'all' && (
@@ -344,7 +349,7 @@ export function SubjectChangesPage({
         as="div"
         className={
           selected === undefined
-            ? 'flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-sm'
+            ? 'sr-only'
             : 'min-w-0 space-y-4 py-3 md:py-1'
         }
       >
@@ -353,7 +358,7 @@ export function SubjectChangesPage({
           id={explanationHeadingId}
           tabIndex={-1}
           data-changes-focus="detail"
-          className={`scroll-mt-24 font-semibold focus-visible:outline-2 focus-visible:outline-ring ${selected === undefined ? 'text-sm' : 'text-lg'}`}
+          className={`scroll-mt-24 font-semibold focus-visible:outline-2 focus-visible:outline-ring ${exact ? 'text-lg' : 'sr-only focus:not-sr-only'}`}
         >
           {selected !== undefined
             ? m.changes_revision({ revision: String(selected) }, o)
@@ -424,7 +429,6 @@ export function SubjectChangesPage({
           label={exact ? m.changes_explanation({}, o) : m.changes_title({}, o)}
           headingClassName="font-sans"
         />
-        {!exact && <p className="max-w-prose text-sm text-muted-foreground">{m.wikitimeline_intro({}, o)}</p>}
       </header>
       {!page && currentHref && (
         <div className="flex min-w-0 flex-wrap items-center gap-x-5 text-sm text-primary">

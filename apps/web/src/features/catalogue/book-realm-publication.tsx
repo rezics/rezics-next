@@ -176,7 +176,6 @@ function BookRealmPublicationVisit({
       <h2 id={formId + '-title'} className="text-lg font-semibold">
         {m.realm_publication_actions({ title })}
       </h2>
-      <p className="text-sm text-muted-foreground">{m.realm_publication_scope()}</p>
       <form onSubmit={select} className="flex min-w-0 flex-wrap items-end gap-2">
         <div className="min-w-0 flex-1 basis-64 space-y-1">
           <label htmlFor={formId} className="text-sm font-medium">
@@ -206,7 +205,12 @@ function BookRealmPublicationVisit({
             </p>
           )}
         </div>
-        <Button type="submit" variant="outline" className="min-h-11" disabled={!signedIn || uncertain || !!lookup}>
+        <Button
+          type="submit"
+          variant="outline"
+          className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+          disabled={!signedIn || uncertain || !!lookup}
+        >
           {m.realm_publication_read()}
         </Button>
       </form>

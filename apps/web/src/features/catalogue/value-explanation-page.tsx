@@ -363,15 +363,6 @@ export function ValueExplanationPage({
                   ) : (
                     <p>{m.sources_no_citations({}, o)}</p>
                   )}
-                  <p className="text-sm text-muted-foreground">{m.value_citation_scope({}, o)}</p>
-                  {evidence.href && (
-                    <Link
-                      href={evidence.href}
-                      className="text-sm font-medium text-primary underline underline-offset-4"
-                    >
-                      {m.rwfieldwhy_open({}, o)}
-                    </Link>
-                  )}
                 </section>
               </div>
               <div className="min-w-0 space-y-6">
@@ -419,9 +410,6 @@ export function ValueExplanationPage({
                               ? m.context_suppressed({}, o)
                               : m.value_adoption_unavailable({}, o)}
                       </p>
-                    )}
-                    {competition?.kind === 'not-returned' && (
-                      <p className="text-sm text-muted-foreground">{m.value_page_bound({}, o)}</p>
                     )}
                     {competition?.kind === 'not-returned' && competition.next !== null && onMore && (
                       <Button
@@ -490,7 +478,7 @@ export function ValueExplanationPage({
           >
             <Link href={page.href}>{m.changes_current({}, o)}</Link>
             <Link href={evidence.href ?? contextHref(`${page.href}/sources`, evidence.realm)}>
-              {m.subject_sources({}, o)}
+              {evidence.href ? m.rwfieldwhy_open({}, o) : m.subject_sources({}, o)}
             </Link>
             <Link href={`${page.href}/changes`}>{m.changes_title({}, o)}</Link>
             {page.reviewHref && <Link href={page.reviewHref}>{m.sources_compare({}, o)}</Link>}
@@ -499,7 +487,6 @@ export function ValueExplanationPage({
             <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
               {m.catalogue_technical_details({}, o)}
             </NativeDisclosureSummary>
-            {statement && <p className="mt-4 text-muted-foreground">{m.value_basis({}, o)}</p>}
             <dl className="mt-4 space-y-3 [&_dd]:break-all [&_dd]:font-mono [&_dd]:text-xs">
               <div>
                 <dt>{m.creator_editions_subject({}, o)}</dt>

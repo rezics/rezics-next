@@ -141,8 +141,6 @@ test('human settings and ordered inherit/suppress facts lead while exact referen
   try {
     const text = visibleText(panel.host);
     expect(text).toContain(m.ctxw_settings({}, o));
-    expect(text).not.toContain(m.ctxw_settings_help({}, o));
-    expect(text).toContain(m.ctx_reader_settings_selected({}, o));
     expect(text).not.toContain('editorial');
     expect(text).not.toContain('released-settings-digest');
     expect(text).not.toContain('core:description');
@@ -299,7 +297,7 @@ test('every supplied unavailable/refusal and lifecycle state keeps decision fact
       await panel.render(<ContextDetailView key={`actions-${kind}`} {...supplied} />);
       expect(button(panel.host, m.ctxw_delete({}, o)).disabled).toBe(true);
       expect(visibleText(panel.host)).toContain(m.ctxw_actions_unavailable({}, o));
-      expect(visibleText(panel.host)).toContain(m.ctx_reader_settings_selected({}, o));
+      expect(visibleText(panel.host)).toContain(m.ctx_reader_settings_details({}, o));
     }
     const noDeadline = props('deleted');
     ready(noDeadline.data).lifecycle!.purgeAfter = null;
@@ -451,7 +449,6 @@ test('confirmed creation exposes an explicit exact detail return without automat
     const title = panel.host.querySelector('h1')!;
     expect(title.textContent).toBe('Supplied community name');
     expect(title.lang).toBe('en');
-    expect(visibleText(panel.host)).not.toContain(m.ctxw_create_help({}, o));
     const links = [...panel.host.querySelectorAll('a')];
     expect(links.map((link) => link.getAttribute('href'))).toEqual([directoryHref('en'), detailHref('en', fixtureId)]);
     recoveryTarget(links[1]!);
@@ -802,7 +799,6 @@ test('directory search recovery drops the page and search while retaining the de
     expect(clear?.getAttribute('href')).toBe(directoryHref('en', { deleted: true }));
     expect(button(panel.host, m.ctxw_create({}, o)).disabled).toBe(true);
     expect(panel.host.textContent).toContain(m.ctxw_denied({}, o));
-    expect(panel.host.textContent).not.toContain(m.ctxw_current_actions({}, o));
     expect(fixture.calls).toHaveLength(0);
   } finally {
     await panel.dispose();
