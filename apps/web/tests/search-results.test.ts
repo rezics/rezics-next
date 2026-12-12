@@ -2,6 +2,9 @@ import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { ResultList, type ResultHit } from '../src/search/results';
+import { discoveryExample } from '../src/kernel/fake/search-discovery';
+import { DiscoveryResults } from '../src/search/discovery-results';
+import { isCatalogueHit } from '../src/search/discovery';
 import { renderedDocument } from './support/rendered-document';
 
 const book = 'schema:Book';
@@ -157,4 +160,26 @@ test('optional result data stays absent and multilingual titles, aliases and fac
   expect(unlabelled).toContain('Unlabelled');
   expect(unlabelled).not.toContain('data-content-item-slot="metadata"');
   expect(unlabelled).not.toContain('data-content-item-slot="preview"');
+});
+
+test('a Person fact and an Account sharing a native id have distinct targets outside the Book link', () => {
+  const page = structuredClone(discoveryExample);
+  const subject = page.hits.find((hit) => hit.summary.kind === 'subject' && hit.key.kind === book)!;
+  const person = page.hits.find((hit) => hit.key.kind === 'schema:Person')!;
+  if (!isCatalogueHit(subject)) throw new Error('Expected the public Book fixture');
+  subject.descriptions = { en: 'An atlas of reading journeys.' };
+  subject.aliases = { en: ['Reading atlas'] };
+  subject.facts = { [author]: [{ kind: 'item', id: person.key.id, labels: { en: 'Mira' } }] };
+  const document = renderedDocument(
+    renderToStaticMarkup(createElement(DiscoveryResults, { state: { status: 'ready', page }, locale: 'en' })),
+  );
+  expect(document.querySelector('a[href="/en/@mira"]')).not.toBeNull();
+  const title = document.querySelector(`h2 a[href="/en/subjects/${subject.key.id}/mira-s-atlas"]`)!;
+  expect(title.textContent).toBe('Mira’s Atlas');
+  const row = title.closest('li')!;
+  expect(row.textContent).toContain('Reading atlas');
+  expect(row.textContent).toContain(subject.descriptions.en);
+  const fact = row.querySelector(`a[href="/en/subjects/${person.key.id}/mira"]`)!;
+  expect(fact.textContent).toBe('Mira');
+  expect(fact.closest('h2')).toBeNull();
 });

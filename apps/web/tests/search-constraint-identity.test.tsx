@@ -15,10 +15,12 @@ test('selected Search identities retain exact operands, local keyboard actions a
     import React, { useState } from ${JSON.stringify(Bun.resolveSync('react', app))};
     import { createRoot } from ${JSON.stringify(Bun.resolveSync('react-dom/client', app))};
     import { QueryClient, QueryClientProvider } from ${JSON.stringify(Bun.resolveSync('@tanstack/react-query', app))};
-    import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from ${JSON.stringify(Bun.resolveSync('@tanstack/react-router', app))};
+    import { createMemoryHistory, createRootRoute, createRouter, RouterProvider, useLocation } from ${JSON.stringify(Bun.resolveSync('@tanstack/react-router', app))};
     import { createKernelClient } from ${JSON.stringify(Bun.resolveSync('@rezics/client', app))};
     import { SearchPage } from ${JSON.stringify(join(app, 'src/search/search.tsx'))};
-    import { searchLoaderDeps, discoverySearchHref } from ${JSON.stringify(join(app, 'src/search/search-params.ts'))};
+    import { parseSearch, stringifySearch } from ${JSON.stringify(join(app, 'src/router-search.ts'))};
+    import { searchOverlayAt, searchOverlayHrefForState } from ${JSON.stringify(join(app, 'src/search/search-overlay-address.ts'))};
+    import { searchLoaderDeps } from ${JSON.stringify(join(app, 'src/search/search-params.ts'))};
     import { discoveryRequest } from ${JSON.stringify(join(app, 'src/search/search-request.ts'))};
     import { readSearchOutcome } from ${JSON.stringify(join(app, 'src/search/search-recovery.ts'))};
     import { conditionMetadata } from ${JSON.stringify(join(app, 'src/search/condition-editor-model.ts'))};
@@ -36,7 +38,9 @@ test('selected Search identities retain exact operands, local keyboard actions a
       filter: JSON.stringify({ type: { in: ['schema:CreativeWork'] } }) });
     const page = { as_of: '2026-11-02T00:00:00Z', hits: [], next: null, kinds: { next: null, values: [
       { id: 'schema:Book', labels: { en: 'Current kind label' }, icon: 'book' },
-      { id: 'account', labels: { en: '   ' }, icon: 'user' }
+      { id: 'account', labels: { en: '   ' }, icon: 'user' },
+      { id: 'schema:Person', labels: { en: 'Person' }, icon: 'person' },
+      { id: 'schema:Event', labels: { en: 'Event' }, icon: 'calendar' }
     ] } };
     const requests = [];
     const expected = discoveryRequest(initial, ['en']);
@@ -45,20 +49,13 @@ test('selected Search identities retain exact operands, local keyboard actions a
       return Response.json(page);
     } });
     const first = await readSearchOutcome(expected, body => sdk.subjects.$search.post(body));
-    const parseSearch = value => {
-      const params = new URLSearchParams(value);
-      return Object.fromEntries([...new Set(params.keys())].map(key => [key, params.getAll(key).length === 1 ? params.get(key) : params.getAll(key)]));
-    };
-    const stringifySearch = search => {
-      const params = new URLSearchParams();
-      for (const [key, value] of Object.entries(search))
-        for (const item of Array.isArray(value) ? value : [value]) if (typeof item === 'string') params.append(key, item);
-      return params.size ? '?' + params : '';
-    };
-    const api = { requests, expected, initial, long, router: undefined, mode: undefined, authority: undefined, retire: undefined, finish: undefined, retired: false };
+    const readVisit = href => searchLoaderDeps(parseSearch(searchOverlayAt(href).search));
+    const hrefForState = state => searchOverlayHrefForState('/en', state);
+    const api = { requests, expected, initial, long, mode: undefined, authority: undefined, retire: undefined, finish: undefined, retired: false };
     window.identity = api;
     const route = createRootRoute({ validateSearch: value => value, component: () => {
-      const state = searchLoaderDeps(route.useSearch());
+      const visit = useLocation().publicHref;
+      const state = readVisit(visit);
       const [presentation, setPresentation] = useState({ mode: 'missing' });
       const mode = presentation.mode;
       const [outcome, setOutcome] = useState(first);
@@ -77,7 +74,7 @@ test('selected Search identities retain exact operands, local keyboard actions a
       metadata.properties['schema:datePublished'].labels = { en: 'Publication year' };
       metadata.properties['schema:genre'].labels = known || mixed ? { en: 'Current property label' } : {};
       const facets = mode === 'many' ? { ...state.facets, 'fixture:missing': Array.from({ length: 24 }, (_, index) => 'fixture:' + index + '-' + '長い値'.repeat(32)) } : state.facets;
-      return <SearchPage query={state.query} cursor={state.cursor} data={{
+      return <SearchPage key={visit} overlay hrefForState={hrefForState} query={state.query} cursor={state.cursor} data={{
         ...outcome, queryState: { ...state, facets }, type: state.type, typeLabels: known || mixed ? { en: 'Book' } : {},
         conditionMetadata: known || mixed ? metadata : undefined, condition: state.condition, ranges: state.ranges,
         selectedFacets: facets, selectedFacetLabels: known || mixed ? { 'schema:genre': {
@@ -97,8 +94,8 @@ test('selected Search identities retain exact operands, local keyboard actions a
       }} />;
     } });
     const router = createRouter({ routeTree: route, parseSearch, stringifySearch,
-      history: createMemoryHistory({ initialEntries: [discoverySearchHref('en', initial)] }) });
-    api.router = router;
+      history: createMemoryHistory({ initialEntries: [hrefForState(initial)] }) });
+    api.current = () => readVisit(router.state.location.publicHref);
     api.labels = () => ({ kind: m.search_constraint_identity_kind_unavailable(), property: m.search_constraint_identity_property_unavailable(),
       value: m.search_constraint_identity_value_unavailable() });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -138,7 +135,7 @@ test('selected Search identities retain exact operands, local keyboard actions a
       await page.route('https://site.test/**', (route) =>
         route.fulfill({ contentType: 'text/html', body: '<div id="app"></div>' }),
       );
-      await page.goto('https://site.test/en/search');
+      await page.goto('https://site.test/en');
       await page.addScriptTag({ type: 'module', content: await bundle.outputs[0]!.text() });
       const selected = page.locator('[data-search-constraints]');
       await selected.waitFor();
@@ -170,10 +167,12 @@ test('selected Search identities retain exact operands, local keyboard actions a
       const values = (params: URLSearchParams) => keys.map((key) => params.getAll(key));
       const destinations = hrefs.map((href) => {
         const url = new URL(href, 'https://site.test');
-        expect(url.pathname).toBe('/en/search');
-        expect(url.searchParams.get('q')).toBe(initial.query);
-        expect(url.searchParams.has('cursor')).toBe(false);
-        return values(url.searchParams);
+        expect(url.pathname).toBe('/en');
+        expect(url.hash).toStartWith('#search?');
+        const visit = new URLSearchParams(url.hash.slice('#search?'.length));
+        expect(visit.get('q')).toBe(initial.query);
+        expect(visit.has('cursor')).toBe(false);
+        return values(visit);
       });
       for (const operand of operands) {
         const retained = new URLSearchParams(operands.filter((entry) => entry !== operand));
@@ -263,7 +262,23 @@ test('selected Search identities retain exact operands, local keyboard actions a
         );
       }
       expect(await details.count()).toBe(0);
-      expect(await page.evaluate(() => (window as any).identity.router.state.location.search.q)).toBe(initial.query);
+      expect(await page.evaluate(() => (window as any).identity.current().query)).toBe(initial.query);
+      await page.evaluate(() => (window as any).identity.mode('known'));
+      const nav = page.getByRole('navigation', { name: 'Result types', exact: true });
+      const all = nav.getByRole('link', { name: 'All', exact: true });
+      await nav.getByRole('link', { name: 'Person', exact: true }).waitFor();
+      expect(await all.getAttribute('aria-current')).toBe('page');
+      const other = nav.locator('summary');
+      await other.press('Enter');
+      await page.keyboard.press('Tab');
+      const event = nav.getByRole('link', { name: 'Event', exact: true });
+      expect(await event.evaluate((link) => link === document.activeElement)).toBe(true);
+      await page.keyboard.press('Enter');
+      await nav.locator('a[aria-current="page"]').filter({ hasText: 'Event' }).waitFor();
+      expect(await event.evaluate((link) => link.closest('details') === null)).toBe(true);
+      await all.click();
+      await nav.locator('a[aria-current="page"]').filter({ hasText: 'All' }).waitFor();
+      expect(await event.isVisible()).toBe(false);
       const requests = await page.evaluate(() => (window as any).identity.requests);
       expect(requests).toEqual([
         {

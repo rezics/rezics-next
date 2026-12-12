@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { ResultRow } from '../src/search/results';
 import { RecentPanel } from '../src/search/recent-panel';
 import { HeaderSearchView } from '../src/search/header-search/header-search';
 import { initialHeaderSearchState } from '../src/search/header-search/state';
@@ -515,12 +516,16 @@ test('the passive Book preview activates the title and the genre keeps its own p
       // Observe the actual anchor hit by the browser without navigating away between activations.
       const activations = await results.evaluateHandle((element) => {
         const links: (string | null)[] = [];
-        element.addEventListener('click', (event) => {
-          const link = event.target instanceof Element && event.target.closest('a[href]');
-          if (!link) return;
-          event.preventDefault();
-          links.push(link.getAttribute('href'));
-        }, true);
+        element.addEventListener(
+          'click',
+          (event) => {
+            const link = event.target instanceof Element && event.target.closest('a[href]');
+            if (!link) return;
+            event.preventDefault();
+            links.push(link.getAttribute('href'));
+          },
+          true,
+        );
         return links;
       });
       await preview.scrollIntoViewIfNeeded();
@@ -543,3 +548,63 @@ test('the passive Book preview activates the title and the genre keeps its own p
     }
   }
 }, 180_000);
+
+test('withheld Search covers keep their frame and the reveal control receives hits above the title link', async () => {
+  const page = await browser!.newPage({ reducedMotion: 'reduce' });
+  try {
+    await openStory(page, 'home--signed-out');
+    const id = '00000000-0000-4000-8000-000000000813';
+    for (const [imageAspect, ratio] of [
+      ['portrait', 5 / 7],
+      ['landscape', 16 / 9],
+      ['square', 1],
+    ] as const) {
+      const markup = renderToStaticMarkup(
+        <ResultRow
+          as="div"
+          hit={{
+            id,
+            type: 'schema:Book',
+            labels: { en: 'Mira’s Atlas' },
+            listPresentation: { imageAspect, keyFacts: [] },
+            summary: {
+              id,
+              type: 'schema:Book',
+              cover: {
+                media: '00000000-0000-4000-8000-000000000999',
+                width: 900,
+                height: 1260,
+                placeholder: { color: '#465c72', thumbhash: '' },
+                variants: [{ format: 'webp', width: 640 }],
+                focalPoint: null,
+                credit: null,
+                withheld: 'suitability',
+              },
+            },
+          }}
+          locale="en"
+          hitTypes={{}}
+          yearProperties={[]}
+        />,
+      );
+      await page.evaluate((html) => {
+        const row = document.querySelector('#static-result') ?? document.body.appendChild(document.createElement('div'));
+        row.id = 'static-result';
+        row.innerHTML = html;
+      }, markup);
+      const row = page.locator('#static-result');
+      expect(await row.locator('img, source, a button').count()).toBe(0);
+      const reveal = row.getByRole('button', { name: 'Show cover' });
+      for (const width of [390, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        const frame = (await row.locator('[data-state="withheld"]').boundingBox())!;
+        const expected = imageAspect === 'landscape' ? [128, 192] : [72, 96];
+        expect(frame.width).toBe(expected[width === 390 ? 0 : 1]!);
+        expect(Math.abs(frame.width / frame.height - ratio)).toBeLessThan(0.01);
+        await reveal.click({ trial: true });
+      }
+    }
+  } finally {
+    await page.close();
+  }
+}, 120_000);
