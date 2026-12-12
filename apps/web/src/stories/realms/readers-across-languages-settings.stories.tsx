@@ -36,7 +36,7 @@ async function workspace(canvas: HTMLElement, title: string) {
   return view;
 }
 
-export const Manager: Story = {
+export const FromAbout: Story = {
   name: 'Manage Realm from About and return',
   render: render(`${publicPath}?view=about`, realmSettingsOwnerId),
   play: async (context) => {
@@ -62,13 +62,56 @@ export const Manager: Story = {
   },
 };
 
-export const Overview: Story = {
+export const Manager: Story = {
+  name: 'Manager overview',
   render: render(manage, realmSettingsOwnerId),
   play: async ({ canvasElement }) => {
     const view = await workspace(canvasElement, m.rw_realm_overview());
     await expect(await view.findByRole('link', { name: m.moderation_scope_realm_reports() })).toBeVisible();
     await expect(view.getByText(m.board_community_members({ count: 128 }))).toBeVisible();
+    await expect(view.getByRole('heading', { name: m.rw_insights_title(), level: 2 })).toBeVisible();
+    for (const [label, path] of [
+      [m.rw_activity_title(), 'participation'],
+      [m.rw_activity_reports(), 'realms'],
+    ] as const) {
+      await expect(view.getByRole('link', { name: label })).toHaveAttribute(
+        'href',
+        expect.stringContaining(`/insights/${path}/${interfaceRealmId}`),
+      );
+    }
     await expect(view.getByText(m.realm_appearance_no_rules())).toBeVisible();
+  },
+};
+
+export const SectionMenu: Story = {
+  name: 'Section menu, keyboard dismissal and focus',
+  render: render(manage, realmSettingsOwnerId),
+  play: async ({ canvasElement }) => {
+    const view = await workspace(canvasElement, m.rw_realm_overview());
+    const body = within(canvasElement.ownerDocument.body);
+    const name = `${m.rw_realm_manage()} · ${m.rw_realm_overview()}`;
+    if (canvasElement.ownerDocument.defaultView!.matchMedia('(max-width: 767px)').matches) {
+      const opener = await view.findByRole('button', { name });
+      opener.focus();
+      await userEvent.keyboard('{Enter}');
+      const dialog = await body.findByRole('dialog', { name: m.shell_navigation() });
+      await expect(await within(dialog).findByRole('region', { name: m.rw_realm_manage() })).toBeVisible();
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(body.queryByRole('dialog', { name: m.shell_navigation() })).toBeNull();
+        expect(opener).toHaveFocus();
+      });
+      await userEvent.click(opener);
+    } else {
+      await expect(view.queryByRole('button', { name })).toBeNull();
+    }
+    const nav = within(await body.findByRole('region', { name: m.rw_realm_manage() }));
+    await userEvent.click(nav.getByRole('link', { name: m.rw_realm_community() }));
+    const heading = await view.findByRole('heading', { level: 1, name: m.rw_realm_community() });
+    await waitFor(() => {
+      expect(body.queryByRole('dialog', { name: m.shell_navigation() })).toBeNull();
+      expect(heading).toHaveFocus();
+    });
   },
 };
 
@@ -130,6 +173,8 @@ export const Member: Story = {
     const view = await workspace(canvasElement, m.rw_realm_manage());
     await expect(await view.findByText(m.access_denied())).toBeVisible();
     await expect(view.queryByRole('region', { name: m.realm_appearance_heading() })).toBeNull();
+    await expect(view.queryByRole('link', { name: m.rw_activity_title() })).toBeNull();
+    await expect(view.queryByRole('link', { name: m.rw_activity_reports() })).toBeNull();
     await expect(view.getByRole('link', { name: m.rw_realm_view() })).toHaveAttribute(
       'href',
       `/${getLocale()}${publicPath}`,
@@ -177,9 +222,11 @@ export const Schedule: Story = {
     const nav = await managementNavigation(canvasElement);
     await userEvent.click(nav.getByRole('link', { name: m.rw_realm_publishing() }));
     await expect(await view.findByRole('link', { name: m.realm_question_management_link() })).toBeVisible();
+    await expect(reading).toBeInTheDocument();
+    await expect(reading).not.toBeVisible();
     await userEvent.click(view.getByRole('link', { name: m.realm_reading_schedule_heading() }));
-    await expect(await view.findByRole('textbox', { name: m.realm_reading_schedule_reading() })).toHaveValue(
-      'Bring two translations.',
-    );
+    const restored = await view.findByRole('textbox', { name: m.realm_reading_schedule_reading() });
+    await expect(restored).toBe(reading);
+    await expect(restored).toHaveValue('Bring two translations.');
   },
 };

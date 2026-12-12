@@ -100,10 +100,9 @@ export function geoSearch(raw: Record<string, unknown>): GeoSearch {
   const cursorLimit = search.searchVisit ? geographySearchCursorLimit : 4096;
   if (typeof raw.cursor === 'string' && raw.cursor.length > 0 && raw.cursor.length <= cursorLimit)
     search.cursor = raw.cursor;
-  const { subject, area, zone, selected } = raw;
-  for (const [key, value] of Object.entries({ subject, area, zone, selected })) {
-    const id = identity(value);
-    if (id) search[key as 'subject' | 'area' | 'zone' | 'selected'] = id;
+  for (const key of ['subject', 'area', 'zone', 'selected'] as const) {
+    const id = identity(raw[key]);
+    if (id) search[key] = id;
   }
   const layer = geoLayers.find((value) => value === raw.layer);
   if (layer && layer !== 'all') search.layer = layer;
@@ -136,10 +135,43 @@ export function geoAddress(search: GeoSearch, locale: string): string {
   return `/${locale}/geography${query ? `?${query}` : ''}`;
 }
 
+export function withoutGeoCursor({ cursor: _cursor, ...address }: GeoSearch): GeoSearch {
+  return address;
+}
+
+export type GeoFilterChange = 'clear' | { q: string } | { layer: GeoLayer } | { bounds: string } | { area: string };
+
+/** Changing the search retires selection and continuation. Only an area jump also resets the camera. */
+export function changeGeoFilters(
+  search: GeoSearch,
+  change: GeoFilterChange,
+  fixedScope: boolean,
+): GeoSearch | undefined {
+  if (search.searchVisit) return;
+  const { lon, lat, z, subject, zone, q, layer } = search;
+  const pinned = fixedScope || zone !== undefined;
+  if (change === 'clear') return geoSearch({ lon, lat, z, zone, subject: pinned ? subject : undefined });
+  if ('q' in change || 'layer' in change) {
+    const { selected: _selected, cursor: _cursor, ...criteria } = search;
+    return geoSearch({ ...criteria, ...change });
+  }
+  if (pinned) return;
+  if ('area' in change) return geoSearch({ area: change.area });
+  return geoSearch({ lon, lat, z, q, layer, bounds: change.bounds });
+}
+
 export function queryForSearch(search: GeoSearch): GeoQuery {
   const { q, subject, area, zone, layer } = search;
+  const filters: GeoQuery['search'] = {};
+  if (!search.searchVisit) {
+    if (q !== undefined) filters.q = q;
+    if (subject !== undefined) filters.subject = subject;
+    if (area !== undefined) filters.area = area;
+    if (zone !== undefined) filters.zone = zone;
+    if (layer !== undefined) filters.layer = layer;
+  }
   return {
-    search: search.searchVisit ? {} : { q, subject, area, zone, layer },
+    search: filters,
     ...(search.searchVisit ? { searchVisit: search.searchVisit } : {}),
     window: { kind: 'viewport', bbox: parseGeoBox(search.bounds) ?? worldBounds },
     ...(search.cursor ? { cursor: search.cursor } : {}),

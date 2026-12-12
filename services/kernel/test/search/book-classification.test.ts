@@ -17,10 +17,15 @@ const statement = (id: string, target: string, spoiler = false) => ({
 });
 
 function subjectCreator(fixture: Awaited<ReturnType<typeof resourceFixture>>) {
-  return async function create(type: string, label: string, statements: Record<string, unknown[]> = {}) {
+  return async function create(
+    type: string,
+    label: string,
+    statements: Record<string, unknown[]> = {},
+    translations: Record<string, string> = {},
+  ) {
     const result = await fixture.call('owner', 'POST', '/v1/subjects', {
       type,
-      labels: { en: label, 'zh-Hant': '家庭' },
+      labels: { en: label, ...translations },
       statements,
     });
     expect(result.status, JSON.stringify(result.body)).toBe(201);
@@ -82,13 +87,11 @@ test('the scoped native producer resolves localized classification witnesses and
     const create = subjectCreator(fixture);
     const tags = await create('skos:ConceptScheme', 'Themes');
     const genres = await create('skos:ConceptScheme', 'Genres');
-    const concept = (name: string, scheme: string) =>
-      create('skos:Concept', name, {
-        'skos:inScheme': [statement('skos:inScheme', scheme)],
-      });
-    const family = await concept('Family', tags.id);
-    const history = await concept('History', genres.id);
-    const spoiler = await concept('Spoiler', tags.id);
+    const concept = (name: string, scheme: string, translations: Record<string, string>) =>
+      create('skos:Concept', name, { 'skos:inScheme': [statement('skos:inScheme', scheme)] }, translations);
+    const family = await concept('Family', tags.id, { 'zh-Hant': '家庭', 'pt-BR': 'Família' });
+    const history = await concept('History', genres.id, { 'zh-Hant': '歷史', 'pt-br': 'História' });
+    const spoiler = await concept('Spoiler', tags.id, { 'zh-Hant': '劇透' });
     const keyword = 'schema:keywords';
     const genre = 'schema:genre';
     const a = await create('schema:Book', 'A', { [keyword]: [statement(keyword, family.id)] });
@@ -96,11 +99,11 @@ test('the scoped native producer resolves localized classification witnesses and
       [keyword]: [statement(keyword, family.id), statement(keyword, spoiler.id, true)],
       [genre]: [statement(genre, history.id)],
     });
-    const outside = await concept('Family', genres.id);
+    const outside = await concept('Family', genres.id, { 'zh-Hant': '家庭' });
     const other = await create('schema:Book', 'Outside', { [keyword]: [statement(keyword, outside.id)] });
 
     const access = fixture.access.access({ actions: new Map([['subject:read', { anonymous: true }]]) });
-    function source() {
+    function source(languages: readonly string[] = ['zh-Hant']) {
       const deadline = deadlineFor(30_000);
       return bookClassificationSource({
         pool: fixture.db.pool,
@@ -110,7 +113,7 @@ test('the scoped native producer resolves localized classification witnesses and
         deadline,
         work: zoneWork(deadline),
         releaseDigest: bundledDigest,
-        languages: ['zh-Hant'],
+        languages,
       });
     }
     const first = source();
@@ -158,10 +161,27 @@ test('the scoped native producer resolves localized classification witnesses and
       { reason: 'Withhold this assertion' },
     );
     expect(hidden.status, JSON.stringify(hidden.body)).toBe(200);
-    const disclosed = await source().disclose(supports);
-    expect(disclosed).toHaveLength(2);
-    expect(disclosed.every((row) => row.label === '家庭')).toBe(true);
-    expect(disclosed.find((row) => row.support.property === keyword)?.support.work).toBe(a.id);
+    const remaining = async (languages?: readonly string[]) => {
+      const disclosed = await source(languages).disclose(supports);
+      expect(disclosed).toHaveLength(2);
+      return disclosed.map(({ support: { work, property, concept, scheme }, label }) => ({
+        work,
+        property,
+        concept,
+        scheme,
+        label,
+      }));
+    };
+    const expected = (tag: string, genreLabel: string) =>
+      expect.arrayContaining([
+        { ...selection, work: a.id, label: tag },
+        { property: genre, work: b.id, concept: history.id, scheme: genres.id, label: genreLabel },
+      ]);
+    expect(await remaining()).toEqual(expected('家庭', '歷史'));
+    expect(await remaining(['fr', 'ZH-hant-tw'])).toEqual(expected('家庭', '歷史'));
+    expect(await remaining(['zh-TW'])).toEqual(expected('家庭', '歷史'));
+    expect(await remaining(['pt-BR'])).toEqual(expected('Família', 'História'));
+    expect(await remaining(['fr'])).toEqual(expected('Family', 'History'));
   } finally {
     await fixture.close();
   }

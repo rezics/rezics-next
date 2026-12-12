@@ -1,8 +1,12 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { FocusEvent as ReactFocusEvent, KeyboardEvent, MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { localizeHref } from '../../paraglide/runtime.js';
+import { ShellPathLink } from '../../shell/path-link';
 import { subjectHref } from '../../subject/subject-href';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../authoring-departure';
 import type { SavedWriting } from '../local-writing-draft';
@@ -35,6 +39,7 @@ type PageOperation = Readonly<{ id: number; target: OwnDraftCoordinate; movement
 type PageState =
   | null
   | { state: 'loading' }
+  | { state: 'changed' }
   | { state: 'unavailable' | 'denied' | 'concealed' | 'stale'; target: OwnDraftCoordinate; movement: OwnDraftMovement }
   | { state: 'ready' | 'preparing'; coordinate: OwnDraftCoordinate; page: OwnDraftPageData; index: OwnDraftIndex };
 
@@ -78,7 +83,10 @@ type FocusHandoff = {
   listener: (event: FocusEvent) => void;
 };
 
-const control = 'max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const control =
+  'h-auto min-h-10 max-w-full shrink py-2 text-start leading-snug whitespace-normal wrap-anywhere max-sm:min-h-11';
+const frame = 'mx-auto w-full min-w-0 max-w-4xl space-y-5 wrap-anywhere';
+const heading = 'scroll-mt-24 text-2xl leading-tight font-semibold tracking-tight wrap-anywhere sm:text-3xl';
 
 function timestamp(value: string, locale: OwnDraftLocale): string {
   const parsed = new Date(value);
@@ -96,6 +104,94 @@ function kindLabel(entry: OwnDraftEntry, locale: OwnDraftLocale): string {
 
 function documentKindLabel(entry: OwnDraftEntry, locale: OwnDraftLocale): string {
   return entry.documentKind === 'reply' ? m.own_drafts_reply({}, { locale }) : m.own_drafts_opening({}, { locale });
+}
+
+function DraftDestination({ entry, locale }: { entry: OwnDraftEntry; locale: OwnDraftLocale }) {
+  const path: `/${string}` = entry.board.realmId
+    ? `/realms/${encodeURIComponent(entry.board.realmId)}`
+    : '/discussions';
+  return (
+    <p className="min-w-0 text-sm leading-relaxed text-muted-foreground">
+      {kindLabel(entry, locale)} · {documentKindLabel(entry, locale)} ·{' '}
+      <ShellPathLink
+        path={path}
+        className="font-medium underline-offset-4 hover:underline focus-visible:underline"
+        href={localizeHref(path, { locale })}
+      >
+        {entry.board.title ?? m.own_drafts_board_unavailable({}, { locale })}
+      </ShellPathLink>
+    </p>
+  );
+}
+
+function DraftQueueRow({
+  entry,
+  locale,
+  coordinate,
+  openerId,
+  canInspect,
+  pending,
+  onInspect,
+}: {
+  entry: OwnDraftEntry;
+  locale: OwnDraftLocale;
+  coordinate: OwnDraftCoordinate;
+  openerId: string;
+  canInspect: boolean;
+  pending: boolean;
+  onInspect: () => void;
+}) {
+  const studio = entry.kind === 'discussion' && entry.documentKind === 'opening';
+  return (
+    <li className="grid min-w-0 items-center gap-3 py-5 wrap-anywhere md:grid-cols-[minmax(0,1fr)_minmax(10rem,14rem)] md:gap-6">
+      <div className="min-w-0 space-y-1.5">
+        <DraftDestination entry={entry} locale={locale} />
+        <h2 id={`${openerId}-title`} className="text-lg leading-snug font-semibold tracking-tight">
+          <a
+            className="line-clamp-3 underline-offset-4 hover:underline focus-visible:underline"
+            href={localizeHref(threadHref({ id: entry.threadId, title: entry.title }), { locale })}
+          >
+            {entry.title ?? m.own_drafts_no_title({}, { locale })}
+          </a>
+        </h2>
+        <p className="text-sm text-muted-foreground tabular-nums">
+          {m.own_drafts_saved_at({}, { locale })}{' '}
+          <time dateTime={entry.savedAt}>{timestamp(entry.savedAt, locale)}</time>
+        </p>
+      </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-2 md:flex-col md:items-stretch">
+        <Button
+          type="button"
+          variant="outline"
+          className={control}
+          id={openerId}
+          aria-describedby={`${openerId}-title`}
+          disabled={!canInspect || pending}
+          onClick={onInspect}
+        >
+          {m.own_drafts_inspect({}, { locale })}
+        </Button>
+        {studio && canInspect ? (
+          <Button
+            nativeButton={false}
+            variant="ghost"
+            className={control}
+            aria-describedby={`${openerId}-title`}
+            render={
+              <a
+                href={localizeHref(
+                  `/studio?postId=${encodeURIComponent(entry.id)}${coordinate === null ? '' : `&draftCursor=${encodeURIComponent(coordinate)}`}`,
+                  { locale },
+                )}
+              />
+            }
+          >
+            {m.own_drafts_open_studio({}, { locale })}
+          </Button>
+        ) : null}
+      </div>
+    </li>
+  );
 }
 
 function OwnDraftCommandFeedback({
@@ -282,6 +378,9 @@ function BoundOwnDraftsPage({
   const page = active && (visitCurrent?.() ?? true) ? pageState : null;
   const selection =
     active && (visitCurrent?.() ?? true) && page && selectionState?.identityKey === identityKey ? selectionState : null;
+  useLoadingFeedback(
+    active && (Boolean(operation && operation.movement !== 'initial') || selection?.state === 'loading'),
+  );
   const admission = useRef({ active, reader, localWritingReader, commands, visitCurrent });
   admission.current = { active, reader, localWritingReader, commands, visitCurrent };
   const retired = useRef(false);
@@ -335,7 +434,9 @@ function BoundOwnDraftsPage({
     setSelectionState(null);
     setLocalWritingState(null);
     setEditingSource(null);
-    setPageState({ state: 'loading' });
+    setPageState((previous) =>
+      previous?.state === 'ready' || previous?.state === 'preparing' ? previous : { state: 'loading' },
+    );
     setOperation(nextOperation);
     return true;
   };
@@ -352,6 +453,7 @@ function BoundOwnDraftsPage({
     return keyboard;
   };
   const movementHandlers = (move: (keyboard: boolean) => void) => ({
+    'aria-disabled': Boolean(operation),
     onKeyDown: movementKeyDown,
     onBlur: movementBlur,
     onClick: (event: MouseEvent<HTMLButtonElement>) => move(keyboardClick(event)),
@@ -661,6 +763,7 @@ function BoundOwnDraftsPage({
   const restart = (keyboard = false) => beginPageRead(null, 'first', keyboard);
 
   const retryPage = (keyboard = false) => {
+    if (page?.state === 'changed') beginPageRead(retainedCoordinate(), 'refresh', keyboard);
     if (page?.state === 'unavailable') beginPageRead(page.target, page.movement, keyboard);
   };
 
@@ -706,7 +809,8 @@ function BoundOwnDraftsPage({
     setSelectionState(null);
     setLocalWritingState(null);
     setEraseState(null);
-    if (!operationRef.current) unavailableCurrentPage();
+    if (!operationRef.current) setPageState({ state: 'changed' });
+    recoveryFocus.current = `${controlId}-command-result`;
     setCommandFeedback({
       intentId: ++commandFeedbackSequence.current,
       action,
@@ -830,7 +934,7 @@ function BoundOwnDraftsPage({
           setLocalWritingState(null);
           setEditingSource(null);
           setEraseState(null);
-          if (!operationRef.current) unavailableCurrentPage();
+          if (!operationRef.current) setPageState({ state: 'changed' });
           commandController.current?.abort();
           readbackSequence.current++;
           setCommandFeedback({
@@ -917,8 +1021,8 @@ function BoundOwnDraftsPage({
 
   if (!active || !current()) {
     return (
-      <div className="mx-auto w-full max-w-4xl space-y-5 px-4 py-6">
-        <h1 ref={inventoryHeading} tabIndex={-1} className="text-2xl font-semibold">
+      <div className={frame}>
+        <h1 ref={inventoryHeading} tabIndex={-1} className={heading}>
           {m.own_drafts_title({}, { locale })}
         </h1>
         <p role="status">{(page?.state === 'denied' ? m.own_drafts_denied : m.own_drafts_sign_in)({}, { locale })}</p>
@@ -931,8 +1035,11 @@ function BoundOwnDraftsPage({
       selection.state === 'ready'
         ? (selection.entry.title ?? m.own_drafts_no_title({}, { locale }))
         : m.own_drafts_title({}, { locale });
+    const canEdit =
+      selection.state === 'ready' && commands && admittedOwnDraftAction(selection.entry, identity.accountId, 'edit');
+    const comparing = localWriting?.state === 'ready';
     return (
-      <div className="mx-auto w-full max-w-4xl space-y-5 px-4 py-6" aria-busy={selection.state === 'loading'}>
+      <div className={frame} aria-busy={selection.state === 'loading'}>
         <Button
           type="button"
           variant="outline"
@@ -941,34 +1048,25 @@ function BoundOwnDraftsPage({
         >
           {m.own_drafts_return({}, { locale })}
         </Button>
-        <h1 ref={selectionHeading} tabIndex={-1} className="text-2xl font-semibold [overflow-wrap:anywhere]">
+        <h1 ref={selectionHeading} tabIndex={-1} className={heading}>
           {title}
         </h1>
         {eraseRecovery}
         {feedback}
         {selection.state === 'ready' ? (
           <>
-            <p className="text-sm text-muted-foreground">
-              {kindLabel(selection.entry, locale)} · {documentKindLabel(selection.entry, locale)} ·{' '}
-              <a
-                className="underline"
-                href={localizeHref(selection.entry.board.realmId ? `/realms/${encodeURIComponent(selection.entry.board.realmId)}` : '/discussions', { locale })}
-              >
-                {selection.entry.board.title ?? m.own_drafts_board_unavailable({}, { locale })}
-              </a>
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {m.own_drafts_language({}, { locale })}:{' '}
-              {selection.entry.language ?? m.own_drafts_language_unknown({}, { locale })}
-              {' · '}
-              {m.own_drafts_licence({}, { locale })}: {selection.entry.licence}
-            </p>
-            <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-              {m.own_drafts_revision({}, { locale })}: {selection.entry.revisionId}
-              {' · '}
-              {m.own_drafts_saved_at({}, { locale })}{' '}
-              <time dateTime={selection.entry.savedAt}>{timestamp(selection.entry.savedAt, locale)}</time>
-            </p>
+            <div className="space-y-1">
+              <DraftDestination entry={selection.entry} locale={locale} />
+              <p className="text-sm text-muted-foreground">
+                {m.own_drafts_saved_at({}, { locale })}{' '}
+                <time dateTime={selection.entry.savedAt}>{timestamp(selection.entry.savedAt, locale)}</time>
+                {' · '}
+                {m.own_drafts_language({}, { locale })}{' '}
+                {selection.entry.language ?? m.own_drafts_language_unknown({}, { locale })}
+                {' · '}
+                {m.own_drafts_licence({}, { locale })} {selection.entry.licence}
+              </p>
+            </div>
           </>
         ) : null}
         {selection.state === 'loading' ? <p role="status">{m.own_drafts_opening_selection({}, { locale })}</p> : null}
@@ -1019,129 +1117,62 @@ function BoundOwnDraftsPage({
               </div>
             ) : (
               <section className="min-w-0 space-y-4" aria-labelledby={`${controlId}-choose-body`}>
-                <header className="space-y-2">
-                  <h2 id={`${controlId}-choose-body`} className="text-lg font-semibold">
-                    {m.own_drafts_choose_body({}, { locale })}
-                  </h2>
-                  <p className="text-sm text-muted-foreground">{m.own_drafts_body_choice_hint({}, { locale })}</p>
-                </header>
-                <article
-                  className="min-w-0 space-y-4 border-t border-border pt-4 [overflow-wrap:anywhere]"
-                  aria-labelledby={`${controlId}-server-heading`}
-                >
-                  <h3 id={`${controlId}-server-heading`} className="font-semibold">
-                    {m.own_drafts_server_source({}, { locale })}
-                  </h3>
-                  <OwnDraftBodyPreview
-                    document={documentForInspection(selection.selection)}
-                    source="server"
-                    visitKey={JSON.stringify([
-                      identityKey,
-                      selectionGeneration.current,
-                      selection.entry.id,
-                      selection.selection.revision,
-                    ])}
-                    documentLanguage={selection.entry.language}
-                    locale={locale}
-                    current={() =>
-                      current() &&
-                      editorAdmission.current.selection === selection.selection &&
-                      editorAdmission.current.source === null
-                    }
-                  />
-                  {commands && admittedOwnDraftAction(selection.entry, identity.accountId, 'edit') ? (
+                <h2 id={`${controlId}-choose-body`} className="sr-only">
+                  {canEdit ? m.own_drafts_choose_body({}, { locale }) : m.own_drafts_body_heading({}, { locale })}
+                </h2>
+                {comparing ? (
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                    {canEdit ? (
+                      <p className="text-sm text-muted-foreground">{m.own_drafts_body_choice_hint({}, { locale })}</p>
+                    ) : null}
                     <Button
                       type="button"
-                      className={control}
-                      disabled={eraseState?.state === 'uncertain' || eraseState?.state === 'sending'}
-                      id={`${controlId}-server-source`}
-                      onClick={() => startEditor('server')}
+                      variant="link"
+                      className={`${control} px-0 lg:hidden`}
+                      aria-controls={`${controlId}-browser-heading`}
+                      onClick={() => {
+                        if (current()) document.getElementById(`${controlId}-browser-heading`)?.focus();
+                      }}
                     >
-                      {m.own_drafts_use_server({}, { locale })}
+                      {m.own_drafts_browser_source({}, { locale })} <span aria-hidden="true">↓</span>
                     </Button>
-                  ) : null}
-                  <section
-                    className="space-y-2 border-t border-border pt-4"
-                    aria-labelledby={`${controlId}-subject-references`}
-                  >
-                    <p id={`${controlId}-subject-references`} className="font-medium">
-                      {m.own_drafts_subjects({}, { locale })}
-                    </p>
-                    {selection.entry.subjectIds.length ? (
-                      <ul className="flex flex-wrap gap-2">
-                        {selection.entry.subjectIds.map((id) => (
-                          <li key={id}>
-                            <a
-                              className="inline-flex items-center underline"
-                              href={subjectHref({ id, label: '' }, locale).href}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              {m.own_drafts_inspect_subject({}, { locale })}: <code>{id}</code>
-                            </a>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p>{m.own_drafts_no_references({}, { locale })}</p>
-                    )}
-                  </section>
-                  <section className="space-y-2" aria-labelledby={`${controlId}-media-references`}>
-                    <p id={`${controlId}-media-references`} className="font-medium">
-                      {m.own_drafts_media({}, { locale })}
-                    </p>
-                    {selection.entry.mediaIds.length ? (
-                      <ul className="flex flex-wrap gap-2">
-                        {selection.entry.mediaIds.map((id) => (
-                          <li key={id}>
-                            <code>{id}</code>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p>{m.own_drafts_no_references({}, { locale })}</p>
-                    )}
-                  </section>
-                </article>
+                  </div>
+                ) : null}
                 {localWriting?.state === 'loading' ? (
                   <p role="status">{m.own_drafts_browser_loading({}, { locale })}</p>
                 ) : null}
                 {localWriting?.state === 'unavailable' ? (
                   <p role="status">{m.own_drafts_browser_unavailable({}, { locale })}</p>
                 ) : null}
-                {localWriting?.state === 'ready' ? (
-                  <section
-                    className="min-w-0 space-y-3 rounded-lg bg-muted/40 p-4 [overflow-wrap:anywhere]"
-                    aria-labelledby={`${controlId}-browser-heading`}
+                <div className={comparing ? 'grid min-w-0 items-start gap-6 lg:grid-cols-2' : 'min-w-0'}>
+                  <article
+                    className="min-w-0 space-y-4 border-t border-border pt-4 [overflow-wrap:anywhere]"
+                    aria-labelledby={`${controlId}-server-heading`}
                   >
-                    <header className="space-y-1">
-                      <h3 id={`${controlId}-browser-heading`} className="font-semibold">
-                        {m.own_drafts_browser_source({}, { locale })}
-                      </h3>
-                      {localWriting.writing.payload.title ? (
-                        <p className="font-medium">{localWriting.writing.payload.title}</p>
-                      ) : null}
-                      <p className="text-sm text-muted-foreground">
-                        {m.thread_draft_dated(
-                          { date: timestamp(new Date(localWriting.writing.updated).toISOString(), locale) },
-                          { locale },
-                        )}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        {m.own_drafts_revision({}, { locale })}: {localWriting.writing.revision}
-                      </p>
-                    </header>
+                    <h3 id={`${controlId}-server-heading`} className="font-semibold">
+                      {m.own_drafts_server_source({}, { locale })}
+                    </h3>
+                    {canEdit ? (
+                      <Button
+                        type="button"
+                        className={`${control} w-full sm:w-auto`}
+                        disabled={eraseState?.state === 'uncertain' || eraseState?.state === 'sending'}
+                        id={`${controlId}-server-source`}
+                        onClick={() => startEditor('server')}
+                      >
+                        {m.own_drafts_use_server({}, { locale })}
+                      </Button>
+                    ) : null}
                     <OwnDraftBodyPreview
-                      document={localWriting.writing.payload.body}
-                      fallbackText={localWriting.writing.payload.text}
-                      source="browser"
+                      document={documentForInspection(selection.selection)}
+                      source="server"
                       visitKey={JSON.stringify([
-                        localWritingKey,
+                        identityKey,
                         selectionGeneration.current,
-                        localWriting.writing.revision,
-                        localWriting.writing.state,
+                        selection.entry.id,
+                        selection.selection.revision,
                       ])}
-                      documentLanguage={null}
+                      documentLanguage={selection.entry.language}
                       locale={locale}
                       current={() =>
                         current() &&
@@ -1149,30 +1180,124 @@ function BoundOwnDraftsPage({
                         editorAdmission.current.source === null
                       }
                     />
-                    {localWriting.writing.payload.attachmentRepair ? (
-                      <p role="status">{m.thread_draft_attachments({}, { locale })}</p>
-                    ) : null}
-                    {localWriting.writing.state === 'unknown' ? (
-                      <p role="status">{m.thread_draft_unknown({}, { locale })}</p>
-                    ) : null}
-                    {commands && admittedOwnDraftAction(selection.entry, identity.accountId, 'edit') ? (
-                      <Button
-                        type="button"
-                        className={control}
-                        disabled={
-                          localWriting.writing.state === 'unknown' ||
-                          !localWriting.writing.payload.body ||
-                          eraseState?.state === 'uncertain' ||
-                          eraseState?.state === 'sending'
+                  </article>
+                  {localWriting?.state === 'ready' ? (
+                    <section
+                      className="min-w-0 space-y-4 border-t border-border pt-4 wrap-anywhere"
+                      aria-labelledby={`${controlId}-browser-heading`}
+                    >
+                      <header className="space-y-1">
+                        <h3 id={`${controlId}-browser-heading`} tabIndex={-1} className="scroll-mt-24 font-semibold">
+                          {m.own_drafts_browser_source({}, { locale })}
+                        </h3>
+                        {localWriting.writing.payload.title ? (
+                          <p className="font-medium">{localWriting.writing.payload.title}</p>
+                        ) : null}
+                        <p className="text-sm text-muted-foreground">
+                          {m.thread_draft_dated(
+                            { date: timestamp(new Date(localWriting.writing.updated).toISOString(), locale) },
+                            { locale },
+                          )}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          {m.own_drafts_revision({}, { locale })}: {localWriting.writing.revision}
+                        </p>
+                      </header>
+                      {localWriting.writing.payload.attachmentRepair ? (
+                        <p role="status">{m.thread_draft_attachments({}, { locale })}</p>
+                      ) : null}
+                      {localWriting.writing.state === 'unknown' ? (
+                        <p role="status">{m.thread_draft_unknown({}, { locale })}</p>
+                      ) : null}
+                      {canEdit ? (
+                        <Button
+                          type="button"
+                          className={`${control} w-full sm:w-auto`}
+                          disabled={
+                            localWriting.writing.state === 'unknown' ||
+                            !localWriting.writing.payload.body ||
+                            eraseState?.state === 'uncertain' ||
+                            eraseState?.state === 'sending'
+                          }
+                          id={`${controlId}-browser-source`}
+                          onClick={() => startEditor('browser')}
+                        >
+                          {m.own_drafts_use_browser({}, { locale })}
+                        </Button>
+                      ) : null}
+                      <OwnDraftBodyPreview
+                        document={localWriting.writing.payload.body}
+                        fallbackText={localWriting.writing.payload.text}
+                        source="browser"
+                        visitKey={JSON.stringify([
+                          localWritingKey,
+                          selectionGeneration.current,
+                          localWriting.writing.revision,
+                          localWriting.writing.state,
+                        ])}
+                        documentLanguage={null}
+                        locale={locale}
+                        current={() =>
+                          current() &&
+                          editorAdmission.current.selection === selection.selection &&
+                          editorAdmission.current.source === null
                         }
-                        id={`${controlId}-browser-source`}
-                        onClick={() => startEditor('browser')}
-                      >
-                        {m.own_drafts_use_browser({}, { locale })}
-                      </Button>
-                    ) : null}
-                  </section>
-                ) : null}
+                      />
+                    </section>
+                  ) : null}
+                </div>
+                <details
+                  className="min-w-0 border-t border-border text-sm text-muted-foreground"
+                  open={selection.entry.subjectIds.length > 0 || selection.entry.mediaIds.length > 0}
+                >
+                  <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium">
+                    {m.own_drafts_edit_context({}, { locale })}
+                  </NativeDisclosureSummary>
+                  <div className="space-y-4 py-2">
+                    <p>
+                      {m.own_drafts_revision({}, { locale })} {selection.entry.revisionId}
+                    </p>
+                    <section className="space-y-2" aria-labelledby={`${controlId}-subject-references`}>
+                      <p id={`${controlId}-subject-references`} className="font-medium">
+                        {m.own_drafts_subjects({}, { locale })}
+                      </p>
+                      {selection.entry.subjectIds.length ? (
+                        <ul className="flex flex-wrap gap-2">
+                          {selection.entry.subjectIds.map((id) => (
+                            <li key={id}>
+                              <a
+                                className="inline-flex items-center underline"
+                                href={subjectHref({ id, label: '' }, locale).href}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                {m.own_drafts_inspect_subject({}, { locale })}: <code>{id}</code>
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p>{m.own_drafts_no_references({}, { locale })}</p>
+                      )}
+                    </section>
+                    <section className="space-y-2" aria-labelledby={`${controlId}-media-references`}>
+                      <p id={`${controlId}-media-references`} className="font-medium">
+                        {m.own_drafts_media({}, { locale })}
+                      </p>
+                      {selection.entry.mediaIds.length ? (
+                        <ul className="flex flex-wrap gap-2">
+                          {selection.entry.mediaIds.map((id) => (
+                            <li key={id}>
+                              <code>{id}</code>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p>{m.own_drafts_no_references({}, { locale })}</p>
+                      )}
+                    </section>
+                  </div>
+                </details>
               </section>
             )}
             {commands && admittedOwnDraftAction(selection.entry, identity.accountId, 'erase') ? (
@@ -1241,13 +1366,22 @@ function BoundOwnDraftsPage({
   }
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-5 px-4 py-6" aria-busy={!page || page.state === 'loading'}>
-      <h1 ref={inventoryHeading} tabIndex={-1} className="text-2xl font-semibold">
+    <div className={frame} aria-busy={Boolean(!page || operation)}>
+      <h1 ref={inventoryHeading} tabIndex={-1} className={heading}>
         {m.own_drafts_title({}, { locale })}
       </h1>
+      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
+        {m.rw_drafts_queue_hint({}, { locale })}
+      </p>
       {eraseRecovery}
       {feedback}
-      {!page || page.state === 'loading' ? <p role="status">{m.own_drafts_loading({}, { locale })}</p> : null}
+      {!page || page.state === 'loading' ? (
+        <div role="status" className="space-y-4">
+          <span className="sr-only">{m.own_drafts_loading({}, { locale })}</span>
+          <Skeleton className="h-24 w-full" />
+          <Skeleton className="h-24 w-full" />
+        </div>
+      ) : null}
       {page?.state === 'concealed' ? <p role="status">{m.own_drafts_selection_unavailable({}, { locale })}</p> : null}
       {page?.state === 'stale' ? (
         <div role="alert" className="space-y-2">
@@ -1257,14 +1391,14 @@ function BoundOwnDraftsPage({
           </Button>
         </div>
       ) : null}
-      {page?.state === 'unavailable' ? (
-        <div className="space-y-2" role="alert">
-          <p>{m.own_drafts_unavailable({}, { locale })}</p>
+      {page?.state === 'unavailable' || page?.state === 'changed' ? (
+        <div className="space-y-2">
+          {page.state === 'unavailable' ? <p role="alert">{m.own_drafts_unavailable({}, { locale })}</p> : null}
           <div className="flex flex-wrap gap-2">
             <Button type="button" className={control} {...movementHandlers(retryPage)}>
               {m.own_drafts_retry({}, { locale })}
             </Button>
-            <Button type="button" variant="outline" className={control} {...movementHandlers(restart)}>
+            <Button type="button" variant="ghost" className={control} {...movementHandlers(restart)}>
               {m.own_drafts_restart({}, { locale })}
             </Button>
           </div>
@@ -1277,77 +1411,42 @@ function BoundOwnDraftsPage({
             <p>{m.own_drafts_empty({}, { locale })}</p>
           ) : null}
           {page.index.rows.length ? (
-            <ol role="list" className="divide-y divide-border" aria-label={m.own_drafts_title({}, { locale })}>
+            <ol
+              role="list"
+              className="divide-y divide-border border-y border-border"
+              aria-label={m.own_drafts_title({}, { locale })}
+            >
               {page.index.rows.map((entry) => (
-                <li key={entry.id} className="min-w-0 py-4 wrap-anywhere">
-                  <h2 className="text-lg font-medium">
-                    <a
-                      className="underline"
-                      href={localizeHref(threadHref({ id: entry.threadId, title: entry.title }), { locale })}
-                    >
-                      {entry.title ?? m.own_drafts_no_title({}, { locale })}
-                    </a>
-                  </h2>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {kindLabel(entry, locale)} · {documentKindLabel(entry, locale)} ·{' '}
-                    <a
-                      className="underline"
-                      href={localizeHref(entry.board.realmId ? `/realms/${encodeURIComponent(entry.board.realmId)}` : '/discussions', { locale })}
-                    >
-                      {entry.board.title ?? m.own_drafts_board_unavailable({}, { locale })}
-                    </a>
-                  </p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {m.own_drafts_language({}, { locale })}:{' '}
-                    {entry.language ?? m.own_drafts_language_unknown({}, { locale })}
-                    {' · '}
-                    {m.own_drafts_licence({}, { locale })}: {entry.licence}
-                  </p>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {m.own_drafts_saved_at({}, { locale })}{' '}
-                    <time dateTime={entry.savedAt}>{timestamp(entry.savedAt, locale)}</time>
-                  </p>
-                  <Button
-                    type="button"
-                    className={`${control} mt-3`}
-                    id={`${controlId}-${entry.id}`}
-                    disabled={!admittedOwnDraftAction(entry, identity.accountId, 'resume')}
-                    onClick={() => open(entry)}
-                  >
-                    {m.own_drafts_inspect({}, { locale })}
-                  </Button>
-                  {entry.kind === 'discussion' && entry.documentKind === 'opening' ? (
-                    <Button
-                      nativeButton={false}
-                      variant="outline"
-                      className={`${control} mt-3 h-auto min-h-7`}
-                      render={
-                        <a
-                          href={localizeHref(
-                            `/studio?postId=${encodeURIComponent(entry.id)}${page.coordinate === null ? '' : `&draftCursor=${encodeURIComponent(page.coordinate)}`}`,
-                            { locale },
-                          )}
-                        />
-                      }
-                    >
-                      {m.own_drafts_open_studio({}, { locale })}
-                    </Button>
-                  ) : null}
-                </li>
+                <DraftQueueRow
+                  key={entry.id}
+                  entry={entry}
+                  locale={locale}
+                  coordinate={page.coordinate}
+                  openerId={`${controlId}-${entry.id}`}
+                  canInspect={Boolean(admittedOwnDraftAction(entry, identity.accountId, 'resume'))}
+                  pending={Boolean(operation)}
+                  onInspect={() => open(entry)}
+                />
               ))}
             </ol>
           ) : null}
-          <div className="flex flex-wrap gap-2">
+          {operation ? <p role="status">{m.own_drafts_loading({}, { locale })}</p> : null}
+          <div className="flex flex-wrap items-center gap-2">
             {coordinates.length > 1 ? (
               <Button type="button" variant="outline" className={control} {...movementHandlers(previousPage)}>
                 {m.own_drafts_previous({}, { locale })}
               </Button>
             ) : null}
-            <Button type="button" variant="outline" className={control} {...movementHandlers(restart)}>
+            <Button type="button" variant="ghost" className={control} {...movementHandlers(restart)}>
               {m.own_drafts_restart({}, { locale })}
             </Button>
             {isOwnDraftCursor(page.page.next) ? (
-              <Button type="button" variant="outline" className={control} {...movementHandlers(continuePage)}>
+              <Button
+                type="button"
+                variant="outline"
+                className={`${control} ms-auto`}
+                {...movementHandlers(continuePage)}
+              >
                 {m.own_drafts_continue({}, { locale })}
               </Button>
             ) : null}

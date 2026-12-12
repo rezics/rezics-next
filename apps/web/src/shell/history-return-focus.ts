@@ -68,6 +68,7 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
   document.addEventListener('keydown', cancel, true);
   document.addEventListener('pointerdown', cancel, true);
 
+  const { owner: originalOwner, linkKey } = origin;
   const arrival = { origin, restore };
   arrivals.set(router, arrival);
 
@@ -80,15 +81,15 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
 
   function restore(page: HTMLElement, owner: string | undefined, resolve?: ReturnTarget) {
     dispose();
-    if (origin.owner !== owner) return;
+    if (originalOwner !== owner) return;
     if (resolve) {
-      const target = resolve(origin.linkKey);
+      const target = resolve(linkKey);
       if (!moved && resting(document.activeElement)) target?.focus({ preventScroll: true });
       return;
     }
     if (moved || !resting(document.activeElement)) return;
     const opener = Array.from(page.querySelectorAll<HTMLAnchorElement>('a[data-history-return-key][href]')).find(
-      (link) => link.dataset.historyReturnKey === origin.linkKey,
+      (link) => link.dataset.historyReturnKey === linkKey,
     );
     (opener ?? page.querySelector<HTMLElement>('[data-history-return-heading]'))?.focus();
   }

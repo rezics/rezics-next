@@ -5,6 +5,11 @@ The native Post and Thread retain the text, moderation, and discussion. Open the
 list at `/geo/annotations` to read its location description and follow the original revision or discussion link.
 The list accepts a Frame ID or a Post ID. Use the Discussion opening filter with the opening Post's ID.
 
+The Web list keeps the lookup beside its results. Changing the lookup kind clears the draft ID. Submitting a
+lookup starts at the first page. Continuation and restart links keep the applied lookup. Each row pairs the
+Frame scope and coordinate space with the location description and separate revision and discussion links.
+On a phone these actions wrap beneath the text. A denial removes the lookup, rows and continuation together.
+
 ## Coordinates and scope
 
 - Earth Frames use two-dimensional OGC CRS84 and longitude followed by latitude. Geometry uses degrees and

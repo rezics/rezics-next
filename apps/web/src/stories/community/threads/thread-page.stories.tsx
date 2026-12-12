@@ -1,7 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, waitFor } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { exactRevisionHref } from '../../../threads/exact-revision-href';
+import { mountedReplyEditor } from './reply-editor-interaction';
 import {
   conversationDiscussion,
+  conversationDiscussionReplies,
   conversationFailure,
   conversationLong,
   conversationPageSize,
@@ -9,7 +14,11 @@ import {
   conversationThreadCursor,
   largeConversationThread,
   largeThreadReplyCount,
+  questionReplies,
+  questionThread,
   resetConversationExamples,
+  resetQuestionExamples,
+  seedAcceptedQuestionAnswer,
 } from '../../../kernel/fake/board-conversation';
 import { threadHref } from '../../../threads/thread-href';
 import { PageStory } from '../../page';
@@ -24,7 +33,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Manual review entries use the generated application route tree and supplied native-shaped pages. Navigation, reply, watch and inspection are left to the reviewer. Automated interaction walks are under Community/Conversation walks. Runtime, native and visual acceptance is deferred to the verifier.',
+          'Read a conversation as a visitor or participant. The question examples distinguish the selected revision from the live reply. Interaction entries exercise keyboard jumps, return and the existing reply editor.',
       },
     },
   },
@@ -38,6 +47,15 @@ export const ReviewCitation: Story = { args: { path: threadHref(conversationRevi
 export const LongWriting: Story = { args: { path: threadHref(conversationLong) } };
 export const SparseContinuation: Story = {
   args: { path: `${threadHref(conversationDiscussion)}?cursor=${encodeURIComponent(conversationThreadCursor)}` },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByText(m.rw_discussion_no_replies());
+    await expect(canvas.queryByRole('link', { name: m.rw_discussion_first_reply() })).toBeNull();
+    await expect(canvas.getByRole('link', { name: m.board_directory_restart() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}${threadHref(conversationDiscussion)}`,
+    );
+  },
 };
 export const IndependentFailure: Story = { args: { path: threadHref(conversationFailure) } };
 export const SignedOutDiscussion: Story = { args: { visitor: 'Signed Out', credentialMode: 'anonymous' } };
@@ -55,6 +73,125 @@ export const LargeConversation: Story = {
   play: async ({ canvasElement }) => {
     await waitFor(() =>
       expect(canvasElement.querySelectorAll('[data-conversation-part="reply"]')).toHaveLength(conversationPageSize),
+    );
+  },
+};
+
+function answered() {
+  resetQuestionExamples();
+  seedAcceptedQuestionAnswer(1);
+  return resetQuestionExamples;
+}
+
+const chosen = questionReplies[1]!;
+const guestQuestion = {
+  visitor: 'Signed Out',
+  credentialMode: 'anonymous',
+  prepareSessionOnEntry: true,
+  path: threadHref(questionThread),
+  prepareFixture: answered,
+} as const;
+
+export const AcceptedAnswer: Story = {
+  args: guestQuestion,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await canvas.findByRole('link', { name: m.rw_discussion_answer_jump() });
+    const answer = canvasElement.querySelector<HTMLElement>('[data-slot="thread-accepted-answer"]')!;
+    await expect(answer.querySelector('a')).toHaveAttribute(
+      'href',
+      exactRevisionHref({ postId: chosen.id, revisionId: chosen.revisionId }, getLocale()),
+    );
+    await expect(canvas.queryByRole('button', { name: m.thread_answer_clear() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.thread_answer_replace() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.conversation_write_reply() })).toBeNull();
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
+  },
+};
+
+export const QuestionAuthor: Story = {
+  args: { path: threadHref(questionThread), accountId: questionThread.authorId, prepareFixture: answered },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('button', { name: m.thread_answer_clear() })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.thread_answer_replace() })).toBeVisible();
+  },
+};
+
+export const WithheldAnswer: Story = {
+  args: {
+    ...guestQuestion,
+    prepareFixture: () => {
+      resetQuestionExamples();
+      seedAcceptedQuestionAnswer(1, { concealed: true });
+      return resetQuestionExamples;
+    },
+  },
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('heading', { level: 1, name: questionThread.title! });
+    await expect(canvasElement.querySelector('[data-slot="thread-accepted-answer"]')).toBeNull();
+    await expect(canvasElement.querySelector(`#post-${chosen.id}`)).toBeNull();
+    await expect(canvasElement.querySelector('[data-slot="accepted-reply"]')).toBeNull();
+  },
+};
+
+export const AnswerReturnInteraction: Story = {
+  tags: ['interaction'],
+  args: guestQuestion,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const jump = await canvas.findByRole('link', { name: m.rw_discussion_answer_jump() });
+    await userEvent.click(canvas.getByRole('button', { name: m.thread_branch_collapse({ count: 2 }) }));
+    const target = canvasElement.querySelector<HTMLElement>(`#post-${chosen.id}`)!;
+    await expect(target).not.toBeVisible();
+    jump.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(target).toHaveFocus());
+    await expect(
+      target.closest('[data-conversation-row]')?.querySelector('[data-slot="accepted-reply"]'),
+    ).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: m.thread_branch_return({ position: 1 }) }));
+    await expect(jump).toHaveFocus();
+
+    const activity = canvas.getByRole('link', {
+      name: m.board_thread_replies({ count: new Intl.NumberFormat(getLocale()).format(questionReplies.length) }),
+    });
+    activity.focus();
+    await userEvent.keyboard('{Enter}');
+    const first = canvasElement.querySelector<HTMLElement>(`#post-${questionReplies[0]!.id}`)!;
+    await waitFor(() => expect(first).toHaveFocus());
+    const back = canvas.getByRole('navigation', { name: m.thread_branch_return_navigation() });
+    const controls = first
+      .closest('[data-conversation-row]')!
+      .querySelector('[data-slot="conversation-row-controls"]')!;
+    await waitFor(() =>
+      expect(controls.getBoundingClientRect().top).toBeGreaterThanOrEqual(back.getBoundingClientRect().bottom),
+    );
+    await userEvent.click(within(back).getByRole('button', { name: m.thread_branch_return({ position: 1 }) }));
+    await expect(activity).toHaveFocus();
+  },
+};
+
+export const ResumeDraftInteraction: Story = {
+  tags: ['interaction'],
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const editor = await mountedReplyEditor(canvas);
+    const parent = conversationDiscussionReplies[0]!;
+    const post = canvasElement.querySelector<HTMLElement>(`#post-${parent.id}`)!;
+    await userEvent.click(within(post).getByRole('button', { name: m.thread_reply_to_post() }));
+    await waitFor(() => expect(editor).toHaveFocus());
+    await userEvent.keyboard('I missed that pause until our second reading.');
+    await userEvent.tab();
+    await userEvent.click(canvas.getByRole('link', { name: m.rw_discussion_last_reply() }));
+    await expect(canvasElement.querySelector(`#post-${conversationDiscussionReplies.at(-1)!.id}`)).toHaveFocus();
+    await userEvent.click(canvas.getByRole('button', { name: m.conversation_write_reply() }));
+    await waitFor(() => expect(editor).toHaveFocus());
+    await expect(editor).toHaveTextContent('I missed that pause');
+    const composer = canvas.getByRole('region', { name: m.thread_reply_label() });
+    await expect(within(composer).getByRole('link', { name: m.thread_reply_parent() })).toHaveAttribute(
+      'href',
+      `#post-${parent.id}`,
     );
   },
 };

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useId } from 'react';
+import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '@rezics/ui/shadcn/collapsible';
+import { ChevronDown } from 'lucide-react';
 import { personalRead } from '../../kernel/query';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -48,13 +49,15 @@ function HistoryRows({ scope, viewer }: { scope: CheckInScope; viewer: HistoryVi
     <ol role="list" aria-busy={query.isFetching || undefined} className="divide-y">
       {data.rows.map((row, index) => (
         <li key={`${row.day}:${row.kind}:${index}`} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2">
+          {data.rows[index - 1]?.day !== row.day && (
+            <time dateTime={row.day} className="basis-full pt-2 text-xs font-medium text-muted-foreground">
+              {m.checkin_day({ day: row.day })}
+            </time>
+          )}
           <div className="min-w-0">
             <p className="font-medium">
               {row.kind === 'award' ? m.checkin_history_award() : m.checkin_history_correction()}
             </p>
-            <time dateTime={row.day} className="text-muted-foreground">
-              {m.checkin_day({ day: row.day })}
-            </time>
             {row.kind === 'correction' && (
               <p className="text-muted-foreground">
                 {row.reason === 'source_withdrawn'
@@ -81,15 +84,17 @@ export function CheckInXpHistory({
   open: boolean;
   onToggle: () => void;
 }) {
-  const content = useId();
   return (
-    <div className="space-y-2">
-      <Button size="sm" type="button" variant="outline" aria-expanded={open} aria-controls={content} onClick={onToggle}>
+    <Collapsible open={open} onOpenChange={onToggle} className="border-t">
+      <CollapsibleTrigger
+        render={<Button type="button" variant="ghost" className="min-h-11 w-full justify-between px-0" />}
+      >
         {m.checkin_history()}
-      </Button>
-      <div id={content} role="region" aria-label={m.checkin_history()} hidden={!open} className="text-sm">
+        <ChevronDown aria-hidden="true" className={open ? 'size-4 rotate-180' : 'size-4'} />
+      </CollapsibleTrigger>
+      <CollapsibleContent role="region" aria-label={m.checkin_history()} className="text-sm">
         {open && <HistoryRows scope={scope} viewer={viewer} />}
-      </div>
-    </div>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }

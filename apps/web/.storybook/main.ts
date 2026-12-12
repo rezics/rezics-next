@@ -23,7 +23,7 @@ const zonesReview = process.env.STORYBOOK_REVIEW === 'zones';
 const achievementReview = process.argv[2] === 'dev' && process.env.STORYBOOK_PRIVATE_ACHIEVEMENTS === '1';
 const scopedReview = zonesReview || achievementReview;
 const storyLinkScript = readFileSync(new URL('./story-link-redirect.js', import.meta.url), 'utf8');
-const preserveStoryLinks = (head: string) => `<script>${storyLinkScript}</script>${head}`;
+const preserveStoryLinks = (head = '') => `<script>${storyLinkScript}</script>${head}`;
 const componentRefs =
   process.env.STORYBOOK_DISABLE_COMPONENT_REF === '1'
     ? {}

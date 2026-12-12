@@ -36,8 +36,10 @@ function page(entries: OwnMediaInventoryPage['entries'], nextCursor: string | nu
 }
 
 test('inventory pages keep sparse continuation distinct from terminal empty and reject repeated identities', () => {
-  expect(indexOwnMediaPage(page([], 'opaque-cursor'))).toMatchObject({ entries: [], nextCursor: 'opaque-cursor' });
-  expect(indexOwnMediaPage(page([], null)).nextCursor).toBeNull();
+  expect(indexOwnMediaPage(page([], 'opaque-cursor'))).toEqual({ entries: new Map(), nextCursor: 'opaque-cursor' });
+  expect(indexOwnMediaPage(page([], null))).toEqual({ entries: new Map(), nextCursor: null });
+  const image = entry({ purpose: 'knowledge-image' });
+  expect(indexOwnMediaPage(page([image])).entries.get(image.id)).toBe(image);
   expect(() => indexOwnMediaPage(page([entry(), entry()]))).toThrow();
 });
 

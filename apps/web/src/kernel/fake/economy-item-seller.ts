@@ -213,14 +213,20 @@ export const routes: FakeRoute[] = [
     story: async ({ request }) => {
       const fixture = admitted(request);
       if (!fixture) return;
-      const { itemId, generation: suppliedGeneration, assetId, amount } = await request.json();
+      const body: unknown = await request.json().catch(() => null);
       const key = commandKey(request);
       if (
         !key ||
-        itemId !== sellerItemId ||
-        suppliedGeneration !== generation ||
-        assetId !== sellerAssetId ||
-        amount !== sellerPrice
+        !body ||
+        typeof body !== 'object' ||
+        !('itemId' in body) ||
+        body.itemId !== sellerItemId ||
+        !('generation' in body) ||
+        body.generation !== generation ||
+        !('assetId' in body) ||
+        body.assetId !== sellerAssetId ||
+        !('amount' in body) ||
+        body.amount !== sellerPrice
       )
         return { status: 400, code: 'invalid_request' };
       if (fixture.listingKey === key) return { status: 200, listingId: sellerListingId };
@@ -238,9 +244,10 @@ export const routes: FakeRoute[] = [
     story: async ({ request }) => {
       const fixture = admitted(request);
       if (!fixture) return;
-      const { revision } = await request.json();
-      if (!commandKey(request)) return { status: 400, code: 'invalid_request' };
-      if (fixture.listing?.status !== 'open' || revision !== fixture.listing.revision)
+      const body: unknown = await request.json().catch(() => null);
+      if (!commandKey(request) || !body || typeof body !== 'object' || !('revision' in body))
+        return { status: 400, code: 'invalid_request' };
+      if (fixture.listing?.status !== 'open' || body.revision !== fixture.listing.revision)
         return { status: 409, code: 'conflict' };
       fixture.listing = { ...fixture.listing, status: 'cancelled', revision: '2' };
       return { status: 200, listingId: sellerListingId };

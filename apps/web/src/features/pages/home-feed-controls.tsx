@@ -8,7 +8,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button } from '@rezics/ui/shadcn/button';
 import { ListFilter } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -17,9 +17,10 @@ import type { FeedStream } from './home-feed-read';
 
 export const HomeFilterDialogContext = createContext<RefObject<HTMLDivElement | null> | undefined>(undefined);
 
-const focusable = 'button:not(:disabled), input:not(:disabled), select:not(:disabled), a[href], [tabindex="0"]';
+const focusable =
+  'button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), summary, a[href], [tabindex="0"]';
 const streamButton =
-  'relative h-auto min-h-10 whitespace-normal px-2 text-sm text-muted-foreground aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:after:absolute aria-pressed:after:inset-x-2 aria-pressed:after:bottom-0 aria-pressed:after:h-0.5 aria-pressed:after:bg-current sm:px-3';
+  'relative h-auto min-h-11 max-w-full px-2 text-base whitespace-normal text-muted-foreground aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:after:absolute aria-pressed:after:inset-x-2 aria-pressed:after:bottom-0 aria-pressed:after:h-0.5 aria-pressed:after:bg-primary sm:px-3';
 function targets(panel: HTMLElement) {
   return [...panel.querySelectorAll<HTMLElement>(focusable)].filter((node) => !node.closest('[hidden], [inert]'));
 }
@@ -38,6 +39,7 @@ export function HomeFeedControls({
   signedIn,
   busy,
   onSelect,
+  hasFilters,
   open,
   onOpenChange,
   id,
@@ -52,6 +54,7 @@ export function HomeFeedControls({
   signedIn: boolean;
   busy: boolean;
   onSelect: ((stream: FeedStream) => void) | undefined;
+  hasFilters: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   id: string;
@@ -139,7 +142,7 @@ export function HomeFeedControls({
     if (!open) return;
     const document = popup.current!.ownerDocument;
     const outside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !wrapper.current?.contains(event.target)) changeOpen(false, 'preserve');
+      if (event.target instanceof Node && !wrapper.current?.contains(event.target)) changeOpen(false, 'restore');
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && !event.defaultPrevented) {
@@ -186,15 +189,15 @@ export function HomeFeedControls({
   const context = selections.length ? m.home_filter_context({ stream: streamLabel }, options) : streamLabel;
   return (
     <div ref={wrapper} className="relative min-w-0">
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border pb-1">
-        {signedIn ? (
+      <div className="flex min-h-11 min-w-0 flex-wrap items-center justify-between gap-x-1 gap-y-1 border-b border-border">
+        {signedIn && onSelect ? (
           <nav aria-label={m.nav_home({}, options)} className="flex min-w-0 flex-wrap items-center gap-1">
             <Button
               variant="ghost"
               className={streamButton}
               aria-pressed={stream === 'home'}
-              disabled={busy}
-              onClick={() => onSelect?.('home')}
+              aria-disabled={busy}
+              onClick={() => !busy && onSelect('home')}
             >
               {m.nav_home({}, options)}
             </Button>
@@ -202,41 +205,37 @@ export function HomeFeedControls({
               variant="ghost"
               className={streamButton}
               aria-pressed={stream === 'following'}
-              disabled={busy}
-              onClick={() => onSelect?.('following')}
+              aria-disabled={busy}
+              onClick={() => !busy && onSelect('following')}
             >
               {m.home_feed_following({}, options)}
             </Button>
           </nav>
         ) : (
-          <h2 className="text-lg font-semibold">{m.home_feed_discovery({}, options)}</h2>
+          <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
+            {signedIn ? streamLabel : m.home_feed_discovery({}, options)}
+          </h2>
         )}
-        <div className="flex min-w-0 flex-wrap items-center gap-1">
-          <a
-            href={`/${locale}/discussions`}
-            className={`${buttonVariants({ variant: 'ghost' })} h-auto min-h-10 whitespace-normal px-2 text-muted-foreground sm:px-3`}
-          >
-            {m.board_directory_discussion({}, options)}
-          </a>
+        {hasFilters ? (
           <Button
             ref={trigger}
             type="button"
             variant="ghost"
-            className="h-auto min-h-10 whitespace-normal px-2 sm:px-3"
+            className="h-auto min-h-10 max-w-full px-2 whitespace-normal sm:px-3"
             aria-expanded={open}
             aria-controls={id}
             aria-haspopup="dialog"
             onClick={() => changeOpen(!open, 'preserve')}
           >
             <ListFilter aria-hidden="true" />
-            {open ? m.search_close_filters({}, options) : m.search_filters({}, options)}
+            {m.search_filters({}, options)}
             {selections.length ? (
               <span aria-hidden="true" className="rounded-full bg-muted px-2 tabular-nums">
                 {new Intl.NumberFormat(locale).format(selections.length)}
               </span>
             ) : null}
           </Button>
-        </div>
+        ) : null}
       </div>
       {selections.length || legacySummary?.length ? (
         <div className="space-y-2 pt-3">
@@ -261,7 +260,7 @@ export function HomeFeedControls({
           data-home-filter-backdrop
           aria-hidden="true"
           className="fixed inset-0 z-40 bg-black/40"
-          onClick={() => changeOpen(false, 'preserve')}
+          onClick={() => changeOpen(false, 'restore')}
         />
       ) : null}
       <div
@@ -276,11 +275,11 @@ export function HomeFeedControls({
         data-home-filter-surface={phone ? 'sheet' : 'panel'}
         className={
           open
-            ? 'fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] min-w-0 flex-col rounded-t-lg border border-border bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none [overflow-wrap:anywhere] sm:absolute sm:inset-s-auto sm:inset-e-0 sm:top-full sm:bottom-auto sm:mt-2 sm:max-h-[min(80dvh,48rem)] sm:w-full sm:max-w-xl sm:rounded-lg'
+            ? 'fixed inset-x-0 bottom-0 z-50 flex max-h-[90dvh] min-w-0 flex-col rounded-t-lg border border-border bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 outline-none [overflow-wrap:anywhere] sm:absolute sm:inset-s-auto sm:inset-e-0 sm:top-full sm:bottom-auto sm:mt-2 sm:max-h-[min(70dvh,42rem)] sm:w-full sm:max-w-xl sm:rounded-lg'
             : 'hidden'
         }
         onKeyDown={(event) => {
-          if (!phone || event.key !== 'Tab' || !popup.current) return;
+          if (event.key !== 'Tab' || !popup.current || event.defaultPrevented) return;
           const buttons = targets(popup.current);
           const first = buttons[0];
           const last = buttons.at(-1);
@@ -316,10 +315,13 @@ export function HomeFeedControls({
             {m.home_filter_help({}, options)}
           </p>
         </div>
-        <div ref={panelRef} className="min-h-0 space-y-5 overflow-y-auto overscroll-contain p-4">
+        <div
+          ref={panelRef}
+          className="min-h-0 divide-y divide-border/60 overflow-y-auto overscroll-contain px-4 [&>section]:py-4 [&_button]:h-auto [&_button]:min-h-7 [&_button]:max-w-full [&_button]:whitespace-normal"
+        >
           <HomeFilterDialogContext.Provider value={popup}>{children}</HomeFilterDialogContext.Provider>
         </div>
-        <div className="max-h-[35dvh] shrink-0 space-y-2 overflow-y-auto border-t border-border p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <div className="max-h-[28dvh] shrink-0 space-y-2 overflow-y-auto border-t border-border p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <p className="text-sm text-muted-foreground">{context}</p>
           {selections.length ? (
             <div className="space-y-2">

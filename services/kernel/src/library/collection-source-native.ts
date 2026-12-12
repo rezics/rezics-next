@@ -39,7 +39,11 @@ import type { NativeSourceIdentity } from './native-source-custody.ts';
 import type { WorkAllowance, WorkDimensions, WorkReceipt } from './contract/index.ts';
 import { grantCapable } from './account-grant.ts';
 import { admittedOwnerWorkingSource } from './owner-filter-working-source.ts';
-import { instrumentNativeCollectionWork, NativeCollectionWork } from './collection-native-work.ts';
+import {
+  CollectionSourceLedger,
+  instrumentNativeCollectionWork,
+  NativeCollectionWork,
+} from './collection-native-work.ts';
 import {
   assertLibraryIdentityWork,
   assertLibraryIdentityResources,
@@ -1024,10 +1028,12 @@ export function readNativeCollectionScopeIdentity(pool: Pool, input: Ref & Optio
     }),
   }));
 }
-export function authorizeNativeCollectionMetadata(
+type CollectionAuthority = Options & { access: Access; actor: Actor; at: AuthoritativeTime };
+
+export async function authorizeNativeCollectionMetadata(
   pool: Pool,
   metadata: NativeCollectionMetadata,
-  context: Options & { access: Access; actor: Actor; at: AuthoritativeTime },
+  context: CollectionAuthority,
 ) {
   if (context.tx) throw new ProblemError('semantic_not_ready');
   authoritativeTimeValue(context.at);
@@ -1047,22 +1053,56 @@ export function authorizeNativeCollectionMetadata(
   const owner = workingMetadata.has(metadata) ? admittedOwnerWorkingSource(pool, metadata.collectionId) : undefined;
   if (workingMetadata.has(metadata) && (!owner || owner.actor !== context.actor || owner.at !== context.at))
     throw new ProblemError('not_found');
-  return call(pool, context, async (work) => {
-    const access = accessRoot(context.access);
-    try {
-      await admitGroup({
+  const gate = await readCollectionGate(pool, context);
+  if (!gate.admitted) return { authorized: false, work: gate.work };
+  const ledger = new CollectionSourceLedger(context.allowance, context.deadline);
+  ledger.take(gate.work);
+  try {
+    const { authorized } = await ledger.run((allowance) =>
+      authorizeCollectionResource(pool, metadata, { ...context, allowance }, !!owner),
+    );
+    return { authorized, work: ledger.receipt() };
+  } catch (error) {
+    if (error instanceof Error) Object.defineProperty(error, 'work', { value: ledger.receipt(), configurable: true });
+    throw error;
+  }
+}
+
+/** Admission to the Collections surface alone grants no authority over a Collection or its members. */
+export async function readCollectionGate(pool: Pool, context: CollectionAuthority) {
+  const ledger = new CollectionSourceLedger(context.allowance, context.deadline);
+  try {
+    // Access prepares both gate actions from one current membership inverse. Charge the native
+    // declaration and the dispatched SQL against the same shrinking Source reservation.
+    await ledger.authorize((work) =>
+      admitGroup({
         pool,
-        access: () => access,
+        access: () => accessRoot(context.access),
         actor: context.actor,
         group: 'collections',
         clientAction: 'collection:read',
         deadline: context.deadline,
         clock: () => new Date(authoritativeTimeValue(context.at)),
-      });
-    } catch (error) {
-      if (error instanceof PlatformClosedError) return { authorized: false };
-      throw error;
-    }
+        time: context.at,
+        work,
+      }),
+    );
+    return { admitted: true, work: ledger.receipt() };
+  } catch (error) {
+    if (error instanceof PlatformClosedError) return { admitted: false, work: ledger.receipt() };
+    if (error instanceof Error) Object.defineProperty(error, 'work', { value: ledger.receipt(), configurable: true });
+    throw error;
+  }
+}
+
+function authorizeCollectionResource(
+  pool: Pool,
+  metadata: NativeCollectionMetadata,
+  context: CollectionAuthority,
+  owner: boolean,
+) {
+  return call(pool, context, async (work) => {
+    const access = accessRoot(context.access);
     let current: NativeCollectionMetadata | null = null,
       failure: unknown;
     const eligibility = createResourcePublicEligibility({

@@ -1,4 +1,11 @@
-import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { Input } from '@rezics/ui/shadcn/input';
+import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
+import { Skeleton } from '@rezics/ui/shadcn/skeleton';
+import { Progress } from '@rezics/ui/shadcn/progress';
+import { Check, ArrowUpRight } from 'lucide-react';
+import { getLocale } from '../../paraglide/runtime.js';
+import { keepPreviousData, skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { personalRead } from '../../kernel/query';
@@ -94,21 +101,37 @@ function ScopePanel({
 
   return (
     <section aria-labelledby={heading} aria-busy={read.isFetching || undefined} className="min-w-0 space-y-4">
-      <h2 id={heading} className="text-lg font-semibold wrap-anywhere">
-        {title}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <h2 id={heading} className="min-w-0 text-xl font-semibold wrap-anywhere">
+          {title}
+        </h2>
+        {scope.kind === 'realm' && data && (
+          <a
+            href={`/${getLocale()}/realms/${encodeURIComponent(scope.realmId)}`}
+            className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
+          >
+            {m.my_realms_open()}
+            <ArrowUpRight className="size-4" aria-hidden="true" />
+          </a>
+        )}
+      </div>
       {read.isPending ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          {m.checkin_scope_loading()}
-        </p>
+        <div role="status" className="space-y-3">
+          <span className="sr-only">{m.checkin_scope_loading()}</span>
+          <Skeleton aria-hidden="true" className="h-11 w-28 rounded-full motion-reduce:animate-none" />
+          <Skeleton aria-hidden="true" className="h-4 w-3/4 motion-reduce:animate-none" />
+        </div>
       ) : data ? (
         <>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Button
               type="button"
+              className="min-h-11"
+              variant={data.checkedIn ? 'secondary' : 'default'}
               disabled={!canSubmit || data.checkedIn}
               onClick={() => void run({ kind: 'check-in' })}
             >
+              {data.checkedIn && <Check aria-hidden="true" className="size-4" />}
               {data.checkedIn ? m.checkin_complete() : m.checkin_action()}
             </Button>
             <time dateTime={data.day} className="text-sm text-muted-foreground">
@@ -116,23 +139,42 @@ function ScopePanel({
             </time>
           </div>
           {data.xp ? (
-            <div className="space-y-3 border-t pt-4">
-              <h3 className="text-sm font-semibold">
-                {data.xp.task.id === 'catalogue_adoption' ? m.checkin_task_catalogue() : m.checkin_task_space()}
+            <div className="space-y-3">
+              <div className="space-y-2 border-y py-4 text-sm tabular-nums">
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <p className="font-semibold">
+                    {m.checkin_xp({ level: data.xp.progress.level, xp: data.xp.progress.totalXp })}
+                  </p>
+                  {data.xp.progress.nextLevelXp !== null && (
+                    <p className="text-muted-foreground">
+                      {m.checkin_xp_to_level({
+                        level: data.xp.progress.level + 1,
+                        remaining: data.xp.progress.nextLevelXp - data.xp.progress.totalXp,
+                      })}
+                    </p>
+                  )}
+                </div>
+                {data.xp.progress.nextLevelXp !== null && (
+                  <Progress
+                    className="[&_[data-slot=progress-track]]:h-1.5"
+                    aria-label={m.checkin_xp({ level: data.xp.progress.level, xp: data.xp.progress.totalXp })}
+                    aria-valuetext={m.checkin_xp_to_level({
+                      level: data.xp.progress.level + 1,
+                      remaining: data.xp.progress.nextLevelXp - data.xp.progress.totalXp,
+                    })}
+                    max={data.xp.progress.nextLevelXp}
+                    value={data.xp.progress.totalXp}
+                  />
+                )}
+              </div>
+              <h3 className="font-medium leading-snug">
+                {data.xp.task.id === 'catalogue_adoption' ? m.checkin_task_catalogue() : m.rw_personal_realm_task()}
               </h3>
-              <p className="text-sm text-muted-foreground">
-                {m.checkin_xp({ level: data.xp.progress.level, xp: data.xp.progress.totalXp })}
-              </p>
-              {data.xp.progress.nextLevelXp !== null && (
-                <p className="text-sm text-muted-foreground">
-                  {m.checkin_xp_to_level({
-                    level: data.xp.progress.level + 1,
-                    remaining: data.xp.progress.nextLevelXp - data.xp.progress.totalXp,
-                  })}
-                </p>
-              )}
               {data.xp.task.completed ? (
-                <p className="text-sm">{m.checkin_task_complete()}</p>
+                <p className="flex items-center gap-2 text-sm" role="status">
+                  <Check aria-hidden="true" className="size-4" />
+                  {m.checkin_task_complete()}
+                </p>
               ) : data.checkedIn ? (
                 <form
                   className="space-y-2"
@@ -148,19 +190,20 @@ function ScopePanel({
                     {m.checkin_subject_hint()} {scope.kind === 'realm' && m.checkin_realm_subject_hint()}
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    <input
+                    <Input
                       id={subjectInput}
                       aria-describedby={subjectHint}
+                      aria-invalid={!!subjectAddress.trim() && !subjectId}
                       value={subjectAddress}
                       onChange={(event) => setSubjectAddress(event.currentTarget.value)}
                       maxLength={checkInSubjectInputLimit}
                       autoCapitalize="none"
                       autoCorrect="off"
                       spellCheck={false}
-                      className="min-h-10 min-w-0 flex-1 basis-44 rounded-md border bg-background px-3 text-sm"
+                      className="min-h-11 min-w-0 flex-1 basis-44"
                       disabled={busy}
                     />
-                    <Button type="submit" variant="outline" disabled={!canSubmit || !subjectId}>
+                    <Button type="submit" className="min-h-11" disabled={!canSubmit || !subjectId}>
                       {m.checkin_claim()}
                     </Button>
                   </div>
@@ -207,15 +250,23 @@ function ScopePanel({
   );
 }
 
-function CheckInScopes({ viewer, preselectedRealmId }: { viewer: Viewer; preselectedRealmId: string | undefined }) {
+type RealmSelection = {
+  preselectedRealmId?: string | undefined;
+  onSelectRealm?: ((realm: string) => void) | undefined;
+};
+
+function CheckInScopes({ viewer, preselectedRealmId, onSelectRealm }: RealmSelection & { viewer: Viewer }) {
   const heading = useId();
   const selectId = useId();
-  const [selected, select] = useState(preselectedRealmId ?? '');
+  const [realmFirst] = useState(!!preselectedRealmId);
+  const [localRealm, select] = useState(preselectedRealmId ?? '');
+  const selected = onSelectRealm ? (preselectedRealmId ?? '') : localRealm;
   const [historyScope, setHistoryScope] = useState<string | null>(null);
   const [cursors, setCursors] = useState<string[]>([]);
   const cursor = cursors.at(-1);
   const query = useQuery({
     ...personalRead,
+    placeholderData: keepPreviousData,
     queryKey: ['check-in-realms', viewer.observation.subject, viewer.observation.id, cursor],
     queryFn: ({ signal }) => readCheckInRealms({ data: { subject: viewer.observation.subject, cursor }, signal }),
     gcTime: 0,
@@ -223,11 +274,11 @@ function CheckInScopes({ viewer, preselectedRealmId }: { viewer: Viewer; presele
     refetchOnWindowFocus: 'always',
     refetchOnReconnect: 'always',
   });
-  const page =
-    viewer.current() && !query.isFetching && !query.isError && query.data?.kind === 'ready' ? query.data : null;
+  useLoadingFeedback(query.isPlaceholderData);
+  const page = viewer.current() && !query.isError && query.data?.kind === 'ready' ? query.data : null;
   const preselection = useQuery({
     ...personalRead,
-    queryKey: ['check-in-space', viewer.observation.subject, viewer.observation.id, preselectedRealmId],
+    queryKey: ['check-in-realm', viewer.observation.subject, viewer.observation.id, preselectedRealmId],
     queryFn: preselectedRealmId
       ? ({ signal }) =>
           readCheckInRealm({ data: { subject: viewer.observation.subject, realmId: preselectedRealmId }, signal })
@@ -240,7 +291,6 @@ function CheckInScopes({ viewer, preselectedRealmId }: { viewer: Viewer; presele
   const preselected =
     preselectedRealmId &&
     viewer.current() &&
-    !preselection.isFetching &&
     !preselection.isError &&
     preselection.data?.kind === 'ready' &&
     preselection.data.realm.id === preselectedRealmId
@@ -251,7 +301,8 @@ function CheckInScopes({ viewer, preselectedRealmId }: { viewer: Viewer; presele
   const next = page?.next;
   const currentRealm = realms.find((realm) => realm.id === selected);
   function selectRealm(realmId: string) {
-    select(realmId);
+    if (onSelectRealm) onSelectRealm(realmId);
+    else select(realmId);
     setHistoryScope((active) => (active === 'global' ? active : null));
   }
   function toggleHistory(scopeId: string) {
@@ -261,110 +312,134 @@ function CheckInScopes({ viewer, preselectedRealmId }: { viewer: Viewer; presele
     selectRealm('');
     setCursors(next);
   }
-  return (
-    <div className="grid items-start gap-6 lg:grid-cols-2 lg:gap-8">
-      <ScopePanel
-        title={m.checkin_global()}
-        scope={{ kind: 'global' }}
-        viewer={viewer}
-        historyOpen={historyScope === 'global'}
-        onToggleHistory={() => toggleHistory('global')}
-      />
-      <div className="min-w-0 space-y-4">
-        <section aria-labelledby={heading} className="space-y-3">
-          <h2 id={heading} className="text-lg font-semibold">
-            {m.checkin_realm()}
-          </h2>
-          {selected === preselectedRealmId && !preselected && (
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <p role="status">
-                {preselection.isPending || preselection.isFetching
-                  ? m.checkin_scope_loading()
-                  : preselection.data?.kind === 'denied'
-                    ? m.checkin_denied()
-                    : m.checkin_unavailable()}
-              </p>
-              {!preselection.isPending && !preselection.isFetching && preselection.data?.kind !== 'denied' && (
-                <Button size="sm" type="button" variant="outline" onClick={() => void preselection.refetch()}>
-                  {m.checkin_retry()}
-                </Button>
-              )}
-            </div>
-          )}
-          {realms.length ? (
-            <div className="space-y-2">
-              <label htmlFor={selectId} className="block text-sm font-medium">
-                {m.checkin_realm_label()}
-              </label>
-              <select
-                id={selectId}
-                value={currentRealm?.id ?? ''}
-                onChange={(event) => selectRealm(event.currentTarget.value)}
-                className="min-h-10 w-full min-w-0 rounded-md border bg-background px-3 text-sm"
-              >
-                <option value="">{m.checkin_realm_choose()}</option>
-                {realms.map((realm) => (
-                  <option key={realm.id} value={realm.id}>
-                    {realm.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ) : (
-            <div className="flex flex-wrap items-center gap-2 text-sm">
-              <p role="status">
-                {query.isPending || query.isFetching
-                  ? m.checkin_scope_loading()
+  const globalPanel = (
+    <ScopePanel
+      title={m.checkin_global()}
+      scope={{ kind: 'global' }}
+      viewer={viewer}
+      historyOpen={historyScope === 'global'}
+      onToggleHistory={() => toggleHistory('global')}
+    />
+  );
+  const realmPanel = (
+    <div className="min-w-0 space-y-4">
+      <section aria-labelledby={heading} className="space-y-3">
+        <h2 id={heading} className="text-xl font-semibold">
+          {m.checkin_realm()}
+        </h2>
+        {selected === preselectedRealmId && !preselected && (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <p role="status">
+              {preselection.isPending || preselection.isFetching
+                ? m.checkin_scope_loading()
+                : preselection.data?.kind === 'denied'
+                  ? m.checkin_denied()
+                  : m.checkin_unavailable()}
+            </p>
+            {!preselection.isPending && !preselection.isFetching && preselection.data?.kind !== 'denied' && (
+              <Button size="sm" type="button" variant="outline" onClick={() => void preselection.refetch()}>
+                {m.checkin_retry()}
+              </Button>
+            )}
+          </div>
+        )}
+        {realms.length ? (
+          <div className="space-y-2">
+            <label htmlFor={selectId} className="sr-only">
+              {m.checkin_realm_label()}
+            </label>
+            <NativeSelect
+              disabled={query.isPlaceholderData}
+              id={selectId}
+              value={currentRealm?.id ?? ''}
+              onChange={(event) => selectRealm(event.currentTarget.value)}
+              className="w-full min-w-0 max-w-full [&_select]:min-h-11 [&_select]:truncate"
+            >
+              <NativeSelectOption value="">{m.checkin_realm_choose()}</NativeSelectOption>
+              {realms.map((realm) => (
+                <NativeSelectOption key={realm.id} value={realm.id}>
+                  {realm.name}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
+        ) : null}
+        {(!realms.length || !page) && (
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <p role="status">
+              {query.isPending || query.isFetching
+                ? m.checkin_scope_loading()
+                : query.data?.kind === 'denied'
+                  ? m.checkin_denied()
                   : page
                     ? m.checkin_no_realms()
                     : m.checkin_unavailable()}
-              </p>
-              {!page &&
-                !query.isPending &&
-                !query.isFetching &&
-                query.data?.kind !== 'denied' &&
-                (query.data?.kind === 'restart' ? (
-                  <Button size="sm" type="button" variant="outline" onClick={() => showPage([])}>
-                    {m.checkin_restart_realms()}
-                  </Button>
-                ) : (
-                  <Button size="sm" type="button" variant="outline" onClick={() => void query.refetch()}>
-                    {m.checkin_retry()}
-                  </Button>
-                ))}
-            </div>
-          )}
-          {page && (cursors.length > 0 || next) && (
-            <div className="flex flex-wrap gap-2">
-              {cursors.length > 0 && (
-                <Button size="sm" type="button" variant="outline" onClick={() => showPage(cursors.slice(0, -1))}>
-                  {m.checkin_previous_realms()}
+            </p>
+            {!page &&
+              !query.isPending &&
+              !query.isFetching &&
+              query.data?.kind !== 'denied' &&
+              (query.data?.kind === 'restart' ? (
+                <Button size="sm" type="button" variant="outline" onClick={() => showPage([])}>
+                  {m.checkin_restart_realms()}
                 </Button>
-              )}
-              {next && (
-                <Button size="sm" type="button" variant="outline" onClick={() => showPage([...cursors, next])}>
-                  {m.checkin_next_realms()}
+              ) : (
+                <Button size="sm" type="button" variant="outline" onClick={() => void query.refetch()}>
+                  {m.checkin_retry()}
                 </Button>
-              )}
-            </div>
-          )}
-        </section>
-        {currentRealm && (
-          <ScopePanel
-            key={currentRealm.id}
-            title={currentRealm.name}
-            scope={{ kind: 'realm', realmId: currentRealm.id }}
-            viewer={viewer}
-            historyOpen={historyScope === currentRealm.id}
-            onToggleHistory={() => toggleHistory(currentRealm.id)}
-          />
+              ))}
+          </div>
         )}
+        {page && (cursors.length > 0 || next) && (
+          <div className="flex flex-wrap gap-2">
+            {cursors.length > 0 && (
+              <Button
+                size="sm"
+                type="button"
+                variant="outline"
+                disabled={query.isPlaceholderData}
+                onClick={() => showPage(cursors.slice(0, -1))}
+              >
+                {m.checkin_previous_realms()}
+              </Button>
+            )}
+            {next && (
+              <Button
+                size="sm"
+                type="button"
+                variant="outline"
+                disabled={query.isPlaceholderData}
+                onClick={() => showPage([...cursors, next])}
+              >
+                {m.checkin_next_realms()}
+              </Button>
+            )}
+          </div>
+        )}
+      </section>
+      {currentRealm && (
+        <ScopePanel
+          key={currentRealm.id}
+          title={currentRealm.name}
+          scope={{ kind: 'realm', realmId: currentRealm.id }}
+          viewer={viewer}
+          historyOpen={historyScope === currentRealm.id}
+          onToggleHistory={() => toggleHistory(currentRealm.id)}
+        />
+      )}
+    </div>
+  );
+  return (
+    <div className="grid min-w-0 items-start gap-6 border-t pt-5 lg:grid-cols-2 lg:gap-8">
+      {realmFirst ? realmPanel : globalPanel}
+      <div className="min-w-0 border-t pt-5 lg:border-s lg:border-t-0 lg:ps-8 lg:pt-0">
+        {realmFirst ? globalPanel : realmPanel}
       </div>
     </div>
   );
 }
 
-export function CheckInCurrent({ preselectedRealmId }: { preselectedRealmId?: string | undefined }) {
+export function CheckInCurrent({ preselectedRealmId, onSelectRealm }: RealmSelection) {
   const queryClient = useQueryClient();
   const owner = browserObservation(queryClient);
   const snapshot = useSyncExternalStore(owner.subscribe, owner.getSnapshot, owner.getServerSnapshot);
@@ -372,14 +447,15 @@ export function CheckInCurrent({ preselectedRealmId }: { preselectedRealmId?: st
   const observation =
     snapshot.state === 'signed-in' && snapshot.observation.subject === session.subject ? snapshot.observation : null;
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-5 pb-6">
+    <div className="mx-auto w-full min-w-0 max-w-4xl space-y-5 pb-6 wrap-anywhere">
       <header className="space-y-2">
         <PageHeading>{m.checkin_title()}</PageHeading>
         <p className="text-sm text-muted-foreground">{m.checkin_intro()}</p>
       </header>
       {observation ? (
         <CheckInScopes
-          key={`${observation.subject}:${observation.id}:${preselectedRealmId ?? ''}`}
+          key={`${observation.subject}:${observation.id}`}
+          onSelectRealm={onSelectRealm}
           preselectedRealmId={preselectedRealmId}
           viewer={{ observation, csrfToken: session.csrfToken, current: () => owner.getSnapshot() === snapshot }}
         />
