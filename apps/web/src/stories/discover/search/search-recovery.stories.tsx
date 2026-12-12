@@ -9,6 +9,7 @@ import releaseRecording from '../../../kernel/recorded/definitions-release.json'
 import { discoveryExample } from '../../../kernel/fake/search-discovery';
 import { conditionMetadata } from '../../../search/condition-editor-model';
 import { SearchPage, type SearchPageData } from '../../../search/search';
+import { QuerySharePreview } from '../../../search/query-share-preview';
 import { discoveryRequest } from '../../../search/search-request';
 import { discoverySearchHref, searchLoaderDeps } from '../../../search/search-params';
 import {
@@ -78,6 +79,57 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+export const SelectSearchLink: Story = {
+  name: 'Select a filtered search link without clipboard access',
+  render: () => {
+    const params = new URLSearchParams({ q: state.query, condition: JSON.stringify(tree) });
+    for (const kind of state.kinds!) params.append('kinds', kind);
+    for (const language of state.languages!) params.append('language', language);
+    return (
+      <PatternStory visitor="Signed In" path={discoverySearchHref(getLocale(), state)}>
+        <AppShell>
+          <QuerySharePreview
+            locale={getLocale()}
+            changed
+            prepare={async () => ({
+              viewer: 'signed-in',
+              action: 'allowed',
+              reason: 'ready',
+              document: {
+                text: state.query,
+                filter: JSON.stringify(discoveryRequest(state, []).filter),
+                languages: state.languages!,
+                sort: null,
+              },
+              parameters: params.toString(),
+              selections: [],
+            })}
+          />
+        </AppShell>
+      </PatternStory>
+    );
+  },
+  play: async ({ canvas, userEvent }) => {
+    const trigger = await canvas.findByRole('button', { name: m.search_share_action() });
+    await waitFor(() => expect(trigger).toBeEnabled());
+    await userEvent.click(trigger);
+    const panel = within(await canvas.findByRole('region', { name: m.search_share_action() }));
+    const link = (await panel.findByRole('textbox', { name: m.rwsearchshare_url() })) as HTMLTextAreaElement;
+    const url = new URL(link.value);
+    await expect(url.pathname).toBe(`/${getLocale()}/search`);
+    await expect(url.searchParams.get('cursor')).toBeNull();
+    await expect(url.searchParams.get('q')).toBe(state.query);
+    await expect(url.searchParams.getAll('language')).toEqual(state.languages);
+    await expect(url.searchParams.getAll('kinds')).toEqual(state.kinds);
+    await expect(url.searchParams.get('condition')).toBe(JSON.stringify(tree));
+    await userEvent.click(panel.getByRole('button', { name: m.search_share_select() }));
+    await expect(link).toHaveFocus();
+    await expect(link.value.slice(link.selectionStart, link.selectionEnd)).toBe(link.value);
+    await userEvent.keyboard('{Escape}');
+    await expect(trigger).toHaveFocus();
+  },
+};
 
 function Journey({
   response,
