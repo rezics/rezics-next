@@ -11043,6 +11043,7 @@
   "realm_members_retired": "此次访问已过时。请重新打开成员页面以获取当前访问权限。",
   "realm_members_retry_command": "重试此请求",
   "realm_members_retry_page": "重试此页",
+  "rm_review_refresh_account": "刷新账号",
   "realm_members_retry_selected": "重试所选账号",
   "realm_members_selected_account_in_realm": "Realm {realm} 中的已选账号 {account}。",
   "realm_members_selected_failed": "所选账号无法加载。请重试此账号。",

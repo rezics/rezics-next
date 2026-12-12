@@ -11043,6 +11043,7 @@
   "realm_members_retired": "この閲覧は最新ではありません。現在のアクセスを得るには、メンバーをもう一度開いてください。",
   "realm_members_retry_command": "このリクエストを再試行",
   "realm_members_retry_page": "ページを再試行",
+  "rm_review_refresh_account": "アカウントを更新",
   "realm_members_retry_selected": "選択したアカウントを再試行",
   "realm_members_selected_account_in_realm": "Realm {realm} の選択したアカウント: {account}。",
   "realm_members_selected_failed": "選択したアカウントを読み込めませんでした。このアカウントを再試行してください。",

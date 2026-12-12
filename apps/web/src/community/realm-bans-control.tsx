@@ -45,7 +45,7 @@ import {
 } from './realm-ban-current-view';
 import { useCommunityManagementAdmission } from './community-management';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
-import type { SelectedRealmMember } from './members/selected-account';
+import { useMemberRefreshBlock, type SelectedRealmMember } from './members/selected-account';
 import { ManagementRow, ManagementReview } from './members/management-ui';
 
 export type RealmBansControlProps = {
@@ -1009,6 +1009,16 @@ function RealmBansVisit({
   }
 
   const disabled = busy || retry !== null;
+  useMemberRefreshBlock(
+    disabled ||
+      view.state === 'loading' ||
+      receipts.length > 0 ||
+      selectedReview !== null ||
+      confirm !== null ||
+      banConfirm ||
+      !!(query || reason || expiryDraft || selected) ||
+      target.state === 'pending',
+  );
   const lookupDisabled = disabled || !query.trim() || target.state === 'pending';
   const writeDenied =
     result &&

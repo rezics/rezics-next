@@ -11043,6 +11043,7 @@
   "realm_members_retired": "이 방문은 최신이 아닙니다. 현재 접근 권한을 받으려면 멤버를 다시 여세요.",
   "realm_members_retry_command": "이 요청 다시 시도",
   "realm_members_retry_page": "페이지 다시 시도",
+  "rm_review_refresh_account": "계정 새로고침",
   "realm_members_retry_selected": "선택한 계정 다시 시도",
   "realm_members_selected_account_in_realm": "Realm {realm}의 선택한 계정: {account}.",
   "realm_members_selected_failed": "선택한 계정을 불러오지 못했습니다. 이 계정을 다시 시도하세요.",

@@ -11043,6 +11043,7 @@
   "realm_members_retired": "This visit is out of date. Open Members again to get current access.",
   "realm_members_retry_command": "Retry this request",
   "realm_members_retry_page": "Retry page",
+  "rm_review_refresh_account": "Refresh account",
   "realm_members_retry_selected": "Retry selected account",
   "realm_members_selected_account_in_realm": "Selected account {account} in Realm {realm}.",
   "realm_members_selected_failed": "The selected account could not be loaded. Retry this account.",

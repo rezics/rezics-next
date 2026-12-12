@@ -1,4 +1,16 @@
-import { createContext } from 'react';
+import { createContext, useContext, useLayoutEffect, type Dispatch, type SetStateAction } from 'react';
+
+// A selected read unmounts the controls. Each owner independently protects its local work.
+export const MemberRefreshBlocks = createContext<Dispatch<SetStateAction<number>> | null>(null);
+
+export function useMemberRefreshBlock(active: boolean) {
+  const setBlocks = useContext(MemberRefreshBlocks);
+  useLayoutEffect(() => {
+    if (!active || !setBlocks) return;
+    setBlocks((count) => count + 1);
+    return () => setBlocks((count) => count - 1);
+  }, [active, setBlocks]);
+}
 
 /** Narrow bridge for the existing Realm ban Panel; it carries one current selected identity only. */
 export type SelectedRealmMember = Readonly<{
