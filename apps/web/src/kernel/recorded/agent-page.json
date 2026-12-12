@@ -233,12 +233,6 @@
         }
       },
       {
-        "type": "ThreadList",
-        "props": {
-          "id": "threads"
-        }
-      },
-      {
         "type": "CollectionList",
         "props": {
           "id": "lists",

@@ -25,7 +25,10 @@ MARKS = ("start", "start-page-app", "create-page", "read-fixture-account", "open
          "confirm-signed-in-menu", "await-website-document", "signed", "first", "next", "next-loaded",
          "reply", "reply-visible", "back", "back-loaded", "returned")
 SEGMENTS = (
-    ("sign-in", "start", "signed"), ("open-to-form", "open-sign-in", "hydrate-sign-in"),
+    ("sign-in", "start", "signed"), ("auth-app", "start-page-app", "create-page"),
+    ("create-and-lookup", "create-page", "open-sign-in"), ("open-to-signed", "open-sign-in", "signed"),
+    ("open-to-first", "open-sign-in", "first"), ("open-to-form", "open-sign-in", "hydrate-sign-in"),
+    ("auth-hydration", "hydrate-sign-in", "fill-sign-in"), ("fill", "fill-sign-in", "submit-sign-in"),
     ("submit-to-callback", "submit-sign-in", "hydrate-website"),
     ("web-hydration", "hydrate-website", "confirm-signed-in-menu"),
     ("inbox-after-sign-in", "signed", "first"), ("first-window", "start", "first"),
@@ -35,7 +38,7 @@ SEGMENTS = (
     ("sign-in-through-return", "start", "returned"),
 )
 TAGS = {"manuscript-visit", "manuscript-web-write", "manuscript-intercept", "manuscript-public",
-        "manuscript-guest", "manuscript-cost", "j7-plan", "j7-ready", "j7-visit", "j7-ack", "j7-withdrawal"}
+        "manuscript-guest", "manuscript-cost", "j7-plan", "j7-fixture", "j7-ready", "j7-visit", "j7-ack", "j7-withdrawal"}
 TITLE = ("Original Studio save, exact replay, selected public revision and withdrawal",
          "ordinary signed Inbox return while a guest searches")
 PATTERN = re.compile(r"\b(manuscript-[a-z-]+|j7-[a-z-]+)\s+(?=\{)")
@@ -272,11 +275,19 @@ def pressure(out, key, row, marks, failure, blocked):
     foreground = union([(a, min(b, finish)) for a, b in intervals])[0]
     proof = (type(background) is list and not extra and counts["correct"] == len(planned)
              and row.get("searchOk") is True)
+    def intersection(begin, end):
+        if not proof or begin not in marks or end not in marks:
+            return None
+        return ms(union([(max(a, marks[begin]), min(b, marks[end])) for a, b in intervals])[0])
+
     return dict(search_plan=len(planned), extra=extra, search_proof=int(proof),
                 **{"search_"+k: counts[k] for k in ("triggered", "reported", "correct", "failed",
                                                      "invalid", "unissued", "unknown")},
                 search_union_ms=ms(busy) if intervals else None,
                 foreground_union_ms=ms(foreground) if intervals else None,
+                during_app_ms=intersection("start-page-app", "create-page"),
+                during_auth_hydration_ms=intersection("hydrate-sign-in", "fill-sign-in"),
+                during_signin_ms=intersection("open-sign-in", "signed"),
                 peak=peak if intervals else None)
 
 
@@ -289,6 +300,10 @@ def inbox(out, arm, data, terminal, setup_fault):
     blocked = bool(setup_fault and planned and not later and terminal["host_fail"] == 1
                    and not any(terminal[k] for k in ("malformed", "duplicate_receipts", "host_pass", "host_skip")))
     ready, ack, withdrawn = (one(data[k, None]) for k in ("j7-ready", "j7-ack", "j7-withdrawal"))
+    fixture = one(data["j7-fixture", None])
+    costs = [fixture.get(k) for k in ("prepareMs", "fixtureMs", "totalMs")]
+    paid = (type(fixture.get("preparedMessages")) is bool and all(map(number, costs))
+            and sum(costs[:2]) <= costs[2])
     probes = ready.get("probes")
     warm = bool(natural(probes) and probes > 0 and number(ready.get("deliveryMs"))
                 and number(ready.get("publicationProbeMs")))
@@ -301,6 +316,10 @@ def inbox(out, arm, data, terminal, setup_fault):
                  "unissued" if blocked else "unknown"] += 1
     out["controls"].append(dict(arm=arm, plan_ok=int(planned), setup_failed_before_seed=int(blocked),
                                 seed_replies_plan=32, ready_ok=int(warm),
+                                fixture_receipts=len(data["j7-fixture", None]),
+                                prepared=int(fixture["preparedMessages"]) if paid else None,
+                                prepare_ms=ms(costs[0]) if paid else None,
+                                startup_ms=ms(costs[1]) if paid else None, total_ms=ms(costs[2]) if paid else None,
                                 setup_probes=probes if warm else 0 if blocked else None,
                                 ack_ok=int(confirmed), withdrawal_ok=int(closed), controls_planned=2,
                                 **{"controls_"+k: controls[k] for k in ("correct", "invalid", "unknown", "unissued")},
@@ -386,6 +405,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("logs", nargs="+", type=Path, help="One independent check.log per arm, in offer order")
     cli.add_argument("--out", required=True, type=Path)
+    cli.add_argument("--inbox-only", action="store_true", help="Only J7 was scheduled in each supplied log")
     args = cli.parse_args()
     out, seen = defaultdict(list), set()
     for arm, path in enumerate(args.logs, 1):
@@ -393,7 +413,11 @@ def main():
         if fingerprint in seen:
             cli.error("Duplicate log input. Supply a single copy of each independent arm.")
         seen.add(fingerprint)
-        author(out, arm, data, terminal_fields(data, bad, case, 0))
+        if args.inbox_only:
+            if bad[0] or any(tag.startswith("manuscript-") for tag, _ in data) or any(k[0] == 0 for k in case):
+                cli.error("The inbox-only selection cannot omit an observed author or guest offer.")
+        else:
+            author(out, arm, data, terminal_fields(data, bad, case, 0))
         inbox(out, arm, data, terminal_fields(data, bad, case, 1), fault)
     aggregated(out)
     args.out.mkdir(parents=True, exist_ok=True)

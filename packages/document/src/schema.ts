@@ -16,12 +16,15 @@ const optionalString = Type.Optional(Type.Union([Type.String(), Type.Null()]));
 // CSS Color syntax remains browser-defined; delimiters cannot escape a single declaration.
 const color = Type.Optional(Type.Union([Type.String({ pattern: '^[^;{}\\u0000-\\u001f]*$' }), Type.Null()]));
 const dimension = Type.Optional(Type.Union([Type.Number({ exclusiveMinimum: 0 }), Type.Null()]));
-const language = Type.Optional(
-  Type.Union([
-    Type.String({ minLength: 1, maxLength: 256, pattern: '^[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*$' }),
-    Type.Null(),
-  ]),
-);
+const languageValue = Type.Union([
+  Type.String({ minLength: 1, maxLength: 256, pattern: '^[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*$' }),
+  Type.Null(),
+]);
+const language = Type.Optional(languageValue);
+export const documentAttributes = Type.Object({ lang: languageValue }, closed);
+export function validDocumentAttributes(attrs: unknown): boolean {
+  return checkSchema(documentAttributes, attrs);
+}
 const choice = (values: string[]) => Type.Union(values.map((value) => Type.Literal(value)));
 const direction = Type.Optional(Type.Union([choice(['ltr', 'rtl', 'auto']), Type.Null()]));
 const common = { id, lang: language, dir: direction };
@@ -214,7 +217,7 @@ function block(spec: NodeSpec): NodeSpec {
 
 function createSchema(profile: DocumentProfile): Schema {
   const nodes: Record<string, NodeSpec> = {
-    doc: { content: '(block | footnoteDefinition)+' },
+    doc: { attrs: { lang: { default: null } }, content: '(block | footnoteDefinition)+' },
     paragraph: block({ ...basicNodes.paragraph, attrs: { textAlign: { default: null } } }),
     heading: block({
       ...basicNodes.heading,

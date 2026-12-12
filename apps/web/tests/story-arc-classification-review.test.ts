@@ -183,7 +183,7 @@ test('changed-set copy, independent outcomes, unknown retry and candidate-read s
   const read = current();
   const genreDraft = change(
     storyArcClassificationDraft(read, genre, read.public.subject.statements[genre]![0]!.id)!,
-    concept,
+    '00000000-0000-4000-8000-00000000c103',
   );
   const keywordDraft = change(
     storyArcClassificationDraft(read, keywords, read.public.subject.statements[keywords]![0]!.id)!,
@@ -312,7 +312,8 @@ test('projection and reuse stay bounded across 32, 64 and 128 admitted parts', (
     const sourceDraft = change(storyArcClassificationDraft(read, genre, null)!, concept);
     sourceDraft.statement.references = storyArcClassificationEvidenceParts(population, `${evidence}/${population}`);
     const target = change(storyArcClassificationDraft(read, keywords, null)!, other);
-    expect(storyArcClassificationPartCount([sourceDraft])).toBe(population);
+    target.statement.references = [];
+    expect(storyArcClassificationPartCount([sourceDraft, target])).toBe(population);
     scales.push(
       measureStoryArcClassificationWork({
         drafts: [sourceDraft, target],
@@ -329,4 +330,16 @@ test('projection and reuse stay bounded across 32, 64 and 128 admitted parts', (
   }
   expect(scales.map((item) => item.population)).toEqual([32, 64, 128]);
   expect(scales.every((item) => item.copied === 1 && item.writes === 2 && item.visited >= item.population)).toBe(true);
+});
+
+test('the signed-in arc retains proposal advice without granting it to a public reading', async () => {
+  const address = { id: storyArcProfileId };
+  const signed = storyArcClassificationCurrent(await storyArcProfileFixture().transport.load(address));
+  const anonymous = storyArcClassificationCurrent(await storyArcProfileFixture('signed-out').transport.load(address));
+  if (!signed.ok || !anonymous.ok) throw new Error('Expected both public arc readings');
+  expect(signed.actions?.context).toMatchObject({
+    state: 'available',
+    actions: expect.arrayContaining([{ action: 'statement:propose', operations: ['subject.propose'] }]),
+  });
+  expect(anonymous.actions).toBeUndefined();
 });

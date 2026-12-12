@@ -74,7 +74,7 @@ for (const [mode, makeFetch] of [
     }
     for (const [query, code] of [
       ['cursor=unrecorded', 'invalid_cursor'],
-      ['spaceId=01a17ff1-0000-7000-8000-000000000001', 'dependency_unavailable'],
+      ['realmId=01a17ff1-0000-7000-8000-000000000001', 'dependency_unavailable'],
       ['limit=1', 'dependency_unavailable'],
     ]) {
       const response = await fetch(`https://kernel.example.test/v1/libraryContinue?${query}`);

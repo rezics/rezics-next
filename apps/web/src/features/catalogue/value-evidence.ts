@@ -78,7 +78,7 @@ export function useValueEvidence(page: ValuePage | undefined, locale: string) {
   const current = page && url && url.pathname === new URL(`${page.href}/value`, url).pathname ? url : undefined;
   const selectors = current?.searchParams.getAll('realm') ?? [];
   const realm = selectors.length === 1 ? selectors[0] : undefined;
-  const invalid = selectors.length > 1 || (realm !== undefined && !uuid.test(realm));
+  const invalid = selectors.length > 1 || realm !== page?.realm || (realm !== undefined && !uuid.test(realm));
   useEffect(() => {
     if (!page?.statement || invalid || !address) return;
     let live = true;

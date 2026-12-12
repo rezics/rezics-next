@@ -286,14 +286,8 @@
     "tests/progress-pages-r2.test.ts": {
       "wall": 0.4537
     },
-    "tests/screenshot-output.test.ts": {
-      "wall": 1.3306
-    },
     "tests/review-compose.test.ts": {
       "wall": 0.8615
-    },
-    "tests/space-cards.test.ts": {
-      "wall": 0.0171
     },
     "tests/sitemap-feeds.test.ts": {
       "wall": 0.3729

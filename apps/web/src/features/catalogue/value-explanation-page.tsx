@@ -188,6 +188,11 @@ export function ValueExplanationPage({
   }, [busy, result, onMore, onReload, onRetry]);
   const o = { locale: locale as never };
   const page = result?.kind === 'ready' ? result.page : undefined;
+  const contextLabel = page?.realmTitle
+    ? m.subject_context_selected({ title: page.realmTitle }, o)
+    : page?.context === candidateContext
+      ? m.context_global({}, o)
+      : m.context_unnamed({}, o);
   const statement = page?.statement;
   const competition = page?.competition;
   const change = page?.change;
@@ -252,7 +257,7 @@ export function ValueExplanationPage({
       {page && !embedded && (
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
           <a
-            href={page.href}
+            href={contextHref(page.href, page.realm)}
             lang={page.title.lang}
             className="inline-flex max-w-full items-center text-base font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
@@ -388,7 +393,7 @@ export function ValueExplanationPage({
                       <div>
                         <dt className="text-muted-foreground">{m.context_title({}, o)}</dt>
                         <dd>
-                          {page.context === candidateContext ? m.context_global({}, o) : m.context_unnamed({}, o)}
+                          {contextLabel}
                         </dd>
                       </div>
                       <div>
@@ -468,7 +473,7 @@ export function ValueExplanationPage({
               </p>
               <p className="text-sm">
                 {m.context_title({}, o)}:{' '}
-                {page.context === candidateContext ? m.context_global({}, o) : m.context_unnamed({}, o)}
+                {contextLabel}
               </p>
             </div>
           )}
@@ -476,11 +481,11 @@ export function ValueExplanationPage({
             aria-label={m.value_why({}, o)}
             className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 border-t border-border pt-3 text-sm [&_a]:min-h-11 text-primary [&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center [&_a]:underline [&_a]:underline-offset-4 [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-offset-2 [&_a:focus-visible]:outline-ring"
           >
-            <Link href={page.href}>{m.changes_current({}, o)}</Link>
-            <Link href={evidence.href ?? contextHref(`${page.href}/sources`, evidence.realm)}>
+            <Link href={contextHref(page.href, page.realm)}>{m.changes_current({}, o)}</Link>
+            <Link href={evidence.href ?? contextHref(`${page.href}/sources`, page.realm ?? evidence.realm)}>
               {evidence.href ? m.rwfieldwhy_open({}, o) : m.subject_sources({}, o)}
             </Link>
-            <Link href={`${page.href}/changes`}>{m.changes_title({}, o)}</Link>
+            {!page.realm && <Link href={`${page.href}/changes`}>{m.changes_title({}, o)}</Link>}
             {page.reviewHref && <Link href={page.reviewHref}>{m.sources_compare({}, o)}</Link>}
           </nav>
           <details className="min-w-0 border-t border-border pt-4 text-sm">

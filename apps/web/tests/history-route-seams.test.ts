@@ -9,6 +9,7 @@ import { loadProgressSession } from '../src/library/progress-reads';
 import {
   routes as progressRoutes,
   originalHistoryCursors,
+  originalHistoryNextCursors,
   originalHistoryUnit,
   setLibraryProgressStoryMode,
 } from '../src/kernel/fake/library-progress-story';
@@ -20,6 +21,12 @@ afterEach(() => {
   setLibraryProgressStoryMode('recorded');
 });
 const env = {
+  AUTH_ISSUER: 'https://auth.example.test',
+  API_RESOURCE: 'https://kernel.example.test',
+  WEBSITE_SCOPES: 'openid',
+  WEBSITE_CLIENT_ID: 'history-test',
+  WEBSITE_CLIENT_KEY: 'unused',
+
   SESSIONS: {
     idFromName: (id: string) => id,
     get: () => ({ credential: async () => ({ status: 'active', subject: storyViewerId, accessToken: 'owner' }) }),
@@ -88,7 +95,12 @@ test('original history retains exact sparse keys and independently requested emp
   expect(later).toMatchObject({
     changesCursor: originalHistoryCursors.changes,
     unitsCursor: originalHistoryCursors.units,
-    session: { changes: [], units: [], changesNext: null, unitsNext: null },
+    session: {
+      changes: [],
+      units: [],
+      changesNext: originalHistoryNextCursors.changes,
+      unitsNext: originalHistoryNextCursors.units,
+    },
   });
   expect(calls.slice(-2).map((call) => new URL(call.url).searchParams.get('cursor'))).toEqual([
     originalHistoryCursors.changes,

@@ -1,3 +1,4 @@
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { fromPlainText } from '@rezics/document';
@@ -141,12 +142,7 @@ test('default mixed supervisor applies current reviews and recovers exact journa
   const actor = async () => (await fixture.context()).actor;
   const author = await actor();
   const deps = { clock: () => new Date(), pool: fixture.pool, access: fixture.access, routeKey };
-  const board = (
-    await fixture.reader.query(
-      "SELECT route,board_id FROM content.board WHERE realm_id IS NULL AND purpose='reviews' AND visibility='published'",
-    )
-  ).rows[0]!;
-  await fixture.grant(author.accountId, 'thread:create', { route: board.route, id: board.board_id });
+  await fixture.grant(author.accountId, 'thread:create', { route: 0, id: GLOBAL_CONTEXT });
   const subject = newId(0x6b30);
   await fixture.reader.query(
     `INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id,visibility,security_revision)
@@ -161,8 +157,8 @@ test('default mixed supervisor applies current reviews and recovers exact journa
       title: 'Opening title',
       body: fromPlainText('Opening body'),
       licence: 'MIT',
-      subjectIds: [subject],
-      boardId: board.board_id,
+      subjectId: subject,
+      placeId: GLOBAL_CONTEXT,
       visibility: 'published',
     },
     request(),

@@ -9,7 +9,7 @@ import { fetchGuideRelease, type GuideRelease } from './definition-guide';
 import { readSubjectRevisionDetail, type RevisionDetailPort } from './subject-changes-detail';
 import type { ChangeDetail, DetailRead } from './subject-changes';
 
-export type ValueAddress = { id: string; property: string; statement: string; context?: string };
+export type ValueAddress = { id: string; property: string; statement: string; context?: string; realm?: string };
 export type ValueRequest = ValueAddress & {
   locale: string;
   cursor?: string;
@@ -36,6 +36,8 @@ export type ValuePage = {
   propertyLabel: Label;
   href: string;
   publicFactHref?: string;
+  realm?: string;
+  realmTitle?: string;
   context: string;
   statement?: Statement;
   absence?: 'unresolved' | 'suppressed' | 'not-selected' | 'withheld';
@@ -59,6 +61,14 @@ export function valueRequest(value: unknown): ValueRequest {
     typeof input.statement !== 'string' ||
     !uuid.test(input.statement) ||
     (input.context !== undefined && (typeof input.context !== 'string' || !uuid.test(input.context))) ||
+    (input.realm !== undefined &&
+      (typeof input.realm !== 'string' ||
+        !uuid.test(input.realm) ||
+        input.realm !== input.realm.toLowerCase() ||
+        input.context === undefined ||
+        input.context === candidateContext ||
+        input.cursor !== undefined ||
+        input.session !== undefined)) ||
     typeof input.property !== 'string' ||
     !input.property ||
     input.property.length > 256 ||
@@ -77,20 +87,21 @@ export function valueRequest(value: unknown): ValueRequest {
     property: input.property,
     locale: input.locale,
     ...(typeof input.context === 'string' ? { context: input.context } : {}),
+    ...(typeof input.realm === 'string' ? { realm: input.realm } : {}),
     ...(typeof input.cursor === 'string' ? { cursor: input.cursor } : {}),
     ...(typeof input.session === 'string' ? { session: input.session } : {}),
     ...(input.expectedReader !== undefined ? { expectedReader: input.expectedReader as string | null } : {}),
   };
 }
 
-export function valueExplanationHref(address: ValueAddress & { title: string }, locale: string, realm?: string): string {
+export function valueExplanationHref(address: ValueAddress & { title: string }, locale: string, realm = address.realm): string {
   const query = new URLSearchParams({ property: address.property, statement: address.statement });
   if (address.context) query.set('context', address.context);
   if (realm && uuid.test(realm)) query.set('realm', realm);
   return `${subjectHref({ id: address.id, label: address.title }, locale).href}/value?${query}`;
 }
 
-function selectedStatement(subject: SubjectRead['subject'], address: ValueAddress): Statement | undefined {
+export function selectedStatement(subject: SubjectRead['subject'], address: ValueAddress): Statement | undefined {
   const statements = subject.statements[address.property] ?? [];
   const selected = statements.find(
     (statement) => statement.id === address.statement && statement.property.id === address.property,
@@ -148,7 +159,7 @@ export async function readAnonymousValueSubject(client: KernelClient, id: string
   return response.status === 200 ? (response.data ?? undefined) : undefined;
 }
 
-function failure(status: number): Failure {
+export function valueFailure(status: number): Failure {
   return {
     kind:
       status === 401 || status === 403
@@ -205,17 +216,17 @@ export async function readValueExplanation(
 ): Promise<ValueRead> {
   try {
     valueRequest(input);
+    if (input.realm !== undefined) return { kind: 'invalid' };
     const headers = {
       ...(options.authorization ? { authorization: options.authorization } : {}),
       ...(input.session ? { 'rezics-session-token': input.session } : {}),
     };
     const endpoint = client.subjects({ id: input.id });
     const current = await endpoint.get({ headers, fetch: { cache: 'no-store', redirect: 'manual' } });
-    if (current.status !== 200 || !current.data) return failure(current.status);
+    if (current.status !== 200 || !current.data) return valueFailure(current.status);
     const { subject, related } = current.data;
     if (subject.id !== input.id) return { kind: 'unavailable' };
-    // An editorial/Realm link cannot silently turn into a different Global reading.
-    // The owning Realm resolver must bind that journey before it can be offered here.
+    // Realm visits use the selected page reader. A Context alone cannot override this Subject read.
     if (input.context && input.context !== subject.context) return { kind: 'unavailable' };
     const title = pageText(subject.labels, input.locale, originalLanguage(subject));
     const page: ValuePage = {
@@ -315,7 +326,7 @@ export async function readValueExplanation(
         })
         .catch(() => null);
       if (!candidates) page.competition = { kind: 'unavailable' };
-      else if (candidates.status !== 200 || !candidates.data) page.competition = failure(candidates.status);
+      else if (candidates.status !== 200 || !candidates.data) page.competition = valueFailure(candidates.status);
       else {
         continuationSession = new Headers(candidates.headers).get('rezics-session-token') ?? continuationSession;
         const candidate = candidates.data.candidates.find((row) => row.id === selected.id);

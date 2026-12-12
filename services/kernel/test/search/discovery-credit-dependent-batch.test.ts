@@ -104,7 +104,7 @@ const zero = () => ({
 });
 const hit = (id: string, sort = id) => ({ _source: { id, route: 19, kind: 'schema:Book' }, sort: [sort] });
 const complete = (...hits: unknown[]) => ({ ...zero(), hits: { hits } });
-const key = (id: string) => ({ owner: 'semantic', kind: 'schema:Book', id, route: 19 });
+const key = (id: string) => ({ owner: 'semantic' as const, kind: 'schema:Book', id, route: 19 });
 function works(count: number, route = 19): DiscoveryKey[] {
   return Array.from({ length: count }, () => newId(route))
     .sort()

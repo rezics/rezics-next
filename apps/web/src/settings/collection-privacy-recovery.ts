@@ -81,6 +81,8 @@ class Observable<State> {
 /** An unresolved command never becomes the next draft's command. */
 export class CollectionPrivacyEditor extends Observable<EditorState> {
   private readonly collectionId: string;
+  // A refused read removes the row. Keep only the version needed to reject contradictory recovery reads.
+  private withheldVersion: Pick<OwnedCollection, 'revision' | 'visibility'> | undefined;
   private commandRetryAt = 0;
   private currentReadRetryAt = 0;
   constructor(
@@ -122,6 +124,7 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
     );
   };
   override dispose = () => {
+    this.withheldVersion = undefined;
     this.commandRetryAt = 0;
     this.currentReadRetryAt = 0;
     this.state = {
@@ -386,7 +389,7 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
   }
   async reload() {
     if (!this.live() || this.currentReadWaiting()) return;
-    const current = this.state.current;
+    const current = this.state.current ?? this.withheldVersion;
     const attempt = this.state.attempt;
     const collectionId = this.collectionId;
     if (this.state.phase === 'saving' || this.state.phase === 'reloading' || this.state.phase === 'abandoned') return;
@@ -401,6 +404,7 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
         this.retainCurrentReadWait(read.failure);
         const readRefusal = isCollectionPrivacyReadRefusal(read.reason) ? read.reason : null;
         const refused = readRefusal !== null;
+        if (refused && current) this.withheldVersion = { revision: current.revision, visibility: current.visibility };
         this.update({
           ...(refused ? { current: null } : {}),
           phase: refused ? (attempt ? (receipt ? 'readback' : 'uncertain') : 'refused') : previous,
@@ -415,8 +419,7 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
         read.value.id !== collectionId ||
         (current?.revision !== null &&
           current?.revision !== undefined &&
-          read.value.revision !== null &&
-          read.value.revision < current.revision) ||
+          (read.value.revision === null || read.value.revision < current.revision)) ||
         (current && read.value.revision === current.revision && read.value.visibility !== current.visibility) ||
         (attempt && read.value.revision !== null && read.value.revision < (receipt?.revision ?? attempt.revision)) ||
         (receipt &&
@@ -425,6 +428,7 @@ export class CollectionPrivacyEditor extends Observable<EditorState> {
             (read.value.revision === receipt.revision && read.value.visibility !== receipt.visibility)))
       )
         throw new Error('Stale Collection read');
+      this.withheldVersion = undefined;
       if (attempt && !receipt) {
         // Current state is useful advice, but cannot prove the original command applied or did not apply.
         this.update({

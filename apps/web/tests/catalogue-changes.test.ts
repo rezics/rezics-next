@@ -276,6 +276,7 @@ import { mock } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { createRootRoute, createRouter, createMemoryHistory, RouterContextProvider } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import type { NativeRevisionDetail } from '../src/features/catalogue/subject-changes';
 import { readValueExplanation } from '../src/features/catalogue/value-explanation';
@@ -287,7 +288,18 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 
 const staticQueryClient = new QueryClient();
 function renderStatic(node: ReactNode) {
-  return renderToStaticMarkup(createElement(QueryClientProvider, { client: staticQueryClient }, node));
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: ['/en/subjects'] }),
+    isServer: true,
+  });
+  return renderToStaticMarkup(
+    createElement(
+      QueryClientProvider,
+      { client: staticQueryClient },
+      createElement(RouterContextProvider, { router }, node),
+    ),
+  );
 }
 
 function nativeDetailFixture() {

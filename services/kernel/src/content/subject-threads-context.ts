@@ -1,17 +1,19 @@
 import { requireAccessDeadline } from '../access/unavailable.ts';
 import { readRealm, type RealmView } from '../community/realm.ts';
+import type { AccessClient } from '../request/access.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { accessCheck } from './access-port.ts';
 import { routeOf } from '../route/route.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
 import { subjectReadEligibility } from '../semantic/eligibility.ts';
 import { SubjectRedirectError } from '../semantic/merges.ts';
-import { withReadTransaction } from '../semantic/read.ts';
+import { currentReadSnapshot, withReadTransaction } from '../semantic/read.ts';
 import { readSubjectReference } from '../semantic/references.ts';
-import { partitionReadClient } from '../database/read-snapshot.ts';
+import { partitionReadClientObservation } from '../database/read-snapshot.ts';
 import { loadRelated } from '../semantic/related-subject-read.ts';
 import { chooseLabel } from '../semantic/language.ts';
-import type { ReadContext } from './model.ts';
+import type { AnchoredPosition, ReadContext } from './model.ts';
+import { PAGE_LIMIT, SCAN_FACTOR, readCandidateRange, type EmptyDiscussionRange } from './subject-thread-range.ts';
 import { ContentNotFoundError, type ContentReadDependencies } from './reads.ts';
 
 export type SubjectThreadContext = Readonly<{
@@ -26,6 +28,66 @@ export type SubjectThreadContext = Readonly<{
   kind: 'discussion' | 'review';
 }>;
 
+type SubjectObservation = Readonly<{
+  subject: SubjectThreadContext['subject'];
+  securityRevision: string;
+  home: AnchoredPosition['partition'];
+}>;
+type ConfirmedContext = Readonly<{ context: SubjectThreadContext; confirmed: AnchoredPosition | null }>;
+type EmptyCheck = Readonly<{ selection: EmptyDiscussionRange; before: SubjectObservation }>;
+
+function sameActiveHome(before: SubjectObservation, anchor: AnchoredPosition, after: SubjectObservation) {
+  const first = before.home;
+  const last = after.home;
+  return (
+    [before, after].every(
+      ({ subject: { source }, home }) =>
+        source.partition === home.partitionNo && source.epoch === home.epoch && source.position === home.position.toString(),
+    ) &&
+    [first, anchor.partition, last].every(
+      (p) =>
+        p.partitionNo === first.partitionNo &&
+        p.epoch === first.epoch &&
+        p.node === first.node &&
+        p.writeState === 'active' &&
+        p.movedTo === null,
+    ) &&
+    anchor.epoch === anchor.partition.epoch &&
+    anchor.position === anchor.partition.position &&
+    first.position <= anchor.position &&
+    anchor.position <= last.position
+  );
+}
+
+/** Reuse the final authorized Subject snapshot. No cursor, second checkout or disclosure of new keys. */
+async function confirmEmptyDiscussion(
+  client: AccessClient,
+  route: number,
+  { before, selection: { subjectId, rawLimit, anchor } }: EmptyCheck,
+  after: SubjectObservation,
+  deadline: number,
+): Promise<AnchoredPosition> {
+  if (
+    subjectId !== before.subject.id ||
+    subjectId !== after.subject.id ||
+    JSON.stringify(before.subject.label) !== JSON.stringify(after.subject.label) ||
+    !after.securityRevision ||
+    before.securityRevision !== after.securityRevision ||
+    !Number.isInteger(rawLimit) ||
+    rawLimit < SCAN_FACTOR ||
+    rawLimit > PAGE_LIMIT * SCAN_FACTOR ||
+    rawLimit % SCAN_FACTOR !== 0 ||
+    after.home.position <= before.home.position ||
+    !sameActiveHome(before, anchor, after)
+  )
+    throw new ProblemError('dependency_unavailable');
+  requireAccessDeadline(deadline);
+  const range = { place: GLOBAL_CONTEXT, kind: 'discussion' } as const;
+  const rows = await readCandidateRange(client, route, subjectId, range, null, rawLimit);
+  if (rows.length) throw new ProblemError('dependency_unavailable');
+  return { partition: after.home, epoch: after.home.epoch, position: after.home.position };
+}
+
 /** Current list identity only. It conveys no creation or command authority. */
 export async function prepareSubjectThreadContext(
   deps: ContentReadDependencies,
@@ -33,13 +95,19 @@ export async function prepareSubjectThreadContext(
   placeId: string,
   kind: SubjectThreadContext['kind'],
   context: ReadContext,
-): Promise<Readonly<{ initial: SubjectThreadContext; finish(): Promise<SubjectThreadContext> }>> {
+): Promise<
+  Readonly<{
+    initial: SubjectThreadContext;
+    finish(): Promise<SubjectThreadContext>;
+    finishEmptyDiscussion(empty: EmptyDiscussionRange): Promise<ConfirmedContext>;
+  }>
+> {
   const route = routeOf(subjectId);
   if (route === null || routeOf(placeId) === null) throw new ContentNotFoundError();
   requireAccessDeadline(context.deadline);
   // Selection and confirmation each need their own fresh Subject evidence.
   // The page may outlive an Access preparation while its cards are composed.
-  async function subject(): Promise<SubjectThreadContext['subject']> {
+  async function subject(empty?: EmptyCheck): Promise<SubjectObservation & { confirmed: AnchoredPosition | null }> {
     const check = await accessCheck(
       deps.access,
       context.actor,
@@ -47,6 +115,7 @@ export async function prepareSubjectThreadContext(
       { route: route!, id: subjectId, eligibility: subjectReadEligibility({ route: route!, id: subjectId }) },
       { pool: deps.pool, deadline: context.deadline },
     );
+    const inherited = empty && currentReadSnapshot(deps.pool);
     try {
       return await withReadTransaction(
         deps.pool,
@@ -55,11 +124,11 @@ export async function prepareSubjectThreadContext(
           if (!reference || reference.id !== subjectId) throw new ContentNotFoundError();
           // Read the label on the exact authorized Subject snapshot, with the
           // same partition, redirect and visibility fences as edition labels.
-          const home = await partitionReadClient(client, reference.component.partition);
+          const { client: home, partition } = await partitionReadClientObservation(client, reference.component.partition);
           const current = (await loadRelated(home, [subjectId])).get(subjectId);
           if (!current || current.redirect !== null || current.visibility !== 'visible')
             throw new ContentNotFoundError();
-          return {
+          const value = {
             id: reference.id,
             label: chooseLabel(current.labels, []),
             source: {
@@ -68,6 +137,20 @@ export async function prepareSubjectThreadContext(
               position: reference.component.position.toString(),
             },
           };
+          const observed = { subject: value, securityRevision: current.security_revision, home: partition };
+          let confirmed: AnchoredPosition | null = null;
+          if (
+            empty &&
+            (partition.position !== empty.before.home.position ||
+              empty.selection.anchor.position !== partition.position ||
+              empty.selection.anchor.epoch !== partition.epoch ||
+              observed.securityRevision !== empty.before.securityRevision)
+          ) {
+            if (inherited || placeId !== GLOBAL_CONTEXT || kind !== 'discussion')
+              throw new ProblemError('dependency_unavailable');
+            confirmed = await confirmEmptyDiscussion(home, route!, empty, observed, context.deadline);
+          }
+          return { ...observed, confirmed };
         },
         context.deadline,
         // Only combine setup on an unmetered lease. The two observations still own separate snapshots.
@@ -86,11 +169,11 @@ export async function prepareSubjectThreadContext(
     if (!realm) throw new ContentNotFoundError();
     return realm;
   }
-  const originalSubject = await subject();
+  const original = await subject();
   // No Subject connection survives this foreign-home call.
   const originalPlace = await place();
   const initial: SubjectThreadContext = {
-    subject: originalSubject,
+    subject: original.subject,
     place: originalPlace
       ? {
           kind: 'realm',
@@ -101,21 +184,18 @@ export async function prepareSubjectThreadContext(
       : { kind: 'global', id: GLOBAL_CONTEXT },
     kind,
   };
-  return {
-    initial,
-    async finish() {
-      const currentPlace = await place();
-      const currentSubject = await subject();
-      // Compare the actual observations, including the native Subject component
-      // and Realm head, rather than equating sources because their IDs match.
-      if (
-        JSON.stringify(currentSubject) !== JSON.stringify(originalSubject) ||
-        JSON.stringify(currentPlace) !== JSON.stringify(originalPlace)
-      )
-        throw new ProblemError('dependency_unavailable');
-      requireAccessDeadline(context.deadline);
-      return {
-        subject: currentSubject,
+  async function finish(empty?: EmptyDiscussionRange): Promise<ConfirmedContext> {
+    const currentPlace = await place();
+    const current = await subject(empty && { selection: empty, before: original });
+    if (
+      (!current.confirmed && JSON.stringify(current.subject) !== JSON.stringify(original.subject)) ||
+      JSON.stringify(currentPlace) !== JSON.stringify(originalPlace)
+    )
+      throw new ProblemError('dependency_unavailable');
+    requireAccessDeadline(context.deadline);
+    return {
+      context: {
+        subject: current.subject,
         place: currentPlace
           ? {
               kind: 'realm',
@@ -125,7 +205,15 @@ export async function prepareSubjectThreadContext(
             }
           : { kind: 'global', id: GLOBAL_CONTEXT },
         kind,
-      };
+      },
+      confirmed: current.confirmed,
+    };
+  }
+  return {
+    initial,
+    async finish() {
+      return (await finish()).context;
     },
+    finishEmptyDiscussion: finish,
   };
 }

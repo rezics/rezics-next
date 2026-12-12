@@ -191,6 +191,13 @@ Concealed, denied and unavailable detail stays explicit. No historical snapshot 
 
 Each value loader result starts a read episode; the browser rereads under its observed current reader before displaying it.
 
+With a Realm and a non-Global Context, the loader returns only a visit marker. The observed reader requests one
+current Realm overview. Its selected population, Context and planned Subject must all match before the value
+reader can render the exact top-ranked statement, qualifiers and grouped citations. A changed selection clears
+that evidence. A fallback to Global cannot answer this request. The reader preserves the Realm on Subject and
+Sources links. It makes no candidate, history, sharing or correction requests and accepts no continuation.
+The one ordinary signed-in preferences read still gates spoilers. Neither cost depends on other Realms.
+
 ## Browser flow: configured editorial Context
 
 Personal `/{locale}/my/contexts/new` and catalogue `/{locale}/contexts/new` create a named Context through the

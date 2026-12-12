@@ -29,50 +29,34 @@ let reviewsBoard: Board;
 let discussionBoard: Board;
 let subjectId: string;
 
-async function globalReviewsBoard(): Promise<Board> {
+async function globalPolicy(purpose: 'discussion' | 'reviews'): Promise<Board> {
   const result = await fixture.reader.query<{ route: number; board_id: string }>(
-    `SELECT route, board_id FROM content.board
-     WHERE realm_id IS NULL AND purpose = 'reviews'`,
+    `SELECT route, board_id FROM content.publication_policy
+     WHERE realm_id IS NULL AND purpose = $1`,
+    [purpose],
   );
   expect(result.rows).toHaveLength(1);
   return { route: result.rows[0]!.route, id: result.rows[0]!.board_id };
 }
 
-async function prepareBoard(purpose: 'discussion' | 'reviews' = 'discussion'): Promise<Board> {
-  const id = newId(0x6b10);
-  const conceptId = newId(0x6b20);
-  await fixture.reader.query(
-    `INSERT INTO content.board
-      (route, board_id, realm_id, subject_id, title, visibility, security_revision,
-       recorded_transaction_id, purpose)
-     VALUES ($1, $2, NULL, $3, 'Review fixture', 'published', 1, $4, $5)`,
-    [routeOf(id), id, conceptId, newId(routeOf(id)!), purpose],
-  );
-  return { route: routeOf(id)!, id };
-}
-
-async function grantThreadCreate(board: Board): Promise<void> {
-  await fixture.grant(author.accountId, 'thread:create', { route: board.route, id: board.id });
-}
-
-function reviewInput(board: Board, subject: string, extras: Record<string, unknown> = {}) {
+function reviewInput(subject: string, extras: Record<string, unknown> = {}) {
   return {
     kind: 'review',
     title: 'A short review',
     body: fromPlainText('A review body.'),
     licence: 'MIT',
-    subjectIds: [subject],
-    boardId: board.id,
+    subjectId: subject,
+    placeId: GLOBAL_CONTEXT,
     visibility: 'published' as const,
     ...extras,
   } as any;
 }
 
-async function createReview(board = reviewsBoard, subject = subjectId, extras: Record<string, unknown> = {}) {
+async function createReview(subject = subjectId, extras: Record<string, unknown> = {}) {
   return createThread(
     { clock: () => new Date(), pool: fixture.pool, access: fixture.access, routeKey },
     author,
-    reviewInput(board, subject, extras),
+    reviewInput(subject, extras),
     context(),
   );
 }
@@ -102,7 +86,7 @@ async function applyReviewIndex(result: Awaited<ReturnType<typeof createThread>>
 
 async function reviewCitation(revisionId: string) {
   return (
-    await fixture.reader.query<{ vote_citation: ReviewVoteCitation | null }>(
+    await fixture.reader.query<{ vote_citation: ReviewVoteCitation | ReviewVoteCitation[] | null }>(
       'SELECT vote_citation FROM content.revision WHERE route = $1 AND revision_id = $2',
       [routeOf(revisionId), revisionId],
     )
@@ -112,11 +96,15 @@ async function reviewCitation(revisionId: string) {
 beforeEach(async () => {
   await fixture.reset();
   author = (await fixture.context()).actor;
-  reviewsBoard = await globalReviewsBoard();
-  discussionBoard = await prepareBoard();
+  reviewsBoard = await globalPolicy('reviews');
+  discussionBoard = await globalPolicy('discussion');
   subjectId = newId(0x6b30);
-  await grantThreadCreate(reviewsBoard);
-  await grantThreadCreate(discussionBoard);
+  await fixture.reader.query(
+    `INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id,visibility,security_revision)
+     VALUES($1,$2,'schema:Book',$2,'visible',1)`,
+    [routeOf(subjectId), subjectId],
+  );
+  await fixture.grant(author.accountId, 'thread:create', { route: 0, id: GLOBAL_CONTEXT });
 });
 
 test('a review is a one-subject thread on the reviews board and indexes as a review', async () => {
@@ -139,23 +127,21 @@ test('a review is a one-subject thread on the reviews board and indexes as a rev
   );
   expect(indexed.rows).toEqual([{ subject_id: subjectId, place_id: GLOBAL_CONTEXT, kind: 'review' }]);
 
-  await expect(createReview(reviewsBoard, newId(0x6b31), { subjectIds: [subjectId, newId(0x6b32)] })).rejects.toThrow();
-  await expect(
-    createThread(
-      { clock: () => new Date(), pool: fixture.pool, access: fixture.access, routeKey },
-      author,
-      { ...reviewInput(reviewsBoard, subjectId), kind: 'discussion' } as never,
-      context(),
-    ),
-  ).rejects.toThrow();
-  await expect(
-    createThread(
-      { clock: () => new Date(), pool: fixture.pool, access: fixture.access, routeKey },
-      author,
-      { ...reviewInput(discussionBoard, subjectId), kind: 'review' } as never,
-      context(),
-    ),
-  ).rejects.toThrow();
+  await expect(createReview(newId(0x6b31), { subjectIds: [subjectId, newId(0x6b32)] })).rejects.toThrow();
+  await expect(createReview(subjectId, { subjectId: undefined })).rejects.toThrow();
+  const discussion = await createThread(
+    { clock: () => new Date(), pool: fixture.pool, access: fixture.access, routeKey },
+    author,
+    { ...reviewInput(subjectId), kind: 'discussion' },
+    context(),
+  );
+  const storedDiscussion = await fixture.reader.query(
+    'SELECT kind, board_id, review_subject_id FROM content.thread WHERE route=$1 AND thread_id=$2',
+    [routeOf(discussion.value.threadId), discussion.value.threadId],
+  );
+  expect(storedDiscussion.rows).toEqual([
+    { kind: 'discussion', board_id: discussionBoard.id, review_subject_id: null },
+  ]);
 });
 
 test('one live review per author, subject and board is released by erasure and takedown', async () => {
@@ -192,7 +178,7 @@ test('a review stores only the author’s cited vote revision and preserves prio
     [voterRoute, author.accountId, STANDARD_QUESTION_ID, subjectId, newId(voterRoute)],
   );
   const firstCitation = { questionId: STANDARD_QUESTION_ID, units: 14, revision: 3 };
-  const created = await createReview(reviewsBoard, subjectId, { voteCitation: firstCitation });
+  const created = await createReview(subjectId, { voteCitation: firstCitation });
   expect(await reviewCitation(created.value.revisionId)).toEqual(firstCitation);
 
   await fixture.reader.query(
@@ -217,24 +203,20 @@ test('a review stores only the author’s cited vote revision and preserves prio
   expect(await reviewCitation(created.value.revisionId)).toEqual(firstCitation);
   expect(await reviewCitation(revised.value.revisionId)).toEqual(nextCitation);
 
-  await expect(
-    createReview(reviewsBoard, subjectId, { voteCitation: { ...nextCitation, units: 14 } }),
-  ).rejects.toThrow();
+  await expect(createReview(subjectId, { voteCitation: { ...nextCitation, units: 14 } })).rejects.toThrow();
 });
 
 async function ratingRealm(visibility: 'public' | 'protected' = 'public') {
   const route = 0x6b40;
   const realmId = newId(route),
-
     head = newId(route),
-
     contextId = newId(route);
   const client = await fixture.reader.connect();
   try {
     await client.query('BEGIN');
     await client.query(
       "INSERT INTO community.realm(route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator) VALUES ($1,$2,'active',$6,$3,$4,now(),$5)",
-      [route, realmId,  contextId, head, author.accountId, visibility],
+      [route, realmId, contextId, head, author.accountId, visibility],
     );
     await client.query(
       "INSERT INTO community.realm_revision(route,realm_id,revision_id,title,summary,visibility,context_id,created_at,author) VALUES ($1,$2,$3,'Rating Realm','',$6,$4,now(),$5)",
@@ -267,7 +249,7 @@ test('a review accepts only citations on the exact bounded custom question scale
     [voterRoute, author.accountId, questionId, subjectId, newId(voterRoute)],
   );
   const citation = { questionId, units: 4096, revision: 1 };
-  const created = await createReview(reviewsBoard, subjectId, { voteCitation: citation });
+  const created = await createReview(subjectId, { voteCitation: citation });
   expect(await reviewCitation(created.value.revisionId)).toEqual(citation);
 
   await fixture.reader.query(
@@ -275,9 +257,9 @@ test('a review accepts only citations on the exact bounded custom question scale
      WHERE route=$1 AND voter_id=$2 AND question_id=$3 AND target_id=$5`,
     [voterRoute, author.accountId, questionId, newId(voterRoute), subjectId],
   );
-  await expect(
-    createReview(reviewsBoard, subjectId, { voteCitation: { questionId, units: 4095, revision: 2 } }),
-  ).rejects.toThrow('Vote citation is outside its question scale');
+  await expect(createReview(subjectId, { voteCitation: { questionId, units: 4095, revision: 2 } })).rejects.toThrow(
+    'Vote citation is outside its question scale',
+  );
 });
 
 test('a review selects several author votes, carries snapshots through edits, and removes links independently', async () => {
@@ -297,12 +279,10 @@ test('a review selects several author votes, carries snapshots through edits, an
       'INSERT INTO rating.vote(route,voter_id,question_id,target_id,units,revision,changed_at,transaction_id) VALUES ($1,$2,$3,$4,$5,$6,now(),$7)',
       [voterRoute, author.accountId, vote.questionId, subjectId, vote.units, vote.revision, newId(voterRoute)],
     );
-  await expect(createReview(reviewsBoard, subjectId, { voteCitations: [selected[0], selected[0]] })).rejects.toThrow();
-  await expect(
-    createReview(reviewsBoard, subjectId, { voteCitations: selected, voteCitation: selected[0] }),
-  ).rejects.toThrow();
-  await expect(createReview(reviewsBoard, newId(0x6b30), { voteCitations: selected })).rejects.toThrow();
-  const created = await createReview(reviewsBoard, subjectId, { voteCitations: selected });
+  await expect(createReview(subjectId, { voteCitations: [selected[0], selected[0]] })).rejects.toThrow();
+  await expect(createReview(subjectId, { voteCitations: selected, voteCitation: selected[0] })).rejects.toThrow();
+  await expect(createReview(newId(0x6b30), { voteCitations: selected })).rejects.toThrow();
+  const created = await createReview(subjectId, { voteCitations: selected });
   const readOpening = async () => {
     const thread = (
       await readThread(
@@ -324,7 +304,7 @@ test('a review selects several author votes, carries snapshots through edits, an
     "DELETE FROM access.resource_grant WHERE route=$1 AND resource_id=$2 AND subject_id=$3 AND action='realm:read'",
     [routeOf(realmId), realmId, author.accountId],
   );
-  expect(revisionCitations(await readOpening())).toEqual([selected[0]]);
+  expect(revisionCitations(await readOpening())).toEqual([selected[0]!]);
   await fixture.grant(author.accountId, 'realm:read', { route: routeOf(realmId)!, id: realmId });
   expect(revisionCitations(await readOpening())).toEqual(selected);
   const revise = (extra: Record<string, unknown>) =>
@@ -358,23 +338,23 @@ test('a review selects several author votes, carries snapshots through edits, an
   ).toMatchObject({ units: 90, revision: 4 });
 });
 
-test('a Realm can designate only one reviews board', async () => {
+test('a Realm can have only one review publication policy', async () => {
   const client = await fixture.reader.connect();
   const realmId = newId(0x6b40);
   const route = routeOf(realmId)!;
-  const insertBoard = (boardId: string, conceptId: string) =>
+  const insertPolicy = (boardId: string) =>
     client.query(
-      `INSERT INTO content.board
-        (route, board_id, realm_id, subject_id, title, visibility, security_revision,
+      `INSERT INTO content.publication_policy
+        (route, board_id, realm_id, title, visibility, security_revision,
          recorded_transaction_id, purpose)
-       VALUES ($1, $2, $3, $4, 'Realm reviews', 'published', 1, $5, 'reviews')`,
-      [route, boardId, realmId, conceptId, newId(route)],
+       VALUES ($1, $2, $3, 'Realm reviews', 'published', 1, $4, 'reviews')`,
+      [route, boardId, realmId, newId(route)],
     );
   try {
     await client.query('BEGIN');
     await client.query('SET LOCAL session_replication_role = replica');
-    await insertBoard(newId(route), newId(0x6b50));
-    const duplicate = await insertBoard(newId(route), newId(0x6b51)).catch((error: unknown) => error);
+    await insertPolicy(newId(route));
+    const duplicate = await insertPolicy(newId(route)).catch((error: unknown) => error);
     expect(duplicate).toMatchObject({ code: '23505' });
     await client.query('ROLLBACK');
   } finally {

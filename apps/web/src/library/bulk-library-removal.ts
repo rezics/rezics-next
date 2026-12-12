@@ -215,7 +215,7 @@ const previewNativeBulkLibraryRemoval = createServerFn({ method: 'POST', strict:
     const { client } = await nativeClient(data.headers);
     const request = data.request as unknown as Parameters<KernelClient['libraryOperations']['post']>[0];
     const result = await client.libraryOperations.post(request, {
-      headers: { 'idempotency-key': data.idempotencyKey },
+      headers: { 'idempotency-key': JSON.stringify(data.idempotencyKey) },
       fetch: { cache: 'no-store', redirect: 'manual' },
     });
     const preview = responseData(result);
@@ -228,7 +228,7 @@ const confirmNativeBulkLibraryRemoval = createServerFn({ method: 'POST', strict:
   .handler(async ({ data }) => {
     const { client } = await nativeClient(data.headers);
     const result = await client.libraryOperations({ operationId: data.operationId }).$confirm.post(data.body, {
-      headers: { 'idempotency-key': data.idempotencyKey },
+      headers: { 'idempotency-key': JSON.stringify(data.idempotencyKey) },
       fetch: { cache: 'no-store', redirect: 'manual' },
     });
     return responseData(result).operation;

@@ -2,6 +2,7 @@ import { expect, setDefaultTimeout, test } from 'bun:test';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { createAccess } from '../../src/access/index.ts';
+import { createContentPostBuyerFactReader } from '../../src/commerce/content-post-buyer-fact.ts';
 import { createSpatialAnnotations, type SpatialAnnotations } from '../../src/geo/spatial-application.ts';
 import { spatialAnnotationRoutes } from '../../src/geo/spatial-routes.ts';
 import { createSpatialSourceReader } from '../../src/geo/spatial-sources.ts';
@@ -64,6 +65,7 @@ test('an admitted spatial list retains exact scope, coordinates and source throu
         const access = realmAwareContentAccess(
           createAccess({
             ...config,
+            contentPostBuyerFactReader: createContentPostBuyerFactReader({ pool, clock: () => new Date() }),
             actions: new Map([...actionCatalogue(fixture.system.kernel), ...config.actions]),
             auth: { issuer, audience, jwksUrl: `${issuer}/jwks`, fetch: async () => Response.json({ keys: [key] }) },
           }),
@@ -72,7 +74,7 @@ test('an admitted spatial list retains exact scope, coordinates and source throu
           pool,
           access,
           cursorKeys,
-          readSource: createSpatialSourceReader({ pool, access, tokens: cursorKeys }),
+          readSource: createSpatialSourceReader({ pool, access, tokens: cursorKeys, clock: () => new Date() }),
         });
         return access;
       },

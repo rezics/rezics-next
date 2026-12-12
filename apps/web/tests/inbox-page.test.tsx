@@ -114,7 +114,8 @@ const { inboxContent } = await import('../src/inbox/adapters/presentation');
 const { UnreadBadge } = await import('../src/inbox/unread-badge');
 const { fetchInboxUnreadCount, inboxViewerQueryKey, unreadCountQueryFor } = await import('../src/inbox/inbox-query');
 const { currentInboxViewer } = await import('../src/inbox/inbox-viewer');
-const { subscribeInboxReturn } = await import('../src/inbox/inbox-return');
+const { armInboxReturn, completeInboxReturn, inboxReturnFor, restoreInboxRow, subscribeInboxReturn } =
+  await import('../src/inbox/inbox-return');
 const { sessionQuery } = await import('../src/session/query');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');
@@ -127,6 +128,59 @@ afterAll(async () => {
     else Reflect.deleteProperty(globalThis, key);
   }
 });
+test('Back restores the row coordinate independently of its unread action', () => {
+  const row = document.createElement('li');
+  const action = document.createElement('button');
+  row.append(action);
+  document.body.append(row);
+  const scroll = spyOn(window, 'scrollBy').mockImplementation(() => {});
+  const nearest = spyOn(action, 'scrollIntoView').mockImplementation(() => {});
+  try {
+    const frame = (top: number, height: number) => new window.DOMRect(0, top, 124, height);
+    row.getBoundingClientRect = () => frame(460, 210);
+    action.getBoundingClientRect = () => frame(585, 44);
+    restoreInboxRow(row, action, 160);
+    expect(document.activeElement).toBe(action);
+    expect(scroll).toHaveBeenCalledWith({ top: 300, behavior: 'instant' });
+    expect(nearest).not.toHaveBeenCalled();
+    restoreInboxRow(row, action, window.innerHeight - 20);
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(nearest).toHaveBeenCalledWith({ block: 'nearest', behavior: 'instant' });
+  } finally {
+    scroll.mockRestore();
+    nearest.mockRestore();
+    row.remove();
+  }
+});
+
+test('input while Back waits for the current window cancels the automatic jump', () => {
+  type Location = { pathname: string; state: { key: string } };
+  type Navigate = (value: { fromLocation: Location; toLocation: Location }) => void;
+  let navigate: Navigate = () => { throw new Error('Missing navigation observer'); };
+  const router = {
+    subscribe(_event: string, listener: Navigate) {
+      navigate = listener;
+      return () => {};
+    },
+  };
+  const here = { pathname: '/inbox', state: { key: 'first' } };
+  const there = { pathname: '/threads/item', state: { key: 'second' } };
+  for (const input of ['wheel', 'pointerdown', 'keydown', 'focusin', null]) {
+    armInboxReturn(router, {
+      historyKey: 'first', selection: 'all', cursor: undefined, noticeId: 'reply', rowTop: 166,
+      owner: { admitDeparture: () => true, isCurrent: () => true },
+    });
+    navigate({ fromLocation: here, toLocation: there });
+    document.dispatchEvent(new window.Event('wheel'));
+    navigate({ fromLocation: there, toLocation: here });
+    const receipt = inboxReturnFor(router, 'first')!;
+    expect(receipt.rowTop).toBe(166);
+    if (input) document.dispatchEvent(new window.Event(input));
+    expect(completeInboxReturn(router, receipt.id)?.restoreFocus).toBe(input === null);
+    expect(completeInboxReturn(router, receipt.id)).toBeNull();
+  }
+});
+
 const notice = (id: string, unread = true, overrides: { text?: string } = {}) => ({
   id,
   unread,
@@ -752,7 +806,9 @@ test('Previous and browser return re-admit the exact unread address and restore 
       { selection: 'unread' },
     ]);
     expect(view.host.textContent).not.toContain('Original admitted notice');
-    expect(view.host.textContent).toContain(m.inbox_return_notice_restored());
+    expect(view.host.querySelector('[data-notice-id="return-origin"]')?.textContent).toContain(
+      m.inbox_return_notice_restored(),
+    );
     expect(document.activeElement).toBe(
       view.host.querySelector('[data-notice-id="return-origin"] [data-inbox-notice-action]'),
     );

@@ -40,7 +40,10 @@ let currentRequest = request();
 const responseHeaders = new Headers();
 // Only the environment/RPC transport is substituted; admission and its Request caches are real.
 mock.module('cloudflare:workers', () => ({ env }));
-mock.module('@tanstack/react-start', () => start);
+mock.module('@tanstack/react-start', () => ({
+  ...start,
+  createIsomorphicFn: () => ({ server: (handler: unknown) => ({ client: () => handler }) }),
+}));
 mock.module('@tanstack/react-start/server', () => ({
   getRequest: () => currentRequest,
   setResponseHeader: (name: string, value: string) => responseHeaders.set(name, value),
@@ -52,7 +55,6 @@ const { applySubjectLibraryMutation } = await import('../src/library/subject-slo
 const addMember = () => applySubjectLibraryMutation(currentRequest, sessionEnv, member);
 const writes = [() => pinCollection({ data: pin }), () => unpinCollection({ data: pin }), addMember];
 
-// UNRUN: controller integration owns execution of this focused regression and native/browser acceptance.
 test('Refused current session prevents pin and subject Collection mutations before cached credential lookup or client construction', async () => {
   preparation = 'active';
   accessToken = 'cached-viewer';
@@ -75,7 +77,7 @@ test('Refused current session prevents pin and subject Collection mutations befo
 
     preparation = 'unavailable';
     for (const write of writes.slice(0, 2))
-      await expect(write()).rejects.toMatchObject({ problem: { status: 502, code: 'dependency_unavailable' } });
+      await expect(write()).rejects.toMatchObject({ problem: { status: 502, code: 'session_unavailable' } });
     expect(await addMember()).toEqual({ result: 'unavailable' });
 
     preparation = 'active';
@@ -160,9 +162,9 @@ test('admitted requests preserve exact revision and idempotency inputs, placemen
     for (const [nativeStatus, nativeCode, pinReason, memberResult] of [
       [409, 'collection_full', 'full', 'collection-full'],
       [409, 'conflict', 'conflict', 'unavailable'],
-      [401, 'invalid_credentials', 'unavailable', 'unavailable'],
-      [403, 'insufficient_scope', 'unavailable', 'unavailable'],
-      [403, 'platform_closed', 'unavailable', 'closed'],
+      [401, 'invalid_credentials', 'signed-out', 'unavailable'],
+      [403, 'insufficient_scope', 'denied', 'unavailable'],
+      [403, 'platform_closed', 'closed', 'closed'],
       [422, 'idempotency_conflict', 'unavailable', 'unavailable'],
       [503, 'dependency_unavailable', 'unavailable', 'unavailable'],
     ] as const) {
@@ -172,7 +174,7 @@ test('admitted requests preserve exact revision and idempotency inputs, placemen
       expect(await pinCollection({ data: pin })).toEqual({ ok: false, reason: pinReason });
       expect(await unpinCollection({ data: pin })).toEqual({
         ok: false,
-        reason: status === 409 ? 'conflict' : 'unavailable',
+        reason: status === 409 ? 'conflict' : pinReason,
       });
       expect(await addMember()).toEqual({ result: memberResult });
       expect(calls).toHaveLength(before + 3);

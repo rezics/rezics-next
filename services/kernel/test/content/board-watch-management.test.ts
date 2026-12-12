@@ -21,7 +21,8 @@ afterAll(async () => {
   await f?.close();
 });
 const path = () => `/v1/publication-places/${f.placeId}/watch?kind=discussion`;
-const management = (id: string, kind = 'publication', limit = 20) => `/v1/accounts/${id}/watches?kind=${kind}&limit=${limit}`;
+const management = (id: string, kind = 'publication', limit = 20) =>
+  `/v1/accounts/${id}/watches?kind=${kind}&limit=${limit}`;
 async function publication(postId: string) {
   return (await f.envelope(postId)).events.find(Boolean)!;
 }
@@ -35,7 +36,10 @@ function effect() {
 
 test('mounted board state uses CAS and exact retry, and delayed first opening sends once with independent preferences', async () => {
   const reader = f.accounts.principal;
-  expect(await f.call(reader, 'GET', path())).toMatchObject({ status: 200, value: { viewer: { watching: false, revision: 0 } } });
+  expect(await f.call(reader, 'GET', path())).toMatchObject({
+    status: 200,
+    value: { viewer: { watching: false, revision: 0 } },
+  });
   const key = (initialWatchKey = crypto.randomUUID());
   const input = { watching: true, expectedRevision: 0 };
   expect(await f.call(reader, 'PUT', path(), input, key)).toMatchObject({
@@ -107,9 +111,9 @@ test('mounted board state uses CAS and exact retry, and delayed first opening se
     .find((candidate) => candidate.name === 'content_mention_notice')!
     .run(event);
   expect(await f.notices(draft.firstPost.id)).toHaveLength(1);
-  expect((await f.notices(draft.firstPost.id)).filter((notice) => notice.kind === 'publication_activity')).toMatchObject([
-    { recipient_id: reader, post_id: draft.firstPost.id },
-  ]);
+  expect(
+    (await f.notices(draft.firstPost.id)).filter((notice) => notice.kind === 'publication_activity'),
+  ).toMatchObject([{ recipient_id: reader, post_id: draft.firstPost.id }]);
   const reply = await f.post(draft.id);
   await effect().run(await publication(reply.id));
   expect((await f.notices(reply.id)).filter((notice) => notice.kind === 'publication_activity')).toHaveLength(0);
@@ -140,9 +144,9 @@ test('mounted board state uses CAS and exact retry, and delayed first opening se
     notifications: { publication_activity: true },
   });
   await effect().run(await publication(suppressed.firstPost.id));
-  expect((await f.notices(suppressed.firstPost.id)).filter((notice) => notice.kind === 'publication_activity')).toHaveLength(
-    0,
-  );
+  expect(
+    (await f.notices(suppressed.firstPost.id)).filter((notice) => notice.kind === 'publication_activity'),
+  ).toHaveLength(0);
 });
 
 test('withdrawal closes a started opening before restoration can reach its remaining permitted subscriber', async () => {
@@ -198,9 +202,9 @@ test('one private reader pages explicit kinds, conceals unavailable targets and 
     (await f.call(f.accounts.actor, 'GET', `${management(f.accounts.actor, 'thread', 1)}&cursor=${first.value.next}`))
       .status,
   ).toBe(400);
-  expect((await f.call(reader, 'GET', `${management(reader, 'publication', 1)}&cursor=${first.value.next}`)).status).toBe(
-    400,
-  );
+  expect(
+    (await f.call(reader, 'GET', `${management(reader, 'publication', 1)}&cursor=${first.value.next}`)).status,
+  ).toBe(400);
   expect((await f.call(f.accounts.actor, 'GET', management(reader, 'thread'))).status).toBe(404);
   const second = await f.call(reader, 'GET', `${management(reader, 'thread', 1)}&cursor=${first.value.next}`);
   expect(second.status).toBe(200);
@@ -267,7 +271,10 @@ test('board stop and restart rotate the private episode identity and reject stal
   const reader = f.accounts.actor;
   const route = routeOf(reader)!;
   const boardPath = `/v1/publication-places/${f.placeId}/watch?kind=discussion`;
-  await f.db.admin.query('DELETE FROM content.publication_watch WHERE route=$1 AND watcher_account_id=$2', [route, reader]);
+  await f.db.admin.query('DELETE FROM content.publication_watch WHERE route=$1 AND watcher_account_id=$2', [
+    route,
+    reader,
+  ]);
   expect((await f.call(reader, 'GET', boardPath)).value.viewer).toMatchObject({ watching: false, revision: 0 });
   expect((await f.call(reader, 'PUT', boardPath, { watching: true, expectedRevision: 0 })).value).toEqual({
     watching: true,
@@ -299,14 +306,22 @@ test('board stop and restart rotate the private episode identity and reject stal
   expect((await f.call(reader, 'GET', management(reader, 'publication'))).value.items).toMatchObject([
     { id: second, state: 'available', resourceId: f.boardId, place: { placeId: f.placeId }, revision: 3 },
   ]);
-  await f.db.admin.query('DELETE FROM content.publication_watch WHERE route=$1 AND watcher_account_id=$2', [route, reader]);
+  await f.db.admin.query('DELETE FROM content.publication_watch WHERE route=$1 AND watcher_account_id=$2', [
+    route,
+    reader,
+  ]);
 });
 
 test('empty inventory is terminal and a full sparse raw page returns no refill before same-cursor continuation', async () => {
   const reader = f.accounts.actor;
   const route = routeOf(reader)!;
   await f.db.admin.query('DELETE FROM content.thread_watch WHERE route=$1 AND watcher_account_id=$2', [route, reader]);
-  expect((await f.call(reader, 'GET', management(reader, 'thread', 20))).value).toEqual({ items: [], next: null });
+  expect((await f.call(reader, 'GET', management(reader, 'thread', 20))).value).toEqual({
+    viewer: { state: 'current', accountId: reader },
+    actions: { remove: 'available' },
+    items: [],
+    next: null,
+  });
 
   const first = await f.thread();
   const watchIds = Array.from({ length: 100 }, () => newId(route));
@@ -415,7 +430,7 @@ test('inventory finishes current target disclosure after later rows hydrate', as
     await setup.query(
       `INSERT INTO community.realm(route,realm_id,state,visibility,context_id,head_revision_id,created_at,creator)
        VALUES($1,$2,'active','public',$3,$4,clock_timestamp(),$5)`,
-      [route, realm,  context, realmRevision, f.accounts.recipient],
+      [route, realm, context, realmRevision, f.accounts.recipient],
     );
     await setup.query(
       `INSERT INTO community.realm_revision(route,realm_id,revision_id,title,summary,visibility,context_id,created_at,author)

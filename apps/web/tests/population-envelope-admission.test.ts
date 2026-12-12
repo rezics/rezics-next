@@ -23,7 +23,6 @@ test('admits bounded sparse pages and only exact selected, concealed identities'
   ).toMatchObject({ result: { kind: 'ready', value: { items: [], next: 'opaque.native.cursor' } } });
 
   const selected: PopulationInput = { ...input, selected: [population, otherPopulation] };
-  const selectedExact: PopulationInput = { ...input, selected: [population] };
   const concealed = envelope(ready({ items: [comparisonItem], next: null, incomplete: true }));
   expect(admitPopulationEnvelope(concealed, selected)).toEqual(concealed);
   const emptySelected: PopulationInput = { ...input, selected: [] };
@@ -96,22 +95,20 @@ test('rejects malformed envelopes and any invalid directory or selected page as 
   expect(
     admitPopulationEnvelope(
       envelope(ready({ items: [comparisonItem, comparisonItem], next: null, incomplete: false })),
-      selectedExact,
+      selected,
     ),
   ).toBeNull();
   expect(
     admitPopulationEnvelope(
       envelope(ready({ items: [{ ...comparisonItem, id: otherPopulation }], next: null, incomplete: false })),
-      selectedExact,
+      selected,
     ),
   ).toBeNull();
-  expect(
-    admitPopulationEnvelope(envelope(ready({ items: [], next: null, incomplete: false })), selectedExact),
-  ).toBeNull();
+  expect(admitPopulationEnvelope(envelope(ready({ items: [], next: null, incomplete: false })), selected)).toBeNull();
   expect(
     admitPopulationEnvelope(
       envelope(ready({ items: [comparisonItem], next: 'continuation', incomplete: false })),
-      selectedExact,
+      selected,
     ),
   ).toBeNull();
   expect(admitPopulationEnvelope({ ...envelope(directory), result: { kind: 'ready', value: [] } }, input)).toBeNull();

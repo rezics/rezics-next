@@ -143,7 +143,7 @@ test('the public directory follows current native Zone disclosure and resumes in
   await publish(current.body.zone, 'private');
   const resumed = await list(1, beforeSecond);
   expect(resumed.zones.every(({ id }) => id > expected[1]!)).toBe(true);
-  expect((await list(24)).zones.map(({ id }) => id)).toEqual([expected[0], expected[2]]);
+  expect((await list(24)).zones.map(({ id }) => id)).toEqual([expected[0]!, expected[2]!]);
 }, 120_000);
 
 test('a directory language seek follows the current disclosed primary language', async () => {
@@ -183,7 +183,7 @@ test('a directory language seek follows the current disclosed primary language',
   }
   const sorted = [first.id, second.id].sort();
   const firstPage = await list(1, undefined, 'anonymous', 'ja');
-  expect(firstPage.zones.map(({ id }) => id)).toEqual([sorted[0]]);
+  expect(firstPage.zones.map(({ id }) => id)).toEqual([sorted[0]!]);
   expect(firstPage.next).toBeString();
   expect(await list(1, firstPage.next!, 'anonymous', 'ja')).toMatchObject({
     zones: [{ id: sorted[1], primaryLanguage: 'ja' }],

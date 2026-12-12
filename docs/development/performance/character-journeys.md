@@ -283,6 +283,70 @@ artifacts directory and `--table ledger|visits|pairs|fields|terminal|evidence`.
 The first five outputs are retained here. The last breaks out both Board
 observations, including the additional checks for a Realm.
 
+### Does committing an empty locator receipt with membership help?
+
+A replayed the width-one offer on four fresh clones in control, inline,
+inline, control order. Each clone retained 252 direct credits and 504
+Overviews split equally between both entry readers. The only treatment was
+the reverse membership receiver in `80bf55da7d6df`. All 3,024 visits have
+[ordered charges](models/position_runs.csv). The [wrapper](models/position_receipt.csv)
+returned no resource samples and exited 1. All four assertion sets failed.
+This is diagnostic evidence.
+
+| Receiver | Overview offers | Discussion HTTP 503 | Entry withheld on 200 | Usable | By 100 ms | All-offer p50 / p95 / p99 ms | SQL |
+| --- | ---: | ---: | ---: | ---: | ---: | --- | ---: |
+| Control | 1,008 | 51 | 0 | 957 | 112 | 152 / — / — | 273,083 |
+| Inline | 1,008 | 34 | 1 | 973 | 150 | 136 / 453 / — | 272,769 |
+
+A dash means that the required rank did not receive a usable page. Among
+usable pages alone the same percentiles were 150 / 432 / 553 and
+135 / 409 / 484 ms respectively. Keeping every scheduled visit in the
+comparison prevents a fast error response from improving the tail.
+
+Every [503](models/position_losses.csv) crossed a change of Subject position
+on the forward traversal. Keep that comparison. One signed inline visit
+confirmed the Subject but lost its current posting entry after both authorized
+Board observations. The differing entry field is unknown. The [pairs](models/position_pairs.csv)
+gained five and eleven usable Overviews. All 504 direct reads per treatment
+passed, with 434 and 437 timely. Direct timings also moved. The [visits](models/position_visits.csv)
+do not isolate a latency effect.
+
+[Control windows](models/position_windows.csv) contained 19 failures crossing
+only eligible empty receipts. Inline had none. Its [worker](models/position_probes.csv)
+paid 144 probes for 132 audited pairs. The other 12 provisional insertions
+earn no commit credit. Of the 34 remaining failures, [16 to 21](models/position_writers.csv)
+crossed only standalone locator advances of unproved origin. Resolve their
+original producers before extending this optimization. Neither removal nor
+lost-checkpoint recovery was exercised. The [reducer](models/character_positions.py)
+keeps each lost visit behind the valid answers in the original denominator.
+
+Run the reducer against the returned journey directory with `--out` pointing
+to a new directory. This receipt exits 1 after exporting the loss tables. It
+does not establish qualification or attribute the entire latency change to
+locator work. Only four of the 34 remaining conflicts were inside the original
+100 ms. Even if those four were free to correct within their observed times,
+854 of 1,008 Overviews would still be late or unusable.
+
+### When a Character has no discussion yet
+
+A contributor can publish a sourced Character before a Realm or discussion exists.
+Do not make a visitor restart a still-empty discussion solely because a receiver
+advanced the Subject home. [Content](../../../services/kernel/src/content/README.md)
+compares both authorized observations and the original candidate anchor. Only a
+raw empty, unfiltered first Global discussion can repeat the same bounded range
+on the final Subject snapshot. A change in security revision, label, visibility,
+place, authority or epoch disqualifies it. Even one new concealed key prevents
+confirmation. Use the actual final reference for context, entry and session.
+
+The archive lacks raw counts, the intermediate anchor and security revisions.
+Assume for a ceiling that all 85 position losses meet these conditions. That
+would add 51 range reads over 273,083 control submissions and 34 over 272,769
+inline. Holding elapsed time fixed would allow at most 118 and 154 pages under
+100 ms, gains of six and four. The separate loss of posting advice remains open.
+Reject any recovered response without an identical second range on the final
+authorized snapshot, unchanged posting evidence and the actual committed source.
+Count empty retries, active changes, direct links and worker work separately.
+
 ## What does an approved correction cost?
 
 The [editor race](../../../services/kernel/test/community/character-edit-race-http.test.ts) offers
@@ -501,6 +565,28 @@ From [models](models/correction_browser.py) run `python3 correction_browser.py C
 with `--table commands`, `visits` or `summary`. Preserve the complete schedule when
 a viewer cannot enter or an explanation fails. A local correction or historical
 citation must never borrow an answer from another Context.
+
+#### Keeping the local explanation through withdrawal
+
+In A `bfb2379cc5ba9`, all [22 direct observations](models/private/bfb2379/correction_commands.csv)
+matched their expected status. The independent Realm choice now has its own Why this value
+destination. [All eight local visits](models/private/bfb2379/correction_visits.csv) passed,
+including the link from Sources and the retained selection after the Global correction was
+withdrawn. Keep this explanation bound to the requested Context and admitted selection.
+
+[All 52 original visits](models/private/bfb2379/correction_summary.csv) reached their
+visible check, 50 had complete evidence and none met 250 ms. Usable p50/p95/p99 were
+1,102 / 6,524 / 6,582 ms. All-offer p50/p95 were 1,107 / 6,582 ms with p99 unavailable.
+Of 327 Kernel requests, five were refused, five fell outside the visits and none remained
+open in the final ledger. The separate browser drain took 5.76 s in total.
+
+No withdrawn value, citation or attribution was found in the DOM or 182 readable responses.
+One desktop member Inherited visit ended with one open request. Its next Global visit saw
+13 bodies against 12 starts and could not inspect one. These adjacent counts suggest a
+response crossing the document boundary. They cannot identify it. Both visits fail.
+Keep browser observation attached through the asynchronous DOM and Kernel snapshots.
+If a new request starts during either snapshot, repeat the bounded settlement interval.
+Require an issuing request for every inspected response. Do not move either visible clock.
 
 ## What belongs to the links receiver?
 

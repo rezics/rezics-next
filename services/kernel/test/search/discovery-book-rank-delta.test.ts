@@ -63,11 +63,13 @@ test('only an exact, explicitly disjoint engine reply can carry a moved Book cut
   ) => {
     let keys = 0;
     let calls = 0;
+    const source = registry.entries[0]!;
+    assert.equal(source.owner, 'semantic');
     const result = await readDiscoveryBookRankDelta({
       queried,
       target,
       registry: includeSubtype
-        ? { ...registry, entries: [...registry.entries, { ...registry.entries[0]!, kind: 'fixture:BookVariant' }] }
+        ? { ...registry, entries: [...registry.entries, { ...source, kind: 'fixture:BookVariant' }] }
         : registry,
       meaning: includeSubtype
         ? {
@@ -118,7 +120,7 @@ test('only an exact, explicitly disjoint engine reply can carry a moved Book cut
         };
       },
       search: {
-        async request<T>(_method, _path, body) {
+        async request<T>(_method: string, _path: string, body: unknown) {
           calls++;
           assert.match(JSON.stringify(body), /relation_facet_overflow/);
           assert.match(JSON.stringify(body), /"ids"/);

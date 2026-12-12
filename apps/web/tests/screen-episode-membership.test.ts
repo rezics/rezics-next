@@ -31,22 +31,25 @@ test('series context ignores unrelated route text and only TVSeries may open epi
   expect(episodeMembershipAdmission(release, 'schema:TVSeries')).toEqual({
     property: 'schema:isPartOf',
     admitted: true,
-    positionAdmitted: false,
+    positionAdmitted: true,
     seriesAdmitted: true,
   });
 });
 
-test('installed membership definitions admit position while the historical recording does not', () => {
-  expect(episodeMembershipAdmission(release, 'schema:TVSeries').positionAdmitted).toBe(false);
+test('episode positions require an admitted qualifier in the active release', () => {
+  const withoutPosition = structuredClone(release);
+  const membership = withoutPosition.properties['schema:isPartOf']!;
+  membership.qualifiers = membership.qualifiers.filter((property) => property !== 'schema:position');
+  expect(episodeMembershipAdmission(withoutPosition, 'schema:TVSeries').positionAdmitted).toBe(false);
   expect(episodeMembershipAdmission(bundledRelease, 'schema:TVSeries')).toEqual({
     property: 'schema:isPartOf',
     admitted: true,
     positionAdmitted: true,
     seriesAdmitted: true,
   });
-  expect(membershipCreateStatement(release, 'schema:TVSeries', { target: series, position: '2' })?.qualifiers).toEqual(
-    [],
-  );
+  expect(
+    membershipCreateStatement(withoutPosition, 'schema:TVSeries', { target: series, position: '2' })?.qualifiers,
+  ).toEqual([]);
   expect(
     membershipCreateStatement(bundledRelease, 'schema:TVSeries', { target: series, position: '2' })?.qualifiers,
   ).toEqual([{ property: { id: 'schema:position' }, value: { type: 'value', content: '2' } }]);
@@ -61,7 +64,7 @@ test('confirmed admitted membership may enter create; omitted membership and unr
   expect(included).toMatchObject({
     property: { id: 'schema:isPartOf' },
     value: { type: 'value', content: series },
-    qualifiers: [],
+    qualifiers: [{ property: { id: 'schema:position' }, value: { type: 'value', content: 'S2.5' } }],
   });
   expect(
     episodeJourneyFromCreate(

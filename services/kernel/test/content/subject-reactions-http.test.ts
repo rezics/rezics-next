@@ -249,7 +249,7 @@ test('subject reaction reads return relayed counts and the own slot separately, 
     { kind: 'like', count: 3 },
     { kind: 'love', count: 2 },
     { kind: 'upvote', count: 4 },
-  ];
+  ] as const;
   expect(anonymous.value?.counts).toHaveLength(totals.length);
   expect(anonymous.value?.counts).toEqual(expect.arrayContaining(totals));
   const batch = await readSubjectReactionCounts({ pool: fixture.db.pool }, [id]);

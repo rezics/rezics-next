@@ -1,0 +1,13 @@
+arm,ordinal,device,overlap,arrival,records,triggered,outcome,status,from_ms,until_ms,elapsed_ms,during_visit_ms,after_visit_ms
+1,1,desktop,1,open-sign-in,1,1,correct,200,21576.348,21955.241,378.893,378.893,0
+1,1,desktop,1,submit-sign-in,1,1,correct,200,26681.559,26858.576,177.017,177.017,0
+1,1,desktop,1,hydrate-website,1,1,correct,200,27098.184,27252.497,154.313,154.313,0
+1,1,desktop,1,next,1,1,correct,200,28123.281,28320.398,197.117,197.117,0
+1,1,desktop,1,reply,1,1,correct,200,28541.626,28750.419,208.793,208.793,0
+1,1,desktop,1,back,1,1,correct,200,30723.684,30894.788,171.104,171.104,0
+1,2,phone,1,open-sign-in,1,1,correct,200,20216.759,20367.439,150.68,150.68,0
+1,2,phone,1,submit-sign-in,1,1,correct,200,25968.761,26135.932,167.17,167.17,0
+1,2,phone,1,hydrate-website,1,1,correct,200,26363.849,26512.017,148.168,148.168,0
+1,2,phone,1,next,1,1,correct,200,27348.78,27526.556,177.776,177.776,0
+1,2,phone,1,reply,1,1,correct,200,27740.612,27896.4,155.788,155.788,0
+1,2,phone,1,back,1,1,correct,200,29679.773,29839.704,159.931,159.931,0

@@ -110,7 +110,14 @@ keeps owner labels and never treats a stored profile URL as admitted media.
 **Decision:** Inbox decodes Content’s closed actor including that additive avatar summary, keeps presentation on owner
 labels, coalesces one count per viewer episode, and records installed `thread_watch` for phone and desktop return.
 
-Back reads the original selection and opaque cursor again. If the notice is absent from the fresh window, Inbox
+Back reads the original selection and opaque cursor again. Store the departed row’s viewport top only in the
+existing private same-tab receipt. After the fresh window admits the same notice, keep focus on its current
+action, reveal the conversation and restore the row’s position in one layout pass. Show the return message
+after the action in that row so it cannot push the list down. A changed viewport can require revealing the
+control instead. Keyboard, pointer, wheel or focus input during the return takes precedence over restoration.
+Do not retain a DOM node or replay the previous response.
+
+If the notice is absent from the fresh window, Inbox
 announces the changed result at the heading and offers a deliberate first-page refresh. This also covers an
 ordinary reply that Content has withdrawn. Reopening its saved Notice Details address makes a fresh exact read.
 A native 404 leaves the unavailable message and Back link to that same window. Opening either surface sends

@@ -1,3 +1,4 @@
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { fromPlainText } from '@rezics/document';
@@ -6,6 +7,8 @@ import {
   eraseAccountModerationPage,
   purgeAccountStatementsPage,
 } from '../../src/content/account-erasure-moderation.ts';
+import { noEffect, runCommand } from '../../src/command/command.ts';
+import { closeErasureFence } from '../../src/content/erasure-fence.ts';
 import { createPartyLocatorEffect } from '../../src/content/party-locator.ts';
 import { createReportEffect } from '../../src/content/report-effect.ts';
 import { createReportOutcomeEffect } from '../../src/content/report-outcomes.ts';
@@ -28,8 +31,7 @@ let people: Awaited<ReturnType<typeof createPersonas>>;
 let independentModerator: Persona;
 let kernel: TestKernel;
 let work: WorkClient;
-let now = new Date();
-let board: string;
+let decisionTime: Date | undefined;
 const partitions = new Set<number>();
 const granted = new Set<string>();
 const operationClient = randomUUID();
@@ -74,12 +76,12 @@ async function grant(person: Persona, id: string, actions: string[]) {
   for (const action of actions) granted.add(`${person.accountId}:${id}:${action}`);
 }
 async function thread(author: Persona) {
-  await grant(author, board, ['thread:create', 'board:read']);
+  await grant(author, GLOBAL_CONTEXT, ['thread:create']);
   const value = await call(
     author,
     '/v1/threads',
     {
-      boardId: board,
+      placeId: GLOBAL_CONTEXT,
       title: 'Moderation retention',
       body: fromPlainText('Another author’s contribution'),
       licence: 'MIT',
@@ -109,11 +111,11 @@ async function decide(moderator: Persona, author: Persona, at: Date, reporter?: 
     ).reportId;
   }
   await grant(moderator, target.firstPost.id, ['moderation:takedown', 'post:erase']);
-  now = at;
+  decisionTime = at;
   try {
     await call(moderator, `/v1/posts/${target.firstPost.id}:takeDown`, { reason: 'Retained complaint statement' });
   } finally {
-    now = new Date();
+    decisionTime = undefined;
   }
   const {
     rows: [decision],
@@ -165,7 +167,19 @@ async function project() {
 }
 async function remove(person: Persona, actingHuman?: Persona) {
   const deleted = await deletePersona({ version: 1, pool: db.pool, auth }, person, actingHuman ? { actingHuman } : {});
-  partitions.add(partitionOf(routeOf(person.accountId)!));
+  const route = routeOf(person.accountId)!;
+  partitions.add(partitionOf(route));
+  // These page-level tests enter after the Content participant starts.
+  // Keep its actual write fence and progress record for retention updates.
+  await runCommand(db.pool, { partition: partitionOf(route) }, async (tx) => {
+    await closeErasureFence(tx, person.accountId);
+    await tx.query(
+      `INSERT INTO content.account_erasure_progress(route,account_id,step,phase,cursor,erased_at)
+       VALUES ($1,$2,1,'moderation',NULL,$3::timestamptz)`,
+      [route, person.accountId, deleted.at],
+    );
+    return noEffect(null);
+  });
   await project();
   return new Date(deleted.at);
 }
@@ -287,7 +301,7 @@ beforeAll(async () => {
   const service = auth.host.service;
   kernel = testKernel({
     pool: db.pool,
-    clock: () => now,
+    clock: () => decisionTime ?? new Date(),
     auth: { ...service.verifier, fetch: (url, init) => service.handler(new Request(url, init)) },
     writeRate: createWriteRateLimiter({ secret: 'moderation-erasure-native-test-secret-32-bytes' }),
   });
@@ -300,12 +314,6 @@ beforeAll(async () => {
   });
   work = await createWorkClient(db.url, db.pool);
   await work.registerQueue('governance', {});
-  board = newId(0x4321);
-  await db.admin.query(
-    `INSERT INTO content.board(route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-    VALUES ($1,$2,$3,'Retention board','published',1,$4)`,
-    [routeOf(board), board, newId(0x4322), randomUUID()],
-  );
 });
 afterAll(async () => {
   await work?.close();

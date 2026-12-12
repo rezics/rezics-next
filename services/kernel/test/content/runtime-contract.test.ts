@@ -6,6 +6,7 @@ import type { NativeAuthorErasureWorkflows } from '../../src/content/operation-c
 import type { ContentBoardDependencies } from '../../src/content/boards.ts';
 import type { DisclosureBarrier, PageDisclosureBarrier } from '../../src/content/reads.ts';
 import * as routes from '../../src/content/routes.ts';
+import type { isReactionSetEnabled } from '../../src/content/reactions.ts';
 import type { ContentRuntime } from '../../src/content/runtime.ts';
 import type { TurnstileVerifier } from '../../src/content/turnstile.ts';
 import { createPool } from '../../src/database/pool.ts';
@@ -28,6 +29,8 @@ test('trusted optional content runtime types retain exactly the native ports and
   expectTypeOf<ContentRuntime>().toEqualTypeOf<
     Readonly<{
       fetchConfig?: MediaImportFetchConfig;
+      acceptedAnswerPlaceId?: string;
+      reactionSetEnabled?: typeof isReactionSetEnabled;
       workflows?: NativeAuthorErasureWorkflows;
       anonymousVerifier?: TurnstileVerifier;
       readConsent?: CurrentConsentReader;
@@ -35,7 +38,13 @@ test('trusted optional content runtime types retain exactly the native ports and
     }>
   >();
   expectTypeOf<keyof ContentRuntime>().toEqualTypeOf<
-    'fetchConfig' | 'workflows' | 'anonymousVerifier' | 'readConsent' | 'editionPublisherAccess'
+    | 'fetchConfig'
+    | 'reactionSetEnabled'
+    | 'acceptedAnswerPlaceId'
+    | 'workflows'
+    | 'anonymousVerifier'
+    | 'readConsent'
+    | 'editionPublisherAccess'
   >();
   expectTypeOf<KernelDependencies['content']>().toEqualTypeOf<KernelContent | undefined>();
   expectTypeOf<routes.Dependencies['cursorNow']>().toEqualTypeOf<() => number>();
@@ -119,6 +128,8 @@ test('kernel forwards native ports unchanged without executing jobs, I/O, access
           'now',
           'id',
           'readConsent',
+          'readModerationAuthority',
+          'readModerationCandidates',
           'tokens',
           'access',
           'editionPublisherAccess',

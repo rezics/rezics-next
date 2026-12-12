@@ -38,14 +38,24 @@ const { m } = await import('../src/paraglide/messages.js');
 const host = window.document.createElement('main') as unknown as HTMLElement;
 window.document.body.append(host);
 const session = { state: 'signed-in' as const, subject: 'reader', csrfToken: null };
+const realmIds = new Map<string, string>();
+const labels = new Map<string, string>();
+function realm(label: string) {
+  const known = realmIds.get(label);
+  if (known) return known;
+  const id = crypto.randomUUID();
+  realmIds.set(label, id);
+  labels.set(id, label);
+  return id;
+}
 const question = {
-  id: 'question',
+  id: crypto.randomUUID(),
   revision: 1,
   grain: 'work' as const,
   label: 'Rating',
   scale: { min: 0, max: 20, displayStep: 1 },
 };
-const item = (id: string) => ({ id, name: `Realm ${id}`, figure: { kind: 'failed' as const } });
+const item = (label: string) => ({ id: realm(label), name: `Realm ${label}`, figure: { kind: 'idle' as const } });
 const ready = (ids: string[], next: string | null = null): PopulationEnvelope['result'] => ({
   kind: 'ready',
   value: { items: ids.map(item), next, incomplete: false },
@@ -64,7 +74,22 @@ let denied: Set<string>;
 let directory: (input: PopulationInput) => PopulationEnvelope['result'] | Promise<PopulationEnvelope['result']>;
 const read = async (input: PopulationInput): Promise<PopulationEnvelope> => {
   calls.push(input);
-  const result = input.selected ? ready(input.selected.filter((id) => !denied.has(id))) : await directory(input);
+  const result: PopulationEnvelope['result'] = input.selected
+    ? {
+        kind: 'ready' as const,
+        value: {
+          items: input.selected
+            .filter((id) => !denied.has(id))
+            .map((id) => ({
+              id,
+              name: `Realm ${labels.get(id)}`,
+              figure: { kind: 'failed' as const },
+            })),
+          next: null,
+          incomplete: false,
+        },
+      }
+    : await directory(input);
   if (input.selected && result.kind === 'ready')
     result.value.incomplete = result.value.items.length !== input.selected.length;
   return { subject: input.id, question: input.question, reader: input.expectedReader, result };
@@ -78,7 +103,13 @@ async function paint() {
   await act(async () => {
     root.render(
       <QueryClientProvider client={cache}>
-        <SubjectRatingPopulations subjectId="work" question={question} locale="en" session={session} read={read} />
+        <SubjectRatingPopulations
+          subjectId="123e4567-e89b-42d3-a456-426614174000"
+          question={question}
+          locale="en"
+          session={session}
+          read={read}
+        />
       </QueryClientProvider>,
     );
     await tick();
@@ -102,7 +133,7 @@ beforeEach(() => {
   calls = [];
   denied = new Set();
   directory = () => ready(['first', 'second'], 'opaque +/=');
-  cache = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  cache = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   cache.setQueryData(['session'], session);
   root = createRoot(host);
 });
@@ -142,7 +173,7 @@ test('a pending or failed next keeps one accepted window, retries the exact curs
   expect(comparisons()).toEqual(ordered);
   expect(next().disabled).toBe(true);
   await click(button(m.subject_section_retry()));
-  expect(calls.at(-1)?.selected).toEqual(['second', 'first']);
+  expect(calls.at(-1)?.selected).toEqual([realm('second'), realm('first')]);
   expect(directories()).toHaveLength(3);
   directory = () => ready(['first'], 'new');
   await click(restart());
@@ -239,7 +270,7 @@ test('comparison refusal conceals retained choices while next is pending; direct
   const held = deferred<PopulationEnvelope['result']>();
   directory = () => held.promise;
   await click(next());
-  denied.add('first');
+  denied.add(realm('first'));
   await click(button(m.subject_section_retry()));
   await settle(() => comparisons().length === 0);
   expect(boxes()).toHaveLength(1);

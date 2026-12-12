@@ -16,7 +16,10 @@ test('legacy identity failures hide the whole page without extra reads; an expli
     const send = async () => ({ status: 200, data: ++reads === 1 ? { ...valid, subjects: invalid } : valid });
     expect(await readSearchOutcome({}, send)).toEqual({ recovery: { status: 'unavailable' } });
     expect(reads).toBe(1);
-    expect(await readSearchOutcome({}, send)).toEqual({ recovery: { status: 'ready' }, result: valid });
+    expect(await readSearchOutcome({}, send)).toEqual({
+      recovery: { status: 'ready' },
+      result: { ...valid, subjects: subjects.map((hit) => ({ ...hit, matchEvidence: { state: 'unavailable' } })) },
+    });
     expect(reads).toBe(2);
   }
 });

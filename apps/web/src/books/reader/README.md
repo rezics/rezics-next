@@ -314,8 +314,13 @@ response also proves the current release, it supplies currentness without duplic
 and current releases may differ; current admission never replaces the frozen target.
 
 The native mapper observes frozen and current releases, checks occurrence identity against each selected revision,
-reads only its bounded ancestor path and at most one neighbour per direction, then rechecks both releases. Current context
-uses the current public release, never a private Studio draft. Children/neighbours use the frozen release. A
+reads only its bounded ancestor path and at most one neighbour per direction, then rechecks both releases.
+For a chapter whose expected current release and structure equal its frozen selection, one fresh current publication
+description at each boundary can prove both roles. Content must return that exact catalogue, kind, release and
+source structure. A failed or different observation still checks the frozen selection for failure precedence.
+Neither the route expectation nor an earlier description grants access. The exact body, target and navigation
+checks remain independent. Different expected releases and Contents retain their parallel description reads.
+Current context uses the current public release, never a private Studio draft. Children/neighbours use the frozen release. A
 current parent absent from the frozen release may be unavailable; no alternative body/tree is substituted.
 
 ## Presentation

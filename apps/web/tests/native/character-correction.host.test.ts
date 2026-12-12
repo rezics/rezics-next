@@ -106,10 +106,12 @@ async function explanation(page: Page, fixture: Fixture, { step, phase }: Receip
   if (step === 'value' || step === 'local-value') {
     const panel = page.locator('[data-slot="value-explanation"]');
     if (step === 'local-value') {
-      // The current route cannot bind a non-Global Context. A refusal is a privacy observation only.
-      await visible(panel.getByRole('alert').filter({ hasText: 'This value could not be loaded. Try again.' }));
-      expect(await panel.locator('[data-content-item-slot="preview"]').count()).toBe(0);
-      expect(await panel.getByText(correction.reference).count()).toBe(0);
+      const preview = panel.locator('[data-content-item-slot="preview"]');
+      await visible(preview.getByRole('link', { name: 'https://example.org/tide-archive/mara', exact: true }));
+      await visible(panel.getByRole('link', { name: citation, exact: true }));
+      await visible(panel.locator(`a[href*="/sources?realm=${fixture.local.realmId}"]`));
+      expect(await panel.getByRole('alert').count()).toBe(0);
+      for (const token of withdrawnEvidence) expect(await panel.getByText(token).count()).toBe(0);
       return;
     }
     if (phase === 'withdrawn') {
@@ -136,6 +138,11 @@ async function explanation(page: Page, fixture: Fixture, { step, phase }: Receip
   await visible(statement.filter({ hasText: current ? correction.reference : citation }));
   expect(await statement.filter({ hasText: current ? citation : correction.reference }).count()).toBe(0);
   if (current) await visible(panel.getByText(correction.attribution));
+  if (step === 'pinned') {
+    const why = statement.filter({ hasText: citation }).getByRole('link', { name: 'Why this value', exact: true });
+    await visible(why);
+    expect(await why.getAttribute('href')).toBe(pathFor(fixture, 'local-value'));
+  }
 }
 
 async function visit(
@@ -151,6 +158,7 @@ async function visit(
   const pending = new Set<Request>();
   const relevant = (request: Request) => ['document', 'xhr', 'fetch'].includes(request.resourceType());
   let started = 0;
+  let unattributed = 0;
   let aborted = 0;
   let lost = 0;
   let missing = 0;
@@ -172,6 +180,7 @@ async function visit(
   function observe(response: Response) {
     if (phase !== 'withdrawn' || !relevant(response.request())) return;
     if (response.status() === 204 || (response.status() >= 300 && response.status() < 400)) return;
+    if (!pending.has(response.request())) unattributed++;
     bodies++;
     void response.text().then(
       (text) => {
@@ -219,18 +228,25 @@ async function visit(
     // elapsed time in the ledger, including any timeout or unread response.
     const until = performance.now() + 5_000;
     let quiet = false;
+    let snapshotRestarts = 0;
     try {
       do {
         const prior = started;
+        const settled = () => pending.size === 0 && started === prior && bodies === inspected;
         // Use the host clock so a backgrounded reader cannot stall the receipt.
         await Bun.sleep(2 * network.latency);
-        quiet = !pending.size && started === prior && bodies === inspected;
+        if (!settled() && performance.now() < until) continue;
+        if (phase === 'withdrawn') {
+          const content = await page.content().catch(() => undefined);
+          if (content === undefined) unread++;
+          else domLeak ||= withdrawnEvidence.some((part) => content.includes(part));
+        }
+        // Snapshotting the DOM and the Kernel log both yield to late browser traffic.
+        // A new request belongs to this document even when it also finishes during the snapshot.
+        receipt.stop = (await stack.sampleKernelRequests()).length;
+        quiet = settled();
+        if (!quiet) snapshotRestarts++;
       } while (!quiet && performance.now() < until);
-      if (phase === 'withdrawn') {
-        const content = await page.content().catch(() => undefined);
-        if (content === undefined) unread++;
-        else domLeak = withdrawnEvidence.some((part) => content.includes(part));
-      }
     } catch {
       quiet = false;
     } finally {
@@ -241,8 +257,8 @@ async function visit(
     }
     const drainMs = performance.now() - start - elapsed;
     unread += lost + missing + unfinished + (bodies - inspected);
-    quiet &&= pending.size === 0;
-    receipt.stop = (await stack.sampleKernelRequests()).length;
+    quiet &&= pending.size === 0 && unattributed === 0;
+    if (receipt.stop === undefined) receipt.stop = (await stack.sampleKernelRequests()).length;
     receipt.ok = stage === 'complete' && quiet && !domLeak && exposed === 0 && unread === 0;
     console.info(
       'correction-visit',
@@ -256,10 +272,12 @@ async function visit(
         readyMs,
         elapsed,
         ok: receipt.ok,
-        supported: step !== 'local-value',
+        supported: true,
         fromAckAtStart: acknowledged === undefined ? undefined : start - acknowledged,
         bodies,
         drainMs,
+        snapshotRestarts,
+        unattributed,
         started,
         aborted,
         pending: pending.size,
@@ -279,7 +297,7 @@ nativeTest('explain one correction before selection, after selection and after w
   const plan: Receipt[] = (Object.keys(steps) as Phase[]).flatMap((phase) =>
     views.flatMap((view) => steps[phase].map((step) => ({ phase, step, view, issued: false, ok: false }))),
   );
-  console.info('correction-plan', JSON.stringify({ steps, views, network, count: plan.length }));
+  console.info('correction-plan', JSON.stringify({ steps, views, network, localExplanation: true, count: plan.length }));
   await prepareNativeAuthMessages();
   const stack = await startNativeWebStack({ bundledClient: true, semanticFirstPublicEditor: true });
   let auth: NativeAuthStack | undefined;
@@ -317,7 +335,7 @@ nativeTest('explain one correction before selection, after selection and after w
         const slice = start === undefined ? [] : requests.slice(start, stop).filter((r) => !r.fixtureRequest);
         return {
           ...entry,
-          supported: entry.step !== 'local-value',
+          supported: true,
           requests: slice.length,
           refused: slice.filter((r) => (r.responseStatus ?? 0) >= 400).length,
           pending: slice.filter((r) => r.responseStatus === undefined).length,

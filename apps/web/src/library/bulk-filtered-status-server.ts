@@ -85,8 +85,8 @@ export const captureFilteredStatusCommand = createServerFn({ method: 'POST' })
       binding: binding(request),
       viewer: data.viewer,
       body: data.body,
-      previewHeaders: { ...headers, 'idempotency-key': data.previewKey },
-      confirmHeaders: { ...headers, 'idempotency-key': data.confirmKey },
+      previewHeaders: { ...headers, 'idempotency-key': JSON.stringify(data.previewKey) },
+      confirmHeaders: { ...headers, 'idempotency-key': JSON.stringify(data.confirmKey) },
     });
   });
 

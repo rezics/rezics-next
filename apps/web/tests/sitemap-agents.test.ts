@@ -67,15 +67,7 @@ const agentPages: AgentPage['agentPages'] = [
 ];
 
 test('actual public agent inventory yields bounded locale URL families and typed failures preserve the existing index', async () => {
-  expect(sitemapFeeds().map(({ type }) => type)).toEqual([
-    'agents',
-    'boards',
-    'collections',
-    'realms',
-    'spaces',
-    'subjects',
-    'threads',
-  ]);
+  expect(sitemapFeeds().map(({ type }) => type)).toEqual(['agents', 'collections', 'realms', 'subjects', 'threads']);
   expect(sitemapFeeds().filter(({ type }) => type === 'agents')).toEqual([feed]);
   expect(feed.key).toBeUndefined();
 

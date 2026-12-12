@@ -1,7 +1,8 @@
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, useMemo, type ReactNode } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { LibraryQueryProvider } from './helpers/library-query';
+import { QueryClient } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
 import type { ConsolidationTransport, ReviewPage, SelectedAssignment } from '../src/library/label-consolidation/client';
 import type { LabelShelfEntry } from '../src/library/label-shelf-read';
@@ -182,7 +183,7 @@ test('the real shelf selects exact visible assignments, reviews all pages, repla
   };
   await act(async () =>
     root.render(
-      <QueryClientProvider client={queryClient}>
+      <LibraryQueryProvider client={queryClient}>
         <ConsolidationWorkspace
           page={{ state: 'loaded', label, entries, next: null, csrfToken: 'csrf' }}
           viewer="owner"
@@ -208,7 +209,7 @@ test('the real shelf selects exact visible assignments, reviews all pages, repla
         >
           <LabelShelfEntries entries={entries} label={label} locale="en" layout="table" size="m" csrfToken="csrf" />
         </ConsolidationWorkspace>
-      </QueryClientProvider>,
+      </LibraryQueryProvider>,
     ),
   );
   await click(m.library_consolidation_select());
@@ -242,10 +243,10 @@ test('the real shelf selects exact visible assignments, reviews all pages, repla
     { targetLabelId: 'target', items: Array.from({ length: 5 }, (_, n) => selected(n)), limit: 4 },
   ]);
   expect(
-    Array.from(window.document.querySelectorAll('button')).find(
+    Array.from(window.document.querySelectorAll('button')).some(
       (node) => node.textContent === m.library_consolidation_confirm(),
-    )!.disabled,
-  ).toBe(true);
+    ),
+  ).toBe(false);
   await click(m.library_consolidation_next_review());
   await click(m.library_consolidation_confirm());
   await click(m.library_consolidation_replay());
@@ -286,9 +287,9 @@ test('the concrete private-reader envelope synchronously retires A → B → A a
     }
     await act(async () =>
       root.render(
-        <QueryClientProvider client={queryClient}>
+        <LibraryQueryProvider client={queryClient}>
           <Binding />
-        </QueryClientProvider>,
+        </LibraryQueryProvider>,
       ),
     );
     expect(bound!.capture('apply')).not.toBeNull();

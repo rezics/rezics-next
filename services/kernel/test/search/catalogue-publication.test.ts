@@ -150,7 +150,10 @@ test('catalogue publication cannot settle broad exact quantity candidates as mem
     },
   });
   const leaf = {
-    statement: { property: 'schema:wordCount', range: { type: 'quantity', unit: '1', gte: '1.00000000000000001' } },
+    statement: {
+      property: 'schema:wordCount',
+      range: { type: 'quantity' as const, unit: '1', gte: '1.00000000000000001' },
+    },
   };
   for (const filter of [leaf, { not: leaf }]) {
     await expect(

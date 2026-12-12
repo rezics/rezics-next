@@ -1,3 +1,4 @@
+import { withReadTransaction } from '../../src/semantic/read.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
@@ -327,13 +328,14 @@ test('each pool observes its own snapshot existence and validates hot and cold s
   const body = profile(`Pool ${randomUUID()}`);
   const digest = profileDigest(body);
   try {
-    await other.query('BEGIN ISOLATION LEVEL REPEATABLE READ');
-    expect(await readProfile(other, digest)).toBeNull();
-    records.push(await store(body));
-    const hot = await readProfile(pool, digest);
-    expect(hot).toEqual(body);
-    expect(await readProfile(other, digest)).toBeNull(); // No negative cache, nor foreign positive authority.
-    await other.query('COMMIT');
+    const hot = await withReadTransaction(other, async (snapshot) => {
+      expect(await readProfile(snapshot, digest)).toBeNull();
+      records.push(await store(body));
+      const current = await readProfile(pool, digest);
+      expect(current).toEqual(body);
+      expect(await readProfile(snapshot, digest)).toBeNull();
+      return current;
+    });
     expect(await readProfile(other, digest)).toBe(hot);
     await admin.query('DELETE FROM presentation.profile WHERE digest=$1', [digest]);
     expect(await readProfile(other, digest)).toBeNull();
@@ -366,7 +368,6 @@ test('each pool observes its own snapshot existence and validates hot and cold s
       else expect(recovered).toBe(hot);
     }
   } finally {
-    await other.query('ROLLBACK');
     await other.end();
     await admin.query('DELETE FROM presentation.profile WHERE digest=ANY($1::text[])', [records]);
   }
