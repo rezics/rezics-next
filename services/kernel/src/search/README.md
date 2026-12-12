@@ -2295,6 +2295,17 @@ custody before moving the durable Book pointer. The new copy must be ready or ac
 can renew its proof for that same allocation. The opt-in finalization trace also observes the candidate before the
 shared alias moves and on recovery of an observed alias move.
 
+Only the [background Book population](discovery-candidate-coverage.ts) requests
+`populationCoverage: 'intrinsic-v1'` in its immutable definition. The compiler includes the
+name-order and physical `name_sort` dependencies alongside type, text, ID, keyword and word
+count. A visitor's relevance query still requests its own narrow set. On the active mixed
+allocation a name-ordered Home or Kind page can use an original only after the ordinary
+[domain and coverage proof](../../db/semantic/schema.sql) confirms its release, registered
+kinds, complete dependency set, settled receiver and current privacy. Search never substitutes
+the enrollment's hits or grants. Each page owns its predicate, position, disclosure and final
+verification. Ready and retiring allocations retain the named Book rules. Loss of coverage
+keeps the normal preparation path. [Cost and refusal conditions](../../../../docs/development/performance/unified-capacity.md#sharing-a-verified-population-across-name-orders)
+
 Book readers use that pointer and the original mixed ranking corpus. Native START and FINAL preserve the
 existing Source, authorization and disclosure checks. A non-global copy can attach only the exact named Book
 parent for a qualifying compound capture. While Book still selects its predecessor, that copy remains in the

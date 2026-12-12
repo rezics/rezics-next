@@ -8,6 +8,7 @@ import unittest
 from dataclasses import replace
 from pathlib import Path
 
+import discovery_scope
 import native_screen
 import offer_screen
 import shared_demand
@@ -23,6 +24,17 @@ class TestDemand(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.table = sample_table()
+
+    def test_charge_shared_name_coverage_before_avoiding_any_repairs(self):
+        self.assertEqual(discovery_scope.savings(0)["edges"], -8192)
+        self.assertEqual(discovery_scope.savings(1)["edges"], 32768)
+        self.assertEqual(discovery_scope.savings(4), {
+            "enrollments": 1238, "scans": 428, "acknowledgements": 684, "edges": 155648,
+        })
+        self.assertEqual(discovery_scope.savings(4, 16)["enrollments"], 1264)
+        self.assertEqual(discovery_scope.readers(inventory=225, extra=480)["required_closes"], 405)
+        with self.assertRaises(ValueError):
+            discovery_scope.savings(-1)
 
     def test_stock_prices_fail_at_higher_offers(self):
         with (HERE / "offer_pressure.csv").open() as ledger:

@@ -82,7 +82,8 @@ function fixture(nativeReply?: (index: string) => unknown) {
       icon: 'account',
     },
   });
-  const plan = bookFilterPopulationPlan(registry, bundledRelease)!;
+  const { populationCoverage, ...plan } = bookFilterPopulationPlan(registry, bundledRelease)!;
+  expect(populationCoverage).toBe('intrinsic-v1');
   const target = {
     prefix: 'refused-',
     generation: 1,

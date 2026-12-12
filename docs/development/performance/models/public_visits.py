@@ -9,7 +9,6 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from journey_stages import distribution
-from single_a_demand import read_file
 
 NAMES = ("home", "subject", "page", "kind", "text", "pagination")
 
@@ -41,9 +40,12 @@ def public_visits(arm, seconds):
             elif metric == "public_read_valid":
                 outcomes["observed"] += 1
                 outcomes["valid"] += int(value)
-    count = seconds * 12
+    # A constant-arrival-rate run can dispatch one final iteration at the boundary.
+    # Preserve that visit and require it to follow the original cyclic assignment.
+    count = outcomes["iterations"]
+    boundary = count - seconds * 12
     if (
-        outcomes["iterations"] != count or outcomes["dropped_iterations"] or outcomes["observed"] != count
+        boundary not in (0, 1) or outcomes["dropped_iterations"] or outcomes["observed"] != count
         or outcomes["valid"] != sum(map(len, elapsed.values()))
         or set(completed) != set(NAMES) or sum(completed.values()) != count
     ):
@@ -51,7 +53,7 @@ def public_visits(arm, seconds):
     for name in NAMES:
         total = completed[name]
         failures_seen = sum(v for (j, _), v in failures.items() if name == j)
-        if total != seconds * 2 or total != len(elapsed[name]) + failures_seen:
+        if total != seconds * 2 + (boundary if name == NAMES[0] else 0) or total != len(elapsed[name]) + failures_seen:
             raise ValueError("Inconsistent visit count")
         budget = 200 if name == "pagination" else 100
         yield dict(

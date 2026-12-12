@@ -350,6 +350,48 @@ recovery would need proof of a changed, non-null copy cut, unchanged observation
 parent, a single shared change allowance and a new disclosure proof. The current refusal
 code combines several failed checks and cannot establish those preconditions.
 
+### Sharing a verified population across name orders
+
+A visitor can discover a Character, a work or a community without waiting for a new index
+of the same subjects. Price [the worker enrollment](../../../services/kernel/src/search/discovery-candidate-coverage.ts)
+and [the original proof](../../../services/kernel/src/semantic/public-filter-coverage-baseline.md)
+before treating it as infrastructure shared by those visits. The [model](models/discovery_scope.py)
+holds the release, 4,096 homes, registered kinds and physical allocation fixed. It permits sharing
+a population proof only. A different release or dirty parent can still require a separate repair.
+
+At the grouped Access maximum, Search reserves 128 of 1,000 inputs and the
+[planner](../../../services/kernel/src/semantic/public-filter-preparation-budget.ts) charges five
+fixed inputs, 34 per home, eight for each group probe per home and two per compiler key.
+The Account domain and two whole-scope keys count in every row. At most 16 homes fit a group.
+For additional fixed cost `F`, price the ideal full pages with
+`min(16, floor((867 − F) / (42 + 2 × keys)))` homes each. A partial key prefix, earlier
+fixed work, contention and a missed group probe can cost more.
+
+| Population | Keys | Enrollment edges | Homes/page at F = 0 | Enrollment pages |
+| --- | ---: | ---: | ---: | ---: |
+| One name order | 10 | 40,960 | 13 | 316 |
+| Existing ranked population | 12 | 49,152 | 13 | 316 |
+| Ranked population with name order | 14 | 57,344 | 12 | 342 |
+
+A cold independent population also needs at least 32 Semantic, 43 Account and 32 creation
+ranges at widths 128, 96 and 128, plus at least 171 ACK batches at width 24. Even an empty
+range needs proof. Do not sum these counts as wall time or database calls. Items, verification,
+durable job turns, transition and settlement can add work. With zero reuse the proposed
+enrollment pays 8,192 extra edges and 26 more ideal enrollment pages. Avoiding one full
+independent population already saves 32,768 edges. Avoiding three or four saves 114,688 or
+155,648 edges and 922 or 1,238 ideal enrollment pages. With 16 extra fixed inputs, the
+four-population difference becomes 1,264 pages.
+
+Compare the same seed and fixed public issuer from first visit, with active publisher, default
+and shared Home order. Record startup cost, new original preparations, dirty homes, each
+receiver frontier and the native context balance. A parent cannot fund a visit until settled.
+Reject loss of current disclosure, first-page identity, withdrawal, ordered continuation,
+published Book stability or an increased total cost with no useful gain. At an observed end
+inventory of 225 out of 300, retaining one additional native context per restored Home
+and Kind visit for 480 visits would need **405** compensating releases before the end.
+That scenario holds all other charges fixed. A full page, HTTP success or shared registration
+does not prove a retained physical context.
+
 ### Independent publication, storage and visibility limits
 
 At 105 durable creates/s each active search family must settle at least 105 Books/s. Use a provisional
@@ -410,6 +452,7 @@ Run from the repository root with standard Python 3.11 or later. The tools are o
 ```sh
 cd docs/development/performance/models
 python3 -B shared_demand.py
+python3 -B discovery_scope.py
 python3 -B offer_screen.py
 python3 -B native_screen.py
 python3 -B unified_capacity.py --rate 1000
