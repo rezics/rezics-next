@@ -8622,13 +8622,6 @@ export declare function accessRoutes(app: ReturnType<typeof definitionRoutes>, d
                                     tableColumns?: ("added" | "cover" | "creator" | "finished" | "last_activity" | "progress" | "rating" | "started" | "status" | "title" | "type")[];
                                 };
                                 editor: EditorPreferences | EditorPreferencePatch;
-                                launcher: {
-                                    overlay?: {
-                                        enabled: boolean;
-                                        shortcut: "ctrl-shift-f10" | "ctrl-shift-f9" | "ctrl-shift-space";
-                                    };
-                                    favoriteExtensions?: string[];
-                                };
                                 notifications: Notifications;
                                 version: number;
                                 page: {
@@ -8804,13 +8797,6 @@ export declare function accessRoutes(app: ReturnType<typeof definitionRoutes>, d
                                 tableColumns?: ("added" | "cover" | "creator" | "finished" | "last_activity" | "progress" | "rating" | "started" | "status" | "title" | "type")[] | null;
                             } | null;
                             editor?: EditorPreferences | EditorPreferencePatch | null;
-                            launcher?: {
-                                overlay?: {
-                                    enabled: boolean;
-                                    shortcut: "ctrl-shift-f10" | "ctrl-shift-f9" | "ctrl-shift-space";
-                                };
-                                favoriteExtensions?: string[];
-                            } | null;
                             notifications?: Partial<Record<"geo_subscription" | "mention" | "publication_activity" | "reply" | "thread_watch", boolean | null>> | null;
                         };
                         params: {
@@ -8840,13 +8826,6 @@ export declare function accessRoutes(app: ReturnType<typeof definitionRoutes>, d
                                     tableColumns?: ("added" | "cover" | "creator" | "finished" | "last_activity" | "progress" | "rating" | "started" | "status" | "title" | "type")[];
                                 };
                                 editor: EditorPreferences | EditorPreferencePatch;
-                                launcher: {
-                                    overlay?: {
-                                        enabled: boolean;
-                                        shortcut: "ctrl-shift-f10" | "ctrl-shift-f9" | "ctrl-shift-space";
-                                    };
-                                    favoriteExtensions?: string[];
-                                };
                                 notifications: Notifications;
                                 version: number;
                                 page: {

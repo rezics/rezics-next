@@ -35,6 +35,11 @@ export declare const PROBLEMS: {
         readonly title: 'Content Too Large';
         readonly retryable: false;
     };
+    readonly private_file_integrity: {
+        readonly status: 422;
+        readonly title: 'Private File Integrity Check Failed';
+        readonly retryable: false;
+    };
     readonly invalid_signature: {
         readonly status: 400;
         readonly title: 'Invalid Signature';

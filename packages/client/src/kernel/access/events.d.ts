@@ -332,9 +332,6 @@ export declare function ACCESS_EVENTS(): {
     readonly 'com.rezics.access.authenticator-floor-advanced.v1': Type.TObject<{
         accountId: Type.TString;
     }>;
-    readonly 'com.rezics.access.device-session-floor-advanced.v1': Type.TObject<{
-        accountId: Type.TString;
-    }>;
     readonly 'com.rezics.access.authentication-fenced.v1': Type.TObject<{
         receiptId: Type.TString;
         accountId: Type.TString;

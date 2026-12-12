@@ -27,11 +27,16 @@ const question: RatingQuestion = {
   scale: { min: 0, max: 20, displayStep: 1 },
 };
 
-function renderAuthoring(session: 'signed-in' | 'signed-out', entry?: CommunityEntry, placeId = GLOBAL) {
+function renderAuthoring(
+  session: 'signed-in' | 'signed-out',
+  entry?: CommunityEntry,
+  placeId = GLOBAL,
+  communityReader = session === 'signed-in' ? reader : null,
+) {
   const query = new QueryClient();
   const community: SubjectCommunity = {
     now: '2026-11-29T12:00:00Z',
-    reader: session === 'signed-in' ? reader : null,
+    reader: communityReader,
     authors: {},
     regions: {
       review: {
@@ -113,6 +118,16 @@ test('guests can sign in to rate or review the displayed Book', () => {
   const composer = new URL(signIn.searchParams.get('return_to')!, signIn);
   expect(composer.pathname).toBe(`/en/subjects/${subjectId}/publish/${GLOBAL}/review`);
   expect(composer.searchParams.get('returnTo')).toBe(`${returnTo}#subject-community-reviews`);
+});
+
+test('a signed-in reader opens the review composer directly from a public Global Book page', () => {
+  const entry = { state: 'current', policy: { title: 'Reviews', revision: '1' }, action: 'sign-in' } as const;
+  const document = renderedDocument(renderAuthoring('signed-in', entry, GLOBAL, null));
+  const link = document.querySelector('[data-slot=book-ratings-actions] [data-slot=book-write-review]')!;
+  const composer = new URL(link.getAttribute('href')!, 'https://rezics.invalid');
+  expect(composer.pathname).toBe(`/en/subjects/${subjectId}/publish/${GLOBAL}/review`);
+  expect(composer.searchParams.get('returnTo')).toBe(`${returnTo}#subject-community-reviews`);
+  expect(renderAuthoring('signed-in', { ...entry, action: 'denied' }, GLOBAL, null)).not.toContain('book-write-review');
 });
 
 test('Book review invitations target the current place directly and preserve the regional return', () => {
