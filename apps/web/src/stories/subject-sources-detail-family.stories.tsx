@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
-import { useState, type ComponentProps } from 'react';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { useId, useState, type ComponentProps } from 'react';
 import { SubjectSourcesPage } from '../features/catalogue/subject-sources-page';
 import { explainSubjectSources, readSubjectSources, type SourcesPageData } from '../features/catalogue/subject-sources';
 import {
@@ -123,6 +123,7 @@ function Reader({
   coverUnknown: boolean;
 }) {
   const locale = getLocale();
+  const readerHeadingId = useId();
   const [fixture] = useState(() =>
     catalogueSourcesFixture(scenario === 'loading' || scenario === 'missing' ? 'selected-facts' : scenario),
   );
@@ -149,6 +150,7 @@ function Reader({
   const [busy, setBusy] = useState(false);
   return (
     <SubjectSourcesPage
+      readerHeadingId={readerHeadingId}
       result={result}
       locale={locale}
       busy={busy}
@@ -218,10 +220,17 @@ type Story = StoryObj<typeof meta>;
 
 export const IndependentReaders: Story = {
   play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await waitFor(() =>
+      expect(canvas.getAllByRole('heading', { level: 2, name: m.sources_selected() })).toHaveLength(2),
+    );
     const readers = [...canvasElement.querySelectorAll<HTMLElement>('[data-slot="subject-sources-detail"]')];
     expect(readers).toHaveLength(2);
     const ids: string[] = [];
     for (const reader of readers) {
+      const title = within(reader).getByRole('heading', { level: 1, name: m.subject_sources() });
+      expect(title.ownerDocument.getElementById(title.id)).toBe(title);
+      ids.push(title.id);
       const selected = within(reader).getByRole('heading', { level: 2, name: m.sources_selected() });
       expect(selected.closest('section')).toHaveAttribute('aria-labelledby', selected.id);
       const groups = [...reader.querySelectorAll<HTMLElement>('[data-slot="source-property"]')];
@@ -246,11 +255,13 @@ export const IndependentReaders: Story = {
     }
     expect(within(readers[1]!).queryByRole('navigation', { name: m.candidate_choose_field() })).toBeNull();
     const value = within(first).getByRole('heading', { level: 4, name: japanese });
-    const row = value.closest('[data-slot="source-statement"]') as HTMLElement;
+    const row = value.closest<HTMLElement>('[data-slot="source-statement"]')!;
+    expect(within(value).getByRole('link', { name: japanese }).closest('[lang]')).toHaveAttribute('lang', 'ja');
     expect(within(first).getByRole('heading', { level: 3, name: arabic })).toHaveAttribute('lang', 'ar');
     expect(row.querySelectorAll('ol > li')).toHaveLength(3);
     expect(row.querySelector('a a, a button')).toBeNull();
     const links = within(row).getAllByRole('link');
+    expect(links).toHaveLength(5);
     links[0]!.focus();
     for (const [index, link] of links.entries()) {
       await expect(link).toHaveFocus();
@@ -275,6 +286,9 @@ export const UnknownCoverRights: Story = { args: { scenario: 'partial-metadata',
 export const AllRecordedAttribution: Story = {
   args: { allRecords: true },
   play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(within(canvasElement).getAllByRole('heading', { name: m.sources_selected() })).toHaveLength(2),
+    );
     const reader = within(canvasElement.querySelector<HTMLElement>('[data-reader="second"]')!);
     const sources = within(reader.getByRole('region', { name: m.sources_metadata() }));
     expect(sources.getByRole('link', { name: 'CC-BY-4.0' })).toHaveAttribute(
@@ -295,6 +309,9 @@ export const Conflict: Story = { args: { scenario: 'conflict' } };
 export const IndependentRetries: Story = {
   args: { scenario: 'unavailable' },
   play: async ({ canvasElement }) => {
+    await waitFor(() =>
+      expect(within(canvasElement).getAllByRole('button', { name: m.sources_retry() })).toHaveLength(2),
+    );
     const first = within(canvasElement.querySelector<HTMLElement>('[data-reader="first"]')!);
     const second = within(canvasElement.querySelector<HTMLElement>('[data-reader="second"]')!);
     await userEvent.click(first.getByRole('button', { name: m.sources_retry() }));

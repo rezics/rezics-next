@@ -1,6 +1,6 @@
 import { flushSync } from 'react-dom';
 import { StatementReferenceGroups } from './statement-reference-groups';
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { candidateSession, useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { CandidateValue } from '../pages/scalar-value';
@@ -107,6 +107,9 @@ function IdentifierVisitReader({
   const o = { locale: locale as never };
   const [opened, setOpened] = useState(!!initialInspection);
   const [inspection, setInspection] = useState(initialInspection);
+  const headingId = useId();
+  // A return must settle against a fresh result even when both reads contain identical claims.
+  const [reading, setReading] = useState(0);
   const region = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const targets = useRef(new Map<string, HTMLButtonElement>());
@@ -120,7 +123,7 @@ function IdentifierVisitReader({
     | undefined
   >(undefined);
   const query = useQuery({
-    queryKey: ['identifier-public-origin', id, locale, lifetime.generation],
+    queryKey: ['identifier-public-origin', id, locale, lifetime.generation, reading],
     queryFn: async () => {
       const result = await transport.read();
       if (!lifetime.active()) throw new Error('Retired Identifier public reading');
@@ -139,23 +142,26 @@ function IdentifierVisitReader({
   useLayoutEffect(() => () => focusLease.current?.cancel(), []);
   useLayoutEffect(() => {
     const returning = pending.current;
-    if (!returning || query.isFetching) return;
+    if (!returning || query.isPending || query.isFetching) return;
     pending.current = undefined;
     const key = `${returning.address.property}:${returning.address.statement}`;
     const exact = evidence && survivingIdentifierOccurrence(returning.previous, evidence, returning.address);
     const target = (exact && targets.current.get(key)) || heading.current;
     if (target) returning.focus.settle(target);
-  }, [query.isFetching, evidence, query.isError]);
+  }, [query.isPending, query.isFetching, evidence, query.isError, reading]);
   if (origin?.kind === 'unsupported') return null;
   return (
     <section
       ref={region}
+      aria-labelledby={headingId}
+      aria-busy={query.isFetching}
       data-slot="identifier-current-visit"
       className="mx-auto w-full min-w-0 max-w-4xl border-b border-border px-4 py-3 [overflow-wrap:anywhere] sm:px-6"
     >
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <h2
           ref={heading}
+          id={headingId}
           tabIndex={-1}
           className="min-w-0 scroll-mt-24 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring"
         >
@@ -199,6 +205,7 @@ function IdentifierVisitReader({
                 className={visitControl}
                 type="button"
                 onClick={() => {
+                  if (!lifetime.active() || pending.current) return;
                   focusLease.current?.cancel();
                   focusLease.current = identifierReturnFocus(region.current!.ownerDocument, lifetime.active);
                   pending.current = {
@@ -207,7 +214,7 @@ function IdentifierVisitReader({
                     address: inspection,
                   };
                   setInspection(undefined);
-                  void query.refetch();
+                  setReading((revision) => revision + 1);
                 }}
               >
                 {m.identifiers_inspect_return({}, o)}
@@ -223,27 +230,38 @@ function IdentifierVisitReader({
               )}
               {evidence.properties
                 .filter((property) => evidence.subject.statements[property]?.length)
-                .map((property) => (
+                .map((property, fieldIndex) => (
                   <section
                     key={property}
+                    aria-labelledby={`${headingId}-field-${fieldIndex}`}
                     className="grid min-w-0 gap-x-6 gap-y-3 border-t border-border py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)]"
                   >
                     <h3
+                      id={`${headingId}-field-${fieldIndex}`}
                       lang={pageText(evidence.definitions.properties[property]?.labels, locale).lang}
                       className="font-semibold"
                     >
                       {pageText(evidence.definitions.properties[property]?.labels, locale).text}
                     </h3>
-                    <div className="min-w-0 divide-y divide-border">
+                    <ol className="min-w-0 divide-y divide-border">
                       {(evidence.subject.statements[property] ?? []).map((item, index) => {
                         const address = { property, statement: item.id };
                         return (
-                          <div key={item.id} className="min-w-0 space-y-1 py-3 first:pt-0">
-                            <p className="text-sm text-muted-foreground">
+                          <li
+                            key={item.id}
+                            aria-labelledby={`${headingId}-claim-${fieldIndex}-${index}`}
+                            className="min-w-0 space-y-2 py-4 first:pt-0 last:pb-0"
+                          >
+                            <h4
+                              id={`${headingId}-claim-${fieldIndex}-${index}`}
+                              className="text-sm text-muted-foreground"
+                            >
                               {m.facts_selected_value({ number: index + 1 }, o)}
-                            </p>
-                            <CandidateValue snak={item} related={evidence.related} locale={locale} />
-                            <div className="flex min-w-0 flex-wrap gap-x-4">
+                            </h4>
+                            <div dir="auto" className="min-w-0 text-lg font-medium leading-snug wrap-anywhere">
+                              <CandidateValue snak={item} related={evidence.related} locale={locale} />
+                            </div>
+                            <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
                               <Button
                                 variant="outline"
                                 type="button"
@@ -269,10 +287,10 @@ function IdentifierVisitReader({
                                 {m.identifiers_inspect_link({}, o)}
                               </a>
                             </div>
-                          </div>
+                          </li>
                         );
                       })}
-                    </div>
+                    </ol>
                   </section>
                 ))}
             </>
@@ -283,10 +301,11 @@ function IdentifierVisitReader({
             className={visitControl}
             disabled={query.isFetching}
             onClick={() => {
+              if (!lifetime.active() || query.isFetching) return;
               focusLease.current?.cancel();
               pending.current = undefined;
               setInspection(undefined);
-              void query.refetch();
+              setReading((revision) => revision + 1);
             }}
           >
             {m.identifiers_public_reload({}, o)}
@@ -313,7 +332,10 @@ export function IdentifierOccurrence({
   const label = (id: string) =>
     pageText(evidence.definitions.properties[id]?.labels ?? evidence.related[id]?.labels, locale);
   return (
-    <article data-slot="identifier-exact-occurrence" className="min-w-0 space-y-4">
+    <article
+      data-slot="identifier-exact-occurrence"
+      className="min-w-0 space-y-4 [&_a]:inline-flex [&_a]:min-h-11 [&_a]:max-w-full [&_a]:items-center [&_a]:wrap-anywhere [&_a:focus-visible]:outline-2 [&_a:focus-visible]:outline-ring"
+    >
       <dl className="grid min-w-0 gap-3 border-y border-border py-4 text-sm sm:grid-cols-3 [&_dt]:text-muted-foreground [&_dd]:mt-1 [&_dd]:font-medium">
         <div>
           <dt>{m.identifiers_inspect_holder({}, o)}</dt>
@@ -330,19 +352,23 @@ export function IdentifierOccurrence({
           <dd>{statement.rank === 'preferred' ? m.candidate_rank_preferred({}, o) : m.candidate_rank_normal({}, o)}</dd>
         </div>
       </dl>
-      <div className="min-w-0 text-xl font-medium leading-relaxed wrap-anywhere">
+      <div dir="auto" className="min-w-0 text-xl font-medium leading-relaxed wrap-anywhere">
         <CandidateValue snak={statement} related={evidence.related} locale={locale} />
       </div>
-      <dl className="space-y-2">
-        {statement.qualifiers.map((part, index) => (
-          <div key={index}>
-            <dt lang={label(part.property.id).lang}>{label(part.property.id).text}</dt>
-            <dd>
-              <CandidateValue snak={part} related={evidence.related} locale={locale} />
-            </dd>
-          </div>
-        ))}
-      </dl>
+      {!!statement.qualifiers.length && (
+        <dl className="min-w-0 space-y-2 text-sm">
+          {statement.qualifiers.map((part, index) => (
+            <div key={index} className="grid min-w-0 gap-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:gap-4">
+              <dt lang={label(part.property.id).lang} className="text-muted-foreground">
+                {label(part.property.id).text}
+              </dt>
+              <dd dir="auto" className="min-w-0 wrap-anywhere">
+                <CandidateValue snak={part} related={evidence.related} locale={locale} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <StatementReferenceGroups
         references={statement.references}
         locale={locale}
