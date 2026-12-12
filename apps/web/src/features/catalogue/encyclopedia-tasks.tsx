@@ -13,6 +13,7 @@ export type EncyclopediaSelection = {
   reader: string;
   csrfToken: string;
   current(): boolean;
+  returnToLookup(): void;
 };
 export type TaskRequest = {
   data: { id: string; locale: EncyclopediaSelection['locale']; expectedReader: string };
@@ -24,19 +25,15 @@ type Entry<T> = { id: string; attempt: number; result: T | Unavailable | { state
 
 /** Each list has its own opt-in selection. The picker can change without retiring earlier choices. */
 export function EncyclopediaTasks<T extends { state: 'ready' }>({
-  selection: { id, locale, reader, csrfToken, current },
+  selection: { id, locale, reader, csrfToken, current, returnToLookup },
   headingText,
-  scope,
   action,
-  guide,
   read,
   children,
 }: {
   selection: EncyclopediaSelection;
   headingText: string;
-  scope: string;
   action: string;
-  guide?: { when(result: T): boolean; text: string };
   read(request: TaskRequest): Promise<T | Unavailable>;
   children(result: T, number: number): ReactNode;
 }) {
@@ -100,29 +97,33 @@ export function EncyclopediaTasks<T extends { state: 'ready' }>({
     requests.current.get(subject)?.abort();
     requests.current.delete(subject);
     setEntries((rows) => rows.filter((row) => row.id !== subject));
-    heading.current?.focus();
+    if (entries.length === 1) returnToLookup();
+    else heading.current?.focus();
   }
 
+  if (!id && !entries.length) return null;
   return (
-    <section aria-labelledby={title} className="min-w-0 space-y-2 border-t pt-3 text-sm wrap-anywhere">
-      <h3 id={title} ref={heading} tabIndex={-1} className="text-base font-semibold">
+    <section
+      aria-labelledby={title}
+      className={`min-w-0 max-w-full text-sm wrap-anywhere ${entries.length ? 'basis-full space-y-2 border-t pt-3' : ''}`}
+    >
+      <h3 id={title} ref={heading} tabIndex={-1} className={entries.length ? 'text-base font-semibold' : 'sr-only'}>
         {headingText}
       </h3>
-      <p className="max-w-prose leading-relaxed text-muted-foreground">{scope}</p>
-      {id ? (
+      {id && !chosen ? (
         <Button
           type="button"
           variant="outline"
           className={button}
-          disabled={chosen || full}
+          disabled={full}
           focusableWhenDisabled
-          onClick={() => void check(id)}
+          onClick={(event) => {
+            if (event.detail === 0) heading.current?.focus();
+            void check(id);
+          }}
         >
-          {chosen ? m.gapnewcomer_added({}, options) : full ? m.gapnewcomer_full({}, options) : action}
+          {full ? m.gapnewcomer_full({}, options) : action}
         </Button>
-      ) : null}
-      {guide && entries.some(({ result }) => result.state === 'ready' && guide.when(result)) ? (
-        <p className="max-w-prose leading-relaxed">{guide.text}</p>
       ) : null}
       <ol className="divide-y empty:hidden">
         {entries.map(({ id: subject, attempt, result }, index) => (

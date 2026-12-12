@@ -173,7 +173,6 @@ test('selected-value evidence has independent family sections, complete supplied
       expect(citations.querySelector('a[href^="javascript:"]')).toBeNull();
       expect(citations.textContent).toContain(m.value_reference_unavailable());
       expect(text(decision)).toContain(m.value_not_returned());
-      expect(text(decision)).toContain(m.value_page_bound());
       expect(text(decision)).not.toContain(m.candidate_rejected_state());
       expect(technical.open).toBe(false);
       for (const bytes of [
@@ -302,7 +301,7 @@ test('selected-value evidence has independent family sections, complete supplied
       },
       true,
     );
-    expect(text(section(container, m.value_decision()))).toContain(m.value_page_bound());
+    expect(text(section(container, m.value_decision()))).toContain(m.value_not_returned());
     expect(text(section(container, m.value_decision()))).toContain(m.context_unnamed());
     expect(text(section(container, m.value_decision()))).toContain(m.candidate_rank_normal());
     expect(section(container, m.value_decision()).querySelector('button')).toBeNull();
@@ -378,7 +377,6 @@ test('selected-value evidence has independent family sections, complete supplied
     });
     expect(text(section(container, m.value_change()))).toContain(m.changes_proposal_detail());
     expect(text(section(container, m.value_change()))).not.toContain(m.changes_correction_unavailable());
-    expect(text(section(container, m.value_change()))).not.toContain(m.changes_review_notice());
     const document = valueExplanationFixture('document');
     await show(await document.transport());
     expect(text(container)).toContain(m.candidate_value_unavailable());
@@ -440,7 +438,7 @@ test('selected-value evidence has independent family sections, complete supplied
     await act(async () => restart.click());
     expect(calls.at(-1)).toEqual({ session: 'value-session' });
     await complete();
-    expect(text(container)).toContain(m.value_page_bound());
+    expect(text(container)).toContain(m.value_not_returned());
     expect(window.document.activeElement).toBe(restart);
     expect(native.calls.filter((call) => call.path.endsWith('/candidates'))).toHaveLength(4);
     expect(native.calls.every((call) => call.method === 'GET')).toBe(true);

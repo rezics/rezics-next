@@ -22,6 +22,11 @@ Choose an entry by name to open it, follow its discussion, inspect sources or re
 reader can open proposals. The selection belongs to this visit and disappears on a reader change. Its title
 helps form a readable address. Each destination reads the Subject again and checks the current permissions.
 
+Entry-specific actions appear after selection. Changing the query clears those actions while preserving the
+two review lists. Each entry already on a list has its own recheck and removal controls. Removing the final
+entry returns focus to the picker. A value explanation links once to Sources, preserving the exact field
+when it can be matched. A missing decision on a review page says nothing about rejection or publication.
+
 The picker uses Search's bounded Subject suggestions. The whole page must pass identity and summary checks
 before any option can lead to an entry. Equal titles keep separate IDs, type labels and recorded years.
 Editing retires the selected actions immediately. A failed lookup stays distinct from an empty list. Search
