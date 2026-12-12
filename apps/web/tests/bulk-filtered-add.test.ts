@@ -183,9 +183,13 @@ test('typed native transport preserves preparing without accepting it as preview
       return Response.json({ preparing: true }, { status: 202 });
     }) as typeof fetch,
   });
-  expect(await sendFilteredAdd(client, 'Bearer original', command())).toEqual({ state: 'preparing' });
+  const original = command();
+  expect(await sendFilteredAdd(client, 'Bearer original', original)).toEqual({ state: 'preparing' });
+  expect(requests[0]!.headers.get('idempotency-key')).toBe(JSON.stringify(original.previewKey));
   expect(requests[0]!.headers.get('authorization')).toBe('Bearer original');
   expect(await requests[0]!.json()).toEqual(capture().request);
+  await sendFilteredAdd(client, 'Bearer original', original, operation(3).id);
+  expect(requests[1]!.headers.get('idempotency-key')).toBe(JSON.stringify(original.confirmKey));
 });
 
 test('result reads keep native per-target skips, capacity and denial on the original operation', async () => {

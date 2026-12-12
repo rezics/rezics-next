@@ -1,7 +1,8 @@
 import { expect, mock, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { LibraryQueryProvider } from './helpers/library-query';
+import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import type { ContinueEntry, ContinueView } from '../src/library/continue-source';
 import { m } from '../src/paraglide/messages.js';
@@ -29,7 +30,7 @@ async function personalLibrary(continueState?: ContinueView, continueEntries?: C
   await router.load();
   try {
     return renderToStaticMarkup(
-      createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })),
+      createElement(LibraryQueryProvider, { client }, createElement(RouterProvider, { router })),
     );
   } finally {
     client.clear();
@@ -44,7 +45,7 @@ test('Personal Library omits Continue when the actual source explicitly has no c
   expect(absent).not.toContain('data-continue-state=');
   expect(absent).toContain('id="tracked-entries-heading"');
   // Navigation remains a destination even when the optional content section is absent.
-  expect(absent).toMatch(/<a\b[^>]*href="\/en\/library\/continue"[^>]*>Continue<\/a>/);
+  expect(absent).toMatch(/<a\b[^>]*href="\/en\/library\/continue"[^>]*>(?:<span[^>]*>)?Continue(?:<\/span>)?<\/a>/);
 
   for (const state of [
     { state: 'preparing', retryAfter: 2 },
@@ -81,7 +82,8 @@ test('Personal Library preserves session-only progress and rows with unavailable
   const before = structuredClone(entries);
   const html = await personalLibrary({ state: 'loaded', entries, next: null });
   expect(html).toMatch(continueHeading);
-  expect(html).toContain(`href="/en/library/progress/${encodeURIComponent(session.id)}"`);
+  // SSR has no private operation proof, even with anonymous exposure cached.
+  expect(html).not.toContain(`href="/en/library/progress/${encodeURIComponent(session.id)}"`);
   expect(html).toContain('Retained activity');
   expect(html.match(/data-slot="cover-card"/g)).toHaveLength(2);
   expect(entries).toEqual(before);
@@ -141,7 +143,10 @@ test('chronological Library addresses retain exact profile states and effective 
   const labelHref = shelfHref('en', { ...selected, label });
   expect(labelHref).not.toContain('orderBy=');
   expect(labelHref).not.toContain('direction=');
-  expect(validateShelfSearch({ state: 'Invented State', orderBy: 'title', direction: 'random' })).toEqual({});
+  expect(validateShelfSearch({ state: 'Invented State', orderBy: 'title', direction: 'random' })).toEqual({
+    orderBy: 'title',
+  });
+  expect(validateShelfSearch({ orderBy: 'invented' })).toEqual({});
 });
 
 test('personal chronological reads send native sort and preserve the historical shared list query', async () => {

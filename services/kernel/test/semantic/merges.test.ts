@@ -24,6 +24,7 @@ import type { KeyRing } from '../../src/tokens/seal.ts';
 import { startWorker } from '../../src/worker.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
+import { key, semanticRequests } from './support/http.ts';
 import '../support/native-history-composition.ts';
 
 setDefaultTimeout(90_000);
@@ -103,37 +104,14 @@ const kernel = createKernel({
 });
 
 const sessions: Record<string, string> = {};
-async function call(method: string, path: string, options: { as?: string; key?: string; body?: unknown } = {}) {
-  const headers: Record<string, string> = {};
-  if (options.as) {
-    const credential = Object.hasOwn(accounts, options.as)
-      ? realAccess.bearer(options.as as keyof typeof accounts)
-      : options.as;
-    headers.authorization = `Bearer ${credential}`;
-    const session = sessions[options.as];
-    if (session) headers['rezics-session-token'] = session;
-  }
-  if (options.key !== undefined) headers['idempotency-key'] = options.key;
-  if (options.body !== undefined) headers['content-type'] = 'application/json';
-  const response = await kernel.handle(
-    new Request(`http://kernel.test${path}`, {
-      method,
-      headers,
-      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-    }),
-  );
-  const session = response.headers.get('rezics-session-token');
-  if (options.as && session) sessions[options.as] = session;
-  return { response, body: (await response.json()) as Record<string, any> };
-}
-const key = () => `"${randomUUID()}"`;
+const call = semanticRequests(kernel, accounts, realAccess, sessions);
 const statement = (property: string, content: unknown) => ({
   property: { id: property },
   value: { type: 'value', content },
 });
 const reference = { parts: [statement('schema:url', 'https://www.aozora.gr.jp/cards/000148/card773.html')] };
 async function created(body: unknown): Promise<Record<string, any>> {
-  const answer = await call('POST', '/v1/subjects', { as: 'editor', key: key(), body });
+  const answer = await call('POST', '/v1/subjects', { token: 'editor', key: key(), body });
   expect(answer.response.status).toBe(201);
   return answer.body.subject;
 }
@@ -177,7 +155,7 @@ const sorted = (links: { subject: string }[]) =>
 const fresh = { consistency: 'eventual', target_seconds: 10, caught_up: true };
 const merge = (body: unknown, options: { as?: string | null; key?: string } = {}) =>
   call('POST', '/v1/subjects:merge', {
-    ...(options.as === null ? {} : { as: options.as ?? 'acceptor' }),
+    ...(options.as === null ? {} : { token: options.as ?? 'acceptor' }),
     key: options.key ?? key(),
     body,
   });
@@ -190,12 +168,12 @@ async function publishMerge(jobId: string, survivor: string, redirected: string,
   await waitIdentityEpochPublished(workerPool, job);
   // Readback can report publication before the coordinator releases the admission holds.
   await stepIdentityEpochAdmission(workerPool, job);
-  const completed = await call('GET', `/v1/subjectIdentityOperations/${jobId}`, { as: 'acceptor' });
+  const completed = await call('GET', `/v1/subjectIdentityOperations/${jobId}`, { token: 'acceptor' });
   expect(completed.response.status).toBe(200);
   expect(completed.body).toEqual({ operation: { id: jobId, done: true, result: { survivor, redirected, revision } } });
 }
 async function links(id: string, persona: string) {
-  const answer = await call('GET', `/v1/subjects/${id}/links`, { as: persona });
+  const answer = await call('GET', `/v1/subjects/${id}/links`, { token: persona });
   expect(answer.response.status).toBe(200);
   return answer.body;
 }
@@ -220,7 +198,7 @@ async function createReviewedPeople(claims: readonly ReviewedClaim[], label: (cl
   });
   // Imported identifiers become reviewed facts through proposal, acceptance and Global adoption.
   const batch = await call('POST', '/v1/subjects:batchWrite', {
-    as: 'editor',
+    token: 'editor',
     body: {
       commands: claims.map((claim) => ({
         op: 'create',
@@ -236,7 +214,7 @@ async function createReviewedPeople(claims: readonly ReviewedClaim[], label: (cl
   );
   const ids = batch.body.results.map((result: { value: { id: string } }) => result.value.id) as string[];
   const proposed = await call('POST', '/v1/subjects:batchWrite', {
-    as: 'editor',
+    token: 'editor',
     body: {
       commands: claims.map((claim, index) => ({
         op: 'propose',
@@ -258,13 +236,13 @@ async function createReviewedPeople(claims: readonly ReviewedClaim[], label: (cl
     const id = ids[index]!;
     const candidate = proposed.body.results[index].value.candidate as string;
     const accepted = await call('POST', `/v1/subjects/${id}/candidates/${candidate}:accept`, {
-      as: 'acceptor',
+      token: 'acceptor',
       key: key(),
       body: { context: GLOBAL_CONTEXT, expected_head: null },
     });
     expect(accepted.response.status).toBe(200);
     const adopted = await call('POST', `/v1/subjects/${id}:adopt`, {
-      as: 'acceptor',
+      token: 'acceptor',
       key: key(),
       body: {
         context: GLOBAL_CONTEXT,
@@ -299,7 +277,7 @@ test('the survivor inherits the earlier public Book admission without rewriting 
   expect(result.response.status).toBe(202);
   await publishMerge(result.body.operation.id, survivor.id, duplicate.id);
   expect(await listing(duplicate.id)).toBeNull();
-  expect(await listing(survivor.id)).toEqual({ ...admission, work: survivor.id });
+  expect(await listing(survivor.id)).toEqual({ ...admission!, work: survivor.id });
 });
 
 test('a merge redirects the larger id to the smallest with one revision in the redirected partition', async () => {
@@ -319,7 +297,7 @@ test('a merge redirects the larger id to the smallest with one revision in the r
     action: 'subject:merge',
     resource: { route: 0, id: GLOBAL_CONTEXT },
   });
-  const pending = await call('GET', `/v1/subjectIdentityOperations/${merged.body.operation.id}`, { as: 'acceptor' });
+  const pending = await call('GET', `/v1/subjectIdentityOperations/${merged.body.operation.id}`, { token: 'acceptor' });
   expect(pending.response.status).toBe(200);
   expect(pending.body).toEqual({ operation: { id: merged.body.operation.id, done: false } });
   await publishMerge(merged.body.operation.id, survivor.id, redirected.id);
@@ -360,7 +338,7 @@ test('merges are refused for redirected, identical, mismatched and unknown subje
   const third = await person('Natsume Kinnosuke');
   const book = await work('Kokoro', third);
   const proposal = await call('POST', `/v1/subjects/${redirected.id}/candidates`, {
-    as: 'editor',
+    token: 'editor',
     key: key(),
     body: { statement: { ...statement('schema:url', 'https://www.aozora.gr.jp/'), references: [reference] } },
   });
@@ -396,7 +374,7 @@ test('merges are refused for redirected, identical, mismatched and unknown subje
   await realAccess.grant(PLATFORM_RESOURCE, 'acceptor', 'exposure:open');
   await realAccess.grant(PLATFORM_RESOURCE, 'acceptor', 'exposure:close');
   const exposure = (operation: 'open' | 'close') =>
-    call('POST', `/v1/platform/exposure/subject_identity:${operation}`, { as: 'acceptor', key: key() });
+    call('POST', `/v1/platform/exposure/subject_identity:${operation}`, { token: 'acceptor', key: key() });
   expect((await exposure('open')).response.status).toBe(200);
   try {
     for (const [as, status, code] of [
@@ -413,17 +391,17 @@ test('merges are refused for redirected, identical, mismatched and unknown subje
   const candidate = proposal.body.candidate as string;
   const writes = [
     await call('POST', `/v1/subjects/${redirected.id}/candidates`, {
-      as: 'editor',
+      token: 'editor',
       key: key(),
       body: { statement: { ...statement('schema:url', 'https://www.aozora.gr.jp/'), references: [reference] } },
     }),
     await call('POST', `/v1/subjects/${redirected.id}/candidates/${candidate}:accept`, {
-      as: 'acceptor',
+      token: 'acceptor',
       key: key(),
       body: { context: GLOBAL_CONTEXT, expected_head: null },
     }),
     await call('POST', `/v1/subjects/${redirected.id}:adopt`, {
-      as: 'acceptor',
+      token: 'acceptor',
       key: key(),
       body: {
         context: GLOBAL_CONTEXT,
@@ -486,7 +464,7 @@ test('the survivor gathers the links of the redirected subject, whose own links 
   });
   // A membership link to the merged original still names the survivor its related summary now reads.
   const membership = await call('GET', `/v1/subjects/${kept.id}/links?property=schema%3AexampleOfWork`, {
-    as: 'editor',
+    token: 'editor',
   });
   expect(membership.response.status).toBe(200);
   expect(
@@ -639,7 +617,7 @@ test('reviewed original Person GET and native merge preserve ordered evidence, s
   const changed = structuredClone(body);
   changed.expectedIdentity.endpoints[0].revision++;
   expect((await merge(changed, { key: token })).response.status).toBe(422);
-  const poll = await call('GET', `/v1/subjectIdentityOperations/${result.body.operation.id}`, { as: 'acceptor' });
+  const poll = await call('GET', `/v1/subjectIdentityOperations/${result.body.operation.id}`, { token: 'acceptor' });
   expect(poll.response.status).toBe(200);
   expect(poll.body.operation.id).toBe(result.body.operation.id);
   expect(poll.body.operation.done).toBe(false);
@@ -647,7 +625,7 @@ test('reviewed original Person GET and native merge preserve ordered evidence, s
   try {
     expect((await merge(body, { key: token })).response.status).toBe(403);
     const deniedPoll = await call('GET', `/v1/subjectIdentityOperations/${result.body.operation.id}`, {
-      as: 'acceptor',
+      token: 'acceptor',
     });
     expect(deniedPoll.response.status).toBe(404);
   } finally {
@@ -807,7 +785,7 @@ test('reviewed Person evidence admits all four exact source keys and keeps same 
   expect(admitted.response.headers.get('location')).toBe(`/v1/subjectIdentityOperations/${admitted.body.operation.id}`);
   expect((await merge(pairBody(0, 1), { key: token })).body).toEqual(admitted.body);
   expect((await merge(pairBody(2, 3))).response.status).toBe(202);
-  const poll = await call('GET', `/v1/subjectIdentityOperations/${admitted.body.operation.id}`, { as: 'acceptor' });
+  const poll = await call('GET', `/v1/subjectIdentityOperations/${admitted.body.operation.id}`, { token: 'acceptor' });
   expect(poll.response.status).toBe(200);
   expect(poll.body.operation).toEqual({ id: admitted.body.operation.id, done: false });
   const [survivor, redirectedId] = [ids[0]!, ids[1]!].sort() as [string, string];
@@ -844,7 +822,7 @@ test('foreign-home reviewed Person evidence is atomic_guard_unavailable and writ
     { source: 'vndb' as const, externalId: vndbId, property: 'wdt:P3180' as const, value: vndbId },
   ];
   const batch = await call('POST', '/v1/subjects:batchWrite', {
-    as: 'editor',
+    token: 'editor',
     body: {
       commands: claims.map((claim) => ({
         op: 'create',
@@ -944,7 +922,7 @@ test('a held subject lock queues the merge and leaves no effect until release', 
     operationId = queued.body.operation.id as string;
     const location = `/v1/subjectIdentityOperations/${operationId}`;
     expect(queued.response.headers.get('location')).toBe(location);
-    const pending = await call('GET', location, { as: 'acceptor' });
+    const pending = await call('GET', location, { token: 'acceptor' });
     expect(pending.response.status).toBe(200);
     expect(pending.body).toEqual({ operation: { id: operationId, done: false } });
     expect(await Promise.all(subjects.map(revisions))).toEqual(before);

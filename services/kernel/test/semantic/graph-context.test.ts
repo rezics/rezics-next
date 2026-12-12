@@ -1,19 +1,15 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
-import pg from 'pg';
+import { beforeAll, expect, test } from 'bun:test';
 import { valueSchema, type Release } from '@rezics/definitions';
-import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { createRealAccess } from './real-access.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
+import { editorRequests } from './support/http.ts';
 
-const url = process.env.DATABASE_URL;
-if (!url) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(url);
-const admin = new pg.Pool({ connectionString: url, max: 2 });
+const { pool, admin } = openSemanticTestDatabase();
 const editor = newId(30_001);
 const actions = [
   'definitions:publish',
@@ -25,7 +21,8 @@ const actions = [
   'context:accept',
   'context:adopt',
 ];
-const access = await createRealAccess(admin, { editor }, actions);
+const accounts = { editor };
+const access = await createRealAccess(admin, accounts, actions);
 const kernel = createKernel({
   pool,
   receiptKeys: testReceiptKeys(),
@@ -84,22 +81,7 @@ const statement = (property: string, target: string) => ({
   property: { id: property },
   value: { type: 'value', content: target },
 });
-async function call(method: string, path: string, body?: unknown) {
-  const response = await kernel.handle(
-    new Request(`http://kernel.test${path}`, {
-      method,
-      headers: {
-        authorization: `Bearer ${access.bearer('editor')}`,
-        ...(body === undefined ? {} : { 'content-type': 'application/json', 'idempotency-key': `"${randomUUID()}"` }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    }),
-  );
-  const result = (await response.json()) as any;
-  if (response.status !== 200 && response.status !== 201)
-    throw new Error(`${method} ${path}: ${response.status} ${JSON.stringify(result)}`);
-  return result;
-}
+const call = editorRequests(kernel, accounts, access);
 async function create(label: string, follows: string[] = [], basedOn: string[] = []) {
   const { subject } = await call('POST', '/v1/subjects', {
     type: 'ex:Work',
@@ -133,10 +115,6 @@ beforeAll(async () => {
   await access.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', 'gate:definition_publication');
   const published = await call('POST', '/v1/definitions/releases', { release });
   await call('POST', `/v1/definitions/releases/${published.digest}:activate`, { expected_head: null });
-});
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
 });
 
 test('the Global graph excludes community-only forward and inverse relations and counts', async () => {

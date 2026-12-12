@@ -1,29 +1,21 @@
 import { expect, test } from 'bun:test';
 import { withQueryAccounting } from '../../src/database/pool.ts';
 import { anchorRoute, partitionOf, routeOf } from '../../src/route/route.ts';
-import {
-  createDiscoveryProjection,
-  nativeDiscoveryRegistry,
-  withDiscoveryTarget,
-} from '../../src/search/account-discovery.ts';
-import { allocateDiscovery, discoveryGenerations } from '../../src/search/generations.ts';
+import { createDiscoveryProjection, withDiscoveryTarget } from '../../src/search/account-discovery.ts';
 import { retainDiscoveryCopyIntent } from '../../src/search/discovery-copy-intent.ts';
 import { createDiscoveryIndexer } from '../../src/search/indexer.ts';
 import { withRelayTransportParking } from '../../src/events/relay-transport.ts';
-import { createDiscoveryIndex, discoveryIndexName, discoveryIndexUuid } from '../../src/search/indices.ts';
 import type { OpenSearch } from '../../src/search/opensearch.ts';
-import { createCoverageFixture } from './coverage-fixture.ts';
+import { createDiscoveryFixture } from './support/discovery-fixture.ts';
 
 test('ordinary mixed copies serialize one home while a queued physical erasure excludes every home', async () => {
-  const f = await createCoverageFixture();
-  const prefix = `custody-${crypto.randomUUID().slice(0, 8)}-`;
-  const index = discoveryIndexName(prefix, 1);
+  const f = await createDiscoveryFixture(`custody-${crypto.randomUUID().slice(0, 8)}-`, 'populating');
+  const { prefix, index, registry, target } = f;
   const entered = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   const erasing = Promise.withResolvers<void>();
   const releaseErasure = Promise.withResolvers<void>();
   const running: Promise<unknown>[] = [];
-  let allocated = false;
   let bulk = 0;
   const search: OpenSearch = {
     ...f.search,
@@ -52,17 +44,6 @@ test('ordinary mixed copies serialize one home while a queued physical erasure e
     throw new Error(`Native ${mode} did not queue on ${home ?? index}`);
   };
   try {
-    const registry = await nativeDiscoveryRegistry(f.pool, f.routeKey, f.source);
-    await allocateDiscovery(f.pool, prefix, registry);
-    const [target] = await discoveryGenerations(f.pool, prefix);
-    if (!target) throw new Error('Missing discovery generation');
-    await createDiscoveryIndex(search, prefix, 1, target.incarnation);
-    allocated = true;
-    target.uuid = await discoveryIndexUuid(search, index);
-    await f.pool.query("UPDATE search.discovery_generation SET index_uuid=$2,state='populating' WHERE prefix=$1", [
-      prefix,
-      target.uuid,
-    ]);
     const projection = createDiscoveryProjection({ pool: f.pool, search, registry, listing: f.listing, target });
     const homes = new Set<number>();
     const newBook = async () => {
@@ -176,18 +157,25 @@ test('ordinary mixed copies serialize one home while a queued physical erasure e
     release.resolve();
     releaseErasure.resolve();
     await Promise.allSettled(running);
-    try {
-      if (allocated) await f.search.request('DELETE', `/${index}`);
-    } finally {
-      await f.close();
-    }
+    await f.close();
   }
 }, 120_000);
 
+function sameHomeReceipts(f: Awaited<ReturnType<typeof createDiscoveryFixture>>) {
+  const first = crypto.randomUUID();
+  const homeOf = (receipt: string) =>
+    partitionOf(anchorRoute(f.routeKey, `${f.accountId}\nsubject.create\n${receipt}`));
+  const home = homeOf(first);
+  for (let n = 0; n < 65_536; n++) {
+    const second = `book-settlement-${first}-${n}`;
+    if (homeOf(second) === home) return { home, receipts: [first, second] };
+  }
+  throw new Error('Missing same-home receipt');
+}
+
 test('an ordinary Book batch settles together only on the confirmed physical target', async () => {
-  const f = await createCoverageFixture();
-  const prefix = `closing-custody-${crypto.randomUUID().slice(0, 8)}-`;
-  const index = discoveryIndexName(prefix, 1);
+  const f = await createDiscoveryFixture(`closing-custody-${crypto.randomUUID().slice(0, 8)}-`, 'populating');
+  const { prefix, index, registry, target } = f;
   const copies = async () =>
     (
       await f.admin.query<{ id: string; position: string; settled: boolean }>(
@@ -195,7 +183,6 @@ test('an ordinary Book batch settles together only on the confirmed physical tar
         [prefix],
       )
     ).rows;
-  let allocated = false;
   let written = false;
   let bulk = 0;
   let fault: 'physical' | 'copy' | undefined;
@@ -226,29 +213,9 @@ test('an ordinary Book batch settles together only on the confirmed physical tar
     },
   };
   try {
-    const registry = await nativeDiscoveryRegistry(f.pool, f.routeKey, f.source);
-    await allocateDiscovery(f.pool, prefix, registry);
-    const [target] = await discoveryGenerations(f.pool, prefix);
-    if (!target) throw new Error('Missing discovery generation');
-    await createDiscoveryIndex(f.search, prefix, 1, target.incarnation);
-    allocated = true;
-    target.uuid = await discoveryIndexUuid(f.search, index);
-    await f.pool.query("UPDATE search.discovery_generation SET index_uuid=$2,state='populating' WHERE prefix=$1", [
-      prefix,
-      target.uuid,
-    ]);
-
-    const firstReceipt = crypto.randomUUID();
-    const routeFor = (receipt: string) => anchorRoute(f.routeKey, `${f.accountId}\nsubject.create\n${receipt}`);
-    const home = partitionOf(routeFor(firstReceipt));
-    let secondReceipt: string | undefined;
-    for (let i = 0; i < 65_536 && !secondReceipt; i++) {
-      const receipt = `book-settlement-${firstReceipt}-${i}`;
-      if (partitionOf(routeFor(receipt)) === home) secondReceipt = receipt;
-    }
-    if (!secondReceipt) throw new Error('Missing same-home receipt');
+    const { home, receipts } = sameHomeReceipts(f);
     const keys = [];
-    for (const receipt of [firstReceipt, secondReceipt]) {
+    for (const receipt of receipts) {
       const {
         subject: { id },
       } = await f.post('/v1/subjects', { type: 'schema:Book', labels: { en: receipt } }, receipt);
@@ -283,25 +250,19 @@ test('an ordinary Book batch settles together only on the confirmed physical tar
     expect(await copies()).toEqual(pending.map((copy) => ({ ...copy, settled: true })));
     expect(bulk).toBe(3);
   } finally {
-    try {
-      if (allocated) await f.search.request('DELETE', `/${index}`);
-    } finally {
-      await f.close();
-    }
+    await f.close();
   }
 }, 120_000);
 
 test('deferred Book birth refresh releases custody and settles only the original attempts', async () => {
-  const f = await createCoverageFixture();
-  const prefix = `birth-parking-${crypto.randomUUID().slice(0, 7)}-`;
-  const index = discoveryIndexName(prefix, 1);
+  const f = await createDiscoveryFixture(`birth-parking-${crypto.randomUUID().slice(0, 7)}-`, 'active');
+  const { prefix, index, registry, target } = f;
   const consumer = `test_${crypto.randomUUID().replaceAll('-', '')}`;
   const held = Promise.withResolvers<void>();
   const released = Promise.withResolvers<void>();
   const bulks: unknown[] = [];
   const parks: (string | undefined)[] = [];
   let refreshes = 0;
-  let allocated = false;
   let changeCopiesAfterWinner = false;
   let observedWinner = false;
   let active: Promise<unknown> | undefined;
@@ -341,31 +302,8 @@ test('deferred Book birth refresh releases custody and settles only the original
       )
     ).rows;
   try {
-    const registry = await nativeDiscoveryRegistry(f.pool, f.routeKey, f.source);
-    await allocateDiscovery(f.pool, prefix, registry);
-    const [target] = await discoveryGenerations(f.pool, prefix);
-    if (!target) throw new Error('Missing discovery generation');
-    await createDiscoveryIndex(f.search, prefix, 1, target.incarnation);
-    allocated = true;
-    await f.search.request('PUT', `/${index}/_settings`, {
-      index: { number_of_replicas: 0, auto_expand_replicas: false },
-    });
-    target.uuid = await discoveryIndexUuid(f.search, index);
-    await f.pool.query("UPDATE search.discovery_generation SET index_uuid=$2,state='active' WHERE prefix=$1", [
-      prefix,
-      target.uuid,
-    ]);
     const projection = createDiscoveryProjection({ pool: f.pool, search, registry, listing: f.listing, target });
-    const first = crypto.randomUUID();
-    const homeOf = (receipt: string) =>
-      partitionOf(anchorRoute(f.routeKey, `${f.accountId}\nsubject.create\n${receipt}`));
-    const home = homeOf(first);
-    let second: string | undefined;
-    for (let n = 0; n < 65_536 && !second; n++) {
-      const receipt = `deferred-book-${first}-${n}`;
-      if (homeOf(receipt) === home) second = receipt;
-    }
-    if (!second) throw new Error('Missing same-home receipt');
+    const { home, receipts } = sameHomeReceipts(f);
     await f.admin.query(
       `INSERT INTO core.consumer_checkpoint(partition_no,consumer,position,epoch)
        SELECT partition_no,$2,position,CASE WHEN position>0 THEN epoch END
@@ -381,7 +319,7 @@ test('deferred Book birth refresh releases custody and settles only the original
       ).rows[0]?.position;
     const before = await checkpoint();
     expect(before).toBeDefined();
-    for (const receipt of [first, second])
+    for (const receipt of receipts)
       await f.post('/v1/subjects', { type: 'schema:Book', labels: { en: receipt } }, receipt);
     const relay = createDiscoveryIndexer(f.pool, projection, consumer);
     const run = () =>
@@ -433,10 +371,6 @@ test('deferred Book birth refresh releases custody and settles only the original
   } finally {
     released.resolve();
     await active?.catch(() => undefined);
-    try {
-      if (allocated) await f.search.request('DELETE', `/${index}`);
-    } finally {
-      await f.close();
-    }
+    await f.close();
   }
 }, 120_000);

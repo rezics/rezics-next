@@ -1,27 +1,21 @@
 import type { VisualNovelRestoreChoice } from '@rezics/launcher-contract';
 import { afterEach, expect, test } from 'bun:test';
-import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { fixtureDirectories } from './fixtures/directories.ts';
+import { mkdir, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { basename, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 import { Instances } from '../src/instances.ts';
 import { createLauncher } from '../src/index.ts';
 
-const fixtures: string[] = [];
+const directories = fixtureDirectories('visual-novel-');
+afterEach(directories.cleanup);
 
 async function fixture() {
-  const scratch = fileURLToPath(new URL('../.temp/', import.meta.url));
-  await mkdir(scratch, { recursive: true });
-  const folder = await mkdtemp(join(scratch, 'visual-novel-'));
-  fixtures.push(folder);
+  const folder = await directories.create();
   const executable = join(folder, 'story.exe');
   await writeFile(executable, 'fixture with no runnable code');
   return { folder, executable, instances: new Instances(join(folder, 'launcher')) };
 }
-
-afterEach(async () => {
-  await Promise.all(fixtures.splice(0).map((folder) => rm(folder, { force: true, recursive: true })));
-});
 
 test('reads literal Ren’Py metadata from the selected working folder and keeps manual save precedence', async () => {
   const { folder, executable, instances } = await fixture();

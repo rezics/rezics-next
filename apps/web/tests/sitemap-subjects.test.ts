@@ -154,15 +154,7 @@ test('a failed subject feed response rejects the export step without changing ex
   requests.length = 0;
   await expect(feed.read(null)).rejects.toThrow('subjects returned 503');
   const { sitemapFeeds } = await import('../src/sitemap/feeds.ts');
-  expect(sitemapFeeds().map(({ type }) => type)).toEqual([
-    'agents',
-    'boards',
-    'collections',
-    'realms',
-    'spaces',
-    'subjects',
-    'threads',
-  ]);
+  expect(sitemapFeeds().map(({ type }) => type)).toEqual(['agents', 'collections', 'realms', 'subjects', 'threads']);
 });
 
 test('subject feed hrefs reach XML and reciprocal page links with exactly one locale prefix', async () => {

@@ -428,7 +428,7 @@ test('native Achievement routes require exact trial and operator authority and p
     }
     const firstPage = await request<{ rows: { key: string }[]; next: string | null }>(memberPath, member, 200);
     expect(firstPage.rows).toHaveLength(ACHIEVEMENT_PAGE_SIZE);
-    expect(firstPage.next).toBe(firstPage.rows.at(-1)?.key);
+    expect(firstPage.next).toBe(firstPage.rows.at(-1)!.key);
     expect(firstPage.rows.some(({ key }) => key === visible.key)).toBe(false);
     expect(await request(proofPath, member, 200)).toEqual(expectedProof);
 

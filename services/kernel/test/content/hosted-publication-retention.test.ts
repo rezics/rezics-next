@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
-import type { PoolClient } from 'pg';
-import type { HostedDependencies, HostedPlacement } from '../../src/content/hosted-chapters-model.ts';
+import type { HostedPlacement } from '../../src/content/hosted-chapters-model.ts';
 import {
   advanceHostedPublicationStaging,
   beginHostedPublicationStaging,
@@ -29,30 +28,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await f?.close();
 });
-
-async function transaction<T>(action: (client: PoolClient) => Promise<T>): Promise<T> {
-  const client = await f.native.pool.connect();
-  try {
-    await client.query('BEGIN');
-    const result = await action(client);
-    await client.query('COMMIT');
-    return result;
-  } catch (error) {
-    await client.query('ROLLBACK').catch(() => undefined);
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
-function dependencies(): HostedDependencies {
-  return {
-    pool: f.native.pool,
-    access: f.native.system.access,
-    tokens: f.native.system.tokenKeys,
-    clock: () => new Date(),
-  };
-}
 
 async function createSource() {
   const source = await f.native.thread();
@@ -94,7 +69,7 @@ async function createSource() {
 
 async function createCandidate(source: Awaited<ReturnType<typeof createSource>>, expiresAt: Date) {
   const locator = { catalogueId: f.catalogueId, stageId: f.newOccurrenceId() };
-  await transaction((client) =>
+  await f.transaction((client) =>
     beginHostedPublicationStaging(client, f.native.author.actor, {
       ...locator,
       expectedHeadRevisionId: source.sourceRevisionId,
@@ -104,9 +79,9 @@ async function createCandidate(source: Awaited<ReturnType<typeof createSource>>,
     }),
   );
 
-  let staged = await transaction((client) =>
+  let staged = await f.transaction((client) =>
     advanceHostedPublicationStaging(
-      dependencies(),
+      f.readDependencies(),
       client,
       f.native.author.actor,
       locator,
@@ -115,9 +90,9 @@ async function createCandidate(source: Awaited<ReturnType<typeof createSource>>,
     ),
   );
   while (staged.progress.state !== 'ready') {
-    staged = await transaction((client) =>
+    staged = await f.transaction((client) =>
       advanceHostedPublicationStaging(
-        dependencies(),
+        f.readDependencies(),
         client,
         f.native.author.actor,
         locator,
@@ -127,13 +102,13 @@ async function createCandidate(source: Awaited<ReturnType<typeof createSource>>,
     );
   }
 
-  const seal = (await transaction((client) => sealHostedPublicationStaging(client, f.native.author.actor, locator)))
+  const seal = (await f.transaction((client) => sealHostedPublicationStaging(client, f.native.author.actor, locator)))
     .seal;
-  let candidate = await transaction((client) =>
+  let candidate = await f.transaction((client) =>
     beginHostedVersionReleaseCandidate(client, f.native.author.actor, seal),
   );
   while (!candidate.checkpoint.coverageComplete) {
-    candidate = await transaction((client) =>
+    candidate = await f.transaction((client) =>
       applyHostedVersionReleaseCandidatePage(
         client,
         f.native.author.actor,
@@ -142,7 +117,9 @@ async function createCandidate(source: Awaited<ReturnType<typeof createSource>>,
       ),
     );
   }
-  const sealed = await transaction((client) => sealHostedVersionReleaseCandidate(client, f.native.author.actor, seal));
+  const sealed = await f.transaction((client) =>
+    sealHostedVersionReleaseCandidate(client, f.native.author.actor, seal),
+  );
   return {
     locator,
     generationId: candidate.checkpoint.generationId,
@@ -152,7 +129,7 @@ async function createCandidate(source: Awaited<ReturnType<typeof createSource>>,
 
 async function createUnsealedStage(source: Awaited<ReturnType<typeof createSource>>, expiresAt: Date) {
   const locator = { catalogueId: f.catalogueId, stageId: f.newOccurrenceId() };
-  await transaction((client) =>
+  await f.transaction((client) =>
     beginHostedPublicationStaging(client, f.native.author.actor, {
       ...locator,
       expectedHeadRevisionId: source.sourceRevisionId,
@@ -161,9 +138,9 @@ async function createUnsealedStage(source: Awaited<ReturnType<typeof createSourc
       expiresAt,
     }),
   );
-  let staged = await transaction((client) =>
+  let staged = await f.transaction((client) =>
     advanceHostedPublicationStaging(
-      dependencies(),
+      f.readDependencies(),
       client,
       f.native.author.actor,
       locator,
@@ -172,9 +149,9 @@ async function createUnsealedStage(source: Awaited<ReturnType<typeof createSourc
     ),
   );
   while (staged.progress.state !== 'ready') {
-    staged = await transaction((client) =>
+    staged = await f.transaction((client) =>
       advanceHostedPublicationStaging(
-        dependencies(),
+        f.readDependencies(),
         client,
         f.native.author.actor,
         locator,
@@ -194,7 +171,7 @@ async function createCompletedHistory(
   if (route === null) throw new Error('Hosted fixture catalogue has no route');
   const expiresAt = new Date(Date.now() + 5 * 60_000);
   const locators = Array.from({ length: count }, () => ({ catalogueId: f.catalogueId, stageId: f.newOccurrenceId() }));
-  await transaction(async (client) => {
+  await f.transaction(async (client) => {
     for (const locator of locators) {
       await beginHostedPublicationStaging(client, f.native.author.actor, {
         ...locator,
@@ -207,7 +184,7 @@ async function createCompletedHistory(
   });
 
   const stageIds = locators.map(({ stageId }) => stageId);
-  await transaction(async (client) => {
+  await f.transaction(async (client) => {
     await client.query(
       `UPDATE content.hosted_publication_staging SET status='expired'
        WHERE route=$1 AND catalogue_id=$2 AND stage_id=ANY($3::uuid[])`,
@@ -248,7 +225,7 @@ async function createCompletedHistory(
 async function pinCandidate(generationId: string, sequence: string, sourceRevisionId: string): Promise<void> {
   const route = routeOf(f.catalogueId);
   if (route === null) throw new Error('Hosted fixture catalogue has no route');
-  await transaction(async (client) => {
+  await f.transaction(async (client) => {
     const revisionId = f.newOccurrenceId();
     await client.query(
       `INSERT INTO content.hosted_structure_revision
@@ -268,7 +245,7 @@ async function pinCandidate(generationId: string, sequence: string, sourceRevisi
 async function markExpired(stageId: string): Promise<void> {
   const route = routeOf(f.catalogueId);
   if (route === null) throw new Error('Hosted fixture catalogue has no route');
-  await transaction((client) =>
+  await f.transaction((client) =>
     client.query(
       `UPDATE content.hosted_publication_staging SET status='expired'
        WHERE route=$1 AND catalogue_id=$2 AND stage_id=$3
@@ -479,7 +456,7 @@ test('retention reclaims due cancelled candidates, preserves pins and keeps publ
     const young = await createCandidate(source, expiresAt);
     await pinCandidate(pinned.generationId, pinned.generationSequence, source.sourceRevisionId);
     for (const candidate of [eligible, pinned, young]) {
-      const cancelled = await transaction((client) =>
+      const cancelled = await f.transaction((client) =>
         cancelHostedPublicationStaging(client, f.native.author.actor, candidate.locator),
       );
       expect(cancelled.state).toBe('cancelled');
@@ -511,7 +488,7 @@ test('retention reclaims due cancelled candidates, preserves pins and keeps publ
     // Age just the two due fixtures and their existing pending entries; the young cancellation stays private.
     const cutoff = new Date();
     const due = new Date(cutoff.getTime() - 1);
-    await transaction(async (client) => {
+    await f.transaction(async (client) => {
       const stageIds = [eligible.locator.stageId, pinned.locator.stageId];
       await client.query(
         `UPDATE content.hosted_publication_staging SET expires_at=$4

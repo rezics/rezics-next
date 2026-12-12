@@ -1,13 +1,13 @@
 import { expect, test } from 'bun:test';
 import { checkBatchWrite } from '@rezics/definitions/bulk';
-import { ConversionError } from '../src/index.ts';
+import { expectErrorAt } from './conversion-error.ts';
 import { convertVndb, converter_revision } from '../src/vndb.ts';
 
 const subjectId = '00000000-0000-4000-8000-000000000001';
 
-function input(latin: unknown = null, title = '港の物語', alias?: unknown) {
-  const latinField = arguments.length > 0 && arguments[0] === undefined ? {} : { latin };
-  const aliasField = arguments.length > 2 ? { alias } : {};
+function input(latin: unknown, title: unknown = '港の物語', alias?: unknown) {
+  const latinField = latin === undefined ? {} : { latin };
+  const aliasField = alias === undefined ? {} : { alias };
   return {
     external_id: 'v124',
     record_revision: '19',
@@ -17,16 +17,6 @@ function input(latin: unknown = null, title = '港の物語', alias?: unknown) {
       vn_titles: [{ id: 'v124', lang: 'ja', official: true, title, ...latinField }],
     },
   };
-}
-
-function expectInvalid(value: ReturnType<typeof input>, pointer: string) {
-  try {
-    convertVndb(value);
-    throw new Error('Expected VNDB conversion to reject the input');
-  } catch (error) {
-    expect(error).toBeInstanceOf(ConversionError);
-    expect((error as ConversionError).pointer).toBe(pointer);
-  }
 }
 
 test('optional Latin preserves null, exact empty and nonempty values without inventing names', () => {
@@ -75,11 +65,14 @@ test('optional Latin preserves null, exact empty and nonempty values without inv
 });
 
 test('optional Latin and required primary title retain strict invalid controls and paths', () => {
-  for (const invalid of [' ', '\t', '\n', '\r\n']) expectInvalid(input(invalid), '/vn_titles/0/latin');
-  for (const invalid of [undefined, 7, false, {}]) expectInvalid(input(invalid), '/vn_titles/0/latin');
-  for (const title of ['', '  ', null as unknown as string]) expectInvalid(input('', title), '/vn_titles/0/title');
-  expectInvalid(input('', '港の物語', '  '), '/vn/alias/0');
-  expectInvalid(input('', '港の物語', Array.from({ length: 65 }, (_, i) => `Alias ${i}`).join('\n')), '/vn/alias');
+  for (const invalid of [' ', '\t', '\n', '\r\n', undefined, 7, false, {}])
+    expectErrorAt(() => convertVndb(input(invalid)), '/vn_titles/0/latin');
+  for (const title of ['', '  ', null]) expectErrorAt(() => convertVndb(input('', title)), '/vn_titles/0/title');
+  expectErrorAt(() => convertVndb(input('', '港の物語', '  ')), '/vn/alias/0');
+  expectErrorAt(
+    () => convertVndb(input('', '港の物語', Array.from({ length: 65 }, (_, i) => `Alias ${i}`).join('\n'))),
+    '/vn/alias',
+  );
 });
 
 test('native alias lines remain undetermined alternate names with source citations', () => {
@@ -125,7 +118,7 @@ test('native alias lines remain undetermined alternate names with source citatio
 });
 
 test('native alias cells retain null, exact empty, missing and original line endings in the digest', () => {
-  const missing = convertVndb(input());
+  const missing = convertVndb(input(null));
   const nullCell = convertVndb(input(null, '港の物語', null));
   const emptyCell = convertVndb(input(null, '港の物語', ''));
   const windowsLines = convertVndb(input(null, '港の物語', 'Writer Alias\r\nVoice Alias\r\n'));

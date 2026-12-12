@@ -3,6 +3,7 @@ import { planReads, platformRegistry, type CompositionDocument } from '@rezics/c
 import { newId } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createReleasedDiscoveryFixture, discoveryKey } from '../support/released-discovery.ts';
+import { waitForBookRank } from './book-rank-fixture.ts';
 import { createBody, resourceFixture } from './resource-fixture.ts';
 
 test('a saved Books route charges its selected preview and withholds forthcoming editorial choices', async () => {
@@ -79,11 +80,20 @@ test('a saved Books route charges its selected preview and withholds forthcoming
 }, 120_000);
 
 test('the released Books starter keeps all saved scopes when a visitor refines its works list', async () => {
-  const fixture = await createReleasedDiscoveryFixture({ version: 1, search: 'native' });
+  // A fresh Search node must publish its initial Subject generation before text convergence.
+  const fixture = await createReleasedDiscoveryFixture({
+    version: 1,
+    search: 'native',
+    coldPublicationDeadline: Date.now() + 160_000,
+  });
   try {
     // The native fixture waits for Search visibility while seeding. Keep Zone access closed separately.
     await fixture.setup.openFeatures(['search', 'search_advanced']);
     const { subjects, edition } = await fixture.books();
+    await waitForBookRank(
+      fixture,
+      Object.values(subjects).map((row) => row.id),
+    );
     const { sourceScheme, harem } = await fixture.classification();
     const input = createBody();
     expect(input.configuration.scope).toEqual(['book/all', 'book/editions', 'book/before-2000']);
@@ -160,4 +170,4 @@ test('the released Books starter keeps all saved scopes when a visitor refines i
   } finally {
     await fixture.close();
   }
-}, 180_000);
+}, 210_000);

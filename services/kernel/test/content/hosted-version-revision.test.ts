@@ -13,21 +13,6 @@ setDefaultTimeout(360_000);
 
 type Fixture = Awaited<ReturnType<typeof hostedChaptersFixture>>;
 
-async function transaction<T>(fixture: Fixture, work: (tx: any) => Promise<T>): Promise<T> {
-  const tx = await fixture.native.pool.connect();
-  await tx.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
-  try {
-    const value = await work(tx);
-    await tx.query('COMMIT');
-    return value;
-  } catch (error) {
-    await tx.query('ROLLBACK');
-    throw error;
-  } finally {
-    tx.release();
-  }
-}
-
 async function createCatalogue(fixture: Fixture): Promise<string> {
   const result = await fixture.native.command('/v1/hostedCatalogues', {
     postId: fixture.catalogueId,
@@ -99,7 +84,7 @@ test('resolves exact old snapshots, separates draft and publication pointers, an
     const originalRevisionId = await createCatalogue(fixture);
     const draftGenerationId = fixture.newOccurrenceId();
     const firstDraftRevisionId = fixture.newOccurrenceId();
-    const firstDraft = await transaction(fixture, async (tx) => {
+    const firstDraft = await fixture.serializable(async (tx) => {
       const initial = await createGeneration(tx, fixture.catalogueId, draftGenerationId, 'draft', 0n);
       const committed = await advanceGeneration(tx, initial, 1n);
       await commitHostedVersionRevision(tx, {
@@ -111,7 +96,7 @@ test('resolves exact old snapshots, separates draft and publication pointers, an
 
     const publicationGenerationId = fixture.newOccurrenceId();
     const publicationRevisionId = fixture.newOccurrenceId();
-    await transaction(fixture, async (tx) => {
+    await fixture.serializable(async (tx) => {
       const initial = await createGeneration(tx, fixture.catalogueId, publicationGenerationId, 'candidate', 0n);
       const publication = await advanceGeneration(tx, initial, 1n);
       await commitHostedVersionRevision(tx, {
@@ -122,7 +107,7 @@ test('resolves exact old snapshots, separates draft and publication pointers, an
     });
 
     const nextDraftRevisionId = fixture.newOccurrenceId();
-    await transaction(fixture, async (tx) => {
+    await fixture.serializable(async (tx) => {
       const nextDraft = await advanceGeneration(tx, firstDraft, 2n);
       await commitHostedVersionRevision(tx, {
         ...writeBase(fixture, nextDraftRevisionId, nextDraft, firstDraftRevisionId),
@@ -162,7 +147,7 @@ test('resolves exact old snapshots, separates draft and publication pointers, an
     const staleRevisionId = fixture.newOccurrenceId();
     const staleGenerationId = fixture.newOccurrenceId();
     await expect(
-      transaction(fixture, async (tx) => {
+      fixture.serializable(async (tx) => {
         const stale = await createGeneration(tx, fixture.catalogueId, staleGenerationId, 'draft', 0n);
         await commitHostedVersionRevision(tx, {
           ...writeBase(fixture, staleRevisionId, stale, firstDraftRevisionId),
@@ -188,7 +173,7 @@ test('resolves exact old snapshots, separates draft and publication pointers, an
     expect(after.rows).toEqual(pointers.rows);
 
     await expect(
-      transaction(fixture, async (tx) => {
+      fixture.serializable(async (tx) => {
         await tx.query(
           `INSERT INTO content.hosted_structure_revision
              (route,catalogue_id,revision_id,kind,source_revision_id,recorded_transaction_id,created_at)

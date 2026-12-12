@@ -25,7 +25,7 @@ test('appearance follows the device by default and persists explicit choices acr
     };
     html.classList.add('desktop-test');
     await show(1);
-    expect(html.className).toBe('desktop-test');
+    expect(html.matches('.light, .dark')).toBe(false);
     expect(html.dataset.coverSize).toBe('standard');
     expect(html.hasAttribute('data-reduce-motion')).toBe(false);
     expect(window.localStorage.getItem(key)).toBeNull();
@@ -35,7 +35,7 @@ test('appearance follows the device by default and persists explicit choices acr
     await choose('Large');
     await choose('Reduce cover motion');
     await show(1, false);
-    expect(html.className).toBe('desktop-test dark');
+    expect(html.matches('.dark:not(.light)')).toBe(true);
     expect(html.dataset.coverSize).toBe('large');
     expect(html.hasAttribute('data-reduce-motion')).toBe(true);
 
@@ -47,7 +47,8 @@ test('appearance follows the device by default and persists explicit choices acr
     await choose('Small');
     await choose('Reduce cover motion');
     await show(3, false);
-    expect(html.className).toBe('desktop-test');
+    expect(html.matches('.light, .dark')).toBe(false);
+    expect(html.classList.contains('desktop-test')).toBe(true);
     expect(html.dataset.coverSize).toBe('small');
     expect(html.hasAttribute('data-reduce-motion')).toBe(false);
   }));
@@ -71,11 +72,11 @@ test('malformed appearance values fall back independently and inaccessible stora
     await show(2);
     expect(html.dataset.coverSize).toBe('large');
     expect(html.hasAttribute('data-reduce-motion')).toBe(false);
-    expect(html.className).toBe('');
+    expect(html.matches('.light, .dark')).toBe(false);
     window.localStorage.setItem(key, JSON.stringify({ theme: 'dark', coverSize: ['small'] }));
     await show(3);
     expect(html.dataset.coverSize).toBe('standard');
-    expect(html.className).toBe('dark');
+    expect(html.classList.contains('dark')).toBe(true);
 
     Object.defineProperty(window, 'localStorage', {
       configurable: true,
@@ -84,9 +85,9 @@ test('malformed appearance values fall back independently and inaccessible stora
       },
     });
     await show(4);
-    expect(html.className).toBe('');
+    expect(html.matches('.light, .dark')).toBe(false);
     const light = [...window.document.querySelectorAll('label')].find((label) => label.textContent === 'Light')!;
     await act(async () => light.click());
-    expect(html.className).toBe('light');
+    expect(html.classList.contains('light')).toBe(true);
     expect(text()).toContain('Changes apply until you close');
   }));

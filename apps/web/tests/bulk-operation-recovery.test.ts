@@ -168,7 +168,7 @@ test('native cancellation uses the captured idempotency key and viewer credentia
   });
   expect(requests[0]!.method).toBe('POST');
   expect(new URL(requests[0]!.url).pathname).toBe(`/v1/libraryOperations/${id}:cancel`);
-  expect(requests[0]!.headers.get('idempotency-key')).toBe(command.key);
+  expect(requests[0]!.headers.get('idempotency-key')).toBe(JSON.stringify(command.key));
   expect(requests[0]!.headers.get('authorization')).toBe('Bearer original');
   expect(await requests[0]!.json()).toEqual({});
 });

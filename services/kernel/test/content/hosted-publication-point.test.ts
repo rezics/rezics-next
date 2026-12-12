@@ -183,13 +183,7 @@ test('point eligibility accepts exact private Book consent and rechecks revocati
     const privateOpening = await f.native.thread('draft');
     const target = f.target(privateOpening);
     const opening = f.target(catalogue);
-    const deps = {
-      pool: f.native.pool,
-      access: f.native.system.access,
-      tokens: f.native.system.tokenKeys,
-      routeKey: f.native.system.routeKey,
-      clock: () => new Date(),
-    };
+    const deps = f.commandDependencies();
     const context = { actor: f.native.author.actor, deadline: Date.now() + 120_000 };
 
     expect(

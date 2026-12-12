@@ -1,3 +1,4 @@
+import { realmRequests } from './support/realm-http.ts';
 import { DBOS } from '@dbos-inc/dbos-sdk';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { Pool } from 'pg';
@@ -9,7 +10,6 @@ import { createCommunityWorkModule } from '../../src/community/work.ts';
 const communityWorkModule = createCommunityWorkModule({ deadlineNow: () => Date.now() });
 import { createKernel } from '../../src/http/kernel.ts';
 import { removeMembershipFollow } from '../../src/library/follows.ts';
-import { IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { systemClock } from '../../src/clock.ts';
@@ -45,7 +45,6 @@ const historyStart = Date.UTC(2000, 0, 1);
 
 type Realm = { realmId: string };
 type Person = { accountId: string; scopes: readonly string[]; bearer: string };
-type CallOptions = { bearer?: string; body?: unknown; key?: string };
 type PopulationMode = 'neighbor' | 'cursor' | 'history';
 
 let db: GrowthDatabase;
@@ -144,27 +143,7 @@ async function prepareRequests(actor: Person, units: number) {
   actor.bearer = await production.mint(actor.accountId, actor.scopes, 'realm-ban-boundary');
 }
 
-async function call(method: string, path: string, options: CallOptions = {}) {
-  const headers = new Headers();
-  if (options.bearer) headers.set('authorization', `Bearer ${options.bearer}`);
-  if (options.body !== undefined) headers.set('content-type', 'application/json');
-  if (options.key !== undefined) headers.set(IDEMPOTENCY_HEADER, JSON.stringify(options.key));
-  const response = await kernel.handle(
-    new Request(`http://kernel.test${path}`, {
-      method,
-      headers,
-      ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
-    }),
-  );
-  const text = await response.text();
-  let value: Record<string, unknown> = {};
-  try {
-    value = text ? (JSON.parse(text) as Record<string, unknown>) : {};
-  } catch {
-    value = { body: text };
-  }
-  return { response, value };
-}
+const call = realmRequests(() => kernel, 'body');
 
 async function complete(workflowId: string): Promise<void> {
   expect(await work.retrieveWorkflow(workflowId).getResult()).toBeUndefined();

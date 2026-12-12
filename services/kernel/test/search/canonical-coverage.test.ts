@@ -14,6 +14,7 @@ import { installTemplates, searchSubjects } from '../../src/search/query.ts';
 import { createOpenSearch, type OpenSearch } from '../../src/search/opensearch.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { ensureAccountAgent, verifyAccountAgent, unverifyAccountAgent } from '../../src/semantic/account-agents.ts';
+import { readIdentityBasis } from '../../src/semantic/identity-basis.ts';
 import { subjectPartition } from '../../src/search/source.ts';
 import { createCoverageFixture, holdBulk } from './coverage-fixture.ts';
 import { createDriverClient } from './support/driver-client.ts';
@@ -26,15 +27,8 @@ afterAll(async () => {
   await f?.close();
 }, 180_000);
 
-async function nativeBasis() {
-  const path = new URL('../../src/semantic/identity-basis.ts', import.meta.url);
-  expect(
-    await Bun.file(path).exists(),
-    'native baseline passed; native identity basis implementation is required',
-  ).toBe(true);
-  const native = await import(path.href);
-  expect(typeof native.readIdentityBasis).toBe('function');
-  return native.readIdentityBasis(f.pool, { deadline: Date.now() + 30_000 });
+function nativeBasis() {
+  return readIdentityBasis(f.pool, { deadline: Date.now() + 30_000 });
 }
 
 async function identityEvents(original: string) {

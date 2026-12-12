@@ -10,7 +10,7 @@ import { createAuthBindings } from '../../src/access/auth-bindings.ts';
 import { createRegistrationProofBindings } from '../../src/access/registration-proof.ts';
 import {
   bootstrapGovernance,
-  bootstrapLocalShowcaseBoardCreation,
+  bootstrapLocalReviewedPersonMerge,
   BootstrapGovernanceUnavailableError,
   PLATFORM_RESOURCE,
   PLATFORM_GOVERNANCE_ROLE,
@@ -260,6 +260,7 @@ beforeAll(async () => {
         ...INTERNAL_ACTIONS.keys(),
         ...[...actionCatalogue(mountedKernel()).keys()].filter((scope) => scope !== 'media:complete'),
         'gate:any',
+        'gate:subject_identity',
       ]),
     ],
   });
@@ -593,63 +594,71 @@ test.serial('concurrent same and different named CLI calls linearize to one dura
   }
 });
 
-const showcaseKind = 'access.local-showcase.board-create';
+const mergeKind = 'access.local-catalogue.reviewed-person-merge';
 const grantEvent = 'com.rezics.access.grant.create.v1';
-async function showcaseSnapshot() {
+async function mergeSnapshot() {
   const grants = await reader.query(
-    "SELECT * FROM access.resource_grant WHERE route=0 AND resource_id=$1 AND action='board:create'",
+    "SELECT * FROM access.resource_grant WHERE route=0 AND resource_id=$1 AND action IN ('subject:merge','gate:subject_identity')",
     [PLATFORM_RESOURCE.id],
   );
-  const receipts = await reader.query('SELECT * FROM core.receipt WHERE command_kind=$1', [showcaseKind]);
+  const receipts = await reader.query('SELECT * FROM core.receipt WHERE command_kind=$1', [mergeKind]);
   const events = await reader.query(
     `SELECT * FROM core.outbox WHERE partition_no=0 AND type=$1 AND subject=$2
-       AND data->'actions'='["board:create"]'::jsonb ORDER BY position`,
+       AND data->'actions'='["subject:merge","gate:subject_identity"]'::jsonb ORDER BY position`,
     [grantEvent, PLATFORM_RESOURCE.id],
   );
   return { grants: grants.rows, receipts: receipts.rows, events: events.rows };
 }
 
-async function resetShowcase() {
-  await reader.query("DELETE FROM access.resource_grant WHERE route=0 AND resource_id=$1 AND action='board:create'", [
-    PLATFORM_RESOURCE.id,
-  ]);
-  await reader.query('DELETE FROM core.receipt WHERE command_kind=$1', [showcaseKind]);
+async function resetMerge() {
+  await reader.query(
+    "DELETE FROM access.resource_grant WHERE route=0 AND resource_id=$1 AND action IN ('subject:merge','gate:subject_identity')",
+    [PLATFORM_RESOURCE.id],
+  );
+  await reader.query('DELETE FROM core.receipt WHERE command_kind=$1', [mergeKind]);
   await reader.query(
     `DELETE FROM core.outbox WHERE partition_no=0 AND type=$1 AND subject=$2
-    AND data->'actions'='["board:create"]'::jsonb`,
+    AND data->'actions'='["subject:merge","gate:subject_identity"]'::jsonb`,
     [grantEvent, PLATFORM_RESOURCE.id],
   );
 }
 
 test.serial(
-  'local showcase uses one native identity grant, authoritative validity and durable non-restoring replay',
+  'local person merge uses one atomic identity grant pair, authoritative validity and durable non-restoring replay',
   async () => {
     await reset();
-    await resetShowcase();
+    await resetMerge();
     await invoke(person);
     const governance = await snapshot();
-    expect(await showcaseSnapshot()).toEqual({ grants: [], receipts: [], events: [] });
+    expect(await mergeSnapshot()).toEqual({ grants: [], receipts: [], events: [] });
     const position = (await reader.query('SELECT position FROM core.partition WHERE partition_no=0')).rows[0].position;
-    expect(await bootstrapLocalShowcaseBoardCreation(pool, person)).toEqual({
+    expect(await bootstrapLocalReviewedPersonMerge(pool, person)).toEqual({
       resource: PLATFORM_RESOURCE,
       subjectId: person,
-      actions: ['board:create'],
+      actions: ['subject:merge', 'gate:subject_identity'],
     });
-    const installed = await showcaseSnapshot();
-    expect(installed.grants).toHaveLength(1);
+    const installed = await mergeSnapshot();
+    expect(installed.grants).toHaveLength(2);
     expect(installed.receipts).toHaveLength(1);
     expect(installed.events).toHaveLength(1);
-    const grant = installed.grants[0];
+    const grant = installed.grants.find((row) => row.action === 'subject:merge');
     const receipt = installed.receipts[0];
     const event = installed.events[0];
     expect(BigInt(receipt.position)).toBe(BigInt(position) + 1n);
+    expect(installed.grants).toContainEqual(
+      expect.objectContaining({
+        action: 'gate:subject_identity',
+        subject_id: person,
+        transaction_id: receipt.transaction_id,
+      }),
+    );
     expect(grant).toMatchObject({
       subject_kind: 'identity',
       subject_id: person,
       subject_role: '',
       route: 0,
       resource_id: PLATFORM_RESOURCE.id,
-      action: 'board:create',
+      action: 'subject:merge',
       transaction_id: receipt.transaction_id,
     });
     expect(receipt).toMatchObject({ principal_kind: 'account', principal_id: person, partition_no: 0 });
@@ -657,7 +666,7 @@ test.serial(
       resource: PLATFORM_RESOURCE,
       subjectId: person,
       subjectRole: '',
-      actions: ['board:create'],
+      actions: ['subject:merge', 'gate:subject_identity'],
       valid: event.data.valid,
     });
     expect(event).toMatchObject({ epoch: receipt.epoch, position: receipt.position, event_count: 1, event_seq: 0 });
@@ -670,13 +679,14 @@ test.serial(
      FROM access.resource_grant g JOIN core.receipt r ON r.transaction_id=g.transaction_id
      JOIN core.outbox o ON o.partition_no=r.partition_no AND o.epoch=r.epoch AND o.position=r.position
      WHERE r.command_kind=$1`,
-          [showcaseKind],
+          [mergeKind],
         )
       ).rows,
-    ).toEqual([{ authoritative: true }]);
-    await bootstrapLocalShowcaseBoardCreation(pool, person);
-    expect(await showcaseSnapshot()).toEqual(installed);
-    const mounted = actionCatalogue(mountedKernel());
+    ).toEqual([{ authoritative: true }, { authoritative: true }]);
+    await bootstrapLocalReviewedPersonMerge(pool, person);
+    expect(await mergeSnapshot()).toEqual(installed);
+    const mounted = new Map([...actionCatalogue(mountedKernel()), ...INTERNAL_ACTIONS]);
+    mounted.set('gate:subject_identity', { anonymous: false });
     const using = fixtureAccess(mounted);
     // Self-renunciation uses the existing native grant command and a genuine Auth-issued actor.
     const ctx = await context(
@@ -684,38 +694,40 @@ test.serial(
       [...mounted.keys()].filter((scope) => scope !== 'media:complete'),
       using,
     );
-    expect(await (await accessCheck(using, ctx.actor, 'board:create', PLATFORM_RESOURCE, ctx))(pool)).toBe(true);
-    expect(await (await accessCheck(using, ctx.actor, 'thread:create', PLATFORM_RESOURCE, ctx))(pool)).toBe(false);
+    expect(await (await accessCheck(using, ctx.actor, 'subject:merge', PLATFORM_RESOURCE, ctx))(pool)).toBe(true);
+    expect(await (await accessCheck(using, ctx.actor, 'gate:subject_identity', PLATFORM_RESOURCE, ctx))(pool)).toBe(
+      true,
+    );
     expect(
       await (
-        await accessCheck(using, ctx.actor, 'board:create', { route: routeOf(person)!, id: person }, ctx)
+        await accessCheck(using, ctx.actor, 'subject:merge', { route: routeOf(person)!, id: person }, ctx)
       )(pool),
     ).toBe(false);
     const unrelated = await context(other, [...ctx.actor.scopes], using);
-    expect(await (await accessCheck(using, unrelated.actor, 'board:create', PLATFORM_RESOURCE, unrelated))(pool)).toBe(
+    expect(await (await accessCheck(using, unrelated.actor, 'subject:merge', PLATFORM_RESOURCE, unrelated))(pool)).toBe(
       false,
     );
     await createGrantCommands({ pool, access: using, managementAction: 'access:grant' }).revoke(ctx, {
       resource: PLATFORM_RESOURCE,
       subject: { kind: 'account', id: person },
-      actions: ['board:create'],
+      actions: ['subject:merge', 'gate:subject_identity'],
       valid: grant.valid,
-      key: 'showcase-renounce',
+      key: 'merge-renounce',
     });
-    await bootstrapLocalShowcaseBoardCreation(pool, person);
-    expect(await showcaseSnapshot()).toEqual({ ...installed, grants: [] });
+    await bootstrapLocalReviewedPersonMerge(pool, person);
+    expect(await mergeSnapshot()).toEqual({ ...installed, grants: [] });
     expect(await snapshot()).toEqual(governance);
   },
 );
 
 test.serial(
-  'local showcase refuses current Global/operator-marker mismatches before replay and rolls back native failure',
+  'local person merge refuses current Global/operator-marker mismatches before replay and rolls back native failure',
   async () => {
     await reset();
     await invoke(person);
     for (const installed of [false, true]) {
-      await resetShowcase();
-      if (installed) await bootstrapLocalShowcaseBoardCreation(pool, person);
+      await resetMerge();
+      if (installed) await bootstrapLocalReviewedPersonMerge(pool, person);
       for (const failure of ['missing-global', 'wrong-kind', 'missing-marker', 'wrong-operator', 'other-account']) {
         const marker = (await snapshot()).marker[0];
         if (failure === 'missing-global') await withoutGlobalRow('missing');
@@ -723,12 +735,12 @@ test.serial(
         if (failure === 'missing-marker') await reader.query('DELETE FROM access.governance_bootstrap');
         if (failure === 'wrong-operator')
           await reader.query('UPDATE access.governance_bootstrap SET account_id=$1', [other]);
-        const before = await showcaseSnapshot();
+        const before = await mergeSnapshot();
         try {
           await expect(
-            bootstrapLocalShowcaseBoardCreation(pool, failure === 'other-account' ? other : person),
+            bootstrapLocalReviewedPersonMerge(pool, failure === 'other-account' ? other : person),
           ).rejects.toBeInstanceOf(BootstrapGovernanceUnavailableError);
-          expect(await showcaseSnapshot()).toEqual(before);
+          expect(await mergeSnapshot()).toEqual(before);
         } finally {
           await reader.query(
             `INSERT INTO semantic.context(route,context_id,kind,labels)
@@ -743,20 +755,20 @@ test.serial(
         }
       }
     }
-    await resetShowcase();
-    const before = await showcaseSnapshot();
+    await resetMerge();
+    const before = await mergeSnapshot();
     await reader.query(
-      `ALTER TABLE core.outbox ADD CONSTRAINT showcase_failure CHECK (type <> '${grantEvent}') NOT VALID`,
+      `ALTER TABLE core.outbox ADD CONSTRAINT merge_failure CHECK (type <> '${grantEvent}') NOT VALID`,
     );
     try {
-      await expect(bootstrapLocalShowcaseBoardCreation(pool, person)).rejects.toThrow();
-      expect(await showcaseSnapshot()).toEqual(before);
+      await expect(bootstrapLocalReviewedPersonMerge(pool, person)).rejects.toThrow();
+      expect(await mergeSnapshot()).toEqual(before);
     } finally {
-      await reader.query('ALTER TABLE core.outbox DROP CONSTRAINT showcase_failure');
+      await reader.query('ALTER TABLE core.outbox DROP CONSTRAINT merge_failure');
     }
-    await bootstrapLocalShowcaseBoardCreation(pool, person);
-    const recovered = await showcaseSnapshot();
-    expect(recovered.grants).toHaveLength(1);
+    await bootstrapLocalReviewedPersonMerge(pool, person);
+    const recovered = await mergeSnapshot();
+    expect(recovered.grants).toHaveLength(2);
     expect(recovered.receipts).toHaveLength(1);
     expect(recovered.events).toHaveLength(before.events.length + 1);
   },

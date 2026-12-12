@@ -272,7 +272,7 @@ test('a new Book and its replay retain each native record role and just one orig
           basis: { actorAccountId: actor.accountId, clientId: 'native-revision-source-test', requestedBy: null },
         },
         async (tx, { transactionId }) => {
-          expect(await enrollRevisionErasureSource(tx, route, id, 1)).toBe(false);
+          expect(await enrollRevisionErasureSource(tx, route, id, 1, true)).toBe(false);
           const result = await tx.query(
             `SELECT nullif(current_setting('semantic.erasure_native_transaction',true),'') IS NOT NULL AS origin,
                   EXISTS(SELECT FROM semantic.erasure_source_role WHERE partition_no=$1 AND transaction_id=$2) AS role,

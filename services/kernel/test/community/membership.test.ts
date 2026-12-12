@@ -1072,7 +1072,7 @@ test('ban cleanup requires the exact publication receipt when its implied follow
   const publicationKey = crypto.randomUUID();
   const published = command(await work.publish(approved, input, reservation, publicationKey));
   const release = { ...reservation, key: crypto.randomUUID() };
-  const cleanup = { realmId, publicationTransactionId: published.transactionId };
+  const cleanup = { publicationTransactionId: published.transactionId };
   expect(published).toMatchObject({ banFollowRemoval: cleanup });
   expect(await work.publish(approved, input, reservation, publicationKey)).toMatchObject({
     replayed: true,
@@ -1082,9 +1082,9 @@ test('ban cleanup requires the exact publication receipt when its implied follow
   await expect(work.release(release, { ...cleanup, publicationTransactionId: newId(route) })).rejects.toBeInstanceOf(
     LifecycleDeniedError,
   );
-  await expect(work.release(release, { ...cleanup, realmId: newId(route) })).rejects.toBeInstanceOf(
-    LifecycleDeniedError,
-  );
+  await expect(
+    work.release({ ...release, principal: { kind: 'realm', id: newId(route) } }, cleanup),
+  ).rejects.toBeInstanceOf(LifecycleDeniedError);
   expect(
     (await admin.query('SELECT reservation_id FROM access.membership_inverse WHERE account_id=$1', [memberId])).rows,
   ).toEqual([{ reservation_id: reservationId }]);

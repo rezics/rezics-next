@@ -165,8 +165,13 @@ test('a sourced quotation keeps exact text, work, speaker and Access-derived cor
   ]);
   const book = await readPage('editor', work.id);
   expect(book.status).toBe(200);
-  expect(book.body).not.toHaveProperty('viewer');
-  expect(book.body).not.toHaveProperty('actions');
+  expect(book.body.viewer).toEqual({
+    state: 'account',
+    account: accounts.editor,
+    context: GLOBAL_CONTEXT,
+    actions: { statementPropose: 'allowed' },
+  });
+  expect(book.body.actions).toMatchObject({ status: 'ready' });
 
   const hidden = await call('moderator', 'POST', `/v1/subjects/${speaker.id}:hide`, { reason: 'spoiler' });
   expect(hidden.status).toBe(200);

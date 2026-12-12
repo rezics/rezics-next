@@ -58,7 +58,7 @@ const head = {
   configuration,
   withholding: {},
   mounts: [],
-} as ZoneHead;
+} as unknown as ZoneHead;
 
 test('the closed directory card excludes withheld, dynamic, duplicate and excess sections', () => {
   const row = projectZoneDirectoryEntry({

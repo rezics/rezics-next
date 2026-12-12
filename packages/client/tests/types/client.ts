@@ -1,0 +1,113 @@
+import { expectTypeOf } from 'bun:test';
+import type {
+  Kernel,
+  KernelClient,
+  KernelSubjectsClient,
+  HostedPublicationActivationProgress,
+  BangumiChoice,
+  BangumiScoreSelection,
+  BangumiTag,
+} from '../../src/index.ts';
+
+const ID = '019a1b2c-3d4e-7f00-8a00-000000000001';
+
+export async function subjectRoutes(client: KernelClient) {
+  const subjects: KernelSubjectsClient = client.subjects;
+  const counts = await subjects({ id: ID }).counts.get();
+  const body = { type: 'schema:Book', labels: { en: '1984' } };
+  // @ts-expect-error a create needs its idempotency key
+  await client.subjects.post(body);
+  // @ts-expect-error an item needs labels
+  await client.subjects.post({}, { headers: { 'idempotency-key': '"k-2"' } });
+  // @ts-expect-error there is no such route
+  await client.things.get();
+  // Every mounted root group remains present in the client representation.
+  const complete: Record<keyof Kernel['~Routes']['v1'], object> = client;
+  // This released native group is bound while whole-Kernel declaration publication is pending.
+  const noExtraGroups: Exclude<
+    keyof KernelClient,
+    keyof Kernel['~Routes']['v1'] | 'subjectIdentityOperations' | '~path'
+  > extends never
+    ? true
+    : false = true;
+  const path: string = client['~path'];
+  await subjects({ id: ID }).reaction.get();
+  await subjects({ id: ID }).ratings({ questionId: ID }).vote.get();
+  await client.libraryImports.anilist({ importId: ID }).get();
+  await client.libraryImports.mal({ id: ID }).get();
+  await client.libraryImports.bangumi({ uploadId: ID }).get();
+  const bangumiChoice: BangumiChoice = { ordinal: 0, reviewToken: ID, state: 'omit', skip: true };
+  const bangumiScore: BangumiScoreSelection = { action: 'preserve' };
+  const bangumiTag: BangumiTag = { index: 0, value: 'tag', status: 'supported', proposedName: null };
+  void bangumiChoice;
+  void bangumiScore;
+  void bangumiTag;
+  // @ts-expect-error a subject parameter is required
+  subjects({});
+  // @ts-expect-error omitted public aggregates are optional
+  const _properties: Record<string, { out?: number; in?: number }> = counts.data!.properties;
+  // @ts-expect-error relation counts do not expose an invented total
+  counts.data!.total;
+  return { complete, noExtraGroups, path };
+}
+
+export async function publicationPreparations(client: KernelClient) {
+  const book = client.hostedCatalogues({ id: ID });
+  const stage = book.publicationPreparations({ stageId: ID });
+  const options = { headers: { 'idempotency-key': '"prepare-1"' } };
+
+  await book.$prepareRelease.post(
+    {
+      stageId: ID,
+      expectedRevisionId: ID,
+      expectedPublicationId: null,
+      mode: 'whole',
+    },
+    options,
+  );
+  await stage.$appendSelectionBatch.post({ batchId: ID, occurrenceIds: [ID] }, options);
+  await stage.$freezeSelection.post({}, options);
+  await stage.$advance.post({ stepId: ID }, options);
+  await stage.$progress.post({}, options);
+  await stage.$cancel.post({}, options);
+  await stage.$seal.post({}, options);
+
+  const activation = [
+    await stage.$startActivation.post({}, options),
+    await stage.$advanceActivation.post({}, options),
+    await stage.$activate.post({}, options),
+  ];
+  for (const result of activation) {
+    if (result.error) {
+      expectTypeOf(result.status).toEqualTypeOf<number>();
+      expectTypeOf(result.error.status).toEqualTypeOf<
+        '400' | '401' | '403' | '404' | '412' | '413' | '422' | '429' | '500' | '503'
+      >();
+    } else {
+      expectTypeOf(result.data).toEqualTypeOf<HostedPublicationActivationProgress>();
+      expectTypeOf(result.data.state).toEqualTypeOf<'checking' | 'ready' | 'restart' | 'activated'>();
+      expectTypeOf(result.data.checkedTargetCount).toEqualTypeOf<string>();
+      expectTypeOf(result.data.totalTargetCount).toEqualTypeOf<string>();
+      expectTypeOf(result.data.publicationId).toEqualTypeOf<string | null>();
+    }
+  }
+
+  // @ts-expect-error startActivation requires an idempotency key
+  await stage.$startActivation.post({});
+  // @ts-expect-error advanceActivation requires an idempotency key
+  await stage.$advanceActivation.post({});
+  // @ts-expect-error activate requires an idempotency key
+  await stage.$activate.post({});
+  // @ts-expect-error activation commands take an empty object
+  await stage.$startActivation.post({ passId: ID }, options);
+  // @ts-expect-error activation commands take an empty object
+  await stage.$advanceActivation.post({ stepId: ID }, options);
+  // @ts-expect-error activation commands take an empty object
+  await stage.$activate.post({ publicationId: ID }, options);
+  // @ts-expect-error start requires the expected source and publication heads
+  await book.$prepareRelease.post({ stageId: ID, mode: 'whole' }, options);
+  // @ts-expect-error selection batches require an array of occurrence IDs
+  await stage.$appendSelectionBatch.post({ batchId: ID, occurrenceIds: [1] }, options);
+  // @ts-expect-error advance requires a step ID
+  await stage.$advance.post({}, options);
+}

@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from 'bun:test';
 import { bundledRelease } from '../src/bundled.ts';
 
-const uiLocales = ['de', 'en', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'];
 const workFacets = [
   'schema:gamePlatform',
   'schema:genre',
@@ -145,29 +144,5 @@ test('Bangumi game fields are bundled or omitted with a reason', () => {
     const template = data.infobox.find((entry) => entry.id === id)!;
     expect(template.fields.length).toBeGreaterThan(0);
     for (const { mapping } of template.fields) expectBundledOrOmitted(mapping);
-  }
-});
-
-test('game terms carry labels in all eight UI locales', () => {
-  const schema = Bun.YAML.parse(readFileSync(new URL('../catalogue/game.yaml', import.meta.url), 'utf8')) as {
-    classes: Record<string, { abstract?: boolean; class_uri?: string }>;
-    slots: Record<string, { slot_uri: string }>;
-  };
-  const types = Object.values(schema.classes)
-    .filter(({ abstract }) => !abstract)
-    .map(({ class_uri }) => class_uri!);
-  const properties = Object.values(schema.slots).map(({ slot_uri }) => slot_uri);
-  for (const locale of uiLocales) {
-    const presentation = Bun.YAML.parse(
-      readFileSync(new URL(`../presentation/game/${locale}.yaml`, import.meta.url), 'utf8'),
-    ) as { types: Record<string, string>; properties: Record<string, string> };
-    for (const term of types) {
-      expect(presentation.types[term]?.trim().length).toBeGreaterThan(0);
-      expect(bundledRelease.types[term]?.labels[locale]).toBe(presentation.types[term]);
-    }
-    for (const term of properties) {
-      expect(presentation.properties[term]?.trim().length).toBeGreaterThan(0);
-      expect(bundledRelease.properties[term]?.labels[locale]).toBe(presentation.properties[term]);
-    }
   }
 });

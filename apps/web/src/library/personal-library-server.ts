@@ -71,9 +71,10 @@ export async function prepareShelfTitleStep(
   authorization: string,
   key: string,
 ): Promise<ShelfTitlePreparationReceipt> {
+  const headers = { authorization, 'idempotency-key': JSON.stringify(key) };
   const response = await client.libraryShelfTitlePreparation.post(undefined, {
-    headers: { 'idempotency-key': key },
-    fetch: { headers: { authorization }, cache: 'no-store', redirect: 'manual' },
+    headers,
+    fetch: { cache: 'no-store', redirect: 'manual' },
   });
   if (response.error || !response.data) throw new Error('Library title preparation failed');
   return response.data;
@@ -83,9 +84,10 @@ export async function prepareShelfScoreStep(
   authorization: string,
   key: string,
 ): Promise<ShelfScorePreparationReceipt> {
+  const headers = { authorization, 'idempotency-key': JSON.stringify(key) };
   const response = await client.libraryShelfScorePreparation.post(undefined, {
-    headers: { 'idempotency-key': key },
-    fetch: { headers: { authorization }, cache: 'no-store', redirect: 'manual' },
+    headers,
+    fetch: { cache: 'no-store', redirect: 'manual' },
   });
   if (response.error || !response.data) throw new Error('Library score preparation failed');
   return response.data;

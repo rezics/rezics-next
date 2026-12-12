@@ -41,7 +41,6 @@ import {
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 import { observeSql, type SqlExecution, type SqlObserver } from './support/sql-observer.ts';
 import commitVersion from '../../src/content/hosted-version-commit.sql';
-import type { Pool, PoolClient } from 'pg';
 
 setDefaultTimeout(180_000);
 
@@ -355,21 +354,6 @@ type NativeValue =
   | Readonly<{ kind: 'part'; title: string; chapterCount: bigint }>
   | Readonly<{ kind: 'chapter'; title: string; target: HostedChapterTarget; chapterCount: bigint }>;
 
-async function transaction<T>(pool: Pool, work: (client: PoolClient) => Promise<T>): Promise<T> {
-  const client = await pool.connect();
-  await client.query('BEGIN');
-  try {
-    const result = await work(client);
-    await client.query('COMMIT');
-    return result;
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
-}
-
 function countPhysicalRows(record: SqlExecution) {
   const nodes = JSON.parse(String(record.parameters[5])) as readonly unknown[];
   const occurrences = JSON.parse(String(record.parameters[6])) as readonly unknown[];
@@ -520,7 +504,7 @@ test('binds original and reused chapters to exact public snapshots and rolls bac
     const preorderTree = buildTree([stablePartId, stableChildId, ...topLevelIds], rootWeight);
     const chapterTree = buildTree([stableChildId, ...topLevelIds]);
 
-    const baselineSnapshot = await transaction(nativeFixture.native.pool, async (tx) => {
+    const baselineSnapshot = await nativeFixture.transaction(async (tx) => {
       const identities = [...values].map(([occurrenceId, value], ordinal): OrderedHostedPlacement => ({
         occurrenceId,
         parentId: null,
@@ -604,7 +588,7 @@ test('binds original and reused chapters to exact public snapshots and rolls bac
       target: anchorValue.target,
     };
     const insertRevisionId = newId(route);
-    const inserted = await transaction(nativeFixture.native.pool, (tx) =>
+    const inserted = await nativeFixture.transaction((tx) =>
       commitHostedVersionPublicationPoint(tx, {
         catalogueId,
         revisionId: insertRevisionId,
@@ -635,7 +619,7 @@ test('binds original and reused chapters to exact public snapshots and rolls bac
     const oldReplacementValue = values.get(replacementId)!;
     if (oldReplacementValue.kind !== 'chapter') throw new Error('Expected a chapter replacement');
     const replacementRevisionId = newId(route);
-    const replacement = await transaction(nativeFixture.native.pool, (tx) =>
+    const replacement = await nativeFixture.transaction((tx) =>
       commitHostedVersionPublicationPoint(tx, {
         catalogueId,
         revisionId: replacementRevisionId,
@@ -685,7 +669,7 @@ test('binds original and reused chapters to exact public snapshots and rolls bac
       [route, catalogueId, legacyPublicationId],
     );
     await expect(
-      transaction(nativeFixture.native.pool, (tx) =>
+      nativeFixture.transaction((tx) =>
         commitHostedVersionPublicationPoint(tx, {
           catalogueId,
           revisionId: staleRevisionId,

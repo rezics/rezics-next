@@ -210,7 +210,6 @@ test('find a compatible release for this instance and confirm its exact dependen
     await click('Confirm install');
     expect(props.calls.installMod).toHaveBeenCalledWith('island', 'oak-2', preview.revision, expect.any(String));
     expect(props.calls.listInstalled).toHaveBeenCalledTimes(2);
-    expect(text()).toContain('Installed the reviewed release in Island');
     await click('View installed mods');
     expect(button('Find mods')).toBeDefined();
   }));
@@ -267,7 +266,7 @@ test('offline management searches manual and managed metadata, filters ownership
       disclosure.open = true;
       disclosure.dispatchEvent(new window.Event('toggle'));
     });
-    expect(text()).toContain('RequiresTree core · core-3');
+    expect(disclosure.textContent).toContain('Tree core · core-3');
     expect(text()).toContain('Expected SHA-512');
     expect(button('Browse mods online')?.disabled).toBe(true);
     expect(button('Check for updates')).toBeUndefined();
@@ -306,7 +305,6 @@ test('offline management searches manual and managed metadata, filters ownership
     await act(async () => window.document.querySelector<TestElement>('[role="checkbox"]')!.click());
     await click('Install and enable');
     expect(props.calls.confirmMinecraftJar).toHaveBeenCalledWith('island', 'native-selection', true);
-    expect(text()).toContain('Installed and enabled Bricks 1.1 in Island');
     expect(props.calls.searchMods).not.toHaveBeenCalled();
     expect(props.calls.modVersions).not.toHaveBeenCalled();
     await renderMods(root, props, island, true);

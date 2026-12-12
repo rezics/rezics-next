@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import type { HttpResponse } from '../../../../specs/search-driver.ts';
+import { LIST_CURSOR_BOUNDS } from '../../src/tokens/list-cursor.ts';
 import { createDriverClient } from './support/driver-client.ts';
 
 type Hit = { id: string; labels: Record<string, string>; summary: { label: { value: string } } };
@@ -54,7 +55,6 @@ test('legal compatibility ligature names page through the real API with native n
     }
     const search = (extra: Record<string, unknown> = {}) =>
       driver.request('anonymous', 'POST', '/v1/subjects:search', { text: scope, ...extra });
-    // This legal API baseline must run before checking additive cursor-profile readiness.
     await eventually(
       async () => page(await search()),
       (result) => result.subjects.length === labels.size && result.subjects.every((hit) => labels.has(hit.id)),
@@ -64,12 +64,8 @@ test('legal compatibility ligature names page through the real API with native n
     expect(observation.workerStats!.searchStarterInvocations).toBe(1);
     await driver.indexing('paused');
 
-    const cursors: Record<string, unknown> = await import('../../src/tokens/list-cursor.ts');
-    const bounds = cursors.LIST_CURSOR_BOUNDS as { search?: { maxTokenLength: number } } | undefined;
-    if (!bounds?.search)
-      throw new Error('Prerequisite missing: shared encrypted Search cursor profile LIST_CURSOR_BOUNDS.search');
-    expect(bounds.search.maxTokenLength).toBe(4864);
-    const maxTokenLength = bounds.search.maxTokenLength;
+    const { maxTokenLength } = LIST_CURSOR_BOUNDS.search;
+    expect(maxTokenLength).toBe(4864);
 
     // Inspect only the service-owned index acknowledged by this real supervisor, as in
     // real-source-composition.test.ts. Never bulk-write a document or supply a sort tuple.

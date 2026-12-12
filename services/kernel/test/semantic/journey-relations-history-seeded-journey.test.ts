@@ -222,6 +222,12 @@ beforeAll(async () => {
   ).filter((fact) => fact.kind === 'statement');
   const seededRoute = routeOf(work)!;
   await runCommand(pool, { partition: partitionOf(seededRoute) }, async (tx, { transactionId }) => {
+    const revision = created.subject.revision + 1;
+    await tx.query(
+      `INSERT INTO semantic.revision(route,subject_id,revision,kind,release,recorded_transaction_id)
+       VALUES ($1,$2,$3,'adopt',$4,$5)`,
+      [seededRoute, work, revision, digest, transactionId],
+    );
     await tx.query('UPDATE semantic.subject SET current_release=$3 WHERE route=$1 AND subject_id=$2', [
       seededRoute,
       work,
@@ -248,11 +254,11 @@ beforeAll(async () => {
     return {
       value: null,
       events: [
-        { type: SUBJECT_REVISED, subject: work, data: { id: work, revision: 1, kind: 'create' } },
+        { type: SUBJECT_REVISED, subject: work, data: { id: work, revision, kind: 'adopt' } },
         {
           type: LINKS_CHANGED,
           subject: work,
-          data: { subject: work, revision: 1, security_revision: 0, changes },
+          data: { subject: work, revision, security_revision: 0, changes },
         },
       ],
     };
@@ -303,15 +309,17 @@ test('ordinary relation readers exhaust a qualified graph, publish an edit, and 
   const observer = observeSql(pool);
   try {
     await call('GET', `/v1/subjects/${work}/relations?property=schema:character&limit=16`);
-    const summaryPartitions = new Set(
-      observer.records
-        .filter(({ statement }) => /summaries|semantic\.summary/i.test(statement))
-        .flatMap(({ parameters }) =>
-          parameters.filter((value) => typeof value === 'number' || (typeof value === 'string' && /^\d+$/.test(value))),
-        )
-        .map((value) => Number(value)),
+    const summaries = observer.records.filter(
+      ({ statement }) =>
+        statement.includes('AS labels') ||
+        statement.includes('FROM semantic.summary') ||
+        statement.includes('publication_release='),
     );
-    expect([...summaryPartitions].some((value) => partitions.has(value) || value === 0)).toBe(true);
+    const requested = JSON.stringify(
+      summaries.map(({ parameters }) => parameters),
+      (_, v) => (typeof v === 'bigint' ? v.toString() : v),
+    );
+    for (const person of people) expect(requested).toContain(person);
   } finally {
     await observer.close();
   }

@@ -1,14 +1,15 @@
 import { afterEach, expect, test } from 'bun:test';
+import { fixtureDirectories } from './fixtures/directories.ts';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { buffer } from 'node:stream/consumers';
 import { ZipFile } from 'yazl';
 import { createLauncher } from '../src/index.ts';
 import type { MinecraftModTarget, ModVersion } from '../src/modrinth.ts';
 
-const temporary = join(import.meta.dir, '../.temp');
-const directories: string[] = [];
+const directories = fixtureDirectories('minecraft-loader-mods-');
+afterEach(directories.cleanup);
 const forge = { loader: 'forge', version: '1.20.1' } as const;
 const neoforge = { loader: 'neoforge', version: '1.21.1' } as const;
 const manifest = { forge: 'META-INF/mods.toml', neoforge: 'META-INF/neoforge.mods.toml' } as const;
@@ -29,9 +30,7 @@ function loaderJar(loader: keyof typeof manifest, ...ids: string[]) {
 }
 
 async function fixture() {
-  await mkdir(temporary, { recursive: true });
-  const directory = await mkdtemp(join(temporary, 'minecraft-loader-mods-'));
-  directories.push(directory);
+  const directory = await directories.create();
   const dataDir = join(directory, 'launcher');
   const mods = new Map<string, { release: ModVersion; data: Buffer }>();
   const pauseRelease = new Map<string, () => Promise<void>>();
@@ -119,10 +118,6 @@ async function fixture() {
     modFolder: (id: string) => join(dataDir, 'instances', id, 'game', 'mods'),
   };
 }
-
-afterEach(async () => {
-  await Promise.all(directories.splice(0).map((path) => rm(path, { recursive: true, force: true })));
-});
 
 test('filters exact mod and dependency releases and checks downloaded JARs before updating either loader', async () => {
   const { launcher, forgeId, neoId, modFolder, publish, pauseRelease, requests } = await fixture();

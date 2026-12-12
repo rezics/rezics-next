@@ -1,11 +1,5 @@
 import { afterAll, beforeAll, beforeEach, expect, setDefaultTimeout, test } from 'bun:test';
-import { createServer, type Server } from 'node:http';
-import { createInterface } from 'node:readline';
-import { once } from 'node:events';
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import sharp from 'sharp';
-import { bundledRelease } from '@rezics/definitions/bundled';
 import { fromPlainText } from '@rezics/document';
 import { readErasureStatus, recordLateErasureItem, resolveRetention } from '../../src/access/erasure.ts';
 import { noEffect, runCommand } from '../../src/command/command.ts';
@@ -16,23 +10,14 @@ import { readLikedVersion } from '../../src/content/liked-read.ts';
 import type { CloudEvent } from '../../src/events/log.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { beginSemanticErasure } from '../../src/semantic/account-erasure.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createWorkClient } from '../../src/work/client.ts';
 import { accountDeletionRuntime, deletePersona, drainEffects } from '../support/account-deletion.ts';
-import { workerTestEnv } from '../support/worker-env.ts';
 import { createNativeContentSystemWithWriteRateOverrides, type NativeContentSystem } from './support/native-system.ts';
 import { HIGH_RATE_OVERRIDES, seedGovernanceAuthority } from './support/disclosure-fixtures.ts';
+import { erasureFixture, type Person } from './support/erasure-fixture.ts';
 
 setDefaultTimeout(360_000);
-type Person = { accountId: string; bearer: string; websiteBearer?: string };
-type Thread = { id: string; firstPost: { id: string; revisionId: string } };
-type FakeStore = {
-  endpoint: string;
-  objects: Map<string, Buffer>;
-  failingMedia: Set<string>;
-  failedDeletes: number;
-  close(): Promise<void>;
-};
 type OutboxRow = {
   partition_no: number;
   position: string;
@@ -46,201 +31,11 @@ type OutboxRow = {
 };
 
 let system: NativeContentSystem;
-let worker: ChildProcessWithoutNullStreams;
-let workerOutput = '';
-let boardId: string;
-let boardSubjectId: string;
-let png: Buffer;
-let fake: FakeStore;
-const staff = (): Person => ({ accountId: system.actors.other.actor.accountId, bearer: system.actors.other.bearer });
-const workerExecutable = process.execPath;
-const idempotency = () => JSON.stringify(crypto.randomUUID());
-
-function fakeObjectServer(): Promise<FakeStore> {
-  const objects = new Map<string, Buffer>();
-  const failingMedia = new Set<string>();
-  let failedDeletes = 0;
-  const server: Server = createServer(async (request, response) => {
-    const url = new URL(request.url ?? '/', 'http://127.0.0.1');
-    const encodedKey = url.pathname.split('/').slice(2).join('/');
-    const key = encodedKey ? encodedKey.split('/').map(decodeURIComponent).join('/') : '';
-    if (request.method === 'GET' && url.searchParams.has('list-type')) {
-      const prefix = url.searchParams.get('prefix') ?? '';
-      const keys = [...objects.keys()].filter((candidate) => candidate.startsWith(prefix)).sort();
-      const contents = keys
-        .map(
-          (candidate) =>
-            `<Contents><Key>${encodeURIComponent(candidate)}</Key><Size>${objects.get(candidate)!.length}</Size></Contents>`,
-        )
-        .join('');
-      response.writeHead(200, { 'content-type': 'application/xml' });
-      response.end(
-        `<ListBucketResult><EncodingType>url</EncodingType><Prefix>${encodeURIComponent(prefix)}</Prefix><KeyCount>${keys.length}</KeyCount><IsTruncated>false</IsTruncated>${contents}</ListBucketResult>`,
-      );
-      return;
-    }
-    if (request.method === 'PUT') {
-      const chunks: Buffer[] = [];
-      for await (const chunk of request) chunks.push(Buffer.from(chunk));
-      objects.set(key, Buffer.concat(chunks));
-      response.writeHead(200);
-      response.end();
-      return;
-    }
-    if (request.method === 'GET') {
-      const value = objects.get(key);
-      if (!value) {
-        response.writeHead(404, { 'content-type': 'application/xml' });
-        response.end('<Error><Code>NoSuchKey</Code></Error>');
-        return;
-      }
-      response.writeHead(200, { 'content-length': String(value.length) });
-      response.end(value);
-      return;
-    }
-    if (request.method === 'DELETE') {
-      if ([...failingMedia].some((mediaId) => key.startsWith(`m/${mediaId}/`))) {
-        failedDeletes++;
-        response.writeHead(500);
-        response.end();
-        return;
-      }
-      objects.delete(key);
-      response.writeHead(204);
-      response.end();
-      return;
-    }
-    response.writeHead(405);
-    response.end();
-  });
-  return new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(0, '127.0.0.1', () => {
-      const address = server.address();
-      if (!address || typeof address === 'string') return reject(new Error('Fake storage did not bind a TCP port'));
-      resolve({
-        endpoint: `http://127.0.0.1:${address.port}`,
-        objects,
-        failingMedia,
-        get failedDeletes() {
-          return failedDeletes;
-        },
-        close: () => new Promise<void>((done, fail) => server.close((error) => (error ? fail(error) : done()))),
-      });
-    });
-  });
-}
-
-async function call<T>(person: Person, method: string, path: string, body?: unknown, head?: string): Promise<T> {
-  const response = await system.kernel.handle(
-    new Request(`https://content.test${path}`, {
-      method,
-      headers: {
-        authorization: `Bearer ${person.bearer}`,
-        ...(method === 'GET' ? {} : { 'idempotency-key': idempotency() }),
-        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-        ...(head ? { 'if-match': JSON.stringify(head) } : {}),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    }),
-  );
-  const text = await response.text();
-  if (!response.ok) throw new Error(`${method} ${path} returned ${response.status}: ${text}`);
-  return (text ? JSON.parse(text) : undefined) as T;
-}
-
-async function createPerson(): Promise<Person> {
-  return (await accountDeletionRuntime(system).person()) as Person;
-}
+let f: Awaited<ReturnType<typeof erasureFixture>>;
 
 async function grant(person: Person, resourceId: string, actions: string[]) {
   const route = routeOf(resourceId)!;
   await seedGovernanceAuthority(system.database.pool, route, resourceId, person.accountId, actions);
-}
-
-async function createThread(person: Person, title: string, visibility: 'published' | 'draft' = 'published') {
-  if (person.accountId !== staff().accountId) await grant(person, boardId, ['thread:create', 'board:read']);
-  return (
-    await call<{ thread: Thread }>(person, 'POST', '/v1/threads', {
-      boardId,
-      title,
-      visibility,
-      body: fromPlainText(`${title} body`),
-      licence: 'CC0-1.0',
-      subjectIds: [],
-    })
-  ).thread;
-}
-
-async function createOtherThread(title: string) {
-  return createThread(staff(), title);
-}
-
-async function upload(person: Person, containerId: string, purpose: 'avatar' | 'post-image' = 'post-image') {
-  const uploader = { ...person, bearer: person.websiteBearer! };
-  const digest = createHash('sha256').update(png).digest('hex');
-  const reservation = await call<{ media: { id: string; reservationRequestId: string } }>(
-    uploader,
-    'POST',
-    '/v1/media',
-    {
-      containerId,
-      purpose,
-      mediaType: 'image/png',
-      byteCount: png.length,
-      sha256: digest,
-    },
-  );
-  const id = reservation.media.id;
-  fake.objects.set(`m/${id}/original`, png);
-  await call(uploader, 'POST', `/v1/media/${id}:complete`, {
-    containerId,
-    reservationRequestId: reservation.media.reservationRequestId,
-    byteCount: png.length,
-    sha256: digest,
-  });
-  return id;
-}
-
-async function grantMediaCreate(person: Person, resourceId = person.accountId) {
-  if (resourceId !== person.accountId) {
-    await grant(person, resourceId, ['media:create']);
-    return;
-  }
-  const route = routeOf(resourceId)!;
-  await system.database.pool.query(
-    `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-     VALUES ($1,$2,$3,'media:create','(,)'::tstzrange,$4) ON CONFLICT DO NOTHING`,
-    [route, resourceId, person.accountId, crypto.randomUUID()],
-  );
-}
-
-beforeEach(async () => {
-  await system.clock.setCommandTime(new Date().toISOString());
-});
-
-async function waitUntil(predicate: () => Promise<boolean>, label: string, timeout = 120_000) {
-  const deadline = Date.now() + timeout;
-  while (Date.now() < deadline) {
-    if (await predicate()) return;
-    await Bun.sleep(25);
-  }
-  throw new Error(`Timed out waiting for ${label}: ${workerOutput}`);
-}
-
-async function waitMediaReady(id: string) {
-  await waitUntil(async () => {
-    const { rows } = await system.database.pool.query<{
-      state: string;
-      collection_pending: boolean;
-      erased: boolean;
-      taken_down: boolean;
-    }>('SELECT state, collection_pending, erased, taken_down FROM content.media WHERE route=$1 AND media_id=$2', [
-      routeOf(id),
-      id,
-    ]);
-    return rows[0]?.state === 'available' && !rows[0].collection_pending && !rows[0].erased && !rows[0].taken_down;
-  }, `media ${id} processing`);
 }
 
 async function erase(person: Person) {
@@ -248,20 +43,6 @@ async function erase(person: Person) {
   const result = await deletePersona({ version: 1, pool: system.database.pool, auth: runtime.auth }, person);
   await drainEffects(system.database.pool, partitionOf(routeOf(person.accountId)!), { deadlineMs: 120_000 });
   return result;
-}
-
-async function waitParticipant(person: Person, participant: 'content' | 'delivery', outcome: 'erased' | 'none') {
-  await waitUntil(async () => {
-    const status = await readErasureStatus(system.database.pool, person.accountId);
-    return status?.participants[participant]?.outcome === outcome;
-  }, `the ${participant} acknowledgement for ${person.accountId}`);
-}
-
-async function drainRelays() {
-  const { rows } = await system.database.pool.query<{ partition_no: number }>(
-    'SELECT partition_no FROM core.partition WHERE position>0',
-  );
-  for (const row of rows) await drainEffects(system.database.pool, row.partition_no, { deadlineMs: 120_000 });
 }
 
 async function eventFor(accountId: string): Promise<CloudEvent> {
@@ -292,7 +73,7 @@ async function resumeParticipant(person: Person) {
   const client = await createWorkClient(url);
   try {
     let step: string | undefined;
-    await waitUntil(async () => {
+    await f.waitUntil(async () => {
       const { rows } = await system.database.pool.query<{ step: string }>(
         'SELECT step::text FROM content.account_erasure_progress WHERE route=$1 AND account_id=$2',
         [routeOf(person.accountId), person.accountId],
@@ -315,137 +96,63 @@ async function resumeParticipant(person: Person) {
   }
 }
 
-async function startTestWorker() {
-  const url = system.database.pool.options.connectionString;
-  if (!url) throw new Error('Native database URL is missing');
-  worker = spawn(
-    workerExecutable,
-    ['run', new URL('./support/disclosure-fixtures.ts', import.meta.url).pathname, '--disclosure-worker'],
-    {
-      env: workerTestEnv({
-        ...process.env,
-        DATABASE_URL: url,
-        CONTENT_TEST_STORAGE: fake.endpoint,
-        CONTENT_TEST_ROUTE_KEY: Buffer.from(system.routeKey).toString('base64url'),
-        CONTENT_TEST_DISABLE_ERASURE_PARTICIPANT: 'false',
-      }),
-      stdio: 'pipe',
-    },
-  );
-  worker.stderr.on('data', (chunk) => {
-    workerOutput += chunk;
-  });
-  const ready = new Promise<void>((resolve, reject) => {
-    const lines = createInterface({ input: worker.stdout });
-    lines.on('line', (line) => {
-      workerOutput += `${line}\n`;
-      if (line === 'ready') resolve();
-    });
-    worker.once('exit', (code) => reject(new Error(`Content worker exited ${code}: ${workerOutput}`)));
-  });
-  await ready;
-}
-
-async function stopTestWorker() {
-  if (worker && worker.exitCode === null) {
-    const exited = once(worker, 'exit');
-    worker.stdin.end('stop\n');
-    await exited;
-  }
-}
+beforeEach(async () => {
+  await system.clock.setCommandTime(new Date().toISOString());
+});
 
 beforeAll(async () => {
   system = await createNativeContentSystemWithWriteRateOverrides(
     { databaseUrl: process.env.DATABASE_URL!, includeRetainedReactionSets: true },
     HIGH_RATE_OVERRIDES,
   );
-  await bootstrapRelease(system.database.pool, bundledRelease);
-  fake = await fakeObjectServer();
-  png = await sharp({ create: { width: 32, height: 32, channels: 3, background: '#234567' } })
-    .png()
-    .toBuffer();
-  const { realm } = await call<{ realm: { realmId: string; headRevisionId: string } }>(staff(), 'POST', '/v1/realms', {
-
-    title: 'Account erasure realm',
-    visibility: 'public',
-    contextId: GLOBAL_CONTEXT,
-  });
-  const { subject: scheme } = await call<{ subject: { id: string } }>(staff(), 'POST', '/v1/subjects', {
-    type: 'skos:ConceptScheme',
-    labels: { en: 'Account erasure scheme' },
-  });
-  const { subject: concept } = await call<{ subject: { id: string } }>(staff(), 'POST', '/v1/subjects', {
-    type: 'skos:Concept',
-    labels: { en: 'Account erasure board' },
-    statements: {
-      'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
-    },
-  });
-  const assigned = await call<{ realm: { headRevisionId: string } }>(
-    staff(),
-    'PUT',
-    `/v1/realms/${realm.realmId}/boardScheme`,
-    { schemeId: scheme.id },
-    realm.headRevisionId,
-  );
-  const { board } = await call<{ board: { id: string } }>(staff(), 'POST', `/v1/realms/${realm.realmId}/audiences`, {
-    conceptId: concept.id,
-    title: 'Account erasure board',
-    visibility: 'published',
-  });
-  void assigned;
-  boardId = board.id;
-  boardSubjectId = concept.id;
-  await startTestWorker();
-  await drainRelays();
+  f = await erasureFixture(system, { label: 'Account', grant });
 });
 
 afterAll(async () => {
   try {
-    await stopTestWorker();
+    await f?.close();
   } finally {
-    await fake?.close();
     await system?.close();
   }
 });
 
 test('deleting an account with content in every role leaves only its retained public contributions and acknowledges content erased', async () => {
-  const person = await createPerson();
+  const person = await f.createPerson();
   await seedGovernanceAuthority(system.database.pool, routeOf(GLOBAL_CONTEXT)!, GLOBAL_CONTEXT, person.accountId, [
     'subject:create',
     'statement:propose',
     'reaction:set',
   ]);
-  await grantMediaCreate(person);
-  const published = await createThread(person, 'Retained authored contribution');
-  await grantMediaCreate(person, published.id);
-  const mediaAvatar = await upload(person, person.accountId, 'avatar');
-  const standalone = await upload(person, published.id);
-  const retainedMedia = await upload(person, published.id);
-  await waitMediaReady(mediaAvatar);
-  await waitMediaReady(standalone);
-  await waitMediaReady(retainedMedia);
+  await f.grantMediaCreate(person);
+  const published = await f.createThread(person, 'Retained authored contribution');
+  await f.grantMediaCreate(person, published.id);
+  const mediaAvatar = await f.upload(person, person.accountId, 'avatar');
+  const standalone = await f.upload(person, published.id);
+  const retainedMedia = await f.upload(person, published.id);
+  await f.waitMediaReady(mediaAvatar);
+  await f.waitMediaReady(standalone);
+  await f.waitMediaReady(retainedMedia);
   await grant(person, published.id, ['post:create', 'thread:read']);
-  await call(person, 'POST', `/v1/threads/${published.id}/posts`, {
+  await f.call(person, 'POST', `/v1/threads/${published.id}/posts`, {
     body: fromPlainText('Retained reply with image'),
     mediaIds: [retainedMedia],
     licence: 'CC0-1.0',
     subjectIds: [],
     parentId: published.firstPost.id,
   });
-  const draft = await createThread(person, 'Draft contribution', 'draft');
-  const otherThread = await createOtherThread('Other account target');
+  const draft = await f.createThread(person, 'Draft contribution', 'draft');
+  const otherThread = await f.createThread(f.staff(), 'Other account target');
   const targetPost = otherThread.firstPost.id;
   await grant(person, targetPost, ['report:create']);
-  await call(person, 'PUT', `/v1/posts/${targetPost}/reaction`, { kind: 'like' });
-  await call(person, 'POST', '/v1/reports', {
+  await f.call(person, 'PUT', `/v1/posts/${targetPost}/reaction`, { kind: 'like' });
+  await f.call(person, 'POST', '/v1/reports', {
     target: { kind: 'post', id: targetPost },
     reason: 'other',
     evidence: `Private report evidence ${person.accountId}`,
   });
-  await call(person, 'PUT', `/v1/subjects/${boardSubjectId}/reaction`, { kind: 'like' });
+  await f.call(person, 'PUT', `/v1/subjects/${f.boardSubjectId}/reaction`, { kind: 'like' });
 
-  const field = await call<{ subject: { id: string; statements: Record<string, { id: string }[]> } }>(
+  const field = await f.call<{ subject: { id: string; statements: Record<string, { id: string }[]> } }>(
     person,
     'POST',
     '/v1/subjects',
@@ -484,28 +191,28 @@ test('deleting an account with content in every role leaves only its retained pu
   ).rows[0]!;
   const abstractCandidate = field.subject.statements['schema:abstract']?.[0];
   if (!abstractCandidate) throw new Error('Native authored field is missing its abstract candidate');
-  await seedGovernanceAuthority(system.database.pool, routeOf(GLOBAL_CONTEXT)!, GLOBAL_CONTEXT, staff().accountId, [
+  await seedGovernanceAuthority(system.database.pool, routeOf(GLOBAL_CONTEXT)!, GLOBAL_CONTEXT, f.staff().accountId, [
     'moderation:hide',
   ]);
-  await call(staff(), 'POST', `/v1/subjects/${field.subject.id}/candidates/${abstractCandidate.id}:hide`, {
+  await f.call(f.staff(), 'POST', `/v1/subjects/${field.subject.id}/candidates/${abstractCandidate.id}:hide`, {
     reason: 'Private authored field',
   });
 
-  await seedGovernanceAuthority(system.database.pool, routeOf(GLOBAL_CONTEXT)!, GLOBAL_CONTEXT, staff().accountId, [
+  await seedGovernanceAuthority(system.database.pool, routeOf(GLOBAL_CONTEXT)!, GLOBAL_CONTEXT, f.staff().accountId, [
     'reaction:set',
   ]);
-  const otherVersion = await readLikedVersion(system.database.pool, { actorAccountId: staff().accountId });
-  await call(staff(), 'PUT', `/v1/subjects/${boardSubjectId}/reaction`, { kind: 'love' });
-  const otherVersionAfterLike = await readLikedVersion(system.database.pool, { actorAccountId: staff().accountId });
+  const otherVersion = await readLikedVersion(system.database.pool, { actorAccountId: f.staff().accountId });
+  await f.call(f.staff(), 'PUT', `/v1/subjects/${f.boardSubjectId}/reaction`, { kind: 'love' });
+  const otherVersionAfterLike = await readLikedVersion(system.database.pool, { actorAccountId: f.staff().accountId });
   expect(otherVersionAfterLike).toBeGreaterThan(otherVersion);
   const version = await readLikedVersion(system.database.pool, { actorAccountId: person.accountId });
   expect(version).toBeGreaterThan(0n);
 
-  await drainRelays();
+  await f.drainRelays();
   const erased = await erase(person);
-  await waitParticipant(person, 'content', 'erased');
-  await waitParticipant(person, 'delivery', 'erased');
-  await drainRelays();
+  await f.waitParticipant(person, 'content', 'erased');
+  await f.waitParticipant(person, 'delivery', 'erased');
+  await f.drainRelays();
 
   const tombstone = await eventFor(person.accountId);
   const workClient = await createWorkClient(system.database.pool.options.connectionString!);
@@ -514,10 +221,10 @@ test('deleting an account with content in every role leaves only its retained pu
   } finally {
     await workClient.close();
   }
-  await drainRelays();
+  await f.drainRelays();
 
-  const retainedRead = await call<{ post: { authorId: string; revisionId: string } }>(
-    staff(),
+  const retainedRead = await f.call<{ post: { authorId: string; revisionId: string } }>(
+    f.staff(),
     'GET',
     `/v1/posts/${published.firstPost.id}`,
   );
@@ -543,7 +250,7 @@ test('deleting an account with content in every role leaves only its retained pu
   ).toBeNull();
   const fieldRead = await system.kernel.handle(
     new Request(`https://content.test/v1/documents/${fieldRow.id}`, {
-      headers: { authorization: `Bearer ${staff().bearer}` },
+      headers: { authorization: `Bearer ${f.staff().bearer}` },
     }),
   );
   expect(fieldRead.status).toBe(404);
@@ -580,39 +287,39 @@ test('deleting an account with content in every role leaves only its retained pu
       ])
     ).rows,
   ).toEqual([]);
-  expect(await readLikedVersion(system.database.pool, { actorAccountId: staff().accountId })).toBe(
+  expect(await readLikedVersion(system.database.pool, { actorAccountId: f.staff().accountId })).toBe(
     otherVersionAfterLike,
   );
-  expect(fake.objects.has(`m/${retainedMedia}/original`)).toBe(true);
+  expect(f.fake.objects.has(`m/${retainedMedia}/original`)).toBe(true);
   for (const id of [mediaAvatar, standalone])
-    expect([...fake.objects.keys()].some((object) => object.startsWith(`m/${id}/`))).toBe(false);
+    expect([...f.fake.objects.keys()].some((object) => object.startsWith(`m/${id}/`))).toBe(false);
   expect(new Date(erased.at).getTime()).toBeGreaterThan(0);
 });
 
 test('deleting an account with no content acknowledges content none', async () => {
-  const person = await createPerson();
+  const person = await f.createPerson();
   await erase(person);
-  await waitParticipant(person, 'content', 'none');
-  await waitParticipant(person, 'delivery', 'none');
+  await f.waitParticipant(person, 'content', 'none');
+  await f.waitParticipant(person, 'delivery', 'none');
 });
 
 test('Content erasure purges the deleted account’s private favorite and leaves another owner’s favorite intact', async () => {
-  const person = await createPerson();
-  const survivor = staff();
-  const thread = await createOtherThread('Thread shared by two favorite owners');
+  const person = await f.createPerson();
+  const survivor = f.staff();
+  const thread = await f.createThread(f.staff(), 'Thread shared by two favorite owners');
   for (const owner of [person, survivor]) {
     await grant(owner, GLOBAL_CONTEXT, ['gate:content_favorites']);
-    await grant(owner, boardId, ['board:read']);
+    await grant(owner, f.boardId, ['board:read']);
     await grant(owner, thread.id, ['thread:read']);
     await grant(owner, thread.firstPost.id, ['post:read']);
   }
 
   const path = '/v1/contentFavorites';
   const target = { threadId: thread.id };
-  const saved = await call<{ id: string }>(person, 'PUT', `${path}/target`, target);
-  const kept = await call<{ id: string }>(survivor, 'PUT', `${path}/target`, target);
-  await call(person, 'PATCH', `${path}/${saved.id}`, { note: 'Private note to erase', expectedNote: null });
-  await call(survivor, 'PATCH', `${path}/${kept.id}`, { note: 'Private note to retain', expectedNote: null });
+  const saved = await f.call<{ id: string }>(person, 'PUT', `${path}/target`, target);
+  const kept = await f.call<{ id: string }>(survivor, 'PUT', `${path}/target`, target);
+  await f.call(person, 'PATCH', `${path}/${saved.id}`, { note: 'Private note to erase', expectedNote: null });
+  await f.call(survivor, 'PATCH', `${path}/${kept.id}`, { note: 'Private note to retain', expectedNote: null });
 
   const ownedRows = async (owner: Person) =>
     (
@@ -624,24 +331,24 @@ test('Content erasure purges the deleted account’s private favorite and leaves
   expect(await ownedRows(person)).toEqual([{ id: saved.id, note: 'Private note to erase' }]);
 
   await erase(person);
-  await waitParticipant(person, 'content', 'erased');
+  await f.waitParticipant(person, 'content', 'erased');
 
   expect(await ownedRows(person)).toEqual([]);
   expect(await ownedRows(survivor)).toEqual([{ id: kept.id, note: 'Private note to retain' }]);
-  expect(await call(survivor, 'GET', path)).toMatchObject({
+  expect(await f.call(survivor, 'GET', path)).toMatchObject({
     entries: [{ id: kept.id, note: 'Private note to retain', target: { threadId: thread.id } }],
   });
 });
 
 test('Content erasure waits for held Knowledge and leaves unrelated late work pending', async () => {
-  const person = await createPerson();
-  const notebook = await call<{ notebookId: string; structureRevisionId: string }>(
+  const person = await f.createPerson();
+  const notebook = await f.call<{ notebookId: string; structureRevisionId: string }>(
     person,
     'POST',
     '/v1/knowledge/notebooks',
-    { subjectId: boardSubjectId, title: 'Held private notebook' },
+    { subjectId: f.boardSubjectId, title: 'Held private notebook' },
   );
-  const document = await call<{ documentId: string }>(
+  const document = await f.call<{ documentId: string }>(
     person,
     'POST',
     `/v1/knowledge/notebooks/${notebook.notebookId}/documents`,
@@ -660,10 +367,10 @@ test('Content erasure waits for held Knowledge and leaves unrelated late work pe
     'UPDATE content.knowledge_document SET legal_hold=true WHERE route=$1 AND document_id=$2',
     [routeOf(document.documentId), document.documentId],
   );
-  await grantMediaCreate(person);
-  const avatar = await upload(person, person.accountId, 'avatar');
-  await waitMediaReady(avatar);
-  await drainRelays();
+  await f.grantMediaCreate(person);
+  const avatar = await f.upload(person, person.accountId, 'avatar');
+  await f.waitMediaReady(avatar);
+  await f.drainRelays();
   const obligation = await erase(person);
 
   const { pool } = system.database;
@@ -688,7 +395,7 @@ test('Content erasure waits for held Knowledge and leaves unrelated late work pe
         [routeOf(person.accountId), person.accountId],
       )
     ).rows[0];
-  await waitUntil(async () => {
+  await f.waitUntil(async () => {
     const row = await progress();
     return row?.phase === 'knowledge' && row.phase_pending && row.cursor !== null;
   }, 'held Knowledge to withhold the upload phase');
@@ -700,7 +407,7 @@ test('Content erasure waits for held Knowledge and leaves unrelated late work pe
   expect((await readErasureStatus(system.database.pool, person.accountId))?.participants.delivery?.outcome).toBe(
     'pending',
   );
-  expect(fake.objects.has(`m/${avatar}/original`)).toBe(true);
+  expect(f.fake.objects.has(`m/${avatar}/original`)).toBe(true);
   expect(
     (
       await system.database.pool.query('SELECT erased FROM content.media WHERE route=$1 AND media_id=$2', [
@@ -729,7 +436,7 @@ test('Content erasure waits for held Knowledge and leaves unrelated late work pe
   // Resume the current native step while the hold persists. The source cursor
   // stays fixed, but a new step and receipt must replace the withheld attempt.
   await resumeParticipant(person);
-  await waitUntil(async () => BigInt((await progress())!.step) > BigInt(first.step), 'fresh held Knowledge step');
+  await f.waitUntil(async () => BigInt((await progress())!.step) > BigInt(first.step), 'fresh held Knowledge step');
   const second = (await progress())!;
   expect(second).toMatchObject({
     phase: 'knowledge',
@@ -757,15 +464,15 @@ test('Content erasure waits for held Knowledge and leaves unrelated late work pe
       )
     ).rows,
   ).toEqual([]);
-  expect(fake.objects.has(`m/${avatar}/original`)).toBe(true);
+  expect(f.fake.objects.has(`m/${avatar}/original`)).toBe(true);
 
   await system.database.pool.query(
     'UPDATE content.knowledge_document SET legal_hold=false WHERE route=$1 AND document_id=$2',
     [routeOf(document.documentId), document.documentId],
   );
   await resumeParticipant(person);
-  await waitParticipant(person, 'content', 'erased');
-  await waitParticipant(person, 'delivery', 'erased');
+  await f.waitParticipant(person, 'content', 'erased');
+  await f.waitParticipant(person, 'delivery', 'erased');
   expect(await readErasureStatus(pool, person.accountId)).toMatchObject({
     at: obligation.at,
     state: 'pending',
@@ -780,7 +487,7 @@ test('Content erasure waits for held Knowledge and leaves unrelated late work pe
       ])
     ).rows,
   ).toEqual([]);
-  expect([...fake.objects.keys()].some((key) => key.startsWith(`m/${avatar}/`))).toBe(false);
+  expect([...f.fake.objects.keys()].some((key) => key.startsWith(`m/${avatar}/`))).toBe(false);
 
   const acknowledgement = async () =>
     (
@@ -809,17 +516,17 @@ test('Content erasure waits for held Knowledge and leaves unrelated late work pe
   } finally {
     await client.close();
   }
-  await drainRelays();
+  await f.drainRelays();
   expect(await acknowledgement()).toEqual(committed);
 });
 
 test('a replayed tombstone event neither repeats work nor acknowledges twice, and pending Collection media delays the acknowledgement', async () => {
-  const person = await createPerson();
-  await grantMediaCreate(person);
+  const person = await f.createPerson();
+  await f.grantMediaCreate(person);
   const dayAgo = new Date(Date.now() - 2 * 86400000).toISOString();
   await system.clock.setCommandTime(dayAgo);
-  const digest = createHash('sha256').update(png).digest('hex');
-  const reservation = await call<{ media: { id: string } }>(
+  const digest = createHash('sha256').update(f.png).digest('hex');
+  const reservation = await f.call<{ media: { id: string } }>(
     { ...person, bearer: person.websiteBearer! },
     'POST',
     '/v1/media',
@@ -827,20 +534,20 @@ test('a replayed tombstone event neither repeats work nor acknowledges twice, an
       containerId: person.accountId,
       purpose: 'avatar',
       mediaType: 'image/png',
-      byteCount: png.length,
+      byteCount: f.png.length,
       sha256: digest,
     },
   );
   const mediaId = reservation.media.id;
-  fake.objects.set(`m/${mediaId}/original`, png);
-  await drainRelays();
+  f.fake.objects.set(`m/${mediaId}/original`, f.png);
+  await f.drainRelays();
 
   const collectionStorage = {
     async get(key: string) {
-      return fake.objects.get(key) ?? null;
+      return f.fake.objects.get(key) ?? null;
     },
     async put(key: string, bytes: Uint8Array) {
-      fake.objects.set(key, Buffer.from(bytes));
+      f.fake.objects.set(key, Buffer.from(bytes));
     },
     async deletePrefix() {
       throw new Error('collection storage is temporarily unavailable');
@@ -857,9 +564,9 @@ test('a replayed tombstone event neither repeats work nor acknowledges twice, an
   ).toBe(true);
 
   await system.clock.setCommandTime(new Date().toISOString());
-  await drainRelays();
+  await f.drainRelays();
   await erase(person);
-  await waitUntil(async () => {
+  await f.waitUntil(async () => {
     const status = await readErasureStatus(system.database.pool, person.accountId);
     return status?.participants.content?.outcome === 'pending' && status.participants.delivery?.outcome === 'pending';
   }, 'pending collection media to keep both participants unacknowledged');
@@ -874,29 +581,29 @@ test('a replayed tombstone event neither repeats work nor acknowledges twice, an
 
   const completeCollectionStorage = {
     async get(key: string) {
-      return fake.objects.get(key) ?? null;
+      return f.fake.objects.get(key) ?? null;
     },
     async put(key: string, bytes: Uint8Array) {
-      fake.objects.set(key, Buffer.from(bytes));
+      f.fake.objects.set(key, Buffer.from(bytes));
     },
     async deletePrefix(prefix: string) {
-      for (const key of fake.objects.keys()) if (key.startsWith(prefix)) fake.objects.delete(key);
+      for (const key of f.fake.objects.keys()) if (key.startsWith(prefix)) f.fake.objects.delete(key);
     },
   };
   await createCollectionJob(system.database.pool, completeCollectionStorage).collectPartition(partition, 10);
   await resumeParticipant(person);
-  await waitParticipant(person, 'content', 'erased');
-  await waitParticipant(person, 'delivery', 'erased');
+  await f.waitParticipant(person, 'content', 'erased');
+  await f.waitParticipant(person, 'delivery', 'erased');
   const final = await readErasureStatus(system.database.pool, person.accountId);
   expect(final?.participants.content?.outcome).toBe('erased');
   expect(final?.participants.delivery?.outcome).toBe('erased');
 });
 
 test("a moderator's recent statements are acknowledged as one retention exception and resolved after the expiry purge", async () => {
-  const person = await createPerson();
+  const person = await f.createPerson();
   const targets = [
-    await createOtherThread('First moderated public contribution'),
-    await createOtherThread('Second moderated public contribution'),
+    await f.createThread(f.staff(), 'First moderated public contribution'),
+    await f.createThread(f.staff(), 'Second moderated public contribution'),
   ];
   for (const target of targets) await grant(person, target.firstPost.id, ['moderation:takedown']);
   const now = Date.now();
@@ -905,7 +612,7 @@ test("a moderator's recent statements are acknowledged as one retention exceptio
   const decisions: { id: string; decidedAt: Date }[] = [];
   for (const [index, at] of [firstAt, secondAt].entries()) {
     await system.clock.setCommandTime(at.toISOString());
-    await call(person, 'POST', `/v1/posts/${targets[index]!.firstPost.id}:takeDown`, {
+    await f.call(person, 'POST', `/v1/posts/${targets[index]!.firstPost.id}:takeDown`, {
       reason: 'Complaint statement retained',
     });
     const { rows } = await system.database.pool.query<{ decision_id: string; decided_at: Date }>(
@@ -915,9 +622,9 @@ test("a moderator's recent statements are acknowledged as one retention exceptio
     decisions.push(...rows.map((row) => ({ id: row.decision_id, decidedAt: row.decided_at })));
   }
   await system.clock.setCommandTime(new Date().toISOString());
-  await drainRelays();
+  await f.drainRelays();
   await erase(person);
-  await waitParticipant(person, 'content', 'erased');
+  await f.waitParticipant(person, 'content', 'erased');
 
   const status = await readErasureStatus(system.database.pool, person.accountId);
   const retained = status?.participants.content?.retained ?? [];

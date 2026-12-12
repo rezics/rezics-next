@@ -1,22 +1,17 @@
 import { expect, test } from 'bun:test';
 import { fileURLToPath } from 'node:url';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
-import { nativeDiscoveryRegistry } from '../../src/search/account-discovery.ts';
 import { discoveryDocumentId } from '../../src/search/discovery-documents.ts';
-import { allocateDiscovery, discoveryGenerations } from '../../src/search/generations.ts';
-import { createDiscoveryIndex, discoveryIndexName, discoveryIndexUuid } from '../../src/search/indices.ts';
 import { subjectTarget } from '../../src/semantic/subject.ts';
-import { createCoverageFixture } from './coverage-fixture.ts';
+import { createDiscoveryFixture } from './support/discovery-fixture.ts';
 
 test('Discovery recovers both original homes after interruption following native grouped apply', async () => {
-  const f = await createCoverageFixture();
-  const prefix = `bulk-interruption-${crypto.randomUUID().slice(0, 8)}-`;
-  const index = discoveryIndexName(prefix, 1);
+  const f = await createDiscoveryFixture(`bulk-interruption-${crypto.randomUUID().slice(0, 8)}-`, 'active');
+  const { prefix, index, registry } = f;
   const consumer = `test_${crypto.randomUUID().replaceAll('-', '')}`;
   const applied = Promise.withResolvers<number>();
   const children: Bun.Subprocess[] = [];
   const homes = new Set<number>();
-  let allocated = false;
   const worker = fileURLToPath(new URL('./support/discovery-bulk-interruption-worker.ts', import.meta.url));
   const start = (mode: 'interrupt' | 'recover') => {
     const child = Bun.spawn([process.execPath, worker, mode, prefix, consumer, ...Array.from(homes, String)], {
@@ -30,21 +25,7 @@ test('Discovery recovers both original homes after interruption following native
     return child;
   };
   try {
-    const registry = await nativeDiscoveryRegistry(f.pool, f.routeKey, f.source);
-    await allocateDiscovery(f.pool, prefix, registry);
-    const [target] = await discoveryGenerations(f.pool, prefix);
-    if (!target) throw new Error('Missing Discovery generation');
-    await createDiscoveryIndex(f.search, prefix, 1, target.incarnation);
-    allocated = true;
-    await f.search.request('PUT', `/${index}/_settings`, {
-      index: { auto_expand_replicas: false, number_of_replicas: 0 },
-    });
-    const uuid = await discoveryIndexUuid(f.search, index);
-    await f.pool.query("UPDATE search.discovery_generation SET index_uuid=$2,state='active' WHERE prefix=$1", [
-      prefix,
-      uuid,
-    ]);
-    const books = [];
+    const books: { id: string; home: number; receipt: string; before: bigint; through: bigint; wireId: string }[] = [];
     for (let i = 0; i < 2; i++) {
       let receipt: string;
       let home: number;
@@ -153,10 +134,6 @@ test('Discovery recovers both original homes after interruption following native
       if (child.exitCode === null && !child.signalCode) child.kill('SIGKILL');
       await child.exited;
     }
-    try {
-      if (allocated) await f.search.request('DELETE', `/${index}`);
-    } finally {
-      await f.close();
-    }
+    await f.close();
   }
 }, 120_000);

@@ -18,7 +18,9 @@ const roles = [
   { account_id: account, role: 'subject' },
   { account_id: editor, role: 'editor' },
 ];
-const statementCosts = new Map(searchReceivingCaptureStatementCosts.map(({ sql, work }) => [sql, work]));
+const statementCosts = new Map<string, (typeof searchReceivingCaptureStatementCosts)[number]['work']>(
+  searchReceivingCaptureStatementCosts.map(({ sql, work }) => [sql, work]),
+);
 const axes = ['statements', 'nativePoints', 'emptySeeks'] as const;
 type Limit = Pick<WorkDimensions, (typeof axes)[number]>;
 type Capture = { store: string; origin: string; native: string | null; jobId?: string };

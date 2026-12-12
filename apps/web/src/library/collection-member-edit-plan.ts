@@ -155,6 +155,9 @@ function metadataChanges(
   return metadataFields.flatMap((field) => {
     const previous = before[field];
     const next = after[field];
+    // The text input represents a missing description as empty. A batch removal must
+    // not add a second metadata command solely to persist that representation.
+    if (field === 'description' && (previous ?? '') === (next ?? '')) return [];
     return previous === next ? [] : [{ field, before: previous, after: next }];
   });
 }
@@ -291,7 +294,12 @@ export async function runCollectionSaveSteps(
     } catch {
       settled = { stepId: step.id, status: 'unknown', reason: 'unavailable' };
     }
-    if (settled === null) return { complete: false, stoppedAt: index };
+    if (settled === null) {
+      // Admission was lost during dispatch. Never publish the late reply. A retained
+      // draft can retry its exact command after re-admission instead of waiting forever.
+      outcomes[index] = { stepId: step.id, status: 'unknown', reason: 'unavailable' };
+      return { complete: false, stoppedAt: index };
+    }
     if (settled.stepId !== step.id) throw new RangeError('Native result belongs to a different captured operation');
     outcomes[index] = settled;
     onChange(outcomes.map((outcome) => ({ ...outcome })));

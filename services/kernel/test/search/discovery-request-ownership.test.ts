@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { parseText } from '@rezics/search-text';
 import { afterEach, expect, spyOn, test } from 'bun:test';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
-import type { DiscoveryFilterDocument, FilterDocument } from '@rezics/filter';
+import { searchCardProperties, type DiscoveryFilterDocument, type FilterDocument } from '@rezics/filter';
 import type { Pool } from 'pg';
 import type { Access, AccessClient } from '../../src/request/access.ts';
 import { ProblemError } from '../../src/http/problem.ts';
@@ -709,8 +709,9 @@ test('default Book Discovery finishes current authority before closing an exhaus
       ...createRuntime(config),
       async openDiscovery(_registry, target, digest, _context, _queried, mode, selection) {
         expect(mode).toBe('book-view');
-        expect(target).toBe(selection?.scope);
-        expect(digest).toBe(selection?.digest);
+        if (!selection?.scope) throw Error('Expected the selected Book scope');
+        expect(target).toBe(selection.scope);
+        expect(digest).toBe(selection.digest);
         return operations;
       },
     })),
@@ -826,7 +827,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
     expect(captures).toEqual(['selected']);
 
     const legacy = await ownerRegistry.resolveDiscoveryOwnerAdapters(bookProducers, [], 'population');
-    expect(first.kinds.omitted).toEqual(legacy.omittedKinds);
+    expect(first.kinds.omitted).toEqual([...legacy.omittedKinds!]);
     const directory = { ...registry(legacy.ownerAdapters), omittedKinds: legacy.omittedKinds };
     const admitted = admitDiscoveryRequest({ ...request, languages: ['en'] }, directory, bundledRelease);
     const binding = {
@@ -862,7 +863,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
     expect(finalDispositions).toEqual(['close-exhausted', 'close-exhausted', undefined]);
     expect(captures).toEqual(['selected', 'ordinary']);
 
-    const formerCardProperties = ['schema:author', 'schema:genre', 'schema:datePublished'];
+    const { properties: formerCardProperties } = searchCardProperties(bundledRelease, ['schema:Book']);
     const previous = { ...binding, request: { ...binding.request, properties: formerCardProperties } };
     const explicitHitCursor = await encodeDiscoveryCursor(keys, previous, retained, now);
     const explicitKindCursor = await encodeSearchCursor(
@@ -877,7 +878,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
     ];
     for (const next of explicitContinuations) {
       const continuation = await open(next);
-      expect((await continuation.search()).kinds.omitted).toEqual(legacy.omittedKinds);
+      expect((await continuation.search()).kinds.omitted).toEqual([...legacy.omittedKinds!]);
       await continuation.finish();
       await continuation.close();
       await expect(open({ ...next, properties: [...formerCardProperties].reverse() })).rejects.toMatchObject({
@@ -937,7 +938,7 @@ test('default Book Discovery finishes current authority before closing an exhaus
     const previousReviewReads = reviewReads;
     for (const languages of [['en'], ['fr', 'en'], ['fr', 'en']]) {
       const repeated = await open({ ...request, languages });
-      expect((await repeated.search()).kinds.omitted).toEqual(legacy.omittedKinds);
+      expect((await repeated.search()).kinds.omitted).toEqual([...legacy.omittedKinds!]);
       await repeated.finish();
       await repeated.close();
     }

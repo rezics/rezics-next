@@ -7,9 +7,6 @@ import {
   WORKFLOW_STATUS_SCAN_TERMINAL_STATUSES,
 } from '@dbos-inc/dbos-sdk';
 import { ClientHandle } from '@dbos-inc/dbos-sdk/internal/client';
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { installDbosSchema } from '../../scripts/database.ts';
 import { dropTestDatabase } from '../support/drop-test-database.ts';
@@ -355,8 +352,8 @@ test(
     const fresh = new pg.Client(freshUrl);
     await fresh.connect();
     try {
-      expectScanIndex(await readScanIndex(fresh));
       const before = await readScanIndex(fresh);
+      expectScanIndex(before);
       installDbosSchema(freshUrl);
       expect(await readScanIndex(fresh)).toBe(before);
       expect(
@@ -375,6 +372,9 @@ test(
     const upgrade = new pg.Client(upgradeUrl);
     await upgrade.connect();
     try {
+      const selectedTable = async () =>
+        (await upgrade.query("SELECT 'dbos.selected_step_executions'::regclass::oid AS oid")).rows[0].oid;
+      const original = await selectedTable();
       await upgrade.query('DROP INDEX dbos.idx_workflow_status_scan');
       await upgrade.query('DROP INDEX dbos.idx_workflow_partition_fair_order');
       await upgrade.query('UPDATE dbos.dbos_migrations SET version = version - 2');
@@ -385,16 +385,7 @@ test(
         (await upgrade.query("SELECT to_regclass('dbos.idx_workflow_partition_fair_order') AS installed")).rows[0]
           ?.installed,
       ).toBe('dbos.idx_workflow_partition_fair_order');
-      const patch = readFileSync(
-        resolve(
-          dirname(fileURLToPath(import.meta.url)),
-          '../../../../patches/@dbos-inc%2Fdbos-sdk@5.5.3-preview.patch',
-        ),
-        'utf8',
-      );
-      expect(patch).toContain('Keep the downstream fence migrations at their already-applied positions');
-      expect(patch).toContain("require('./selected_step_execution').selectedStepExecutionMigration");
-      expect(patch).toContain('workflowStatusScanMigration');
+      expect(await selectedTable()).toBe(original);
     } finally {
       await upgrade.end();
     }

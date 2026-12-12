@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText as createPlainText, serializeDocument } from '@rezics/document';
-import type { PoolClient } from 'pg';
 import { commitHostedVersionRevision } from '../../src/content/hosted-version-revision.ts';
 import {
   commitHostedVersionWrite,
@@ -19,7 +18,7 @@ import type {
 } from '../../src/content/versioned-outline-sequence.ts';
 import { issueRevisionDisclosure, revokeRevisionDisclosure } from '../../src/content/revision-disclosure.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
-import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
+import { hostedChaptersFixture, hostedCommandContext as commandContext } from './support/hosted-chapters-fixture.ts';
 import { withDelayedHostedAttachment } from './support/delayed-hosted-attachment.ts';
 
 setDefaultTimeout(180_000);
@@ -33,27 +32,6 @@ afterAll(async () => {
 });
 
 type Item = Readonly<{ occurrenceId: string; title: string; target: HostedPostTarget }>;
-
-const commandContext = (idempotencyKey = crypto.randomUUID()) => ({
-  deadline: Date.now() + 120_000,
-  idempotencyKey,
-  requestId: crypto.randomUUID(),
-});
-
-async function transaction<T>(work: (tx: PoolClient) => Promise<T>): Promise<T> {
-  const client = await f.native.pool.connect();
-  try {
-    await client.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
-    const value = await work(client);
-    await client.query('COMMIT');
-    return value;
-  } catch (error) {
-    await client.query('ROLLBACK');
-    throw error;
-  } finally {
-    client.release();
-  }
-}
 
 async function targetFor(thread: Awaited<ReturnType<typeof f.native.thread>>): Promise<HostedPostTarget> {
   const revisionId = thread.firstPost.revisionId;
@@ -113,7 +91,7 @@ async function seedVersion(
   const generationKind = revisionKind === 'structure' ? 'draft' : 'candidate';
   const revisionId = newId(route);
   const generationId = newId(route);
-  return transaction(async (tx) => {
+  return f.serializable(async (tx) => {
     const empty = await createHostedVersionGeneration(tx, catalogueId, generationId, generationKind);
     const write = createHostedVersionWrite<HostedVersionPointValue>(tx, empty);
     const siblings = hostedVersionSequence(write, 'sibling');
@@ -277,13 +255,7 @@ test('native point HTTP publishes, replaces and reads only exact ordered Book se
   expect(privateMetadataBeforeConsent.value.occurrence).not.toHaveProperty('title');
   expect(privateMetadataBeforeConsent.value.occurrence).not.toHaveProperty('target');
 
-  const contentDependencies = {
-    pool: f.native.pool,
-    access: f.native.system.access,
-    tokens: f.native.system.tokenKeys,
-    routeKey: f.native.system.routeKey,
-    clock: () => new Date(),
-  };
+  const contentDependencies = f.commandDependencies();
   const issueContext = commandContext();
   const consent = await issueRevisionDisclosure(
     contentDependencies,

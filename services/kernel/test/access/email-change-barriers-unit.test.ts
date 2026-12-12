@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { createEmailChangeBarrierCapabilities as createNativeBarriers } from '../../src/access/email-change-barriers.ts';
 import { LifecycleDeniedError } from '../../src/access/contract/errors.ts';
 import type { EmailChangeBarrierProof, EmailChangeCompletionProof, EmailChangeProofPort } from '@rezics/auth-contract';
-import { newId } from '../../src/route/route.ts';
+import { newId, partitionOf } from '../../src/route/route.ts';
 
 const createEmailChangeBarrierCapabilities = (config: Omit<Parameters<typeof createNativeBarriers>[0], 'management'>) =>
   createNativeBarriers({ ...config, management: () => ({ prepare: async () => ({}), authorize: async () => {} }) });
@@ -46,7 +46,14 @@ function fixture() {
         proofExpiresAt: '2020-01-01T00:00:00.000Z',
       });
       expect(await verify()).toBe(true);
-      return { value: receipt };
+      return {
+        value: receipt,
+        partition: partitionOf(916),
+        epoch: 1,
+        position: 1n,
+        transactionId: newId(916),
+        replayed: false,
+      };
     },
     async readFenceReceipt() {
       calls.push('receipt');
@@ -79,7 +86,14 @@ function fixture() {
         proofDigest: 'c'.repeat(64),
       });
       expect(await verify()).toBe(true);
-      return { value: receipt };
+      return {
+        value: receipt,
+        partition: partitionOf(916),
+        epoch: 1,
+        position: 1n,
+        transactionId: newId(916),
+        replayed: false,
+      };
     },
   } as Lifecycle;
   const proofs: EmailChangeProofPort = {

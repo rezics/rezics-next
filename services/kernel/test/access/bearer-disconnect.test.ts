@@ -183,8 +183,7 @@ test('HTTP binds the inbound signal and refuses actor publication even when an A
     {
       detail: {
         operationId: 'fixture.read',
-        'x-action': 'fixture:read',
-        'x-exposure': 'public',
+        ...{ 'x-action': 'fixture:read', 'x-exposure': 'public' },
         security: [{ bearerAuth: [] }],
       },
     },

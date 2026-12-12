@@ -123,7 +123,7 @@ test('serialized writers leave a pool slot for other targets and continue after 
   }
 });
 
-test('independent read snapshots keep one backend and observe a concurrent commit between cuts', async () => {
+test('independent read snapshots release the lease and observe a concurrent commit between cuts', async () => {
   const reader = createPool(databaseUrl!);
   const writer = createPool(databaseUrl!);
   const client = await writer.connect();
@@ -148,14 +148,15 @@ test('independent read snapshots keep one backend and observe a concurrent commi
         expect(row.timeout_ms).toBeGreaterThan(0);
         return row;
       });
-    await withIndependentReadSnapshots(reader, observe, async (first) => {
+    await withIndependentReadSnapshots(observe, async (first) => {
+      expect(reader.idleCount).toBe(1);
       await client.query('COMMIT');
       const second = await observe();
       expect(first.visible).toBe(false);
       expect(second.visible).toBe(true);
-      expect(first.pid).toBe(second.pid);
+      expect(second.pid).toBeGreaterThan(0);
     });
-    expect(leased).toBe(1);
+    expect(leased).toBe(2);
   } finally {
     client.release(true);
     await Promise.all([reader.end(), writer.end()]);
@@ -172,16 +173,15 @@ test('independent snapshots preserve per-step background deadlines and the share
           (await tx.query<{ pid: number }>('SELECT pg_backend_pid() AS pid, pg_sleep($1)', [duration])).rows[0]!.pid,
       );
     await withIndependentReadSnapshots(
-      pool,
       () => observe(1.05),
       async (first) => {
-        expect(await observe(1.05)).toBe(first);
+        expect(first).toBeGreaterThan(0);
+        expect(await observe(1.05)).toBeGreaterThan(0);
       },
     );
     let activeBackend: number | undefined;
     const bounded = withRequestDeadline(Date.now() + 150, () =>
       withIndependentReadSnapshots(
-        pool,
         () => observe(0),
         async (first) => {
           activeBackend = first;

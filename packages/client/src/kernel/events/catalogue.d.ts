@@ -1176,7 +1176,7 @@ export declare function EVENT_TYPES(): Readonly<{
     }>;
     readonly 'com.rezics.content.watch.removed.v1': Type.TObject<{
         accountId: Type.TString;
-        kind: Type.TUnion<[Type.TLiteral<"thread">, Type.TLiteral<"board">]>;
+        kind: Type.TUnion<[Type.TLiteral<"thread">, Type.TLiteral<"publication">]>;
         watchId: Type.TString;
     }>;
     readonly 'com.rezics.content.thread.reading-position.changed.v1': Type.TObject<{}>;

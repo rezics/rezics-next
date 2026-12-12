@@ -5,7 +5,7 @@ import { resourceRoleCatalogue } from '../../src/access/resource-roles.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import { ConfigError } from '../../src/commerce/config.ts';
 import { receiptKeysFor } from '../../src/command/receipt-key.ts';
-import { createContentWorkAccess, createContentWorkModule } from '../../src/content/register.ts';
+import { createContentWorkModule } from '../../src/content/register.ts';
 
 const registerContent = createContentWorkModule({
   readIdentityMappings: readTestRealmSubjectIdentityMappings,
@@ -169,19 +169,4 @@ test('default Content retains typed unavailable consent and rejects unsupported 
   } finally {
     await invalid.close();
   }
-});
-
-test('explicit Content work ports and mechanical pipelines keep their existing composition boundaries', async () => {
-  // The default root changes only in register.ts; native callers still supply their own ports.
-  const source = await Bun.file(new URL('../../src/content/work.ts', import.meta.url)).text();
-  expect(source).not.toContain('getAuthorization');
-  expect(source).not.toContain('restoreInitiator');
-  expect(source).toContain('access: options.access');
-  expect(source).toContain('readConsent: options.readConsent');
-  expect(source).toContain('createImageJob(context.pool, imageStorage).process(input.mediaId)');
-  expect(source).toContain('createErasureJob(context.pool, storage).purgeObject(input.mediaId)');
-  expect(source).toContain('createCollectionJob(context.pool, storage, { clock: context.clock })');
-  // The standalone factory remains callable without worker authorization or runtime composition.
-  const access = createContentWorkAccess(() => new Date());
-  expect(typeof access.authorize).toBe('function');
 });

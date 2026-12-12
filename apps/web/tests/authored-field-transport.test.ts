@@ -21,7 +21,9 @@ test('the selected play payload adopts the actual authored slot and leaves unrel
   const key = crypto.randomUUID();
   const proposed = await fixture.transport.propose({ id: fixture.id, key, statement, session: initial.session });
   if (!proposed.ok) throw new Error('Expected actual proposal receipt');
-  expect(fixture.calls.find((call) => call.method === 'POST')).toMatchObject({
+  expect(
+    fixture.calls.find((call) => call.method === 'POST' && call.path === `/v1/subjects/${fixture.id}/candidates`),
+  ).toMatchObject({
     path: `/v1/subjects/${fixture.id}/candidates`,
     authorization: 'Bearer fixture',
     key,
@@ -124,7 +126,16 @@ test('both real conflict submissions retain the frozen draft across metadata ref
     document: fromPlainText('A quiet story about friendship.'),
     language: 'en',
     licence: 'CC-BY-4.0',
-    citation: 'https://example.org/original-notes',
+    references: [
+      {
+        parts: [
+          {
+            property: { id: 'schema:url' },
+            value: { type: 'value' as const, content: 'https://example.org/original-notes' },
+          },
+        ],
+      },
+    ],
     original: true,
   };
   let state = authoredState(initialAuthoredState(initial), { type: 'edit', property: authoredProperty, change: draft });
@@ -132,7 +143,7 @@ test('both real conflict submissions retain the frozen draft across metadata ref
     const command: AuthoredCommand = {
       id: fixture.id,
       key: crypto.randomUUID(),
-      statement: authoredStatement(authoredProperty, draft.document, draft.language, draft.licence, draft.citation),
+      statement: authoredStatement(authoredProperty, draft.document, draft.language, draft.licence, draft.references),
       session: initial.session,
     };
     state = authoredState(state, { type: 'submit', command });

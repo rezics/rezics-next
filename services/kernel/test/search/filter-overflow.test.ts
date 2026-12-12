@@ -141,7 +141,8 @@ function matches(filter: FilterDocument, type: string | undefined, facts: Fact[]
       if (fact.value === undefined || !statement.in.includes(fact.value)) return false;
     } else {
       const range = statement.range;
-      if ('type' in range && range.type === 'time') throw new Error('Fixtures use numeric range bounds');
+      if (typeof range.gte === 'string' || typeof range.lte === 'string' || ('type' in range && range.type === 'time'))
+        throw new Error('Fixtures use numeric range bounds');
       const value = range.unit === undefined ? fact.year : fact.amount;
       if (value === undefined || (range.unit !== undefined && range.unit !== fact.unit)) return false;
       if (range.gte !== undefined && value < range.gte) return false;

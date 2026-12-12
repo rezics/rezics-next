@@ -25,8 +25,6 @@ export type NativeEditionFixture = {
   publish(input: { title: string; subjectTitle?: string; body: string }): Promise<NativeContentEdition>;
 };
 
-export type NativeEditionHome = 'showcase' | 'realm';
-
 async function command<T>(
   request: NativeEditionRequest,
   method: 'POST' | 'PUT',
@@ -48,25 +46,9 @@ async function command<T>(
   return JSON.parse(text) as T;
 }
 
-/**
- * Build published editions through Content's normal subject, board, thread and
- * edition commands. The edition owner created by Content supplies real sale
- * authority to the caller; this helper writes no Access or Commerce rows.
- *
- * `home: 'realm'` is the buyer sale-capture composition: a public Realm and a
- * published Realm board. Global showcase boards stay the default for historical
- * callers that only hold `board:create`.
- * The request must retain one admitted account through source authorship and
- * publication. Its Global Context grants are `subject:create` and `board:create`;
- * bootstrap the governance grantor's local showcase authority before delegating
- * them. The mounted Content runtime supplies the original publisher's current
- * consent reader for subsequent sale capture. Another seller cannot reuse this
- * publisher's edition merely by holding `offer:create`.
- */
-export async function createNativeEditionFixture(
-  request: NativeEditionRequest,
-  options?: { home?: NativeEditionHome },
-): Promise<NativeEditionFixture> {
+// Realms install their own publication policies. The seller must own the source
+// through publication and retain the consent checked at sale capture.
+export async function createNativeEditionFixture(request: NativeEditionRequest): Promise<NativeEditionFixture> {
   const suffix = randomUUID();
   const scheme = await command<{ subject: { id: string } }>(
     request,
@@ -75,67 +57,17 @@ export async function createNativeEditionFixture(
     { type: 'skos:ConceptScheme', labels: { en: `Native edition scheme ${suffix}` } },
     201,
   );
-  const category = await command<{ subject: { id: string } }>(
+  const { realm } = await command<{ realm: { realmId: string } }>(
     request,
     'POST',
-    '/v1/subjects',
+    '/v1/realms',
     {
-      type: 'skos:Concept',
-      labels: { en: `Native edition board ${suffix}` },
-      statements: {
-        'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.subject.id } }],
-      },
+      title: `Native edition realm ${suffix}`,
+      visibility: 'public',
+      contextId: GLOBAL_CONTEXT,
     },
     201,
   );
-  let boardId: string;
-  if (options?.home === 'realm') {
-    const realm = await command<{ realm: { realmId: string; headRevisionId: string } }>(
-      request,
-      'POST',
-      '/v1/realms',
-      {
-        title: `Native edition realm ${suffix}`,
-        visibility: 'public',
-        contextId: GLOBAL_CONTEXT,
-      },
-      201,
-    );
-    await command(
-      request,
-      'PUT',
-      `/v1/realms/${realm.realm.realmId}/boardScheme`,
-      { schemeId: scheme.subject.id },
-      200,
-      { 'if-match': JSON.stringify(realm.realm.headRevisionId) },
-    );
-    const board = await command<{ board: { id: string } }>(
-      request,
-      'POST',
-      `/v1/realms/${realm.realm.realmId}/audiences`,
-      {
-        conceptId: category.subject.id,
-        title: `Native edition board ${suffix}`,
-        visibility: 'published',
-      },
-      201,
-    );
-    boardId = board.board.id;
-  } else {
-    const board = await command<{ board: { id: string } }>(
-      request,
-      'POST',
-      '/v1/audiences',
-      {
-        conceptId: category.subject.id,
-        title: `Native edition board ${suffix}`,
-        visibility: 'published',
-        purpose: 'discussion',
-      },
-      201,
-    );
-    boardId = board.board.id;
-  }
 
   return {
     async publish(input) {
@@ -156,7 +88,7 @@ export async function createNativeEditionFixture(
       );
       const body = fromPlainText(input.body);
       const source = await command<{
-        thread: { id: string; firstPost: { id: string; revisionId: string; sha256: string } };
+        thread: { id: string; boardId: string; firstPost: { id: string; revisionId: string; sha256: string } };
       }>(
         request,
         'POST',
@@ -166,7 +98,7 @@ export async function createNativeEditionFixture(
           body,
           licence: 'CC0-1.0',
           subjectIds: [subject.subject.id],
-          boardId,
+          placeId: realm.realmId,
           visibility: 'protected',
         },
         201,
@@ -188,7 +120,7 @@ export async function createNativeEditionFixture(
       return {
         contentEditionId: edition.editionId,
         targetSubjectId: subject.subject.id,
-        boardId,
+        boardId: source.thread.boardId,
         threadId: source.thread.id,
         postId: source.thread.firstPost.id,
         revisionId: source.thread.firstPost.revisionId,

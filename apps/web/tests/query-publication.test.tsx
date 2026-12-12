@@ -60,7 +60,7 @@ test('whole-query transport retains the exact request after lost acknowledgement
   for (const call of calls.slice(0, 2)) {
     expect(new URL(call.url).pathname).toBe(`/v1/collections/${collectionId}:publish`);
     expect(call.headers.get('authorization')).toBe('Bearer owner-token');
-    expect(call.headers.get('idempotency-key')).toBe(input.idempotencyKey);
+    expect(call.headers.get('idempotency-key')).toBe(JSON.stringify(input.idempotencyKey));
     expect(await call.json()).toEqual({ revision: 7, visibility: 'unlisted' });
   }
   expect(calls[2]!.method).toBe('GET');

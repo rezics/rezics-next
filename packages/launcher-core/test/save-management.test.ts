@@ -1,23 +1,21 @@
 import type { SaveSelection, Snapshot } from '@rezics/launcher-contract';
 import { afterEach, expect, test } from 'bun:test';
-import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { fixtureDirectories } from './fixtures/directories.ts';
+import { mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { renameLinuxDirectory } from '../src/directory-move.ts';
 import { restoreDirectory } from '../src/save-restore-journal.ts';
 import { listMinecraftWorlds, minecraftWorldRoot } from '../src/saved-worlds.ts';
 import { Saves } from '../src/saves.ts';
 import { levelSavedIn } from './fixtures/minecraft-level.ts';
 
-const temporary = fileURLToPath(new URL('../.temp/', import.meta.url));
-const directories: string[] = [];
+const directories = fixtureDirectories('save-management-');
+afterEach(directories.cleanup);
 const selection: SaveSelection = { kind: 'world', id: '村 Test' };
 const context: NonNullable<Snapshot['minecraft']> = { version: '1.21.1', loader: 'vanilla', mods: [] };
 
 async function setup() {
-  await mkdir(temporary, { recursive: true });
-  const directory = await mkdtemp(join(temporary, 'save-management-'));
-  directories.push(directory);
+  const directory = await directories.create();
   const instance = join(directory, 'instance');
   const game = join(instance, 'game');
   const worlds = join(game, 'saves');
@@ -113,10 +111,6 @@ test.skipIf(process.platform !== 'linux')('preserves late save destinations duri
   expect(await readdir(directory)).not.toContain(basename(stage));
   await saves.restore(snapshot.id, undefined, undefined, { review: (await saves.preview(snapshot.id, roots)).review! });
   expect(await readFile(join(destination, 'slot'), 'utf8')).toBe('in the snapshot');
-});
-
-afterEach(async () => {
-  await Promise.all(directories.splice(0).map((path) => rm(path, { force: true, recursive: true })));
 });
 
 test('discovers and restores only one named world, including its recovery backup', async () => {

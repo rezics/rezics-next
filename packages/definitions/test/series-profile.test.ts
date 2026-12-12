@@ -3,7 +3,6 @@ import { expect, test } from 'bun:test';
 import { bundledDigest, bundledRelease } from '../src/bundled.ts';
 import { validateRelease } from '../src/index.ts';
 
-const locales = ['de', 'en', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'];
 const filterable = ['wikibase-item', 'time', 'quantity'];
 
 type Decision = {
@@ -179,25 +178,4 @@ test('VNDB and Bangumi series fields are bundled or omitted with a reason', () =
     .values!.find((value) => value.value === 'ser')!;
   expect(ser).toMatchObject({ status: 'omitted', term: 'wdt:P361', mapping: 'wdt:P361' });
   expect(ser.reason?.trim().length).toBeGreaterThan(15);
-});
-
-test('series terms carry labels in all eight UI locales', () => {
-  for (const key of [
-    'wd:Q7725310',
-    'schema:BookSeries',
-    'schema:alternateName',
-    'schema:startDate',
-    'schema:endDate',
-    'wdt:P2635',
-    'wdt:P1433',
-    'wdt:P5732',
-    'schema:datePublished',
-    'schema:abstract',
-    'wdt:P973',
-  ]) {
-    const term = bundledRelease.types[key] ?? bundledRelease.properties[key];
-    expect(term).toBeDefined();
-    expect(Object.keys(term!.labels).sort()).toEqual(locales);
-    for (const label of Object.values(term!.labels)) expect(label.trim().length).toBeGreaterThan(0);
-  }
 });

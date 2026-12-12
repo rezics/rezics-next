@@ -7,7 +7,7 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 afterAll(() => mock.restore());
-const { prepareShelfTitleStep } = await import('../src/library/personal-library-server');
+const { prepareShelfTitleStep, prepareShelfScoreStep } = await import('../src/library/personal-library-server');
 
 test('title preparation retries the exact key and allocates the next key only for the next explicit step', async () => {
   const steps = new ShelfTitlePreparationSteps();
@@ -29,28 +29,32 @@ test('title preparation retries the exact key and allocates the next key only fo
   expect(keys[2]).not.toBe(keys[1]);
 });
 
-test('a preparation step uses the generated native POST with its exact key and locale', async () => {
-  const requests: Request[] = [];
-  const client = createKernelClient('https://kernel.invalid', {
-    headers: { 'accept-language': 'ja-JP, ja;q=0.9' },
-    fetch: async (input, init) => {
-      const request = new Request(input, init);
-      requests.push(request);
-      return Response.json({ installation: 'pending', prepared: 40 });
-    },
+for (const [path, prepare] of [
+  ['libraryShelfTitlePreparation', prepareShelfTitleStep],
+  ['libraryShelfScorePreparation', prepareShelfScoreStep],
+] as const)
+  test(`${path} uses the generated native POST with its exact key and locale`, async () => {
+    const requests: Request[] = [];
+    const client = createKernelClient('https://kernel.invalid', {
+      headers: { 'accept-language': 'ja-JP, ja;q=0.9' },
+      fetch: async (input, init) => {
+        const request = new Request(input, init);
+        requests.push(request);
+        return Response.json({ installation: 'pending', prepared: 40 });
+      },
+    });
+    const key = '85941352-2101-4261-b25d-9eb49ed338a6';
+    expect(await prepare(client, 'Bearer owner', key)).toEqual({
+      installation: 'pending',
+      prepared: 40,
+    });
+    expect(requests).toHaveLength(1);
+    expect(requests[0]!.method).toBe('POST');
+    expect(new URL(requests[0]!.url).pathname).toBe(`/v1/${path}`);
+    expect(await requests[0]!.clone().text()).toBe('');
+    expect(requests[0]!.headers.get('authorization')).toBe('Bearer owner');
+    expect(requests[0]!.headers.get('idempotency-key')).toBe(JSON.stringify(key));
+    expect(requests[0]!.headers.get('accept-language')).toBe('ja-JP, ja;q=0.9');
+    expect(requests[0]!.cache).toBe('no-store');
+    expect(requests[0]!.redirect).toBe('manual');
   });
-  const key = '85941352-2101-4261-b25d-9eb49ed338a6';
-  expect(await prepareShelfTitleStep(client, 'Bearer owner', key)).toEqual({
-    installation: 'pending',
-    prepared: 40,
-  });
-  expect(requests).toHaveLength(1);
-  expect(requests[0]!.method).toBe('POST');
-  expect(new URL(requests[0]!.url).pathname).toBe('/v1/libraryShelfTitlePreparation');
-  expect(await requests[0]!.clone().text()).toBe('');
-  expect(requests[0]!.headers.get('authorization')).toBe('Bearer owner');
-  expect(requests[0]!.headers.get('idempotency-key')).toBe(key);
-  expect(requests[0]!.headers.get('accept-language')).toBe('ja-JP, ja;q=0.9');
-  expect(requests[0]!.cache).toBe('no-store');
-  expect(requests[0]!.redirect).toBe('manual');
-});

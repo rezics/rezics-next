@@ -1,8 +1,8 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import type { BatchCommand, Source } from '@rezics/definitions/bulk';
-import pg, { type PoolClient, type QueryConfig } from 'pg';
+import type { PoolClient, QueryConfig } from 'pg';
 import { createImportTransport, importCommandPages } from '../../../importer/src/api/import-client.ts';
 import {
   captureShowcaseCommands,
@@ -18,7 +18,6 @@ import {
   type CommandAuthorization,
 } from '../../src/command/command.ts';
 import { encodeReceiptKey } from '../../src/command/receipt-key.ts';
-import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { requestDigest } from '../../src/http/request.ts';
 import type { Access } from '../../src/request/access.ts';
@@ -36,11 +35,9 @@ import {
 } from '../../src/semantic/fences.ts';
 import { createRealAccess } from './real-access.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(databaseUrl);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+const { pool, admin } = openSemanticTestDatabase();
 const accounts = { importer: '019a1b2c-3d4e-7f00-8a00-1a0000000061' };
 const actions = ['subject:create', 'subject:batch_write', 'statement:propose'];
 const real = await createRealAccess(admin, accounts, actions);
@@ -62,10 +59,6 @@ const release = { digest: bundledDigest, release: bundledRelease };
 beforeAll(async () => {
   for (const action of actions) await real.grant(global, 'importer', action);
   expect(await bootstrapRelease(pool, bundledRelease)).toBe(bundledDigest);
-});
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
 });
 
 async function batch(command: BatchCommand) {

@@ -373,7 +373,8 @@ export function noticeRoutes(app: ReturnType<typeof definitionRoutes>, dependenc
           security: [{ bearerAuth: [] }],
         },
       },
-      async ({ params: { accountId }, query, actor, admission, job }) => {
+      async ({ params: { accountId }, query, actor, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
         requireViewer(actor, accountId);
         try {
           return await admission.run('normal', job, () =>
@@ -416,7 +417,8 @@ export function noticeRoutes(app: ReturnType<typeof definitionRoutes>, dependenc
           security: [{ bearerAuth: [] }],
         },
       },
-      async ({ params: { accountId, noticeId }, actor, admission, job }) => {
+      async ({ params: { accountId, noticeId }, actor, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
         requireViewer(actor, accountId);
         try {
           return await admission.run('normal', job, () =>
@@ -454,7 +456,8 @@ export function noticeRoutes(app: ReturnType<typeof definitionRoutes>, dependenc
           security: [{ bearerAuth: [] }],
         },
       },
-      async ({ params: { accountId }, actor, admission, job }) => {
+      async ({ params: { accountId }, actor, admission, job, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
         requireViewer(actor, accountId);
         try {
           return await admission.run('normal', job, () =>

@@ -4,7 +4,7 @@ import { createIdentityMappingFixture } from '../semantic/support/identity-epoch
 import { release } from '../semantic/support/identity-epoch.ts';
 
 test('Search brackets hydration with released identity observations of the same ordered originals', async () => {
-  const fixture = await createIdentityMappingFixture({ poolMax: 1, url: process.env.DATABASE_URL });
+  const fixture = await createIdentityMappingFixture({ poolMax: 1, url: process.env.DATABASE_URL! });
   try {
     const original = (await fixture.create('Window original', 0x9d10)).subject;
     const survivor = (await fixture.create('Window survivor', 0x9d20)).subject;

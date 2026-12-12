@@ -1,5 +1,5 @@
-import { expect, test } from 'bun:test';
-import { createKernelClient } from '../src/index.ts';
+import { expect, expectTypeOf, test } from 'bun:test';
+import { recordingClient } from './recording-client.ts';
 
 test('typed label consolidation calls preserve review evidence and retry the selected item', async () => {
   const sourceLabelId = '019a1b2c-3d4e-7f00-8a00-000000000001';
@@ -46,25 +46,18 @@ test('typed label consolidation calls preserve review evidence and retry the sel
     result,
     result,
   ];
-  const requests: { method: string; path: string; body: unknown }[] = [];
-  const client = createKernelClient('https://kernel.test', {
-    fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const request = new Request(input, init);
-      requests.push({
-        method: request.method,
-        path: new URL(request.url).pathname,
-        body: request.body === null ? null : await request.json(),
-      });
-      return Response.json(replies.shift());
-    }) as typeof fetch,
-  });
+  const { client, sent } = recordingClient(replies.map((reply) => Response.json(reply)));
   const options = { headers: { 'idempotency-key': 'label-consolidation' } };
 
-  const review = await client.libraryLabels({ id: sourceLabelId }).$reviewConsolidation.post({
+  const label = client.libraryLabels({ id: sourceLabelId });
+  const review = await label.$reviewConsolidation.post({
     targetLabelId,
     items: [selected],
+    limit: 4,
   });
   if (review.data === null) throw new Error('review failed');
+  expectTypeOf(review.data.selection).toEqualTypeOf<string>();
+  expectTypeOf(review.data.next).toEqualTypeOf<string | null>();
   const evidence = {
     selection: review.data.selection,
     sourceLabel: review.data.sourceLabel,
@@ -75,35 +68,29 @@ test('typed label consolidation calls preserve review evidence and retry the sel
         : [],
     ),
   };
-  const confirmation = await client.libraryLabels({ id: sourceLabelId }).$confirmConsolidation.post(evidence, options);
+  const confirmation = await label.$confirmConsolidation.post(evidence, options);
   if (confirmation.data === null) throw new Error('confirmation failed');
-  const apply = await client
-    .libraryLabels({ id: sourceLabelId })
-    .$applyConsolidation.post({ confirmationId: confirmation.data.confirmationId }, options);
-  if (apply.data === null) throw new Error('apply failed');
-  const selectedResult = apply.data.items[0];
+  expectTypeOf(confirmation.data.confirmationId).toEqualTypeOf<string>();
+  expectTypeOf(confirmation.data.expiresAt).toEqualTypeOf<string>();
+  expectTypeOf(confirmation.data.status).toEqualTypeOf<'active'>();
+  expectTypeOf(confirmation.data.itemCount).toEqualTypeOf<number>();
+
+  const body = { confirmationId: confirmation.data.confirmationId };
+  const apply = await label.$applyConsolidation.post(body, options);
+  const selectedResult = apply.data?.items[0];
   if (selectedResult?.selected === undefined) throw new Error('selected item missing');
-  await client
-    .libraryLabels({ id: sourceLabelId })
-    .$retryConsolidation.post({ confirmationId: confirmation.data.confirmationId, item: selectedResult.item }, options);
-  await client
-    .libraryLabels({ id: sourceLabelId })
-    .$cancelConsolidation.post({ confirmationId: confirmation.data.confirmationId }, options);
-  const finalResult = await client
-    .libraryLabels({ id: sourceLabelId })
-    .consolidations({ confirmationId: confirmation.data.confirmationId })
-    .get();
+  const retry = await label.$retryConsolidation.post({ ...body, item: selectedResult.item }, options);
+  const cancel = await label.$cancelConsolidation.post(body, options);
+  const finalResult = await label.consolidations(body).get();
+  const results = [apply, retry, cancel, finalResult];
+  for (const result of results) {
+    if (result.error) throw result.error;
+    expectTypeOf(result.data.status).toEqualTypeOf<'active' | 'completed' | 'cancelled'>();
+    expectTypeOf(result.data.items[0]?.item).toEqualTypeOf<number | undefined>();
+    expectTypeOf(result.data.items[0]?.selected?.revision).toEqualTypeOf<number | undefined>();
+  }
 
-  const invalidCalls = async () => {
-    const withoutEvidence = { targetLabelId, items: [selected] };
-    // @ts-expect-error confirmation requires the evidence returned by review
-    await client.libraryLabels({ id: sourceLabelId }).$confirmConsolidation.post(withoutEvidence, options);
-    // @ts-expect-error retry requires the selected result item's ordinal
-    await client.libraryLabels({ id: sourceLabelId }).$retryConsolidation.post({ confirmationId }, options);
-  };
-  expect(typeof invalidCalls).toBe('function');
-
-  expect(requests.map(({ method, path }) => [method, path])).toEqual([
+  expect(sent.map(({ method, url }) => [method, new URL(url).pathname])).toEqual([
     ['POST', `/v1/libraryLabels/${sourceLabelId}:reviewConsolidation`],
     ['POST', `/v1/libraryLabels/${sourceLabelId}:confirmConsolidation`],
     ['POST', `/v1/libraryLabels/${sourceLabelId}:applyConsolidation`],
@@ -111,7 +98,7 @@ test('typed label consolidation calls preserve review evidence and retry the sel
     ['POST', `/v1/libraryLabels/${sourceLabelId}:cancelConsolidation`],
     ['GET', `/v1/libraryLabels/${sourceLabelId}/consolidations/${confirmationId}`],
   ]);
-  expect(requests[1]!.body).toEqual(reviewEvidence);
-  expect(requests[3]!.body).toEqual({ confirmationId, item: 9 });
+  expect(await sent[1]!.json()).toEqual(reviewEvidence);
+  expect(await sent[3]!.json()).toEqual({ confirmationId, item: 9 });
   expect(finalResult.data).toEqual(result);
 });

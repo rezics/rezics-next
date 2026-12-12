@@ -696,7 +696,7 @@ test('two remote Realm placements keep independent current decisions and leave a
     ).rows;
   const placement = (realmId: string) => observePublicationPlacement(deps(), realmId, subjectId, readContext(f.actor));
   const inventory = () => readPublicationBookHome(deps(), subjectId, readContext(f.actor));
-  const sameHome = { state: 'ready', scope: 'same-home', allRealms: 'preparing', items: [] };
+  const sameHome = { state: 'ready' as const, scope: 'same-home' as const, allRealms: 'preparing' as const, items: [] };
   const privateDeps = {
     ...deps(),
     tokens: { current: 1, keys: new Map([[1, crypto.getRandomValues(new Uint8Array(32))]]) },

@@ -135,7 +135,12 @@ test('ordinary item, qualifier, reference and association visits return to the e
       expect(back).not.toContain('via=');
       // The route supplies a new current composition; the receipt cannot supply a response body.
       await render(
-        createElement(CatalogueFileReader, { key: `return-${kind}`, visit: { ...visit(), locale }, currentHref: back }),
+        createElement(CatalogueFileReader, {
+          key: `return-${kind}`,
+          visit: { ...visit(), locale },
+          currentHref: back,
+          readerSpoiler: 0,
+        }),
       );
       const panel = host.querySelector<HTMLElement>('[data-slot="catalogue-file-inspection"]')!;
       expect(panel).not.toBeNull();
@@ -165,7 +170,9 @@ test('changed, historical and unavailable assertions explain return and focus th
         };
       if (state === 'historical') current.associations[0]!.historical = true;
       if (state === 'unavailable') current.associations[0]!.readability = 'concealed';
-      await render(createElement(CatalogueFileReader, { key: state, visit: current, currentHref: back }));
+      await render(
+        createElement(CatalogueFileReader, { key: state, visit: current, currentHref: back, readerSpoiler: 0 }),
+      );
       expect(host.querySelector('[data-slot="catalogue-file-inspection"]')).toBeNull();
       expect(host.querySelector('[data-slot="catalogue-file-return-outcome"]')?.textContent).toContain(
         state === 'changed' ? 'changed' : state === 'historical' ? 'historical' : 'unavailable',
@@ -185,10 +192,17 @@ test('return receipt cannot replay after session or Context ABA', async () => {
     await render(createElement(CatalogueFileReader, { visit: current, currentHref: sourceHref }));
     const destination = link(host, '[data-evidence-kind="association"] a');
     const back = catalogueFileSourceReturnHref(catalogueFile, 'en', '', fileEvidenceAt(destination, 'en'))!;
-    const session = { status: 'authenticated', subject: catalogueFile, csrfToken: 'one' };
+    const session = { state: 'signed-in', subject: catalogueFile, csrfToken: 'one' };
     await act(async () => client.setQueryData(['session'], session));
     const reader = (source: object, descriptor: string) =>
-      createElement(CatalogueFileReader, { key: 'returned', visit: current, source, descriptor, currentHref: back });
+      createElement(CatalogueFileReader, {
+        key: 'returned',
+        visit: current,
+        source,
+        descriptor,
+        currentHref: back,
+        readerSpoiler: 0,
+      });
     await render(reader(current, 'A'));
     expect(host.querySelector('[data-slot="catalogue-file-inspection"]')).not.toBeNull();
     await act(async () => client.setQueryData(['session'], { ...session, csrfToken: 'two' }));
@@ -269,6 +283,7 @@ test('the mounted public correction entry carries overview or exact own scalar i
     },
   };
   await mounted(async (host, render, client) => {
+    client.setQueryData(['session'], { state: 'signed-in', subject: catalogueFile, csrfToken: 'one' });
     const overview = (currentHref = href) =>
       createElement(CatalogueFileReaderOverview, {
         page,
@@ -370,15 +385,12 @@ test('the mounted public correction entry carries overview or exact own scalar i
     page.requestedRealm = undefined;
     await render(overview());
     const stale = host.querySelector<HTMLAnchorElement>('[data-slot="catalogue-file-reader-correction"] a')!;
-    let prevented = false;
-    stale.addEventListener('click', (event) => {
-      prevented = event.defaultPrevented;
-    });
+    const click = new window.MouseEvent('click', { bubbles: true, cancelable: true });
     await act(async () => {
       client.setQueryData(['session'], { state: 'signed-in', subject: catalogueFile, csrfToken: 'changed' });
-      stale.click();
+      stale.dispatchEvent(click);
     });
-    expect(prevented).toBe(true);
+    expect(click.defaultPrevented).toBe(true);
     // The ordinary route supplies the new public read. Return never reuses the old response.
     const fresh = catalogueFileReaderVisit({
       public: structuredClone(result.public),
@@ -386,7 +398,14 @@ test('the mounted public correction entry carries overview or exact own scalar i
       release: result.release,
       digest: result.digest,
     });
-    await render(createElement(CatalogueFileReader, { key: 'fresh', visit: fresh, currentHref: scalar.returnHref }));
+    await render(
+      createElement(CatalogueFileReader, {
+        key: 'fresh',
+        visit: fresh,
+        currentHref: scalar.returnHref,
+        readerSpoiler: 0,
+      }),
+    );
     expect(host.querySelector('[data-slot="catalogue-file-inspection"]')).not.toBeNull();
   });
 });

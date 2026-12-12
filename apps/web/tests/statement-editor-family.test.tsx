@@ -170,7 +170,10 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
     }
   };
   const queued = (element: object, name: string) => {
-    const key = Object.keys(element).find((key) => key.startsWith('__reactProps$'))!;
+    // The DOM form proxy enumerates named controls. Read the renderer key from a mounted child.
+    const node = element as HTMLElement;
+    const source = node.tagName === 'FORM' ? node.firstElementChild! : node;
+    const key = Object.getOwnPropertyNames(source).find((key) => key.startsWith('__reactProps$'))!;
     const props = Reflect.get(element, key) as Record<string, (event: unknown) => unknown>;
     return () => props[name]!({ currentTarget: element, preventDefault() {} });
   };
@@ -445,7 +448,7 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
 
     // An old choice cannot remove a replacement holder after its editor retires.
     await click(first, m.correction_add_reference());
-    const retiredGroup = first.querySelectorAll('fieldset').at(-1)!;
+    const retiredGroup = [...first.querySelectorAll('fieldset')].at(-1)!;
     const retiredPart = control(retiredGroup, m.correction_add_part());
     await chooseProperty(retiredPart, 'schema:url');
     await click(retiredPart.closest('[data-slot="field"]')!.parentElement!, m.correction_add());
@@ -467,7 +470,7 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
     await render(null);
     await render(<Fields key="replacement" name="replacement" current={current} initial={replacement} />);
     await act(async () => retiredConfirm.click());
-    const replacementGroup = host.querySelectorAll('fieldset').at(-1)!;
+    const replacementGroup = [...host.querySelectorAll('fieldset')].at(-1)!;
     expect(control(replacementGroup, m.correction_url()).value).toBe('https://example.org/replacement-holder');
     expect(buttons(host, m.contribution_confirm())).toHaveLength(0);
 
@@ -512,7 +515,7 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
     expect(focusDraft.qualifiers!.slice(0, -1)).toEqual(original.qualifiers!);
     expect(control(host, m.correction_language())).toBe(preserved);
     await activate(button(host, m.correction_add_reference()));
-    const newReference = host.querySelectorAll('fieldset').at(-1)!;
+    const newReference = [...host.querySelectorAll('fieldset')].at(-1)!;
     expect(window.document.activeElement).toBe(control(newReference, m.correction_add_part()));
     await addChosen(control(newReference, m.correction_add_part()));
     expect(window.document.activeElement).toBe(newReference.querySelector('[data-slot="select-trigger"]'));
@@ -638,14 +641,14 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
     await submit();
     await until(() => buttons(host, m.correction_retry()).length === 1);
     expect(host.textContent).toContain(m.correction_unavailable());
-    expect(year.value).toBe('1946');
-    expect(year.matches(':disabled')).toBe(true);
+    expect(year.value).toBe('+1946');
+    expect(control(host, m.correction_year()).closest('fieldset:disabled, :disabled')).not.toBeNull();
     await act(async () => lockedConfirmation.click());
     expect(control(host, m.correction_url(), 1).value).toBe(citation);
     expect(writes(fixture)).toHaveLength(1);
     expect(buttons(host, m.correction_reload())).toHaveLength(0);
     for (const label of [m.correction_remove_reference(), m.correction_remove_reference_part()]) {
-      expect(button(host, label).matches(':disabled')).toBe(true);
+      expect(button(host, label).closest('fieldset:disabled, :disabled')).not.toBeNull();
       await click(host, label);
     }
     expect(control(host, m.correction_url(), 1).value).toBe(citation);
@@ -730,7 +733,7 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
     expect(target.getAttribute('aria-describedby')).toBe(errors.querySelector('li')!.id);
     await act(async () => anchor.click());
     expect(window.document.activeElement).toBe(target);
-    expect(control(host, m.correction_year()).value).toBe('1946');
+    expect(control(host, m.correction_year()).value).toBe('+1946');
 
     // Truthful empty/denied/stale/unavailable are distinct and keep their recovery.
     for (const reason of ['denied', 'stale', 'unavailable', 'invalid'] as const) {
@@ -827,13 +830,13 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
     outside.focus();
     outside.blur();
     await act(async () => deliver(fresh));
-    expect(control(host, m.correction_year()).value).toBe('1947');
+    expect(control(host, m.correction_year()).value).toBe('+1947');
     expect(host.querySelector('header a')!.textContent).toBe(publicLabel);
     expect(window.document.activeElement).not.toBe(host.querySelector('h1'));
     await keyboardReload();
     await act(async () => deliver(fresh));
     expect(window.document.activeElement).toBe(host.querySelector('h1'));
-    expect(control(host, m.correction_year()).value).toBe('1947');
+    expect(control(host, m.correction_year()).value).toBe('+1947');
     expect(refreshes).toBe(8);
     expect(writes(refreshing)).toHaveLength(0);
     await submit();
@@ -936,11 +939,11 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
     });
     await until(() => !!window.document.querySelector('[role="alertdialog"]'));
     const dialog = window.document.querySelector('[role="alertdialog"]')!;
-    expect(dialog.textContent).toContain(m.thread_authoring_discard_unsaved());
+    expect(dialog.textContent).toContain(m.thread_authoring_leave_unsaved());
     await click(dialog, m.thread_authoring_stay());
     await until(() => !window.document.querySelector('[role="alertdialog"]'));
     await until(() => window.document.activeElement === departure);
-    expect(control(host, m.correction_year()).value).toBe('1946');
+    expect(control(host, m.correction_year()).value).toBe('+1946');
     expect(control(host, m.correction_url(), 1).value).toBe(navigationCitation);
     expect(unloadIsProtected()).toBe(true);
 

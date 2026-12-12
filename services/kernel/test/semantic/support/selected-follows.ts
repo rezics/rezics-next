@@ -958,7 +958,7 @@ export async function runSelectedFollowsWitness(
     });
     observations.push(beforeMerge);
 
-    await driver.grant('acceptor', ['gate:subject_identity']);
+    await driver.grant('acceptor', ['gate:subject_identity'], driver.globalContext);
     const mergeKey = quotedKey();
     const mergeAdmission = await merge(driver, [a, c], mergeKey);
     const mergeOperations: unknown[] = [evidence(mergeAdmission, 'admit native Subject merge')];

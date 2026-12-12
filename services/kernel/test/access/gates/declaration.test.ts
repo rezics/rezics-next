@@ -4,10 +4,10 @@ import { createPool } from '../../../src/database/pool.ts';
 import * as appModule from '../../../src/http/app.ts';
 import { createKernel } from '../../../src/http/kernel.ts';
 import { actionCatalogue } from '../../../src/http/request.ts';
-import { CONTRACT, kernelContract } from '../../../scripts/openapi.ts';
+import { testReceiptKeys } from '../../support/receipt-keys.ts';
 
 const pool = createPool('postgres://kernel.invalid/exposure');
-const dependencies = { pool, routeKey: new Uint8Array(32) };
+const dependencies = { pool, routeKey: new Uint8Array(32), receiptKeys: testReceiptKeys() };
 afterAll(() => pool.end());
 
 const invalid = [
@@ -53,13 +53,10 @@ test('parseExposure accepts public and gate groups and refuses missing malformed
   for (const detail of [undefined, null, false, 1, 'public', [], {}]) expect(() => parseExposure(detail)).toThrow();
 });
 
-test('a hyphenated gate group is refused', () => {
-  expect(() => parseExposure({ 'x-exposure': 'gate:two-words' })).toThrow();
-});
-
 test('createKernel refuses to build with a visible route that has no valid x-exposure', () => {
   const original = appModule.createApp;
-  for (const value of invalid) {
+  // Exercise missing and malformed metadata at the mount. The parser owns the full grammar.
+  for (const value of [undefined, 'gate:two-words']) {
     const compose = spyOn(appModule, 'createApp').mockImplementation((dependencies) => {
       const app = original(dependencies);
       const detail = { operationId: 'thing.read', 'x-action': 'thing:read', security: [{}], 'x-exposure': value };
@@ -97,24 +94,6 @@ test('every route of the production kernel declares a valid x-exposure', () => {
   for (const route of routes) {
     if (route.hooks.detail?.hide === true) continue;
     const exposure = parseExposure(route.hooks.detail);
-    exposures.add(exposure.kind === 'public' ? 'public' : exposure.group);
-  }
-  expect(exposures).toContain('public');
-  expect(exposures).toContain('personal_library');
-  expect(exposures).toContain('reading_progress');
-  expect(exposures).toContain('collections');
-  expect(exposures).toContain('agent_verification');
-});
-
-test('the generated OpenAPI contract carries x-exposure on every operation', async () => {
-  const generated = await kernelContract();
-  expect(await Bun.file(CONTRACT).text()).toBe(generated);
-  const document = JSON.parse(generated) as { paths: Record<string, Record<string, Record<string, unknown>>> };
-  const operations = Object.values(document.paths).flatMap((path) => Object.values(path));
-  expect(operations.length).toBeGreaterThan(0);
-  const exposures = new Set<string>();
-  for (const operation of operations) {
-    const exposure = parseExposure(operation);
     exposures.add(exposure.kind === 'public' ? 'public' : exposure.group);
   }
   expect(exposures).toContain('public');

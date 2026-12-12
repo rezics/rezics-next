@@ -1,11 +1,11 @@
 import { expect, expectTypeOf, test } from 'bun:test';
-import {
-  createKernelClient,
-  type BanReviewIdentity,
-  type BanReviewPage,
-  type BanReviewPageItem,
-  type BanReviewPageQuery,
-  type KernelClient,
+import { recordingClient } from './recording-client.ts';
+import type {
+  BanReviewIdentity,
+  BanReviewPage,
+  BanReviewPageItem,
+  BanReviewPageQuery,
+  KernelClient,
 } from '../src/index.ts';
 
 type BanGet = ReturnType<KernelClient['realms']>['bans']['get'];
@@ -49,26 +49,17 @@ test('ban review GET carries pagination and exact selection and preserves the co
     },
     selected: { state: 'current', ban: item },
   };
-  const client = createKernelClient('https://kernel.test', {
-    fetch: (async (input, init) => {
-      const request = new Request(input, init);
-      const url = new URL(request.url);
-      expect(request.method).toBe('GET');
-      expect(url.pathname).toBe(`/v1/realms/${realmId}/bans`);
-      expect(Object.fromEntries(url.searchParams)).toEqual({
-        limit: '20',
-        cursor: 'page/token+with spaces',
-        selectedAccountId: accountId,
-      });
-      return Response.json(page);
-    }) as typeof fetch,
-  });
+  const { client, sent } = recordingClient([Response.json(page)]);
   const query = {
     limit: 20,
     cursor: 'page/token+with spaces',
     selectedAccountId: accountId,
   } satisfies BanReviewPageQuery;
   const result = await client.realms({ realmId }).bans.get({ query });
+  const url = new URL(sent[0]!.url);
+  expect(sent[0]!.method).toBe('GET');
+  expect(url.pathname).toBe(`/v1/realms/${realmId}/bans`);
+  expect(Object.fromEntries(url.searchParams)).toEqual({ ...query, limit: '20' });
   expect(result.error).toBeNull();
   expect(result.data).toEqual(page);
 });

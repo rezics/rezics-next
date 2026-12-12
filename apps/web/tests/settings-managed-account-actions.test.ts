@@ -339,6 +339,8 @@ test('late retries cannot publish into a new viewer, target or CSRF lifetime', a
     );
     await previous.load();
     const retry = previous.retry();
+    await Promise.resolve();
+    expect(calls).toBe(2);
     currentOwner = false;
     expect(previous.snapshot()).toEqual({ result: null, pending: false, retryAt: 0 });
     previous.dispose();

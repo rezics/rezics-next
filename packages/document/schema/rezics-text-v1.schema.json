@@ -388,6 +388,28 @@
           "type": "string",
           "const": "doc"
         },
+        "attrs": {
+          "type": "object",
+          "required": [
+            "lang"
+          ],
+          "properties": {
+            "lang": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "pattern": "^[A-Za-z]{1,8}(-[A-Za-z0-9]{1,8})*$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
         "content": {
           "type": "array",
           "items": {

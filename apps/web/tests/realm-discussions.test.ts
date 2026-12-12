@@ -58,6 +58,7 @@ test('the fourth discussion follows the native pins, with one author batch and n
   });
   expect(Object.keys(result).sort()).toEqual([
     'authors',
+    'hasCatalogue',
     'next',
     'now',
     'pinnedThreads',

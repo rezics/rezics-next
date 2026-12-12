@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { createKernelCreditSearchSource } from '../../src/composition/runtime-defaults.ts';
 import { composeSearchSemanticSource } from '../../src/composition/search-native.ts';
 import { routeOf } from '../../src/route/route.ts';
@@ -12,23 +11,10 @@ import { subjectConsumer } from '../../src/search/runner.ts';
 import { subjectPartition } from '../../src/search/source.ts';
 import { createSearchWriterGuard } from '../../src/search/writer-guard.ts';
 import { subjectTarget } from '../../src/semantic/subject.ts';
-import { createCoverageFixture } from './coverage-fixture.ts';
+import { createSubjectRelayFixture } from './coverage-fixture.ts';
 
 test('ordinary native Subject relay indexes a full home window with empty credits', async () => {
-  const f = await createCoverageFixture(
-    undefined,
-    createWriteRateLimiter({
-      secret: 'subject-credit-window-fixture-write-rate',
-      overrides: JSON.stringify(
-        Object.fromEntries(
-          ['new-account', 'member', 'trusted', 'service'].map((kind) => [
-            kind,
-            { write: { maximum: 100, seconds: 60 } },
-          ]),
-        ),
-      ),
-    }),
-  );
+  const f = await createSubjectRelayFixture();
   try {
     const partition = 1701;
     const ids: string[] = [];
@@ -162,7 +148,7 @@ test('ordinary native Subject relay indexes a full home window with empty credit
       const indexed = new Map(body.hits.hits.map((hit) => [hit._id, hit]));
       expect(indexed.size).toBe(64);
       for (const [n, id] of actions.entries())
-        expect(indexed.get(id)).toEqual({ ...indexed.get(id), _version: version, _source: docs[n] });
+        expect(indexed.get(id)).toEqual({ ...indexed.get(id)!, _version: version, _source: docs[n] });
       return docs;
     }
     const serial = await measure('serial');

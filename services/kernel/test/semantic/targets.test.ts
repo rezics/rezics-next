@@ -1,25 +1,17 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import pg from 'pg';
 import { releaseDigest, valueSchema, type Release } from '@rezics/definitions';
-import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { createRealAccess } from './real-access.ts';
 import { GLOBAL_CONTEXT, bootstrapRelease } from '../../src/semantic/definitions.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
+import { openSemanticTestDatabase } from './support/database.ts';
 
-const databaseUrl = process.env.DATABASE_URL;
-if (!databaseUrl) throw new Error('DATABASE_URL must name the migrated test database');
-const pool = createPool(databaseUrl);
-const admin = new pg.Pool({ connectionString: databaseUrl, max: 2 });
+const { pool, admin } = openSemanticTestDatabase();
 const accounts = {
   editor: '019a1b2c-3d4e-7f00-8a00-ed170e000041',
 };
 const realAccess = await createRealAccess(admin, accounts, ['subject:create', 'subject:read', 'statement:propose']);
-afterAll(async () => {
-  await pool.end();
-  await admin.end();
-});
 
 const release: Release = {
   format: 'https://rezics.com/definitions/release/1',

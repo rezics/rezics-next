@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { hostCli } from '../../scripts/host-fixture';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { createLauncherHost } from './host';
@@ -8,31 +9,10 @@ test('manages instances through the profile owner and requires the current archi
   await mkdir(temporary, { recursive: true });
   const dataDir = await mkdtemp(join(temporary, 'automation-instances-'));
   const request = join(dataDir, 'Instance command.json');
-  const script = resolve(import.meta.dir, '../../scripts/host.ts');
   const changes: (readonly string[] | undefined)[] = [];
   let host: Awaited<ReturnType<typeof createLauncherHost>> | undefined;
 
-  async function cli(command: string, input?: object | string, failure?: RegExp) {
-    const path = typeof input === 'object' ? request : input;
-    if (typeof input === 'object') await writeFile(request, JSON.stringify(input));
-    const child = Bun.spawn([process.execPath, script, '--data-dir', dataDir, command, ...(path ? [path] : [])], {
-      stdout: 'pipe',
-      stderr: 'pipe',
-      signal: AbortSignal.timeout(10_000),
-    });
-    const [code, output, error] = await Promise.all([
-      child.exited,
-      new Response(child.stdout).text(),
-      new Response(child.stderr).text(),
-    ]);
-    expect(code, error).toBe(failure ? 1 : 0);
-    if (failure) {
-      expect(error).toMatch(failure);
-      expect(output).toBe('');
-      return;
-    }
-    return JSON.parse(output);
-  }
+  const { cli } = hostCli(dataDir, { request });
 
   const worldPath = (id: string) => join(dataDir, 'instances', id, 'game/saves/Fixture world/level.dat');
   const configPath = (id: string) => join(dataDir, 'instances', id, 'game/config/settings.txt');

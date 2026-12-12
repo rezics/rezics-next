@@ -1,3 +1,4 @@
+import * as start from '../.storybook/react-start';
 import { expect, mock, test } from 'bun:test';
 
 const nativeCalls: { locale: string; query: unknown; cache: string }[] = [];
@@ -22,7 +23,7 @@ function createServerFn() {
   return chain;
 }
 
-mock.module('@tanstack/react-start', () => ({ createServerFn }));
+mock.module('@tanstack/react-start', () => ({ ...start, createServerFn }));
 mock.module('@tanstack/react-start/server', () => ({ getRequest: () => serverRequest }));
 mock.module('../src/kernel/client', () => ({
   kernelClient(locale: string) {
