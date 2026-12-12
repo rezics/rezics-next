@@ -97,6 +97,16 @@ reference cannot prevent reading the opening. **Contents** becomes available whe
 has a disclosed entry and the current release still identifies the same opening. Failure to read the
 outline leaves the introduction available.
 
+## Chapter references
+
+After an original chapter, the reader shows the licence saved with that version. Expand **Subject references**
+to look up the linked entries four at a time. The links belong to the exact release, placement and language
+on screen. A later edit to the manuscript or opening leaves those references unchanged. A reference can
+identify a character, place or other entry. It never sets the Book’s Library identity or discussion destination.
+
+The reader requests public labels independently and omits inaccessible links. A chapter without references
+is still readable. A reused Post keeps its own source, and downloaded copies retain their existing format.
+
 ## Production admission and links
 
 `routes/books_.$id.read.tsx` uses the file router's non-nested segment to mount the session-aware reader beside the

@@ -76,6 +76,8 @@ export type BookChapterPage = PageBase &
     currentLocationUnavailable?: true;
     direction: 'ltr' | 'rtl' | 'auto';
     body: BookDocument;
+    /** Only the exact admitted original chapter carries its saved licence and optional references. */
+    manuscript?: Readonly<{ licence: string; subjectIds: readonly string[] }>;
     /** Current location; a move may change it without changing the selection. */
     contents: BookContentsAddress;
     previous: BookNavigation;
@@ -207,6 +209,20 @@ export function bookPageMatches(request: BookReadRequest, page: BookPage): boole
     ancestors.add(ancestor.occurrenceId);
   }
   if (page.kind === 'chapter') {
+    const manuscript = page.manuscript;
+    if (
+      manuscript !== undefined &&
+      (!('documentId' in page.address.selection.body) ||
+        !manuscript ||
+        typeof manuscript.licence !== 'string' ||
+        !manuscript.licence ||
+        manuscript.licence.length > 128 ||
+        !Array.isArray(manuscript.subjectIds) ||
+        manuscript.subjectIds.length > 128 ||
+        manuscript.subjectIds.some((id) => typeof id !== 'string' || !id || id.length > 1024) ||
+        new Set(manuscript.subjectIds).size !== manuscript.subjectIds.length)
+    )
+      return false;
     if (
       !validContents(page.contents) ||
       !sameSelection(page.contents.selection, page.address.selection) ||

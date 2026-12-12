@@ -1,7 +1,7 @@
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { openingSubjectPageSize, readOpeningSubjects, type OpeningSubject } from '../books/reader/opening-subjects-read';
+import { bookSubjectPageSize, readBookSubjects, type BookSubject } from '../books/book-subjects-read';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
@@ -20,7 +20,7 @@ type Props = {
 export function ManuscriptSubjects({ subjectIds, locale, current, disabled = false, onChange }: Props) {
   const options = { locale };
   const [hints, setHints] = useState(new Map<string, EntityPickerSubject>());
-  const [labels, setLabels] = useState(new Map<string, OpeningSubject>());
+  const [labels, setLabels] = useState(new Map<string, BookSubject>());
   const [overLimit, setOverLimit] = useState(false);
   const [offset, setOffset] = useState<number>();
   const [loading, setLoading] = useState(false);
@@ -41,10 +41,10 @@ export function ManuscriptSubjects({ subjectIds, locale, current, disabled = fal
     request.current = controller;
     setLoading(true);
     setOffset(start);
-    const ids = subjectIds.slice(start, start + openingSubjectPageSize);
-    let rows: OpeningSubject[];
+    const ids = subjectIds.slice(start, start + bookSubjectPageSize);
+    let rows: BookSubject[];
     try {
-      rows = await readOpeningSubjects({ data: { locale, subjectIds: ids }, signal: controller.signal });
+      rows = await readBookSubjects({ data: { locale, subjectIds: ids }, signal: controller.signal });
     } catch {
       rows = [];
     }
@@ -77,7 +77,7 @@ export function ManuscriptSubjects({ subjectIds, locale, current, disabled = fal
   }
 
   if (!current()) return null;
-  const page = offset === undefined ? [] : subjectIds.slice(offset, offset + openingSubjectPageSize);
+  const page = offset === undefined ? [] : subjectIds.slice(offset, offset + bookSubjectPageSize);
   return (
     <div className="studio-stack min-w-0">
       {subjectIds.length ? (
@@ -133,7 +133,7 @@ export function ManuscriptSubjects({ subjectIds, locale, current, disabled = fal
                     type="button"
                     variant="outline"
                     disabled={disabled}
-                    onClick={() => void load(offset - openingSubjectPageSize)}
+                    onClick={() => void load(offset - bookSubjectPageSize)}
                   >
                     {m.av_previous_page({}, options)}
                   </Button>
@@ -148,7 +148,7 @@ export function ManuscriptSubjects({ subjectIds, locale, current, disabled = fal
                     type="button"
                     variant="outline"
                     disabled={disabled}
-                    onClick={() => void load(offset + openingSubjectPageSize)}
+                    onClick={() => void load(offset + bookSubjectPageSize)}
                   >
                     {m.av_next_page({}, options)}
                   </Button>

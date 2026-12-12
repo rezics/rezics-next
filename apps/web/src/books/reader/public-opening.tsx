@@ -12,7 +12,7 @@ import { hostedBookHref } from './address';
 import type { HostedBookViewer } from './native-read';
 import { OpeningContents } from './opening-contents';
 import { OpeningActions } from './reading-actions';
-import { OpeningSubjects } from './opening-subjects';
+import { BookSubjects } from './book-subjects';
 import { readPublicBookOpening, type PublicBookOpeningResult } from './public-opening-read';
 
 type OpeningProps = { catalogueId: string; expectedRevisionId?: string | undefined; locale: Locale };
@@ -130,7 +130,7 @@ function OpeningRead({
         isCurrent={isCurrent}
       />
       {opening.subjectIds.length ? (
-        <OpeningSubjects subjectIds={opening.subjectIds} locale={locale} isCurrent={isCurrent} />
+        <BookSubjects subjectIds={opening.subjectIds} locale={locale} isCurrent={isCurrent} />
       ) : null}
     </article>
   );

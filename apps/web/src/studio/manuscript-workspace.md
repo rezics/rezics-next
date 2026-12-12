@@ -7,6 +7,10 @@ creation receipt refers to an opening that has since changed or become public, S
 the Book to review its current state. The discussion composer and the option to start a Book from a saved
 discussion opening remain separate choices.
 
+In the editor or version history, review the public names of the selected Subject references. If a
+label is unavailable, Studio keeps its place in the selection. Each published chapter and translation
+uses the references saved with its own pinned version. Readers can open them after the chapter.
+
 ## Chapter drafts and the outline
 
 **New chapter** saves a private working document. **Chapter drafts** lists the Book’s documents independently
