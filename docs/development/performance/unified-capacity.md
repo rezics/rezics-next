@@ -254,6 +254,45 @@ rechecks the selected inputs inside the closing repeatable-read snapshot after a
 A different selection, authority, media proof or release still has to prevent stale disclosure.
 The model gives the exposure, not how often a recheck will succeed.
 
+### The cost of an additional independent read
+
+The [four restored Detail offers](shared-subject-journeys.md#reading-an-unchanged-work-with-its-current-references)
+expose a feedback effect. With the same 24 works, a shorter initial read leaves fewer coincident
+requests waiting on that work. Count the fraction `f` of successful listener starts holding a Normal
+permit. The remainder are a proxy for requests that joined another read. Let `B` be seconds held by
+visibility work starting in the 20 s window through drain. Holding prices and sharing fixed, 750
+correct originals/s need mean paid occupancy at most `1000 × (32 − B/20) / (750 f)` ms.
+Reserve 20% by replacing 32 with 25.6. This necessary estimate ignores failure work, burstiness,
+queueing and the final completion boundary. A joined request retains its original deadline.
+
+| Arm | Paid / successful starts | SQL per paid start | Hold ms | Probe s | Limit / at 20% reserve ms | All SQL | Listener CPU s / peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Bounded | 10,267 / 14,121 | 10.28 | 60.42 | 6.57 | 58.08 / 46.34 | 106,382 | 24.80 / 859 |
+| Original | 7,076 / 13,360 | 13.02 | 89.37 | 8.99 | 79.43 / 63.31 | 93,265 | 24.42 / 782 |
+| Original | 6,547 / 12,760 | 13.06 | 97.26 | 6.69 | 82.29 / 65.66 | 86,268 | 24.72 / 792 |
+| Bounded | 8,733 / 13,874 | 10.15 | 72.65 | 6.88 | 67.06 / 53.50 | 89,425 | 25.16 / 836 |
+
+Listener starts use the server clock and can cross the issuer window. Score only issuer outcomes.
+The independent probe calls, including failures, cost 793 / 1,136 / 750 / 774 SQL submissions.
+The shorter paid path still issued more total statements in both pairs. Its paid share rose to
+72.71% / 62.95%. With entirely distinct keys even a zero-probe budget allows only 42.67 ms.
+The old scalar and preview exposure, charging shared calls to every participating holder, was
+155.59 / 156.84 permit-seconds. That exposure cannot be added to the measured hold reduction.
+
+Next, price an independently current target snapshot on the same checkout for an eligible
+published root without a cover. [PostgreSQL COMMIT AND CHAIN](https://www.postgresql.org/docs/19/sql-commit.html)
+starts a new transaction with the previous characteristics. Reapply the remaining timeout and
+use a different transaction identity for all evidence. Saving one standalone commit per eligible
+paid start at the measured mean gives 3.69 / 4.49 ms against gaps of 2.34 / 5.60 ms. This assumes
+the replacement submission costs as much as the old setup, all starts qualify, and no extra wait
+or loss of sharing. Neither price funds the reserve. Reject a stale reference after intervening
+withdrawal, any digest change, extended deadline or lower useful throughput in either order.
+
+Run `python3 -B detail_holders.py ARTIFACTS` from the models directory for
+[issuer and resource totals](models/detail_arms.csv) and add `--charges` for
+[status, permit and branch costs](models/detail_charges.csv). A branch mark covers the invoking
+request context, which may serve multiple holders. These marks cannot count property resolutions.
+
 ### Repricing on different processes
 
 The [six independent arms](shared-subject-journeys.md#process-count-at-fixed-total-resources)

@@ -30,8 +30,11 @@ def interval(arm):
 
 
 def resources(arm):
+    return resource_summary(arm, read_file(arm, "request-work"))
+
+
+def resource_summary(arm, trace):
     control, start, end = interval(arm)
-    trace = read_file(arm, "request-work")
     limits(control, trace)
     # Use only samples inside the offer and charge the whole process over that measured span.
     samples = [p for p in trace["cpus"] if start <= p["at"] <= end]

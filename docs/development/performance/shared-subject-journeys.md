@@ -331,6 +331,38 @@ binary using the same restored inputs. Timely Detail, Search and Create per seco
 in control, grouped, grouped, control order. All 80,000 originals were issued. Both grouped
 arms lost Detail and Search throughput. Reject this change and retain independent reads.
 
+#### Reading an unchanged work with its current references
+
+A reader opening the same public Book still needs its own language, current visibility, complete
+facts and an eligible reference. A `mxk0weid-630c2d4a` held the issuer, restored catalogue, admission,
+durability and listener fixed at `32c29d0557f3a`. The one binary selected the old holder or the
+[bounded holder](../../../services/kernel/src/semantic/book-detail-compact.ts) from `62cdb1aa265a3`.
+All 15,000 Detail originals per arm ran. The 5,000 masked Search and Create slots stayed idle.
+The separate index probes still wrote and searched. No original was retried, dropped or unfinished.
+Each exact result satisfied the frozen zh-Hant,en digest. After each offer all 24 additional English
+responses returned 200 and matched their counterparts byte for byte across all four arms.
+
+| Order | In 20 s | Late exact | Overloaded | Exact p50 / p95 / p99 ms | Under 100 ms | Under 100 ms from slot | All-offered p50 from slot ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Bounded | 14,050 | 78 | 872 | 88 / 171 / 244.73 | 8,982 | 8,814 | 92 |
+| Original | 13,268 | 95 | 1,637 | 127 / 206 / 279.38 | 2,678 | 2,529 | 134 |
+| Original | 12,660 | 107 | 2,233 | 137 / 226 / 327 | 1,911 | 1,813 | 147 |
+| Bounded | 13,788 | 91 | 1,121 | 103 / 188 / 264 | 6,265 | 6,104 | 108 |
+
+The exact percentiles use k6 dispatch through response validation, including late completions.
+Both budget columns require arrival before the window closes. Scheduled latency also charges the
+original slot's dispatch delay. All-offered p95 and p99 are unavailable in every arm. The native
+fixture completed, and all four k6 exits were 99. Two paired differences support the narrower
+holder. They leave the 750/s and sub-100 ms requirements open even before mixing other lanes.
+Each bounded arm observed 3/3 visibility probes. The controls observed 3/3 and 3/4, with one
+failed probe creation in the second control. Keep the controls' failed trial in the denominator.
+
+Keep the optimization specific to visible native first revisions. The holder can fold only a
+bounded set of sole assertions and Global previews using the caller's disclosure and source checks.
+An edited object, ambiguous slot, ninth entry or inconclusive proof retains the ordinary reader.
+There is no shared final response. The current root Summary and the later target observation
+remain separate. See [lease demand and the next comparison](unified-capacity.md#the-cost-of-an-additional-independent-read).
+
 ### Process count at fixed total resources
 
 A `mxjq4ihl-5956bc83` used the same instrumented `32c29d0557f3a`, fresh independent databases,
