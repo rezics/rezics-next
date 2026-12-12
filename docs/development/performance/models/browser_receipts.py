@@ -55,6 +55,17 @@ def waits(rows):
             ('return', numbers([r for r in back if r and r['ok']], 'ms')),
         ):
             yield dict(member=member, action=name, planned=len(windows), **timings(values, len(windows)))
+        for label, offers in (('next', windows), ('back', back)):
+            if not any(r and 'textMs' in r for r in offers):
+                continue
+            timed = [r for r in offers if r and r['ok'] and r.get('textMs', -1) >= 0
+                     and r.get('controlsAfterTextMs', -1) >= 0
+                     and r['textMs'] + r['controlsAfterTextMs'] + r.get('memberWaitBeforeNext', 0) <= r['ms'] + .01]
+            for step, key in (('text', 'textMs'), ('after-text', 'controlsAfterTextMs')):
+                if step == 'after-text' and not member:
+                    continue
+                yield dict(member=member, action=label + '-' + step, planned=len(offers),
+                           **timings(numbers(timed, key), len(offers)))
 
 
 def settled(path):

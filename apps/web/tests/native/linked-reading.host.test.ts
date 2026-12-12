@@ -573,7 +573,10 @@ async function readReply(page: Page, view: View, visit: number, window: ReplyWin
   const memberReady = (row: Locator) =>
     visible(row.locator('button[data-slot="reaction-vote-button"]:enabled:not([aria-disabled="true"])'));
   let documentStart: number | undefined;
-  const nextTrial = { ...trial, memberWaitBeforeNext: view.member ? -1 : 0 };
+  // Keep the original signed control requirement. Also price time to exact
+  // text from the navigation itself, including the actionability wait.
+  const navigation = () => ({ ...trial, textMs: -1, controlsAfterTextMs: view.member ? -1 : 0 });
+  const nextTrial = { ...navigation(), memberWaitBeforeNext: view.member ? -1 : 0 };
   await timed(page, nextTrial, 'next-window', async () => {
     if (view.member) {
       const waitStart = performance.now();
@@ -581,21 +584,30 @@ async function readReply(page: Page, view: View, visit: number, window: ReplyWin
       nextTrial.memberWaitBeforeNext = performance.now() - waitStart;
       documentStart = await page.evaluate(() => performance.timeOrigin);
     }
+    const start = performance.now();
     await page.getByRole('link', { name: 'Next page', exact: true }).click();
     const next = page.locator(`#post-${window.expected[20]}`);
-    await visible(next);
+    await visible(next.getByText(window.nextText, { exact: true }));
+    const seen = performance.now();
+    nextTrial.textMs = seen - start;
     if (view.member) {
       await memberReady(next);
+      nextTrial.controlsAfterTextMs = performance.now() - seen;
       expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart);
     }
     expect(await post.count()).toBe(0);
   });
-  await timed(page, trial, 'return-to-reply', async () => {
+  const back = navigation();
+  await timed(page, back, 'return-to-reply', async () => {
+    const start = performance.now();
     await page.goBack({ waitUntil: 'commit' });
     await page.waitForURL((url) => url.searchParams.get('post') === window.target.id);
     await visible(post.getByText(window.targetText, { exact: true }));
+    const seen = performance.now();
+    back.textMs = seen - start;
     if (view.member) {
       await memberReady(post);
+      back.controlsAfterTextMs = performance.now() - seen;
       expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart);
     }
   });
