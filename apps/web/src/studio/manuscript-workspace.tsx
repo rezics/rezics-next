@@ -8,6 +8,7 @@ import { ManuscriptEditor, ManuscriptEnded } from './manuscript-editor';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { ManuscriptList, type ChapterReturn } from './manuscript-editor-history';
 import { manuscriptReaderCurrent, type ManuscriptBinding, type ManuscriptSelection } from './manuscript-editor-visit';
+import { initialVersionNavigation } from './version-navigation';
 import { workbenchCopy } from './workbench-copy';
 import './studio.css';
 
@@ -156,7 +157,7 @@ function ManuscriptTools({ owner, point, ...props }: WorkspaceProps) {
               if (!row) returning.current = active.kind;
               // Chapter drafts are ordered by last update. A new head can precede the old page.
               else if (refresh || (revisionId && revisionId !== row.revisionId))
-                setListing({ returnTo: { ...row, cursor: null } });
+                setListing({ returnTo: { ...row, navigation: initialVersionNavigation() } });
               setSelection(undefined);
             })
           }
