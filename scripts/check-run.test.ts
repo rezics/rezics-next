@@ -16,6 +16,7 @@ import {
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { spawnSync } from 'node:child_process';
+import { webTestSelectionContextEnvironment, writeWebTestSelectionContext } from '../apps/web/scripts/selection.ts';
 import {
   currentCheckSourceManifest,
   parseCheckRunArguments,
@@ -86,6 +87,43 @@ test('native Web host preparation uses the fingerprinted Kernel SQL producer bef
     'services/kernel',
     'prepare:analysis',
   ]);
+});
+
+test('routed Web preparations use the selected files in the frozen environment', () => {
+  const web = 'apps/web';
+  const run = (script: string) => ['bun', 'scripts/' + script + '.ts', '--routed-selection'];
+  const selection = (files: string[], normalizedArgv = files) => {
+    const encoded = writeWebTestSelectionContext(
+      {
+        version: 1,
+        source: 'apps/web/scripts/check.ts',
+        invocationCwd: repository,
+        executionCwd: join(repository, web),
+        originalArgv: ['tests/**/*.host.test.ts'],
+        normalizedArgv,
+        selectedFiles: files,
+        selectors: [],
+      },
+      {},
+    );
+    return { [webTestSelectionContextEnvironment]: encoded[webTestSelectionContextEnvironment]! };
+  };
+  const file = 'tests/native/auth-stack.host.test.ts';
+  const native = preparationCommands(repository, web, ['bun', 'test', file]);
+  const ordinary = preparationCommands(repository, web, ['bun', 'test', 'tests/auth-binding.host.test.ts']);
+  const placed = selection([file]);
+  const other = selection(['tests/auth-binding.host.test.ts'], ['--host', 'tests/auth-binding.host.test.ts']);
+  expect(preparationCommands(repository, web, run('check'), placed)).toEqual(native);
+  expect(preparationCommands(repository, web, run('focused'), placed)).toEqual(native);
+  expect(preparationCommands(repository, web, run('check'), selection([], ['--host']))).toEqual(native);
+  expect(preparationCommands(repository, web, run('check'), other)).toEqual(ordinary);
+  const name = webTestSelectionContextEnvironment;
+  const isolated = ['env', name + '=' + placed[name], ...run('isolated')];
+  expect(preparationCommands(repository, web, isolated, other)).toEqual(native);
+  expect(preparationCommands(repository, web, ['bun', 'test', 'tests/plain.test.ts'], placed)).toEqual(ordinary);
+  expect(() => preparationCommands(repository, web, run('check'), { [name]: 'invalid' })).toThrow(
+    'valid frozen selection',
+  );
 });
 
 test('older native Web candidates keep their declared preparation without an unsupported Kernel CLI action', () => {
