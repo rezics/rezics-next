@@ -592,7 +592,7 @@ test('owners keep chapter and volume measures independent in one session with re
     'POST',
     `/v1/progressSessions/${created.id}:record`,
     correctionBody,
-    'chapter-correction',
+    JSON.stringify('chapter-correction'),
   );
   expect(corrected.response.status).toBe(200);
   const replay = await request(
@@ -600,7 +600,7 @@ test('owners keep chapter and volume measures independent in one session with re
     'POST',
     `/v1/progressSessions/${created.id}:record`,
     correctionBody,
-    'chapter-correction',
+    JSON.stringify('chapter-correction'),
   );
   expect(replay.body).toEqual(corrected.body);
   const clearedVolume = await request('owner', 'POST', `/v1/progressSessions/${created.id}:record`, {
@@ -692,12 +692,18 @@ test('hidden private session ids are concealed and suspended writes leave data u
   expect(foreignRetract.response.status).toBe(404);
   expect(await session(current.id)).toEqual(before);
 
-  const retracted = await request('owner', 'DELETE', `/v1/publishedLogs/${logId}`);
+  const revision = logResponse.response.headers.get('Library-Published-Log-Revision');
+  expect(revision).toBe('1');
+  expect((await request('owner', 'DELETE', `/v1/publishedLogs/${logId}`)).response.status).toBe(409);
+  const retracted = await request('owner', 'DELETE', `/v1/publishedLogs/${logId}?revision=${revision}`);
   expect(retracted.response.status).toBe(200);
   const deleted = await request('anonymous', 'GET', `/v1/publishedLogs/${logId}`);
   const absent = await request('anonymous', 'GET', `/v1/publishedLogs/${newId(accountRoute)}`);
-  expect(deleted.response.status).toBe(404);
-  expect(stableProblem(deleted.body)).toEqual(stableProblem(absent.body));
+  expect(deleted.response.status).toBe(200);
+  expect(deleted.body).toEqual({ publishedLog: { id: logId, deleted: true } });
+  expect(deleted.response.headers.has('Library-Published-Log-Revision')).toBe(false);
+  expect(absent.response.status).toBe(404);
+  expect(absent.body).toMatchObject({ code: 'not_found' });
 });
 
 test('record requests and changes pages use equal statements at three data scales', async () => {

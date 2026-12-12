@@ -10,13 +10,14 @@ WITH args AS NOT MATERIALIZED (
          :after_session_id::nullable(uuid) AS after_session_id,
          :has_cursor::boolean AS has_cursor,
          :limit::integer AS page_limit
-), candidate_ids AS (
-  -- Each filter selector drives its lateral index seek. Nonmatching arms do no session scan.
+), candidates AS (
+  -- Select the rows directly from each bounded seek. Joining a second time
+  -- by key can cause a full scan of the owner's private session history.
   (
-    SELECT page.route, page.session_id, page.started_at
+    SELECT page.*
     FROM (SELECT * FROM args WHERE filter_kind = 'owner' AND subject_id IS NULL) AS selected
     CROSS JOIN LATERAL (
-      SELECT session.route, session.session_id, session.started_at
+      SELECT session.*
       FROM library.progress_session AS session
       WHERE session.route = selected.route AND session.account_id = selected.account_id
         AND session.state <> 'retired'
@@ -27,10 +28,10 @@ WITH args AS NOT MATERIALIZED (
   )
   UNION ALL
   (
-    SELECT page.route, page.session_id, page.started_at
+    SELECT page.*
     FROM (SELECT * FROM args WHERE filter_kind = 'subject' AND subject_id IS NOT NULL) AS selected
     CROSS JOIN LATERAL (
-      SELECT session.route, session.session_id, session.started_at
+      SELECT session.*
       FROM library.progress_session AS session
       WHERE session.route = selected.route AND session.account_id = selected.account_id
         AND session.state <> 'retired' AND session.subject_id = selected.subject_id
@@ -41,10 +42,10 @@ WITH args AS NOT MATERIALIZED (
   )
   UNION ALL
   (
-    SELECT page.route, page.session_id, page.started_at
+    SELECT page.*
     FROM (SELECT * FROM args WHERE filter_kind = 'state' AND subject_id IS NULL) AS selected
     CROSS JOIN LATERAL (
-      SELECT session.route, session.session_id, session.started_at
+      SELECT session.*
       FROM library.progress_session AS session
       WHERE session.route = selected.route AND session.account_id = selected.account_id
         AND session.state <> 'retired' AND session.state = selected.state_filter
@@ -55,10 +56,10 @@ WITH args AS NOT MATERIALIZED (
   )
   UNION ALL
   (
-    SELECT page.route, page.session_id, page.started_at
+    SELECT page.*
     FROM (SELECT * FROM args WHERE filter_kind = 'mode' AND subject_id IS NULL) AS selected
     CROSS JOIN LATERAL (
-      SELECT session.route, session.session_id, session.started_at
+      SELECT session.*
       FROM library.progress_session AS session
       WHERE session.route = selected.route AND session.account_id = selected.account_id
         AND session.state <> 'retired' AND session.mode = selected.mode_filter
@@ -69,10 +70,10 @@ WITH args AS NOT MATERIALIZED (
   )
   UNION ALL
   (
-    SELECT page.route, page.session_id, page.started_at
+    SELECT page.*
     FROM (SELECT * FROM args WHERE filter_kind = 'profile' AND subject_id IS NULL) AS selected
     CROSS JOIN LATERAL (
-      SELECT session.route, session.session_id, session.started_at
+      SELECT session.*
       FROM library.progress_session AS session
       WHERE session.route = selected.route AND session.account_id = selected.account_id
         AND session.state <> 'retired'
@@ -84,10 +85,10 @@ WITH args AS NOT MATERIALIZED (
   )
   UNION ALL
   (
-    SELECT page.route, page.session_id, page.started_at
+    SELECT page.*
     FROM (SELECT * FROM args WHERE filter_kind = 'subject_state' AND subject_id IS NOT NULL) AS selected
     CROSS JOIN LATERAL (
-      SELECT session.route, session.session_id, session.started_at
+      SELECT session.*
       FROM library.progress_session AS session
       WHERE session.route = selected.route AND session.account_id = selected.account_id
         AND session.state <> 'retired' AND session.subject_id = selected.subject_id
@@ -99,10 +100,10 @@ WITH args AS NOT MATERIALIZED (
   )
   UNION ALL
   (
-    SELECT page.route, page.session_id, page.started_at
+    SELECT page.*
     FROM (SELECT * FROM args WHERE filter_kind = 'subject_mode' AND subject_id IS NOT NULL) AS selected
     CROSS JOIN LATERAL (
-      SELECT session.route, session.session_id, session.started_at
+      SELECT session.*
       FROM library.progress_session AS session
       WHERE session.route = selected.route AND session.account_id = selected.account_id
         AND session.state <> 'retired' AND session.subject_id = selected.subject_id
@@ -114,10 +115,10 @@ WITH args AS NOT MATERIALIZED (
   )
   UNION ALL
   (
-    SELECT page.route, page.session_id, page.started_at
+    SELECT page.*
     FROM (SELECT * FROM args WHERE filter_kind = 'subject_profile' AND subject_id IS NOT NULL) AS selected
     CROSS JOIN LATERAL (
-      SELECT session.route, session.session_id, session.started_at
+      SELECT session.*
       FROM library.progress_session AS session
       WHERE session.route = selected.route AND session.account_id = selected.account_id
         AND session.state <> 'retired' AND session.subject_id = selected.subject_id
@@ -147,8 +148,6 @@ SELECT session.route,
        session.started_at::text AS "startedAt",
        session.completed_at::text AS "completedAt",
        session.transaction_id AS "transactionId"
-FROM candidate_ids AS candidate
-JOIN library.progress_session AS session
-  ON session.route = candidate.route AND session.session_id = candidate.session_id
-ORDER BY candidate.started_at DESC, candidate.session_id
+FROM candidates AS session
+ORDER BY session.started_at DESC, session.session_id
 LIMIT (SELECT page_limit FROM args);
