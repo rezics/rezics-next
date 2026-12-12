@@ -47,7 +47,7 @@ import {
   useSettingsDisposal,
 } from './settings-session-owner';
 
-const preferenceActionClassName = 'h-auto max-w-full whitespace-normal wrap-anywhere min-h-11';
+const preferenceActionClassName = 'h-auto min-h-11 min-w-11 max-w-full whitespace-normal wrap-anywhere';
 const noPagerSubscribe = () => () => {};
 const noPagerSnapshot = () => null;
 type PagerActivationKind = 'keyboard' | 'pointer';
@@ -177,9 +177,12 @@ function CollectionRowView({
   const readWaiting = usePreferenceRetry(undefined, editor.currentReadRetryDeadline());
   const waiting = commandWaiting || readWaiting;
   const id = useId();
+  const visibilityTrigger = useRef<HTMLButtonElement>(null);
   const [confirmAbandon, setConfirmAbandon] = useState(false);
   const busy = state.phase === 'saving' || state.phase === 'reloading' || !!pageState?.loading;
   const { current, desired, phase } = state;
+  const changesId = state.attempt || state.intent ? `${id}-changes` : undefined;
+  const rowDescription = [`${id}-title`, `${id}-current`, changesId].filter(Boolean).join(' ');
   const abandonAction =
     state.attempt && ['uncertain', 'readback'].includes(phase) ? (
       <Button
@@ -198,7 +201,11 @@ function CollectionRowView({
       type="button"
       variant="outline"
       disabled={busy}
-      onClick={() => editor.useCurrent()}
+      aria-describedby={current ? rowDescription : undefined}
+      onClick={(event) => {
+        editor.useCurrent();
+        if (event.detail === 0) visibilityTrigger.current?.focus();
+      }}
     >
       {current && !state.attempt ? m.settings_privacy_use_current() : m.settings_privacy_discard_choice()}
     </Button>
@@ -228,7 +235,7 @@ function CollectionRowView({
           <Alert variant="destructive" aria-live="polite">
             <AlertTitle>
               {state.attempt
-                ? phase === 'readback'
+                ? state.receipt
                   ? m.settings_privacy_readback_title()
                   : m.settings_privacy_uncertain_title()
                 : m.settings_privacy_read_failed_title()}
@@ -236,7 +243,7 @@ function CollectionRowView({
             <AlertDescription className="space-y-3">
               <p>{failureText(state.failure ?? state.readRefusal)}</p>
               {state.attempt ? (
-                <p>{phase === 'readback' ? m.settings_privacy_readback_text() : m.settings_privacy_uncertain_text()}</p>
+                <p>{state.receipt ? m.settings_privacy_readback_text() : m.settings_privacy_uncertain_text()}</p>
               ) : (
                 <p>{m.settings_privacy_reload_after_refusal()}</p>
               )}
@@ -279,17 +286,30 @@ function CollectionRowView({
   return (
     <ListRow className="grid gap-3 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(14rem,20rem)] sm:items-center">
       <div className="min-w-0">
-        <ListRowLink href={href}>{current.title}</ListRowLink>
+        <ListRowLink id={`${id}-title`} href={href}>
+          {current.title}
+        </ListRowLink>
         <span
           aria-hidden="true"
-          className="break-words font-medium text-primary underline-offset-4 group-hover:underline group-focus-within:underline"
+          className="font-medium text-primary underline decoration-current/40 underline-offset-4 wrap-anywhere group-hover:decoration-current"
         >
           {current.title}
         </span>
-        <p className="mt-1 text-sm text-muted-foreground">{explanation(current.visibility)}</p>
-        <p id={`${id}-current`} className="mt-1 text-sm text-muted-foreground">
+        <p id={`${id}-current`} className="mt-1 text-sm font-medium wrap-anywhere">
           {m.settings_privacy_current({ visibility: label(current.visibility) })}
         </p>
+        {changesId ? (
+          <div id={changesId} role="status" aria-atomic="true" className="mt-1 space-y-1 text-sm wrap-anywhere">
+            {state.attempt ? (
+              <p>{m.rwcollectionprivacy_original({ visibility: label(state.attempt.visibility) })}</p>
+            ) : null}
+            {state.intent ? (
+              <p className="font-medium">{m.rwcollectionprivacy_draft({ visibility: label(state.intent) })}</p>
+            ) : null}
+          </div>
+        ) : phase === 'idle' || phase === 'saved' ? (
+          <p className="mt-1 text-sm text-muted-foreground">{explanation(current.visibility)}</p>
+        ) : null}
       </div>
       <ListRowControl className="min-w-0 max-w-full">
         <Field className="min-w-0">
@@ -315,12 +335,13 @@ function CollectionRowView({
             }}
           >
             <SelectTrigger
+              ref={visibilityTrigger}
               id={id}
               aria-labelledby={`${id}-label`}
-              aria-describedby={`${id}-current`}
-              className="w-full min-w-0 max-w-full h-auto min-h-11"
+              aria-describedby={rowDescription}
+              className="w-full min-w-0 max-w-full text-start whitespace-normal data-[size=default]:h-auto data-[size=default]:min-h-11"
             >
-              <SelectValue />
+              <SelectValue className="min-w-0 wrap-anywhere" />
             </SelectTrigger>
             <SelectContent alignItemWithTrigger={false}>
               <SelectGroup>
@@ -342,9 +363,9 @@ function CollectionRowView({
             </p>
           ) : null}
           {waiting ? <p role="status">{m.settings_privacy_row_retry_wait()}</p> : null}
-          {phase === 'saved' ? (
+          {phase === 'saved' || (phase === 'review' && state.savedThenChanged) ? (
             <p role="status" className="text-sm text-muted-foreground">
-              {m.settings_saved()}
+              {state.savedThenChanged ? m.rwcollectionprivacy_changed() : m.settings_saved()}
             </p>
           ) : null}
           {phase === 'abandoned' ? (
@@ -387,6 +408,7 @@ function CollectionRowView({
                       type="button"
                       variant="outline"
                       disabled={!mayWrite() || !canSave || !editor.hasCurrentUpdateAdvice() || busy || commandWaiting}
+                      aria-describedby={rowDescription}
                       onClick={() => {
                         if (!pageState?.loading) void editor.retry();
                       }}
@@ -398,6 +420,7 @@ function CollectionRowView({
                     <Button
                       className={preferenceActionClassName}
                       type="button"
+                      aria-describedby={rowDescription}
                       disabled={
                         !mayWrite() ||
                         !canSave ||
@@ -426,9 +449,11 @@ function CollectionRowView({
                     {m.settings_privacy_reload_row()}
                   </Button>
                 </div>
-                <p>
-                  {state.attempt ? m.settings_privacy_reload_keeps_original() : m.settings_privacy_reload_discards()}
-                </p>
+                {!state.receipt ? (
+                  <p>
+                    {state.attempt ? m.settings_privacy_reload_keeps_original() : m.settings_privacy_reload_discards()}
+                  </p>
+                ) : null}
               </AlertDescription>
             </Alert>
           ) : null}
@@ -584,7 +609,7 @@ export function CollectionPrivacyView({
             <h2 id="settings-privacy-heading">{m.settings_privacy_heading()}</h2>
           </ContentSectionTitle>
           <ContentSectionDescription>
-            {m.settings_privacy_text()} {m.settings_privacy_members()}
+            {m.rwcollectionprivacy_scope()} {m.settings_privacy_members()}
           </ContentSectionDescription>
         </ContentSectionHeader>
         <ContentSectionBody className="min-w-0 space-y-4">

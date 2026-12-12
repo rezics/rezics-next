@@ -198,6 +198,9 @@ test('review keeps a retained unsupported visibility labelled and offers Use cur
         await new Promise((resolve) => setTimeout(resolve, 0));
       });
       expect(host.textContent).toContain(m.settings_privacy_review_title());
+      const draft = m.rwcollectionprivacy_draft({ visibility: m.settings_privacy_unlisted() });
+      expect(host.textContent).toContain(draft);
+      expect(host.textContent).toContain(m.settings_privacy_current({ visibility: m.settings_privacy_public() }));
       const select = host.querySelector('select')!;
       expect(select.value).toBe('unlisted');
       expect(select.selectedOptions[0]?.textContent).toBe(
@@ -208,11 +211,14 @@ test('review keeps a retained unsupported visibility labelled and offers Use cur
       );
       expect(save).toBeDefined();
       expect(save?.disabled).toBe(true);
-      expect(
-        [...host.querySelectorAll('button')].some(
-          (button) => button.textContent?.trim() === m.settings_privacy_use_current(),
-        ),
-      ).toBe(true);
+      const discard = [...host.querySelectorAll('button')].find(
+        (button) => button.textContent?.trim() === m.settings_privacy_use_current(),
+      );
+      expect(discard?.disabled).toBe(false);
+      await act(async () => discard!.click());
+      expect(select.value).toBe('public');
+      expect(host.textContent).not.toContain(draft);
+      expect(host.textContent).not.toContain(m.settings_saved());
     },
   );
 });

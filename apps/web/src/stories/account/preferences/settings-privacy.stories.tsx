@@ -5,6 +5,7 @@ import { QueryClientContext } from '@tanstack/react-query';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import recording from '../../../kernel/recorded/library-collection.json';
 import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
 import { CollectionPrivacyView, CollectionRow } from '../../../settings/collection-privacy';
 import type {
   CollectionPrivacyIO,
@@ -13,6 +14,7 @@ import type {
 } from '../../../settings/collection-privacy-recovery';
 import type { OwnedCollection } from '../../../settings/preferences';
 import { PatternStory } from '../../page';
+import { selectSharedOption } from '../../shared-select-interaction';
 
 const meta = {
   title: 'Account/Preferences/Collection Privacy',
@@ -160,10 +162,23 @@ async function choosePrivate(canvasElement: HTMLElement) {
   const view = within(canvasElement);
   const select = await view.findByRole('combobox', { name: m.settings_privacy_visibility_label() });
   await waitFor(() => expect(select).toBeEnabled());
-  await userEvent.selectOptions(select, 'private');
+  await selectSharedOption(select, m.settings_privacy_private());
   return view;
 }
-export const Collections: Story = { render: () => <Example /> };
+export const Collections: Story = {
+  render: () => <Example />,
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const link = await view.findByRole('link', { name: initial.title });
+    await expect(link).toHaveAttribute('href', `/${getLocale()}/collections/${encodeURIComponent(initial.id)}`);
+    await expect(view.getByText(m.rwcollectionprivacy_scope(), { exact: false })).toBeVisible();
+    const select = view.getByRole('combobox', { name: m.settings_privacy_visibility_label() });
+    await expect(select).toHaveTextContent(m.settings_privacy_public());
+    await expect(select).toHaveAccessibleDescription(
+      `${initial.title} ${m.settings_privacy_current({ visibility: m.settings_privacy_public() })}`,
+    );
+  },
+};
 export const PrivateCollection: Story = { render: () => <Example scenario="private" /> };
 export const PublicChangedPrivate: Story = {
   globals: {},
@@ -179,7 +194,8 @@ export const PendingSave: Story = {
   play: async ({ canvasElement }) => {
     const view = await choosePrivate(canvasElement);
     await view.findByText(m.settings_saving());
-    await expect(view.getByRole('combobox')).toHaveValue('private');
+    await expect(view.getByRole('combobox')).toHaveTextContent(m.settings_privacy_private());
+    await view.findByText(m.rwcollectionprivacy_original({ visibility: m.settings_privacy_private() }));
     await view.findByText(m.settings_privacy_current({ visibility: m.settings_privacy_public() }));
   },
 };
@@ -189,18 +205,24 @@ export const AmbiguousResponse: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     const select = await view.findByRole('combobox', { name: m.settings_privacy_visibility_label() });
+    await waitFor(() => expect(select).toBeEnabled());
     select.focus();
-    await userEvent.keyboard('{HOME}{ARROWDOWN}{ENTER}');
+    await userEvent.keyboard('{Enter}');
+    await within(canvasElement.ownerDocument.body).findByRole('option', { name: m.settings_privacy_private() });
+    await userEvent.keyboard('{Home}{ArrowDown}{Enter}');
     await view.findByText(m.settings_privacy_uncertain_title());
     const retry = view.getByRole('button', { name: m.settings_privacy_retry_original() });
+    const current = m.settings_privacy_current({ visibility: m.settings_privacy_public() });
+    const original = m.rwcollectionprivacy_original({ visibility: m.settings_privacy_private() });
+    await expect(retry).toHaveAccessibleDescription(`${initial.title} ${current} ${original}`);
     retry.focus();
-    await userEvent.keyboard('{ENTER}');
-    await view.findByText(m.settings_privacy_review_title());
-    const save = view.getByRole('button', { name: m.settings_privacy_save_choice() });
-    save.focus();
-    await userEvent.keyboard('{ENTER}');
-    await view.findByText(m.settings_saved());
-    await view.findByText(m.settings_privacy_current({ visibility: m.settings_privacy_private() }));
+    await userEvent.keyboard('{Enter}');
+    await view.findByText(m.rwcollectionprivacy_changed());
+    await view.findByText(m.settings_privacy_current({ visibility: m.settings_privacy_public() }));
+    await expect(select).toHaveTextContent(m.settings_privacy_public());
+    await expect(view.queryByText(m.settings_saved())).toBeNull();
+    await expect(view.queryByRole('button', { name: m.settings_privacy_retry_original() })).toBeNull();
+    await expect(view.queryByRole('button', { name: m.settings_privacy_save_choice() })).toBeNull();
   },
 };
 export const RetryWithLaterDraft: Story = {
@@ -208,12 +230,29 @@ export const RetryWithLaterDraft: Story = {
   play: async ({ canvasElement }) => {
     const view = await choosePrivate(canvasElement);
     await view.findByText(m.settings_privacy_uncertain_title());
-    await userEvent.selectOptions(view.getByRole('combobox'), 'unlisted');
-    await userEvent.click(view.getByRole('button', { name: m.settings_privacy_retry_original() }));
+    await selectSharedOption(view.getByRole('combobox'), m.settings_privacy_unlisted());
+    const original = m.rwcollectionprivacy_original({ visibility: m.settings_privacy_private() });
+    const draft = m.rwcollectionprivacy_draft({ visibility: m.settings_privacy_unlisted() });
+    await view.findByText(original);
+    await view.findByText(draft);
+    const retry = view.getByRole('button', { name: m.settings_privacy_retry_original() });
+    const current = m.settings_privacy_current({ visibility: m.settings_privacy_public() });
+    await expect(retry).toHaveAccessibleDescription(`${initial.title} ${current} ${original} ${draft}`);
+    await userEvent.click(retry);
     await view.findByText(m.settings_privacy_review_title());
-    await expect(view.getByRole('combobox')).toHaveValue('unlisted');
+    await view.findByText(m.rwcollectionprivacy_changed());
+    await expect(view.queryByText(original)).toBeNull();
+    await expect(view.getByRole('combobox')).toHaveTextContent(m.settings_privacy_unlisted());
     await view.findByText(m.settings_privacy_current({ visibility: m.settings_privacy_public() }));
     await expect(view.queryByText(m.settings_saved())).toBeNull();
+    const save = view.getByRole('button', { name: m.settings_privacy_save_choice() });
+    await expect(save).toHaveAccessibleDescription(`${initial.title} ${current} ${draft}`);
+    save.focus();
+    await userEvent.keyboard('{Enter}');
+    await view.findByText(m.settings_saved());
+    await view.findByText(m.settings_privacy_current({ visibility: m.settings_privacy_unlisted() }));
+    await expect(view.queryByText(draft)).toBeNull();
+    await expect(view.queryByText(m.rwcollectionprivacy_changed())).toBeNull();
   },
 };
 export const ConflictReload: Story = {
@@ -221,10 +260,20 @@ export const ConflictReload: Story = {
   play: async ({ canvasElement }) => {
     const view = await choosePrivate(canvasElement);
     await view.findByText(m.settings_privacy_conflict_title());
-    await expect(view.getByRole('combobox')).toHaveValue('private');
+    await expect(view.getByRole('combobox')).toHaveTextContent(m.settings_privacy_private());
     await userEvent.click(view.getByRole('button', { name: m.settings_privacy_reload_row() }));
-    await waitFor(() => expect(view.getByRole('combobox')).toHaveValue('unlisted'));
+    await view.findByText(m.settings_privacy_review_title());
+    const draft = m.rwcollectionprivacy_draft({ visibility: m.settings_privacy_private() });
+    await view.findByText(draft);
+    const select = view.getByRole('combobox');
+    await expect(select).toHaveTextContent(m.settings_privacy_private());
     await view.findByText(m.settings_privacy_current({ visibility: m.settings_privacy_unlisted() }));
+    view.getByRole('button', { name: m.settings_privacy_use_current() }).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(select).toHaveFocus();
+    await expect(select).toHaveTextContent(m.settings_privacy_unlisted());
+    await expect(view.queryByText(draft)).toBeNull();
+    await expect(view.queryByText(m.settings_saved())).toBeNull();
   },
 };
 export const EmptyOwnerPage: Story = {
@@ -265,8 +314,8 @@ export const NextPageRecovered: Story = {
     await userEvent.click(await view.findByRole('button', { name: m.settings_privacy_load_more() }));
     await userEvent.click(await view.findByRole('button', { name: m.settings_retry() }));
     await view.findByRole('link', { name: 'Weekend reading' });
-    await expect(view.getAllByRole('link', { name: initial.title })).toHaveLength(1);
-    await expect(view.getAllByRole('combobox')).toHaveLength(2);
+    await expect(view.queryByRole('link', { name: initial.title })).toBeNull();
+    await expect(view.getAllByRole('combobox')).toHaveLength(1);
     await expect(view.queryByRole('button', { name: m.settings_privacy_load_more() })).toBeNull();
   },
 };
@@ -295,30 +344,44 @@ async function assertRowReadRefusal(canvasElement: HTMLElement, replay: boolean)
   const view = within(canvasElement);
   const select = await view.findByRole('combobox', { name: m.settings_privacy_visibility_label() });
   await waitFor(() => expect(select).toBeEnabled());
-  await userEvent.selectOptions(select, 'public');
+  await selectSharedOption(select, m.settings_privacy_public());
   await view.findByText(m.settings_privacy_uncertain_title());
-  await userEvent.selectOptions(select, 'unlisted');
+  await selectSharedOption(select, m.settings_privacy_unlisted());
+  const original = m.rwcollectionprivacy_original({ visibility: m.settings_privacy_public() });
+  const draft = m.rwcollectionprivacy_draft({ visibility: m.settings_privacy_unlisted() });
+  await view.findByText(original);
+  await view.findByText(draft);
   await userEvent.click(
     view.getByRole('button', {
       name: replay ? m.settings_privacy_retry_original() : m.settings_privacy_reload_row(),
     }),
   );
   await view.findByText(m.settings_privacy_forbidden());
+  await expect(view.queryByText(original)).toBeNull();
+  await expect(view.queryByText(draft)).toBeNull();
   await expect(view.queryByText(initial.title)).toBeNull();
   await expect(view.queryByRole('link', { name: initial.title })).toBeNull();
   await expect(view.queryByRole('combobox')).toBeNull();
   await expect(view.queryByText(m.settings_privacy_current({ visibility: m.settings_privacy_private() }))).toBeNull();
   await expect(view.queryByRole('button', { name: m.settings_privacy_retry_original() })).toBeNull();
   await expect(view.queryByRole('button', { name: m.settings_privacy_save_choice() })).toBeNull();
-  await view.findByText(m.settings_privacy_uncertain_title());
+  await view.findByText(replay ? m.settings_privacy_readback_title() : m.settings_privacy_uncertain_title());
   await expect(view.queryByText(m.settings_saved())).toBeNull();
   await userEvent.click(view.getByRole('button', { name: m.settings_privacy_reload_row() }));
   await view.findByText(m.settings_privacy_unavailable());
   await expect(view.queryByRole('combobox')).toBeNull();
   await expect(view.queryByRole('link', { name: initial.title })).toBeNull();
   await userEvent.click(view.getByRole('button', { name: m.settings_privacy_reload_row() }));
-  await waitFor(() => expect(view.getByRole('combobox')).toHaveValue('unlisted'));
+  await waitFor(() => expect(view.getByRole('combobox')).toHaveTextContent(m.settings_privacy_unlisted()));
   await view.findByText(m.settings_privacy_current({ visibility: m.settings_privacy_unlisted() }));
+  if (replay) {
+    await view.findByText(m.rwcollectionprivacy_changed());
+    await expect(view.queryByText(original)).toBeNull();
+    await expect(view.queryByText(draft)).toBeNull();
+  } else {
+    await view.findByText(original);
+    await view.findByText(draft);
+  }
   await expect(view.queryByText(m.settings_saved())).toBeNull();
 }
 
@@ -432,32 +495,33 @@ export const IndependentRecoveryDelays: Story = {
     await view.findByRole('link', { name: initial.title });
     const selects = view.getAllByRole('combobox');
     await waitFor(() => expect(selects[0]).toBeEnabled());
-    await userEvent.selectOptions(selects[0]!, 'private');
-    await expect(view.getByRole('button', { name: m.settings_privacy_retry_original() })).toBeDisabled();
-    await expect(view.getByRole('button', { name: m.settings_privacy_reload_row() })).toBeDisabled();
-    await expect(selects[1]).toBeEnabled();
-    await expect(view.getByRole('button', { name: m.settings_privacy_load_more() })).toBeEnabled();
-    await userEvent.selectOptions(selects[1]!, 'private');
-    await userEvent.selectOptions(selects[0]!, 'unlisted');
+    // Establish the page delay while the window is clean. A pending row blocks replacement.
     await userEvent.click(view.getByRole('button', { name: m.settings_privacy_load_more() }));
     await view.findByText(m.settings_privacy_page_retry_wait());
+    await selectSharedOption(selects[0]!, m.settings_privacy_private());
+    await expect(view.getByRole('button', { name: m.settings_privacy_retry_original() })).toBeDisabled();
+    await expect(view.getByRole('button', { name: m.settings_privacy_reload_row() })).toBeEnabled();
+    await expect(selects[1]).toBeEnabled();
+    await expect(view.getByRole('button', { name: m.settings_privacy_refresh_list() })).toBeDisabled();
+    await selectSharedOption(selects[1]!, m.settings_privacy_private());
+    await selectSharedOption(selects[0]!, m.settings_privacy_unlisted());
     const retries = view.getAllByRole('button', { name: m.settings_privacy_retry_original() });
     const reloads = view.getAllByRole('button', { name: m.settings_privacy_reload_row() });
     await expect(retries[1]).toBeDisabled();
-    await expect(reloads[1]).toBeDisabled();
+    await expect(reloads[1]).toBeEnabled();
     await expect(selects[0]).toBeEnabled();
-    await expect(selects[0]).toHaveValue('unlisted');
+    await expect(selects[0]).toHaveTextContent(m.settings_privacy_unlisted());
     await waitFor(() => expect(retries[0]).toBeEnabled(), { timeout: 5000 });
     await expect(reloads[0]).toBeEnabled();
     await expect(retries[1]).toBeDisabled();
-    await expect(reloads[1]).toBeDisabled();
+    await expect(reloads[1]).toBeEnabled();
     await expect(view.getByRole('button', { name: m.settings_retry() })).toBeDisabled();
     // Expiry made no replay or page read; both original outcomes still need deliberate recovery.
     await expect(view.getAllByText(m.settings_privacy_uncertain_title())).toHaveLength(2);
     await expect(view.queryByText(m.settings_saved())).toBeNull();
     await userEvent.click(retries[0]!);
     await view.findByText(m.settings_privacy_review_title());
-    await expect(selects[0]).toHaveValue('unlisted');
+    await expect(selects[0]).toHaveTextContent(m.settings_privacy_unlisted());
     await expect(
       view.getAllByText(m.settings_privacy_current({ visibility: m.settings_privacy_public() })),
     ).toHaveLength(2);
@@ -469,13 +533,15 @@ export const ReplayReadbackRetryDelay: Story = {
   render: () => <RetryDelayExample scenario="readback" />,
   play: async ({ canvasElement }) => {
     const view = await choosePrivate(canvasElement);
-    await userEvent.selectOptions(view.getByRole('combobox'), 'unlisted');
+    await selectSharedOption(view.getByRole('combobox'), m.settings_privacy_unlisted());
     await userEvent.click(await view.findByRole('button', { name: m.settings_privacy_retry_original() }));
     await view.findByText(m.settings_privacy_row_retry_wait());
-    await expect(view.getByRole('button', { name: m.settings_privacy_retry_original() })).toBeDisabled();
+    await expect(view.queryByRole('button', { name: m.settings_privacy_retry_original() })).toBeNull();
+    await view.findByText(m.settings_privacy_readback_title());
+    await expect(view.queryByText(m.settings_privacy_reload_keeps_original())).toBeNull();
     await expect(view.getByRole('button', { name: m.settings_privacy_reload_row() })).toBeDisabled();
     await expect(view.getByRole('combobox')).toBeEnabled();
-    await expect(view.getByRole('combobox')).toHaveValue('unlisted');
+    await expect(view.getByRole('combobox')).toHaveTextContent(m.settings_privacy_unlisted());
     await expect(view.queryByText(m.settings_saved())).toBeNull();
     await view.findByText(m.settings_privacy_current({ visibility: m.settings_privacy_public() }));
   },
@@ -567,8 +633,8 @@ export const ExhaustedListRefresh: Story = {
     await userEvent.click(view.getByRole('button', { name: m.settings_privacy_refresh_list() }));
     await view.findByRole('link', { name: 'Current reading' });
     await expect(view.getAllByRole('combobox')).toHaveLength(1);
-    await expect(view.getByRole('combobox')).toBe(select); // The same row keeps its mounted controller.
-    await expect(select).toHaveValue('unlisted');
+    await expect(select).not.toBeInTheDocument();
+    await expect(view.getByRole('combobox')).toHaveTextContent(m.settings_privacy_unlisted());
     await view.findByText(m.settings_privacy_current({ visibility: m.settings_privacy_unlisted() }));
     await expect(view.queryByText(m.settings_saved())).toBeNull();
   },
@@ -600,17 +666,17 @@ export const RestartProtectedWhileRowUnresolved: Story = {
     await view.findByText(m.settings_privacy_uncertain_title());
     await expect(refresh).toBeDisabled();
     await view.findByText(m.settings_privacy_refresh_blocked());
-    await userEvent.selectOptions(select, 'unlisted');
+    await selectSharedOption(select, m.settings_privacy_unlisted());
     await userEvent.click(view.getByRole('button', { name: m.settings_privacy_retry_original() }));
     await view.findByText(m.settings_privacy_review_title());
-    await expect(select).toHaveValue('unlisted');
+    await expect(select).toHaveTextContent(m.settings_privacy_unlisted());
     await expect(refresh).toBeDisabled();
     await userEvent.click(view.getByRole('button', { name: m.settings_privacy_save_choice() }));
     await waitFor(() => expect(refresh).toBeEnabled());
     await userEvent.click(refresh);
     await view.findByRole('link', { name: 'Current reading' });
-    await expect(view.getByRole('combobox')).toBe(select);
-    await expect(select).toHaveValue('unlisted');
+    await expect(select).not.toBeInTheDocument();
+    await expect(view.getByRole('combobox')).toHaveTextContent(m.settings_privacy_unlisted());
     await expect(view.queryByText(m.settings_privacy_refresh_blocked())).toBeNull();
   },
 };
@@ -659,13 +725,13 @@ export const StandaloneInjectedOriginalRetry: Story = {
     const view = within(canvasElement);
     const select = await view.findByRole('combobox');
     await expect(select).toBeEnabled();
-    await userEvent.selectOptions(select, 'public');
+    await selectSharedOption(select, m.settings_privacy_public());
     await view.findByText(m.settings_privacy_uncertain_title());
-    await userEvent.selectOptions(select, 'unlisted');
+    await selectSharedOption(select, m.settings_privacy_unlisted());
     await expect(view.getByLabelText('Standalone row writes')).toHaveTextContent('1');
     await userEvent.click(view.getByRole('button', { name: m.settings_privacy_retry_original() }));
     await view.findByText(m.settings_privacy_review_title());
-    await expect(select).toHaveValue('unlisted');
+    await expect(select).toHaveTextContent(m.settings_privacy_unlisted());
     await expect(view.getByLabelText('Standalone row writes')).toHaveTextContent('2');
     await expect(view.getByLabelText('Standalone row reads')).toHaveTextContent('1');
   },
