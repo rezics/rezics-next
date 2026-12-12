@@ -1,6 +1,3 @@
-// Keep the original native checkpoint and bounded-source scenarios in this entry point.
-import './indexing.test.ts';
-import './indexer-source-batches.test.ts';
 import { afterAll, expect, test } from 'bun:test';
 import pg from 'pg';
 import { runCommand, type CommandEvent } from '../../src/command/command.ts';

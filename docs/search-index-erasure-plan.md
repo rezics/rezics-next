@@ -1326,7 +1326,7 @@ The following commands are future handoff obligations, not this document's evide
 ```sh
 bun scripts/worker-check.ts --local -- bun run --cwd services/kernel check -- test/search/write-custody.test.ts test/search/identity-participant.test.ts
 bun scripts/worker-check.ts --local -- bun run --cwd services/kernel check -- test/search/index-copy-lifecycle.test.ts test/search/growth-index-erasure.test.ts
-bun scripts/worker-check.ts --local -- bun run --cwd services/kernel check -- test/search/indexer.test.ts test/search/bulk-visibility.test.ts test/search/source-snapshot-custody.test.ts
+bun scripts/worker-check.ts --local -- bun run --cwd services/kernel check -- test/search/indexer.test.ts test/search/indexing.test.ts test/search/indexer-source-batches.test.ts test/search/bulk-visibility.test.ts test/search/source-snapshot-custody.test.ts
 bun scripts/worker-check.ts --local -- bun run --cwd services/kernel check -- test/search/runner-discovery-lifecycle.test.ts test/search/generations.test.ts test/search/query-generation.test.ts
 bun scripts/worker-check.ts --local -- bun run --cwd services/kernel check -- test/semantic/identity-epoch-publication.test.ts test/semantic/identity-epoch-cutover.test.ts
 bun scripts/worker-check.ts --local -- bun run --cwd services/kernel check -- test/search/outcomes.test.ts test/search/real-source-composition.test.ts

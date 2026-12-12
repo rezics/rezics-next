@@ -1428,9 +1428,11 @@ Relay discovery, freshness, reconciliation and retirement use cross-partition SQ
   [Native receipt tests](../../test/search/bulk-visibility.test.ts) record full request/result identities and parsed
   response byte/call accounting at unrelated populations `[4, 32, 256]` with fixed actions, multi-key conflicts,
   rejection and response-loss/replay. This measures the adapter request bound, not Lucene ingestion cost or timing.
-  [Checkpoint recovery tests](../../test/search/indexer.test.ts) include the original indexing/source-chunk suites
-  and real PostgreSQL failure/replay schedules, including partial native item failure and response loss after write.
-  Their controlled Source isolates this boundary; it does not certify Source completeness, Auth/Access, disclosure,
+  [Indexing tests](../../test/search/indexing.test.ts) cover batch reads and writes.
+  [Source batch tests](../../test/search/indexer-source-batches.test.ts) cover chunk limits and retries.
+  [Checkpoint recovery tests](../../test/search/indexer.test.ts) exercise real PostgreSQL replay after partial
+  native item failure or response loss after a write. Their controlled Source isolates this boundary.
+  It does not certify Source completeness, Auth/Access, disclosure,
   physical incarnation or prevention of resurrection after native delete-version pruning.
 - Growth check: [test/search/indexing.test.ts](../../test/search/indexing.test.ts): “cost per batch is one snapshot
   read and one bulk request at every batch size” and “a later takedown deletes the document and replays are harmless”;
