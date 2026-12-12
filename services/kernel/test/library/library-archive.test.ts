@@ -303,9 +303,12 @@ test('hosted checkpoint evidence keeps default or selected body language beside 
       treatment: 'retained-unsupported',
     });
   }
-  const withoutPost: Record<string, unknown> = { ...checkpoint };
-  delete withoutPost.target_post_id;
-  refuses(archive([withoutPost as ArchiveRecord]), 'invalid_record');
+  const { target_post_id: _post, ...withoutPost } = checkpoint;
+  const manuscript = { ...withoutPost, target_document_id: second };
+  expect(decode(archive([manuscript])).records).toEqual([manuscript]);
+  refuses(archive([withoutPost]), 'invalid_record');
+  refuses(archive([{ ...checkpoint, target_document_id: second }]), 'invalid_record');
+  refuses(archive([{ ...manuscript, target_document_id: first }]), 'invalid_record');
   refuses(archive([{ ...checkpoint, bodyLanguage: 'en-us' }]), 'invalid_record');
   refuses(archive([{ ...checkpoint, target_sha256: 'other-body' }]), 'invalid_record');
 });

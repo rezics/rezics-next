@@ -16,6 +16,8 @@ import {
   HOSTED_READING_LIST_LIMIT,
   HOSTED_READING_CHANGED_EVENT,
   hostedChapterAddress,
+  sameHostedChapter,
+  matchesHostedReadingTarget,
   type HostedReadingAddress,
   type HostedReadingListQuery,
   type HostedReadingListView,
@@ -31,7 +33,6 @@ import {
 } from './contract/hosted-reading.ts';
 import {
   addressFromRow,
-  hostedReadingPositionFromRow,
   hostedReadingUuid,
   type HostedReadingRow,
   validateHostedReadingClear,
@@ -92,9 +93,7 @@ function exactChapter(address: HostedReadingAddress, value: HostedReadingMetadat
     value.kind === 'chapter' &&
     value.occurrenceId === address.occurrenceId &&
     (address.bodyLanguage === undefined || value.bodyLanguage === address.bodyLanguage) &&
-    value.target.postId === address.targetPostId &&
-    value.target.revisionId === address.targetRevisionId &&
-    value.target.sha256 === address.targetSha256
+    matchesHostedReadingTarget(address, value.target)
   );
 }
 
@@ -117,8 +116,9 @@ function admittedMetadata(address: HostedReadingAddress, value: HostedReadingMet
     title: value.title,
     ...(value.bodyLanguage === undefined ? {} : { bodyLanguage: value.bodyLanguage }),
     target: {
-      threadId: value.target.threadId,
-      postId: value.target.postId,
+      ...('documentId' in value.target
+        ? { catalogueId: value.target.catalogueId, documentId: value.target.documentId }
+        : { threadId: value.target.threadId, postId: value.target.postId }),
       revisionId: value.target.revisionId,
       sha256: value.target.sha256,
     },
@@ -443,7 +443,8 @@ function writeParams(route: number, accountId: string, input: HostedReadingSaveI
     publication_revision_id: input.publicationRevisionId,
     occurrence_id: input.occurrenceId,
     body_language: input.bodyLanguage ?? null,
-    target_post_id: input.targetPostId,
+    target_post_id: input.targetPostId ?? null,
+    target_document_id: input.targetDocumentId ?? null,
     target_revision_id: input.targetRevisionId,
     target_sha256: input.targetSha256,
     document_block_id: input.documentPosition?.blockId ?? null,
@@ -477,16 +478,7 @@ export function createHostedReadingCommands(dependencies: HostedReadingDependenc
               if (validated.reason === 'unavailable') throw new ProblemError('not_found');
               throw new ProblemError('invalid_request');
             }
-            if (
-              validated.address.catalogueId !== value.catalogueId ||
-              validated.address.publicationRevisionId !== value.publicationRevisionId ||
-              validated.address.occurrenceId !== value.occurrenceId ||
-              validated.address.bodyLanguage !== value.bodyLanguage ||
-              validated.address.targetPostId !== value.targetPostId ||
-              validated.address.targetRevisionId !== value.targetRevisionId ||
-              validated.address.targetSha256 !== value.targetSha256
-            )
-              throw new ProblemError('invalid_request');
+            if (!sameHostedChapter(value, validated.address)) throw new ProblemError('invalid_request');
           },
         },
         async (tx): Promise<CommandResult<HostedReadingSaveResult>> => {
@@ -596,7 +588,15 @@ export async function readHostedReadingExportPage(
   return rows.map((row) => {
     const changedAt = row.changed_at;
     if (changedAt === null) throw new ProblemError('partition_unavailable');
-    hostedReadingPositionFromRow(row.document_block_id, row.document_offset);
-    return { ...row, changed_at: changedAt };
+    const address = addressFromRow(row);
+    const { target_post_id: _post, target_document_id: _document, body_language, ...record } = row;
+    return {
+      ...record,
+      ...('targetDocumentId' in address
+        ? { target_document_id: address.targetDocumentId }
+        : { target_post_id: address.targetPostId }),
+      bodyLanguage: body_language,
+      changed_at: changedAt,
+    };
   });
 }
