@@ -37,9 +37,10 @@ If the metadata page lacks a selected type, retain its exact ID. Omit the group 
 
 Each link replaces only the committed kinds and clears the hit cursor. Keep the host address, ordinary modified
 clicks and the existing Search history and focus handoffs. Opening the disclosure makes no request. Use **Filters**
-to combine types or request more metadata. Verify keyboard narrowing, Back to the original cursor and
-multi-selection on phone in `tests/search-result-kind-navigation.test.ts`. Check Mixed Cards and More Kind
-Metadata under Discover/Search/Header Results at 390 and 1280 pixels.
+to combine types or request more metadata. The keyboard journey in `tests/search-constraint-identity.test.tsx`
+covers the disclosure and exact selection. `tests/search-route-session-owner.test.tsx` covers multiple selections,
+filter drafts and Back to the original cursor. Check Mixed Cards and More Kind Metadata under
+Discover/Search/Header Results at 390 and 1280 pixels.
 
 Result-kind traversal is keyed by the query, locale and initial discovery checkpoint (`as_of`); a changed checkpoint
 starts a fresh traversal. Mixed DiscoveryResults copy (unnamed-account fallback, verified-as text, empty and recovery

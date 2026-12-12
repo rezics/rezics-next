@@ -513,8 +513,10 @@ test('identity and byte limits refuse whole observations, including duplicate ro
   expect(make({ ...base, targets: [] }).current()).toBe(true);
 });
 
+const returnTo = '/en?cursor=home#search?q=title';
+
 test('a rejected Library edit preserves the draft, focus and Search URL', async () => {
-  const { window, host, root, close } = await mountDiscovery('/en/search?q=title&sort=name&kind=book#context');
+  const { window, host, root, close } = await mountDiscovery(returnTo);
   const f = fixture();
   const props = {
     page: f.page,
@@ -522,7 +524,7 @@ test('a rejected Library edit preserves the draft, focus and Search URL', async 
     capability,
     locale: 'en',
     title: 'Title',
-    returnTo: window.location.href,
+    returnTo,
     write: async () => ({ result: 'conflict' as const }),
   };
   try {
@@ -535,8 +537,7 @@ test('a rejected Library edit preserves the draft, focus and Search URL', async 
     expect(window.document.activeElement).toBe(submit);
     expect(selectValue(select)).toBe('completed');
     expect(host.querySelector('[role=status]')?.textContent).toContain('rejected');
-    expect(window.location.search).toBe('?q=title&sort=name&kind=book');
-    expect(window.location.hash).toBe('#context');
+    expect(window.location.pathname + window.location.search + window.location.hash).toBe(returnTo);
   } finally {
     await close();
   }
@@ -545,9 +546,7 @@ test('a rejected Library edit preserves the draft, focus and Search URL', async 
 test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as const)(
   'live mixed host settles %s, retries only the aggregate read, and retires late completion',
   async (outcome) => {
-    const { window, host, root, client, close } = await mountDiscovery(
-      '/en/search?q=title&sort=name&kind=book#context',
-    );
+    const { window, host, root, client, close } = await mountDiscovery(returnTo);
     const reader = 'reader',
       credential = 'credential';
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: reader, csrfToken: credential });
@@ -626,7 +625,7 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
         source,
         request: { representation: 'discovery-v1', text: 'title', limit: 100, languages: [locale] },
         locale,
-        returnTo: window.location.href,
+        returnTo,
       });
       return (
         <section ref={personal.regionRef} tabIndex={-1}>
@@ -634,7 +633,7 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
           <DiscoveryResults
             state={personal.state!}
             locale={locale}
-            restartHref="/en/search?q=title&sort=name&kind=book"
+            restartHref={returnTo}
             renderPersonal={personal.renderPersonal}
           />
         </section>
@@ -733,8 +732,7 @@ test.each(['restart', 'throw', 'unavailable', 'empty', 'denied', 'ready'] as con
         );
       }
       expect(window.scrollY).toBe(210);
-      expect(window.location.search).toBe('?q=title&sort=name&kind=book');
-      expect(window.location.hash).toBe('#context');
+      expect(window.location.pathname + window.location.search + window.location.hash).toBe(returnTo);
       expect(host.querySelectorAll('[role=combobox]')).toHaveLength(outcome === 'ready' ? 2 : 0);
       refresh = deferred<DiscoveryBoundPage>();
       await act(async () =>

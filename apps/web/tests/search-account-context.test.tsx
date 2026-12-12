@@ -125,7 +125,8 @@ function deferred<T>() {
   return { resolve, promise };
 }
 test('mounted mixed Search retries original uncertain operands and permanently retires hydration, advice and pending Follow on replacement', async () => {
-  const { window, host, root, client, close } = await mountDiscovery('/en/search?q=Homonym#results');
+  const returnTo = '/en?cursor=home#search?q=Homonym';
+  const { window, host, root, client, close } = await mountDiscovery(returnTo);
   const session = (credential = 'credential') => {
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: reader, csrfToken: credential });
     const lifetime = viewerExposureLifetime(client).getSnapshot();
@@ -146,7 +147,7 @@ test('mounted mixed Search retries original uncertain operands and permanently r
       source,
       locale,
       enabled: true,
-      returnTo: window.location.href,
+      returnTo,
       request: { representation: 'discovery-v1', text: query, limit: 24 },
       read: async () => (hydration ? hydration.promise : bound(source, writable)),
       writeFollow: async ({ data }) => {
@@ -226,8 +227,7 @@ test('mounted mixed Search retries original uncertain operands and permanently r
       render();
     });
     expect(button()).toBeNull();
-    expect(window.location.search).toBe('?q=Homonym');
-    expect(window.location.hash).toBe('#results');
+    expect(window.location.pathname + window.location.search + window.location.hash).toBe(returnTo);
   } finally {
     await close();
   }
