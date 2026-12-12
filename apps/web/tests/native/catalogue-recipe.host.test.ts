@@ -4,6 +4,7 @@ import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definit
 import { subjectHref } from '../../src/subject/subject-href.ts';
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect, openBrowserSelect } from '../support/browser-select.ts';
+import { loseCommandResponse } from './catalogue-command-response.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -12,7 +13,7 @@ const marker = `nativerecipe${crypto.randomUUID().replaceAll('-', '').replace(/[
 const names = {
   recipe: `${marker} stew`,
   ingredient: '200 g rice',
-  corrected: '300 g rice',
+  corrected: `300 g ${marker} rice`,
   diet: `${marker} diet`,
   food: `${marker} rice grain`,
 };
@@ -255,20 +256,13 @@ test('native Recipe website creation selects structured facts; later per-field c
   await ingredientCorrection.getByRole('textbox', { name: 'Value', exact: true }).fill(names.corrected);
   await ingredientCorrection.getByRole('button', { name: 'Review this recipe' }).click();
 
-  let dropped: { status: number; body: string } | undefined;
-  const dropFirst = async (route: import('playwright').Route) => {
-    if (!dropped && route.request().method() === 'POST') {
-      const response = await route.fetch();
-      dropped = { status: response.status(), body: await response.text() };
-      await route.abort('failed');
-      return;
-    }
-    await route.continue();
-  };
-  await page.route('**/_serverFn/**', dropFirst);
-  await ingredientCorrection.getByRole('button', { name: 'Submit proposal' }).click();
   const retry = ingredientCorrection.getByRole('button', { name: m.correction_retry(), exact: true });
-  await retry.waitFor({ state: 'visible' });
+  await loseCommandResponse(
+    page,
+    names.corrected,
+    () => ingredientCorrection.getByRole('button', { name: m.correction_submit(), exact: true }).click(),
+    retry,
+  );
   await cookCorrection
     .getByRole('status')
     .filter({ hasText: m.correction_proposed() })
@@ -278,14 +272,12 @@ test('native Recipe website creation selects structured facts; later per-field c
     .getByRole('status')
     .filter({ hasText: m.correction_proposed() })
     .waitFor({ state: 'visible' });
-  await page.unroute('**/_serverFn/**', dropFirst);
-  expect(dropped?.status).toBe(201);
 
   await stack.syncKernelRequests();
   const proposals = candidatePosts(id!);
   expect(proposals.map((request) => request.responseStatus)).toEqual([201, 201, 201]);
-  expect(proposals[0]?.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
-  expect(proposals[1]?.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
+  expect(proposals[0]?.idempotencyKey).toMatch(/^"[0-9a-f-]{36}"$/i);
+  expect(proposals[1]?.idempotencyKey).toMatch(/^"[0-9a-f-]{36}"$/i);
   expect(proposals[1]?.idempotencyKey).toBe(proposals[2]?.idempotencyKey);
   expect(proposals[1]?.body).toBe(proposals[2]?.body);
   expect(proposals[1]?.idempotencyKey).not.toBe(proposals[0]?.idempotencyKey);
