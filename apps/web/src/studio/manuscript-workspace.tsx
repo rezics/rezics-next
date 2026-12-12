@@ -4,7 +4,7 @@ import { AuthoringDepartureBoundary } from '../threads/authoring-departure';
 import { m } from '../paraglide/messages.js';
 import { sameHostedTarget, type HostedOwnedBook } from './hosted-contract';
 import type { EditableHostedChapter, HostedDraftPointVisit } from './hosted-draft-points';
-import { ManuscriptEditor } from './manuscript-editor';
+import { ManuscriptEditor, ManuscriptEnded } from './manuscript-editor';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { ManuscriptList } from './manuscript-editor-history';
 import { manuscriptReaderCurrent, type ManuscriptBinding, type ManuscriptSelection } from './manuscript-editor-visit';
@@ -71,7 +71,7 @@ export function ManuscriptChapterEditor({ owner, chapter, outline, onBack, ...pr
     state.outlineAddress.catalogueId !== owner.item.catalogueId ||
     !current()
   )
-    return <p role="alert">{m.studio_workspace_ended({}, { locale: props.locale })}</p>;
+    return <ManuscriptEnded locale={props.locale} />;
   return (
     <ManuscriptWorkspace
       {...props}
@@ -138,7 +138,7 @@ function ManuscriptTools({ owner, point, ...props }: WorkspaceProps) {
     }
   }, [selection, listing]);
   if (!alive || ended || source !== props.source || binding.csrfToken !== props.csrfToken)
-    return <p role="alert">{m.studio_workspace_ended({}, { locale })}</p>;
+    return <ManuscriptEnded locale={locale} />;
   const active = point?.selection ?? selection;
   const options = { locale };
   return (
