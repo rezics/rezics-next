@@ -47,6 +47,7 @@ test('selection review hydrates to a phone sheet, crosses to Base UI dialog and 
   };
   const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
 
+  let previews = 0;
   function Harness() {
     const [open, setOpen] = useState(true);
     const [status, setStatus] = useState('reading');
@@ -75,7 +76,7 @@ test('selection review hydrates to a phone sheet, crosses to Base UI dialog and 
           hydrated
           episodeKey="selected-set-1"
           onStatusChange={setStatus}
-          onReviewStatus={() => undefined}
+          onReviewStatus={() => previews++}
           launcher={launcher}
           isCurrent={() => true}
         />
@@ -96,9 +97,12 @@ test('selection review hydrates to a phone sheet, crosses to Base UI dialog and 
     expect(host.querySelector('output')?.getAttribute('data-mobile')).toBe('true');
     expect(browser.document.querySelector('[data-slot="drawer-popup"]')).not.toBeNull();
     expect(browser.document.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+    const first = browser.document.querySelector('[data-selection-review-entry="subject-1"]');
+    expect(first?.textContent).toContain('Current work');
+    expect(first?.textContent).toContain('subject-1');
     const choice = selectTrigger(browser.document);
     choice.focus();
-    await chooseSelect(choice, 'paused');
+    await chooseSelect(choice, 'Paused');
     expect(selectValue(choice)).toBe('paused');
 
     await act(async () => {
@@ -138,6 +142,7 @@ test('selection review hydrates to a phone sheet, crosses to Base UI dialog and 
         ),
     );
     expect(browser.document.activeElement).toBe(host.querySelector('button'));
+    expect(previews).toBe(0);
     expect(browser.document.querySelector('[data-slot="dialog-content"]')).toBeNull();
   } finally {
     if (root) await act(async () => root?.unmount());

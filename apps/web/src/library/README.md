@@ -355,18 +355,21 @@ cover the exact handoff, update and return, failure recovery, and viewer retirem
 
 # Library selection review
 
-The private shelf selects only the currently supplied rows, in visible order, up to 100. The Select page button
-stays in place for keyboard focus. The shared SelectionBar announces the count, keeps Review and Clear reachable
-and places secondary actions in its phone menu. The review lists each selected title and exact subject identity,
+The private shelf offers selection for admitted status, removal, correction or label actions. Status, removal and
+correction reviews use the current page. Label selection can persist across pages of the same view. Select page keeps
+keyboard focus. The selection bar announces the count, keeps Review and Clear reachable and places secondary
+actions in its phone menu. The review lists each selected title and exact subject identity,
 explains unavailable status access and offers only status choices shared by the selected profiles. Review retains the
-still-current selection and returns focus to its live launcher; a changed row identity, state, selection, session or
+selection and returns focus to its live launcher. A changed row identity, state, selection, session or
 route invalidates the review and suppresses focus restoration into a retired visit.
 
 Status and removal reviews remain presentation adapters over their existing native preview, confirmation, retry,
-recovery and Undo owners. Results group each supplied per-item outcome as applied, no effect, conflict, denied,
-cancelled, failed, pending or uncertain. Uncertain results remain distinct and retain the existing exact-key retry;
-presentation does not resubmit, infer atomicity or call producers when a review or result is opened. Selection is
-bounded by 100 loaded entries; it never enumerates matching rows or hydrates extra row details.
+recovery and Undo owners. A complete set of outcomes replaces the target list. When results can be read, the
+completed review links to the original operation for its exact ID, deadlines and recovery actions. Results group
+each supplied per-item outcome as applied, no effect,
+conflict, denied, cancelled, failed, pending or uncertain. Uncertain results retain the existing exact-key retry.
+Presentation does not resubmit, infer atomicity or call producers when a review or result is opened. Selection is
+bounded by 100 loaded entries. It never enumerates matching rows or hydrates extra row details.
 
 The shell's measured phone navigation clearance offsets the fixed selection bar. Its SSR fallback includes safe-area
 inset once; the measured navigation height already includes that inset. Desktop and standalone modes use zero

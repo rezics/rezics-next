@@ -31,7 +31,6 @@ import {
   selectableEntry,
   shelfSelectionLimit,
   shelfStateIntent,
-  type ShelfOutcome,
   type ShelfStateIntent,
   type ShelfLabelIntent,
   type ShelfLabelOutcome,
@@ -237,7 +236,6 @@ export function useShelfRows(
     },
     [invalidateBulkStatusReview],
   );
-  const [outcomes, setOutcomes] = useState<ShelfOutcome[]>([]);
   const stateCommands = useRef(
     new WeakMap<ShelfStateIntent, { headers: Headers; send: typeof savePersonalLibraryEntry }>(),
   );
@@ -358,9 +356,6 @@ export function useShelfRows(
     });
     currentRows.current = next;
     setRows(next);
-    if (state) {
-      setOutcomes([]);
-    }
     if (bulk) invalidateBulkStatusReview(false);
     if (remove) setRemoving(null);
   }
@@ -473,23 +468,28 @@ export function useShelfRows(
     return release;
   };
 
-  /** Shared by single-row changes, selected-page commands and deliberate same-key recovery. */
-  const transition = async (intent: ShelfStateIntent): Promise<{ status: ShelfOutcome['status']; stop?: boolean }> => {
-    if (!isCurrent() || !stateCurrent()) return { status: 'not-attempted', stop: true };
+  const removeSelection = (subjectId: string) => {
+    if (labelSelection) {
+      labelSelection.remove(subjectId);
+      invalidateBulkStatusReview();
+    } else setSelected((current) => current.filter((id) => id !== subjectId));
+  };
+  /** A single entry change and its exact retry share the same captured command. */
+  const transition = async (intent: ShelfStateIntent) => {
+    if (!isCurrent() || !stateCurrent()) return;
     const row = currentRows.current.find((item) => item.entry.subjectId === intent.subjectId);
-    if (!row || row.unknownRemove || row.unknownLabelIntent || !matchesShelfIntent(row.entry, intent))
-      return { status: 'not-attempted' };
+    if (!row || row.unknownRemove || row.unknownLabelIntent || !matchesShelfIntent(row.entry, intent)) return;
     let command = stateCommands.current.get(intent);
     if (!command) {
       const requestHeaders = captureMutationHeaders();
-      if (!requestHeaders) return { status: 'not-attempted', stop: true };
+      if (!requestHeaders) return;
       command = { headers: requestHeaders, send: savePersonalLibraryEntry };
       stateCommands.current.set(intent, command);
     }
     patch(intent.subjectId, (current) => ({ ...current, unknownIntent: intent }));
     try {
       const result = await command.send({ data: intent, headers: new Headers(command.headers) });
-      if (!isCurrent() || !stateCurrent()) return { status: 'unknown', stop: true };
+      if (!isCurrent() || !stateCurrent()) return;
       if (result.ok && result.entry && result.entry.subjectId === intent.subjectId) {
         summaryAcknowledged?.();
         const saved = result.entry;
@@ -509,7 +509,8 @@ export function useShelfRows(
           conflict: false,
           failure: null,
         }));
-        return { status: 'changed' };
+        removeSelection(intent.subjectId);
+        return;
       }
       if (!result.ok && result.reason === 'conflict') {
         patch(intent.subjectId, (current) => ({
@@ -517,17 +518,17 @@ export function useShelfRows(
           conflict: true,
           failure: null,
         }));
-        return { status: 'conflicted' };
+        return;
       }
       if (!result.ok && result.reason === 'missing') {
         patch(intent.subjectId, () => null);
-        return { status: 'failed' };
+        return;
       }
       if (!result.ok && result.reason !== 'unavailable') {
         // A refused replay cannot establish whether the earlier, unanswered command committed.
         if (row.unknownIntent) {
           patch(intent.subjectId, (current) => ({ ...current, failure: failureOf(result.reason) }));
-          return { status: 'unknown', stop: ['closed', 'denied', 'signed-out'].includes(result.reason) };
+          return;
         }
         patch(intent.subjectId, (current) => {
           const next = { ...current };
@@ -539,14 +540,13 @@ export function useShelfRows(
             failure: failureOf(result.reason),
           };
         });
-        return { status: 'failed', stop: ['closed', 'denied', 'signed-out'].includes(result.reason) };
+        return;
       }
     } catch {
       // Transport loss says nothing about whether the native command committed.
     }
-    if (!isCurrent() || !stateCurrent()) return { status: 'unknown', stop: true };
+    if (!isCurrent() || !stateCurrent()) return;
     patch(intent.subjectId, (current) => ({ ...current, failure: 'unavailable', unknownIntent: intent }));
-    return { status: 'unknown' };
   };
 
   const selectable = (entry: PersonalLibraryEntry) =>
@@ -559,12 +559,6 @@ export function useShelfRows(
     title: entry.subject ? displayLibraryTitle(entry.subject.label, locale).text : m.library_subject_unavailable(),
     cursor,
   });
-  const removeSelection = (subjectId: string) => {
-    if (labelSelection) {
-      labelSelection.remove(subjectId);
-      invalidateBulkStatusReview();
-    } else setSelected((current) => current.filter((id) => id !== subjectId));
-  };
   const select = (subjectId: string, value: boolean) => {
     const entry = currentRows.current.find((row) => row.entry.subjectId === subjectId)?.entry;
     if (!isCurrent() || (busy.current && !labelWork.snapshot().running) || !entry || !selectable(entry)) return false;
@@ -583,13 +577,6 @@ export function useShelfRows(
     setSelected((current) => [...current, subjectId]);
     return false;
   };
-  const record = (subjectId: string, status: ShelfOutcome['status']) => {
-    if (!isCurrent() || !stateCurrent()) return;
-    setOutcomes((current) =>
-      current.map((outcome) => (outcome.subjectId === subjectId ? { ...outcome, status } : outcome)),
-    );
-    if (status === 'changed' || status === 'unchanged') removeSelection(subjectId);
-  };
   const changeState = async (subjectId: string, value: string) => {
     const row = currentRows.current.find((item) => item.entry.subjectId === subjectId);
     if (
@@ -607,7 +594,7 @@ export function useShelfRows(
     const release = lock(stateCurrent);
     if (!release) return;
     try {
-      record(subjectId, (await transition(intent)).status);
+      await transition(intent);
     } finally {
       release();
     }
@@ -628,7 +615,7 @@ export function useShelfRows(
     const release = lock(stateCurrent);
     if (!release) return;
     try {
-      record(subjectId, (await transition(target.intent)).status);
+      await transition(target.intent);
     } finally {
       release();
     }
@@ -1181,7 +1168,6 @@ export function useShelfRows(
     selectedEntries: selectedRows.map((row) => row.entry),
     selected: selectedRows.map((row) => row.entry.subjectId),
     commonStates,
-    outcomes,
     bulkStatusReview: bulkStatusReviewState?.locale === locale && isCurrent() ? bulkStatusReviewState : null,
     bulkStatusReviewChanged,
     bulkStatusError,
