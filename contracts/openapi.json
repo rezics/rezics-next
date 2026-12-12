@@ -738632,6 +738632,24 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "writerOpening": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "revisionId": {
+                          "format": "uuid",
+                          "type": "string"
+                        },
+                        "securityRevision": {
+                          "pattern": "^[1-9][0-9]*$",
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "revisionId",
+                        "securityRevision"
+                      ],
+                      "type": "object"
                     }
                   },
                   "required": [

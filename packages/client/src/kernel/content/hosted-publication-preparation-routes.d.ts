@@ -18626,6 +18626,10 @@ export declare function hostedPublicationPreparationRoutes(app: ReturnType<typeo
                                     revisionId: string;
                                 } | null;
                                 canChange?: true;
+                                writerOpening?: {
+                                    revisionId: string;
+                                    securityRevision: string;
+                                };
                                 canClear?: true;
                             };
                             400: Response | {
@@ -41005,6 +41009,10 @@ export declare function hostedPublicationActivationRoutes(app: ReturnType<typeof
                                     revisionId: string;
                                 } | null;
                                 canChange?: true;
+                                writerOpening?: {
+                                    revisionId: string;
+                                    securityRevision: string;
+                                };
                                 canClear?: true;
                             };
                             400: Response | {

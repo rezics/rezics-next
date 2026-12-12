@@ -18635,6 +18635,10 @@ export declare function contentRoutes(app: ReturnType<typeof definitionRoutes>, 
                                     revisionId: string;
                                 } | null;
                                 canChange?: true;
+                                writerOpening?: {
+                                    revisionId: string;
+                                    securityRevision: string;
+                                };
                                 canClear?: true;
                             };
                             400: Response | {

@@ -18625,6 +18625,10 @@ export declare function hostedChapterRoutes(app: ReturnType<typeof contentRoutes
                                     revisionId: string;
                                 } | null;
                                 canChange?: true;
+                                writerOpening?: {
+                                    revisionId: string;
+                                    securityRevision: string;
+                                };
                                 canClear?: true;
                             };
                             400: Response | {
