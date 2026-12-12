@@ -857,7 +857,10 @@ test('native preflight shares large-Book participant and ancestor frontiers, inc
   expect(selection.source.chapterCount).toBe(3000n);
   expect(selection.before?.chapterCount).toBe(0n);
   expect(selection.sourceAncestors.map(({ occurrenceId }) => occurrenceId)).toEqual([fixture.parentA, fixture.outer]);
-  expect(selection.destinationAncestors.map(({ occurrenceId }) => occurrenceId)).toEqual([fixture.outer]);
+  expect(selection.destinationAncestors.map(({ occurrenceId }) => occurrenceId)).toEqual([
+    fixture.parentB,
+    fixture.outer,
+  ]);
   expect(fixture.siblingRootBatches).toEqual([
     [null, fixture.source, fixture.parentA, fixture.parentB, fixture.empty, fixture.outer],
   ]);
