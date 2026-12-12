@@ -22,10 +22,12 @@ import {
 import { basename } from 'node:path';
 import type { StoredInstance } from '../instances.ts';
 import { planModChange, readLoader, type LoaderAccess, type LoaderRequest } from './mods.ts';
+import { ExtensionCatalogue } from './catalogue.ts';
 import { ExtensionRegistry } from './registry.ts';
 import { evaluateProvider } from './runtime.ts';
 
 type Ports = {
+  catalogUrl?: string;
   profile: string;
   fetcher: typeof fetch;
   find: (id: string) => Promise<StoredInstance>;
@@ -135,9 +137,11 @@ function resolveContributions(state: WorkbenchState, instance?: StoredInstance) 
 }
 
 export class Workbench {
+  readonly catalogue: ExtensionCatalogue;
   private readonly registry: ExtensionRegistry;
   constructor(private readonly ports: Ports) {
-    this.registry = new ExtensionRegistry(ports.profile, ports.fetcher);
+    this.catalogue = new ExtensionCatalogue(ports.catalogUrl, ports.fetcher);
+    this.registry = new ExtensionRegistry(ports.profile, ports.fetcher, this.catalogue);
   }
 
   list() {

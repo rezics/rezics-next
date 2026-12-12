@@ -132,6 +132,7 @@ export function createDesktopRpc(
       const contents = getWindow()?.webContents;
       if (contents && !contents.isDestroyed()) contents.send(modFolderChangedChannel, id);
     },
+    device.authorize,
   );
   const gameImport = libraryImportDesktop(core.libraryImport, pick, publishInstalled);
   const cloud = cloudRpc({

@@ -50,8 +50,10 @@ means an installation that passed validation and script compilation. It may stil
 
 A damaged backup cannot be restored. A damaged active record is isolated for
 [local recovery](extension-sdk.md#recover-an-installation). The profile stores checksums to detect
-damage. Anyone able to rewrite the whole profile can also replace local checksums. There is no
-publisher signature, revocation service or multi-version archive.
+damage. Anyone able to rewrite the whole profile can also replace local checksums.
+[Signed REZICS listings](marketplace.md#rezics-catalogue-boundary) retain the publisher proof with
+both copies. Launcher verifies the signature locally when reading them. Check the status of either
+copy on demand for withdrawal or revocation. A local file or direct GitHub release has no such proof.
 
 ## Authors and agents
 

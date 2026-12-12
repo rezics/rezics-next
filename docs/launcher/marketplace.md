@@ -1,8 +1,8 @@
 # Find and share Launcher extensions
 
-Open **Extensions** to try an included example, review a public GitHub release or open a local
-`.rezext` file. All three routes use the same [permission review](extension-trust.md) and require
-a separate install confirmation. You can do this without a REZICS account.
+Open **Extensions** to browse signed REZICS listings, try an included example, review a public GitHub
+release or open a local `.rezext` file. Each route uses the same [permission review](extension-trust.md)
+and requires separate install confirmation. Discovery and installation work without a REZICS account.
 
 ## Browse on this device
 
@@ -108,15 +108,37 @@ local installation available.
 
 ## REZICS catalogue boundary
 
-The [Kernel catalogue](../../services/kernel/src/launcher/README.md) already supports public package
-search, immutable release metadata, curated publication, withdrawal and optional Subject links for
-native games, Minecraft mods and Overlay panels. Its browser handoff addresses native games.
-A workbench manifest has a different contract. This desktop flow uses GitHub and local files directly.
+Choose **Search REZICS** to send a title prefix or leave the box empty to browse. Use **REZICS
+releases** to see published versions for one extension. These reads are anonymous. Typing, opening
+Extensions and loading an installed profile never send a query. The [Kernel catalogue](../../services/kernel/src/launcher/README.md)
+owns publisher admission, publishing, reports and moderation for `workbench-extension` listings.
+The package ID is the manifest ID. Each release points to one GitHub asset.
 
-A future REZICS listing would need an admitted workbench extension kind, a stable repository and asset
-reference with digest, target and compatibility metadata, publisher attribution, and a reporting and
-withdrawal process. Withdrawal should remove the listing while preserving the player's installation
-and independent distribution routes. No Kernel or Web change is required for the desktop flow.
+1. Read the publisher name, repository, tag, asset, targets and SHA-256. Choose **Review** on a specific
+   version. Launcher requests its current status and publisher from REZICS and the exact asset from
+   GitHub. **Publisher and signature** shows the account, Ed25519 public key, signature and asset URL.
+   Compare them with information from the author. A signed release can still request unwanted access.
+2. Launcher verifies the signature over the release and reconstructs the signed content locally from
+   the downloaded bytes. This binds the repository, release and asset IDs, URL, byte count, digest,
+   manifest ID, version, targets, dependencies and permissions. Review the effects and any dependency
+   blockers, then install or cancel. Confirmation repeats verification and checks publication again
+   after downloading. An unavailable, withdrawn, revoked or changed listing stops a new installation.
+3. For a listed installation, open **REZICS releases** again to review a replacement. Check changes
+   to the publisher, permissions and affected extensions. **Check GitHub directly** uses the independent
+   GitHub route. A direct update has no REZICS proof. Each saved copy retains its own source and proof
+   in the local profile. [Review rollback](extension-trust.md#updating-and-rolling-back) works offline.
+
+**Check REZICS status** and **Check rollback status** send only the selected package ID and tag to
+REZICS. A result describes that signed version at the last check. Withdrawal removes a release from
+discovery. Revocation also shows the reason. Disable or remove a revoked extension and avoid restoring
+a revoked backup. Neither action by a curator changes local files, enabled preferences or independent
+distribution. Losing connectivity leaves the local profile usable.
+
+Choose **Report release** on a version or installed copy, describe the problem on one line and choose
+**Send report**. Reporting requires a connected REZICS account with `launcher:report`. Only submission
+uses the device credential. REZICS receives the account, exact release reference and message. Keep
+private information out of the report. A successful submission returns a report ID. Changing accounts
+discards an open draft. No report is queued in offline mode.
 
 ## Acceptance
 
@@ -131,16 +153,29 @@ and independent distribution routes. No Kernel or Web change is required for the
    Check that the repository link and exact release link differ. In another profile, paste the release link,
    reject a deliberately wrong digest, then review with the correct digest and confirm installation.
    A repository without a compatible release should stop at review. No publishing is needed for this check.
+5. With a signed fixture, search by title prefix and open a specific release. Change the repository ID
+   or a signed permission and confirm review fails. Revoke the release during confirmation and verify
+   the installed copy survives. Install a different signed update and restore its predecessor offline.
+6. Check a revoked version, read its reason and disable the local copy. Submit a fixture report with
+   an approved account. Confirm a switched account cannot submit the first account's draft.
 
 For deterministic checks from the repository root, run
 
 ```sh
-bun test ./packages/launcher-core/test/marketplace.test.ts ./apps/launcher/src/main/marketplace.test.ts ./apps/launcher/src/renderer/marketplace.test.tsx ./apps/launcher/src/renderer/marketplace-dependencies.test.tsx ./apps/launcher/src/renderer/workbench.test.tsx
+bun test ./apps/launcher/src/main/extension-catalogue.test.ts ./packages/launcher-core/test/marketplace.test.ts ./apps/launcher/src/main/marketplace.test.ts ./apps/launcher/src/renderer/marketplace.test.tsx ./apps/launcher/src/renderer/marketplace-dependencies.test.tsx ./apps/launcher/src/renderer/workbench.test.tsx
 ```
 
-The tests use synthetic GitHub responses and a disposable profile. They do not require a live listing.
+The tests use synthetic registry and GitHub responses and a disposable profile. They do not require a live listing.
 
 ## Cost
+
+### Browse signed extensions
+
+One search or version page reads at most 25 items. Each catalogue response is limited to 5 MiB and
+20 seconds. Review and installation read one package and one status each, plus a final status check
+on installation. The [GitHub limits](github-releases.md#github-request-limits) apply independently.
+A report checks the exact release before one authenticated write. No action scans every installation
+over the network.
 
 ### Search public repositories
 

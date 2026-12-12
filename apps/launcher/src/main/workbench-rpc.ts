@@ -3,21 +3,28 @@ import type { Launcher, LoaderRequest } from '@rezics/launcher-core';
 import type { MarketplaceApi } from '../shared/marketplace';
 import { marketplaceRpc } from './marketplace';
 import type { DesktopRpcHandlers, PickOpenPath } from './rpc-types';
-import { optionalText, text } from './rpc-values';
+import { optionalText, record, releaseReference, text } from './rpc-values';
 import { extensionEdit, invocation, loaderSelection, modRequest } from './workbench-values';
+
+function selection(input: unknown) {
+  const fields = record(input);
+  return { ...releaseReference(fields), signature: text(fields.signature, 86) };
+}
 
 export function workbenchRpc(
   workbench: Launcher['workbench'],
   pick: PickOpenPath,
   changed: () => void,
   modsChanged: (instanceId: string) => void,
+  authorize?: (scopes: readonly string[]) => Promise<{ accountId: string; token: string; signal: AbortSignal }>,
 ) {
   let extension: { source: ExtensionSource; revision: string } | undefined;
   let mods: { request: LoaderRequest; revision: string } | undefined;
   let generation = 0;
+  let windowRequests = new AbortController();
 
   async function preview(source: ExtensionSource, epoch: number) {
-    const review = await workbench.preview(source);
+    const review = await workbench.preview(source, windowRequests.signal);
     if (generation !== epoch) throw new Error('Review the extension in the current window.');
     extension = { source, revision: review.revision };
     return review;
@@ -33,6 +40,28 @@ export function workbenchRpc(
   const market = marketplaceRpc(preview, () => generation);
   const handlers: Pick<DesktopRpcHandlers, keyof WorkbenchDesktopApi | keyof MarketplaceApi> = {
     ...market.handlers,
+    async searchExtensionCatalogue(query, cursor) {
+      return workbench.catalogue.search(text(query, 80, true), optionalText(cursor, 4096), windowRequests.signal);
+    },
+    async listExtensionVersions(id, cursor) {
+      return workbench.catalogue.releases(text(id, 97), optionalText(cursor, 4096), windowRequests.signal);
+    },
+    async previewListedExtension(input) {
+      return preview({ kind: 'catalogue', ...selection(input) }, generation);
+    },
+    async checkExtensionListing(input) {
+      return workbench.catalogue.status(selection(input), windowRequests.signal);
+    },
+    async reportExtensionListing(input, reason, accountId) {
+      const ref = selection(input);
+      const message = text(reason, 1000);
+      const expected = text(accountId, 128);
+      const window = windowRequests.signal;
+      if (!authorize) throw new Error('Sign in to REZICS to report this release.');
+      const session = await authorize(['launcher:report']);
+      if (session.accountId !== expected) throw new Error('Account changed. Review the report again.');
+      return workbench.catalogue.report(ref, message, session.token, AbortSignal.any([window, session.signal]));
+    },
     listWorkbenchExtensions: () => workbench.list(),
     async chooseWorkbenchExtension() {
       const epoch = generation;
@@ -56,7 +85,7 @@ export function workbenchRpc(
     },
     async installWorkbenchExtension(revision) {
       if (!extension || extension.revision !== revision) throw new Error('Review this extension again.');
-      const review = await workbench.install(extension.source, extension.revision);
+      const review = await workbench.install(extension.source, extension.revision, windowRequests.signal);
       if (extension?.revision === revision) extension = undefined;
       changed();
       return review;
@@ -88,6 +117,8 @@ export function workbenchRpc(
     handlers,
     abandon() {
       market.abandon();
+      windowRequests.abort();
+      windowRequests = new AbortController();
       generation++;
       extension = undefined;
       mods = undefined;

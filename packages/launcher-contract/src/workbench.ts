@@ -29,10 +29,15 @@ export type GitHubExtensionSource = {
   sha256: string;
   url: string;
 };
+export type CatalogueSelection = { packageId: string; releaseId: string; signature: string };
+export type CatalogueReceipt = { publisher: string; accountId: string; publicKey: string; signature: string };
 export type ExtensionSource =
+  | ({ kind: 'catalogue' } & CatalogueSelection)
   | { kind: 'file'; file: string }
   | { kind: 'github'; url: string; sha256?: string; updateId?: string };
-export type ExtensionOrigin = GitHubExtensionSource | { kind: 'file'; sha256: string };
+export type ExtensionOrigin =
+  | (GitHubExtensionSource & { catalogue?: CatalogueReceipt })
+  | { kind: 'file'; sha256: string };
 type Contribution = { id: string; title: string };
 export type ExtensionGame = Contribution & { executable: string; collection?: boolean };
 export type ExtensionResource = Contribution & {
