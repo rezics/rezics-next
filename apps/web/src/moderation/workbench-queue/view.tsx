@@ -13,7 +13,7 @@ import type { ReportQueueAction } from '../reports-view-action';
 import { WorkbenchAppeal } from '../workbench-appeal';
 import { returnFromWorkbenchHistory, WorkbenchHistory } from '../workbench-history';
 import { WorkbenchReportSelect, WorkbenchSelection } from '../workbench-selection';
-import { WorkbenchTriageSummary, WorkbenchTriageDetails, workbenchTriageIdentity } from '../workbench-triage';
+import { WorkbenchTriageCase, workbenchTriageIdentity } from '../workbench-triage';
 import { ModerationScope, moderationControl, moderationLink } from '../presentation';
 import { BoardReturn, boardLabel } from '../board-moderation-header';
 import { WorkbenchNavigation, queueLabel } from './navigation';
@@ -146,10 +146,7 @@ function CaseRow({
           {selection && item.kind === 'report' ? (
             <WorkbenchReportSelect controller={selection} reportId={item.id} number={number} />
           ) : null}
-          <WorkbenchTriageSummary item={item} />
-          <div className="rounded-lg bg-muted/30 p-3">
-            <WorkbenchTriageDetails item={item} identity={identity} />
-          </div>
+          <WorkbenchTriageCase item={item} identity={identity} />
         </div>
         {caseLink(item)}
       </div>
@@ -331,17 +328,11 @@ export function WorkbenchView({
                         ),
                       }
                     : {})}
-                  admitted={admitted}
                 />
               </div>
             </>
           ) : (
-            <>
-              <PageHeading>{m.moderation_workbench_heading()}</PageHeading>
-              <p className="max-w-prose text-sm leading-relaxed text-muted-foreground sm:max-w-md">
-                {m.moderation_workbench_intro()}
-              </p>
-            </>
+            <PageHeading>{m.moderation_workbench_heading()}</PageHeading>
           )}
         </div>
       </header>

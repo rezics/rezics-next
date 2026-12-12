@@ -112,7 +112,6 @@ export const LaterWindowCaseReturn: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await expect(view.getByText('Community help and discussion')).toBeVisible();
-    await expect(view.getByText(m.moderation_admission_current())).toBeVisible();
     const row = within(canvasElement.querySelector<HTMLElement>('[data-workbench-frame] li')!);
     await expect(
       row.getByText('Repeated private messages were posted after the author asked for them to stop.'),

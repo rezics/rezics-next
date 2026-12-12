@@ -714,13 +714,11 @@ function DecisionVisit({
               {m.decision_current_outcome()}
             </ContentItemHeading>
             <p className="text-xl font-semibold tracking-tight">{outcome}</p>
-            <p className="max-w-prose text-sm leading-6 text-muted-foreground">
-              {appeal
-                ? m.decision_outcome_independent()
-                : revisionRestriction
-                  ? m.decision_revision_effect()
-                  : m.decision_original_effect()}
-            </p>
+            {appeal || revisionRestriction ? (
+              <p className="max-w-prose text-sm leading-6 text-muted-foreground">
+                {appeal ? m.decision_outcome_independent() : m.decision_revision_effect()}
+              </p>
+            ) : null}
           </section>
           {decision.appealDeadline ? (
             <dl className="min-w-0 space-y-1 text-sm leading-6 sm:border-s sm:ps-6">
@@ -742,7 +740,7 @@ function DecisionVisit({
               {m.decision_original_heading()}
             </ContentItemHeading>
             <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm leading-6 text-muted-foreground">
-              <p>{revisionRestriction ? originalStatus : m.decision_original_action()}</p>
+              {appeal ? <p>{revisionRestriction ? originalStatus : m.decision_original_action()}</p> : null}
               <p>
                 {m.decision_decided_label()} <DecisionTime instant={decision.decidedAt} now={now} locale={locale} />
               </p>
@@ -764,7 +762,6 @@ function DecisionVisit({
               </Badge>
               {context?.state === 'available' ? (
                 <div className="mt-3 min-w-0 space-y-2 wrap-anywhere text-sm">
-                  <p className="text-muted-foreground">{m.decision_target_available()}</p>
                   {context.kind === 'thread' ? (
                     <a
                       className={`${moderationLink} min-h-11`}
@@ -777,7 +774,9 @@ function DecisionVisit({
                     >
                       {context.threadTitle || m.threads_untitled()}
                     </a>
-                  ) : null}
+                  ) : (
+                    <p className="text-muted-foreground">{m.decision_target_available()}</p>
+                  )}
                 </div>
               ) : (
                 <p className="text-sm leading-6 text-muted-foreground">
@@ -874,20 +873,11 @@ function DecisionVisit({
                 disabled={sending || locked}
                 rows={5}
                 className="min-h-36 text-base leading-6 wrap-anywhere"
-                aria-describedby="appeal-count appeal-hint"
+                aria-describedby="appeal-count"
                 aria-invalid={feedback === 'invalid' || count > 2000}
               />
               <p id="appeal-count" className="text-end text-xs text-muted-foreground tabular-nums">
                 {m.decision_appeal_count({ count })}
-              </p>
-              <p id="appeal-hint" className="text-xs leading-6 text-muted-foreground">
-                {m.decision_authority_hint()}
-              </p>
-              <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                {m.moderation_case_details_decision_id()}:{' '}
-                <code dir="ltr" className="select-text break-all">
-                  {decision.id}
-                </code>
               </p>
               <div className="grid gap-3 sm:flex sm:flex-wrap sm:items-center">
                 <Button

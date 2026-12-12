@@ -393,13 +393,7 @@ function ReportsView({
         activeTab={tab}
         admitted={state === 'ready' && !retired && isCurrent?.() !== false}
         title={m.moderation_reports_heading()}
-        description={
-          postId
-            ? m.moderation_queue_post_scope()
-            : threadId
-              ? m.moderation_thread_filter()
-              : m.moderation_queue_board_scope()
-        }
+        description={postId ? m.moderation_queue_post_scope() : threadId ? m.moderation_thread_filter() : undefined}
       />
       <section className="min-w-0 space-y-2" aria-labelledby={`${controlsId}-heading`}>
         <h2 id={`${controlsId}-heading`} className="sr-only">

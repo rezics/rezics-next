@@ -30,7 +30,7 @@ import { browserObservation } from '../reader/lifetime/index';
 import type { ReporterStatus } from './reporter-status-model';
 import { csrfHeaders } from '../threads/composer';
 import { ModerationReference } from './presentation';
-import { ReportTime, submittedReason } from './report-submission';
+import { ReportTime, submittedReason } from '../report/submission';
 
 type StatusReturn = {
   returnHref?: string;
@@ -372,7 +372,7 @@ export function ReporterStatusView({
               explanation: m.reporter_status_withdrawn_explanation(),
               icon: CircleMinus,
             }
-          : { label: m.reporter_status_pending(), explanation: m.reporter_status_pending_explanation(), icon: Clock3 };
+          : { label: m.reporter_status_pending(), explanation: null, icon: Clock3 };
   const StatusIcon = status.icon;
   const targetKind = {
     account: m.public_account_heading,
@@ -392,6 +392,7 @@ export function ReporterStatusView({
               {m.reporter_status_heading()}
             </h1>
             <Badge
+              aria-live="polite"
               variant={report.outcome === 'actioned' ? 'default' : 'secondary'}
               className="h-auto min-h-5 max-w-full whitespace-normal wrap-anywhere"
             >
@@ -399,9 +400,7 @@ export function ReporterStatusView({
               {status.label}
             </Badge>
           </div>
-          <p className="max-w-prose text-base leading-7" aria-live="polite">
-            {status.explanation}
-          </p>
+          {status.explanation ? <p className="max-w-prose text-base leading-7">{status.explanation}</p> : null}
         </div>
         <div className="flex flex-wrap gap-2">
           {onRefresh ? (
@@ -429,7 +428,7 @@ export function ReporterStatusView({
             {m.reporter_status_timeline()}
           </ContentItemHeading>
           <ol aria-label={m.reporter_status_timeline()} className="grid gap-5 sm:grid-cols-2 md:grid-cols-1">
-            <li className="relative flex gap-3 after:absolute after:start-2.5 after:top-7 after:-bottom-4 after:border-s after:border-border sm:after:hidden md:after:block">
+            <li className="flex gap-3">
               <Check className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
               <div className="min-w-0 space-y-1">
                 <p className="font-medium">{m.reporter_status_submitted()}</p>
@@ -438,17 +437,13 @@ export function ReporterStatusView({
                 </p>
               </div>
             </li>
-            <li className="flex gap-3">
-              <StatusIcon className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-              <div className="min-w-0 space-y-1">
-                <p className="font-medium">
-                  {report.outcome === null
-                    ? m.reporter_status_awaiting_review()
-                    : report.outcome === 'withdrawn'
-                      ? m.moderation_queue_resolved_at()
-                      : m.reporter_status_reviewed()}
-                </p>
-                {report.outcome !== null ? (
+            {report.outcome !== null ? (
+              <li className="flex gap-3">
+                <StatusIcon className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <div className="min-w-0 space-y-1">
+                  <p className="font-medium">
+                    {report.outcome === 'withdrawn' ? m.moderation_queue_resolved_at() : m.reporter_status_reviewed()}
+                  </p>
                   <p className="text-sm leading-6 text-muted-foreground">
                     {report.resolvedAt ? (
                       <ReportTime instant={report.resolvedAt} />
@@ -456,9 +451,9 @@ export function ReporterStatusView({
                       m.reporter_status_review_time_unavailable()
                     )}
                   </p>
-                ) : null}
-              </div>
-            </li>
+                </div>
+              </li>
+            ) : null}
           </ol>
         </section>
         <div className="min-w-0 space-y-6 md:col-start-1 md:row-start-1">
@@ -475,14 +470,16 @@ export function ReporterStatusView({
               </ContentItemHeading>
               <p className="font-medium">{reason}</p>
             </div>
-            <div className="space-y-2">
-              <ContentItemHeading level={3} className="text-sm font-medium text-muted-foreground">
-                {m.reporter_status_evidence()}
-              </ContentItemHeading>
-              <p className="max-w-prose border-s-2 ps-4 leading-7 whitespace-pre-wrap wrap-anywhere">
-                {report.evidence || m.reporter_status_no_evidence()}
-              </p>
-            </div>
+            {report.evidence ? (
+              <div className="space-y-2">
+                <ContentItemHeading level={3} className="text-sm font-medium text-muted-foreground">
+                  {m.reporter_status_evidence()}
+                </ContentItemHeading>
+                <p className="max-w-prose border-s-2 ps-4 leading-7 whitespace-pre-wrap wrap-anywhere">
+                  {report.evidence}
+                </p>
+              </div>
+            ) : null}
           </section>
           <section className="space-y-3 border-t border-border pt-5" aria-labelledby="reporter-status-target">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -497,11 +494,6 @@ export function ReporterStatusView({
               {report.targetAvailability === 'unavailable'
                 ? m.moderation_target_unavailable()
                 : m.reporter_status_available()}
-            </p>
-            <p className="text-sm leading-6 text-muted-foreground">
-              {report.targetAvailability === 'unavailable'
-                ? m.reporter_status_retained_submission()
-                : m.reporter_status_saved_reference()}
             </p>
           </section>
         </div>

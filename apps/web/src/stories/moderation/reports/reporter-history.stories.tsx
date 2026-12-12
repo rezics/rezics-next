@@ -251,7 +251,6 @@ export const KeyboardHistory: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const report = within(await canvas.findByRole('group', { name: discussion }));
-    await expect(report.getByRole('button', { name: m.reporter_status_view() })).toBeDisabled();
     await expect(report.queryByRole('link', { name: m.reporter_status_view() })).toBeNull();
     const select = report.getByRole('button', { name: m.reporter_history_select() });
     await expect(select).toHaveAttribute('data-report-id', reportId);

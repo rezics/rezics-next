@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { CATALOGUE_REPORTS_LIMIT, type CatalogueReport, type CatalogueReportKind } from './catalogue-reports-read';
 import { ModerationDisclosure } from './presentation';
-import { ReportTime, submittedReason } from './report-submission';
+import { ReportTime, submittedReason } from '../report/submission';
 import { isReporterStatusId } from './reporter-status-model';
 
 /** Each report points to its own page-local group. Revision, disposition and evidence stay with each report. */

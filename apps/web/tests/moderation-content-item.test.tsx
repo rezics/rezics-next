@@ -256,7 +256,14 @@ test('Reports and Appeals compose complete, independently labelled case frames a
       {
         key: `post:${reportRows[0]!.target.id}`,
         kind: 'post' as const,
-        value: { post: { id: reportRows[0]!.target.id, body: linkedTargetBody } },
+        value: {
+          post: {
+            id: reportRows[0]!.target.id,
+            availability: 'available',
+            revisionId: reportId(55),
+            body: linkedTargetBody,
+          },
+        },
       },
       {
         key: `post:${reportRows[1]!.target.id}`,
@@ -302,7 +309,6 @@ test('Reports and Appeals compose complete, independently labelled case frames a
     const sourceLink = first.querySelector('a[href="https://example.test/source"]');
     expect(sourceLink?.textContent).toContain('independently linked source');
     expect(sourceLink?.querySelector('button')).toBeNull();
-    expect(first.querySelectorAll('h3').length).toBeGreaterThanOrEqual(3);
     expect([...first.querySelectorAll('h3')].map((heading) => heading.textContent)).toContain(
       m.moderation_reported_revision_label(),
     );
@@ -320,7 +326,12 @@ test('Reports and Appeals compose complete, independently labelled case frames a
     expect(reviewForm).not.toBeNull();
     expect(reviewForm.textContent).toContain(reportRows[0]!.target.id);
     expect(reviewForm.textContent).toContain(reportRows[0]!.id);
-    expect(reviewForm.textContent).toContain(m.moderation_action_review_hint());
+    expect(reviewForm.textContent).toContain(reportId(55));
+    expect(reviewForm.textContent).not.toContain(reportRows[0]!.revisionId!);
+    expect(reviewForm.textContent).toContain(m.moderation_queue_reason_hint());
+    expect(
+      sourceLink!.compareDocumentPosition(reviewForm) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).not.toBe(0);
     const targetOperand = [...reviewForm.querySelectorAll('code')].find(
       (item) => item.textContent === reportRows[0]!.target.id,
     )!;
@@ -338,6 +349,7 @@ test('Reports and Appeals compose complete, independently labelled case frames a
 
     const resolved = cards[2]!;
     expect(resolved.textContent).toContain(m.moderation_dismissed());
+    expect(resolved.textContent).not.toContain(m.moderation_reported_revision_label());
     expect(resolved.textContent).toContain('Resolved thread target');
     expect([...resolved.querySelectorAll('time')].map((time) => time.getAttribute('datetime'))).toContain(
       reportRows[2]!.resolvedAt,
@@ -372,7 +384,7 @@ test('Reports and Appeals compose complete, independently labelled case frames a
     expect(appealCards.every(Boolean)).toBe(true);
     const pending = appealCards[0]!;
     const resolvedAppeal = appealCards[1]!;
-    expect(pending.querySelector(':scope > header h2')?.textContent).toContain(m.moderation_queue_post());
+    expect(pending.querySelector(':scope > header h2')?.textContent).toContain(m.reporter_status_post());
     expect(pending.textContent).toContain(appeals[0]!.decision.target!.id);
     expect(pending.textContent).toContain(longDecision);
     expect(pending.textContent).toContain(longAppeal);

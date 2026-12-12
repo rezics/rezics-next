@@ -214,17 +214,13 @@ function QueueGeneration({
           <ContentItemHeading level={2} className="text-base font-semibold">
             {m.moderation_reports_empty()}
           </ContentItemHeading>
-          <p className="text-sm text-muted-foreground">
-            {next ? m.moderation_queue_empty_next() : m.moderation_queue_end()}
-          </p>
+          {next ? <p className="text-sm text-muted-foreground">{m.moderation_queue_empty_next()}</p> : null}
         </ContentItemFrame>
       )}
       {next && !snapshot.retired ? (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted-foreground">{m.moderation_queue_next_hint()}</p>
+        <div className="flex flex-wrap justify-end">
           <Button
             variant="outline"
-
             onClick={() => {
               if (!controller.isCurrent()) return;
               requestNavigation(() => onNext?.(next));

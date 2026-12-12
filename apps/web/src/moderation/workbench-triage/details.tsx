@@ -3,62 +3,26 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import type { WorkbenchCase } from '../workbench-queue/read';
-import { workbenchTriageDetailFields, type WorkbenchTriageField } from './labels';
+import { workbenchTriageTime } from './labels';
 import { WorkbenchTriageSummary } from './summary';
 import { moderationControl } from '../presentation';
 
 const control = moderationControl;
 
-function DetailValue({ field }: { field: WorkbenchTriageField }) {
-  if (field.kind === 'time' && field.iso && field.presence === 'present') {
-    return (
-      <time
-        dateTime={field.iso}
-        dir="ltr"
-        className="inline-block max-w-full select-text tabular-nums [overflow-wrap:anywhere]"
-      >
-        {field.value}
-      </time>
-    );
-  }
-  if (field.kind === 'code' && field.presence === 'present') {
-    return (
-      <code dir="ltr" className="break-all">
-        {field.value}
-      </code>
-    );
-  }
+function Reference({ label, value }: { label: string; value: string }) {
   return (
-    <span
-      data-triage-presence={field.presence}
-      className={
-        field.presence === 'present'
-          ? 'whitespace-pre-wrap [overflow-wrap:anywhere]'
-          : 'text-muted-foreground [overflow-wrap:anywhere]'
-      }
-    >
-      {field.value}
-    </span>
+    <div className="min-w-0">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="mt-0.5">
+        <code dir="ltr" className="select-text break-all">
+          {value}
+        </code>
+      </dd>
+    </div>
   );
 }
 
-function DetailList({ item, locale }: { item: WorkbenchCase; locale: string }) {
-  const fields = workbenchTriageDetailFields(item, locale);
-  return (
-    <dl className="mt-3 grid gap-3 text-sm xl:grid-cols-2 xl:gap-x-6 xl:gap-y-3">
-      {fields.map((field) => (
-        <div key={field.key} className="min-w-0">
-          <dt className="text-muted-foreground">{field.label}</dt>
-          <dd className="mt-0.5 max-w-prose min-w-0">
-            <DetailValue field={field} />
-          </dd>
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-export function WorkbenchTriageDetails({
+export function WorkbenchTriageCase({
   item,
   identity,
   locale = getLocale(),
@@ -67,6 +31,10 @@ export function WorkbenchTriageDetails({
   identity: string;
   locale?: string;
 }) {
+  const report = item.kind === 'report';
+  const time = workbenchTriageTime(item.createdAt, locale);
+  const text = report ? item.evidence : item.statement;
+  const textLabel = report ? m.moderation_submitted_evidence_label() : m.moderation_appeal_reason_label();
   const panelId = useId();
   const headingId = useId();
   const openerRef = useRef<HTMLButtonElement>(null);
@@ -117,7 +85,14 @@ export function WorkbenchTriageDetails({
   }
 
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 space-y-2">
+      <WorkbenchTriageSummary item={item} time={time} />
+      {text && !visible ? (
+        <p className="line-clamp-3 max-w-prose text-sm leading-6 whitespace-pre-wrap wrap-anywhere">
+          <span className="sr-only">{textLabel} </span>
+          {text}
+        </p>
+      ) : null}
       <Button
         ref={openerRef}
         type="button"
@@ -143,30 +118,35 @@ export function WorkbenchTriageDetails({
           <h3 id={headingId} className="text-sm font-semibold">
             {m.moderation_workbench_triage_details()}
           </h3>
-          <p className="mt-2 max-w-prose text-sm text-muted-foreground">{m.moderation_workbench_triage_timezone()}</p>
-          <DetailList item={item} locale={locale} />
+          <dl className="mt-3 grid gap-3 text-sm xl:grid-cols-2 xl:gap-x-6">
+            {text ? (
+              <div className="min-w-0 xl:col-span-2">
+                <dt className="text-muted-foreground">{textLabel}</dt>
+                <dd className="mt-1 max-w-prose leading-6 whitespace-pre-wrap wrap-anywhere">{text}</dd>
+              </div>
+            ) : null}
+            <Reference
+              label={report ? m.moderation_queue_details_report_id() : m.moderation_case_details_appeal_id()}
+              value={item.id}
+            />
+            <Reference label={m.moderation_case_details_target_id()} value={item.target.id} />
+            {!report ? (
+              item.decisionId ? (
+                <Reference label={m.moderation_case_details_decision_id()} value={item.decisionId} />
+              ) : (
+                <div>
+                  <dt className="text-muted-foreground">{m.moderation_case_details_decision_id()}</dt>
+                  <dd>{m.moderation_workbench_triage_decision_unavailable()}</dd>
+                </div>
+              )
+            ) : null}
+            {time ? <Reference label={m.moderation_workbench_triage_exact_time()} value={time.iso} /> : null}
+          </dl>
           <Button type="button" variant="outline" className={`${control} mt-4 justify-start`} onClick={close}>
             {m.moderation_workbench_triage_close()}
           </Button>
         </section>
       ) : null}
-    </div>
-  );
-}
-
-export function WorkbenchTriageCase({
-  item,
-  identity,
-  locale,
-}: {
-  item: WorkbenchCase;
-  identity: string;
-  locale?: string;
-}) {
-  return (
-    <div className="min-w-0">
-      <WorkbenchTriageSummary item={item} {...(locale ? { locale } : {})} />
-      <WorkbenchTriageDetails item={item} identity={identity} {...(locale ? { locale } : {})} />
     </div>
   );
 }
