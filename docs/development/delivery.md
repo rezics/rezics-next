@@ -10,6 +10,9 @@ This is the default for development on `dev`. It takes precedence over routine d
 - Work in parallel on disjoint changes. Workers send commits, conflicts and [questions](#worker-questions) to their
   manager. The manager resolves routine decisions and manually integrates ready commits without waiting for the
   rest of the batch. Managers sharing files agree on one integration owner.
+- Keep a user journey, its fixtures and its behavior checks together when splitting work. One owner can fold
+  small corrections and shared edits such as translation keys and test selectors into integration. Reuse the
+  current worker for related fixes. Open another lane when its independent output can shorten delivery.
 - If the change can be merged manually, merge it without tests. Skip routine tests, typechecks, builds,
   browser sweeps and benchmarks both before and after integration. Never queue a catch-up run for a skipped
   check. Retire redundant pending requests you own before they start.
