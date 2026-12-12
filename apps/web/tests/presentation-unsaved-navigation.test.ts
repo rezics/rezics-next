@@ -446,7 +446,7 @@ test('reader replacement and ABA retire delayed reload, publication and preview 
     };
     await chooseSelect(labeledControl(m.presentation_preview_target()), m.presentation_preview_route());
     await act(async () => {
-      const address = labeledControl(m.presentation_preview_address()) as InstanceType<typeof window.HTMLInputElement>;
+      const address = labeledControl(m.presentation_preview_route()) as InstanceType<typeof window.HTMLInputElement>;
       Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(address, route);
       address.dispatchEvent(new window.Event('input', { bubbles: true }));
     });

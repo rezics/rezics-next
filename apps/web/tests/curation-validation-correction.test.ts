@@ -213,7 +213,6 @@ test('default presentation editor takes a native invalid publication to its actu
   }
 }, 15000);
 
-// Authored against the actual recovery composition; intentionally UNRUN in this delivery.
 test('recovery controls preserve exact original retries, deliberate review choices, valid replacements and mounted visit ownership', async () => {
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))

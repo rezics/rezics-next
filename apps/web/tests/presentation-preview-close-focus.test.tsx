@@ -47,8 +47,8 @@ const host = window.document.createElement('main');
 window.document.body.append(host);
 const root = createRoot(host as unknown as HTMLElement);
 const inspect = () => host.querySelector('button[type="submit"]') as HTMLButtonElement;
-const close = () => host.querySelector('button[type="button"]') as HTMLButtonElement;
-const address = () => host.querySelector('input') as HTMLInputElement;
+const close = () => host.querySelector('button[type="button"]:not([role="combobox"])') as HTMLButtonElement;
+const address = () => host.querySelector('input[required]') as HTMLInputElement;
 const render = (locale: string, read: ReturnType<typeof reader>) =>
   act(async () => root.render(<PresentationPreviewPanel locale={locale} read={read} />));
 const setAddress = (value: string) =>

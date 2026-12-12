@@ -154,7 +154,7 @@ test('a curator adds, edits, publishes and confirms reset of one companion view'
         'relations',
       ),
     ).toBeUndefined();
-    await chooseSelect(selectTrigger(companion), m.subject_relations());
+    await chooseSelect(selectTrigger(companion), viewNames.relations);
     expect(add.disabled).toBe(true);
     const source = selectTrigger(companion, 1);
     expect((await selectOptions(source)).map((item) => item.textContent)).toContain(m.curation_companion_source_empty());
