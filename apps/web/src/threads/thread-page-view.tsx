@@ -847,6 +847,7 @@ export function ThreadReadingPost({
   replyCount,
   firstReplyAnchor,
   replyPending,
+  replyUnavailable = false,
   onReply,
   acceptedAnswerAction,
   acceptedAnswerFeedback,
@@ -888,6 +889,7 @@ export function ThreadReadingPost({
   replyCount?: ConversationReplyCount | undefined;
   firstReplyAnchor?: string | undefined;
   replyPending: boolean;
+  replyUnavailable?: boolean;
   onReply: () => void;
   acceptedAnswerAction?: ReactNode;
   acceptedAnswerFeedback?: ReactNode;
@@ -1425,6 +1427,7 @@ export function ThreadReadingPost({
               : undefined
           }
           replyCount={replyCount}
+          replyUnavailable={replyUnavailable}
           reply={
             target.kind === 'thread'
               ? { href: firstReplyAnchor ? `#${firstReplyAnchor}` : threadCommentsHref(actionHref), public: true }

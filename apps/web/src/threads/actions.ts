@@ -5,6 +5,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { kernelClient } from '../kernel/client';
+import { problemCode } from '../kernel/problem-code';
 import { isPlatformClosedProblem } from '../kernel/platform-closed.ts';
 import type { SessionEnv } from '../session/client.ts';
 import { prepareSession, viewerCredential } from '../session/request.ts';
@@ -31,6 +32,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 
 type FailureReason =
   | 'closed'
+  | 'thread-locked'
   | 'forbidden'
   | 'not-found'
   | 'conflict'
@@ -214,7 +216,8 @@ function refusal(status: number, headers: HeadersInit | undefined, body?: unknow
   if (status === 403 || status === 401) return { ok: false, reason: 'forbidden' };
   if (status === 404) return { ok: false, reason: 'not-found' };
   if (status === 409) {
-    const code = body && typeof body === 'object' && 'code' in body ? body.code : undefined;
+    const code = problemCode(body);
+    if (code === 'thread_locked') return { ok: false, reason: 'thread-locked' };
     if (code === 'media_unavailable') return { ok: false, reason: 'media-unavailable' };
     const existingReviewId = findExistingReview(body);
     return { ok: false, reason: 'conflict', ...(existingReviewId ? { existingReviewId } : {}) };

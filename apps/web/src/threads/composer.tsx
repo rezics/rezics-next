@@ -455,6 +455,8 @@ export function draftFetch(body: DocumentSnapshot): typeof fetch {
 
 export function refusalText(failure: WriteFailure): string {
   switch (failure.reason) {
+    case 'thread-locked':
+      return m.gaplock_refused();
     case 'closed':
       return m.thread_write_closed();
     case 'forbidden':
@@ -1568,6 +1570,7 @@ function PostComposerContent<T, Context = undefined>({
                     : refusalText(failure)}
               </p>
               {failure.reason !== 'media-unavailable' &&
+              failure.reason !== 'thread-locked' &&
               !replyIntent.current.unresolved &&
               lastAccountDraft.current === !!opening?.accountDraft ? (
                 <Button
@@ -1685,6 +1688,8 @@ function PostComposerContent<T, Context = undefined>({
 
 export function postEditFailureText(failure: EditFailure): string {
   switch (failure.reason) {
+    case 'thread-locked':
+      return m.gaplock_refused();
     case 'closed':
       return m.thread_write_closed();
     case 'forbidden':

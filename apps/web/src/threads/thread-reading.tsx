@@ -42,6 +42,7 @@ import { threadPageViewerMatches } from './thread-page-advice';
 import { replyToThread } from './actions';
 import { csrfHeaders, draftFetch } from './composer';
 import { ThreadReplyComposer } from './reply-context-composer';
+import { useReplyLock } from './reply-lock';
 import { AuthorErasureEntry } from './author-erasure-entry';
 import { authorErasureSessionIsReady, authorErasureSessionSource } from './author-erasure-lifetime';
 import { ThreadActivity } from './thread-activity/view';
@@ -389,7 +390,7 @@ export function ThreadReading({
   // A public page can stay readable while the signed-in reader gets a cursor of their own.
   const cursorPending = session === 'signed-in' && page.composed?.viewer.kind === 'anonymous';
   const comments = conversationActivity(page.conversationActivity);
-  const replyAvailable =
+  const replyAdvised =
     !page.composed ||
     (observationMatches &&
       page.composed.currentness.actions === 'current' &&
@@ -543,6 +544,26 @@ export function ThreadReading({
   );
   const currentWriteVisit = useRef(writeVisit);
   currentWriteVisit.current = writeVisit;
+  const readableDiscussion =
+    pageCurrent &&
+    observationMatches &&
+    thread.kind === 'discussion' &&
+    thread.visibility === 'published' &&
+    thread.firstPost.availability === 'available' &&
+    (!replyParents.has(thread.firstPost.id) || replyParents.get(thread.firstPost.id)?.availability === 'available');
+  const signedOutReader = session === 'signed-out' && answerSession?.state === 'signed-out';
+  const lockOwner = useMemo(() => {
+    if (!readableDiscussion) return;
+    if (answerViewer && answerCsrf) return { threadId: thread.id, viewerId: answerViewer, csrfToken: answerCsrf };
+    if (signedOutReader) return { threadId: thread.id, viewerId: null };
+    return;
+  }, [readableDiscussion, thread.id, answerViewer, answerCsrf, signedOutReader, writeVisit, pageCallbackRevision]);
+  const replyLock = useReplyLock(
+    lockOwner,
+    () => isPageCallbackCurrent() && observation.snapshot() === sessionRevision,
+    () => void refreshPage().catch(() => {}),
+  );
+  const replyAvailable = replyAdvised && !replyLock.blocked;
   const [replyFollowUp, setReplyFollowUp] = useState<object>();
   const [receipt, setReceipt] = useState<{ visit: object; viewer: string; postId: string }>();
   const createdId =
@@ -641,6 +662,7 @@ export function ThreadReading({
       >
         <div data-slot="thread-reading-column" className="mx-auto w-full min-w-0 max-w-3xl space-y-3">
           {renderHeader(displayTitle, page)}
+          {replyLock.panel}
           {pollReader ? (
             <CommunityPoll
               key={JSON.stringify([thread.id, pageCallbackRevision, sessionRevision, pollReader.viewerId])}
@@ -813,7 +835,10 @@ export function ThreadReading({
                       replyParents={replyParents}
                       replyParentReader={parentReader}
                       replyPending={replyPending || !replyAvailable}
-                      onReply={() => selectReplyParent(post.id)}
+                      replyUnavailable={replyLock.blocked}
+                      onReply={() => {
+                        if (replyAvailable) selectReplyParent(post.id);
+                      }}
                       acceptedAnswerAction={
                         answerOwner && reply && !alreadyAccepted ? (
                           <Button
@@ -928,11 +953,15 @@ export function ThreadReading({
               hidden={!currentPersonal || !pageCurrent}
               inert={!currentPersonal || !pageCurrent}
             >
+              {replyLock.locked ? (
+                <p className="mb-2 text-sm font-medium">{m.gaplock_locked()}</p>
+              ) : null}
               <SlowModePortProvider port={publicationSlowMode}>
                 <ThreadReplyComposer
                   key={`${thread.id}:${composer.current.viewerId}`}
                   initialKey={composer.current.initialKey}
-                  canSubmit={pageCurrent && replyAvailable && currentPersonal !== undefined}
+                  canStart={replyAvailable}
+                  canSubmit={pageCurrent && (replyAdvised || replyLock.blocked) && currentPersonal !== undefined}
                   slowModeAdvice={
                     page.composed
                       ? page.composed.currentness.slowMode === 'current' && observationMatches
@@ -965,6 +994,7 @@ export function ThreadReading({
                       headers: csrfHeaders(),
                       fetch: draftFetch(body),
                     });
+                    if (!result.ok && result.reason === 'thread-locked') replyLock.refused();
                     return result.ok ? { ok: true as const, value: result.post } : result;
                   }}
                   onSuccess={(post) => {
@@ -992,7 +1022,7 @@ export function ThreadReading({
               </SlowModePortProvider>
             </section>
           ) : null}
-          {currentPersonal ? null : session === 'signed-out' ? (
+          {currentPersonal || replyLock.blocked ? null : session === 'signed-out' ? (
             <div className="border-t py-4">{signedOut}</div>
           ) : (
             <p role="status" className="px-1 text-sm text-muted-foreground">

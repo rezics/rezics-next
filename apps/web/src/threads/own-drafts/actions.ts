@@ -3,6 +3,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { kernelClient } from '../../kernel/client';
+import { problemCode } from '../../kernel/problem-code';
 import { isPlatformClosedError } from '../../kernel/platform-closed';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
@@ -121,6 +122,8 @@ export const publishOwnDraft = createServerFn({ method: 'POST' })
         },
       );
       if (!result.error) return { ok: true, post: result.data.post };
+      if (result.status === 409 && problemCode(result.error.value) === 'thread_locked')
+        return { ok: false, reason: 'thread-locked' };
       if (result.status === 412) {
         // Publication was refused even if the separate conflict reading fails.
         const current = await client
