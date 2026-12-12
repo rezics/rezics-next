@@ -1,13 +1,34 @@
-import type { ReactElement } from 'react';
+import { createContext, useContext, type ReactElement } from 'react';
 import { CircleHelp } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { DiscoveryCard } from '../../discovery/discovery-card';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
 import { PublicResultWindow } from '../../search/public-result-window';
 import { initials } from '../../threads/initials';
 import type { RealmDiscoverySectionProps } from './index';
+
+/** The routed directory already names the active order in its controls. Embedded results need a visible heading. */
+export const DirectoryPresentation = createContext(false);
+
+function DirectorySkeleton() {
+  return (
+    <div aria-hidden="true" className="divide-y divide-border">
+      {[0, 1, 2].map((index) => (
+        <div key={index} className="flex items-start gap-3 py-5 sm:gap-4">
+          <Skeleton className="size-11 shrink-0 rounded-full motion-reduce:animate-none" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <Skeleton className="h-5 w-2/5 motion-reduce:animate-none" />
+            <Skeleton className="h-4 w-4/5 motion-reduce:animate-none" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 /** Public presentation only. Placements own loading, replacement, cross-page deduplication and manual retry. */
 export function RealmDiscoverySection({
@@ -21,6 +42,11 @@ export function RealmDiscoverySection({
   onRetry,
   renderActions,
 }: RealmDiscoverySectionProps): ReactElement {
+  const directory = useContext(DirectoryPresentation);
+  useLoadingFeedback(
+    directory && (pending || state.kind === 'loading'),
+    state.kind === 'loading' ? 'cover' : 'activity',
+  );
   const language = locales.find((value) => value === locale) ?? 'en';
   const options = { locale: language };
   const title =
@@ -29,6 +55,8 @@ export function RealmDiscoverySection({
       : sort === 'popular'
         ? m.realm_discovery_popular({}, options)
         : m.realm_discovery_trending({}, options);
+  const period =
+    sort === 'popular' ? m.realm_discovery_popular_window({}, options) : m.realm_discovery_trending_window({}, options);
   const terminalEmpty = sort === 'all' ? m.realm_directory_empty : m.realm_discovery_empty;
   const retryLabel = restart ? m.discovery_restart_action({}, options) : m.realm_discovery_retry({}, options);
   return (
@@ -38,10 +66,11 @@ export function RealmDiscoverySection({
       tabIndex={-1}
       aria-label={title}
       aria-busy={pending || state.kind === 'loading'}
-      className="min-w-0 space-y-3 text-foreground"
+      className="min-w-0 space-y-3 wrap-anywhere text-foreground"
     >
-      <header className="flex items-center gap-1">
-        <h2 className="text-base font-semibold">{title}</h2>
+      <header className={directory && sort === 'all' ? 'sr-only' : 'flex items-center gap-1'}>
+        <h2 className={directory ? 'sr-only' : 'text-base font-semibold'}>{title}</h2>
+        {directory && sort !== 'all' ? <p className="text-sm leading-relaxed text-muted-foreground">{period}</p> : null}
         {sort === 'all' ? null : (
           <Popover key={sort}>
             <PopoverTrigger
@@ -53,11 +82,7 @@ export function RealmDiscoverySection({
             </PopoverTrigger>
             <PopoverContent align="start" className="max-w-[calc(100vw-2rem)]">
               <PopoverTitle>{title}</PopoverTitle>
-              <PopoverDescription>
-                {sort === 'popular'
-                  ? m.realm_discovery_popular_window({}, options)
-                  : m.realm_discovery_trending_window({}, options)}
-              </PopoverDescription>
+              <PopoverDescription>{directory ? m.realm_directory_ranked({}, options) : period}</PopoverDescription>
             </PopoverContent>
           </Popover>
         )}
@@ -71,13 +96,17 @@ export function RealmDiscoverySection({
                 ? {
                     kind: 'results',
                     rows: (
-                      <ul className="space-y-1">
+                      <ul className={directory ? 'divide-y divide-border border-y border-border' : 'space-y-1'}>
                         {state.realms.map((realm) => {
                           const href = `/${language}/realms/${encodeURIComponent(realm.realmId)}`;
                           return (
                             <DiscoveryCard
                               key={realm.realmId}
                               layout="row"
+                              {...(directory && {
+                                className:
+                                  'items-start py-4 sm:py-5 [&_[data-content-item-slot=preview]]:mt-1 [&_[data-content-item-slot=preview]_p]:line-clamp-3 [&_[data-content-item-slot=preview]_p]:text-sm/6 [&_[data-content-item-slot=title]]:line-clamp-3',
+                              })}
                               title={{ text: realm.name }}
                               titleDataSlot="realm-discovery-title"
                               href={href}
@@ -110,7 +139,13 @@ export function RealmDiscoverySection({
             }
           />
           {state.next !== null && onNext && !retry ? (
-            <Button data-realm-page-action variant="outline" disabled={pending} onClick={onNext}>
+            <Button
+              data-realm-page-action
+              variant="outline"
+              className={directory ? 'min-h-11 w-full' : undefined}
+              disabled={pending}
+              onClick={onNext}
+            >
               {m.realm_discovery_continue({}, options)}
             </Button>
           ) : null}
@@ -126,19 +161,23 @@ export function RealmDiscoverySection({
           ) : null}
           {state.realms.map((realm) =>
             realm.avatar?.credit ? (
-              <p key={realm.realmId} className="text-xs text-muted-foreground">
-                {realm.name}: © {realm.avatar.credit.rightsHolder} ·{' '}
+              <p key={realm.realmId} className="text-xs leading-relaxed text-muted-foreground">
+                <bdi>{realm.name}</bdi> · © {realm.avatar.credit.rightsHolder} ·{' '}
                 <a href={realm.avatar.credit.via.url} rel="noopener noreferrer nofollow" className="underline">
                   {realm.avatar.credit.via.name}
                 </a>{' '}
-                · {realm.avatar.credit.license}
+                · <span>{realm.avatar.credit.license}</span>
               </p>
             ) : null,
           )}
         </>
       ) : (
-        <div className="space-y-3">
-          <p role="status" className="text-sm text-muted-foreground">
+        <div className={directory ? 'space-y-3 border-t border-border py-6' : 'space-y-3'}>
+          {directory && state.kind === 'loading' ? <DirectorySkeleton /> : null}
+          <p
+            role="status"
+            className={directory && state.kind === 'loading' ? 'sr-only' : 'text-sm text-muted-foreground'}
+          >
             {state.kind === 'loading'
               ? m.realm_discovery_loading({}, options)
               : state.kind === 'closed'

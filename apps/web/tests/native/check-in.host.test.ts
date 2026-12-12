@@ -14,7 +14,7 @@ import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from
 import { requestNativeCommunity, waitForRealmMembership } from './native-realms-spaces-fixture';
 import { startNativeWebStack, type NativeWebStack } from './stack';
 
-const lifecycle = new NativeTestLifecycle('signed-in Global and Space check-in');
+const lifecycle = new NativeTestLifecycle('signed-in Global and Realm check-in');
 const browserExpect = playwrightExpect.configure({ timeout: 30_000 });
 const globalCheckIn = '/v1/checkIn/global';
 const historyLabel = 'Recent XP activity';
@@ -22,15 +22,11 @@ const names = ['Reading club', 'Translation club'] as const;
 let stack: NativeWebStack;
 let auth: NativeAuthStack;
 let accountId: string;
-let spaces: { id: string; realmId: string; name: string }[];
+let realms: { realmId: string; name: string }[];
 let globalSubject: { id: string; href: string };
 
-async function createMemberSpace(name: string, owner: 'alice' | 'bob') {
-  const space = await requestNativeCommunity(stack, owner, 'POST', '/v1/spaces', { title: `${name} Space` });
-  expect(space.status, JSON.stringify(space.data)).toBe(201);
-  const id = space.data.space.spaceId as string;
+async function createMemberRealm(name: string, owner: 'alice' | 'bob') {
   const created = await requestNativeCommunity(stack, owner, 'POST', '/v1/realms', {
-    spaceId: id,
     title: name,
     visibility: 'public',
     contextId: PAGE_GLOBAL_CONTEXT,
@@ -44,7 +40,7 @@ async function createMemberSpace(name: string, owner: 'alice' | 'bob') {
     expect(joined.status, JSON.stringify(joined.data)).toBe(202);
     await waitForRealmMembership(stack, realmId, 'alice', 'member');
   }
-  return { id, realmId, name };
+  return { realmId, name };
 }
 
 async function createGlobalAdoption() {
@@ -70,18 +66,18 @@ nativeBeforeAll(lifecycle, 900_000, async () => {
   const granted = await requestNativeCommunity(stack, 'governor', 'POST', '/v1/grants', {
     resource: { route: 0, id: PAGE_GLOBAL_CONTEXT },
     subject: { kind: 'account', id: accountId },
-    actions: ['space:create', 'realm:create', 'gate:checkin_global_xp', 'gate:checkin_space_xp'],
+    actions: ['realm:create', 'gate:checkin_global_xp', 'gate:checkin_realm_xp'],
     valid: '(,)',
   });
   expect(granted.status, JSON.stringify(granted.data)).toBe(201);
   const owner = await requestNativeCommunity(stack, 'governor', 'POST', '/v1/grants', {
     resource: { route: 0, id: PAGE_GLOBAL_CONTEXT },
     subject: { kind: 'account', id: (await stack.authPersona('bob')).accountId },
-    actions: ['space:create', 'realm:create'],
+    actions: ['realm:create'],
     valid: '(,)',
   });
   expect(owner.status, JSON.stringify(owner.data)).toBe(201);
-  spaces = [await createMemberSpace(names[0], 'bob'), await createMemberSpace(names[1], 'alice')];
+  realms = [await createMemberRealm(names[0], 'bob'), await createMemberRealm(names[1], 'alice')];
   globalSubject = await createGlobalAdoption();
   auth = await startAuthStack(stack, { preparedMessages: true, useHeadlessShell: true });
 });
@@ -150,10 +146,11 @@ nativeTest(
 
     await page.setViewportSize({ width: 390, height: 844 });
     await openFromAccountMenu(page, 'phone');
-    const [first, second] = spaces;
-    if (!first || !second) throw new Error('Two independently admitted Spaces are required');
-    const picker = page.getByRole('combobox', { name: 'Space' });
-    await picker.selectOption(first.id);
+    const [first, second] = realms;
+    if (!first || !second) throw new Error('Two independently admitted Realms are required');
+    const picker = page.getByRole('combobox', { name: 'Realm' });
+    await picker.selectOption(first.realmId);
+    await browserExpect(page).toHaveURL(`${stack.web}/en/check-in?realm=${first.realmId}`);
     const chosen = page.getByRole('region', { name: first.name, exact: true });
     await browserExpect(chosen.getByText(/Level \d+ · 0 XP/)).toBeVisible();
     await chosen.getByRole('button', { name: 'Check in', exact: true }).click();
@@ -162,7 +159,7 @@ nativeTest(
     await chosen.getByRole('button', { name: 'Claim XP', exact: true }).click();
     await browserExpect(chosen.getByText('We couldn’t verify an eligible adoption for that subject.')).toBeVisible();
     await browserExpect(chosen.getByText(/Level \d+ · 0 XP/)).toBeVisible();
-    await picker.selectOption(second.id);
+    await picker.selectOption(second.realmId);
     const other = page.getByRole('region', { name: second.name, exact: true });
     await browserExpect(other.getByRole('button', { name: 'Check in', exact: true })).toBeEnabled();
     await browserExpect(other.getByRole('textbox', { name: 'Subject link or ID' })).toHaveCount(0);
@@ -176,12 +173,12 @@ nativeTest(
       .filter(
         (request) => request.method === 'POST' && request.url.startsWith('/v1/checkIn') && !request.fixtureRequest,
       );
-    const firstSpaceCheckIn = `/v1/checkIn/realms/by-address/${first.id}`;
+    const firstRealmCheckIn = `/v1/checkIn/realms/${first.realmId}`;
     expect(writes.map((request) => [request.url, request.responseStatus])).toEqual([
       [globalCheckIn, 200],
       [`${globalCheckIn}/xp`, 200],
-      [firstSpaceCheckIn, 200],
-      [`${firstSpaceCheckIn}/xp`, 422],
+      [firstRealmCheckIn, 200],
+      [`${firstRealmCheckIn}/xp`, 422],
     ]);
     expect(
       writes
@@ -193,11 +190,11 @@ nativeTest(
 );
 
 nativeTest(
-  'The phone earns Space XP after that Realm independently publishes the adopted subject',
+  'The phone earns Realm XP after that Realm independently publishes the adopted subject',
   420_000,
   async () => {
-    const [first, second] = spaces;
-    if (!first || !second) throw new Error('Two independently admitted Spaces are required');
+    const [first, second] = realms;
+    if (!first || !second) throw new Error('Two independently admitted Realms are required');
     const publication = await requestNativeCommunity(stack, 'bob', 'POST', `/v1/realms/${first.realmId}/publications`, {
       subjectId: globalSubject.id,
     });
@@ -208,8 +205,9 @@ nativeTest(
     await auth.settlePageApp();
     await page.setViewportSize({ width: 390, height: 844 });
     await openFromAccountMenu(page, 'phone');
-    const picker = page.getByRole('combobox', { name: 'Space' });
-    await picker.selectOption(first.id);
+    const picker = page.getByRole('combobox', { name: 'Realm' });
+    await picker.selectOption(first.realmId);
+    await browserExpect(page).toHaveURL(`${stack.web}/en/check-in?realm=${first.realmId}`);
     const chosen = page.getByRole('region', { name: first.name, exact: true });
     await browserExpect(chosen.getByText(/Level \d+ · 0 XP/)).toBeVisible();
     const checkIn = chosen.getByRole('button', { name: 'Check in', exact: true });
@@ -232,14 +230,14 @@ nativeTest(
         .or(globalHistory.getByText('No recent XP activity in this scope.')),
     ).toBeVisible();
     await chosen.getByRole('button', { name: historyLabel }).click();
-    const spaceHistory = chosen.getByRole('region', { name: historyLabel });
-    await browserExpect(spaceHistory.getByRole('listitem')).toHaveCount(1);
-    await browserExpect(spaceHistory.getByText('+25 XP', { exact: true })).toBeVisible();
+    const realmHistory = chosen.getByRole('region', { name: historyLabel });
+    await browserExpect(realmHistory.getByRole('listitem')).toHaveCount(1);
+    await browserExpect(realmHistory.getByText('+25 XP', { exact: true })).toBeVisible();
     await browserExpect(globalControl).toHaveAttribute('aria-expanded', 'false');
     await browserExpect(globalHistory).toHaveCount(0);
     await browserExpect(page.getByRole('region', { name: historyLabel })).toHaveCount(1);
 
-    await picker.selectOption(second.id);
+    await picker.selectOption(second.realmId);
     const other = page.getByRole('region', { name: second.name, exact: true });
     const otherControl = other.getByRole('button', { name: historyLabel });
     await browserExpect(otherControl).toHaveAttribute('aria-expanded', 'false');
@@ -251,12 +249,12 @@ nativeTest(
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     expect(await xpHistoryRequests(historyRequests)).toEqual([
       [`${globalCheckIn}/xp/history`, 200, accountId],
-      [`/v1/checkIn/realms/by-address/${first.id}/xp/history`, 200, accountId],
-      [`/v1/checkIn/realms/by-address/${second.id}/xp/history`, 200, accountId],
+      [`/v1/checkIn/realms/${first.realmId}/xp/history`, 200, accountId],
+      [`/v1/checkIn/realms/${second.realmId}/xp/history`, 200, accountId],
     ]);
 
     await stack.syncKernelRequests();
-    const path = `/v1/checkIn/realms/by-address/${first.id}/xp`;
+    const path = `/v1/checkIn/realms/${first.realmId}/xp`;
     const writes = (await stack.sampleKernelRequests())
       .slice(claims)
       .filter((request) => request.method === 'POST' && request.url === path && !request.fixtureRequest);
@@ -266,11 +264,11 @@ nativeTest(
 );
 
 nativeTest(
-  'CI-GROWTH-01 opens the exact joined Space from More and checks in with Global XP only',
+  'CI-GROWTH-01 opens the exact joined Realm from More and checks in with Global XP only',
   420_000,
   async () => {
-    const [target] = spaces;
-    if (!target) throw new Error('A native Space is required for the More entry');
+    const [target] = realms;
+    if (!target) throw new Error('A native Realm is required for the More entry');
     const reader = 'outsider';
     const { accountId: readerId } = await stack.authPersona(reader);
     const grant = await requestNativeCommunity(stack, 'governor', 'POST', '/v1/grants', {
@@ -285,31 +283,31 @@ nativeTest(
     await waitForRealmMembership(stack, target.realmId, reader, 'member');
 
     const address = `check-in-more-${crypto.randomUUID().slice(0, 8)}`;
-    const spacePath = `/v1/spaces/${target.id}`;
-    const currentSpace = await requestNativeCommunity(stack, 'bob', 'GET', spacePath);
-    expect(currentSpace.status).toBe(200);
-    expect(typeof currentSpace.data.space.headRevisionId).toBe('string');
+    const realmPath = `/v1/realms/${target.realmId}`;
+    const currentRealm = await requestNativeCommunity(stack, 'bob', 'GET', realmPath);
+    expect(currentRealm.status).toBe(200);
+    expect(typeof currentRealm.data.realm.headRevisionId).toBe('string');
     const claimed = await requestNativeCommunity(
       stack,
       'bob',
       'PUT',
-      `${spacePath}/address`,
+      `${realmPath}/address`,
       { address },
-      { 'if-match': JSON.stringify(currentSpace.data.space.headRevisionId) },
+      { 'if-match': JSON.stringify(currentRealm.data.realm.headRevisionId) },
     );
     expect([200, 202], JSON.stringify(claimed.data)).toContain(claimed.status);
     await browserExpect
       .poll(async () => {
-        const resolved = await requestNativeCommunity(stack, 'anonymous', 'GET', `/v1/spaceAddresses/${address}`);
-        return resolved.status === 200 ? resolved.data.spaceId : null;
+        const resolved = await requestNativeCommunity(stack, 'anonymous', 'GET', `/v1/realmAddresses/${address}`);
+        return resolved.status === 200 ? resolved.data.realmId : null;
       })
-      .toBe(target.id);
+      .toBe(target.realmId);
 
     const exposure = await requestNativeCommunity(stack, reader, 'GET', '/v1/platform/exposure');
     expect(exposure.status).toBe(200);
     expect(exposure.data.admitted).toContain('checkin_global_xp');
-    expect(exposure.data.admitted).not.toContain('checkin_space_xp');
-    const scopedPath = `/v1/checkIn/realms/by-address/${target.id}`;
+    expect(exposure.data.admitted).not.toContain('checkin_realm_xp');
+    const scopedPath = `/v1/checkIn/realms/${target.realmId}`;
     // Direct Kernel probes establish the denial independently of the browser's request trace.
     for (const suffix of ['/xp', '/xp/history']) {
       const denied = await requestNativeCommunity(stack, reader, 'GET', scopedPath + suffix);
@@ -328,21 +326,28 @@ nativeTest(
     });
     expect(home?.status()).toBe(200);
     await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
-    await page.getByRole('main').getByRole('button', { name: 'Space actions', exact: true }).click();
+    await page
+      .locator('[data-slot="community-home-actions"]')
+      .getByRole('button', { name: 'More actions', exact: true })
+      .click();
     const checkInEntry = page
       .getByRole('menu')
       .locator('a')
       .filter({ hasText: /^Check-in$/u });
-    const destination = `/en/check-in?space=${target.id}`;
+    const destination = `/en/check-in?realm=${target.realmId}`;
     await browserExpect(checkInEntry).toHaveAttribute('href', destination);
     await checkInEntry.click();
     await browserExpect(page).toHaveURL(new URL(destination, stack.web).href);
-    await browserExpect(page.getByRole('combobox', { name: 'Space', exact: true })).toHaveValue(target.id);
+    await browserExpect(page.getByRole('combobox', { name: 'Realm', exact: true })).toHaveValue(target.realmId);
 
-    const space = page.getByRole('region', { name: target.name, exact: true });
+    const realm = page.getByRole('region', { name: target.name, exact: true });
     const global = page.getByRole('region', { name: 'Global check-in', exact: true });
-    const attend = space.getByRole('button', { name: 'Check in', exact: true });
+    const attend = realm.getByRole('button', { name: 'Check in', exact: true });
     await browserExpect(attend).toBeEnabled();
+    await browserExpect(realm.getByRole('link', { name: 'Open Realm' })).toHaveAttribute(
+      'href',
+      `/en/realms/${target.realmId}`,
+    );
     await browserExpect(global.getByText(/Level \d+ · 0 XP/)).toBeVisible();
 
     async function checkInTraffic() {
@@ -358,10 +363,10 @@ nativeTest(
     expect(arrival.filter((request) => request.method === 'POST')).toEqual([]);
 
     await attend.click();
-    await browserExpect(space.getByRole('button', { name: 'Checked in', exact: true })).toBeDisabled();
+    await browserExpect(realm.getByRole('button', { name: 'Checked in', exact: true })).toBeDisabled();
     await browserExpect(global.getByRole('button', { name: 'Check in', exact: true })).toBeEnabled();
-    await browserExpect(space.getByRole('button', { name: 'Claim XP', exact: true })).toHaveCount(0);
-    await browserExpect(space.getByRole('button', { name: historyLabel, exact: true })).toHaveCount(0);
+    await browserExpect(realm.getByRole('button', { name: 'Claim XP', exact: true })).toHaveCount(0);
+    await browserExpect(realm.getByRole('button', { name: historyLabel, exact: true })).toHaveCount(0);
     await global.getByRole('button', { name: historyLabel, exact: true }).click();
     await browserExpect(global.getByText('No recent XP activity in this scope.')).toBeVisible();
 
@@ -369,7 +374,7 @@ nativeTest(
     expect(
       traffic.map((request) => [request.method, request.url, request.responseStatus, request.access?.actorId]),
     ).toContainEqual(['GET', `${globalCheckIn}/xp/history`, 200, readerId]);
-    expect(traffic.filter(({ url }) => /^\/v1\/checkIn\/spaces\/[^/?]+\/xp(?:[/?]|$)/u.test(url))).toEqual([]);
+    expect(traffic.filter(({ url }) => /^\/v1\/checkIn\/realms\/[^/?]+\/xp(?:[/?]|$)/u.test(url))).toEqual([]);
     expect(
       traffic
         .filter(({ method }) => method === 'POST')

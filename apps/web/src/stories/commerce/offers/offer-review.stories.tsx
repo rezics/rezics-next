@@ -22,11 +22,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 export const SignedIn: Story = {
+  beforeEach: prepareMappedOffer,
   name: 'Buyer',
   play: offerPageReady,
   render: () => <PageStory visitor="Signed In" path={pagePaths['offer']} />,
 };
 export const SignedOut: Story = {
+  beforeEach: prepareMappedOffer,
   name: 'Signed out',
   play: offerPageReady,
   render: () => <PageStory visitor="Signed Out" path={pagePaths['offer']} />,
@@ -49,11 +51,13 @@ export const LongCjkTitle: Story = {
   render: () => <PageStory visitor="Signed In" path={pagePaths['offer-cjk']} />,
 };
 export const Delisted: Story = {
+  beforeEach: prepareMappedOffer,
   name: 'Delisted',
   play: offerDelistedReady,
   render: () => <PageStory visitor="Signed In" path={pagePaths['offer-delisted']} />,
 };
 export const KernelUnavailable: Story = {
+  beforeEach: prepareMappedOffer,
   name: 'Kernel unavailable',
   tags: ['!dev'],
   play: async ({ canvasElement }) => {
@@ -68,7 +72,9 @@ export const KernelUnavailable: Story = {
     try {
       const main = await within(canvasElement).findByRole('main');
       const view = within(main);
-      await userEvent.click(await view.findByRole('button', { name: m.offer_buy() }));
+      const buy = await view.findByRole('button', { name: m.offer_buy() });
+      await waitFor(() => expect(buy).toBeEnabled());
+      await userEvent.click(buy);
       await view.findByText(m.offer_retry_note());
       await view.findByRole('button', { name: m.offer_retry() });
     } finally {
@@ -99,8 +105,14 @@ export const TermsChanged: Story = {
     }) as typeof window.fetch;
     try {
       const view = within(await within(canvasElement).findByRole('main'));
-      await userEvent.click(await view.findByRole('button', { name: m.offer_buy() }));
-      await view.findByText(m.offer_terms_changed());
+      const buy = await view.findByRole('button', { name: m.offer_buy() });
+      await waitFor(() => expect(buy).toBeEnabled());
+      buy.focus();
+      await userEvent.keyboard('{Enter}');
+      const message = await view.findByText(m.offer_terms_changed());
+      await expect(message.closest('[role="status"]')).toHaveFocus();
+      await userEvent.tab();
+      await expect(view.getByRole('button', { name: m.offer_review_terms() })).toHaveFocus();
       await expect(await view.findByRole('button', { name: m.offer_review_terms() })).toBeEnabled();
       await expect(view.queryByRole('button', { name: m.offer_buy() })).toBeNull();
       await expect(view.queryByRole('button', { name: m.offer_retry() })).toBeNull();
@@ -126,10 +138,10 @@ export const MappedFixedEdition: Story = {
     await waitFor(async () => expect(buy).toBeEnabled());
     const decision = within(buy.closest('section')!);
     await expect(decision.getByText(m.offer_price())).toBeVisible();
-    await expect(decision.getByText(m.benefit_acquisition())).toBeVisible();
-    await expect(decision.getByText(m.benefit_fixed_version())).toBeVisible();
+    await expect(canvas.getByText(m.benefit_acquisition())).toBeVisible();
+    await expect(canvas.getByText(m.benefit_fixed_version())).toBeVisible();
     const terms = canvas.getByRole('heading', { name: m.benefit_heading() });
-    await expect(Boolean(buy.compareDocumentPosition(terms) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    await expect(Boolean(terms.compareDocumentPosition(buy) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
   },
 };
 

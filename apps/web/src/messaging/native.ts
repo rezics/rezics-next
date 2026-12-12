@@ -44,6 +44,11 @@ function conversation(data: Inbox['items'][number] | Detail): Conversation {
     canReadHistory:
       data.membership === 'active' &&
       (data.state === 'open' || (data.state === 'closed' && data.latestMessage !== null)),
+    ...(!('members' in data) && data.state === 'open' && data.membership === 'active' && data.latestMessage
+      ? {
+          preview: data.latestMessage.body === null ? null : Array.from(data.latestMessage.body).slice(0, 120).join(''),
+        }
+      : {}),
     ...('members' in data && data.state === 'pending' && data.kind === 'direct'
       ? { requestBody: data.latestMessage?.body ?? null }
       : {}),

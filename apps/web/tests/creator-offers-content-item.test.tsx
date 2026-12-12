@@ -114,11 +114,21 @@ test('Creator Offer shared items preserve admitted destinations independent cont
       expect(row.querySelector('[data-content-item-slot="state"]')?.textContent).toBe(
         offer.state === 'active' ? m.creator_offers_active() : m.creator_offers_delisted(),
       );
-      const facts = [...row.querySelectorAll('[data-content-item-slot="metadata"] p')].map((node) => node.textContent);
+      const facts = [...row.querySelectorAll('[data-content-item-slot="metadata"] p')].map((node) =>
+        node.textContent?.trim(),
+      );
       expect(facts).toEqual(
         index === 2
-          ? [`${m.creator_offers_amount_unavailable()} JPY`, m.commerce_tax_unknown(), m.creator_offers_unknown()]
-          : ['$12.00 USD', m.commerce_before_tax(), m.creator_offers_captured()],
+          ? [
+              m.money_raw_minor_unknown_unit({ amount: '800', currency: 'JPY' }),
+              m.commerce_tax_unknown(),
+              m.creator_offers_unknown(),
+            ]
+          : [
+              m.money_formatted_recorded_minor({ display: '$12.00', amount: '1200', currency: 'USD', exponent: '2' }),
+              m.commerce_before_tax(),
+              m.creator_offers_captured(),
+            ],
       );
       if (index === 0) expect(heading.textContent).toBe(originalRows[2]!.querySelector('h2')!.textContent);
       const details = row.querySelectorAll('[data-content-item-slot="actions"] details');
@@ -159,7 +169,7 @@ test('Creator Offer shared items preserve admitted destinations independent cont
     expect(document.activeElement).toBe(summary);
     await act(async () => user.click(summary));
     expect(row.querySelector('[data-content-item-slot="actions"] details')?.open).toBe(true);
-    expect(row.querySelector('[data-content-item-slot="actions"] details > p')?.textContent).toBe(first.title);
+    expect(row.querySelector('[data-content-item-slot="actions"] details p')?.textContent).toBe(first.title);
     await act(async () => user.tab());
     const identitySummary = row.querySelectorAll('[data-content-item-slot="actions"] summary')[1]!;
     expect(document.activeElement).toBe(identitySummary);

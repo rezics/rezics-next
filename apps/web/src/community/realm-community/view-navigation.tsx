@@ -1,82 +1,180 @@
 import { QueryClientContext } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { Menu } from '@rezics/ui/menu';
+import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { useContext } from 'react';
+import {
+  ArrowRightIcon,
+  BookOpenIcon,
+  ChartColumnIcon,
+  ChevronDownIcon,
+  LayoutGridIcon,
+  LibraryIcon,
+  TagsIcon,
+} from 'lucide-react';
+import { useContext, useId, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { currentPollDirectoryViewer } from './polls-admission';
-import { realmViewHref, realmViews, type RealmView } from './views';
+import { realmViewHref, type RealmView } from './views';
 
-const viewLabels = {
-  home: () => m.nav_home(),
-  categories: () => m.realm_view_categories(),
-  tags: () => m.realm_view_tags(),
-  polls: () => m.realm_view_polls(),
-  catalogue: () => m.realm_view_catalogue(),
-  publications: () => m.realm_view_publications(),
-  about: () => m.realm_view_about(),
-  settings: () => m.realm_view_settings(),
-} satisfies Record<RealmView, () => string>;
-
-export function RealmViewNavigation({
-  view,
-  path,
-  settings,
-  polls,
-  current,
-}: {
+export type RealmPageNavigation = {
   view: RealmView;
   path: string;
-  settings: boolean;
-  polls: boolean;
   current: () => boolean;
+  polls: boolean;
+};
+
+export function RealmPageLink({
+  navigation,
+  to,
+  children,
+  className,
+  descriptionId,
+}: {
+  navigation: RealmPageNavigation;
+  to: RealmView;
+  children: ReactNode;
+  className?: string;
+  descriptionId?: string;
 }) {
   const navigate = useNavigate();
   const client = useContext(QueryClientContext);
-  const pollViewer = polls ? currentPollDirectoryViewer(client) : undefined;
+  const pollViewer = to === 'polls' && navigation.polls ? currentPollDirectoryViewer(client) : undefined;
+  if (to === 'polls' && !pollViewer) return null;
+  const href = realmViewHref(navigation.path, to);
+  function guard(event: MouseEvent<HTMLAnchorElement>) {
+    if (!navigation.current() || (pollViewer && !currentPollDirectoryViewer(client, pollViewer)))
+      event.preventDefault();
+  }
+  return (
+    <a
+      href={href}
+      aria-describedby={descriptionId}
+      aria-current={navigation.view === to ? 'page' : undefined}
+      className={cn(
+        'min-w-0 max-w-full rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:font-semibold aria-[current=page]:text-foreground aria-[current=page]:underline',
+        className,
+      )}
+      onAuxClick={guard}
+      onContextMenu={guard}
+      onClick={(event) => {
+        guard(event);
+        if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey)
+          return;
+        event.preventDefault();
+        void navigate({ href });
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
+const discussionPages = [
+  ['categories', LayoutGridIcon, () => m.realm_view_categories()],
+  ['tags', TagsIcon, () => m.realm_view_tags()],
+  ['polls', ChartColumnIcon, () => m.realm_view_polls()],
+] as const;
+const readingPages = [
+  ['catalogue', LibraryIcon, () => m.realm_view_catalogue()],
+  ['publications', BookOpenIcon, () => m.realm_view_publications()],
+] as const;
+
+function PageLinks({
+  navigation,
+  reading,
+  list = false,
+}: {
+  navigation: RealmPageNavigation;
+  reading: boolean;
+  list?: boolean;
+}) {
+  const pages = reading ? readingPages : discussionPages;
+  return pages.map(([to, Icon, label]) => (
+    <RealmPageLink
+      key={to}
+      navigation={navigation}
+      to={to}
+      className={cn(
+        'inline-flex min-h-10 items-center gap-2 text-sm font-medium pointer-coarse:min-h-11',
+        list && 'w-full px-2 hover:bg-accent',
+      )}
+    >
+      <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+      <span>{label()}</span>
+      {list ? (
+        <ArrowRightIcon aria-hidden className="ms-auto size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
+      ) : null}
+    </RealmPageLink>
+  ));
+}
+
+/** Home places each group with its content. Interior pages keep the other group one menu away. */
+export function RealmViewNavigation({ navigation }: { navigation: RealmPageNavigation }) {
+  const reading = navigation.view === 'catalogue' || navigation.view === 'publications';
+  const otherGroup = reading ? m.board_threads_heading() : m.rw_realm_public_reading();
   return (
     <nav
       aria-label={m.realm_view_navigation()}
-      className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 border-b border-border pb-2 sm:gap-x-2"
+      className="flex min-w-0 flex-wrap items-center gap-x-4 text-foreground sm:gap-x-5"
     >
-      {realmViews
-        .filter((item) => (item !== 'settings' || settings) && (item !== 'polls' || !!pollViewer))
-        .map((item) => {
-          const href = realmViewHref(path, item);
-          return (
-            <a
-              key={item}
-              className={cn(
-                buttonVariants({ variant: view === item ? 'secondary' : 'ghost' }),
-                'min-h-10 px-3 text-sm pointer-coarse:min-h-11',
-              )}
-              href={href}
-              aria-current={view === item ? 'page' : undefined}
-              onClick={(event) => {
-                if (
-                  !current() ||
-                  (item === 'polls' && (!pollViewer || !currentPollDirectoryViewer(client, pollViewer)))
-                ) {
-                  event.preventDefault();
-                  return;
-                }
-                if (
-                  event.defaultPrevented ||
-                  event.button ||
-                  event.metaKey ||
-                  event.ctrlKey ||
-                  event.altKey ||
-                  event.shiftKey
-                )
-                  return;
-                event.preventDefault();
-                void navigate({ href, resetScroll: false });
-              }}
+      <PageLinks navigation={navigation} reading={reading} />
+      {navigation.view !== 'home' ? (
+        <Menu
+          title={otherGroup}
+          closeOnNavigation
+          navigationAddress={realmViewHref(navigation.path, navigation.view)}
+          trigger={
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-auto min-h-10 max-w-full px-1 whitespace-normal text-muted-foreground pointer-coarse:min-h-11"
             >
-              {viewLabels[item]()}
-            </a>
+              {otherGroup}
+              <ChevronDownIcon aria-hidden />
+            </Button>
+          }
+          content={
+            <div className="grid min-w-0 gap-1 p-1 [overflow-wrap:anywhere]">
+              <PageLinks navigation={navigation} reading={!reading} list />
+            </div>
+          }
+        />
+      ) : null}
+    </nav>
+  );
+}
+
+export function RealmReadingLinks({ navigation, children }: { navigation: RealmPageNavigation; children: ReactNode }) {
+  const heading = useId();
+  return (
+    <nav aria-labelledby={heading} className="min-w-0 border-b border-border pb-4">
+      <h2 id={heading} className="px-2 text-lg font-semibold leading-10">
+        {m.rw_realm_public_reading()}
+      </h2>
+      <div className="grid min-w-0 divide-y divide-border/60">
+        {readingPages.map(([to, Icon, label]) => {
+          const description = `${heading}-${to}`;
+          return (
+            <div key={to} className="relative py-2">
+              <RealmPageLink
+                navigation={navigation}
+                to={to}
+                descriptionId={description}
+                className="flex items-center gap-2 px-2 text-sm font-semibold after:absolute after:inset-0 after:rounded-sm"
+              >
+                <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                <span>{label()}</span>
+                <ArrowRightIcon aria-hidden className="ms-auto size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
+              </RealmPageLink>
+              <p id={description} className="ps-8 pe-2 text-sm leading-relaxed text-muted-foreground">
+                {to === 'catalogue' ? m.realm_catalogue_browse() : m.rw_realm_public_selection()}
+              </p>
+            </div>
           );
         })}
+      </div>
+      {children}
     </nav>
   );
 }

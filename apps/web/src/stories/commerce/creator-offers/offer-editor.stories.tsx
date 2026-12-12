@@ -3,7 +3,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useArgs } from 'storybook/preview-api';
 import { expect, fn, userEvent, within, screen } from 'storybook/test';
 import { CreatorPriceFields, type CreatorPriceIntent } from '../../../checkout/creator-offer-editor';
-import { configuredPriceExample } from '../../../kernel/fake/creator-offers';
+import { configuredPriceExample, creatorOfferFixture } from '../../../kernel/fake/creator-offers';
 import { formatMinorAmount } from '../../../checkout/money';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -142,8 +142,28 @@ export const PriceIntentJourney: Story = {
 export const ActualRoute: Story = {
   name: 'Open the Offer Editor',
   parameters: { controls: { disable: true } },
-  render: () => <PageStory visitor="Signed In" path="/creator/offers/new" />,
-  play: pageReady,
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={creatorOfferFixture.contentEdition!.creatorAccountId}
+      path="/creator/offers/new"
+    />
+  ),
+  play: async (context) => {
+    await pageReady(context);
+    const main = within(within(context.canvasElement).getByRole('main'));
+    await expect(await main.findByText(m.rw_creator_edition_choice())).toBeVisible();
+    await expect(main.getByRole('link', { name: m.creator_editions_heading() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/editions`,
+    );
+    await expect(main.getByRole('link', { name: m.creator_publish_edition() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/editions/new`,
+    );
+    await expect(main.queryByRole('button', { name: m.creator_create() })).toBeNull();
+  },
 };
 // Kept for links filed before Offer History became the owner of the list route.
 export const ActualOwnedOffers: Story = {

@@ -1,6 +1,11 @@
 import { saveReadingEntry } from '../../shell/reading-history';
 import { websiteSignInHref } from '../../session/return-target';
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { ArrowRight } from 'lucide-react';
+import { CommunityFeedLayout, FeedInformationSidebar } from '../feed/community-feed-layout';
+import { admittedFeedWorkId } from '../feed/home-work-library/contract';
+import { HomeExplore, HomePageOutline } from './home-navigation';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
@@ -103,6 +108,7 @@ export function HomeFeed({
   onRestart?: () => void;
 }) {
   const options = { locale: locale as Locale };
+  useLoadingFeedback(busy);
   const [mounted, setMounted] = useState(false);
   const filterId = useId();
   const boundary = useRef<HTMLElement>(null);
@@ -119,11 +125,14 @@ export function HomeFeed({
     boundary.current?.focus({ preventScroll: true });
     boundary.current?.scrollIntoView?.({ block: 'start' });
   }, [busy, result, requestKey]);
+  const hasFilters = Boolean(kindControl || realmControl || questionControl);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const filterPanel = useRef<HTMLDivElement>(null);
   const focusFirstFilter = () =>
     filterPanel.current
-      ?.querySelector<HTMLElement>('button:not(:disabled), input:not(:disabled), a[href], select:not(:disabled)')
+      ?.querySelector<HTMLElement>(
+        'button:not(:disabled), input:not(:disabled):not([type="hidden"]), a[href], select:not(:disabled)',
+      )
       ?.focus();
   useEffect(() => setMounted(true), []);
   const page = result.state === 'ready' ? result.page : undefined;
@@ -169,9 +178,10 @@ export function HomeFeed({
     page.sources.continue === 'ready';
   const resultMessages = homeFeedRecoveryMessages(locale, emptyContext, page?.sources);
   const feedHeading = stream === 'following' ? m.home_feed_following({}, options) : m.home_feed_discovery({}, options);
-  return (
+  const lead = page?.feedItems.find((item) => item.source === 'discovery' && admittedFeedWorkId(item) === item.key.id);
+  const reading = (
     <Root
-      className="mx-auto w-full min-w-0 max-w-[50rem] space-y-4 text-foreground sm:space-y-5"
+      className="mx-auto w-full min-w-0 max-w-[50rem] text-foreground"
       aria-busy={busy || result.state === 'loading'}
       data-home-feed-mounted={mounted ? 'true' : 'false'}
       data-home-feed-state={result.state}
@@ -192,6 +202,7 @@ export function HomeFeed({
           signedIn={signedIn}
           busy={busy}
           onSelect={onSelect}
+          hasFilters={hasFilters}
           open={filtersOpen}
           onOpenChange={setFiltersOpen}
           id={filterId}
@@ -204,12 +215,15 @@ export function HomeFeed({
           {realmControl}
           {questionControl}
         </HomeFeedControls>
+        <HomeExplore locale={locale} compact />
       </header>
-      <div className="min-w-0 space-y-4">
+      <div className="min-w-0">
         <HomeReactionRecovery scope={recovery} locale={locale} onRefresh={onRetry} />
-        {signedIn ? <h2 className="sr-only">{feedHeading}</h2> : null}
+        {signedIn && onSelect ? <h2 className="sr-only">{feedHeading}</h2> : null}
         <FeedResults
           boundaryRef={boundary}
+          className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-4 focus-visible:outline-2 focus-visible:outline-ring"
+          listClassName="divide-border/60"
           regionLabel={feedHeading}
           itemHeadingLevel={3}
           emptyHeadingLevel={3}
@@ -230,7 +244,7 @@ export function HomeFeed({
           }}
           getItemKey={(item) => item.id}
           itemPresentation={(item) => {
-            const presentation = homeFeedItemPresentation(item, locale, reactions.origin);
+            const presentation = homeFeedItemPresentation(item, locale, reactions.origin, item === lead);
             return {
               ...presentation,
               actions: (
@@ -269,6 +283,7 @@ export function HomeFeed({
             page?.next && onNext ? (
               <Button
                 variant="outline"
+                className="h-auto min-h-11 w-full max-w-full whitespace-normal"
                 disabled={busy || !page.next}
                 onClick={() => {
                   if (busy || advancing.current || !page.next) return;
@@ -277,6 +292,7 @@ export function HomeFeed({
                 }}
               >
                 {busy && advancing.current ? m.home_feed_loading({}, options) : m.library_next_page({}, options)}
+                <ArrowRight aria-hidden className="size-4 shrink-0" />
               </Button>
             ) : undefined
           }
@@ -287,7 +303,7 @@ export function HomeFeed({
                   {m.home_feed_restart({}, options)}
                 </Button>
               ) : null}
-              {emptyContext === 'filtered' ? (
+              {emptyContext === 'filtered' && hasFilters ? (
                 <Button
                   variant="outline"
                   aria-controls={filterId}
@@ -331,8 +347,17 @@ export function HomeFeed({
           }
         />
       </div>
-      {stream === 'home' && (!page || page.sources.discovery !== 'ready') ? catalogue : null}
+      {emptyContext === 'discovery' && (!page || page.sources.discovery !== 'ready') ? catalogue : null}
     </Root>
+  );
+  return (
+    <CommunityFeedLayout>
+      {reading}
+      <FeedInformationSidebar>
+        <HomeExplore locale={locale} />
+        {mounted && page ? <HomePageOutline items={page.feedItems} boundary={boundary} locale={locale} /> : null}
+      </FeedInformationSidebar>
+    </CommunityFeedLayout>
   );
 }
 
@@ -471,6 +496,12 @@ export function HomeFeedConsumer({
   const realmSnapshot = useSyncExternalStore(realms.subscribe, realms.snapshot, realms.snapshot);
   const kinds = useSyncExternalStore(choices.subscribe, choices.snapshot, choices.snapshot);
   const snapshot = useSyncExternalStore(window.subscribe, window.snapshot, window.snapshot);
+  useLoadingFeedback(
+    kinds.status === 'loading' ||
+      realmSnapshot.status === 'loading' ||
+      questionSnapshot.status === 'loading' ||
+      questionSnapshot.selection === 'loading',
+  );
   // Each window snapshot is one source lifetime: replacing, clearing or reloading it retires its personal facts.
   const feedLease = useMemo<HomeWorkLibraryLease>(
     () => ({

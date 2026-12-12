@@ -1,3 +1,4 @@
+import { chooseSelect } from './select-interaction';
 import { afterAll, describe, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -109,8 +110,12 @@ describe('Offer creation edition meaning precedes optional exact technical prove
       expect(page.host.querySelector('form')!.compareDocumentPosition(details) & 4).toBe(4);
       expect(details.querySelector('input, select, button, form')).toBeNull();
       expect(
-        [...page.host.querySelectorAll('input, select, button, summary')].map(
-          (node) => node.getAttribute('name') ?? node.tagName,
+        [
+          ...page.host.querySelectorAll(
+            'input:not([type=hidden]), [data-slot="select-trigger"], button[type=submit], summary',
+          ),
+        ].map((node) =>
+          node.matches('[data-slot="select-trigger"]') ? 'currency' : (node.getAttribute('name') ?? node.tagName),
         ),
       ).toEqual(['title', 'currency', 'price', 'taxCode', 'BUTTON', 'SUMMARY']);
       // This admitted metadata has no human title; the form must ask for one rather than invent it.
@@ -155,7 +160,7 @@ describe('Offer creation edition meaning precedes optional exact technical prove
     try {
       for (const [kind, notice] of [
         ['unavailable', m.creator_unavailable()],
-        ['choose-edition', m.creator_choose_edition()],
+        ['choose-edition', m.rw_creator_edition_choice()],
         ['denied', m.creator_denied()],
         ['closed', m.creator_closed()],
         ['rejected', m.creator_rejected()],
@@ -165,7 +170,12 @@ describe('Offer creation edition meaning precedes optional exact technical prove
         expect(page.host.querySelector('form, details, input, button[type="submit"]')).toBeNull();
         for (const invented of [ready.editor.edition.licence, ready.editor.edition.sha256, m.creator_fixed_version()])
           expect(page.host.textContent).not.toContain(invented);
-        expect(ordinary.querySelector('a[href="/en/editions/new"]')?.textContent).toBe(m.creator_publish_edition());
+        if (kind === 'choose-edition') {
+          expect(ordinary.querySelector('a[href="/en/editions"]')?.textContent).toBe(m.creator_editions_heading());
+          expect(ordinary.querySelector('a[href="/en/editions/new"]')?.textContent).toBe(m.creator_publish_edition());
+        } else {
+          expect(ordinary.querySelector('a[href^="/en/editions"]')).toBeNull();
+        }
       }
     } finally {
       await page.close();
@@ -268,7 +278,7 @@ async function mountEditor() {
     },
     async fill() {
       await change('title', '  Exact original offer title  ');
-      await change('currency', 'usd');
+      await chooseSelect(host.querySelector<HTMLElement>('[role=combobox]')!, 'USD');
       await change('price', '12.99');
       await change('taxCode', '  txcd_10000000  ');
       expect(action().disabled).toBe(false);
@@ -359,10 +369,13 @@ test('disclosure and failed reads retain full draft, captured edition/rules and 
       page.rotateToken('rotated-current-seller-token');
       await page.submit();
       expect(page.calls.map(({ data }) => data)).toEqual([original, original]);
-      expect(page.calls.map(({ csrf }) => csrf)).toEqual(['current-seller-token', 'rotated-current-seller-token']);
+      // Retry belongs to the captured sender, even if the live guard now exposes another credential.
+      expect(page.calls.map(({ csrf }) => csrf)).toEqual(['current-seller-token', 'current-seller-token']);
       await page.settle(1, { kind: 'saved', id: id(90) });
       expect(page.host.querySelector('a[href="/fr/offers/' + id(90) + '"]')?.textContent).toBe(m.creator_view_offer());
-      expect(page.host.querySelector('[role="status"]')?.textContent).toBe(m.creator_saved());
+      expect([...page.host.querySelectorAll('[role="status"]')].map((node) => node.textContent)).toContain(
+        m.creator_saved(),
+      );
       expect(page.field('title').disabled).toBe(true);
       await page.submit();
       expect(page.calls).toHaveLength(2);
