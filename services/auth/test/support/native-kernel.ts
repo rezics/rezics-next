@@ -1,6 +1,7 @@
 import { afterAll, beforeAll } from 'bun:test';
 import { createRequire } from 'node:module';
-import { kernelTestDatabase } from '../../scripts/database.ts';
+import { Pool } from 'pg';
+import { kernelTestDatabase, testDatabase } from '../../scripts/database.ts';
 import { closeDatabaseResources } from '../../../kernel/test/support/drop-test-database.ts';
 import { authKernelDatabase, withKernelUrl } from './native-database.ts';
 
@@ -53,5 +54,38 @@ export function beforeNativeKernelTests(load = preloadNativeKernel) {
     open: kernelTestDatabase,
     setupTimeout: nativeKernelSetupTimeout,
     close: [],
+  });
+}
+
+export type AccountBindings = typeof import('../../../kernel/test/access/native-account-bindings-fixture.ts');
+export type AccountFixture = Awaited<ReturnType<AccountBindings['nativeFixture']>>;
+
+/** Transport scenarios use separate Auth and Access stores. Lend the host this file's
+ * checked Auth lane instead of having it create another Auth template and copy. */
+export function beforeNativeTransport(prepare: (bindings: AccountBindings, fixture: AccountFixture) => Promise<void>) {
+  beforeNativeKernelTests();
+  let auth: ReturnType<typeof testDatabase> | undefined;
+  let pool: Pool | undefined;
+  let fixture: AccountFixture | undefined;
+  async function setup(url: string) {
+    const { exportJWK, generateKeyPair } = await import('jose');
+    const pair = await generateKeyPair('ES256', { extractable: true });
+    auth = testDatabase();
+    const authUrl = auth.url;
+    await withKernelUrl(url, async () => {
+      const bindings = await import('../../../kernel/test/access/native-account-bindings-fixture.ts');
+      pool = new Pool({ connectionString: url });
+      fixture = await bindings.nativeFixture(pool, undefined, {
+        database: { url: authUrl, close() {} },
+        privateKey: { ...(await exportJWK(pair.privateKey)), kid: 'ordinary-native' },
+      });
+      await prepare(bindings, fixture);
+    });
+  }
+  beforeNativeDatabase(setup, {
+    open: kernelTestDatabase,
+    setupTimeout: 180000,
+    cleanupTimeout: 60000,
+    close: [() => fixture?.close(), () => pool?.end(), () => auth?.close()],
   });
 }
