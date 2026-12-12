@@ -675,6 +675,8 @@ test('a current editor keeps its exact uncertain save payload and key across non
     await settle(() => uncertain.resolve({ ok: false, reason: 'unavailable' }));
     expect(ui.host.querySelector('#collection-edit-form')).not.toBeNull();
     await submitDraft(ui);
+    expect(update).toHaveBeenCalledTimes(1);
+    await clickNamed(ui, m.collection_save_retry_original());
     expect(update).toHaveBeenCalledTimes(2);
     expect(update.mock.calls[1]![0]!.data).toEqual(original);
     expect(new Headers(update.mock.calls[1]![0]!.headers).get('X-CSRF-Token')).toBe('csrf');
