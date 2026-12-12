@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { expect } from 'bun:test';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { requestLanguages } from '../../src/kernel/languages.ts';
@@ -25,6 +25,40 @@ let browser: Browser;
 let auth: NativeAuthStack;
 let subjectId: string;
 let compressed: ReturnType<typeof startCompressedPreview>;
+const assets: Partial<Record<'js' | 'css', string>> = {};
+
+/** Check the actual production Worker outside timed visits, including paths adjacent to the static asset rule. */
+async function cacheProof() {
+  if (!assets.js || !assets.css) throw new Error('Missing compiled assets from Home');
+  for (const [kind, address] of [
+    ['js', assets.js],
+    ['css', assets.css],
+    ['unversioned', '/favicon.svg'],
+    ['missing', '/assets/rezics-never-emitted-Bh77f3Nf.js'],
+    ['public', '/en'],
+  ] as const) {
+    const response = await stack.request(address);
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const header = response.headers.get('cache-control');
+    const fingerprinted = kind === 'js' || kind === 'css';
+    const observation = {
+      kind,
+      status: response.status,
+      header,
+      bytes: bytes.byteLength,
+      ...(fingerprinted && { address, sha256: createHash('sha256').update(bytes).digest('hex') }),
+    };
+    console.info('search-startup-cache', JSON.stringify(observation));
+    if (fingerprinted) {
+      expect(response.status).toBe(200);
+      expect(bytes.byteLength).toBeGreaterThan(0);
+      expect(response.headers.has('set-cookie')).toBe(false);
+    } else {
+      expect(header?.includes('immutable') ?? false).toBe(false);
+      if (kind !== 'missing') expect(response.status).toBe(200);
+    }
+  }
+}
 
 async function discoverySample(locale: keyof typeof titles, phase?: string, authorization?: string) {
   const response = await stack.kernel('/v1/subjects:search', {
@@ -198,6 +232,7 @@ type Marks = {
   compositionEnd: number;
   submits: number;
   submittedAt?: number;
+  resultFrame?: number;
   focus?: number;
   firstInput?: number;
   firstPaint?: number;
@@ -213,57 +248,83 @@ async function instrument(page: Page) {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Network.enable');
   await cdp.send('Network.emulateNetworkConditions', network);
-  await page.addInitScript((selector) => {
-    const marks: Marks = (window.searchStartup = {
-      overflow: false,
-      compositionStart: 0,
-      compositionEnd: 0,
-      submits: 0,
-      shifts: 0,
-    });
-    performance.setResourceTimingBufferSize(4096);
-    performance.addEventListener('resourcetimingbufferfull', () => {
-      marks.overflow = true;
-    });
-    const observer = new MutationObserver(() => {
-      if (!document.documentElement?.hasAttribute('data-hydrated')) return;
-      marks.hydration = performance.now();
-      observer.disconnect();
-    });
-    observer.observe(document, { subtree: true, attributes: true, attributeFilter: ['data-hydrated'] });
-    new PerformanceObserver((list) => {
-      marks.lcp = list.getEntries().at(-1)?.startTime;
-    }).observe({ type: 'largest-contentful-paint', buffered: true });
-    new PerformanceObserver((list) => {
-      for (const raw of list.getEntries()) {
-        const entry = raw as PerformanceEntry & { hadRecentInput: boolean; value: number };
-        if (!entry.hadRecentInput) marks.shifts += entry.value;
-      }
-    }).observe({ type: 'layout-shift', buffered: true });
-    for (const name of ['focusin', 'compositionstart', 'compositionend', 'input', 'submit']) {
-      document.addEventListener(
-        name,
-        (event) => {
-          if (!(event.target instanceof Element) || !event.target.closest(selector)) return;
-          if (name === 'focusin' && event.target.matches('input')) marks.focus ??= performance.now();
-          if (name === 'compositionstart') marks.compositionStart++;
-          if (name === 'compositionend') marks.compositionEnd++;
-          if (name === 'submit') {
-            marks.submits++;
-            marks.submittedAt ??= performance.now();
-          }
-          if (name !== 'input' || marks.firstInput !== undefined) return;
-          marks.firstInput = performance.now();
-          requestAnimationFrame(() =>
-            requestAnimationFrame(() => {
-              marks.firstPaint = performance.now();
-            }),
+  await page.addInitScript(
+    ({ selector, target }) => {
+      const marks: Marks = (window.searchStartup = {
+        overflow: false,
+        compositionStart: 0,
+        compositionEnd: 0,
+        submits: 0,
+        shifts: 0,
+      });
+      performance.setResourceTimingBufferSize(4096);
+      performance.addEventListener('resourcetimingbufferfull', () => {
+        marks.overflow = true;
+      });
+      // Timestamp the first frame with the exact visible result separately from Playwright's polling.
+      // An early native GET replaces the time origin, so retain the browser's cross-document clock.
+      let framePending = false;
+      const result = new MutationObserver(() => {
+        if (framePending || (!marks.submits && !location.hash.startsWith('#search'))) return;
+        if (!document.querySelector(target)) return;
+        framePending = true;
+        requestAnimationFrame(() => {
+          framePending = false;
+          const visible = Array.from(document.querySelectorAll(target)).some(
+            (node) => node.getClientRects().length > 0 && getComputedStyle(node).visibility === 'visible',
           );
-        },
-        true,
-      );
-    }
-  }, shell);
+          if (!visible) return;
+          marks.resultFrame = performance.timeOrigin + performance.now();
+          result.disconnect();
+        });
+      });
+      result.observe(document, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['hidden', 'class'],
+      });
+      const observer = new MutationObserver(() => {
+        if (!document.documentElement?.hasAttribute('data-hydrated')) return;
+        marks.hydration = performance.now();
+        observer.disconnect();
+      });
+      observer.observe(document, { subtree: true, attributes: true, attributeFilter: ['data-hydrated'] });
+      new PerformanceObserver((list) => {
+        marks.lcp = list.getEntries().at(-1)?.startTime;
+      }).observe({ type: 'largest-contentful-paint', buffered: true });
+      new PerformanceObserver((list) => {
+        for (const raw of list.getEntries()) {
+          const entry = raw as PerformanceEntry & { hadRecentInput: boolean; value: number };
+          if (!entry.hadRecentInput) marks.shifts += entry.value;
+        }
+      }).observe({ type: 'layout-shift', buffered: true });
+      for (const name of ['focusin', 'compositionstart', 'compositionend', 'input', 'submit']) {
+        document.addEventListener(
+          name,
+          (event) => {
+            if (!(event.target instanceof Element) || !event.target.closest(selector)) return;
+            if (name === 'focusin' && event.target.matches('input')) marks.focus ??= performance.now();
+            if (name === 'compositionstart') marks.compositionStart++;
+            if (name === 'compositionend') marks.compositionEnd++;
+            if (name === 'submit') {
+              marks.submits++;
+              marks.submittedAt ??= performance.now();
+            }
+            if (name !== 'input' || marks.firstInput !== undefined) return;
+            marks.firstInput = performance.now();
+            requestAnimationFrame(() =>
+              requestAnimationFrame(() => {
+                marks.firstPaint = performance.now();
+              }),
+            );
+          },
+          true,
+        );
+      }
+    },
+    { selector: shell, target: `[data-search-overlay-results] a[href*="/subjects/${encodeURIComponent(subjectId)}/"]` },
+  );
   return cdp;
 }
 
@@ -275,6 +336,11 @@ async function sample(page: Page) {
     );
     const entries = all.filter((entry) => entry.responseEnd <= (marks.hydration ?? 0));
     const scripts = all.filter((entry) => entry.startTime >= (marks.submittedAt ?? Infinity));
+    const delivery = (items: PerformanceResourceTiming[]) => ({
+      reused: items.filter((entry) => entry.transferSize === 0 && entry.encodedBodySize > 0).length,
+      headerOnly: items.filter((entry) => entry.transferSize === 300 && entry.encodedBodySize > 0).length,
+      end: items.reduce((latest, entry) => Math.max(latest, entry.responseEnd), 0),
+    });
     const module = (pattern: RegExp) => {
       const match = scripts.find((entry) => pattern.test(new URL(entry.name).pathname));
       if (!match || marks.submittedAt === undefined) return;
@@ -289,9 +355,11 @@ async function sample(page: Page) {
     const input = document.querySelector<HTMLInputElement>(selector);
     return {
       ...marks,
+      sampledAt: performance.timeOrigin + performance.now(),
       ...(marks.submittedAt !== undefined && {
         submittedScripts: {
           count: scripts.length,
+          delivery: delivery(scripts),
           bytes: scripts.reduce((total, entry) => total + entry.encodedBodySize, 0),
           transfer: scripts.reduce((total, entry) => total + entry.transferSize, 0),
           refused: scripts
@@ -315,6 +383,7 @@ async function sample(page: Page) {
         .reduce((total, entry) => total + entry.encodedBodySize, 0),
       ttfb: (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming).responseStart,
       scripts: entries.length,
+      delivery: delivery(entries),
       encoded: entries.reduce((total, entry) => total + entry.encodedBodySize, 0),
       transfer: entries.reduce((total, entry) => total + entry.transferSize, 0),
       decoded: entries.reduce((total, entry) => total + entry.decodedBodySize, 0),
@@ -380,11 +449,27 @@ async function observe(context: BrowserContext, trial: Trial, visit: number) {
       timeout: 60_000,
     });
     if (response?.status() !== 200) throw new Error('document status ' + response?.status());
+    report.documentCache = response.headers()['cache-control'];
+    if (trial.member) expect(report.documentCache).toContain('no-store');
     if (trial.input === 'none') {
       const timing = await measurements();
       const pageReady =
         trial.path === 'home' ? '[data-home-feed-mounted=true] [data-feed-id]' : 'main [data-slot=book-catalogue]';
       await page.locator(pageReady).first().waitFor({ state: 'visible' });
+      if (trial.path === 'home' && !trial.compression && !assets.js) {
+        Object.assign(
+          assets,
+          await page.evaluate(() => {
+            const paths = (performance.getEntriesByType('resource') as PerformanceResourceTiming[])
+              .sort((a, b) => b.encodedBodySize - a.encodedBodySize)
+              .map((entry) => new URL(entry.name).pathname);
+            return {
+              js: paths.find((path) => /^\/assets\/[^/]+-[\w-]{8}\.js$/.test(path)),
+              css: paths.find((path) => /^\/assets\/[^/]+-[\w-]{8}\.css$/.test(path)),
+            };
+          }),
+        );
+      }
       report.ok =
         !!timing.scripts &&
         errors.length === 0 &&
@@ -451,6 +536,7 @@ async function observe(context: BrowserContext, trial: Trial, visit: number) {
     report.tapToResultMs = resultAt - tapAt;
     const after = await sample(page);
     report.after = after;
+    if (after.resultFrame !== undefined) report.submitIntentToResultFrameMs = after.resultFrame - draft.sampledAt;
     step('back');
     const back = performance.now();
     await page.goBack({ waitUntil: 'commit' });
@@ -589,6 +675,7 @@ nativeTest(
       fallback.ok && html.includes('id="home-catalogue"') && !html.includes('data-feed-source="continue"');
     console.info('search-startup-recovery', JSON.stringify({ status: fallback.status, publicRecovery }));
     const recovery = registration ? await registrationRecovery() : undefined;
+    if (matrix) await cacheProof();
     expect({
       publicRecovery,
       signIn,
