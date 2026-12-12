@@ -1,0 +1,4 @@
+cohort,n,intent,bulk,release,queue,refresh,readback,post
+forward,226,1192,1130,661,3861,3456,1239,3570
+reverse,190,1077,872,600,2440,3036,1149,3258
+pooled,416,2269,2002,1261,6301,6492,2388,6828

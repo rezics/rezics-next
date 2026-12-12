@@ -235,11 +235,52 @@ With 9 ms Detail, 95% continuous opportunity at 100/s requires D ≤ 16 ms if bo
 pages need 40 ms protected. Measure the actual protected span and shorten the
 uncertain physical work before adding a wait.
 
+### Does the handoff fit the Search budget?
+
+The [416 individual intervals](models/search-service/publication/pieces.csv) put 4.81 ms
+in bulk, 3.03 ms before enqueue, 15.15 ms waiting to send, 15.61 ms in refresh, 5.74 ms
+in readback and 16.41 ms after readback before settlement submission. The two role orders
+contributed 226 and 190 samples. Keep the full visit price of 26 + 14 + 9 and the optional
+100 ms diagnostic. Healthy settlement and uniform phases are assumptions.
+
+Give nine distinct homes simultaneous transport. A larger group, up to 18 homes,
+owes at least one earlier handoff from ordinary admission to waiting for visibility.
+This adds 13.298 ms at the frozen intent-through-enqueue price. With at most ten sends
+per second, let v of them be large and the rest carry up to nine each. At r relevant
+births per second, give the scheduler fractional sends. The two extremes have
+v = r/9 − 10 or v = r/18. Minimize lost arrival time over those choices. A pulse of
+length d excludes max(0, d − 11) ms of arrivals from a continuous protected 40 ms.
+For free crossing use the union of each page's loss, max(0, d − 25) + max(0, d − 37)
+− max(0, d − 51). The two cases keep the same charges for linked Detail.
+
+| Assumed cost at 105 distinct births/s | Short / long pulse, ms | Continuous visits/s | Free crossing visits/s |
+| --- | ---: | ---: | ---: |
+| Queue removed | 45.603 / 58.901 | 113.491 | 113.491 |
+| Also free after readback | 29.190 / 42.488 | 128.570 | 145.970 |
+| Also free between bulk and enqueue | 26.159 / 36.425 | 134.140 | 152.980 |
+
+The [handoff model](models/search-service/publication/turnover.csv) lowers the continuous
+95% price at 100/s to 14.522 ms. At 105/s, 150 timely out of 157.5 requires 13.546 ms.
+Holding the other visit costs fixed, a shorter protected interval inside the two pages
+can recover the same opportunity. At the full queue-free price it must fit in 7.943 ms.
+
+Separately [ignore handoff](models/search-service/publication/rosters.csv) and give all
+eleven homes simultaneous service at 29.190 ms, free crossing and one compatible
+search shape. Across 9,450 scheduled visits with independent 55/45 listener assignment,
+sealing the roster before the first page starts leaves 151.20 eligible visits/s. They
+need 51.27 groups/s. Dropping a visit saves at most one group, so a 44.37 group/s
+budget leaves at most 144.30 visits/s in expectation. Allowing even the first member
+to enter 4 ms late raises that optimistic limit to 150.08. The real
+[roster](../../../services/kernel/src/search/http/stock-book-rank-openings.ts)
+can seal during adoption. Measure that boundary and the interval that actually needs
+protection before changing settlement or adding a delay. Reprice if relevant homes
+repeat, the refresh policy changes or readers can prove complete results during a pulse.
+
 To reproduce from `models/search-service`, run `python3 first/price.py CONTROL` and
 `python3 continuation/cohorts.py CONTROL` on the retained `32c29d0` archives. Run
 `python3 first/screen.py` before `python3 continuation/hurdles.py` for the conditional
 tables. Run `python3 opening/ledger.py CONTROL` for the archived intervals and
 `python3 opening/frontier.py` for the group calculation. Run
-`python3 publication/phases.py CONTROL` for the four writer arms in
+`python3 publication/phases.py CONTROL` and `python3 publication/joint.py CONTROL` for the four writer arms in
 `CONTROL/role-32c29d0/artifacts`. These reductions write only aggregates beside
 the scripts.
