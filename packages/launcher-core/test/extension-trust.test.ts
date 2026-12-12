@@ -220,3 +220,17 @@ test('an old first-install review cannot be replayed in another profile or after
   expect((await open().list()).extensions).toEqual([]);
   await install(original);
 });
+
+test('review identifies new evidence, suggested save paths and each extra mod destination', () => {
+  const update = structuredClone(original);
+  const game = update.contributes.games![0]!;
+  game.evidence = ['edition.dat'];
+  game.saveDirectories = ['Data/Player'];
+  update.contributes.loaders![0]!.additionalRoots = [{ directory: 'Audio', extensions: ['.sound'] }];
+  const delta = reviewExtensionPermissions(validateExtensionManifest(update), original);
+  expect(delta.added).toMatchObject([
+    { kind: 'games', evidence: ['edition.dat'], saveDirectories: ['Data/Player'] },
+    { kind: 'loaders', directory: 'Audio', extensions: ['.sound'] },
+  ]);
+  expect(delta.retained).toContainEqual(expect.objectContaining({ kind: 'loaders', directory: 'Mods' }));
+});

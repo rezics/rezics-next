@@ -1,4 +1,9 @@
-import type { ExtensionManifest, WorkbenchExtension, WorkbenchState } from '@rezics/launcher-contract';
+import {
+  loaderRoots,
+  type ExtensionManifest,
+  type WorkbenchExtension,
+  type WorkbenchState,
+} from '@rezics/launcher-contract';
 
 export const categories = [
   'All',
@@ -46,8 +51,13 @@ export function describeExtension(manifest: ExtensionManifest) {
     ...targets,
     ...(manifest.dependencies?.flatMap(({ id, version, github }) => [id, version, github]) ?? []),
     ...Object.values(manifest.contributes).flatMap((entries) => entries.flatMap((entry) => [entry.title, entry.id])),
-    ...(games?.flatMap((game) => [game.executable, game.collection ? 'collection' : '']) ?? []),
-    ...(loaders?.flatMap((loader) => [loader.directory, ...loader.extensions]) ?? []),
+    ...(games?.flatMap((game) => [
+      game.executable,
+      game.collection ? 'collection' : '',
+      ...(game.evidence ?? []),
+      ...(game.saveDirectories ?? []),
+    ]) ?? []),
+    ...(loaders?.flatMap(loaderRoots).flatMap((root) => [root.directory, ...root.extensions]) ?? []),
     ...(resources?.flatMap((item) => [item.modId, item.folder, '.' + item.format, 'models']) ?? []),
     ...(views?.map((view) => view.location) ?? []),
     ...(surfaces?.flatMap((surface) => [

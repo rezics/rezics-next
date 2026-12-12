@@ -52,8 +52,9 @@ from active game contributions and retain exclusions when a provider disappears.
 Corrupt preferences leave play available and cannot be silently overwritten.
 
 Local profile budgets are 128 custom collections, 32,768 explicit membership or exclusion edges and a
-4 MiB document. One library load scans the existing local instance records once. A basename index matches
-active game providers without sending executable paths to the renderer. A manual membership lookup uses
+4 MiB document. One library load scans the existing local instance records once. A basename index narrows the candidates for
+active game providers. The Host checks any [edition markers](extension-sdk.md#recognize-an-edition-and-suggest-saves)
+for these candidates without sending executable paths to the renderer. A manual membership lookup uses
 an instance ID set. A dynamic collection scans the local games when its inputs change. The sidebar orders
 by title and stable ID. Bounded rendering keeps artwork and controls proportional to the visible page.
 The grid starts at 60 games. The sidebar initially expands groups until about 180 rows are visible.

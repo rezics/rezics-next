@@ -3,6 +3,7 @@ import {
   bundledSurfaces,
   gameSurfaceSlots,
   globalSurfaceSlots,
+  loaderRoots,
   overlayPanelLimit,
   surfaceWidgets,
   type SurfaceWidget,
@@ -15,18 +16,22 @@ import {
   type ExtensionReview,
   type ExtensionSource,
   type LoaderSelection,
+  type ProviderSaveSelection,
+  type ProviderSaveReview,
   type OverlayPanel,
   type WorkbenchContext,
   type WorkbenchExtension,
   type WorkbenchState,
 } from '@rezics/launcher-contract';
-import { basename, join } from 'node:path';
-import { verifiedDigest } from '../portable-mods.ts';
-import type { StoredInstance } from '../instances.ts';
-import { AppliedModRefreshError, ExtensionActivityLog } from './activity.ts';
+import { dirname, join, relative } from 'node:path';
+import { pathOverlaps, type LocalInstance, type StoredInstance } from '../instances.ts';
+import { inspectGamePath, matchGame } from './game-evidence.ts';
 import { planModChange, readLoader, type LoaderAccess, type LoaderRequest } from './mods.ts';
+import { ExtensionRegistry, revisionOf } from './registry.ts';
+import { verifiedDigest } from '../portable-mods.ts';
+import { AppliedModRefreshError, ExtensionActivityLog } from './activity.ts';
 import { ExtensionCatalogue } from './catalogue.ts';
-import { ExtensionRegistry } from './registry.ts';
+import { destination } from './mod-files.ts';
 import { evaluateProvider } from './runtime.ts';
 
 type Ports = {
@@ -37,6 +42,10 @@ type Ports = {
   find: (id: string) => Promise<StoredInstance>;
   withClosedGame: <T>(id: string, run: (game: StoredInstance) => Promise<T>) => Promise<T>;
   refreshPanels: () => Promise<void>;
+  planSave?: (
+    game: LocalInstance,
+    folder: string,
+  ) => Promise<{ current: string; commit(recheck: () => Promise<void>): Promise<void> }>;
 };
 
 type Provider<T> = { owner: WorkbenchExtension; contribution: T };
@@ -53,7 +62,7 @@ function surfaceSlotsFor(instance: StoredInstance | undefined, hasLoaders: boole
   });
 }
 
-function resolveContributions(state: WorkbenchState, instance?: StoredInstance) {
+async function resolveContributions(state: WorkbenchState, profile: string, instance?: StoredInstance) {
   const context: WorkbenchContext = { views: [], commands: [], games: [], loaders: [], libraries: [] };
   const commands = new Map<string, Provider<ExtensionCommand>>();
   const loaders = new Map<string, Provider<ExtensionLoader>>();
@@ -66,16 +75,24 @@ function resolveContributions(state: WorkbenchState, instance?: StoredInstance) 
   if (instance && instance.kind !== 'minecraft') {
     for (const { manifest, revision, activationRevision } of active) {
       for (const game of manifest.contributes.games ?? []) {
-        const executable = basename(instance.executable);
-        if (
-          process.platform === 'win32'
-            ? executable.toLowerCase() !== game.executable.toLowerCase()
-            : executable !== game.executable
-        )
-          continue;
+        const evidence = await matchGame(instance, game, profile);
+        if (!evidence) continue;
         const id = manifest.id + '/' + game.id;
-        targets.set(id, activationRevision ?? revision);
-        context.games.push({ id, title: game.title, extension: manifest.id });
+        targets.set(id, revisionOf(activationRevision ?? revision, evidence));
+        const saveDirectories = instance.kind === 'local' && !instance.openSource ? game.saveDirectories : undefined;
+        const selectedSave = saveDirectories?.find(
+          (path) =>
+            instance.saveDirectory && !relative(join(dirname(instance.executable), path), instance.saveDirectory),
+        );
+        context.games.push({
+          id,
+          title: game.title,
+          extension: manifest.id,
+          executable: game.executable,
+          ...(game.evidence && { evidence: game.evidence }),
+          ...(saveDirectories && { saveDirectories }),
+          ...(selectedSave && { selectedSave }),
+        });
       }
     }
   }
@@ -116,6 +133,7 @@ function resolveContributions(state: WorkbenchState, instance?: StoredInstance) 
         title: loader.title,
         extension,
         directory: loader.directory,
+        ...(loader.additionalRoots && { additionalRoots: loader.additionalRoots }),
         strategy: loader.strategy,
         ...('stateFile' in loader && { stateFile: loader.stateFile }),
       });
@@ -203,14 +221,14 @@ export class Workbench {
 
   async context(instanceId?: string) {
     const instance = instanceId === undefined ? undefined : await this.ports.find(instanceId);
-    return resolveContributions(await this.list(), instance).context;
+    return (await resolveContributions(await this.list(), this.ports.profile, instance)).context;
   }
 
   async resourceProvider(instanceId: string, id: string): Promise<MinecraftModelProvider | undefined> {
     const instance = await this.ports.find(instanceId);
     if (instance.kind !== 'minecraft') return;
     return this.registry.withSnapshot(async (state) => {
-      const resources = resolveContributions(state, instance).context.resources ?? [];
+      const resources = (await resolveContributions(state, this.ports.profile, instance)).context.resources ?? [];
       const selected = resources.find((entry) => entry.id === id);
       if (!selected) return;
       const { modId, folder, title, format } = selected;
@@ -234,7 +252,7 @@ export class Workbench {
 
   async panels(instance: StoredInstance): Promise<OverlayPanel[]> {
     try {
-      const { views } = resolveContributions(await this.list(), instance).context;
+      const { views } = (await resolveContributions(await this.list(), this.ports.profile, instance)).context;
       return views
         .filter((v) => v.location === 'overlay')
         .slice(0, overlayPanelLimit)
@@ -252,7 +270,7 @@ export class Workbench {
       const instance = instanceId === undefined ? undefined : await this.ports.find(instanceId);
       // Commands only return text. Start from an authorized snapshot and release the registry before waiting.
       const { pending } = await this.registry.withSnapshot(async (state) => {
-        const match = resolveContributions(state, instance).commands.get(command);
+        const match = (await resolveContributions(state, this.ports.profile, instance)).commands.get(command);
         if (!match) throw new Error('This extension command is unavailable in the current context.');
         const pending = evaluateProvider(match.contribution.script, {
           argument,
@@ -276,14 +294,67 @@ export class Workbench {
     });
   }
 
+  private providerSave({ instanceId, game, directory }: ProviderSaveSelection, expected?: string) {
+    return this.ports.withClosedGame(instanceId, (instance) =>
+      this.registry.withSnapshot(async (state) => {
+        const { profile, planSave } = this.ports;
+        if (instance.kind !== 'local' || instance.openSource || !planSave) {
+          throw new Error('Choose a manually imported local game.');
+        }
+        const { context, targets, loaders } = await resolveContributions(state, profile, instance);
+        const match = context.games.find((entry) => entry.id === game);
+        if (!match?.saveDirectories?.includes(directory)) {
+          throw new Error('This save suggestion is unavailable. Check the game edition and enabled extensions.');
+        }
+        const { target: proposed, identity } = await inspectGamePath(instance, profile, directory, 'save');
+        const base = dirname(instance.executable);
+        const overlaps = (path: string) => pathOverlaps(proposed, join(base, path));
+        if (
+          context.games.some((entry) => entry.evidence?.some(overlaps)) ||
+          Array.from(loaders.values()).some(({ contribution }) =>
+            loaderRoots(contribution).some((root) => overlaps(root.directory)),
+          )
+        ) {
+          throw new Error('Choose a save folder separate from game markers and active mod folders.');
+        }
+        const { current, commit } = await planSave(instance, proposed);
+        const revision = revisionOf(instance, game, directory, targets.get(game), identity, current, proposed);
+        const review: ProviderSaveReview = { instanceId, game, directory, current, proposed, revision };
+        if (expected !== undefined) {
+          if (expected !== revision) throw new Error('The save suggestion changed. Review it again.');
+          await commit(async () => {
+            const fresh = await inspectGamePath(instance, profile, directory, 'save');
+            const matched = await resolveContributions(state, profile, instance);
+            if (revisionOf([...matched.targets]) !== revisionOf([...targets]))
+              throw new Error('The game evidence changed. Review the suggestion again.');
+            if (fresh.identity !== identity) throw new Error('The suggested folder changed. Review it again.');
+          });
+        }
+        return review;
+      }),
+    );
+  }
+
+  previewSave(selection: ProviderSaveSelection) {
+    return this.providerSave(selection);
+  }
+
+  applySave(selection: ProviderSaveSelection, revision: string) {
+    if (!revision) throw new Error('Review the suggested save folder first.');
+    return this.providerSave(selection, revision);
+  }
+
   private withLoader<T>({ instanceId, loader }: LoaderSelection, use: (access: LoaderAccess) => Promise<T>) {
     const playSignal = this.ports.playSignal?.();
     return this.ports.withClosedGame(instanceId, (instance) =>
       this.registry.withSnapshot(async (state) => {
-        const { loaders, targets } = resolveContributions(state, instance);
+        const { context, loaders, targets } = await resolveContributions(state, this.ports.profile, instance);
         const match = loaders.get(loader);
         if (!match || instance.kind !== 'local')
           throw new Error('This mod loader is unavailable for the selected game.');
+        const target = match.contribution.game;
+        const targetRevision = targets.get(target)!;
+        const evidence = context.games.flatMap((entry) => entry.evidence ?? []);
         return use({
           profile: this.ports.profile,
           ...(playSignal && { playSignal }),
@@ -291,7 +362,17 @@ export class Workbench {
           owner: match.owner,
           loader: match.contribution,
           peers: Array.from(loaders, ([id, { contribution }]) => ({ id, loader: contribution })),
-          targetRevision: targets.get(match.contribution.game)!,
+          targetRevision,
+          evidence,
+          verifyTarget: async () => {
+            const fresh = await resolveContributions(state, this.ports.profile, instance);
+            if (
+              revisionOf([...fresh.targets]) !== revisionOf([...targets]) ||
+              revisionOf([...fresh.loaders.keys()]) !== revisionOf([...loaders.keys()])
+            ) {
+              throw new Error('The game evidence or active loaders changed. Review the change again.');
+            }
+          },
         });
       }),
     );
@@ -299,11 +380,11 @@ export class Workbench {
 
   fingerprintMods(selection: LoaderSelection, signal: AbortSignal) {
     return this.withLoader(selection, async (access) => {
-      const { view, directory, checkSnapshot } = await readLoader(access, selection);
+      const { view, checkSnapshot } = await readLoader(access, selection);
       const files = [];
       for (const { name, enabled } of view.mods) {
         const suffix = access.loader.strategy === 'rename' && !enabled ? '.disabled' : '';
-        files.push({ name, enabled, digest: await verifiedDigest(join(directory, name + suffix), signal) });
+        files.push({ name, enabled, digest: await verifiedDigest(join(await destination(access, name), name + suffix), signal) });
       }
       await checkSnapshot();
       return { files, game: access.loader.game, owner: access.owner.manifest.id, revision: view.revision };

@@ -121,6 +121,16 @@ from `list-installed`. Use the exact command or loader ID from the response, inc
 `run-extension-command` returns text. Omit the instance for a library command. Treat extension text as
 untrusted output. The extension receives no path, credentials or process handle from the host.
 
+For games with `saveDirectories`, pass a listed suggestion to `preview-extension-save`.
+
+```json
+{ "instanceId": "<local ID>", "game": "example.orchard/dawn", "directory": "Player/Dawn" }
+```
+
+Review the local paths in `current` and `proposed`. Send the same request with the returned
+`revision` to `apply-extension-save` to change the backup and restore folder. This leaves files in
+place. [Review and relocation](local-game.md#review-a-suggested-save-folder)
+
 `extension-mods` takes `{"instanceId":"<local ID>","loader":"example.starlight-loader/mods"}`.
 Keep the game closed. Add one action to the same request for `preview-extension-mod`.
 

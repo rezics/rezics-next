@@ -1,10 +1,10 @@
-import type { ExtensionSource, WorkbenchDesktopApi } from '@rezics/launcher-contract';
+import type { ExtensionSource, ProviderSaveReview, WorkbenchDesktopApi } from '@rezics/launcher-contract';
 import type { Launcher, LoaderRequest } from '@rezics/launcher-core';
 import type { MarketplaceApi } from '../shared/marketplace';
 import { marketplaceRpc } from './marketplace';
 import type { DesktopRpcHandlers, PickOpenPath } from './rpc-types';
 import { optionalText, record, releaseReference, text } from './rpc-values';
-import { extensionEdit, invocation, loaderSelection, modRequest } from './workbench-values';
+import { extensionEdit, invocation, loaderSelection, modRequest, providerSave } from './workbench-values';
 
 function selection(input: unknown) {
   const fields = record(input);
@@ -20,6 +20,7 @@ export function workbenchRpc(
 ) {
   let extension: { source: ExtensionSource; revision: string } | undefined;
   let mods: { request: LoaderRequest; revision: string } | undefined;
+  let save: ProviderSaveReview | undefined;
   let generation = 0;
   let windowRequests = new AbortController();
 
@@ -99,6 +100,21 @@ export function workbenchRpc(
     },
     workbenchContext: (id) => workbench.context(optionalText(id, 120)),
     runWorkbenchCommand: (input) => workbench.invoke(invocation(input)),
+    async previewProviderSave(input) {
+      const epoch = generation;
+      const review = await workbench.previewSave(providerSave(input));
+      if (generation !== epoch) throw new Error('Review the save suggestion in the current window.');
+      save = review;
+      return review;
+    },
+    async applyProviderSave(revision) {
+      if (!save || save.revision !== revision) throw new Error('Review this save suggestion again.');
+      const review = save;
+      save = undefined;
+      const result = await workbench.applySave(review, review.revision);
+      changed();
+      return result;
+    },
     readWorkbenchMods: (input) => workbench.readMods(loaderSelection(input)),
     previewWorkbenchMods: (input) => previewMods(modRequest(input), generation),
     async chooseWorkbenchMod(input) {
@@ -122,6 +138,7 @@ export function workbenchRpc(
       windowRequests.abort();
       windowRequests = new AbortController();
       generation++;
+      save = undefined;
       extension = undefined;
       mods = undefined;
     },

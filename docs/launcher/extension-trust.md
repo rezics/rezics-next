@@ -19,11 +19,11 @@ cannot supply a grant list. Each scope includes its contribution kind and local 
 | Contribution              | Scope reviewed                                                                                                                                                                                                 |
 | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Library layout or setting | Add one layout or store one boolean setting.                                                                                                                                                                   |
-| Game                      | Match an executable filename. Adding a collection for those games is a separate permission.                                                                                                                    |
+| Game                      | Match an executable filename and optional marker files. Suggest save folders for a separate review. Adding a collection is a separate permission.                                                                                                                    |
 | View                      | Show text at the named location for the specified game target or applicable games.                                                                                                                             |
 | Surface                   | Extend or replace a particular panel for its target. Changes to navigation, command buttons, default controls or host widgets are shown separately.                                                            |
 | Command                   | Receive the supplied input and extension settings. A game command also receives the matching game's name and kind, plus Minecraft version and loader where applicable.                                         |
-| Mod loader                | List and import selected suffixes under one game-relative folder. The strategy permits renaming or reading and editing a named state file. A script loader receives state, filenames, selections and settings. |
+| Mod loader                | List and import selected suffixes in each declared folder. The strategy permits renaming or reading and editing a named state file. A script loader receives state, filenames, selections and settings. |
 
 The host still controls file selection, previews and writes. Guest scripts have no direct file,
 network, credential or process API. Trust game mods separately. The game may execute mod code.

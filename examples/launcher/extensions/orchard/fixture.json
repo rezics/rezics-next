@@ -1,0 +1,14 @@
+{
+  "manifest": "../orchard-loader/manifest.json",
+  "companions": [{ "id": "example.orchard", "manifest": "manifest.json" }],
+  "game": { "name": "Orchard at dawn", "executable": "Game.exe", "evidence": ["Data/Orchard.dat", "Data/Dawn.dat"] },
+  "checks": [
+    {
+      "kind": "loaders",
+      "id": "packs",
+      "files": ["rain.sound", "valley.scene"],
+      "state": "valley.scene\n",
+      "expect": [{ "name": "valley.scene", "enabled": true }, { "name": "rain.sound", "enabled": false }]
+    }
+  ]
+}

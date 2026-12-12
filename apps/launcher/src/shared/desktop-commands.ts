@@ -32,6 +32,8 @@ export const hostDesktopCommands = [
   'editWorkbenchExtension',
   'workbenchContext',
   'runWorkbenchCommand',
+  'previewProviderSave',
+  'applyProviderSave',
   'readWorkbenchMods',
   'previewWorkbenchMods',
   'chooseWorkbenchMod',

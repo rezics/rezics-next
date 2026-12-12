@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "example.orchard-loader",
+  "version": "1.0.0",
+  "name": "Dawn scenery",
+  "description": "Review scenery and sound packs together and manage their shared load order.",
+  "dependencies": [{ "id": "example.orchard", "version": "^1.0.0" }],
+  "contributes": {
+    "loaders": [
+      {
+        "id": "packs",
+        "title": "Dawn scenery and sound",
+        "game": "example.orchard/dawn",
+        "directory": "Addons/Scenery",
+        "extensions": [".scene"],
+        "additionalRoots": [{ "directory": "Addons/Sound", "extensions": [".sound"] }],
+        "strategy": "list",
+        "stateFile": "enabled.txt"
+      }
+    ]
+  }
+}

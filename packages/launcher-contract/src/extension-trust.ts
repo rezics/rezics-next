@@ -1,5 +1,6 @@
 import type {
   ExtensionDependencyPlan,
+  ExtensionGame,
   ExtensionLoader,
   ExtensionManifest,
   ExtensionOrigin,
@@ -12,7 +13,7 @@ export const extensionPermissionVersion = 1;
 /** Host-derived effects. No manifest field or script can request a general host permission. */
 export type ExtensionPermission = { id: string; title: string } & (
   | { kind: 'libraries' | 'settings' }
-  | { kind: 'games' | 'collection'; executable: string }
+  | ({ kind: 'games' | 'collection' } & Pick<ExtensionGame, 'executable' | 'evidence' | 'saveDirectories'>)
   | { kind: 'resources'; modId: string; folder: string; format: 'zip' }
   | ({ kind: 'surfaces'; control?: string } & Pick<ExtensionSurface, 'slot' | 'game' | 'mode'>)
   | { kind: 'views'; location: ExtensionView['location']; game?: string }
@@ -55,9 +56,10 @@ function permissions({ contributes }: ExtensionManifest) {
         for (const { id, title } of contributes[kind] ?? []) add({ kind, id, title });
         break;
       case 'games':
-        for (const { id, title, executable, collection } of contributes.games ?? []) {
-          add({ kind, id, title, executable });
-          if (collection) add({ kind: 'collection', id, title, executable });
+        for (const { id, title, executable, collection, evidence, saveDirectories } of contributes.games ?? []) {
+          const match = { id, title, executable, ...(evidence && { evidence: [...evidence].sort() }) };
+          add({ kind, ...match, ...(saveDirectories && { saveDirectories: [...saveDirectories].sort() }) });
+          if (collection) add({ kind: 'collection', ...match });
         }
         break;
       case 'surfaces':
@@ -111,6 +113,17 @@ function permissions({ contributes }: ExtensionManifest) {
             ...(loader.strategy !== 'rename' && { stateFile: loader.stateFile }),
             extensions: [...extensions].sort(),
           });
+          for (const root of loader.additionalRoots ?? []) {
+            add({
+              kind,
+              id,
+              title,
+              game,
+              strategy,
+              directory: root.directory,
+              extensions: [...root.extensions].sort(),
+            });
+          }
         }
         break;
       default:

@@ -38,7 +38,7 @@ import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdir, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 import {
   copyMinecraftMigrationWorlds,
   selectMinecraftMigrationWorlds,
@@ -344,6 +344,27 @@ export function createLauncher(options: LauncherOptions): Launcher {
     playSignal: () => loaderScripts.signal,
     fetcher,
     find: (id) => instances.find(id),
+    // The workbench holds session, instance and save-folder locks through review and commit.
+    async planSave(game, folder) {
+      const settings = await localGames.settings(game.id);
+      if (session) {
+        const active = await instances.saveRoots(await instances.find(session.instanceId));
+        if (active.some(({ path }) => pathOverlaps(path, settings.saveDirectory) || pathOverlaps(path, folder))) {
+          throw new Error('Close the game sharing this save folder before changing it.');
+        }
+      }
+      const { next } = await localGames.edit(game.id, { saveDirectory: folder }, settings.revision);
+      if (!next.saveDirectory || relative(next.saveDirectory, folder))
+        throw new Error('The suggested save folder moved. Review it again.');
+      return {
+        current: settings.saveDirectory,
+        async commit(recheck) {
+          await savesFor(game).recover();
+          await recheck();
+          await instances.write(next);
+        },
+      };
+    },
     withClosedGame: (id, run) =>
       locks.run('session', () =>
         locks.run(instanceLock(id), () =>

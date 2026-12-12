@@ -66,12 +66,31 @@ function effect(permission: ExtensionPermission) {
       return (
         <>
           Recognize games by <code>{permission.executable}</code>.
+          {permission.evidence && (
+            <>
+              {' '}
+              Check for files <code>{permission.evidence.join(', ')}</code>.
+            </>
+          )}
+          {permission.saveDirectories && (
+            <>
+              {' '}
+              Suggest save folders for review <code>{permission.saveDirectories.join(', ')}</code>.
+            </>
+          )}
         </>
       );
     case 'collection':
       return (
         <>
-          Add a collection for games matching <code>{permission.executable}</code>.
+          Add a collection for games matching <code>{permission.executable}</code>
+          {permission.evidence && (
+            <>
+              {' '}
+              and <code>{permission.evidence.join(', ')}</code>
+            </>
+          )}
+          .
         </>
       );
     case 'settings':
@@ -146,6 +165,8 @@ function effect(permission: ExtensionPermission) {
           for <code>{permission.game}</code>.{' '}
           {permission.strategy === 'rename' ? (
             'Rename files to enable or disable mods.'
+          ) : !permission.stateFile ? (
+            'Include these names in the primary load order.'
           ) : (
             <>
               Read and edit{' '}
@@ -169,7 +190,11 @@ function PermissionList({ title, items }: { title: string; items: ExtensionPermi
       <h4 className="font-semibold">{title}</h4>
       <ul className="grid list-disc gap-1 pl-5">
         {items.map((item) => (
-          <li key={item.kind + '/' + item.id + (item.kind === 'surfaces' ? '/' + (item.control ?? '') : '')}>
+          <li
+            key={[item.kind, item.id, 'directory' in item && item.directory, 'control' in item && item.control].join(
+              '/',
+            )}
+          >
             <bdi>{item.title}</bdi> <code className="muted">({item.id})</code> · {effect(item)}
           </li>
         ))}
