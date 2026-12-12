@@ -903,7 +903,7 @@ function PublicationEditorLive({
                           <SelectContent>
                             <SelectGroup>
                               {unsupportedRelation && (
-                                <SelectItem value={relation} disabled>
+                                <SelectItem value={relation} data-value={relation} disabled>
                                   {name(relation) || relation}
                                 </SelectItem>
                               )}
@@ -912,6 +912,7 @@ function PublicationEditorLive({
                                   className="[&>span]:min-w-0 [&>span]:shrink [&>span]:whitespace-normal [overflow-wrap:anywhere]"
                                   key={property}
                                   value={property}
+                                  data-value={property}
                                 >
                                   {name(property) || property}
                                 </SelectItem>

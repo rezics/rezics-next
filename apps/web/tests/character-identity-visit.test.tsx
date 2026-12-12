@@ -305,6 +305,8 @@ test('directed identity and incoming parent keep released meaning, exact evidenc
 });
 
 test('spoiler gating hides the complete association and withheld targets disclose no identifier', async () => {
+  const { m } = await import('../src/paraglide/messages.js');
+  const locale = { locale: 'en' } as const;
   await withMountedPage(async ({ host, mount }) => {
     const withheld = id(9);
     const missing = {
@@ -322,21 +324,25 @@ test('spoiler gating hides the complete association and withheld targets disclos
         ]),
     });
     expect(host.textContent).toContain('Visible identity');
-    expect(host.textContent).toContain('Some relationships are hidden at the current spoiler level.');
-    expect(host.textContent).toContain('Some relationships are not available in this reading.');
+    expect(host.textContent).toContain(m.character_identity_visit_spoiler_hidden({}, locale));
+    expect(host.textContent).toContain(m.character_identity_visit_withheld({}, locale));
     expect(host.textContent).not.toContain('Secret identity, must stay hidden');
     expect(host.innerHTML).not.toContain(id(8));
     expect(host.innerHTML).not.toContain(withheld);
-    const reveal = [...host.querySelectorAll('button')].find((button) => button.textContent?.includes('Show hidden'))!;
+    const reveal = [...host.querySelectorAll('button')].find(
+      (button) => button.textContent === m.character_identity_visit_reveal({}, locale),
+    )!;
     reveal.focus();
     await act(async () => reveal.click());
     expect(host.textContent).toContain('Secret identity, must stay hidden');
+    expect(host.textContent).toContain(m.character_identity_visit_withheld({}, locale));
     expect(host.innerHTML).not.toContain(withheld);
     expect(reveal.getAttribute('aria-expanded')).toBe('true');
     await act(async () => reveal.click());
     expect(host.ownerDocument.activeElement).toBe(reveal);
     expect(reveal.getAttribute('aria-expanded')).toBe('false');
     expect(host.innerHTML).not.toContain(id(8));
+    expect(host.innerHTML).not.toContain(withheld);
   });
 });
 

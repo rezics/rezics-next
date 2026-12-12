@@ -5,22 +5,34 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import { personReaderExample } from '../src/features/catalogue/person-reader/examples';
 import { personGroups, personBounds, type PersonDefinitions } from '../src/features/catalogue/person-reader/model';
+import type { ProfileReading } from '../src/features/catalogue/person-reader/contract';
 import type { Reader } from '../src/subject/reader';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
-const { PersonReader, PersonOverview } = await import('../src/features/catalogue/person-reader/reader');
+const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+const { withPageVisitHost } = await import('./helpers/subject-render');
+const person = await import('../src/features/catalogue/person-reader/reader');
+const PersonReader = withPageVisitHost(person.PersonReader);
+const PersonOverview = withPageVisitHost(person.PersonOverview);
 const { m } = await import('../src/paraglide/messages.js');
 const { locales } = await import('../src/paraglide/runtime.js');
+
+function renderReader(reading: ProfileReading) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  try {
+    return renderToStaticMarkup(h(QueryClientProvider, { client }, h(PersonReader, reading)));
+  } finally {
+    client.clear();
+  }
+}
 
 test('ordinary Person overview places the reader; admitted authored text and labelled facts keep evidence and correction identity', async () => {
   const fixture = personReaderExample();
   fixture.read.subject.labels.ja = '本来の名前';
   fixture.read.subject.aliases.ja = ['別名'];
   const { SubjectPage: SubjectPageContent } = await import('../src/features/pages/subject');
-  const { withPageVisitHost } = await import('./helpers/subject-render');
   const SubjectPage = withPageVisitHost(SubjectPageContent);
   const { subjectPageMessages } = await import('../src/features/pages/route-support');
-  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const document: CompositionDocument = {
     root: { props: {} },
@@ -47,10 +59,9 @@ test('ordinary Person overview places the reader; admitted authored text and lab
   const organization = structuredClone(page);
   for (const read of Object.values(organization.reads)) read.body.subject.type = 'schema:Organization';
   expect(draw(organization)).not.toContain('data-slot="person-reader"');
+  client.clear();
   for (const locale of locales) {
-    const html = renderToStaticMarkup(
-      h(PersonReader, { public: fixture.read, release: fixture.release, documents: fixture.documents, locale }),
-    );
+    const html = renderReader({ public: fixture.read, release: fixture.release, documents: fixture.documents, locale });
     expect(html).toContain('Mira directs independent films.');
     expect(html).toContain('本来の名前');
     expect(html).toContain('別名');
@@ -77,14 +88,7 @@ test('ordinary Person overview places the reader; admitted authored text and lab
 
 test('unsupported, absent, unknown, withheld and unhydrated values remain distinct; native selection and rendering stay bounded', () => {
   const draw = (fixture: ReturnType<typeof personReaderExample>) =>
-    renderToStaticMarkup(
-      h(PersonReader, {
-        public: fixture.read,
-        release: fixture.release,
-        documents: fixture.documents,
-        locale: 'en',
-      }),
-    );
+    renderReader({ public: fixture.read, release: fixture.release, documents: fixture.documents, locale: 'en' });
   const unavailable = m.candidate_value_unavailable({}, { locale: 'en' });
   const withheld = personReaderExample('withheld');
   expect(draw(withheld)).toContain(unavailable);
@@ -144,7 +148,6 @@ test('Person and Character prepare pending definitions once, then retire old res
       value: key === 'window' ? window : key === 'IS_REACT_ACT_ENVIRONMENT' ? true : window[key],
     });
   const { createRoot } = await import('react-dom/client');
-  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const host = window.document.createElement('main');
   window.document.body.append(host);
@@ -158,7 +161,8 @@ test('Person and Character prepare pending definitions once, then retire old res
     new Promise<PersonDefinitions | null>((done) => {
       resolve = done;
     });
-  const { CharacterOverview } = await import('../src/features/pages/showcase-people/character');
+  const characterPage = await import('../src/features/pages/showcase-people/character');
+  const CharacterOverview = withPageVisitHost(characterPage.CharacterOverview);
   let character = false;
   const draw = () =>
     act(async () =>
@@ -268,14 +272,7 @@ test('Person and Character prepare pending definitions once, then retire old res
 test('P106 retains descriptive values and links only exact released occupation Concepts', () => {
   const fixture = personReaderExample();
   const draw = () =>
-    renderToStaticMarkup(
-      h(PersonReader, {
-        public: fixture.read,
-        release: fixture.release,
-        locale: 'fr',
-        documents: fixture.documents,
-      }),
-    );
+    renderReader({ public: fixture.read, release: fixture.release, documents: fixture.documents, locale: 'fr' });
   const target = fixture.read.related[fixture.occupation]!;
   target.labels = { ja: '監督' };
   expect(draw()).toContain('lang="ja">監督');

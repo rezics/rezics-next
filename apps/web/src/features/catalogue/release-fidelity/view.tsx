@@ -173,6 +173,7 @@ function ReleaseFidelityLive({
   const detailHeading = useRef<HTMLHeadingElement>(null);
   const readerRef = useRef(reader);
   readerRef.current = reader;
+  const openingCorrection = useRef<ReleaseReturnReceipt | undefined>(undefined);
   const returnFocus = useRef<ReleaseReturnReceipt | undefined>(undefined);
   const clearFocus = useRef(false);
   const closedOccurrence = useRef<string | undefined>(undefined);
@@ -415,21 +416,31 @@ function ReleaseFidelityLive({
     if (!occurrence || !admitted) return;
     void startRead(selectionIntent(admitted.address, occurrence), event, admitted);
   }
-  function correctSelected(occurrence: ReleaseOccurrence) {
-    if (!admitted || !read?.stream) return;
+  function correctSelected(occurrence: ReleaseOccurrence, event: MouseEvent<HTMLButtonElement>) {
+    if (!admitted || !read?.stream || draft || !slice.active()) return;
+    const receipt = returnReceipt(admitted, occurrence);
+    if (!returnReceiptCurrent(readerRef.current, receipt)) return;
     const row = admittedRow(admitted, occurrence);
     if (row?.readability !== 'readable') return;
     const slot = row && relationSlot(row, read.stream, read.public.subject.context);
     if (!row?.statement || !slot) return;
+    openingCorrection.current =
+      event.detail === 0 && event.currentTarget.ownerDocument.activeElement === event.currentTarget ? receipt : undefined;
     setDraft({
       holder: row.holder,
       slot,
       statement: relationDraft(row.statement),
       ...(read.session ? { session: read.session } : {}),
-      receipt: returnReceipt(admitted, occurrence),
+      receipt,
     });
   }
+  function focusCorrection(heading: HTMLHeadingElement) {
+    const receipt = openingCorrection.current;
+    openingCorrection.current = undefined;
+    if (receipt && lifetime.active() && returnReceiptCurrent(readerRef.current, receipt)) heading.focus();
+  }
   function closeCorrection() {
+    openingCorrection.current = undefined;
     const receipt = draft?.receipt;
     if (receipt && lifetime.active() && returnReceiptCurrent(readerRef.current, receipt)) returnFocus.current = receipt;
     setDraft(undefined);
@@ -467,18 +478,20 @@ function ReleaseFidelityLive({
         });
     }
   }, [query.data, query.isError]);
+  function occurrenceElement(key: string) {
+    const list = rowsRef.current;
+    if (!list) return;
+    return [...list.querySelectorAll<HTMLElement>('[data-release-occurrence]')].find(
+      (node) => node.dataset.releaseOccurrence === key,
+    );
+  }
   useLayoutEffect(() => {
     if (clearFocus.current) {
       clearFocus.current = false;
       const key = closedOccurrence.current;
       closedOccurrence.current = undefined;
       if (lifetime.active() && !draft) {
-        const row =
-          key && rowsRef.current
-            ? [...rowsRef.current.querySelectorAll<HTMLElement>('[data-release-occurrence]')].find(
-                (node) => node.dataset.releaseOccurrence === key,
-              )
-            : undefined;
+        const row = key ? occurrenceElement(key) : undefined;
         (row?.querySelector<HTMLButtonElement>('[data-release-inspect]') ?? listHeading.current)?.focus();
       }
     }
@@ -526,16 +539,14 @@ function ReleaseFidelityLive({
     if (!visit || !readable) return;
     restoredFocus.current = undefined;
     const row = visit.occurrence && admitted && admittedRow(admitted, visit.occurrence);
-    if (row?.readability === 'readable' && !returnNotice) {
-      const current = [...document.querySelectorAll<HTMLElement>('[data-release-occurrence]')].find(
-        (element) => element.dataset.releaseOccurrence === visit.occurrence?.key,
-      );
-      const selected =
-        current?.querySelector<HTMLElement>('button') ??
-        current?.querySelector<HTMLElement>('summary') ??
-        current?.querySelector<HTMLElement>('a');
-      const evidence = current?.querySelector('details');
+    if (visit.occurrence && row?.readability === 'readable' && !returnNotice) {
+      const current = occurrenceElement(visit.occurrence.key);
+      const evidence = current?.querySelector<HTMLDetailsElement>('details[data-slot="release-occurrence-evidence"]');
       if (evidence && visit.focus === 'inspection') evidence.open = true;
+      const selected =
+        current?.querySelector<HTMLButtonElement>('[data-release-inspect]') ??
+        evidence?.querySelector('summary') ??
+        current?.querySelector<HTMLAnchorElement>('[data-slot="list-row-link"]');
       if (selected) {
         selected.focus();
         return;
@@ -620,8 +631,8 @@ function ReleaseFidelityLive({
         detail={selectedDetail}
         onRetry={(event) => retryCurrent(event)}
         onClose={clearSelection}
-        onCorrect={() => correctSelected(selection)}
-        canCorrect={detailRow?.readability === 'readable' && !!detailRow.statement && !!selectedSlot}
+        onCorrect={(event) => correctSelected(selection, event)}
+        canCorrect={!busy && detailRow?.readability === 'readable' && !!detailRow.statement && !!selectedSlot}
         disabled={!!draft}
         headingRef={detailHeading}
       />
@@ -1098,6 +1109,7 @@ function ReleaseFidelityLive({
                     positionEditable: false,
                     ...(draft.session ? { session: draft.session } : {}),
                   }}
+                  onOpeningFocus={focusCorrection}
                   onClose={closeCorrection}
                 />
               )}

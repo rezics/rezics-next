@@ -1,4 +1,4 @@
-import { chooseSelect } from './select-interaction';
+import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -108,6 +108,7 @@ async function mount(
     }),
     review: () => ({}) as never,
   };
+  const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { createRoot } = await import('react-dom/client');
   const host = window.document.createElement('div');
   window.document.body.append(host);
@@ -132,7 +133,9 @@ async function mount(
   await act(async () => {
     root.render(
       <QueryClientProvider client={client}>
-        <RouterProvider router={router} />
+        <PageVisitBinding>
+          <RouterProvider router={router} />
+        </PageVisitBinding>
       </QueryClientProvider>,
     );
   });
@@ -151,9 +154,17 @@ async function mount(
     const label = streamLabels.get(key);
     if (!label) throw new Error(`Missing stream: ${key}`);
     const trigger = host.querySelector<HTMLElement>('[data-slot="release-related"] [role="combobox"]')!;
-    if (trigger.textContent !== label) await chooseSelect(trigger, label);
+    if (selectValue(trigger) !== key) await chooseSelect(trigger, label);
+    expect(selectValue(trigger)).toBe(key);
   };
   const rows = () => Array.from(host.querySelectorAll<HTMLElement>('[data-slot="release-related"] > ul > li'));
+  const inspect = async (index: number) => {
+    const row = rows()[index];
+    const control = row?.querySelector('[data-release-inspect]');
+    if (!(control instanceof window.HTMLButtonElement)) throw new Error('Missing row detail action');
+    expect(control.textContent).toBe(m.release_fidelity_select_detail({}, options));
+    await click(control);
+  };
   let mounted = true;
   const unmount = async () => {
     if (!mounted) return;
@@ -176,6 +187,7 @@ async function mount(
     click,
     byLabel,
     selectStream,
+    inspect,
     pendingReads: hooks.pendingReads,
     close,
     unmount,
@@ -214,9 +226,7 @@ test('a later page inspects one exact repeated occurrence and returns from its e
       expect.stringContaining('Repeated hardcover'),
       expect.stringContaining('Repeated hardcover'),
     ]);
-    const occurrenceButton = duplicateRows[0]!.querySelector('button');
-    if (!(occurrenceButton instanceof visit.window.HTMLButtonElement)) throw new Error('Missing row detail action');
-    await visit.click(occurrenceButton);
+    await visit.inspect(0);
     await visit.waitFor(() => expect(visit.host.querySelector('[data-slot="release-detail-facts"]')).not.toBeNull());
 
     const selected = visit.rows().find((row) => row.getAttribute('aria-current') === 'location');
@@ -242,6 +252,10 @@ test('a later page inspects one exact repeated occurrence and returns from its e
     await visit.click(visit.byLabel(m.correction_title({}, options)));
     const relationLabel = m.relation_title({}, options);
     await visit.waitFor(() => expect(visit.host.querySelector(`[aria-label="${relationLabel}"]`)).not.toBeNull());
+    const editor = visit.host.querySelector(`section[aria-label="${relationLabel}"]`)!;
+    expect(visit.window.document.activeElement).toBe(editor.querySelector('h2'));
+    expect(visit.rows()[0]?.dataset.selectedOccurrence).toBe(JSON.stringify(identity));
+    expect(visit.rows()[1]?.querySelector('[data-slot="release-detail"]')).toBeNull();
     await visit.click(visit.byLabel(m.relation_open({}, options)));
     await visit.waitFor(() => expect(hooks.relationReads.length).toBeGreaterThan(0));
     expect(hooks.relationReads[0]).toMatchObject({
@@ -277,7 +291,7 @@ test('detail failure retries the exact current page and occurrence without losin
   try {
     await chooseLaterBasedOnPage(visit);
     fixture.setScenario('detail-unavailable');
-    await visit.click(visit.rows()[1]!.querySelector('button') as HTMLButtonElement);
+    await visit.inspect(1);
     await visit.waitFor(() =>
       expect(visit.host.textContent).toContain(m.release_fidelity_detail_unavailable({}, options)),
     );
@@ -288,6 +302,7 @@ test('detail failure retries the exact current page and occurrence without losin
       '20',
       '00000000-0000-4000-8000-00000000a117',
       'release-session',
+      undefined, // Retry this exact page without a navigation return descriptor.
     ]);
     expect(visit.rows()[1]?.getAttribute('aria-current')).toBe('location');
     expect(visit.host.querySelector('[data-slot="release-detail-facts"]')).toBeNull();
@@ -324,7 +339,7 @@ test('equal replacement, A/B/A return and unmount retire late selected details',
   try {
     await chooseLaterBasedOnPage(visit);
     holdCount = 1;
-    await visit.click(visit.rows()[0]!.querySelector('button') as HTMLButtonElement);
+    await visit.inspect(0);
     await visit.waitFor(() => expect(visit.pendingReads).toHaveLength(1));
     const firstPending = visit.pendingReads[0]!;
 
@@ -337,7 +352,7 @@ test('equal replacement, A/B/A return and unmount retire late selected details',
     await visit.click(visit.byLabel(m.release_fidelity_back_to_list({}, options)));
     await visit.waitFor(() => expect(visit.host.querySelector('[data-slot="release-detail"]')).toBeNull());
     holdCount = 1;
-    await visit.click(visit.rows()[0]!.querySelector('button') as HTMLButtonElement);
+    await visit.inspect(0);
     await visit.waitFor(() => expect(visit.pendingReads).toHaveLength(2));
     const retired = visit.pendingReads[1]!;
     await visit.selectStream('forward:wdt:P155');
@@ -350,7 +365,7 @@ test('equal replacement, A/B/A return and unmount retire late selected details',
     expect(visit.rows().some((row) => row.getAttribute('aria-current') === 'location')).toBe(false);
 
     holdCount = 1;
-    await visit.click(visit.rows()[0]!.querySelector('button') as HTMLButtonElement);
+    await visit.inspect(0);
     await visit.waitFor(() => expect(visit.pendingReads).toHaveLength(3));
     const unmounted = visit.pendingReads[2]!;
     await visit.unmount();
