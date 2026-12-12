@@ -22,7 +22,11 @@ import {
 } from './hosted-chapter-http.ts';
 import { hostedChapterLanguageRoutes } from './hosted-chapter-language-routes.ts';
 import { manuscriptRoutes } from './manuscript-routes.ts';
-import { HostedLanguageOccurrenceQuerySchema } from './hosted-chapter-language-schemas.ts';
+import {
+  HostedCatalogueEntryQuerySchema,
+  HostedCatalogueEntrySchema,
+  HostedLanguageOccurrenceQuerySchema,
+} from './hosted-chapter-language-schemas.ts';
 import {
   createHostedCatalogue,
   reviseHostedCatalogue,
@@ -72,7 +76,6 @@ import {
   HostedPublishChapterSchema,
   HostedReplacePublishedChapterSchema,
   HostedCommandSchema,
-  HostedRevisionSchema,
   HostedHistoryQuerySchema,
   HostedHistoryPageSchema,
   HostedPageSchema,
@@ -80,7 +83,6 @@ import {
   HostedOccurrenceMetadataSchema,
   HostedPartPathQuerySchema,
   HostedPartPathSchema,
-  HostedCatalogueQuerySchema,
   HostedSelectionSchema,
   HostedChildrenQuerySchema,
   HostedOutlineQuerySchema,
@@ -390,9 +392,9 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
       '/v1/hostedCatalogues/:id',
       {
         params: params(),
-        query: strictContentSchema(HostedCatalogueQuerySchema),
+        query: strictContentSchema(HostedCatalogueEntryQuerySchema),
         response: {
-          200: withHeaders(strictContentSchema(HostedRevisionSchema), {
+          200: withHeaders(strictContentSchema(HostedCatalogueEntrySchema), {
             ...responseHeaders,
             'rezics-manuscript-opening': t.Optional(t.String()),
           }),

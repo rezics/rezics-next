@@ -29,7 +29,10 @@ import {
 const controlClass =
   'h-auto min-h-11 sm:min-h-8 max-w-full shrink text-left leading-snug whitespace-normal [overflow-wrap:anywhere]';
 
-type ParentNavigation = { exactHref: (parentId: string) => string };
+type ParentNavigation = {
+  exactHref: (parentId: string) => string;
+  follow: (event: MouseEvent<HTMLAnchorElement>, parentId: string) => void;
+};
 const ParentNavigationContext = createContext<ParentNavigation | undefined>(undefined);
 /** A parent that is absent from the supplied page still has an exact native locator destination. */
 export function useReplyParentNavigation() {
@@ -80,6 +83,7 @@ export function ConversationBranches({
   model,
   findPage,
   findKey,
+  onOpenParent,
   thread,
   scope,
   current,
@@ -97,6 +101,7 @@ export function ConversationBranches({
   model: ConversationPageModel;
   findPage?: ConversationFindPage | undefined;
   findKey?: string | undefined;
+  onOpenParent?: ((href: string) => void) | undefined;
   thread: { id: string; title: string | null };
   scope: object;
   current: boolean;
@@ -120,9 +125,30 @@ export function ConversationBranches({
   const live = useRef({ scope, current, isCurrent });
   live.current = { scope, current, isCurrent };
   const ownsVisit = () => live.current.scope === scope && live.current.current && live.current.isCurrent();
+  const exactHref = (parentId: string) =>
+    threadLocation(getLocale(), thread, undefined, parentId, undefined, placeReturn, pollReturn, subjectReturn);
   const navigation: ParentNavigation = {
-    exactHref: (parentId) =>
-      threadLocation(getLocale(), thread, undefined, parentId, undefined, placeReturn, pollReturn, subjectReturn),
+    exactHref,
+    follow(event, parentId) {
+      if (
+        !onOpenParent ||
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey ||
+        event.currentTarget.target ||
+        event.currentTarget.hasAttribute('download')
+      )
+        return;
+      event.preventDefault();
+      if (!ownsVisit()) return;
+      const href = exactHref(parentId);
+      if (event.currentTarget.getAttribute('href') !== href) return;
+      // Keep the exact locator and go through the normal router departure decision and page loader.
+      onOpenParent(href);
+    },
   };
   const reveal = (collapsed: ReadonlySet<number>, row: ConversationRow) => {
     const next = new Set(collapsed);

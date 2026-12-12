@@ -60,7 +60,11 @@ function identity(catalogueId: string, revisionId?: string): number {
   return route;
 }
 
-type HostedCatalogueReadSelection = HostedReadSelection & Readonly<{ includeTitle?: '1' }>;
+type HostedCatalogueReadSelection = HostedReadSelection & HostedBodyLanguageQuery & Readonly<{
+  includeTitle?: '1';
+  ifReleaseId?: string;
+  occurrenceId?: string;
+}>;
 
 export function selectHostedCatalogue(
   deps: HostedDependencies,
@@ -215,6 +219,16 @@ async function selectResolutionPoint(
   context: ReadContext,
 ) {
   const selected = await prepareCatalogue(deps, catalogueId, selection, context, { occurrenceId });
+  return pointAtSelection(deps, catalogueId, occurrenceId, context, selected);
+}
+
+async function pointAtSelection(
+  deps: HostedDependencies,
+  catalogueId: string,
+  occurrenceId: string,
+  context: ReadContext,
+  selected: Awaited<ReturnType<typeof prepareCatalogue>>,
+) {
   const found =
     selected.point ?? (await placementAt(deps, catalogueId, selected.view.revisionId, occurrenceId, context));
   if (!found.value || found.anchor.epoch !== selected.epoch) throw new ContentNotFoundError();
@@ -254,6 +268,14 @@ export async function readHostedCatalogue(
   context: ReadContext,
   releaseAuthor?: string,
 ) {
+  const { ifReleaseId, occurrenceId } = selection;
+  if (ifReleaseId !== undefined) identity(catalogueId, ifReleaseId);
+  if (
+    ifReleaseId !== undefined &&
+    (selection.kind !== 'publication' || selection.revisionId !== undefined || selection.includeTitle !== '1' ||
+      releaseAuthor !== undefined || !occurrenceId || !hostedLanguageQuery(selection).exact)
+  )
+    throw new InvalidHostedStructureError('A chapter entry requires the current title and one exact target');
   const selected = await prepareCatalogue(
     deps,
     catalogueId,
@@ -298,9 +320,20 @@ export async function readHostedCatalogue(
       ? final.opening.title
       : null;
   const currentReleaseAt = title !== null && final.opening.authorId === releaseAuthor ? releasedAt : undefined;
+  // Close the current description before probing a pinned occurrence. If the
+  // head differs, return only the ordinary title and leave historical admission
+  // to its independent reads. Never look up the occurrence on the other release.
+  let entry: HostedOccurrenceView | undefined;
+  const anchors = [final.anchor];
+  if (ifReleaseId === selected.view.revisionId && occurrenceId !== undefined) {
+    const point = await pointAtSelection(deps, catalogueId, occurrenceId, context, selected);
+    const admitted = await metadataAtPoint(deps, catalogueId, occurrenceId, selection, context, point);
+    entry = admitted.value.occurrence;
+    anchors.push(...admitted.anchors);
+  }
   return {
-    value: { ...selected.view, ...(title === null ? {} : { title }) },
-    anchors: [final.anchor],
+    value: { ...selected.view, ...(title === null ? {} : { title }), ...(entry && { entry }) },
+    anchors,
     ...(title !== null && !('documentKind' in final.opening) ? { openingRevisionId: final.opening.revisionId } : {}),
     ...(currentReleaseAt ? { currentReleaseAt } : {}),
   };
@@ -417,11 +450,18 @@ export async function resolveHostedOccurrence(
   selection: HostedReadSelection & HostedBodyLanguageQuery,
   context: ReadContext,
 ) {
-  const {
-    selected,
-    placement: point,
-    anchor,
-  } = await selectResolutionPoint(deps, catalogueId, occurrenceId, selection, context);
+  const point = await selectResolutionPoint(deps, catalogueId, occurrenceId, selection, context);
+  return resolveAtPoint(deps, catalogueId, occurrenceId, selection, context, point);
+}
+
+async function resolveAtPoint(
+  deps: HostedDependencies,
+  catalogueId: string,
+  occurrenceId: string,
+  selection: HostedBodyLanguageQuery,
+  context: ReadContext,
+  { selected, placement: point, anchor }: Awaited<ReturnType<typeof selectResolutionPoint>>,
+) {
   let placement: OrderedHostedPlacement & { selectedLanguage?: string | null } = point;
   const anchors: AnchoredPosition[] = [anchor];
   if (placement.kind === 'chapter') {
@@ -487,15 +527,54 @@ export async function resolveHostedOccurrence(
   return { value, anchors };
 }
 
-/** Explicit body-address endpoint adds the actual selected language without changing ordinary resolution. */
-export async function resolveHostedOccurrenceBody(
+/** Read a new current description inside the exact body request. Use the
+ * retained opening again only in this request, including the final consent
+ * check. Neither the route's expectation nor the preceding title grants access. */
+async function resolveCurrentBody(
   deps: HostedDependencies,
   catalogueId: string,
   occurrenceId: string,
   selection: HostedReadSelection & HostedBodyLanguageQuery,
   context: ReadContext,
+  structure: string,
 ) {
-  const result = await resolveHostedOccurrence(deps, catalogueId, occurrenceId, selection, context);
+  const { revisionId } = selection;
+  if (selection.kind !== 'publication' || !revisionId || !hostedLanguageQuery(selection).exact)
+    throw new InvalidHostedStructureError('A current body requires a pinned publication and one exact target');
+  identity(catalogueId, revisionId);
+  identity(catalogueId, structure);
+  let selected: Awaited<ReturnType<typeof prepareCatalogue>>;
+  let opening: AnchoredPosition;
+  try {
+    selected = await prepareCatalogue(deps, catalogueId, { kind: 'publication' }, context, 'description', true);
+    opening = (await selected.finish()).anchor;
+    if (selected.view.revisionId !== revisionId || selected.view.sourceRevisionId !== structure)
+      throw new RevisionPreconditionError();
+  } catch (error) {
+    // The independent frozen admission retains failure precedence. No target
+    // or body is requested on a rejected, withdrawn or replaced head.
+    await readHostedCatalogue(deps, catalogueId, { kind: 'publication', revisionId }, context);
+    throw error;
+  }
+  const point = await pointAtSelection(deps, catalogueId, occurrenceId, context, selected);
+  const exact = await resolveAtPoint(deps, catalogueId, occurrenceId, selection, context, point);
+  return {
+    value: { ...exact.value, currentStructureRevisionId: selected.view.sourceRevisionId! },
+    anchors: [opening, ...exact.anchors],
+  };
+}
+
+/** Explicit body-address endpoint adds the actual selected language without changing ordinary resolution. */
+export async function resolveHostedOccurrenceBody(
+  deps: HostedDependencies,
+  catalogueId: string,
+  occurrenceId: string,
+  selection: HostedReadSelection & HostedBodyLanguageQuery & Readonly<{ currentStructureRevisionId?: string }>,
+  context: ReadContext,
+) {
+  const result = selection.currentStructureRevisionId === undefined
+    ? await resolveHostedOccurrence(deps, catalogueId, occurrenceId, selection, context)
+    : await resolveCurrentBody(deps, catalogueId, occurrenceId, selection, context, selection.currentStructureRevisionId);
   const occurrence = result.value.occurrence;
   return {
     ...result,
@@ -518,11 +597,18 @@ export async function resolveHostedOccurrenceMetadata(
   selection: HostedReadSelection & HostedBodyLanguageQuery,
   context: ReadContext,
 ) {
-  const {
-    selected,
-    placement: point,
-    anchor,
-  } = await selectResolutionPoint(deps, catalogueId, occurrenceId, selection, context);
+  const point = await selectResolutionPoint(deps, catalogueId, occurrenceId, selection, context);
+  return metadataAtPoint(deps, catalogueId, occurrenceId, selection, context, point);
+}
+
+async function metadataAtPoint(
+  deps: HostedDependencies,
+  catalogueId: string,
+  occurrenceId: string,
+  selection: HostedBodyLanguageQuery,
+  context: ReadContext,
+  { selected, placement: point, anchor }: Awaited<ReturnType<typeof selectResolutionPoint>>,
+) {
   let placement: OrderedHostedPlacement & { selectedLanguage?: string | null } = point;
   const anchors: AnchoredPosition[] = [anchor];
   if (placement.kind === 'chapter') {

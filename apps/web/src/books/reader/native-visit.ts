@@ -47,7 +47,7 @@ export const readHostedBookVisit = createServerFn({ method: 'GET' })
         : result;
     }
     let visit = await observeHostedBookVisit(
-      createHostedCatalogueApi(client, authorization, request.signal),
+      createHostedCatalogueApi(client, authorization, request.signal, 'mounted-chapter'),
       data,
       subject ? { kind: 'session', subject } : { kind: 'anonymous' },
       m.book_reader_title({}, { locale: data.locale }),

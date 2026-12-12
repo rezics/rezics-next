@@ -719,6 +719,11 @@ export function ThreadReading({
             {posts.posts.length ? (
               <ConversationBranches
                 model={branches}
+                onOpenParent={
+                  pageCurrent && observationMatches && client && parentReader && session === 'signed-in' && readerSubject && readerSubject === signedInViewer
+                    ? onNextPage
+                    : undefined
+                }
                 findPage={pageCurrent && observationMatches ? { posts: replyParents, authors } : undefined}
                 thread={{ id: thread.id, title: displayTitle }}
                 openingPostId={thread.firstPost.id}

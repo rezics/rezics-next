@@ -120,7 +120,7 @@ export const readNativeHostedBook = createServerFn({ method: 'GET' })
       const client = kernelClient(data.request.locale, authorization ?? undefined);
       let chapterImages: readonly DocumentImagePresentation[] = [];
       const result = await readHostedBook(
-        createHostedCatalogueApi(client, authorization, incoming.signal),
+        createHostedCatalogueApi(client, authorization, incoming.signal, 'mounted-chapter'),
         data.request,
         data.publicationTitle,
         incoming.signal,

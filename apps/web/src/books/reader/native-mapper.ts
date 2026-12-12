@@ -276,7 +276,23 @@ export async function readHostedBook(
       );
       return now;
     }
-    const [frozen, now] = await describe(readFrozen, readCurrent);
+    // Only the mounted current chapter can ask Content to close a new
+    // matching opening before resolving this exact target in the same call.
+    const guarded = api.currentBody;
+    const opened = guarded && expectSame && address.kind === 'chapter'
+      ? await read(() =>
+          guarded(publication.id, selectedQuery.revisionId, publication.structureRevisionId, address.selection),
+        )
+      : undefined;
+    if (opened) {
+      requireCondition(
+        matchesFrozen(opened) && opened.currentStructureRevisionId === publication.structureRevisionId &&
+          address.kind === 'chapter' && opened.occurrence.occurrenceId === address.selection.occurrenceId,
+      );
+    }
+    const [frozen, now]: [HostedRevision, HostedRevision] = opened
+      ? [opened, opened]
+      : await describe(readFrozen, readCurrent);
     if (
       expectedCurrent &&
       (now.revisionId !== expectedCurrent.releaseRevisionId ||
@@ -352,7 +368,7 @@ export async function readHostedBook(
     let result: BookReadResult;
     if (address.kind === 'chapter') {
       const selection = address.selection;
-      const exact = await occurrence(selection.occurrenceId, frozen, () =>
+      const exact = opened ?? await occurrence(selection.occurrenceId, frozen, () =>
         api.body
           ? api.body(publication.id, selection.occurrenceId, { ...selectedQuery, ...nativeBookSelection(selection) })
           : api.resolve(publication.id, selection.occurrenceId, selectedQuery),

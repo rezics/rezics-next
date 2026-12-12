@@ -224,6 +224,7 @@ export function ReplyContext({
       {!parent && navigation ? (
         <a
           href={navigation.exactHref(parentId)}
+          onClick={(event) => navigation.follow(event, parentId)}
           className={buttonVariants({
             variant: 'link',
             size: 'sm',

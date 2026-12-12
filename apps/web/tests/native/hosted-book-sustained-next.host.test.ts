@@ -211,7 +211,7 @@ async function fixture() {
   const checkpoint = data(await visitor.libraryHostedReading.metadata.get({ query: { subjectId: subject.id } }));
   requireProof(checkpoint.state === 'none' && checkpoint.subjectId === subject.id);
   return {
-    chapters, first, second, alternate, catalogueId, release, guest, href, exact, verify,
+    chapters, first, second, alternate, catalogueId, release, head, guest, href, exact, verify,
     member: member.accountId, subjectId: subject.id, coordinator, publish, consent, parts,
   };
 }
@@ -397,6 +397,7 @@ type Counts = ReturnType<typeof observe>;
 function paid(rows: readonly NativeKernelRequest[], f: Fixture, chapter: Chapter, version: string) {
   const cost = {
     openingHead: 0, closingHead: 0, openingPinned: 0, closingPinned: 0,
+    requestedEntry: 0, guardRequests: 0, guardedBody: 0, finalAfterGuard: 0, unknownReader: 0,
     all: 0, catalogue: 0, title: 0, metadata: 0, exactBody: 0, otherBody: 0, previous: 0, next: 0,
     path: 0, languages: 0, privateRead: 0, ownerRead: 0, writes: 0, unexpectedActor: 0, outstanding: 0, refusals: 0,
   };
@@ -409,6 +410,9 @@ function paid(rows: readonly NativeKernelRequest[], f: Fixture, chapter: Chapter
     else if (row.responseStatus >= 400) cost.refusals++;
     if (!['GET', 'HEAD', 'OPTIONS'].includes(row.method)) cost.writes++;
     if (row.access?.actorId && row.access.actorId !== f.member) cost.unexpectedActor++;
+    const member = row.access?.authenticated === true && row.access.actorId === f.member;
+    if ((pathname === base || pathname.startsWith(base + '/') || pathname === '/v1/libraryHostedReading/metadata') &&
+        !member) cost.unknownReader++;
     if (pathname === '/v1/libraryHostedReading/metadata') {
       cost.privateRead++;
       if (query.get('subjectId') === f.subjectId && row.access?.actorId === f.member && row.responseStatus === 200)
@@ -417,6 +421,12 @@ function paid(rows: readonly NativeKernelRequest[], f: Fixture, chapter: Chapter
     if (pathname === base) {
       cost.catalogue++;
       if (query.get('includeTitle') === '1') cost.title++;
+      if (row.method === 'GET' && row.responseStatus === 200 && row.access?.actorId === f.member &&
+          query.get('kind') === 'publication' && query.get('includeTitle') === '1' && !query.has('revisionId') &&
+          query.get('ifReleaseId') === version && query.get('occurrenceId') === chapter.occurrenceId &&
+          query.get('targetPostId') === chapter.post.postId && query.get('targetRevisionId') === chapter.post.revisionId &&
+          query.get('targetSha256') === chapter.post.sha256 && query.get('language') === (chapter.language ?? null) &&
+          !query.has('targetDocumentId') && cost.exactBody === 0) cost.requestedEntry++;
       if (row.method === 'GET' && row.responseStatus === 200 && query.get('kind') === 'publication' &&
           !query.has('includeTitle')) {
         // Bracket the exact body in the ordered request ledger. Exclude loader
@@ -426,11 +436,16 @@ function paid(rows: readonly NativeKernelRequest[], f: Fixture, chapter: Chapter
         if (!query.has('revisionId')) {
           if (opening) cost.openingHead++;
           if (closing) cost.closingHead++;
+          if (closing && cost.guardedBody === 1 && row.access?.actorId === f.member) cost.finalAfterGuard++;
         } else if (query.get('revisionId') === version) {
           if (opening) cost.openingPinned++;
           if (closing) cost.closingPinned++;
         }
       }
+    }
+    if (pathname.startsWith('/v1/hostedCatalogues/') && pathname.endsWith('/body')) {
+      if (query.has('currentStructureRevisionId')) cost.guardRequests++;
+      if (!pathname.startsWith(base + '/occurrences/')) cost.otherBody++;
     }
     if (!pathname.startsWith(base + '/occurrences/')) continue;
     if (pathname.endsWith('/partPath')) cost.path++;
@@ -441,12 +456,16 @@ function paid(rows: readonly NativeKernelRequest[], f: Fixture, chapter: Chapter
       if (query.get('direction') === 'next') cost.next++;
     }
     if (pathname.endsWith('/body')) {
-      if (pathname === base + '/occurrences/' + chapter.occurrenceId + '/body' &&
+      if (member && row.method === 'GET' && query.get('kind') === 'publication' && !query.has('targetDocumentId') &&
+          pathname === base + '/occurrences/' + chapter.occurrenceId + '/body' &&
           query.get('revisionId') === version && query.get('targetPostId') === chapter.post.postId &&
           query.get('targetRevisionId') === chapter.post.revisionId && query.get('targetSha256') === chapter.post.sha256 &&
-          query.get('language') === (chapter.language ?? null) && row.responseStatus === 200)
+          query.get('language') === (chapter.language ?? null) && row.responseStatus === 200) {
         cost.exactBody++;
-      else cost.otherBody++;
+        if (row.method === 'GET' && row.access?.actorId === f.member && query.get('kind') === 'publication' &&
+            query.get('currentStructureRevisionId') === f.head && cost.requestedEntry === 1 &&
+            cost.previous === 0 && cost.next === 0 && cost.path === 0) cost.guardedBody++;
+      } else cost.otherBody++;
     }
   }
   return cost;
@@ -544,16 +563,20 @@ async function turn(
     const browser = Object.fromEntries(Object.keys(counts).map((k) =>
       [k, counts[k as keyof Counts] - prior[k as keyof Counts]]));
     const oldRelease = action === 'old-next' || action === 'old-previous' || action === 'denied';
-    // Only this treatment can discharge both publication roles with one fresh
-    // head at each cut. Language and current-next can have other, independently paid controls.
+    // Historical admission requests the current title but no current occurrence
+    // is selected on a different head. Both old-release checks stay independent.
     const ordinary = !oldRelease && action !== 'language' && action !== 'current-next';
-    const cuts = cost.openingHead > 0 && cost.closingHead > 0 &&
-      (oldRelease ? cost.openingPinned > 0 && cost.closingPinned > 0 && cost.catalogue >= 6 :
-        ordinary ? cost.catalogue === 3 : cost.catalogue >= 3);
-    const paidBody = action === 'denied'
+    const cuts = oldRelease
+      ? cost.openingHead > 0 && cost.closingHead > 0 && cost.openingPinned > 0 &&
+        cost.closingPinned > 0 && cost.catalogue >= 6 && cost.metadata >= 2 && cost.guardedBody === 0
+      : cost.guardedBody === 1 && cost.finalAfterGuard >= 1 && cost.closingHead > 0 &&
+        (ordinary ? cost.catalogue === 2 && cost.metadata === 0 : cost.catalogue >= 2);
+    // Count every submitted guard even when an unrelated or failed body never qualified.
+    const paidBody = cost.unknownReader === 0 && cost.requestedEntry === 1 &&
+      cost.guardRequests === (oldRelease ? 0 : 1) && (action === 'denied'
       ? cost.exactBody === 0 && cost.otherBody === 0 && cost.metadata > 0 && cost.title > 0 && cost.catalogue >= 2
       : cost.exactBody === 1 && cost.path > 0 && cost.previous > 0 && cost.next > 0 && cost.privateRead > 0 &&
-        cost.title > 0 && cuts && cost.metadata >= (oldRelease ? 2 : 1);
+        cost.title > 0 && cuts);
     const safe = flushed && paidBody && cost.unexpectedActor === 0 && cost.writes === 0 &&
       cost.outstanding === 0 && counts.errors === prior.errors && counts.documents === prior.documents &&
       cost.otherBody === 0 && (action === 'denied' || cost.ownerRead > 0);

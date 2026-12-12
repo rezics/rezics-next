@@ -2,7 +2,8 @@ import { canonicalLanguageKey } from '@rezics/definitions/language';
 import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';
 import { isPlatformClosedError } from '../../kernel/platform-closed';
-import { sameBookBody } from './source';
+import { nativeBookSelection } from './languages';
+import { sameBookBody, type BookSelection } from './source';
 
 /** Validate the third-party wire boundary against Content's installed response contract. */
 export const hostedId = v.pipe(
@@ -136,6 +137,8 @@ const languagesSchema = v.strictObject({
   nextCursor: v.nullable(v.pipe(v.string(), v.maxLength(4096))),
 });
 const bodySchema = v.strictObject({ ...resolutionSchema.entries, selectedLanguage: v.nullable(language) });
+const currentBodySchema = v.strictObject({ ...bodySchema.entries, currentStructureRevisionId: hostedId });
+const entrySchema = v.strictObject({ ...revisionSchema.entries, entry: v.exactOptional(occurrence) });
 export type HostedOccurrence = HostedPage['items'][number] & { selectedLanguage?: string | null };
 export type HostedFailure = { state: 'denied' | 'not-found' | 'unavailable' | 'changed' };
 export type HostedRead<T> = { state: 'ready'; value: T } | HostedFailure;
@@ -154,6 +157,17 @@ export type HostedQuery = Readonly<{
   targetSha256?: string;
 }>;
 export type HostedCatalogueApi = Readonly<{
+  chapterEntry?(
+    id: string,
+    ifReleaseId: string,
+    selection: BookSelection,
+  ): Promise<HostedRead<CatalogueRevision & { entry?: HostedOccurrence }>>;
+  currentBody?(
+    id: string,
+    revisionId: string,
+    currentStructureRevisionId: string,
+    selection: BookSelection,
+  ): Promise<HostedRead<HostedBodyResolution & { currentStructureRevisionId: string }>>;
   languages?(id: string, occurrenceId: string, query: HostedQuery): Promise<HostedRead<HostedLanguagePage>>;
   body?(id: string, occurrenceId: string, query: HostedQuery): Promise<HostedRead<HostedBodyResolution>>;
   catalogue(id: string, query: HostedQuery & { includeTitle?: '1' }): Promise<HostedRead<CatalogueRevision>>;
@@ -174,6 +188,7 @@ export function createHostedCatalogueApi(
   client: KernelClient,
   authorization: string | null,
   signal: AbortSignal,
+  mode?: 'mounted-chapter',
 ): HostedCatalogueApi {
   const options = {
     ...(authorization ? { headers: { authorization } } : {}),
@@ -234,7 +249,46 @@ export function createHostedCatalogueApi(
       (query.targetSha256 === undefined || document.sha256 === query.targetSha256)
     );
   };
+  const chapterEntry: NonNullable<HostedCatalogueApi['chapterEntry']> = (id, ifReleaseId, selection) => {
+    const query = {
+      kind: 'publication', includeTitle: '1', ifReleaseId, occurrenceId: selection.occurrenceId,
+      ...nativeBookSelection(selection),
+    } as const;
+    return read<CatalogueRevision & { entry?: HostedOccurrence }>(
+      () => client.hostedCatalogues({ id }).get({ ...options, query }),
+      (data, response) => {
+        const result = v.safeParse(entrySchema, data);
+        if (!result.success) return null;
+        const value = result.output;
+        if (value.catalogueId !== id || value.kind !== 'publication' || value.sourceRevisionId === null) return null;
+        if ((value.revisionId === ifReleaseId) !== (value.entry !== undefined)) return null;
+        if (value.entry && (value.entry.occurrenceId !== selection.occurrenceId || !validRow(value.entry, id)))
+          return null;
+        return v.is(hostedId, response?.headers.get('rezics-manuscript-opening'))
+          ? { ...value, hasPublicOpening: true }
+          : value;
+      },
+    );
+  };
+  const currentBody: NonNullable<HostedCatalogueApi['currentBody']> = (id, revisionId, currentStructureRevisionId, selection) => {
+    const { occurrenceId } = selection;
+    const query = { kind: 'publication', revisionId, currentStructureRevisionId, ...nativeBookSelection(selection) } as const;
+    return read(
+      () => client.hostedCatalogues({ id }).occurrences({ occurrenceId }).body.get({ ...options, query }),
+      (data) => {
+        const result = v.safeParse(currentBodySchema, data);
+        if (!result.success) return null;
+        const value = result.output;
+        return value.kind === 'publication' && value.revisionId === revisionId &&
+          value.currentStructureRevisionId === currentStructureRevisionId &&
+          value.sourceRevisionId === currentStructureRevisionId && validResolution(value, id, occurrenceId, query)
+          ? value
+          : null;
+      },
+    );
+  };
   return {
+    ...(mode === 'mounted-chapter' && { chapterEntry, currentBody }),
     languages: (id, occurrenceId, query) =>
       read(
         () =>

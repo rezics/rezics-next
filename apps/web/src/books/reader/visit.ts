@@ -50,7 +50,12 @@ export async function observeHostedBookVisit(
   if (search.view === 'opening') return openingVisit(input);
   const preference = bookPreferenceFromSearch(search);
   const preferenceAddress = preference ? { languagePreference: preference } : {};
-  const current = await api.catalogue(catalogueId, { kind: 'publication', includeTitle: '1' });
+  const pinned = pinnedBookSelection(search);
+  const entry = pinned && search.release && api.chapterEntry &&
+    (search.view === 'chapter' || search.view === undefined)
+    ? await api.chapterEntry(catalogueId, search.release, pinned)
+    : undefined;
+  const current = entry ?? await api.catalogue(catalogueId, { kind: 'publication', includeTitle: '1' });
   if (current.state !== 'ready') return current;
   const currentPublication = bookPublicationFromNative(current.value);
   if (!currentPublication || currentPublication.id !== catalogueId) return { state: 'unavailable' };
@@ -68,12 +73,16 @@ export async function observeHostedBookVisit(
     return { state: 'unavailable' };
   let selection: BookSelection | null = null;
   if (search.occurrence) {
-    const pinned = pinnedBookSelection(search);
-    const resolved = await api.metadata(catalogueId, search.occurrence, {
-      kind: 'publication',
-      revisionId: frozen.value.revisionId,
-      ...(pinned ? nativeBookSelection(pinned) : nativeBookPreference(preference)),
-    });
+    const matched = entry?.state === 'ready' && entry.value.revisionId === search.release;
+    if (entry?.state === 'ready' && matched !== (entry.value.entry !== undefined))
+      return { state: 'unavailable' };
+    const resolved = matched && entry.value.entry
+      ? { state: 'ready' as const, value: { ...entry.value, occurrence: entry.value.entry } }
+      : await api.metadata(catalogueId, search.occurrence, {
+          kind: 'publication',
+          revisionId: frozen.value.revisionId,
+          ...(pinned ? nativeBookSelection(pinned) : nativeBookPreference(preference)),
+        });
     if (resolved.state !== 'ready') return resolved;
     const row = resolved.value.occurrence;
     if (

@@ -1,10 +1,12 @@
 import { t } from 'elysia';
 import { HOSTED_PAGE_LIMIT } from './hosted-chapters-limits.ts';
 import {
+  HostedCatalogueQuerySchema,
   HostedChapterTargetSchema,
   HostedIdSchema,
   HostedLanguageKeySchema,
   HostedLanguagePreferenceQueryFields,
+  HostedOccurrenceMetadataSchema,
   HostedResolutionSchema,
   HostedRevisionSchema,
   HostedSelectionFields,
@@ -22,6 +24,31 @@ export const HostedLanguageOccurrenceQuerySchema = t.Union([
     { ...choice, targetDocumentId: HostedIdSchema, targetRevisionId: HostedIdSchema, targetSha256: digest },
     closed,
   ),
+]);
+
+// Both optimizations require a complete, pinned publication target. Generic
+// selections and preference queries retain their own closed schemas.
+const exact = {
+  kind: t.Literal('publication'),
+  targetRevisionId: HostedIdSchema,
+  targetSha256: digest,
+  language: t.Optional(HostedLanguageKeySchema),
+};
+const entry = { ...exact, includeTitle: t.Literal('1'), ifReleaseId: HostedIdSchema, occurrenceId: HostedIdSchema };
+const current = { ...exact, revisionId: HostedIdSchema, currentStructureRevisionId: HostedIdSchema };
+export const HostedCatalogueEntryQuerySchema = t.Union([
+  HostedCatalogueQuerySchema,
+  t.Object({ ...entry, targetPostId: HostedIdSchema }, closed),
+  t.Object({ ...entry, targetDocumentId: HostedIdSchema }, closed),
+]);
+export const HostedCatalogueEntrySchema = t.Object(
+  { ...HostedRevisionSchema.properties, entry: t.Optional(HostedOccurrenceMetadataSchema.properties.occurrence) },
+  closed,
+);
+export const HostedOccurrenceBodyQuerySchema = t.Union([
+  HostedLanguageOccurrenceQuerySchema,
+  t.Object({ ...current, targetPostId: HostedIdSchema }, closed),
+  t.Object({ ...current, targetDocumentId: HostedIdSchema }, closed),
 ]);
 
 export const HostedBindChapterLanguageSchema = t.Object(
@@ -66,6 +93,10 @@ export const HostedChapterLanguagesPageSchema = t.Object(
 );
 
 export const HostedOccurrenceBodySchema = t.Object(
-  { ...HostedResolutionSchema.properties, selectedLanguage: t.Union([HostedLanguageKeySchema, t.Null()]) },
+  {
+    ...HostedResolutionSchema.properties,
+    selectedLanguage: t.Union([HostedLanguageKeySchema, t.Null()]),
+    currentStructureRevisionId: t.Optional(HostedIdSchema),
+  },
   closed,
 );

@@ -12,7 +12,7 @@ import {
   HostedBindChapterLanguageSchema,
   HostedChapterLanguagesPageSchema,
   HostedChapterLanguagesQuerySchema,
-  HostedLanguageOccurrenceQuerySchema,
+  HostedOccurrenceBodyQuerySchema,
   HostedOccurrenceBodySchema,
 } from './hosted-chapter-language-schemas.ts';
 import {
@@ -86,7 +86,7 @@ export function hostedChapterLanguageRoutes(
       '/v1/hostedCatalogues/:id/occurrences/:occurrenceId/body',
       {
         params: occurrenceParams(),
-        query: strictContentSchema(HostedLanguageOccurrenceQuerySchema),
+        query: strictContentSchema(HostedOccurrenceBodyQuerySchema),
         response: { 200: withHeaders(strictContentSchema(HostedOccurrenceBodySchema), responseHeaders), ...failures() },
         detail: { ...readDetail, operationId: 'hosted_catalogue.occurrence_body' },
       },

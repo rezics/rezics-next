@@ -176,6 +176,7 @@ function returnCharges(
     all: 0, fixture: 0, outstanding: 0, rejected: 0, writes: 0, wrongActor: 0, catalogue: 0, titles: 0,
     metadata: 0, exactBody: 0, otherBody: 0, previous: 0, next: 0, positions: 0, ownerPositions: 0,
     openingHead: 0, closingHead: 0, children: 0, unknownOwner: 0, wrongBinding: 0,
+    entry: 0, guardRequests: 0, guardedBody: 0, closingAfterGuard: 0, positionAfterGuard: 0,
   };
   const base = '/v1/hostedCatalogues/' + fixture.catalogueId;
   const chapter = base + '/occurrences/' + fixture.occurrenceId;
@@ -194,20 +195,30 @@ function returnCharges(
     const success = r.method === 'GET' && r.responseStatus === 200;
     const publication = success && query.get('kind') === 'publication';
     const frozen = publication && query.get('revisionId') === fixture.publicationRevisionId;
-    const exact = frozen && query.get('targetPostId') === fixture.chapter.postId && !query.has('targetDocumentId') &&
+    const target = query.get('targetPostId') === fixture.chapter.postId && !query.has('targetDocumentId') &&
       query.get('targetRevisionId') === fixture.chapter.revisionId &&
       query.get('targetSha256') === fixture.chapter.sha256 && query.get('language') === language;
+    const exact = frozen && target;
     if (pathname === base || pathname.startsWith(base + '/')) {
       if (!owner) totals.unknownOwner++;
       if (!publication || (query.has('revisionId') && !frozen)) totals.wrongBinding++;
     }
     if (pathname === base) {
       totals.catalogue++;
-      if (query.get('includeTitle') === '1' && !query.has('revisionId')) totals.titles++;
-      else if (!query.has('revisionId') && !query.has('includeTitle')) {
+      if (query.get('includeTitle') === '1' && !query.has('revisionId')) {
+        totals.titles++;
+        if (query.has('ifReleaseId')) {
+          if (owner && publication && target && !totals.exactBody &&
+              query.get('ifReleaseId') === fixture.publicationRevisionId &&
+              query.get('occurrenceId') === fixture.occurrenceId) totals.entry++;
+          else totals.wrongBinding++;
+        }
+      } else if (!query.has('revisionId') && !query.has('includeTitle')) {
         if (totals.metadata && !totals.exactBody && !totals.children) totals.openingHead++;
-        if ((totals.exactBody && totals.previous && totals.next) || (totals.children && totals.metadata === 2))
+        if ((totals.exactBody && totals.previous && totals.next) || (totals.children && totals.metadata === 2)) {
           totals.closingHead++;
+          if (totals.guardedBody === 1 && owner && publication) totals.closingAfterGuard++;
+        }
       }
     }
     if (pathname === chapter + '/metadata') {
@@ -224,12 +235,19 @@ function returnCharges(
       if (query.get('direction') === 'next') totals.next++;
     }
     if (pathname.startsWith('/v1/hostedCatalogues/') && pathname.endsWith('/body')) {
-      if (pathname === chapter + '/body' && exact && owner) totals.exactBody++;
-      else totals.otherBody++;
+      if (query.has('currentStructureRevisionId')) totals.guardRequests++;
+      if (pathname === chapter + '/body' && exact && owner) {
+        totals.exactBody++;
+        if (totals.entry === 1 && !totals.previous && !totals.next &&
+            query.get('currentStructureRevisionId') === fixture.structureRevisionId) totals.guardedBody++;
+      } else totals.otherBody++;
     }
     if (pathname === '/v1/libraryHostedReading/metadata') {
       totals.positions++;
-      if (success && query.get('subjectId') === fixture.subjectId && owner) totals.ownerPositions++;
+      if (success && query.get('subjectId') === fixture.subjectId && owner) {
+        totals.ownerPositions++;
+        if (totals.closingAfterGuard === 1) totals.positionAfterGuard++;
+      }
     }
   }
   return totals;
@@ -237,11 +255,15 @@ function returnCharges(
 
 function admitted(cost: ReturnType<typeof returnCharges>, follow: boolean) {
   return !cost.outstanding && !cost.rejected && !cost.writes && !cost.wrongActor && !cost.otherBody &&
-    !cost.unknownOwner && !cost.wrongBinding && cost.openingHead === 1 && cost.closingHead === 1 &&
+    !cost.unknownOwner && !cost.wrongBinding && cost.closingHead === 1 &&
     cost.titles === 1 && cost.positions === 1 && cost.ownerPositions === 1 &&
     (follow
-      ? cost.metadata === 2 && cost.children === 1 && !cost.exactBody && !cost.previous && !cost.next
-      : cost.metadata === 1 && !cost.children && cost.exactBody === 1 && cost.previous === 1 && cost.next === 1);
+      ? !cost.entry && !cost.guardRequests && cost.openingHead === 1 && cost.metadata === 2 &&
+        cost.children === 1 && !cost.exactBody && !cost.previous && !cost.next
+      : cost.entry === 1 && cost.guardRequests === 1 && cost.guardedBody === 1 &&
+        cost.closingAfterGuard === 1 && cost.positionAfterGuard === 1 && cost.catalogue === 2 &&
+        !cost.openingHead && !cost.metadata && !cost.children && cost.exactBody === 1 &&
+        cost.previous === 1 && cost.next === 1);
 }
 
 function timing(step: string, elapsedMs: number) {
