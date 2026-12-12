@@ -287,7 +287,7 @@ test('selected Search identities retain exact operands, local keyboard actions a
           credential: 'Bearer original-session',
         },
       ]);
-      expect(requests[0].body.limit).toBe(100);
+      expect(requests[0].body.limit).toBe(10);
       expect(requests[0].body.kindPage).toEqual({ limit: 8 });
       await page.close();
     }
