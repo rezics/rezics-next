@@ -93,6 +93,7 @@ import {
   THREAD_POSITION_PAGE_SIZE,
 } from './thread-reading-position.ts';
 import { ACCEPTED_ANSWER_ACTION, readAcceptedAnswer, setAcceptedAnswer } from './accepted-answer.ts';
+import { readThreadReplyLock, setThreadReplyLock } from './thread-reply-lock.ts';
 import {
   COMMUNITY_POLL_CLOSE_ACTION,
   COMMUNITY_POLL_VOTE_ACTION,
@@ -196,6 +197,8 @@ const positionPage = t.Object(
   },
   { additionalProperties: false },
 );
+const replyLockVersion = t.Union([t.String({ format: 'uuid' }), t.Null()]);
+const replyLockReason = t.Union([t.Literal('off_topic'), t.Literal('safety'), t.Literal('concluded'), t.Null()]);
 const answerSelectionId = t.Union([t.String({ format: 'uuid' }), t.Null()]);
 const answerReference = t.Union([
   t.Object(
@@ -877,7 +880,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         response: {
           201: withHeaders(postResponse(), sessionHeader()),
           ...writeFailures(),
-          409: problemSchema('media_unavailable'),
+          409: problemSchema('media_unavailable', 'thread_locked'),
         },
         detail: {
           operationId: 'post.create',
@@ -1202,7 +1205,7 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
         response: {
           200: withHeaders(postResponse(), sessionHeader()),
           ...writeFailures(),
-          409: problemSchema('media_unavailable'),
+          409: problemSchema('media_unavailable', 'thread_locked'),
           412: problemSchema('precondition_failed'),
         },
         detail: {
@@ -1932,6 +1935,79 @@ export function contentRoutes(app: ReturnType<typeof definitionRoutes>, dependen
               id,
               actor,
               null,
+              requestContext(request, job.deadline, dependencies),
+            );
+            session.record(result);
+            set.status = 204;
+          }),
+        );
+      },
+    )
+    .get(
+      '/v1/threads/:id/reply-lock',
+      {
+        params,
+        response: {
+          200: withHeaders(
+            t.Object(
+              { version: replyLockVersion, reason: replyLockReason, canManage: t.Boolean() },
+              { additionalProperties: false },
+            ),
+            sessionHeader(),
+          ),
+          ...readFailures(),
+        },
+        detail: {
+          operationId: 'thread.get_reply_lock',
+          description: 'Read the current discussion reply policy and the viewer’s moderation capability.',
+          'x-resource-types': ['content.thread'],
+          'x-action': 'thread:read',
+          'x-exposure': 'public',
+          'x-private-response': true,
+          security: readSecurity,
+        },
+      },
+      async ({ params: { id }, actor, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return contentOperation(() =>
+          admission.run('normal', job, async () => {
+            const result = await readThreadReplyLock(dependencies, actor, id, { deadline: job.deadline });
+            session.record(sessionComponent(result.anchor));
+            return result.value;
+          }),
+        );
+      },
+    )
+    .put(
+      '/v1/threads/:id/reply-lock',
+      {
+        params,
+        parse: [parseBody, 'json'],
+        transform: rejectOversized,
+        headers: commandHeaders(),
+        body: strictContentSchema(
+          t.Object({ expectedVersion: replyLockVersion, reason: replyLockReason }, { additionalProperties: false }),
+        ),
+        response: { 204: withHeaders(t.Void(), sessionHeader()), ...writeFailures(), 409: problemSchema('conflict') },
+        detail: {
+          operationId: 'thread.set_reply_lock',
+          description: 'Close a discussion to new replies with a public reason, or reopen its observed version.',
+          'x-action': 'moderation:takedown',
+          'x-rate-limit': writeRate(),
+          'x-exposure': 'public',
+          'x-private-response': true,
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { id }, actor, body, request, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        await contentOperation(() =>
+          admission.run('normal', job, async () => {
+            const result = await setThreadReplyLock(
+              dependencies,
+              actor,
+              { threadId: id, ...body },
               requestContext(request, job.deadline, dependencies),
             );
             session.record(result);

@@ -24,6 +24,7 @@ export const PROBLEMS = {
   benefit_already_owned: { status: 409, title: 'Benefit Already Owned', retryable: false },
   acquisition_pending: { status: 409, title: 'Acquisition Pending', retryable: false },
   offer_revision_conflict: { status: 409, title: 'Offer Terms Changed', retryable: false },
+  thread_locked: { status: 409, title: 'Discussion Closed to New Replies', retryable: false },
   media_unavailable: { status: 409, title: 'Media Unavailable', retryable: false },
   invalid_cursor: { status: 400, title: 'Invalid Cursor', retryable: false },
   stale_cursor: { status: 409, title: 'Stale Cursor', retryable: false },

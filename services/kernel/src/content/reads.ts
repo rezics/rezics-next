@@ -1639,9 +1639,39 @@ async function discloseSelectedThreads(
   };
 }
 
+/** Only previously disclosed IDs enter this bounded projection. A missing row cannot
+ * grant a fresh reply. No moderator identity, reason or version goes to feed cards. */
+async function closedReplies(client: AccessClient, ids: readonly string[]) {
+  if (ids.length > 100) throw new RangeError('Reply advice requires a bounded thread window');
+  if (!ids.length) return new Set<string>();
+  const { rows } = await client.query<{ thread_id: string }>(
+    `SELECT chosen.thread_id
+       FROM unnest($1::int[], $2::uuid[]) AS chosen(route,thread_id)
+       LEFT JOIN content.thread t USING (route,thread_id)
+      WHERE t.thread_id IS NULL OR t.reply_lock_reason IS NOT NULL`,
+    [ids.map((id) => route(id)), ids],
+  );
+  return new Set(rows.map((row) => row.thread_id));
+}
+
+export async function readReplyClosures(
+  deps: Pick<ContentReadDependencies, 'pool'>,
+  ids: readonly string[],
+  deadline: number,
+) {
+  if (!ids.length) return { closed: new Set<string>(), anchors: [] };
+  const { value, anchors } = await batchSnapshot(deps, ids, { deadline }, (client) => closedReplies(client, ids));
+  return {
+    closed: value,
+    anchors: [...anchors.values()].map((partition) => ({
+      partition, epoch: partition.epoch, position: partition.position,
+    })),
+  };
+}
+
 export type BoardPageActionEvidence = Readonly<{
   createThread: boolean;
-  threads: ReadonlyMap<string, Readonly<{ reply: boolean; react: boolean }>>;
+  threads: ReadonlyMap<string, Readonly<{ reply: boolean; react: boolean; locked?: boolean }>>;
   anchors: readonly AnchoredPosition[];
 }>;
 
@@ -1740,10 +1770,15 @@ async function readBoardActions(
           eligibility: selectedEligibility,
         })
       : {};
+    const closed = await closedReplies(client, threadIds);
     return {
       createThread: boardCreate[boardIds[0]!]?.allowed === true,
       threads: new Map(
-        threadIds.map((id) => [id, { reply: reply[id]?.allowed === true, react: react[id]?.allowed === true }]),
+        threadIds.map((id) => [id, {
+          reply: !closed.has(id) && reply[id]?.allowed === true,
+          react: react[id]?.allowed === true,
+          ...(closed.has(id) ? { locked: true } : {}),
+        }]),
       ),
     };
   });
