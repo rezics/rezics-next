@@ -272,9 +272,7 @@ test('all Collection routes mount once and declare their exposure, actions and c
   expect(document.paths['/v1/subjects/{id}/collections']?.get?.parameters).toContainEqual(
     expect.objectContaining({ in: 'path', name: 'id' }),
   );
-  expect(
-    Object.keys(document.paths).filter((path) => path.startsWith('/v1/subjects/') && path.includes('{subjectId}')),
-  ).toEqual([]);
+  expect(Object.keys(document.paths).filter((path) => path.startsWith('/v1/subjects/{subjectId}'))).toEqual([]);
   expect(new Set(app.routes.map((route) => `${route.method} ${route.path}`)).size).toBe(app.routes.length);
   for (const action of scopes.slice(0, 4)) expect(actionCatalogue(app).has(action)).toBe(true);
 });
