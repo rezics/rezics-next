@@ -11063,6 +11063,7 @@
   "realm_members_retired": "Dieser Besuch ist veraltet. Öffne Mitglieder erneut, um aktuellen Zugriff zu erhalten.",
   "realm_members_retry_command": "Diese Anfrage erneut senden",
   "realm_members_retry_page": "Seite erneut laden",
+  "rm_review_refresh_account": "Konto aktualisieren",
   "realm_members_retry_selected": "Ausgewähltes Konto erneut versuchen",
   "realm_members_selected_account_in_realm": "Ausgewähltes Konto {account} im Realm {realm}.",
   "realm_members_selected_failed": "Das ausgewählte Konto konnte nicht geladen werden. Versuche es mit diesem Konto erneut.",

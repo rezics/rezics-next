@@ -11063,6 +11063,7 @@
   "realm_members_retired": "Cette visite n’est plus à jour. Rouvrez Membres pour obtenir l’accès actuel.",
   "realm_members_retry_command": "Réessayer cette demande",
   "realm_members_retry_page": "Réessayer la page",
+  "rm_review_refresh_account": "Actualiser le compte",
   "realm_members_retry_selected": "Réessayer ce compte",
   "realm_members_selected_account_in_realm": "Compte sélectionné {account} dans le Realm {realm}.",
   "realm_members_selected_failed": "Le compte sélectionné n’a pas pu être chargé. Réessayez ce compte.",
