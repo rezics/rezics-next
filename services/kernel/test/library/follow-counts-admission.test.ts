@@ -22,6 +22,11 @@ test('mounted private counts withhold totals after caller, home or management ch
       const path =
         operation === 'target' ? `/v1/followCounts/collection/${fixture.target.targetId}` : '/v1/followCounts/outgoing';
       const expected = operation === 'target' ? { ...fixture.target, followerCount: 1 } : { followingCount: 1 };
+      await problem(
+        await driver.request(principal.credential, `${path}?accountId=${fixture.other.accountId}`),
+        400,
+        'invalid_request',
+      );
       const relation = operation === 'target' ? 'library.follow_count_total' : 'library.follow_count_owner';
       const route = routeOf(principal.accountId)!;
       const partition = partitionOf(route);
