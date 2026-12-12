@@ -13,6 +13,7 @@ import { createPostDocumentPort } from './post-document-port';
 import { HostedDraftPointVisit, type EditableHostedChapter } from './hosted-draft-points';
 import { readDraftPointLocation } from './hosted-draft-point-location';
 import { HostedPointOccurrence, HostedPointPin } from './hosted-draft-point-version-view';
+import { HostedDraftPointConsent } from './hosted-draft-point-consent';
 import { HostedDraftPointView } from './hosted-draft-point-view';
 import { HostedPublicationPointVisit } from './hosted-publication-point';
 import { HostedPublicationPointView } from './hosted-publication-point-view';
@@ -271,7 +272,11 @@ function HostedDraftPointWorkspace({
   onPublication: () => void;
   narrataChoices: Props['narrataChoices'];
 }) {
-  const [selection, setSelection] = useState<{ visit: HostedDraftPointVisit; chapter: EditableHostedChapter }>();
+  const [selection, setSelection] = useState<{
+    visit: HostedDraftPointVisit;
+    chapter: EditableHostedChapter;
+    action: 'edit' | 'permission';
+  }>();
   const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const chapter = state.kind === 'active' && selection?.visit === visit ? selection.chapter : null;
   const [change, setChange] = useState<ChangedChapter | null>(null);
@@ -304,11 +309,11 @@ function HostedDraftPointWorkspace({
     returnFocus.current = null;
     if (visit.isCurrent()) (target.isConnected ? target : draft.current)?.focus();
   }, [chapter, visit]);
-  const openChapter = (occurrenceId: string, opener: HTMLButtonElement) => {
+  const openChapter = (occurrenceId: string, opener: HTMLButtonElement, action: 'edit' | 'permission' = 'edit') => {
     const selected = visit.chapterForEditor(occurrenceId);
-    if (!selected) return;
+    if (!selected || (action === 'permission' && !('postId' in selected.item.target))) return;
     returnFocus.current = opener;
-    setSelection({ visit, chapter: selected });
+    setSelection({ visit, chapter: selected, action });
   };
   return (
     <>
@@ -329,6 +334,7 @@ function HostedDraftPointWorkspace({
           onPublication={onPublication}
           history={history}
           onOpenChapter={openChapter}
+          onOpenPermission={(occurrenceId, opener) => openChapter(occurrenceId, opener, 'permission')}
         />
       </div>
       {chapter && 'documentId' in chapter.item.target ? (
@@ -336,7 +342,17 @@ function HostedDraftPointWorkspace({
           <HostedPointOccurrence item={chapter.item} locale={locale} />
         </dl>
       ) : null}
-      {chapter ? (
+      {chapter && selection?.action === 'permission' ? (
+        <HostedDraftPointConsent
+          chapter={chapter}
+          outline={visit}
+          owner={owner}
+          source={source}
+          csrfToken={csrfToken}
+          locale={locale}
+          onBack={() => setSelection(undefined)}
+        />
+      ) : chapter ? (
         <HostedChapterStudio
           chapter={chapter}
           outline={visit}
