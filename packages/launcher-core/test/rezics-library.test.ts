@@ -102,10 +102,16 @@ test.each([
 test('the host narrows links by installation source without sending local filters or IDs to REZICS', async () => {
   const local: Instance = { id: 'game-local', name: 'Unknown', kind: 'local', subjectId };
   const steam: Instance = { ...local, id: 'game-steam', installSource: { platform: 'steam', steamAppId: '12345' } };
+  const platformId = '018943aa-abcd-4abc-9abc-0123456789ad';
+  const custom: Instance = {
+    ...local,
+    id: 'game-custom',
+    installSource: { platform: 'custom', platformId, title: 'Harbour' },
+  };
   const requests: string[] = [];
   const read = createRezicsLibraryReader(
     catalog,
-    async () => [local, steam],
+    async () => [local, steam, custom],
     () => 'reader.fixture',
     'en',
     (async (url: string) => {
@@ -114,7 +120,10 @@ test('the host narrows links by installation source without sending local filter
     }) as typeof fetch,
   );
   expect(await read({ kind: 'video-games', installedOnly: true })).toMatchObject({
-    entries: [{ installations: [local, steam] }],
+    entries: [{ installations: [local, steam, custom] }],
+  });
+  expect(await read({ kind: 'video-games', installPlatform: `platform:${platformId}` })).toMatchObject({
+    entries: [{ installations: [custom] }],
   });
   expect(await read({ kind: 'video-games', installPlatform: 'steam' })).toMatchObject({
     entries: [{ installations: [steam] }],
@@ -126,4 +135,5 @@ test('the host narrows links by installation source without sending local filter
   });
   expect(new Set(requests).size).toBe(1);
   expect(requests[0]).not.toContain('12345');
+  expect(requests[0]).not.toContain(platformId);
 });

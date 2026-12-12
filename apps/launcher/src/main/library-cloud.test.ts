@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'bun:test';
+import { searchPublicPlatforms } from './library-source-reader';
 import { createCloud } from './library-cloud';
 import type { CloudContext } from './cloud-context';
 import type { LibrarySource } from '../shared/library-cloud';
@@ -55,7 +56,7 @@ function fixture(sources: LibrarySource[], replies: (Response | Promise<Response
     sync,
   } as unknown as CloudContext;
   const { handlers: api, abandonRendererRequests } = createCloud(context, fetcher);
-  return { api, sync, requests, boundary, authorize, base, abandonRendererRequests, started: started.promise };
+  return { api, sync, requests, boundary, authorize, base, abandonRendererRequests, started: started.promise, fetcher };
 }
 
 test('the picker reads only owner metadata, restricts selection and never enumerates unselected members', async () => {
@@ -227,6 +228,28 @@ test('a sparse curated page keeps repeated occurrences and strips notes and unre
   ]);
   expect(result.next).toBeTruthy();
   expect(requests.slice(2).map((item) => item.url.searchParams.get('view'))).toEqual(['FULL', 'BASIC']);
+});
+
+test('public installation search needs no account and projects only a platform ID and display title', async () => {
+  const row = { id: manual, type: 'rezics:Platform', labels: { en: 'Harbour' }, secret: 'discard' };
+  const { fetcher, requests, authorize } = fixture([], [
+    response({ subjects: [row, { ...row, type: 'schema:VideoGame' }, { ...row, id: 'invalid' }] }),
+  ]);
+  const ctx = { catalogUrl: 'https://catalog.example.invalid/v1', locale: 'en' };
+  const signal = new AbortController().signal;
+  await expect(searchPublicPlatforms(ctx, 'a'.repeat(121), signal, fetcher)).rejects.toThrow();
+  expect(await searchPublicPlatforms(ctx, ' Harbour ', signal, fetcher)).toEqual([{ id: manual, title: 'Harbour' }]);
+  expect(authorize).not.toHaveBeenCalled();
+  expect(requests).toHaveLength(1);
+  const { init } = requests[0]!;
+  expect(new Headers(init.headers).has('authorization')).toBe(false);
+  expect(init.credentials).toBe('omit');
+  expect(JSON.parse(String(init.body))).toEqual({
+    text: 'Harbour',
+    filter: { type: { in: ['rezics:Platform'] } },
+    languages: expect.any(Array),
+    limit: 8,
+  });
 });
 
 test('owned games use one private platform and status query, redact copy details and retain sparse cursors', async () => {

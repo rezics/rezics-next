@@ -3,7 +3,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel, FieldTitle } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
-import { useId } from 'react';
+import { useId, useState } from 'react';
+import type { DesktopApi } from '../shared/desktop';
+import type { PlatformChoice } from '../shared/library-cloud';
+import { Failure, Pending, useAction } from './actions';
+import { useOfflineMode } from './launcher-mode';
+import { PlatformPicker } from './platform-picker';
 
 export function PathField({
   name,
@@ -91,25 +96,64 @@ export function InstanceSubjectField({ id, value, change, disabled }: InstanceFi
 
 const sources = Object.entries(importPlatforms).map(([value, label]) => ({ value, label }));
 
+type PlatformSearch = DesktopApi['searchInstallPlatforms'];
+
+function FindInstallPlatform({
+  search,
+  disabled,
+  choose,
+}: {
+  search: PlatformSearch;
+  disabled: boolean;
+  choose(platform: PlatformChoice): void;
+}) {
+  const [results, setResults] = useState<PlatformChoice[]>();
+  const { run, pending, error } = useAction();
+  return (
+    <>
+      <p className="muted">Optional. Search the public REZICS catalogue by platform name.</p>
+      <PlatformPicker
+        disabled={disabled || pending}
+        results={results}
+        clear={() => setResults(undefined)}
+        search={(text) =>
+          void run(async () => {
+            setResults(undefined);
+            setResults(await search(text));
+          })
+        }
+        choose={choose}
+        action={({ title }) => 'Use ' + title}
+      />
+      {pending && <Pending>Finding platforms…</Pending>}
+      <Failure error={error} />
+    </>
+  );
+}
+
 export function InstallSourceField({
+  search,
   value,
   change,
   disabled,
 }: {
+  search: PlatformSearch;
   value: InstallSource | null | undefined;
   change(source: InstallSource | null): void;
   disabled: boolean;
 }) {
   const id = useId();
+  const offline = useOfflineMode();
+  const selected = value?.platform === 'custom' ? 'other' : value?.platform ?? 'unknown';
   return (
     <Field data-disabled={disabled || undefined}>
       <FieldLabel htmlFor={id}>Installed from</FieldLabel>
       <Select
         items={sources}
-        value={value?.platform ?? 'unknown'}
+        value={selected}
         disabled={disabled}
         onValueChange={(platform) => {
-          if (!platform || platform === value?.platform) return;
+          if (!platform || platform === selected) return;
           change(platform === 'unknown' ? null : parseInstallSource({ platform }));
         }}
       >
@@ -124,6 +168,30 @@ export function InstallSourceField({
           ))}
         </SelectContent>
       </Select>
+      {value?.platform === 'custom' && (
+        <div className="row-item row-content">
+          <div className="row-text">
+            <strong className="wrap-anywhere">
+              <bdi>{value.title}</bdi>
+            </strong>
+            <span className="muted wrap-anywhere">{value.platformId}</span>
+          </div>
+          <Button type="button" variant="outline" disabled={disabled} onClick={() => change({ platform: 'other' })}>
+            Clear platform
+          </Button>
+        </div>
+      )}
+      {selected === 'other' &&
+        value?.platform !== 'custom' &&
+        (offline ? (
+          <p className="muted">Go online to choose a platform by name.</p>
+        ) : (
+          <FindInstallPlatform
+            search={search}
+            disabled={disabled}
+            choose={({ id, title }) => change({ platform: 'custom', platformId: id, title })}
+          />
+        ))}
       {value?.platform === 'steam' && (
         <>
           <FieldLabel htmlFor={id + '-app'}>Steam AppID (optional)</FieldLabel>

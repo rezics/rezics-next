@@ -1,4 +1,4 @@
-import { installPlatforms, type Instance, type WorkbenchContext } from '@rezics/launcher-contract';
+import { installSourceLabel, type Instance, type WorkbenchContext } from '@rezics/launcher-contract';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -35,7 +35,7 @@ export function instanceMetadata(instance: Instance) {
     instance.kind === 'visual-novel' ? 'Visual novel' : 'Local game',
   ];
   const source = instance.installSource;
-  return source && source.platform !== 'unknown' ? [...labels, installPlatforms[source.platform]] : labels;
+  return source && source.platform !== 'unknown' ? [...labels, installSourceLabel(source)] : labels;
 }
 
 const preference = 'rezics.launcher.libraryLayout';

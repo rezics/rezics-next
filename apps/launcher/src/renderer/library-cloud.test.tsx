@@ -165,3 +165,15 @@ test('owned games include uninstalled titles, narrow locally and disappear on ac
     expect(text()).not.toContain('Steam');
     expect(window.localStorage.length).toBe(0);
   }));
+
+test('linked shelves distinguish two custom sources with the same local label without matching the game ID', async () => {
+  const { matchesInstallation } = await import('./installation-filter');
+  const game = { id: 'one', kind: 'local', name: 'Offline', subjectId } as const;
+  const source = { platform: 'custom', platformId: id, title: 'Harbour' } as const;
+  const local = { ...game, installSource: source };
+  expect(matchesInstallation(local, 'installed')).toBe(true);
+  expect(matchesInstallation(local, `platform:${id}`)).toBe(true);
+  expect(matchesInstallation(local, `platform:${subjectId}`)).toBe(false);
+  const other = { ...game, installSource: { ...source, platformId: subjectId } };
+  expect(matchesInstallation(other, `platform:${id}`)).toBe(false);
+});

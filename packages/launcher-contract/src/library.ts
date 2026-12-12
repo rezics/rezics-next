@@ -8,6 +8,7 @@ export const libraryLimits = {
   bytes: 4 * 1024 * 1024,
   title: 80,
   query: 160,
+  installPlatforms: 64,
   batch: 500,
 } as const;
 

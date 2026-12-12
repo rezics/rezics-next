@@ -24,6 +24,17 @@ on this device, separate from public distribution facts and private Library copi
 never adds an owned copy. To browse games you own without requiring an installation, use
 [Games I own](library-sources.md#games-i-own).
 
+To name another source, choose **Installed from → Other platform** while online. Enter a platform name,
+choose **Find platform**, then select the matching public REZICS Platform and save. The lookup needs no
+sign-in. Only the search text you enter goes to the catalogue along with the language and Platform type.
+Launcher stores the selected Platform ID and display name locally. You can leave **Other platform**
+unnamed, or use **Clear platform** to remove a selection.
+
+Named sources appear individually in local filters and linked shelf filters. Their labels remain available
+offline. A saved rule matches the stable ID even if a display name changes, and can be removed when there
+are no matching installations. Preset sources remain separate from catalogue selections with similar names.
+Each filter can include up to 64 distinct sources.
+
 ## Navigation
 
 Library opens on the local device. The left side keeps a searchable game list while the right side changes

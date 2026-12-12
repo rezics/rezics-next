@@ -16,7 +16,9 @@ Use **Installed only** to keep games linked to any installation on this device. 
 selected to include standalone and unknown installations. Choose **Steam** to keep only local Steam
 installations. For example, a game owned on Steam with only a GOG installation appears under **Any source**
 and **GOG**. The join uses the game Subject ID. The title and Steam AppID alone cannot create a match.
-The same installation filters apply to shelves and Collections.
+The same installation filters apply to shelves and Collections. Named [custom installation
+sources](library.md#installation-and-ownership) are also selectable by their local display names.
+The host never adds an installation source to a Library or ownership query.
 
 This view requires a named device with **List private Library copies and their details** and **Read game
 Subjects**. Approve those permissions when connecting or changing device access. Searching uses the public

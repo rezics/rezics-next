@@ -1,10 +1,5 @@
-import {
-  installedFrom,
-  installPlatforms,
-  isInstallPlatform,
-  type InstallPlatform,
-  type Instance,
-} from '@rezics/launcher-contract';
+import { installedFrom, isInstallPlatform, type InstallPlatform, type Instance } from '@rezics/launcher-contract';
+import { installationLabels } from './library-model';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 
@@ -15,19 +10,21 @@ export function matchesInstallation(instance: Instance, filter: InstallationFilt
   return !!source && (filter === 'all' || filter === 'installed' || filter === source);
 }
 
-const options = [
-  { value: 'installed', label: 'Any source' },
-  ...Object.entries(installPlatforms).map(([value, label]) => ({ value, label })),
-];
-
 export function InstallationFilters({
+  instances,
   value,
   change,
 }: {
+  instances: readonly Instance[];
   value: InstallationFilter;
   change(value: InstallationFilter): void;
 }) {
   const installed = value !== 'all';
+  const labels = installed ? installationLabels(instances, isInstallPlatform(value) ? [value] : []) : {};
+  const options = [
+    { value: 'installed', label: 'Any source' },
+    ...Object.entries(labels).map(([value, label]) => ({ value, label })),
+  ];
   return (
     <div className="actions">
       <Button
@@ -46,12 +43,12 @@ export function InstallationFilters({
             if (next === 'installed' || isInstallPlatform(next)) change(next);
           }}
         >
-          <SelectTrigger aria-label="Installed from">
+          <SelectTrigger aria-label="Installed from" className="max-w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             {options.map(({ value, label }) => (
-              <SelectItem key={value} value={value}>
+              <SelectItem key={value} value={value} className="whitespace-normal wrap-anywhere">
                 {label}
               </SelectItem>
             ))}

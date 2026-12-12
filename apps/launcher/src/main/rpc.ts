@@ -1,3 +1,4 @@
+import { searchPublicPlatforms } from './library-source-reader';
 import { cloudRpc } from './cloud-rpc';
 import {
   bundledPluginManifests,
@@ -163,8 +164,14 @@ export function createDesktopRpc(
     });
     return response === 1 && window === getWindow() && !window.isDestroyed() && window.isVisible();
   });
+  let platformSearch: AbortController | undefined;
   const host: HostRpcHandlers = {
     ...protectedGame.handlers,
+    searchInstallPlatforms(text) {
+      platformSearch?.abort();
+      platformSearch = new AbortController();
+      return searchPublicPlatforms(shelfOptions, text, platformSearch.signal);
+    },
     runCloudCommand: cloud.runCloudCommand,
     ...device.handlers,
     ...shelf.handlers,
@@ -379,6 +386,7 @@ export function createDesktopRpc(
     handlers: Object.fromEntries(commands) as DesktopRpcHandlers,
     abandonRendererRequests() {
       protectedGame.abandon();
+      platformSearch?.abort();
       workbench.abandon();
       gameImport.abandonRendererRequests();
       for (const id of pluginIds) plugins[id].abandonRendererRequests?.();

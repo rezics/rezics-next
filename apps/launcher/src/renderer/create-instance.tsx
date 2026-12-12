@@ -171,7 +171,12 @@ export function ImportGame({
             pick={() => pick('saveDirectory')}
             clear={() => setPaths(({ saveDirectory: _, ...rest }) => rest)}
           />
-          <InstallSourceField value={source} change={setSource} disabled={action.pending} />
+          <InstallSourceField
+            search={api.searchInstallPlatforms}
+            value={source}
+            change={setSource}
+            disabled={action.pending}
+          />
           {ImportFields ? (
             <ImportFields
               api={api}

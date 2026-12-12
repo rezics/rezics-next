@@ -1,0 +1,76 @@
+import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
+import { useState } from 'react';
+import type { PlatformChoice } from '../shared/library-cloud';
+
+/** Only an explicit search of text entered here may trigger the public catalogue request. */
+export function PlatformPicker({
+  disabled,
+  results,
+  search,
+  clear,
+  choose,
+  action,
+}: {
+  disabled: boolean;
+  results: PlatformChoice[] | undefined;
+  search(text: string): void;
+  clear(): void;
+  choose(platform: PlatformChoice): void;
+  action(platform: PlatformChoice): string;
+}) {
+  const [term, setTerm] = useState('');
+  function submit() {
+    if (!disabled && term.trim()) search(term.trim());
+  }
+  return (
+    <>
+      <div className="actions" role="search" aria-label="Find platform">
+        <Input
+          className="max-w-sm"
+          type="search"
+          name="platform"
+          aria-label="Platform name"
+          placeholder="Enter a platform name"
+          autoComplete="off"
+          maxLength={120}
+          value={term}
+          disabled={disabled}
+          onChange={(event) => {
+            setTerm(event.target.value);
+            clear();
+          }}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+            event.preventDefault();
+            submit();
+          }}
+        />
+        <Button type="button" variant="outline" disabled={disabled || !term.trim()} onClick={submit}>
+          Find platform
+        </Button>
+      </div>
+      {results && !results.length && <p role="status">No matching platforms.</p>}
+      {results?.map((platform) => (
+        <div className="row-item row-content" key={platform.id}>
+          <div className="row-text">
+            <strong className="wrap-anywhere">
+              <bdi>{platform.title}</bdi>
+            </strong>
+            <span className="muted wrap-anywhere">{platform.id}</span>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-auto max-w-full whitespace-normal wrap-anywhere"
+            disabled={disabled}
+            onClick={() => choose(platform)}
+          >
+            {action(platform)}
+          </Button>
+        </div>
+      ))}
+    </>
+  );
+}

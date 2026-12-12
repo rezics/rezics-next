@@ -1,4 +1,10 @@
-import { installPlatforms, localGamePlugin, type Instance, type LocalGameSettings } from '@rezics/launcher-contract';
+import {
+  installSourceLabel,
+  installPlatforms,
+  localGamePlugin,
+  type Instance,
+  type LocalGameSettings,
+} from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { CircleAlert, CircleCheck, FolderOpen, Gamepad2, RefreshCw } from 'lucide-react';
 import { useCallback, useEffect, useId } from 'react';
@@ -16,6 +22,7 @@ type PanelProps = {
     | 'onInstalledChanged'
     | 'pickPath'
     | 'openInstanceFolder'
+    | 'searchInstallPlatforms'
   >;
   instance: Instance;
   running: boolean;
@@ -75,11 +82,13 @@ function Installation({ data, running }: { data: LocalGameSettings; running: boo
       <dl className="min-w-0 divide-y">
         <Detail
           label="Installed from"
-          value={installPlatforms[openSource ? 'rezics' : data.installSource?.platform ?? 'unknown']}
+          value={openSource ? installPlatforms.rezics : installSourceLabel(data.installSource)}
           note={
             data.installSource?.platform === 'steam' && data.installSource.steamAppId
               ? 'Steam AppID ' + data.installSource.steamAppId
-              : undefined
+              : data.installSource?.platform === 'custom'
+                ? data.installSource.platformId
+                : undefined
           }
         />
         {openSource && (

@@ -103,11 +103,11 @@ test('collection edits are atomic, stale writes fail and dynamic filters cannot 
     const dynamic = await api.edit({
       action: 'create',
       title: 'Favorites today',
-      filter: { favorite: true, installPlatforms: ['steam', 'unknown'] },
+      filter: { favorite: true, installPlatforms: ['steam', 'unknown', 'platform:018943aa-abcd-4abc-9abc-0123456789ad'] },
       revision: favorites.revision,
     });
     expect((await store().list()).collections[1]).toMatchObject({
-      filter: { favorite: true, installPlatforms: ['steam', 'unknown'] },
+      filter: { favorite: true, installPlatforms: ['steam', 'unknown', 'platform:018943aa-abcd-4abc-9abc-0123456789ad'] },
     });
     await expect(api.edit({ ...write, id: dynamic.collections[1]!.id, revision: dynamic.revision })).rejects.toThrow(
       /dynamic/i,
@@ -133,6 +133,13 @@ test('invalid filters and damaged preferences leave installations readable and t
       { kinds: ['unknown'] },
       { installPlatforms: ['steam', 'steam'] },
       { installPlatforms: ['toString'] },
+      { installPlatforms: ['platform:not-an-id'] },
+      {
+        installPlatforms: Array.from(
+          { length: 65 },
+          (_, i) => `platform:018943aa-abcd-4abc-9abc-${String(i).padStart(12, '0')}`,
+        ),
+      },
       { loaders: ['forge', 'forge'] },
       { reading: ['finished'] },
       { reading: ['plan', 'plan'] },

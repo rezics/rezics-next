@@ -107,7 +107,7 @@ function Results({
           {visible.length} of {entries.length} titles on this page
         </p>
         {!page.installationsUnavailable && (
-          <InstallationFilters value={filter} change={setFilter} />
+          <InstallationFilters instances={instances} value={filter} change={setFilter} />
         )}
       </div>
       {page.metadataUnavailable && <p className="muted">Titles are temporarily unavailable. Showing Subject IDs.</p>}
