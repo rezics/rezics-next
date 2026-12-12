@@ -1576,6 +1576,23 @@ export function SubjectPage({
       ) : null}
     </>
   );
+  const editorialReview = (
+    <>
+      {curation}
+      {contextReview}
+      {overview && read && !page.account && read.subject.context === candidateContext && !realm && (
+        <a
+          className={`${linkClass} ${linkColor}`}
+          href={subjectUrlForView(
+            subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale),
+            'relation-edit',
+          )}
+        >
+          {m.relation_title({}, { locale: locale as never })}
+        </a>
+      )}
+    </>
+  );
   const literaryReading =
     literarySubject && ((!bookOverview && overview) || view === 'contents' || view === 'editions') ? (
       <LiteraryReaderEntry
@@ -2109,45 +2126,19 @@ export function SubjectPage({
                       {overviewTags}
                       {contextAndNames}
                       {editorialActions}
-                      {overview && (readingLayout || !placesType(page.document.content, 'Sources')) && (
-                        <SubjectSources />
-                      )}
-                      {overview && <SubjectSourcesLink />}
-                      {curation}
-                      {contextReview}
-                      {overview && read && !page.account && read.subject.context === candidateContext && !realm && (
-                        <a
-                          className={`${linkClass} ${linkColor}`}
-                          href={subjectUrlForView(
-                            subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale),
-                            'relation-edit',
-                          )}
-                        >
-                          {m.relation_title({}, { locale: locale as never })}
-                        </a>
-                      )}
+                      {editorialReview}
                     </ReadingOverviewTools>
                   ) : !software ? (
+                    editorialReview
+                  ) : null}
+                  {(overview || view === 'details') && (
                     <>
-                      {overview && (readingLayout || !placesType(page.document.content, 'Sources')) && (
+                      {(readingLayout || software || !placesType(page.document.content, 'Sources')) && (
                         <SubjectSources />
                       )}
-                      {overview && <SubjectSourcesLink />}
-                      {curation}
-                      {contextReview}
-                      {overview && read && !page.account && read.subject.context === candidateContext && !realm && (
-                        <a
-                          className={`${linkClass} ${linkColor}`}
-                          href={subjectUrlForView(
-                            subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale),
-                            'relation-edit',
-                          )}
-                        >
-                          {m.relation_title({}, { locale: locale as never })}
-                        </a>
-                      )}
+                      <SubjectSourcesLink />
                     </>
-                  ) : null}
+                  )}
                 </div>
               </PageData>
             </PageHost>

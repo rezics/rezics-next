@@ -113,8 +113,20 @@ from public totals. Give supporting details a destination or disclosure only whe
 
 Preserve absent, unknown, withheld and unavailable values in the model. An optional fact can disappear quietly
 when the distinction changes no decision. Never imply a zero, a negative answer or a grant. Explain blocked
-tasks, uncertain writes, consequences and recovery where the user encounters them. Keep mandatory notices and
-image-specific obligations with the affected content. Leave internal policy explanations in the owner document.
+tasks, uncertain writes, consequences and recovery where the user encounters them. Keep required notices at
+the relevant decision. Leave internal policy explanations in the owner document.
+
+### Image credits
+
+A card identifies the work and its author. Keep artwork credits out of feeds, search results and compact
+lists, including thumbnails, avatars and galleries. Keep the image data intact. Show every available credit
+for the current image at the foot of its destination, alongside Sources. A single quiet line can name the
+image, rights holder, source and licence. Keep the licence distinct from the work and its references.
+
+Show that same credit immediately in an open image viewer or an explicit image comparison. A missing or
+withheld image has no public credit. Only link a valid HTTP or HTTPS source. The placement follows the
+reader's task regardless of the licence or the number of obligations. Editorial tools retain the supplied
+terms. Keep authors, curators, cast and citations with the content they describe.
 
 ### Page structure
 

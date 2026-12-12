@@ -1,5 +1,4 @@
 import { Cover, type CoverSummary } from '@rezics/ui/cover';
-import { CoverCredit } from '../../shell/cover-credit';
 import { LanguageTag, SpoilerGate } from '../pages/values';
 import { accountHref, subjectHref } from '../../subject/subject-href';
 import { coverSrc } from '../../media/cover-src';
@@ -9,7 +8,6 @@ import { threadLocation } from '../../threads/thread-href';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { FeedItem } from '../pages/home-feed-read';
-import { homeFollowingCollectionCover } from '../pages/home-feed-destination';
 import { feedCardLinkClassName } from './card-presentation';
 
 /** An explicit UTC zone keeps server and client rendering stable across midnight. */
@@ -344,27 +342,5 @@ export function FeedCardAttribution({ item, locale }: { item: FeedItem; locale: 
         </time>
       ) : null}
     </div>
-  );
-}
-
-export function FeedImageNotice({ item, locale }: { item: FeedItem; locale: string }) {
-  const { summary } = item;
-  const cover =
-    item.destination.kind === 'collection' && item.source === 'following'
-      ? homeFollowingCollectionCover(item)?.cover
-      : 'cover' in summary
-        ? summary.cover
-        : 'avatar' in summary
-          ? summary.avatar
-          : 'card' in summary
-            ? summary.card.cover
-            : undefined;
-  const authorCover =
-    'author' in summary && summary.author && 'avatar' in summary.author ? summary.author.avatar : undefined;
-  return (
-    <>
-      <CoverCredit cover={cover} locale={locale} />
-      <CoverCredit cover={authorCover} locale={locale} />
-    </>
   );
 }

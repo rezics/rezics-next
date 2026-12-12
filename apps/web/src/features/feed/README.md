@@ -290,7 +290,7 @@ Account avatars use 64 px on phone and 80 px on desktop. The supplied images kee
 Put author and creation date above the post title. Keep source accessible. A work groups its progress and
 current reader’s score beside its title. The action row holds commands and counts that describe those commands.
 The bookmark carries saved state and opens the Library destination. No card adds a personal lookup or writer.
-Keep the author, reviewed Subject, verified identity and required attribution links independently operable.
+Keep the author, reviewed Subject and verified identity independently operable.
 Long labels wrap.
 
 Decision: Home shows only available review citations and admitted parent data; withheld context stays generic,
@@ -303,9 +303,9 @@ A Subject is labelled Work only when `creativeWork` is supplied. An unreadable d
 Keep the supplied title language and localized fallback. A missing author implies no deletion. Preserve
 explicit identity labels, including deleted identities. Never fetch additional details to fill a row.
 
-A missing cover uses the shared placeholder. A suitability-withheld image owns its reveal control and
-withholds its credit. Public previews use `CoverCredit` for explicit image obligations only. An editor can show
-the full credit. Only HTTP(S) source links are actionable. Previews preserve line breaks and wrap long text.
+A missing cover uses the shared placeholder. A suitability-withheld image owns its reveal control.
+Keep [image credits](../../../../../docs/development/feature-design.md#image-credits) on the destination and
+in the image viewer. A card adds no credit text, badges or source links. Previews preserve line breaks and wrap long text.
 
 Projection is O(N) in admitted rows plus supplied image variants: one cover or up to four post
 photos and at most one author avatar per row. A single photo fits within a bounded frame. Pairs sit side by

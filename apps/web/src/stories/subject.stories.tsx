@@ -195,16 +195,23 @@ export const OverviewReactionsChinese: Story = {
 /** The signed-out subject page with its cover viewer open, for review of the original image and credit. */
 export const CoverViewerOpen: Story = {
   name: 'Cover Viewer Open',
-  render: () => <PageStory visitor="Signed Out" path={pagePaths.subject} />,
+  render: () => <PageStory visitor="Signed Out" path={`${pagePaths.subject}?sourceRecords=all`} />,
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
     const heading = await canvas.findByRole('heading', { level: 1 });
     const title = heading.textContent?.trim() ?? '';
+    const sources = await canvas.findByRole('region', { name: m.subject_sources() });
+    const source = within(sources).getByRole('link', { name: 'Generated fixture' });
+    await expect(source).toBeVisible();
     const trigger = canvas.getByRole('button', { name: m.subject_cover_open({ title }) });
     await userEvent.click(trigger);
     const dialog = await within(document.body).findByRole('dialog', { name: title });
     await expect(dialog).toBeVisible();
+    await expect(within(dialog).getByRole('link', { name: source.textContent! })).toHaveAttribute(
+      'href',
+      source.getAttribute('href'),
+    );
   },
 };
 

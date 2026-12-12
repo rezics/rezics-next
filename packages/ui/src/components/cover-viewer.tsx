@@ -8,6 +8,7 @@ import {
   type CoverSubject,
   type CoverSummary,
 } from './cover-model.ts';
+import { CoverCreditLine } from './cover-credit.tsx';
 import { useIncarnationState } from './media-image-sources.ts';
 
 export type CoverViewerLabels = { title: string; via: string; close: string };
@@ -70,29 +71,7 @@ export function CoverViewer({
             onError={() => failed.setValue(true)}
           />
         ) : null}
-        {available && cover.credit ? (
-          <p className="max-w-full break-words text-xs text-muted-foreground">
-            © {cover.credit.rightsHolder}
-            {cover.credit.via ? (
-              <>
-                {' · '}
-                {labels.via}{' '}
-                {isWebAddress(cover.credit.via.url) ? (
-                  <a
-                    className="text-primary underline underline-offset-2"
-                    href={cover.credit.via.url}
-                    rel="noreferrer noopener"
-                  >
-                    {cover.credit.via.name}
-                  </a>
-                ) : (
-                  cover.credit.via.name
-                )}
-              </>
-            ) : null}
-            {cover.credit.license ? ` · ${cover.credit.license}` : null}
-          </p>
-        ) : null}
+        {available && cover.credit ? <CoverCreditLine credit={cover.credit} via={labels.via} /> : null}
         <DialogClose render={<Button variant="outline" className="self-end" />}>{labels.close}</DialogClose>
       </DialogContent>
     </Dialog>
@@ -106,12 +85,4 @@ export function coverViewerImage(
   const resolved = resolveCoverVariants(cover, src).filter((variant) => variant.src.trim() !== '');
   const variant = resolved.toSorted((a, b) => a.width - b.width).at(-1);
   return variant?.src ?? '';
-}
-
-function isWebAddress(value: string): boolean {
-  try {
-    return ['http:', 'https:'].includes(new URL(value).protocol);
-  } catch {
-    return false;
-  }
 }

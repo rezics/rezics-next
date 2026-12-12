@@ -650,8 +650,10 @@ projection of already admitted data, with no new read, hydration, observer, cach
 The original document still owns planning, admission and counts. Projected detailed populations remain reachable in
 canonical views. Reviews retain native order, authors, thread destinations, admission, lifetime and provenance;
 full reviews own reactions, reporting and continuation. Synopsis retains language, spoilers and exact return.
-Context, names, tags, editorial tools and Sources render once in Details after primary reading. Attribution and
-action-specific warnings remain with their owning component. No preference model is introduced.
+Context, names, tags and editorial tools stay in Details after primary reading. Sources remains visible below
+the tools. Collect the admitted image credit with the work's references there, preserving distinct licence
+scopes. The [image viewer](../../../../../docs/development/feature-design.md#image-credits) shows the same
+credit with the enlarged artwork. Keep action-specific warnings with their owning component.
 
 The [composition regression](../../../tests/subject-reading-composition.test.tsx) pins DOM reading order, one
 personal control, independent rating-source recovery and wrapping action rows; the [personal rating

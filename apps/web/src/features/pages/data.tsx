@@ -32,7 +32,7 @@ import { defaultReader, type Reader } from '../../subject/reader';
 import type { RelationDefinition } from '../../subject/relations';
 import type { ReleasedRelationDirectionResult } from '@rezics/definitions';
 import type { Related, Subject, Summary } from '../../subject/types';
-import { subjectHref } from '../../subject/subject-href';
+import { viewHref } from './overview-context';
 import type { PageDocument } from './render';
 import { statementDocument } from './documents';
 import * as accounts from './account';
@@ -89,6 +89,7 @@ import {
   type PageLink,
   type Snak,
   type Sources,
+  coverSource,
   type Stmt,
 } from './shared';
 import { DocumentValue } from './document-value';
@@ -1063,7 +1064,7 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
       ),
     }),
     sources: {
-      credit: read.summary?.cover?.credit ?? null,
+      credit: coverSource(read.summary?.cover),
       records,
       urls: [...urls].filter((url) => !records.some((record) => isRecord(record) && record.url === url)),
       identifiers,
@@ -1348,6 +1349,7 @@ export function PageData({
     unlabelled: resolved.unlabelled,
     spoilerShow: resolved.spoilerShow,
     details: resolved.details,
+    ...(readingView ? { readingView } : {}),
     cover: resolved.cover,
     coverVia: resolved.coverVia,
     source: resolved.source,
@@ -1460,23 +1462,26 @@ export function PageData({
   );
 }
 
-/** The overview's last section: the cover's credit, the sources of the facts shown, identifiers, and Details. */
+/** Keep the public bibliography below the reading and editing controls, even when they are folded. */
 export function SubjectSources() {
   const { sources } = useContext(PageContext);
   const value = useContext(overview.OverviewContext);
-  if (!value?.subject || !sources) return null;
-  return <overview.SourcesSection value={value} sources={sources} />;
+  if (!value) return null;
+  if (sources && value.subject) return <overview.SourcesSection value={value} sources={sources} />;
+  if (value.account && value.profile?.id === value.account.id && value.profile.avatar?.credit)
+    return <overview.SourcesSection value={value} sources={{ credit: null, records: [], urls: [], identifiers: [] }} />;
+  return null;
 }
 
 /** Entry to the current, public per-field explanation, even when no citations were supplied. */
 export function SubjectSourcesLink() {
-  const { subject, locale, link: Link } = useContext(PageContext);
+  const { locale, link: Link } = useContext(PageContext);
   const value = useContext(overview.OverviewContext);
-  if (!subject) return null;
-  const href = subjectHref({ id: subject, label: value?.subjectLabel ?? '' }, locale).href;
+  const href = value && viewHref(value, 'sources');
+  if (!href) return null;
   return (
     <p className="text-sm">
-      <Link className="text-primary underline underline-offset-4" href={`${href}/sources`}>
+      <Link className="text-primary underline underline-offset-4" href={href}>
         {m.sources_open_detail({}, { locale: locale as never })}
       </Link>
     </p>

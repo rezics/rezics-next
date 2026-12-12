@@ -263,7 +263,7 @@ test('missing account and reviewed-Subject targets stay unlinked while native Re
   window.happyDOM.abort();
 });
 
-test('1, 10 and 20 rows perform no reads and keep bounded supplied images, title language and image credit', () => {
+test('1, 10 and 20 cards show supplied covers without image credits or extra reads', () => {
   const items = preparedFeedCardReading();
   const work = items[0]!;
   if (!('label' in work.summary)) throw new Error('Prepared work summary missing');
@@ -301,11 +301,9 @@ test('1, 10 and 20 rows perform no reads and keep bounded supplied images, title
       expect(window.document.querySelectorAll('li[data-feed-id]')).toHaveLength(size);
       expect(window.document.querySelectorAll('img').length).toBeLessThanOrEqual(size * 2);
       expect(window.document.querySelector('h2')?.getAttribute('lang')).toBe('ja');
-      expect(window.document.querySelector('[data-cover-credit]')?.textContent).toContain('Prepared artist');
-      expect(window.document.querySelector('[data-cover-credit] a')?.getAttribute('href')).toBe(
-        'https://example.com/credit',
-      );
-      expect(window.document.querySelector('[data-cover-credit]')?.textContent).toContain('CC BY 4.0');
+      expect(window.document.querySelector('img[src*="prepared-image"]')).not.toBeNull();
+      expect(window.document.body.textContent).not.toContain('Prepared artist');
+      expect(window.document.querySelector('a[href="https://example.com/credit"]')).toBeNull();
       for (const [index, row] of [...window.document.querySelectorAll('li[data-feed-id]')].entries()) {
         expect(row.querySelector('a')?.getAttribute('href')).toBe(homeFeedDestination(rows[index]!, 'en'));
       }
@@ -315,20 +313,11 @@ test('1, 10 and 20 rows perform no reads and keep bounded supplied images, title
   } finally {
     globalThis.fetch = previousFetch;
   }
-  work.summary.cover.credit.via.url = 'javascript:alert(1)';
-  const unsafe = render([work]);
-  expect(unsafe.document.querySelector('[data-cover-credit] a')).toBeNull();
-  expect(unsafe.document.body.innerHTML).not.toContain('javascript:');
-  work.summary.cover.credit = { ...work.summary.cover.credit, license: 'CC0-1.0', obligations: [] };
-  const optional = render([work]);
-  expect(optional.document.querySelector('[data-cover-credit]')).toBeNull();
-  optional.happyDOM.abort();
   work.summary.cover = null;
   const retired = render([work]);
   expect(retired.document.body.innerHTML).not.toContain('prepared-image');
   expect(retired.document.body.textContent).not.toContain('Prepared artist');
   expect(retired.document.querySelector('img')).toBeNull();
-  unsafe.happyDOM.abort();
   retired.happyDOM.abort();
 });
 
