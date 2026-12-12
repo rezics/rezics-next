@@ -1,0 +1,269 @@
+import type { KernelClient } from '@rezics/client';
+import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { storyKernelOrigin } from '../../../.storybook/kernel-origin';
+import { prepareStoryServerRequests } from '../../../.storybook/react-start';
+import { newestRealmDiscussions, participationAccountId } from '../../kernel/fake/realm-home-interface';
+import { communityThread } from '../../kernel/fake/subject-community';
+import { m } from '../../paraglide/messages.js';
+import { getLocale } from '../../paraglide/runtime.js';
+import { sessionQueryKey } from '../../reader/lifetime/index';
+import { PageStory, type PageStoryContext } from '../../stories/page';
+import { threadLocation } from '../../threads/thread-href';
+
+type AuthorPage = NonNullable<Awaited<ReturnType<ReturnType<KernelClient['accounts']>['threads']['get']>>['data']>;
+const path = '/insights/conversations';
+const reviews = path + '?kind=review';
+const continuation = 'author/+page=';
+const first = newestRealmDiscussions[0]!;
+const zero = newestRealmDiscussions[1]!;
+const missing = newestRealmDiscussions[2]!;
+const withheld = newestRealmDiscussions[3]!;
+const older = newestRealmDiscussions[4]!;
+const accountId = first.authorId;
+const current = (kind: 'exact' | 'lower-bound', value: number) => ({
+  state: 'current' as const,
+  cohort: 'public' as const,
+  count: { kind, value },
+  lastActivityAt: value ? first.createdAt : null,
+});
+const discussions = [
+  { ...first, conversationActivity: current('lower-bound', 3) },
+  { ...zero, conversationActivity: current('exact', 0) },
+  missing,
+  { ...withheld, conversationActivity: { state: 'withheld' } },
+] satisfies AuthorPage['threads'];
+
+// Reuse the review's real destination, without the Subject page's card or viewer state.
+const { card: _card, reactions: _reactions, viewerReaction: _reaction, ...opening } = communityThread('review');
+const review = {
+  ...opening,
+  authorId: accountId,
+  firstPost: { ...opening.firstPost, authorId: accountId },
+  conversationActivity: current('exact', 3),
+} satisfies AuthorPage['threads'][number];
+
+type Mode = 'ordinary' | 'sparse' | 'denied';
+
+function fixture(mode: Mode) {
+  let context: PageStoryContext | undefined;
+  const reads: { kind: string; cursor: string | null }[] = [];
+  function prepare() {
+    const release = prepareStoryServerRequests();
+    const original = globalThis.fetch;
+    const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+      if (url.origin !== storyKernelOrigin || url.pathname !== '/v1/accounts/' + accountId + '/threads')
+        return original(input, init);
+      const request = new Request(input, init);
+      const kind = url.searchParams.get('kind');
+      const cursor = url.searchParams.get('cursor');
+      if (request.method !== 'GET' || !request.headers.get('authorization'))
+        return Response.json({ code: 'unauthorized' }, { status: 401 });
+      if ((kind !== 'discussion' && kind !== 'review') || url.searchParams.get('limit') !== '20')
+        return Response.json({ code: 'invalid_query' }, { status: 400 });
+      reads.push({ kind, cursor });
+      if (mode === 'denied') return Response.json({ code: 'forbidden' }, { status: 403 });
+      if (cursor !== null && cursor !== continuation)
+        return Response.json({ code: 'invalid_cursor' }, { status: 400 });
+      const sparse = mode === 'sparse' && cursor === null;
+      const threads = sparse ? [] : kind === 'review' ? [review] : cursor ? [older] : discussions;
+      const next = !cursor && (sparse || kind === 'discussion') ? continuation : null;
+      return Response.json({ threads, next } satisfies AuthorPage);
+    }) as typeof fetch;
+    globalThis.fetch = fetcher;
+    return () => {
+      if (globalThis.fetch === fetcher) globalThis.fetch = original;
+      release();
+    };
+  }
+  return {
+    prepare,
+    reads,
+    capture(value: PageStoryContext) {
+      context = value;
+      return () => {
+        if (context === value) context = undefined;
+      };
+    },
+    replaceReader() {
+      context!.queryClient.setQueryData(sessionQueryKey, {
+        state: 'signed-in',
+        subject: participationAccountId,
+        csrfToken: 'replacement-story-csrf',
+      });
+    },
+  };
+}
+
+type Fixture = ReturnType<typeof fixture>;
+const load =
+  (mode: Mode, route = path) =>
+  () => ({ source: fixture(mode), route });
+const meta = {
+  title: 'Creator Center/Replies to my writing',
+  id: 'creator-center-replies-to-my-writing',
+  parameters: { layout: 'fullscreen' },
+  loaders: [load('ordinary')],
+  render: (_, { loaded }) => {
+    const source = loaded.source as Fixture;
+    return (
+      <PageStory
+        path={loaded.route}
+        visitor="Signed In"
+        credentialMode="session"
+        accountId={accountId}
+        prepareFixture={source.prepare}
+        onReady={source.capture}
+      />
+    );
+  },
+} satisfies Meta;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+async function creator(canvasElement: HTMLElement) {
+  const main = await within(canvasElement).findByRole('main');
+  const page = within(main);
+  await expect(await page.findByRole('heading', { level: 1, name: m.rwcreatorreply_title() })).toBeVisible();
+  await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
+  return page;
+}
+
+type Page = Awaited<ReturnType<typeof creator>>;
+function choice(page: Page, label: string) {
+  const name = (text: string) => text.startsWith(label);
+  return page.queryByRole('button', { name }) ?? page.getByRole('link', { name });
+}
+
+async function destination(page: Page, thread: { id: string; title: string | null }) {
+  const link = await page.findByRole('link', { name: thread.title! });
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute('href', threadLocation(getLocale(), thread));
+  return link;
+}
+
+export const Discussions: Story = {
+  play: async ({ canvasElement, loaded }) => {
+    const page = await creator(canvasElement);
+    for (const thread of discussions) await destination(page, thread);
+    await expect((loaded.source as Fixture).reads).toEqual([{ kind: 'discussion', cursor: null }]);
+  },
+};
+
+export const Reviews: Story = {
+  loaders: [load('ordinary', reviews)],
+  play: async ({ canvasElement }) => {
+    const page = await creator(canvasElement);
+    await destination(page, review);
+    await expect(page.queryByText(first.title)).toBeNull();
+  },
+};
+
+export const FilterThisPage: Story = {
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement, loaded }) => {
+    const page = await creator(canvasElement);
+    await destination(page, first);
+    const positive = choice(page, m.rwreplies_with());
+    positive.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(positive).toHaveFocus();
+    await destination(page, first);
+    await expect(page.queryByText(zero.title)).toBeNull();
+    await expect(page.queryByText(missing.title)).toBeNull();
+    await expect(page.queryByText(withheld.title)).toBeNull();
+    await userEvent.click(choice(page, m.rwreplies_zero()));
+    await destination(page, zero);
+    await expect(page.queryByText(first.title)).toBeNull();
+    await expect(page.queryByText(missing.title)).toBeNull();
+    await expect(page.queryByText(withheld.title)).toBeNull();
+    await userEvent.click(choice(page, m.rwreplies_unknown()));
+    await destination(page, missing);
+    await destination(page, withheld);
+    await expect(page.queryByText(first.title)).toBeNull();
+    await expect(page.queryByText(zero.title)).toBeNull();
+    await expect((loaded.source as Fixture).reads).toEqual([{ kind: 'discussion', cursor: null }]);
+  },
+};
+
+export const ContinueAndSwitchKind: Story = {
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement, loaded }) => {
+    const page = await creator(canvasElement);
+    await destination(page, first);
+    await userEvent.click(page.getByRole('link', { name: m.threads_next_page() }));
+    await destination(page, older);
+    await expect(page.queryByText(first.title)).toBeNull();
+    choice(page, m.rwcreatorreply_reviews()).focus();
+    await userEvent.keyboard('{Enter}');
+    await destination(page, review);
+    await expect(page.queryByText(older.title)).toBeNull();
+    await userEvent.click(choice(page, m.rwcreatorreply_discussions()));
+    const discussion = await destination(page, first);
+    await expect((loaded.source as Fixture).reads).toEqual([
+      { kind: 'discussion', cursor: null },
+      { kind: 'discussion', cursor: continuation },
+      { kind: 'review', cursor: null },
+      { kind: 'discussion', cursor: null },
+    ]);
+    discussion.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await within(canvasElement).findByRole('heading', { level: 1, name: first.title })).toBeVisible();
+  },
+};
+
+export const SparseReviews: Story = {
+  loaders: [load('sparse', reviews)],
+  play: async ({ canvasElement, loaded }) => {
+    const page = await creator(canvasElement);
+    const next = await page.findByRole('link', { name: m.threads_next_page() });
+    await expect(page.queryByText(review.title!)).toBeNull();
+    await expect((loaded.source as Fixture).reads).toEqual([{ kind: 'review', cursor: null }]);
+    await userEvent.click(next);
+    await destination(page, review);
+    await expect((loaded.source as Fixture).reads).toEqual([
+      { kind: 'review', cursor: null },
+      { kind: 'review', cursor: continuation },
+    ]);
+  },
+};
+
+export const Expired: Story = {
+  loaders: [load('ordinary', reviews + '&cursor=expired')],
+  play: async ({ canvasElement, loaded }) => {
+    const page = await creator(canvasElement);
+    const restart = await page.findByRole('link', { name: m.board_directory_restart() });
+    await expect(page.queryByText(review.title!)).toBeNull();
+    await userEvent.click(restart);
+    await destination(page, review);
+    await expect((loaded.source as Fixture).reads).toEqual([
+      { kind: 'review', cursor: 'expired' },
+      { kind: 'review', cursor: null },
+    ]);
+  },
+};
+
+export const Denied: Story = {
+  loaders: [load('denied')],
+  play: async ({ canvasElement, loaded }) => {
+    const page = await creator(canvasElement);
+    await expect(await page.findByRole('alert')).toBeVisible();
+    await expect(page.queryByText(first.title)).toBeNull();
+    await expect((loaded.source as Fixture).reads).toEqual([{ kind: 'discussion', cursor: null }]);
+  },
+};
+
+export const ReaderReplacement: Story = {
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement, loaded }) => {
+    const page = await creator(canvasElement);
+    await destination(page, first);
+    const source = loaded.source as Fixture;
+    source.replaceReader();
+    await waitFor(() => {
+      for (const thread of discussions) expect(within(canvasElement).queryByText(thread.title)).toBeNull();
+    });
+    await expect(source.reads).toEqual([{ kind: 'discussion', cursor: null }]);
+  },
+};
