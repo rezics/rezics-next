@@ -328,6 +328,11 @@ test('phone and desktop retain immediate meaning, keyboard focus and independent
           expect(selectValue(selectTrigger(view.filterSection(m.home_kind_label({}, o))))).toBe(kind.id);
         }
         const summary = view.panel().querySelector('[data-home-filter-summary]')!;
+        const toolbarSummary = [...view.host.querySelectorAll('[data-home-filter-summary]')].find(
+          (element) => !view.panel().contains(element),
+        );
+        expect(toolbarSummary).toBeDefined();
+        expect(Boolean(toolbarSummary?.parentElement?.inert)).toBe(phone);
         expect(summary.textContent).toContain(homeStorySpace.title);
         const questionSection = view.filterSection(m.home_question_label({}, o));
         expect(questionSection.querySelector('details')?.textContent).toContain(m.home_question_work({}, o));

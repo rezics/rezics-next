@@ -6,7 +6,7 @@ import { consentFixture, type ConsentScenario } from '../kernel/fake/statement-c
 import { getLocale } from '../paraglide/runtime';
 import { m } from '../paraglide/messages.js';
 import { AppShell } from '../shell/shell';
-import { PatternStory } from './page';
+import { PageStory, pagePaths, PatternStory } from './page';
 
 function Example({
   scenario = 'private',
@@ -17,8 +17,10 @@ function Example({
 }) {
   const locale = suppliedLocale ?? getLocale();
   const fixture = useMemo(() => consentFixture(scenario === 'loading' ? 'private' : scenario), [scenario, locale]);
+  const { property, candidate, slot } = fixture.address;
+  const query = new URLSearchParams({ property, candidate, ...slot });
   return (
-    <PatternStory visitor="Signed In">
+    <PatternStory visitor="Signed In" path={`${pagePaths.subject}/statement-consent?${query}`}>
       <AppShell>
         <StatementConsentPage
           key={`${scenario}:${locale}`}
@@ -74,6 +76,27 @@ async function confirm(canvasElement: HTMLElement, operation: 'disclose' | 'retr
   await userEvent.click(submit);
   return canvas;
 }
+export const SignedOutForExactStatement: Story = {
+  render: () => {
+    const { property, candidate, slot } = consentFixture().address;
+    const query = new URLSearchParams({ property, candidate, ...slot });
+    return (
+      <PageStory visitor="Signed Out" prepareSessionOnEntry path={`${pagePaths.subject}/statement-consent?${query}`} />
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const title = await within(canvasElement).findByRole('heading', { name: m.statement_consent_title(), level: 1 });
+    const gate = within(title.closest('article')!);
+    const link = gate.getByRole('link', { name: m.account_sign_in() });
+    const signIn = new URL(link.getAttribute('href')!, 'https://rezics.invalid');
+    const destination = new URL(signIn.searchParams.get('return_to')!, signIn);
+    const { property, candidate, slot } = consentFixture().address;
+    expect(destination.pathname.endsWith('/statement-consent')).toBe(true);
+    expect(Object.fromEntries(destination.searchParams)).toEqual({ property, candidate, ...slot });
+    expect(gate.queryByRole('button')).toBeNull();
+    expect(gate.queryByRole('checkbox')).toBeNull();
+  },
+};
 export const Private: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await open(canvasElement);
@@ -86,11 +109,17 @@ export const Private: Story = {
 export const Confirmation: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await open(canvasElement);
-    await userEvent.click(await canvas.findByRole('button', { name: m.statement_consent_share() }));
+    const share = await canvas.findByRole('button', { name: m.statement_consent_share() });
+    share.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByRole('heading', { level: 3, name: m.statement_consent_share() })).toHaveFocus();
     await expect(canvas.getAllByText('River Ink')).toHaveLength(2);
     await expect(canvas.getAllByText('The person behind the name')).toHaveLength(2);
     await expect(await canvas.findByRole('button', { name: m.statement_consent_confirm() })).toBeDisabled();
-    await userEvent.click(await canvas.findByRole('button', { name: m.candidate_cancel() }));
+    const cancel = await canvas.findByRole('button', { name: m.candidate_cancel() });
+    cancel.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByRole('button', { name: m.statement_consent_share() })).toHaveFocus();
     await expect(canvas.queryByRole('checkbox')).not.toBeInTheDocument();
     await userEvent.click(await canvas.findByRole('button', { name: m.statement_consent_share() }));
   },

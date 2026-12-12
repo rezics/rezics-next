@@ -1,3 +1,5 @@
+import { candidateAuthorization } from '../../../subject/candidate-admission';
+import { originalReaderInput } from '../editor-reader-input';
 import { createServerFn } from '@tanstack/react-start';
 import { definitionPublicationNative } from './native';
 import {
@@ -16,10 +18,11 @@ function requestObject(value: unknown): Record<string, unknown> {
 }
 
 export function publicationAddress(value: unknown): { scope: PublicationScope; context?: string } {
-  const input = value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
-  const context =
-    typeof input.context === 'string' && /^[0-9a-f-]{36}$/i.test(input.context) ? input.context : undefined;
-  return { scope: context ? 'context' : 'platform', ...(context ? { context } : {}) };
+  const context = value && typeof value === 'object' && 'context' in value ? value.context : undefined;
+  if (context === undefined) return { scope: 'platform' };
+  if (typeof context !== 'string' || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(context))
+    throw new Error('Invalid publication Context');
+  return { scope: 'context', context };
 }
 
 async function withPublisher<T>(
@@ -60,28 +63,34 @@ export const previewDefinitionPublication = createServerFn({ method: 'POST' })
   );
 
 export const submitDefinitionPublication = createServerFn({ method: 'POST' })
-  .validator((value: unknown): PublicationCommand => {
-    const input = requestObject(value);
-    if (typeof input.key !== 'string' || input.key.length < 3 || input.key.length > 1024)
-      throw new Error('Invalid publication key');
-    if (
-      input.operation !== 'publish' &&
-      input.operation !== 'activate' &&
-      input.operation !== 'build' &&
-      input.operation !== 'step'
-    )
-      throw new Error('Invalid publication operation');
-    if (typeof input.path !== 'string' || input.path.length > 2048) throw new Error('Invalid publication path');
-    const body = publicationDocument(input.body);
-    if (!body) throw new Error('Invalid publication body');
-    return {
-      key: input.key,
-      operation: input.operation,
-      path: input.path,
-      body,
-    };
-  })
-  .handler(async ({ data }) => withPublisher((native) => native.submit(data)));
+  .validator(
+    originalReaderInput((value: PublicationCommand): PublicationCommand => {
+      const input = requestObject(value);
+      if (typeof input.key !== 'string' || input.key.length < 3 || input.key.length > 1024)
+        throw new Error('Invalid publication key');
+      if (
+        input.operation !== 'publish' &&
+        input.operation !== 'activate' &&
+        input.operation !== 'build' &&
+        input.operation !== 'step'
+      )
+        throw new Error('Invalid publication operation');
+      if (typeof input.path !== 'string' || input.path.length > 2048) throw new Error('Invalid publication path');
+      const body = publicationDocument(input.body);
+      if (!body) throw new Error('Invalid publication body');
+      return {
+        key: input.key,
+        operation: input.operation,
+        path: input.path,
+        body,
+      };
+    }),
+  )
+  .handler(async ({ data }) => {
+    if (!(await candidateAuthorization(data.expectedReader))) return { ok: false, reason: 'denied' } as const;
+    const { expectedReader: _reader, ...command } = data;
+    return withPublisher((native) => native.submit(command));
+  });
 
 export const readDefinitionPublicationRelease = createServerFn({ method: 'GET' })
   .validator((digest: unknown) => {
@@ -107,14 +116,19 @@ export const readDefinitionPublicationBuild = createServerFn({ method: 'GET' })
   .handler(async ({ data }) => withPublisher((native) => native.readBuild(data)));
 
 export const createDefinitionPublicationSubject = createServerFn({ method: 'POST' })
-  .validator((value: unknown) => {
-    const input = requestObject(value);
-    if (typeof input.type !== 'string' || input.type.length === 0 || input.type.length > 4096)
-      throw new Error('Invalid Type');
-    if (typeof input.key !== 'string' || input.key.length < 3) throw new Error('Invalid subject key');
-    return { type: input.type, key: input.key };
-  })
-  .handler(async ({ data }) => withPublisher((native) => native.createSubject(data.type, data.key)));
+  .validator(
+    originalReaderInput((value: { type: string; key: string }) => {
+      const input = requestObject(value);
+      if (typeof input.type !== 'string' || input.type.length === 0 || input.type.length > 4096)
+        throw new Error('Invalid Type');
+      if (typeof input.key !== 'string' || input.key.length < 3) throw new Error('Invalid subject key');
+      return { type: input.type, key: input.key };
+    }),
+  )
+  .handler(async ({ data }) => {
+    if (!(await candidateAuthorization(data.expectedReader))) return { ok: false, reason: 'denied' } as const;
+    return withPublisher((native) => native.createSubject(data.type, data.key));
+  });
 
 export const readDefinitionPublicationSubject = createServerFn({ method: 'GET' })
   .validator((id: unknown) => {

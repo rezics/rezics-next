@@ -17,7 +17,7 @@ import {
   type FactsCurrent,
 } from './subject-facts';
 
-const wrap = 'h-auto min-h-7 max-w-full whitespace-normal break-words';
+const wrap = 'h-auto min-h-7 max-md:min-h-11 pointer-coarse:min-h-11 max-w-full whitespace-normal break-words';
 const batchAction = 'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 
 /** A fresh batch needs review of its exact operands and reading. Sealed-only replay keeps its original custody. */
@@ -128,7 +128,12 @@ export function FactsChangedReview({
 }) {
   const o = { locale: locale as never };
   return (
-    <section data-fact-review className="min-w-0 space-y-4" aria-label={m.facts_review_title({}, o)}>
+    <section
+      data-fact-review
+      tabIndex={-1}
+      className="min-w-0 scroll-mt-24 space-y-4 focus-visible:outline-2 focus-visible:outline-ring"
+      aria-label={m.facts_review_title({}, o)}
+    >
       <ContentItemHeading level={2} className="text-lg font-semibold">
         {m.facts_review_title({}, o)}
       </ContentItemHeading>
@@ -149,7 +154,7 @@ export function FactsChangedReview({
           const baseline = current ? { ...statementInput(current), rank: current.rank } : item.baseline;
           return (
             <li key={item.holder}>
-              <ContentItemFrame as="div" className="min-w-0 space-y-4 rounded-xl bg-muted/30 p-4">
+              <ContentItemFrame as="div" className="min-w-0 space-y-3 border-t border-border py-4">
                 <ContentItemHeading
                   level={3}
                   className="text-base font-semibold"
@@ -157,7 +162,7 @@ export function FactsChangedReview({
                 >
                   {label}
                 </ContentItemHeading>
-                <div className="grid min-w-0 gap-4 md:grid-cols-2">
+                <div className="grid min-w-0 gap-4 md:grid-cols-2 md:gap-8">
                   <section className="min-w-0 space-y-2" aria-label={m.facts_review_current({}, o)}>
                     <h4 className="text-sm font-semibold text-muted-foreground">{m.facts_review_current({}, o)}</h4>
                     {baseline ? (
@@ -166,7 +171,10 @@ export function FactsChangedReview({
                       <p className="text-sm text-muted-foreground">{m.facts_no_value({}, o)}</p>
                     )}
                   </section>
-                  <section className="min-w-0 space-y-2" aria-label={m.facts_review_proposed({}, o)}>
+                  <section
+                    className="min-w-0 space-y-2 border-s-2 border-primary ps-4"
+                    aria-label={m.facts_review_proposed({}, o)}
+                  >
                     <h4 className="text-sm font-semibold">{m.facts_review_proposed({}, o)}</h4>
                     <StatementSummary statement={item.statement} read={read} locale={locale} />
                   </section>

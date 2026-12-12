@@ -156,6 +156,31 @@ export const CatalogueKeyboardReturn: Story = {
   },
 };
 
+export const ExpiredLanguagePage: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={`${path}?directoryCursor=en-expired&primaryLanguage=en`}
+      prepareFixture={prepareDirectory}
+      onReady={capture}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(m.rw_zones_expired())).toBeVisible();
+    expect(canvas.queryByRole('article')).toBeNull();
+    expect(canvas.queryByRole('link', { name: m.zone_directory_next_page() })).toBeNull();
+    const first = canvas.getByRole('link', { name: m.zone_directory_first_page() });
+    const destination = `/${getLocale()}${path}?primaryLanguage=en`;
+    expect(first).toHaveAttribute('href', destination);
+    await userEvent.click(first);
+    const book = pickZoneName({ labels: editions.book.name, primaryLanguage: 'en' }, getLocale()).text;
+    await expect(await canvas.findByRole('article', { name: book })).toBeVisible();
+    expect(current?.router.state.location.publicHref).toBe(destination);
+  },
+};
+
 export const WithheldBinding: Story = {
   render: () => (
     <PageStory visitor="Signed Out" path="/zones" prepareFixture={prepareWithheldDirectory} onReady={capture} />

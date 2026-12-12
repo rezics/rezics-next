@@ -1094,10 +1094,13 @@ function SummaryContent({
         : [];
   const defaultId = choiceSet.kind === 'ready' ? choiceSet.selectedId : legacyCandidate?.statement.id;
   const revision = subjectRevision(read.subject);
+  // PageData rebuilds section wrappers as siblings settle. Keep the choice and disclosure
+  // for this admitted response, independently of the stricter in-flight retry lifetime.
   const sourceKey = useMemo(
     () => crypto.randomUUID(),
     [
-      section,
+      id,
+      read,
       read.subject.id,
       read.subject.context,
       read.subject.release,
@@ -1107,7 +1110,8 @@ function SummaryContent({
       value.realm ?? null,
       value.releaseDigest ?? null,
       revision ?? null,
-      value.reader,
+      value.reader.spoilerLevel,
+      value.reader.suitability,
       value.cacheReader,
       session.state,
       session.subject,

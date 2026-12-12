@@ -69,7 +69,9 @@ async function phoneControls(canvasElement: HTMLElement) {
   if (!matchMedia('(max-width: 767px), (pointer: coarse)').matches) return;
   const editor = canvasElement.querySelector('article')!;
   await expect(editor.scrollWidth).toBeLessThanOrEqual(editor.clientWidth);
-  for (const control of editor.querySelectorAll<HTMLElement>('select, input, textarea, button, a')) {
+  for (const control of editor.querySelectorAll<HTMLElement>(
+    'select, input:not([type="hidden"]), textarea, button, a',
+  )) {
     const bounds = control.getBoundingClientRect();
     await expect(bounds.height).toBeGreaterThanOrEqual(44);
     await expect(bounds.width).toBeGreaterThanOrEqual(44);
@@ -92,6 +94,10 @@ export const EmptyLanguage: Story = {
 export const PatchAndRemove: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await fill(canvasElement);
+    const discard = canvas.getByRole('button', { name: m.catalogue_terms_discard_language({ language: 'en' }) });
+    const aliases = canvas.getByRole('group', { name: m.catalogue_create_aliases() });
+    expect(aliases.compareDocumentPosition(discard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await phoneControls(canvasElement);
     await chooseSelectValue(
       within(canvas.getByRole('group', { name: m.catalogue_create_description() })).getByRole('combobox'),
       'remove',

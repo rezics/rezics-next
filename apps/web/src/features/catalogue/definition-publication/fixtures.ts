@@ -4,6 +4,9 @@ import type { CatalogueBuildStatus, PublicationPreview, PublicationRead, Publica
 
 export type PublicationScenario =
   | 'review'
+  | 'readback'
+  | 'signed-out'
+  | 'inspect'
   | 'build'
   | 'reconciliation'
   | 'completed'
@@ -23,20 +26,38 @@ function preview(kind: PublicationPreview['kind'] = 'release'): PublicationPrevi
     diagnostics: [],
     comparison: {
       addedTypes: ['ex:BoardGame'],
-      removedTypes: [],
-      changedTypes: [],
+      removedTypes: ['ex:TabletopPrototype'],
+      changedTypes: ['ex:GameExpansion'],
       addedProperties: ['ex:playerCount'],
       removedProperties: [],
-      changedProperties: [],
+      changedProperties: ['ex:recommendedAgeForIndependentPlay'],
     },
-    types: [{ id: 'ex:BoardGame' }],
+    types: [{ id: 'ex:BoardGame' }, { id: 'ex:GameExpansion' }],
     current: { digest: previous, head: 4 },
     reconciliation: { intended: digest, current: { digest: previous, head: 4 }, stale: false },
     operations,
     document: {
       format: 'https://rezics.com/definitions/release/1',
-      types: { 'ex:BoardGame': { labels: { en: 'Board game' }, properties: [] } },
-      properties: {},
+      types: {
+        'ex:BoardGame': { labels: { en: 'Board game' }, properties: ['ex:playerCount'] },
+        'ex:GameExpansion': { labels: { en: 'Game expansion' }, properties: ['ex:recommendedAgeForIndependentPlay'] },
+      },
+      properties: {
+        'ex:playerCount': {
+          labels: { en: 'Number of players' },
+          datatype: 'quantity',
+          multivalued: false,
+          qualifiers: [],
+          value: {},
+        },
+        'ex:recommendedAgeForIndependentPlay': {
+          labels: { en: 'Recommended age for independent play' },
+          datatype: 'quantity',
+          multivalued: false,
+          qualifiers: [],
+          value: {},
+        },
+      },
     },
   };
 }
@@ -72,7 +93,7 @@ export function definitionPublicationFixture(scenario: PublicationScenario = 're
     operations,
     current: { digest: previous, head: 4 },
   };
-  const denied: PublicationRead = { ok: false, reason: scenario === 'denied' ? 'denied' : 'closed' };
+  const denied: PublicationRead = { ok: false, reason: scenario === 'signed-out' ? 'signed-out' : 'denied' };
   const review = preview();
   if (scenario === 'build') {
     review.kind = 'catalogue';
@@ -86,10 +107,16 @@ export function definitionPublicationFixture(scenario: PublicationScenario = 're
     review.types = [];
     review.comparison = null;
   }
+  if (scenario === 'inspect') review.operations = { ...operations, publish: false, activate: false, build: false };
+  const initial = scenario === 'closed' ? closed : scenario === 'denied' || scenario === 'signed-out' ? denied : ready;
   let calls = 0;
+  let activations = 0;
+  let reads = 0;
+  let built = false;
+  let createdType = '';
   const transport: PublicationTransport = {
     open: async () =>
-      scenario === 'closed' || scenario === 'denied' ? (scenario === 'denied' ? denied : closed) : ready,
+      scenario === 'reconciliation' && activations ? { ...ready, current: { digest: previous, head: 5 } } : initial,
     preview: async () => {
       if (scenario === 'invalid')
         return {
@@ -98,26 +125,39 @@ export function definitionPublicationFixture(scenario: PublicationScenario = 're
           identity: null,
           diagnostics: [{ pointer: '/release/types/ex:BoardGame/labels/en', code: 'required', file: null }],
         };
+      if (scenario === 'reconciliation' && activations)
+        return {
+          ...review,
+          current: { digest: previous, head: 5 },
+          reconciliation: { intended: digest, current: { digest: previous, head: 5 }, stale: false },
+        };
       return review;
     },
     submit: async (command) => {
       calls += 1;
       if (scenario === 'uncertain' && calls === 1) return { ok: false, reason: 'uncertain' };
-      if (scenario === 'reconciliation' && command.operation === 'activate' && calls === 1)
+      if (scenario === 'reconciliation' && command.operation === 'activate' && ++activations === 1)
         return { ok: false, reason: 'stale', expectedHead: 5 };
+      if (command.operation === 'step') built = true;
       if (command.operation === 'step' || command.operation === 'build')
         return { ok: true, status: 200, result: { digest, pin: { rootDigest: digest } } };
-      if (command.operation === 'activate') return { ok: true, status: 200, result: { digest, head: 5 } };
+      if (command.operation === 'activate')
+        return { ok: true, status: 200, result: { digest, head: scenario === 'reconciliation' ? 6 : 5 } };
       return { ok: true, status: 201, result: { digest } };
     },
-    readRelease: async (value) => ({ ok: true, digest: value }),
+    readRelease: async (value) =>
+      scenario === 'readback' && reads++ === 0 ? { ok: false, reason: 'unavailable' } : { ok: true, digest: value },
     readExtension: async (_context, value) => ({ ok: true, digest: value }),
-    readBuild: async () => (scenario === 'build' ? buildStatus() : { ok: false, reason: 'missing' }),
-    createSubject: async () => ({ ok: true, id: '019a1b2c-3d4e-7f00-8a00-def000000001' }),
-    readSubject: async (id) => ({ ok: true, id, type: 'ex:BoardGame' }),
+    readBuild: async () =>
+      scenario === 'build' ? buildStatus(built ? 'ready' : 'building') : { ok: false, reason: 'missing' },
+    createSubject: async (type) => {
+      createdType = type;
+      return { ok: true, id: '019a1b2c-3d4e-7f00-8a00-def000000001' };
+    },
+    readSubject: async (id) => ({ ok: true, id, type: createdType }),
   };
   return {
-    initial: scenario === 'closed' ? closed : scenario === 'denied' ? denied : ready,
+    initial,
     preview: review,
     build: scenario === 'build' ? buildStatus() : null,
     transport,

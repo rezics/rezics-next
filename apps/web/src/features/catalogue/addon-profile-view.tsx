@@ -1,3 +1,14 @@
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import {
+  ProfileTask,
+  SpecialistSignIn,
+  specialistPage,
+  specialistHeading,
+  specialistTitle,
+  specialistRow,
+} from './specialist-profile';
+import { spoilerLevel } from '../pages/shared';
+import { SpoilerGate } from '../pages/values';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { releaseDigest } from '@rezics/definitions';
@@ -51,9 +62,10 @@ export type AddonProfileProps = AddonAddress & {
 };
 type AddonReadyRead = Extract<AddonRead, { ok: true }>;
 
-const addonActionTarget = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const addonActionTarget =
+  'h-auto min-h-11 min-w-11 md:pointer-fine:min-h-8 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 const addonLinkTarget =
-  'inline-flex max-w-full items-center whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'inline-flex min-h-11 min-w-11 md:pointer-fine:min-h-8 max-w-full items-center whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 const AddonProfileEditor = catalogueEditor(AddonProfileLive);
 
@@ -131,6 +143,7 @@ function AddonProfileLive({
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
+  useLoadingFeedback(!!id && query.isFetching && !query.isPending);
   const retained = useRef<{ address: string; read: Extract<AddonRead, { ok: true }> } | undefined>(undefined);
   const address = JSON.stringify([id, work, locale]);
   const current = query.data?.ok ? query.data : undefined;
@@ -150,7 +163,7 @@ function AddonProfileLive({
   const originRetired = useRef(false);
   if (originChanged) originRetired.current = true;
   const admitted = !originRetired.current;
-  const visible = admitted && !!query.data?.ok;
+  const visible = admitted && !query.isError && !!query.data?.ok;
   const admittedOnce = useRef(false);
   if (visible) admittedOnce.current = true;
   const label = pageText(read?.public?.subject.labels, locale);
@@ -175,19 +188,26 @@ function AddonProfileLive({
     return { ok: true as const, type: current.work.subject.type };
   };
   return (
-    <article className="mx-auto w-full min-w-0 max-w-4xl space-y-6 px-4 py-8 sm:px-6 [overflow-wrap:anywhere]">
-      <ViewHeadingActions
-        label={m.addon_title({}, o)}
-        headingClassName="font-sans"
-        actions={
-          href && (
-            <a href={href} className={buttonVariants({ variant: 'outline', className: addonActionTarget })}>
-              {visit ? m.addon_origin_return({}, o) : m.candidate_view_public({}, o)}
-            </a>
-          )
-        }
-      />
-      <p className="text-muted-foreground">{m.addon_intro({}, o)}</p>
+    <article
+      className={
+        id ? specialistPage : 'mx-auto w-full min-w-0 max-w-4xl space-y-6 px-4 py-8 sm:px-6 [overflow-wrap:anywhere]'
+      }
+    >
+      {admitted && (
+        <ViewHeadingActions
+          label={m.addon_title({}, o)}
+          headingClassName={id ? specialistHeading : 'font-sans'}
+          actions={
+            href &&
+            (visible || visit) && (
+              <a href={href} className={buttonVariants({ variant: 'outline', className: addonActionTarget })}>
+                {visit ? m.addon_origin_return({}, o) : m.candidate_view_public({}, o)}
+              </a>
+            )
+          }
+        />
+      )}
+      {!id && <p className="text-muted-foreground">{m.addon_intro({}, o)}</p>}
       {query.isPending && <p role="status">{m.candidate_loading({}, o)}</p>}
       {(query.isError || query.data?.ok === false) && (
         <EditorFailure locale={locale} reason={query.data?.ok === false ? query.data.reason : 'unavailable'} />
@@ -199,29 +219,48 @@ function AddonProfileLive({
           ready={visible}
           revision={`${definition}:${read.public?.subject.release}:${admitted}`}
         >
-          <div hidden={!visible} className="min-w-0 space-y-8">
+          <div hidden={!visible} className={id ? 'min-w-0 space-y-5' : 'min-w-0 space-y-8'}>
             <section className="min-w-0 space-y-3">
-              <p lang={profileLabel.lang} className="text-sm text-muted-foreground">
-                {profileLabel.text}
-              </p>
-              <p>
-                <DefinitionMeaning values={read.release.types[addonType]?.descriptions} locale={locale} />
-              </p>
+              {!id && (
+                <>
+                  <p lang={profileLabel.lang} className="text-sm text-muted-foreground">
+                    {profileLabel.text}
+                  </p>
+                  <p>
+                    <DefinitionMeaning values={read.release.types[addonType]?.descriptions} locale={locale} />
+                  </p>
+                </>
+              )}
               {read.public && (
-                <ContentItemFrame as="div" data-slot="profile-addon-reference" className="min-w-0 py-3 sm:py-4">
-                  <ContentItemHeading
-                    level={2}
-                    lang={label.lang}
-                    className="min-w-0 text-lg leading-snug font-semibold md:text-xl"
-                  >
+                <ContentItemFrame
+                  as="div"
+                  data-slot="profile-addon-reference"
+                  className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1"
+                >
+                  <ContentItemHeading level={2} lang={label.lang} className={specialistTitle}>
                     {label.text || m.subject_value_unlabelled({}, o)}
                   </ContentItemHeading>
+                  <p lang={profileLabel.lang} className="text-sm text-muted-foreground">
+                    {profileLabel.text}
+                  </p>
                 </ContentItemFrame>
               )}
+              {read.public && (
+                <section className="min-w-0 space-y-3">
+                  <h2 className="text-xl font-semibold">{m.addon_base_current_title({}, o)}</h2>
+                  {!addonFields(read.release).includes(addonBase) && (
+                    <p role="status">{m.addon_base_withdrawn({}, o)}</p>
+                  )}
+                  <AddonBaseCurrent
+                    read={read as AddonReadyRead & { public: NonNullable<AddonReadyRead['public']> }}
+                    locale={locale}
+                  />
+                </section>
+              )}
               {id && read.workId && (
-                <section className="min-w-0 space-y-2">
-                  <h2 className="font-semibold">{m.addon_base_context_title({}, o)}</h2>
-                  <ContentItemFrame as="div" data-slot="profile-work-reference" className="min-w-0 py-3 sm:py-4">
+                <section className="min-w-0 space-y-2 border-t border-border pt-3">
+                  <h2 className="text-sm font-medium text-muted-foreground">{m.addon_base_context_title({}, o)}</h2>
+                  <ContentItemFrame as="div" data-slot="profile-work-reference" className="min-w-0 space-y-2">
                     {read.work ? (
                       <>
                         <ContentItemHeading level={3} className="min-w-0 text-lg leading-snug font-semibold md:text-xl">
@@ -239,16 +278,10 @@ function AddonProfileLive({
                             {pageText(read.work.subject.labels, locale).text || m.subject_value_unlabelled({}, o)}
                           </ContentItemTitleLink>
                         </ContentItemHeading>
-                        <p className="text-sm text-muted-foreground">
-                          <code>{read.work.subject.id}</code> · {read.work.subject.type}
-                        </p>
                         {read.workIssue && <EditorFailure locale={locale} reason={read.workIssue} />}
                       </>
                     ) : (
                       <>
-                        <p>
-                          <code>{read.workId}</code>
-                        </p>
                         <EditorFailure locale={locale} reason={read.workIssue ?? 'unavailable'} />
                       </>
                     )}
@@ -268,6 +301,12 @@ function AddonProfileLive({
                 >
                   {m.profile_work_reference_details({}, o)}
                 </NativeDisclosureSummary>
+                {id && (
+                  <div className="space-y-2 py-2 text-sm text-muted-foreground">
+                    <p>{m.addon_intro({}, o)}</p>
+                    <DefinitionMeaning values={read.release.types[addonType]?.descriptions} locale={locale} />
+                  </div>
+                )}
                 <dl className="grid min-w-0 gap-3 py-2">
                   <div className="min-w-0">
                     <dt className="text-muted-foreground">{m.profile_work_reference_type({}, o)}</dt>
@@ -339,42 +378,37 @@ function AddonProfileLive({
                 )}
               </>
             )}
-            {read.public && (
-              <section className="min-w-0 space-y-3">
-                <h2 className="text-xl font-semibold">{m.addon_base_current_title({}, o)}</h2>
-                {!addonFields(read.release).includes(addonBase) && <p role="status">{m.addon_base_withdrawn({}, o)}</p>}
-                <AddonBaseCurrent
-                  read={read as AddonReadyRead & { public: NonNullable<AddonReadyRead['public']> }}
-                  locale={locale}
-                />
-              </section>
-            )}
-            {read.public && (
-              <div hidden={session !== 'signed-in'} className="space-y-6">
-                <p className="text-sm text-muted-foreground">{m.addon_corrections({}, o)}</p>
-                <SubjectFacts
-                  key={`facts:${id}`}
-                  initial={addonFacts(read)}
-                  locale={locale}
-                  transport={facts(read.public.subject.id)}
-                  review={(property, token) => review(read.public!.subject.id, property, token)}
-                />
-                <AddonClassifications
-                  read={{ ok: true, release: read.release, public: read.public, source: null }}
-                  locale={locale}
-                  search={search}
-                  transport={facts(read.public.subject.id)}
-                  review={(field, token) => review(read.public!.subject.id, field, token)}
-                  visible={visible && session === 'signed-in'}
-                  revision={`${id}:${session}`}
-                  {...(classificationHandoffToken ? { handoffToken: classificationHandoffToken } : {})}
-                  {...(handoffReader ? { handoffReader } : {})}
-                  {...(handoffReaderLive ? { handoffReaderLive } : {})}
-                />
-                <section className="space-y-3">
-                  <h2 className="text-xl font-semibold">{m.addon_base_workspace_title({}, o)}</h2>
+            {read.public && session === 'signed-in' && (
+              <div className="min-w-0 border-b border-border">
+                <p className="mb-3 max-w-prose text-sm text-muted-foreground">{m.addon_corrections({}, o)}</p>
+                <ProfileTask label={m.facts_title({}, o)}>
+                  <SubjectFacts
+                    embedded
+                    key={`facts:${id}`}
+                    initial={addonFacts(read)}
+                    locale={locale}
+                    transport={facts(read.public.subject.id)}
+                    review={(property, token) => review(read.public!.subject.id, property, token)}
+                  />
+                </ProfileTask>
+                <ProfileTask label={m.addon_classification_title({}, o)} expanded={!!classificationHandoffToken}>
+                  <AddonClassifications
+                    read={{ ok: true, release: read.release, public: read.public, source: null }}
+                    locale={locale}
+                    search={search}
+                    transport={facts(read.public.subject.id)}
+                    review={(field, token) => review(read.public!.subject.id, field, token)}
+                    visible={visible && session === 'signed-in'}
+                    revision={`${id}:${session}`}
+                    {...(classificationHandoffToken ? { handoffToken: classificationHandoffToken } : {})}
+                    {...(handoffReader ? { handoffReader } : {})}
+                    {...(handoffReaderLive ? { handoffReaderLive } : {})}
+                  />
+                </ProfileTask>
+                <ProfileTask label={m.addon_base_workspace_title({}, o)}>
                   <p className="text-sm text-muted-foreground">{m.addon_base_workspace_intro({}, o)}</p>
                   <RelationEditor
+                    embedded
                     key={`base-relations:${id}:${baseEditorRevision}`}
                     id={read.public.subject.id}
                     locale={locale}
@@ -401,10 +435,10 @@ function AddonProfileLive({
                     }}
                     transport={relations(read.public.subject.id)}
                   />
-                </section>
-                <section className="space-y-3">
-                  <h2 className="text-xl font-semibold">{m.addon_relations({}, o)}</h2>
+                </ProfileTask>
+                <ProfileTask label={m.addon_relations({}, o)}>
                   <RelationEditor
+                    embedded
                     key={`relations:${id}`}
                     id={read.public.subject.id}
                     locale={locale}
@@ -415,22 +449,26 @@ function AddonProfileLive({
                     }}
                     transport={relations(read.public.subject.id)}
                   />
-                </section>
+                </ProfileTask>
               </div>
             )}
+            {read.public && visible && <AddonCurrentFacts read={read.public} release={read.release} locale={locale} />}
           </div>
         </CatalogueCurrentReading>
       )}
       {id && session !== 'signed-in' && (
-        <p role="status">
+        <div role="status" className="flex min-w-0 flex-wrap items-center gap-3 text-sm">
           {session === 'signed-out'
             ? m.catalogue_create_signed_out({}, o)
             : session === 'unavailable'
               ? m.correction_unavailable({}, o)
               : m.candidate_loading({}, o)}
-        </p>
+          {session === 'signed-out' && <SpecialistSignIn locale={locale} />}
+        </div>
       )}
       <Button
+        type="button"
+        disabled={query.isFetching}
         variant="outline"
         className={addonActionTarget}
         onClick={() => {
@@ -440,6 +478,111 @@ function AddonProfileLive({
         {m.correction_reload({}, o)}
       </Button>
     </article>
+  );
+}
+
+function AddonCurrentFacts({
+  read,
+  release,
+  locale,
+}: {
+  read: NonNullable<AddonReadyRead['public']>;
+  release: AddonReadyRead['release'];
+  locale: string;
+}) {
+  const o = { locale: locale as never };
+  const fields = addonFields(release).filter(
+    (property) => property !== addonBase && read.subject.statements[property]?.length,
+  );
+  if (!fields.length) return null;
+  return (
+    <section className="min-w-0">
+      <h2 className="pb-3 text-xl font-semibold">{m.candidate_current({}, o)}</h2>
+      <dl className="divide-y divide-border border-t border-border">
+        {fields.map((property) => {
+          const label = pageText(release.properties[property]?.labels, locale);
+          return (
+            <div key={property} className={specialistRow}>
+              <dt className="text-sm font-medium" lang={label.lang}>
+                {label.text || property}
+              </dt>
+              <dd className="min-w-0 space-y-2">
+                {read.subject.statements[property]!.map((statement) => {
+                  const value = (
+                    <div className="min-w-0 space-y-1">
+                      <CandidateValue snak={statement} related={read.related} locale={locale} />
+                      <AddonEvidence statement={statement} read={read} release={release} locale={locale} />
+                    </div>
+                  );
+                  return spoilerLevel(statement) > 0 ? (
+                    <SpoilerGate
+                      key={statement.id}
+                      unmountOnHide
+                      label={m.subject_spoiler_show({}, o)}
+                      hideLabel={m.subject_spoiler_hide({}, o)}
+                    >
+                      {value}
+                    </SpoilerGate>
+                  ) : (
+                    <div key={statement.id}>{value}</div>
+                  );
+                })}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </section>
+  );
+}
+
+function AddonEvidence({
+  statement,
+  read,
+  release,
+  locale,
+}: {
+  statement: NonNullable<AddonReadyRead['public']>['subject']['statements'][string][number];
+  read: NonNullable<AddonReadyRead['public']>;
+  release: AddonReadyRead['release'];
+  locale: string;
+}) {
+  const options = { locale: locale as never };
+  return (
+    <>
+      <p className="text-sm text-muted-foreground">
+        {statement.rank === 'preferred'
+          ? m.relation_preferred({}, options)
+          : statement.rank === 'deprecated'
+            ? m.relation_deprecated({}, options)
+            : m.relation_normal({}, options)}
+      </p>
+      {!!statement.qualifiers.length && (
+        <dl className="space-y-2 text-sm">
+          {statement.qualifiers.map((part, index) => (
+            <div key={index}>
+              <dt className="text-muted-foreground">
+                {pageText(release.properties[part.property.id]?.labels ?? {}, locale).text || part.property.id}
+              </dt>
+              <dd>
+                <CandidateValue snak={part} related={read.related} locale={locale} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {!!statement.references.length && (
+        <div className="space-y-2 text-sm">
+          <p className="text-muted-foreground">{m.relation_citation({}, options)}</p>
+          <StatementReferenceGroups
+            references={statement.references}
+            locale={locale}
+            label={(id) => pageText(release.properties[id]?.labels, locale)}
+            value={(part) => <CandidateValue snak={part} related={read.related} locale={locale} />}
+          />
+        </div>
+      )}
+    </>
   );
 }
 
@@ -458,51 +601,33 @@ function AddonBaseCurrent({
   return (
     <div className="space-y-3">
       {unresolved && <p role="status">{m.addon_base_current_unresolved({}, options)}</p>}
-      {statements.map((statement) => (
-        <ContentItemFrame key={statement.id} as="div" className="min-w-0 space-y-3 rounded-xl bg-muted/30 p-4">
-          <ContentItemHeading level={3} className="font-semibold">
-            {unresolved ? m.addon_base_current_unconfirmed({}, options) : m.addon_base_current_membership({}, options)}
-          </ContentItemHeading>
-          <div className="space-y-1">
-            <CandidateValue snak={statement} related={read.public.related} locale={locale} />
-            {statement.value.type === 'value' && typeof statement.value.content === 'string' && (
-              <code className="block break-all text-sm">{statement.value.content}</code>
-            )}
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {statement.rank === 'preferred'
-              ? m.relation_preferred({}, options)
-              : statement.rank === 'deprecated'
-                ? m.relation_deprecated({}, options)
-                : m.relation_normal({}, options)}
-          </p>
-          {!!statement.qualifiers.length && (
-            <dl className="space-y-2 text-sm">
-              {statement.qualifiers.map((part, index) => (
-                <div key={index}>
-                  <dt className="text-muted-foreground">
-                    {pageText(read.release.properties[part.property.id]?.labels ?? {}, locale).text || part.property.id}
-                  </dt>
-                  <dd>
-                    <CandidateValue snak={part} related={read.public.related} locale={locale} />
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
-          {!!statement.references.length && (
-            <div className="space-y-2 text-sm">
-              <p className="text-muted-foreground">{m.relation_citation({}, options)}</p>
-              <StatementReferenceGroups
-                references={statement.references}
-                locale={locale}
-                label={(id) => pageText(read.release.properties[id]?.labels, locale)}
-                value={(part) => <CandidateValue snak={part} related={read.public.related} locale={locale} />}
-              />
+      {statements.map((statement) => {
+        const row = (
+          <ContentItemFrame key={statement.id} as="div" className="min-w-0 space-y-2 border-t border-border py-3">
+            <ContentItemHeading level={3} className="font-semibold">
+              {unresolved
+                ? m.addon_base_current_unconfirmed({}, options)
+                : m.addon_base_current_membership({}, options)}
+            </ContentItemHeading>
+            <div className="space-y-1">
+              <CandidateValue snak={statement} related={read.public.related} locale={locale} />
             </div>
-          )}
-        </ContentItemFrame>
-      ))}
+            <AddonEvidence statement={statement} read={read.public} release={read.release} locale={locale} />
+          </ContentItemFrame>
+        );
+        return spoilerLevel(statement) > 0 ? (
+          <SpoilerGate
+            key={statement.id}
+            unmountOnHide
+            label={m.subject_spoiler_show({}, options)}
+            hideLabel={m.subject_spoiler_hide({}, options)}
+          >
+            {row}
+          </SpoilerGate>
+        ) : (
+          row
+        );
+      })}
     </div>
   );
 }

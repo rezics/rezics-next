@@ -67,7 +67,9 @@ three Books in native inventory order. The two reads settle and retry independen
 manuscript bodies or device storage. A preparing draft list, sparse Book page or incomplete coverage cannot
 establish that the account has no work.
 
-Shell hosts one workspace rail and the corresponding phone menu. Works uses `/studio?books=1` with the existing
+Shell hosts one workspace rail. On phones, the current section and the header open the same menu.
+Escape returns focus to the opener. A selection closes the menu and opens the named section.
+Works uses `/studio?books=1` with the existing
 [owner inventory](#hosted-author-inventory), exact Book destinations and bounded editing tools. Catalogue visibility,
 original creation date and the presence of a release record are separate facts. A release record can describe
 a withdrawal. Publication history at `/studio?section=history` opens the [exact history](#exact-book-history) of

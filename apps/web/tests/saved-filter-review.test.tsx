@@ -93,7 +93,13 @@ async function mount(initial: Partial<PanelProps> = {}) {
   window.document.body.append(host);
   const root = createRoot(host);
   let props: PanelProps = {
-    scope: { id: 'alpha', title: 'Private Collection', ownerId: 'alice', viewerId: 'alice' },
+    scope: {
+      id: 'alpha',
+      title: 'Private Collection',
+      ownerId: 'alice',
+      viewerId: 'alice',
+      editResultsHref: '/en/collections/alpha?cursor=second&layout=grid',
+    },
     authority: owner('alice', 1),
     read: async () => page,
     readValues: async () => ({ status: 'refused', code: 'collection_scope_refused' }),
@@ -165,11 +171,25 @@ test('owner review lists all retained operands, pins accepted labels, and keeps 
     for (const id of ids) expect(ui.host.textContent).toContain(id);
 
     const edit = [...ui.host.querySelectorAll('a')].find((link) => link.textContent?.trim() === m.library_rule_edit());
-    expect(edit?.getAttribute('href')).toBe('/en/collections/alpha/rule');
+    const href = new URL(edit!.getAttribute('href')!, 'https://site.test');
+    expect(href.pathname).toBe('/en/collections/alpha/rule');
+    expect(href.searchParams.get('returnTo')).toBe('/en/collections/alpha?cursor=second&layout=grid');
     expect(edit?.getAttribute('href')).not.toContain('exact-value');
     await ui.click(m.saved_filter_review_return());
     expect(ui.host.textContent).toContain(m.saved_filter_review_returned());
     expect(ui.host.textContent).not.toContain('exact-value-0');
+  } finally {
+    await ui.unmount();
+  }
+});
+
+test('read access alone keeps saved operands reviewable without a rule edit shortcut', async () => {
+  const ui = await mount({ scope: { id: 'alpha', title: 'Private Collection', ownerId: 'alice', viewerId: 'alice' } });
+  try {
+    await ui.click(m.saved_filter_review_open());
+    expect(ui.host.textContent).toContain('accepted-digest');
+    expect(ui.host.querySelector('a[href*="/rule"]')).toBeNull();
+    expect(ui.host.textContent).not.toContain(m.saved_filter_review_edit_help());
   } finally {
     await ui.unmount();
   }

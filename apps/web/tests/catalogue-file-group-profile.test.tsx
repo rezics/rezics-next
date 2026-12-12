@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
   FILE_VISIT_COMPONENTS,
+  fileAssociationTarget,
   fileProfileReleased,
   fileVisitBound,
   isFileOrGroupType,
@@ -61,7 +62,7 @@ test('two files for one episode stay distinct from the release, and a concealed 
   expect(catalogueFile).not.toBe(catalogueRelease);
   const concealed = await catalogueFileProfileFixture('concealed-episode').read();
   if (!concealed.ok) throw new Error('Expected concealed episode');
-  expect(concealed.related ? concealed.public.related[catalogueEpisode]?.labels : {}).toEqual({});
+  expect(concealed.public.related[catalogueEpisode]?.labels).toEqual({});
   const unreleased = await catalogueFileProfileFixture('unreleased').read();
   expect(unreleased.ok && unreleased.profile).toBe('unreleased');
   expect(unreleased.ok && unreleased.streams).toEqual([]);
@@ -223,4 +224,38 @@ test('selected Context refusal offers a fresh Global visit without the selected 
   expect(html).toContain('correction writer supports Global only');
   expect(html).toContain(`href="${returnHref}"`);
   expect(html).toContain(`href="${globalHref.replaceAll('&', '&amp;')}"`);
+});
+
+test('file details admit only a current, readable endpoint in the direction of the exact statement', async () => {
+  const stream = 'forward:schema:encodesCreativeWork';
+  const hidden = catalogueFileProfileFixture('concealed-episode');
+  expect(await hidden.read(stream, undefined, catalogueEpisode)).toMatchObject({ ok: false, reason: 'invalid' });
+  expect(hidden.calls.some((call) => call.path === `/v1/subjects/${catalogueEpisode}`)).toBe(false);
+  const page = await catalogueFileProfileFixture('ready').read(stream);
+  if (!page.ok || !page.stream || !page.rows[0]?.statement || !page.rows[0].summary)
+    throw new Error('Expected a disclosed episode');
+  const row = page.rows[0];
+  const target = (change: Partial<typeof row>) =>
+    fileAssociationTarget(page.release, catalogueFile, page.stream, { ...row, ...change });
+  expect(target({})).toBe(catalogueEpisode);
+  expect(target({ historical: true })).toBeUndefined();
+  expect(target({ readability: 'concealed' })).toBeUndefined();
+  expect(target({ related: {} })).toBeUndefined();
+  expect(
+    target({ related: { [catalogueEpisode]: { type: 'schema:MediaObject', labels: { en: 'Wrong kind' } } } }),
+  ).toBeUndefined();
+  expect(target({ statementId: 'retired' })).toBeUndefined();
+  expect(target({ summary: { ...row.summary!, id: catalogueFileTwo } })).toBeUndefined();
+  expect(
+    fileAssociationTarget(
+      page.release,
+      catalogueEpisode,
+      { ...page.stream, direction: 'inverse', kind: 'file' },
+      {
+        ...row,
+        summary: { ...row.summary!, id: catalogueFile, type: 'schema:MediaObject' },
+        related: { [catalogueFile]: { type: 'schema:MediaObject', labels: { en: 'Episode file' } } },
+      },
+    ),
+  ).toBe(catalogueFile);
 });

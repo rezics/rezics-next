@@ -1,5 +1,6 @@
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { pickText } from '@rezics/composition';
+import { WorkSections, workSectionTarget } from '../catalogue/work-sections';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
@@ -128,7 +129,15 @@ function focusTargetFor(article: HTMLElement, focus: ConceptFocus): HTMLElement 
     return row?.querySelector<HTMLElement>('a[data-concept-target]') ?? undefined;
   }
   if (focus.section === 'works') {
-    return article.querySelector<HTMLElement>('[id="concept-tagged-works-heading"]') ?? undefined;
+    if (focus.row) {
+      // The same work may appear under several properties. Only a unique link can restore the opener.
+      const matches = [...article.querySelectorAll<HTMLElement>('[data-concept-membership-row]')].filter(
+        (row) => row.dataset.conceptMembershipRow === focus.row,
+      );
+      if (matches.length === 1) return matches[0]?.querySelector<HTMLElement>('a[data-concept-target]') ?? undefined;
+      return article.querySelector<HTMLElement>('#concept-membership-heading') ?? undefined;
+    }
+    return article.querySelector<HTMLElement>('#concept-tagged-works-heading') ?? undefined;
   }
   return undefined;
 }
@@ -501,18 +510,35 @@ function ConceptVisitView({
       className="mx-auto w-full min-w-0 max-w-4xl space-y-6 [overflow-wrap:anywhere]"
       aria-busy={visit.loading || busy}
     >
-      <header className="space-y-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      <header className="min-w-0 space-y-3">
+        {(immediateReturn || returnTo) && (
+          <div className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 text-sm">
+            {immediateReturn && (
+              <a className={linkClass} href={immediateReturn}>
+                {m.concept_visit_return_previous({}, o)}
+              </a>
+            )}
+            {returnTo && (
+              <a className={linkClass} href={returnTo}>
+                {m.concept_explore_return({}, o)}
+              </a>
+            )}
+          </div>
+        )}
+        <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
           <h1
             lang={title.lang ?? undefined}
-            className="font-sans text-3xl font-semibold tracking-tight text-balance sm:text-4xl"
+            className="min-w-0 flex-1 basis-56 font-sans text-3xl font-semibold tracking-tight text-balance wrap-anywhere sm:text-4xl"
           >
             {title.text || m.concept_explore_title({}, o)}
           </h1>
           {read?.admitted && <FollowTarget targetId={read.public.subject.id} origin={followOrigin} />}
         </div>
         {read?.definition && (
-          <p className="max-w-prose whitespace-pre-line" lang={read.definition.lang ?? undefined}>
+          <p
+            className="max-w-prose whitespace-pre-line text-base leading-relaxed sm:text-lg"
+            lang={read.definition.lang ?? undefined}
+          >
             {read.definition.text}
           </p>
         )}
@@ -525,11 +551,6 @@ function ConceptVisitView({
           </a>
         )}
       </header>
-      {immediateReturn && (
-        <a className={linkClass} href={immediateReturn}>
-          {m.concept_visit_return_previous({}, o)}
-        </a>
-      )}
       {(invalidConceptVisit || invalidHierarchy) && (
         <div className="space-y-2">
           <p role="status">{m.concept_visit_invalid_return({}, o)}</p>
@@ -545,7 +566,14 @@ function ConceptVisitView({
         </div>
       )}
       {pinUnsupported && <p role="status">{m.concept_explore_pin_unsupported({}, o)}</p>}
-      <p ref={visit.statusRef} role="status" tabIndex={-1} aria-live="polite" aria-atomic="true">
+      <p
+        className={read && !visit.loading && !busy && !visit.notice ? 'sr-only focus:not-sr-only' : undefined}
+        ref={visit.statusRef}
+        role="status"
+        tabIndex={-1}
+        aria-live="polite"
+        aria-atomic="true"
+      >
         {visitAnnouncement(visit, locale)}
       </p>
       {visit.notice && visit.hierarchy?.state !== 'available' && visit.hierarchy?.state !== 'lagging' && (
@@ -581,7 +609,23 @@ function ConceptVisitView({
       )}
       {read && (
         <div className="space-y-6">
-          <section className="space-y-2">
+          {read.admitted && (
+            <WorkSections
+              title={title.text || m.concept_explore_title({}, o)}
+              locale={locale}
+              sections={[
+                { id: 'concept-narrower-heading', label: m.concept_explore_narrower({}, o) },
+                ...(read.membership.state !== 'unsupported'
+                  ? [{ id: 'concept-membership-heading', label: m.concept_tagged_works_title({}, o) }]
+                  : []),
+                ...(read.works?.state === 'available'
+                  ? [{ id: 'concept-discovery', label: m.rw_works_search({}, o) }]
+                  : []),
+                { id: 'concept-actions-heading', label: m.concept_explore_actions({}, o) },
+              ]}
+            />
+          )}
+          <section className="space-y-2 text-sm">
             <details className="space-y-2">
               <DisclosureSummary className={linkClass}>{m.concept_visit_identity({}, o)}</DisclosureSummary>
               <label className="block">
@@ -611,39 +655,47 @@ function ConceptVisitView({
             {!read.admitted && <p role="status">{m.concept_explore_unsupported({}, o)}</p>}
             {pinUnsupported && <p>{m.concept_explore_pin_unsupported_detail({}, o)}</p>}
             {read.aliases.length > 0 && (
-              <section className="space-y-2">
-                <h2 className="font-sans text-lg font-semibold">{m.concept_explore_aliases({}, o)}</h2>
+              <details className="space-y-2">
+                <DisclosureSummary className={linkClass}>{m.concept_explore_aliases({}, o)}</DisclosureSummary>
                 <ConceptAliases aliases={read.aliases} locale={locale} />
-              </section>
+              </details>
             )}
           </section>
 
           {role !== undefined && (
-            <section className="space-y-2" aria-labelledby="concept-requested-role">
-              <h2 id="concept-requested-role" className="font-sans text-lg font-semibold">
+            <section
+              className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 text-sm"
+              aria-labelledby="concept-requested-role"
+            >
+              <h2 id="concept-requested-role" className="font-medium">
                 {m.concept_explore_original_role({}, o)}
               </h2>
               <p>
                 <code dir="auto">{role}</code>
               </p>
-              <p className="text-sm text-muted-foreground">{m.concept_explore_role_evidence({}, o)}</p>
+              {!read.works?.properties.some((property) => property.id === role) && (
+                <p className="w-full text-sm text-muted-foreground">{m.concept_explore_role_evidence({}, o)}</p>
+              )}
             </section>
           )}
 
           {read.admitted && (
             <>
-              <ConceptAssociations
-                key={JSON.stringify([source.generation, reader, visit.completed])}
-                read={read.public}
-                codes={read.codes}
-                locale={locale}
-                reader={reader}
-                returnTo={returnTo}
-                hrefFor={associationHrefFor}
-              />
+              <div className="@container">
+                <div className="grid min-w-0 gap-x-8 gap-y-6 @2xl:grid-cols-2">
+                  <ConceptAssociations
+                    key={JSON.stringify([source.generation, reader, visit.completed])}
+                    read={read.public}
+                    codes={read.codes}
+                    locale={locale}
+                    reader={reader}
+                    returnTo={returnTo}
+                    hrefFor={associationHrefFor}
+                  />
 
-              <ConceptHierarchy visit={visit} locale={locale} returnTo={returnTo} hrefFor={hierarchyHrefFor} />
-
+                  <ConceptHierarchy visit={visit} locale={locale} returnTo={returnTo} hrefFor={hierarchyHrefFor} />
+                </div>
+              </div>
               <ConceptMembershipReading
                 membership={read.membership}
                 locale={locale}
@@ -659,63 +711,74 @@ function ConceptVisitView({
                 onPrevious={(property) => void visit.membershipPrevious(property)}
                 indexFor={(property) => visit.membershipIndexFor(property)}
               />
-
-              <section className="space-y-2" aria-labelledby="concept-actions-heading">
-                <h2 id="concept-actions-heading" className="font-sans text-lg font-semibold">
-                  {m.concept_explore_actions({}, o)}
-                </h2>
-                {correctionAllowed ? (
-                  <a className={linkClass} href={correctionReturn}>
-                    {m.concept_explore_correct({}, o)}
-                  </a>
-                ) : read.viewerActions.state === 'unavailable' ? (
-                  <p role="status">{m.concept_explore_actions_unavailable({}, o)}</p>
-                ) : read.viewerActions.account === null ? (
-                  <p>
-                    {m.concept_explore_sign_in({}, o)}{' '}
-                    <a className={linkClass} href={`/auth/sign-in?return_to=${encodeURIComponent(correctionReturn)}`}>
-                      {m.account_sign_in({}, o)}
-                    </a>
-                  </p>
-                ) : (
-                  <p role="status">{m.concept_explore_read_only({}, o)}</p>
-                )}
-                <Button
-                  type="button"
-                  variant="outline"
-                  className={actionClass}
-                  disabled={busy}
-                  onClick={() => void visit.refresh()}
-                >
-                  {m.concept_explore_refresh_actions({}, o)}
-                </Button>
-              </section>
             </>
           )}
         </div>
       )}
-      {read?.ok && (
-        <ConceptWorksDisclosure
-          key={JSON.stringify([source.generation, reader, visit.completed])}
-          read={read}
-          reader={reader}
-          locale={locale}
+      {read?.admitted && (
+        <div
+          id="concept-discovery"
+          role="group"
+          aria-label={m.rw_works_search({}, o)}
+          tabIndex={-1}
+          className={`${workSectionTarget} border-t border-border pt-5`}
         >
-          {(presentation) => (
-            <ConceptTaggedWorks
-              read={presentation}
-              locale={locale}
-              route={{ ...(worksRoute ?? {}), role, returnTo }}
-              onChange={onWorksChange}
-              conceptReturnForResult={workReturnHref}
-            />
-          )}
-        </ConceptWorksDisclosure>
+          <ConceptWorksDisclosure
+            key={JSON.stringify([source.generation, reader, visit.completed])}
+            read={read}
+            reader={reader}
+            locale={locale}
+          >
+            {(presentation) => (
+              <ConceptTaggedWorks
+                read={presentation}
+                locale={locale}
+                route={{ ...(worksRoute ?? {}), role, returnTo }}
+                onChange={onWorksChange}
+                conceptReturnForResult={workReturnHref}
+              />
+            )}
+          </ConceptWorksDisclosure>
+        </div>
       )}
-      {returnTo && (
-        <a className={linkClass} href={returnTo}>
-          {m.concept_explore_return({}, o)}
-        </a>
+      {read?.admitted && (
+        <section
+          className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 border-t border-border pt-4 text-sm"
+          aria-labelledby="concept-actions-heading"
+        >
+          <h2
+            id="concept-actions-heading"
+            tabIndex={-1}
+            className={`${workSectionTarget} w-full font-sans text-lg font-semibold`}
+          >
+            {m.concept_explore_actions({}, o)}
+          </h2>
+          {correctionAllowed ? (
+            <a className={linkClass} href={correctionReturn}>
+              {m.concept_explore_correct({}, o)}
+            </a>
+          ) : read.viewerActions.state === 'unavailable' ? (
+            <p role="status">{m.concept_explore_actions_unavailable({}, o)}</p>
+          ) : read.viewerActions.account === null ? (
+            <p>
+              {m.concept_explore_sign_in({}, o)}{' '}
+              <a className={linkClass} href={`/auth/sign-in?return_to=${encodeURIComponent(correctionReturn)}`}>
+                {m.account_sign_in({}, o)}
+              </a>
+            </p>
+          ) : (
+            <p role="status">{m.concept_explore_read_only({}, o)}</p>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            className={actionClass}
+            disabled={busy}
+            onClick={() => void visit.refresh()}
+          >
+            {m.concept_explore_refresh_actions({}, o)}
+          </Button>
+        </section>
       )}
     </article>
   );

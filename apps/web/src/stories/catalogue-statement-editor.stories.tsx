@@ -14,7 +14,7 @@ import { statementFixture, type StatementScenario } from '../kernel/fake/catalog
 import { getLocale } from '../paraglide/runtime';
 import { m } from '../paraglide/messages.js';
 import { AppShell } from '../shell/shell';
-import { PatternStory } from './page';
+import { PageStory, pagePaths, PatternStory } from './page';
 
 type ExampleProps = {
   scenario?: StatementScenario | 'loading' | 'empty';
@@ -92,6 +92,29 @@ async function submit(canvasElement: HTMLElement) {
   await userEvent.click(await canvas.findByRole('button', { name: m.correction_submit() }));
   return canvas;
 }
+export const SignedOutFromSources: Story = {
+  render: () => {
+    const { property, statement } = statementFixture().address;
+    const query = new URLSearchParams({ property, statement, returnTo: 'sources' });
+    return <PageStory visitor="Signed Out" prepareSessionOnEntry path={`${pagePaths.subject}/edit?${query}`} />;
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const title = await canvas.findByRole('heading', { level: 1, name: m.correction_title() });
+    const gate = within(title.closest('article')!);
+    const link = gate.getByRole('link', { name: m.account_sign_in() });
+    const signIn = new URL(link.getAttribute('href')!, 'https://rezics.invalid');
+    const destination = new URL(signIn.searchParams.get('return_to')!, signIn);
+    const { id, property, statement } = statementFixture().address;
+    expect(destination.pathname).toContain(`/subjects/${id}/`);
+    expect(destination.pathname.endsWith('/edit')).toBe(true);
+    expect(destination.searchParams.get('returnTo')).toBe('sources');
+    expect(destination.searchParams.get('property')).toBe(property);
+    expect(destination.searchParams.get('statement')).toBe(statement);
+    expect(gate.queryByRole('textbox')).toBeNull();
+  },
+};
+
 export const Ready: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -159,7 +182,7 @@ export const Unavailable: Story = {
       const publicLinks = within(article).queryAllByRole('link', { name: m.candidate_view_public() });
       const targets = [
         ...article.querySelectorAll<HTMLElement>(
-          'input:not([type="checkbox"]), select, button[data-slot="button"], a[href$="/details"], [role="status"] a',
+          'input:not([type="checkbox"]):not([type="hidden"]), select, button[data-slot="select-trigger"], button[data-slot="button"], a[href$="/details"], [role="status"] a',
         ),
         ...publicLinks,
       ];

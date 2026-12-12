@@ -50,8 +50,8 @@ function fixture(mode: Mode) {
     const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(input instanceof Request ? input.url : String(input), location.href);
       if (url.origin !== storyKernelOrigin) return original(input, init);
-      const request = new Request(input instanceof Request ? input.clone() : input, init);
-      if (!request.headers.has('authorization')) return original(input, init);
+      const request = new Request(input, init);
+      if (!request.headers.has('authorization')) return original(request);
       if (mode !== 'reports' && url.pathname === '/v1/viewerActions' && request.method === 'POST') {
         const { resources } = (await request.clone().json()) as { resources: { type: string; id: string }[] };
         if (resources?.length === 1 && resources[0]?.type === 'community.realm' && resources[0].id === interfaceRealmId)
@@ -63,7 +63,7 @@ function fixture(mode: Mode) {
         if (!allowed) return Response.json({ code: 'not_found' }, { status: 404 });
         return Response.json({ snapshot: { ...realm, head: realm.headRevisionId, canManage: true } });
       }
-      if (url.pathname !== '/v1/publication-places/' + interfaceRealmId + '/threads') return original(input, init);
+      if (url.pathname !== '/v1/publication-places/' + interfaceRealmId + '/threads') return original(request);
       reads++;
       if (hold) await hold.promise;
       if (unavailable) return Response.json({ code: 'dependency_unavailable' }, { status: 503 });

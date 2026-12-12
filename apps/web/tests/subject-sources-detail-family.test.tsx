@@ -172,6 +172,13 @@ function rich(page: SourcesPageData): SourcesPageData {
   };
 }
 
+function sectionIndex(host: HTMLElement) {
+  const links = [...host.querySelectorAll<HTMLAnchorElement>('nav a[href*="-source-field-"]')];
+  const index = links[0]?.closest('details');
+  if (index) index.open = true;
+  return links;
+}
+
 function ownHeadings(host: HTMLElement, page: SourcesPageData, selectedName: string, fallback: string) {
   const selected = [...host.querySelectorAll('h2')].find((node) => node.textContent === selectedName)!;
   expect(selected).toBeDefined();
@@ -257,16 +264,16 @@ test('independent detailed roots own their selected/property headings, localized
         editionUrl,
       ]);
       expect(left.querySelector('a a, a button, [data-slot="list-row-link"]')).toBeNull();
+      const index = sectionIndex(left);
+      expect(index.map((link) => link.getAttribute('href')!.slice(1))).toEqual(leftIds.slice(1));
+      for (const link of index)
+        expect(left.contains(left.ownerDocument.getElementById(link.getAttribute('href')!.slice(1)))).toBe(true);
       for (const link of left.querySelectorAll<HTMLAnchorElement>('a')) {
         link.focus();
         expect(left.ownerDocument.activeElement).toBe(link);
       }
       expect(rows[3]?.textContent).toContain(m.sources_no_citations({}, o));
-      expect(
-        [...left.querySelectorAll('a')]
-          .find((node) => node.textContent === m.sources_compare({}, o))
-          ?.getAttribute('href'),
-      ).toBe(page.fields[0]!.compareHref!);
+      expect(left.querySelector('a[href*="candidateField="],a[href*="returnTo=sources"]')).toBeNull();
       expect(left.querySelector('nav a')?.getAttribute('href')).toBe(page.href);
       expect(left.textContent).toContain(m.sources_rights_scope({}, o));
       expect(left.textContent).toContain('Bibliography contributors');
@@ -288,6 +295,31 @@ test('independent detailed roots own their selected/property headings, localized
       await show(0, { kind: 'ready', page });
       expect(ownHeadings(left, page, m.sources_selected({}, o), m.subject_value_unlabelled({}, o))).toEqual(leftIds);
     }
+    Object.assign(fixture.read, {
+      viewerActions: {
+        state: 'available',
+        actions: [{ action: 'statement:propose', operations: ['subject.propose'] }],
+      },
+    });
+    const global = explainSubjectSources(fixture.read, 'en', sourceDefinitions);
+    await render(0, h(SubjectSourcesPage, { result: { kind: 'ready', page: global }, locale: 'en' }));
+    const compare = [...left.querySelectorAll('a')].find((node) => node.textContent === m.sources_compare());
+    expect(global.fields[0]?.compareHref).toBeDefined();
+    expect(compare?.getAttribute('href')).toBe(global.fields[0]!.compareHref);
+    await render(
+      0,
+      h(SubjectSourcesPage, {
+        result: {
+          kind: 'ready',
+          page: { ...global, viewer: { state: 'signed-in', actions: { state: 'unavailable' } } },
+        },
+        locale: 'en',
+      }),
+    );
+    expect(left.querySelector('a[href*="candidateField="],a[href*="returnTo=sources"]')).toBeNull();
+    expect(left.textContent).toContain(m.sources_actions_unavailable());
+    await render(0, h(SubjectSourcesPage, { result: { kind: 'ready', page: rich(global) }, locale: 'en' }));
+    expect(left.querySelector('a[href*="candidateField="],a[href*="returnTo=sources"]')).toBeNull();
     expect(fixture.calls).toHaveLength(0);
   });
 });

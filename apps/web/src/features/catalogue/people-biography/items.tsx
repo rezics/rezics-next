@@ -21,8 +21,13 @@ import {
   type FactsCurrent,
   type FactsTransport,
 } from '../subject-facts';
-import { statementInput, type StatementInput } from '../statement-editor';
-import { PartValue, StatementFields } from '../statement-editor-view';
+import {
+  correctionInspectionAvailability,
+  correctionProposalAvailability,
+  statementInput,
+  type StatementInput,
+} from '../statement-editor';
+import { EditorFailure, PartValue, StatementFields } from '../statement-editor-view';
 import { PeopleBiographyOuterReturn, peopleBiographyAddress, peopleBiographyTargetHref } from './current-visit';
 import { PeopleBiographyAssertion, peopleBiographyAssertionAnchor, peopleBiographyFieldAnchor } from './assertion';
 import {
@@ -34,7 +39,7 @@ import {
 } from './index';
 
 const actionClass =
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]';
+  'h-auto min-h-10 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]';
 
 function hasContent(value: unknown): boolean {
   if (typeof value === 'string') return !!value.trim();
@@ -104,9 +109,19 @@ export function PeopleSelectedItems({
     if (source && !selected.some((statement) => statement.id === source)) setSource('');
   }, [selected, source]);
   const [draft, setDraft] = useState<FactDraft>();
+  const proposal = correctionProposalAvailability(read.actions);
+  const inspection = correctionInspectionAvailability(read.actions);
   const [picked, setPicked] = useState<EntityPickerSubject[]>([]);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
+  useLayoutEffect(() => {
+    if (visible || !running.current) return;
+    running.current = false;
+    setBusy(false);
+    setDraft((previous) =>
+      previous?.command && !previous.result ? { ...previous, result: { ok: false, reason: 'uncertain' } } : previous,
+    );
+  }, [visible]);
   const latest = useRef({ draft, admitted, active });
   latest.current = { draft, admitted, active };
   const label = admitted ? peopleLabel(definition.labels, locale) : field.label;
@@ -134,12 +149,20 @@ export function PeopleSelectedItems({
     });
   }
   function change(statement: StatementInput) {
-    if (!usable() || !admitted || !draft || factLocked(draft)) return false;
+    if (!usable() || running.current || !admitted || !draft || factLocked(draft)) return false;
     setDraft({ ...draft, statement, command: undefined, result: undefined, submission: undefined });
     return true;
   }
   async function submit() {
-    if (!usable() || !draft || running.current) return;
+    if (
+      !usable() ||
+      !draft ||
+      draft.result?.ok ||
+      latest.current.draft !== draft ||
+      running.current ||
+      (!draft.command && (!admitted || proposal !== 'allowed'))
+    )
+      return;
     const sealed = draft.command ? draft : sealFacts(read.public.subject.id, read.release, [draft])[0];
     if (!sealed) return;
     setDraft(sealed);
@@ -150,8 +173,10 @@ export function PeopleSelectedItems({
         if (usable() && latest.current.draft?.property === sealed.property) setDraft({ ...sealed, result });
       });
     } finally {
-      running.current = false;
-      if (usable()) setBusy(false);
+      if (usable()) {
+        running.current = false;
+        setBusy(false);
+      }
     }
   }
   const result = draft?.result;
@@ -245,7 +270,7 @@ export function PeopleSelectedItems({
         <ContentItemHeading level={3} className="text-lg font-semibold" lang={label.lang ?? undefined}>
           {label.text}
         </ContentItemHeading>
-        {field.status === 'absent' ? <p role="status">{m.people_biography_absent({}, o)}</p> : null}
+        {field.status === 'absent' ? <p role="status">{m.facts_no_value({}, o)}</p> : null}
         {field.status === 'unreadable' ? <p role="status">{m.people_biography_unreadable({}, o)}</p> : null}
         {factRows}
         {associationHidden ? (
@@ -304,56 +329,64 @@ export function PeopleSelectedItems({
         </div>
       ) : null}
       {draft ? (
-        <fieldset disabled={busy || factLocked(draft)} className="min-w-0 space-y-3">
-          <p className="text-sm text-muted-foreground">{m.facts_private({}, o)}</p>
-          {admitted && !result?.ok ? (
-            <StatementFields
-              draft={draft.statement}
-              current={{ ...read, source: selected.find((statement) => statement.id === draft.source) ?? null }}
-              locale={locale}
-              change={change}
-              valueControl={
-                <EntityPicker
-                  label={label.text}
-                  src={coverSrc}
-                  value={
-                    picked[0]?.id === target
-                      ? picked
-                      : target
-                        ? [
-                            {
-                              id: target,
-                              title:
-                                field.facts.find((fact) => fact.target?.id === target)?.target?.label ||
-                                m.subject_value_unlabelled({}, o),
-                              types: [],
-                              typeLabel: '',
-                              cover: null,
-                            },
-                          ]
-                        : []
-                  }
-                  search={
-                    field.id === 'wdt:P106'
-                      ? async (text, signal) =>
-                          (await search!(text, signal)).filter((item) => item.types.includes('skos:Concept'))
-                      : search!
-                  }
-                  onValueChange={(items) => {
-                    if (!change) return;
-                    setPicked(items);
-                    change({ ...draft.statement, value: { type: 'value', content: items[0]?.id ?? '' } });
-                  }}
-                />
-              }
-            />
-          ) : null}
+        <div className="min-w-0 space-y-3">
+          <fieldset disabled={busy || factLocked(draft)} className="min-w-0 space-y-3">
+            <p className="text-sm text-muted-foreground">{m.facts_private({}, o)}</p>
+            {admitted && !result?.ok ? (
+              <StatementFields
+                draft={draft.statement}
+                current={{ ...read, source: selected.find((statement) => statement.id === draft.source) ?? null }}
+                locale={locale}
+                change={change}
+                valueControl={
+                  <EntityPicker
+                    label={label.text}
+                    src={coverSrc}
+                    value={
+                      picked[0]?.id === target
+                        ? picked
+                        : target
+                          ? [
+                              {
+                                id: target,
+                                title:
+                                  field.facts.find((fact) => fact.target?.id === target)?.target?.label ||
+                                  m.subject_value_unlabelled({}, o),
+                                types: [],
+                                typeLabel: '',
+                                cover: null,
+                              },
+                            ]
+                          : []
+                    }
+                    search={
+                      field.id === 'wdt:P106'
+                        ? async (text, signal) =>
+                            (await search!(text, signal)).filter((item) => item.types.includes('skos:Concept'))
+                        : search!
+                    }
+                    onValueChange={(items) => {
+                      if (change({ ...draft.statement, value: { type: 'value', content: items[0]?.id ?? '' } }))
+                        setPicked(items);
+                    }}
+                  />
+                }
+              />
+            ) : null}
+          </fieldset>
+          {result &&
+            !result.ok &&
+            (result.reason === 'uncertain' ? (
+              <p role="status">{m.facts_uncertain({}, o)}</p>
+            ) : (
+              <EditorFailure reason={result.reason} locale={locale} />
+            ))}
           {result?.ok ? (
             <p role="status">
               {m.facts_result_proposed({}, o)} <code className="break-all">{result.candidate}</code>
             </p>
           ) : null}
-          {result?.ok ? (
+          {result?.ok && inspection === 'allowed' ? (
             <CandidateReview
               id={read.public.subject.id}
               locale={locale}
@@ -361,26 +394,43 @@ export function PeopleSelectedItems({
               exactCandidate={result.candidate}
               transport={reviewTransport}
             />
+          ) : result?.ok ? (
+            <p role="status">
+              {inspection === 'denied' ? m.candidate_denied({}, o) : m.candidate_actions_unavailable({}, o)}
+            </p>
           ) : null}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              className={actionClass}
-              type="button"
-              disabled={!factChanged(draft) || !populated(draft.statement)}
-              onClick={() => void submit()}
-            >
-              {m.correction_submit({}, o)}
-            </Button>
-            <Button
-              className={actionClass}
-              type="button"
-              variant="outline"
-              onClick={() => usable() && setDraft(undefined)}
-            >
-              {m.candidate_cancel({}, o)}
-            </Button>
-          </div>
-        </fieldset>
+          {!draft.command && proposal !== 'allowed' && (
+            <p role="status">
+              {proposal === 'denied' ? m.correction_denied({}, o) : m.correction_actions_unavailable({}, o)}
+            </p>
+          )}
+          {!result?.ok && (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                className={actionClass}
+                type="button"
+                disabled={
+                  busy ||
+                  (!draft.command && (!admitted || proposal !== 'allowed')) ||
+                  !factChanged(draft) ||
+                  !populated(draft.statement)
+                }
+                onClick={() => void submit()}
+              >
+                {draft.command ? m.correction_retry({}, o) : m.correction_submit({}, o)}
+              </Button>
+              <Button
+                className={actionClass}
+                type="button"
+                variant="outline"
+                disabled={busy || factLocked(draft)}
+                onClick={() => usable() && setDraft(undefined)}
+              >
+                {m.candidate_cancel({}, o)}
+              </Button>
+            </div>
+          )}
+        </div>
       ) : null}
     </>
   );
@@ -396,7 +446,7 @@ export function PeopleSelectedItems({
         {label.text}
       </ContentItemHeading>
       {field.status === 'unsupported' ? <p role="status">{m.people_biography_unsupported({}, o)}</p> : null}
-      {field.status === 'absent' && !draft ? <p role="status">{m.people_biography_absent({}, o)}</p> : null}
+      {field.status === 'absent' && !draft ? <p role="status">{m.facts_no_value({}, o)}</p> : null}
       {field.status === 'unreadable' ? <p role="status">{m.people_biography_unreadable({}, o)}</p> : null}
       {factRows}
       {associationHidden ? (

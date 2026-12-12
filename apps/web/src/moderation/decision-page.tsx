@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { ArrowLeft, Check, FileText } from 'lucide-react';
+import { ArrowLeft, Check, Clock3, RefreshCw } from 'lucide-react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -71,6 +71,7 @@ export type DecisionPageProps = {
   canCommand?: () => boolean;
   accepts?: (page: DecisionPage) => Promise<boolean>;
 };
+const decisionControl = `${moderationControl} min-h-11 wrap-anywhere`;
 const sendAppeal: DecisionAppealAction = ({ credentials, ...data }) => appealDecision({ data, headers: credentials });
 const refreshDecision = (id: string) => readDecisionPage({ data: { id } });
 type Feedback = 'denied' | 'conflict' | 'uncertain' | 'invalid' | 'refused';
@@ -87,6 +88,10 @@ export function DecisionReadStatus({
 }) {
   return (
     <article className="mx-auto w-full max-w-4xl space-y-5 py-4" aria-labelledby="decision-read-heading">
+      <a href={localizeHref('/inbox')} className={`${moderationLink} min-h-11`}>
+        <ArrowLeft className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
+        {m.decision_back()}
+      </a>
       <h1 id="decision-read-heading" className="font-display text-3xl font-semibold">
         {m.decision_heading()}
       </h1>
@@ -100,7 +105,7 @@ export function DecisionReadStatus({
               : m.moderation_decision_read_unavailable()}
       </p>
       {state !== 'loading' && state !== 'platform-closed' && onRetry ? (
-        <Button variant="outline" disabled={busy} onClick={onRetry}>
+        <Button variant="outline" className={decisionControl} disabled={busy} onClick={onRetry}>
           {m.moderation_decision_read_retry()}
         </Button>
       ) : null}
@@ -435,7 +440,12 @@ function DecisionVisit({
   }, [composition]);
   const displayed = current ?? page;
   const { decision } = displayed;
-  const targetKind = m.decision_target_fallback({ kind: decision.targetKind });
+  const targetKind =
+    decision.targetKind === 'post'
+      ? m.reporter_status_post()
+      : decision.targetKind === 'thread'
+        ? m.reporter_status_thread()
+        : m.reporter_status_board();
   const locale = getLocale();
   const advice = decision.viewer?.appeal;
   const context = decision.targetContext;
@@ -635,7 +645,7 @@ function DecisionVisit({
 
   return (
     <article
-      className="mx-auto w-full min-w-0 max-w-5xl space-y-6 py-1 sm:py-4"
+      className="mx-auto w-full min-w-0 max-w-5xl space-y-6 py-3 wrap-anywhere sm:py-6"
       aria-labelledby="decision-heading"
       aria-busy={busy}
       onKeyDownCapture={(event) => {
@@ -655,72 +665,120 @@ function DecisionVisit({
         clearOutcomeFocus();
       }}
     >
-      <header className="space-y-4">
-        <a href={localizeHref('/inbox')} className={moderationLink}>
-          <ArrowLeft className="size-4" aria-hidden="true" />
+      <header className="space-y-4 border-b pb-6">
+        <a href={localizeHref('/inbox')} className={`${moderationLink} min-h-11`}>
+          <ArrowLeft className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
           {m.decision_back()}
         </a>
-        <div className="flex items-start gap-3">
-          <div className="min-w-0 space-y-2">
-            <p className="text-xs font-semibold tracking-widest text-muted-foreground uppercase">
-              {m.decision_eyebrow()}
-            </p>
-            <h1 id="decision-heading" className="font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-              {m.decision_heading()}
-            </h1>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 id="decision-heading" className="min-w-0 text-2xl font-semibold tracking-tight sm:text-3xl">
+            {m.decision_heading()}
+          </h1>
+          <Button className={decisionControl} variant="outline" disabled={refreshing} onClick={() => void refresh()}>
+            <RefreshCw aria-hidden="true" />
+            {refreshing ? m.decision_refreshing() : m.decision_refresh()}
+          </Button>
         </div>
-      </header>
-      <ContentItemFrame
-        as="div"
-        className="grid min-w-0 gap-5 p-4 sm:gap-6 sm:p-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]"
-      >
-        <section className="min-w-0 space-y-4" aria-labelledby="decision-current-outcome">
-          <div className="border-l-2 border-primary pl-4" role="status">
+        <div className="grid min-w-0 gap-4 sm:grid-cols-[minmax(0,1fr)_fit-content(40%)] sm:gap-6">
+          <section className="min-w-0 space-y-1" aria-labelledby="decision-current-outcome" role="status">
             <ContentItemHeading
               id="decision-current-outcome"
               level={2}
-              className="text-xs font-medium text-muted-foreground"
+              className="text-sm font-medium text-muted-foreground"
             >
               {m.decision_current_outcome()}
             </ContentItemHeading>
-            <p className="mt-2 break-words text-xl font-semibold tracking-tight">{outcome}</p>
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+            <p className="text-xl font-semibold tracking-tight">{outcome}</p>
+            <p className="max-w-prose text-sm leading-6 text-muted-foreground">
               {appeal ? m.decision_outcome_independent() : m.decision_original_effect()}
             </p>
-          </div>
+          </section>
           {decision.appealDeadline ? (
-            <dl className="space-y-1 text-sm leading-6">
-              <dt className="font-medium">{m.decision_deadline_label()}</dt>
-              <dd className="break-words text-muted-foreground">
+            <dl className="min-w-0 space-y-1 text-sm leading-6 sm:border-s sm:ps-6">
+              <dt className="font-semibold">{m.decision_deadline_label()}</dt>
+              <dd className="tabular-nums">
                 <DecisionTime instant={decision.appealDeadline} now={now} locale={locale} />
               </dd>
             </dl>
           ) : null}
-          <Button
-            className={`${moderationControl} w-full sm:w-auto`}
-            variant="outline"
-            disabled={refreshing}
-            onClick={() => void refresh()}
-          >
-            {refreshing ? m.decision_refreshing() : m.decision_refresh()}
-          </Button>
-        </section>
+        </div>
+      </header>
+      <ContentItemFrame
+        as="div"
+        className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-8"
+      >
+        <div className="min-w-0 space-y-6">
+          <section className="min-w-0 space-y-3" aria-labelledby="decision-reasons">
+            <ContentItemHeading id="decision-reasons" level={2} className="text-lg font-semibold">
+              {m.decision_original_heading()}
+            </ContentItemHeading>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm leading-6 text-muted-foreground">
+              <p>{m.decision_original_action()}</p>
+              <p>
+                {m.decision_decided_label()} <DecisionTime instant={decision.decidedAt} now={now} locale={locale} />
+              </p>
+            </div>
+            <ContentItemHeading level={3} className="text-sm font-semibold">
+              {m.decision_reasons_heading()}
+            </ContentItemHeading>
+            <blockquote className="max-w-prose border-s-2 ps-4 leading-7 whitespace-pre-wrap wrap-anywhere">
+              {decision.statement}
+            </blockquote>
+          </section>
+          <section className="min-w-0 space-y-3 border-t pt-5" aria-labelledby="decision-applies">
+            <ContentItemHeading id="decision-applies" level={2} className="text-base font-semibold">
+              {m.decision_current_target()}
+            </ContentItemHeading>
+            <div className="min-w-0 space-y-2">
+              <Badge variant="outline" className="max-w-full whitespace-normal wrap-anywhere">
+                {targetKind}
+              </Badge>
+              {context?.state === 'available' ? (
+                <div className="mt-3 min-w-0 space-y-2 wrap-anywhere text-sm">
+                  <p className="text-muted-foreground">{m.decision_target_available()}</p>
+                  {context.kind === 'thread' ? (
+                    <a
+                      className={`${moderationLink} min-h-11`}
+                      href={threadLocation(
+                        locale,
+                        { id: context.threadId, title: context.threadTitle },
+                        undefined,
+                        context.postId ?? undefined,
+                      )}
+                    >
+                      {context.threadTitle || m.threads_untitled()}
+                    </a>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="text-sm leading-6 text-muted-foreground">
+                  {context?.state === 'concealed'
+                    ? m.decision_target_concealed()
+                    : m.decision_target_context_unavailable()}
+                </p>
+              )}
+            </div>
+          </section>
+        </div>
         <section
-          className="min-w-0 space-y-4 border-t border-border pt-5 lg:border-s lg:border-t-0 lg:pt-0 lg:ps-6"
+          className="min-w-0 space-y-4 border-t pt-6 lg:border-s lg:border-t-0 lg:pt-0 lg:ps-8"
           aria-labelledby="decision-appeal"
         >
           <ContentItemHeading id="decision-appeal" level={2} className="text-lg font-semibold">
-            {m.decision_appeal_heading()}
+            {appeal || acknowledged ? m.moderation_workbench_triage_appeal() : m.decision_appeal_heading()}
           </ContentItemHeading>
           {appeal ? (
             <div className="space-y-3">
               <p
                 ref={appeal.outcome ? null : pendingOutcome}
                 tabIndex={appeal.outcome ? undefined : -1}
-                className="flex items-center gap-2 font-medium"
+                className="flex items-center gap-2 rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
-                <Check className="size-4 text-primary" aria-hidden="true" />
+                {appeal.outcome ? (
+                  <Check className="size-4 shrink-0 text-primary" aria-hidden="true" />
+                ) : (
+                  <Clock3 className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                )}
                 {appeal.outcome ? m.decision_review_heading() : m.decision_appeal_pending()}
               </p>
               {appeal.outcome && appeal.statement ? (
@@ -745,6 +803,7 @@ function DecisionVisit({
           ) : allowed ? (
             <form
               className="space-y-3"
+              aria-labelledby="decision-appeal"
               onSubmit={(event) => {
                 event.preventDefault();
                 const submitter = (event.nativeEvent as SubmitEvent).submitter;
@@ -768,11 +827,11 @@ function DecisionVisit({
                 }}
                 disabled={sending || locked}
                 rows={5}
-                className="min-h-36"
+                className="min-h-36 text-base leading-6 wrap-anywhere"
                 aria-describedby="appeal-count appeal-hint"
                 aria-invalid={feedback === 'invalid' || count > 2000}
               />
-              <p id="appeal-count" className="text-xs text-muted-foreground">
+              <p id="appeal-count" className="text-end text-xs text-muted-foreground tabular-nums">
                 {m.decision_appeal_count({ count })}
               </p>
               <p id="appeal-hint" className="text-xs leading-6 text-muted-foreground">
@@ -787,7 +846,7 @@ function DecisionVisit({
               <div className="grid gap-3 sm:flex sm:flex-wrap sm:items-center">
                 <Button
                   type="submit"
-                  className={`${moderationControl} w-full sm:w-auto`}
+                  className={`${decisionControl} w-full sm:w-auto`}
                   disabled={busy || locked || count < 1 || count > 2000}
                 >
                   {busy ? m.decision_appeal_sending() : m.decision_appeal_submit()}
@@ -796,7 +855,7 @@ function DecisionVisit({
                   <Button
                     type="button"
                     variant="outline"
-                    className={`${moderationControl} w-full sm:w-auto`}
+                    className={`${decisionControl} w-full sm:w-auto`}
                     onClick={() => departure.requestDiscard()}
                   >
                     {m.decision_appeal_discard()}
@@ -805,7 +864,7 @@ function DecisionVisit({
               </div>
             </form>
           ) : null}
-          {!allowed && !acknowledged ? (
+          {!appeal && !allowed && !acknowledged ? (
             <p className="text-sm leading-6 text-muted-foreground">{adviceMessage}</p>
           ) : null}
 
@@ -839,7 +898,7 @@ function DecisionVisit({
                 {feedback === 'uncertain' ? (
                   <Button
                     variant="outline"
-                    className={`${moderationControl} w-full sm:w-auto`}
+                    className={`${decisionControl} w-full sm:w-auto`}
                     disabled={busy}
                     onClick={(event) => {
                       const keyboardControl =
@@ -855,7 +914,7 @@ function DecisionVisit({
                   <Button
                     type="button"
                     variant="outline"
-                    className={`${moderationControl} w-full sm:w-auto`}
+                    className={`${decisionControl} w-full sm:w-auto`}
                     onClick={() => departure.requestDiscard()}
                   >
                     {m.decision_appeal_discard()}
@@ -872,7 +931,7 @@ function DecisionVisit({
                 <Button
                   type="button"
                   variant="outline"
-                  className={`${moderationControl} w-full sm:w-auto`}
+                  className={`${decisionControl} w-full sm:w-auto`}
                   onClick={() => departure.requestDiscard()}
                 >
                   {m.decision_appeal_discard()}
@@ -882,61 +941,8 @@ function DecisionVisit({
           ) : null}
         </section>
       </ContentItemFrame>
-      <ContentItemFrame as="div" className="grid min-w-0 gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <section className="min-w-0 space-y-4" aria-labelledby="decision-reasons">
-          <ContentItemHeading
-            id="decision-reasons"
-            level={2}
-            className="flex items-center gap-2 text-base font-semibold"
-          >
-            <FileText className="size-4 text-muted-foreground" aria-hidden="true" />
-            {m.decision_original_heading()}
-          </ContentItemHeading>
-          <div className="min-w-0">
-            <p className="text-xs font-medium text-muted-foreground">{m.decision_original_action()}</p>
-            <ContentItemHeading level={3} className="mt-5 text-sm font-semibold">
-              {m.decision_reasons_heading()}
-            </ContentItemHeading>
-            <p className="mt-2 whitespace-pre-wrap wrap-anywhere text-sm leading-7">{decision.statement}</p>
-            <p className="mt-5 border-t border-border pt-4 text-xs leading-6 text-muted-foreground">
-              {m.decision_decided_label()} <DecisionTime instant={decision.decidedAt} now={now} locale={locale} />
-            </p>
-          </div>
-        </section>
-        <section className="min-w-0 space-y-4" aria-labelledby="decision-applies">
-          <ContentItemHeading id="decision-applies" level={2} className="text-base font-semibold">
-            {m.decision_current_target()}
-          </ContentItemHeading>
-          <div className="min-w-0">
-            <Badge variant="outline">{targetKind}</Badge>
-            {context?.state === 'available' ? (
-              <div className="mt-3 min-w-0 space-y-2 wrap-anywhere text-sm">
-                <p className="text-muted-foreground">{m.decision_target_available()}</p>
-                {context.kind === 'thread' ? (
-                  <a
-                    className="flex items-center underline underline-offset-4"
-                    href={threadLocation(
-                      locale,
-                      { id: context.threadId, title: context.threadTitle },
-                      undefined,
-                      context.postId ?? undefined,
-                    )}
-                  >
-                    {context.threadTitle || m.threads_untitled()}
-                  </a>
-                ) : null}
-              </div>
-            ) : (
-              <p className="text-sm leading-6 text-muted-foreground">
-                {context?.state === 'concealed'
-                  ? m.decision_target_concealed()
-                  : m.decision_target_context_unavailable()}
-              </p>
-            )}
-          </div>
-        </section>
-      </ContentItemFrame>
       <ModerationReference
+        label={m.moderation_workbench_case_reference()}
         fields={[
           { label: m.moderation_case_details_decision_id(), value: decision.id },
           ...(appeal ? [{ label: m.moderation_case_details_appeal_id(), value: appeal.id }] : []),

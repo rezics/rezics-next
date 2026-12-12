@@ -3,7 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useMemo } from 'react';
 import { SubjectChanges, SubjectChangesPage } from '../features/catalogue/subject-changes-page';
 import { catalogueChangesFixture, type ChangesScenario } from '../kernel/fake/catalogue-changes';
-import { PatternStory } from './page';
+import { pagePaths, PatternStory } from './page';
 import { AppShell } from '../shell/shell';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
@@ -72,7 +72,7 @@ function ChangesStory({
     [fixture],
   );
   return (
-    <PatternStory path="/" visitor="Signed Out">
+    <PatternStory path={`${pagePaths.subject}/changes`} visitor="Signed Out">
       <AppShell>
         <SubjectChanges
           key={`${locale}:${scenario}:${limited}:${detailLoading}`}
@@ -178,8 +178,17 @@ export const ContinueAndExplain: Story = {
     );
     expect(detail.getByText(m.changes_current_notice())).toBeTruthy();
     expect(canvas.getByRole('link', { name: m.changes_current() }).getAttribute('href')).toContain('/subjects/');
-    contained(canvas.getByRole('region', { name: m.changes_revision({ revision: '2' }) }));
+    const panel = canvas.getByRole('region', { name: m.changes_revision({ revision: '2' }) });
+    contained(panel);
+    expect(revision.closest('li')).toContainElement(panel);
+    expect(revision).toHaveAttribute('aria-controls', panel.id);
     targets();
+    const filter = revisions.getByRole('checkbox', { name: m.changes_adoptions_only() });
+    await userEvent.click(filter);
+    expect(revisions.getByText(m.changes_adoptions_empty_page())).toBeVisible();
+    expect(revisions.queryByRole('region', { name: m.changes_revision({ revision: '2' }) })).toBeNull();
+    await userEvent.click(filter);
+    expect(revisions.getByRole('region', { name: m.changes_revision({ revision: '2' }) })).toBeVisible();
   },
 };
 export const Proposal: Story = {
@@ -415,6 +424,8 @@ export const IndependentHistory: Story = {
       expect(heading?.tagName).toBe('H2');
       const current = own.getByRole('link', { name: m.changes_current() });
       current.focus();
+      await userEvent.tab();
+      expect(own.getByRole('checkbox', { name: m.changes_adoptions_only() })).toHaveFocus();
       await userEvent.tab();
       const first = own.getByRole('button', { name: new RegExp(m.changes_revision({ revision: '5' })) });
       expect(first).toHaveFocus();

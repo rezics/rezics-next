@@ -33,7 +33,7 @@ import {
 } from './mine-collections-route';
 import {
   CollectionBrowseList,
-  CollectionBrowseToolbar,
+  CollectionLayoutSelect,
   type CollectionBrowseLayout,
   type CollectionBrowseRecord,
 } from './collection-browser';
@@ -406,10 +406,10 @@ export function MineCollectionsPageView({
               </Link>
             </Exposure>
           ) : null}
+          {loaded && !firstPageEmpty ? <CollectionLayoutSelect layout={layout} onLayoutChange={setLayout} /> : null}
           {loaded && canCreate ? <Exposure operation="collection.create">{createAction}</Exposure> : null}
         </div>
       </header>
-      {loaded ? <CollectionBrowseToolbar layout={layout} onLayoutChange={setLayout} /> : null}
       {page.signedIn && (page.cursorReset || windowSnapshot.cursorReset) ? (
         <p role="status">{m.library_collections_cursor_reset()}</p>
       ) : null}

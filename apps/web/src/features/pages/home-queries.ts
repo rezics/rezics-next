@@ -49,18 +49,16 @@ function feedInput(input: FeedInput & { locale: string }) {
 const readHomePage = createServerFn({ method: 'GET' })
   .validator(localeInput)
   .handler(async ({ data: locale }) => {
+    const request = getRequest();
     const { env } = await import('cloudflare:workers');
     const client = kernelClient(locale);
-    const feed = await loadPublicHomeFeed(client, undefined, undefined, getRequest().signal);
+    const feed = await loadPublicHomeFeed(client, undefined, undefined, request.signal);
     // The native mixed feed supplies discovery when ready. Keep catalogue navigation as outage recovery.
     const catalogue =
       feed.state === 'ready' && feed.page.sources.discovery === 'ready'
         ? undefined
         : await loadRoutePage(client, '/', locale);
-    const origin = validatePublicOrigin(
-      (env as typeof env & { PUBLIC_ORIGIN?: string }).PUBLIC_ORIGIN,
-      getRequest().url,
-    );
+    const origin = validatePublicOrigin((env as typeof env & { PUBLIC_ORIGIN?: string }).PUBLIC_ORIGIN, request.url);
     const config = env as { TURNSTILE_SITE_KEY?: string; TURNSTILE_SCRIPT_URL?: string };
     const verification = config.TURNSTILE_SITE_KEY
       ? {
@@ -100,8 +98,9 @@ export const readPrivateHomePage = createServerFn({ method: 'GET' })
   })
   .handler(async ({ data }): Promise<HomeFeedResult> => {
     setResponseHeader('Cache-Control', 'private, no-store');
-    const { env } = await import('cloudflare:workers');
+    // Bind session and follow advice to the same incoming request, before yielding to another read.
     const request = getRequest();
+    const { env } = await import('cloudflare:workers');
     try {
       await prepareSession(request, env as Partial<SessionEnv>, { refresh: false });
       const authorization = viewerCredential(request) ?? undefined;

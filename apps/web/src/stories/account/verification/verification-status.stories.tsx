@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { PageStory } from '../../page';
+import { chooseSelectOptionByName } from '../../select-option';
 import { accountId, selectVerificationStory, viewport } from './fixtures';
 
 const meta = {
@@ -36,7 +37,12 @@ export const Verified: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await expect(await view.findByText(m.av_verified({ subject: 'Mira Okabe' }))).toBeVisible();
-    await expect(view.getByRole('option', { name: m.av_revoke() })).toBeInTheDocument();
+    const trigger = view.getByRole('combobox', { name: m.av_decision() });
+    await userEvent.click(trigger);
+    const popup = within(canvasElement.ownerDocument.body);
+    await expect(await popup.findByRole('option', { name: m.av_revoke() })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   },
 };
 export const VerifiedRevocationJourney: Story = {
@@ -45,7 +51,7 @@ export const VerifiedRevocationJourney: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await view.findByText(m.av_verified({ subject: 'Mira Okabe' }));
-    await userEvent.selectOptions(view.getByLabelText(m.av_decision()), 'revoke');
+    await chooseSelectOptionByName(view.getByRole('combobox', { name: m.av_decision() }), m.av_revoke());
     await userEvent.type(
       view.getByRole('textbox', { name: m.av_reason() }),
       'The account holder confirmed that representation has ended.',

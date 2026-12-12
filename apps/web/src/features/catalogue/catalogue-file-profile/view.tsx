@@ -1,4 +1,8 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { ProfileTask, specialistHeading, specialistPage, specialistTitle, specialistLink } from '../specialist-profile';
+import { FileMetadata } from './metadata';
+import { spoilerLevel } from '../../pages/shared';
+import { SpoilerGate } from '../../pages/values';
 import { CatalogueCurrentReading, catalogueEditor, useEditorLifetime } from '../editor-lifetime';
 import { cn } from '@rezics/ui/utils';
 import { useCatalogueLifetime } from '../../../subject/candidate-lifetime';
@@ -6,16 +10,20 @@ import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react
 import { useQuery } from '@tanstack/react-query';
 import { pickText } from '@rezics/composition';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
-import { ListRowLink } from '@rezics/ui/list-row';
+import { ListRow, ListRowControl, ListRowLink } from '@rezics/ui/list-row';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
-import { CandidateValue } from '../../pages/data';
 import { ViewHeading } from '../../pages/view-heading';
 import { OverviewSection } from '../../pages/overview-section';
 import { SourceRecordList } from '../source-record-list';
 import { RelatedCatalogueStreamPicker } from '../related-catalogue-stream-picker';
 import { subjectHref } from '../../../subject/subject-href';
-import { catalogueFileSourceId, catalogueFileSourceReturnHref } from '../catalogue-file-reader/navigation';
+import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
+import {
+  catalogueFileCorrectionHref,
+  catalogueFileDestinationHref,
+  catalogueFileSourceId,
+  catalogueFileSourceReturnHref,
+} from '../catalogue-file-reader/navigation';
 import type { CandidateTransport } from '../../../subject/candidate-review';
 import {
   relationDraft,
@@ -24,7 +32,7 @@ import {
   type RelationTransport,
 } from '../../../subject/relation-candidates';
 import { m } from '../../../paraglide/messages.js';
-import { EditorFailure, PartValue } from '../statement-editor-view';
+import { EditorFailure } from '../statement-editor-view';
 import { RelationEditor } from '../relation-editor';
 import { SubjectFacts } from '../subject-facts-view';
 import type { FactsTransport } from '../subject-facts';
@@ -32,14 +40,7 @@ import { useConsentFocus } from '../statement-consent-focus';
 import { SubjectChangesLink } from '../subject-changes-link';
 import { CatalogueNavigationDecision } from '../catalogue-navigation-decision';
 import { useCatalogueEditorNavigation } from '../publication-editor-navigation';
-import {
-  codecProperty,
-  fileScalarFields,
-  quantityDisplay,
-  rawIdentifier,
-  relatedTarget,
-  type FileStream,
-} from './model';
+import { codecProperty, fileScalarFields, fileAssociationTarget, relatedTarget, type FileStream } from './model';
 import { type CatalogueFileRead, type FileRow } from './read';
 import {
   admittedCatalogueFileSelection,
@@ -55,18 +56,7 @@ export type CatalogueFileTransport = {
 };
 
 const actionClass =
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]';
-const linkClass = cn(
-  buttonVariants({ variant: 'link' }),
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
-  'underline',
-);
-const summaryClass = 'cursor-pointer font-medium [overflow-wrap:anywhere]';
-
-function rowTarget(row: FileRow): string | undefined {
-  return row.statement ? (relatedTarget(row.statement) ?? row.holder) : row.holder;
-}
-
+  'h-auto min-h-9 pointer-coarse:min-h-11 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]';
 function relationSlot(row: FileRow, stream: FileStream): RelationSlot | undefined {
   if (!row.statement) return;
   const statement = relationDraft(row.statement);
@@ -85,9 +75,18 @@ function relationSlot(row: FileRow, stream: FileStream): RelationSlot | undefine
   return validRelationSlot(slot) ? slot : undefined;
 }
 
-function companionHref(kind: FileStream['kind'], id: string, label: string, locale: string) {
+function companionHref(
+  kind: FileStream['kind'],
+  id: string,
+  label: string,
+  locale: string,
+  source: string,
+  sourceHref: string,
+) {
   const base = subjectHref({ id, label }, locale).href;
-  return kind === 'release' ? `${base}/release` : kind === 'file' || kind === 'group' ? `${base}/file` : base;
+  if (kind === 'episode') return catalogueFileDestinationHref(base, source, locale);
+  if (kind === 'release') return withSubjectVisitReturn(`${base}/release`, sourceHref, locale);
+  return catalogueFileCorrectionHref(`${base}/file`, source, locale);
 }
 
 export const CatalogueFileProfilePage = catalogueEditor(CatalogueFileProfileLive);
@@ -128,8 +127,10 @@ function CatalogueFileProfileLive({
     refetchOnReconnect: false,
   });
   const [page, setPage] = useState<Extract<CatalogueFileRead, { ok: true }>>();
+  const [unavailable, setUnavailable] = useState(false);
   const [failure, setFailure] = useState<Extract<CatalogueFileRead, { ok: false }>>();
   const [busy, setBusy] = useState(false);
+  useLoadingFeedback(busy);
   const [acknowledgedRefresh, setAcknowledgedRefresh] = useState(false);
   const [draft, setDraft] = useState<{
     holder: string;
@@ -141,10 +142,21 @@ function CatalogueFileProfileLive({
   const cursor = useRef<string | undefined>(undefined);
   const streamKey = useRef<string | undefined>(undefined);
   const detailId = useRef<string | undefined>(undefined);
+  const [detailRow, setDetailRow] = useState<string>();
   const sliceRevision = useRef(0);
   const running = useRef(false);
   const readSequence = useRef(0);
   const heading = useRef<HTMLHeadingElement>(null);
+  const editOpener = useRef<HTMLButtonElement | null>(null);
+  const focusEditor = useRef(false);
+  const restoreFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (draft || !restoreFocus.current) return;
+    restoreFocus.current = false;
+    const trigger = editOpener.current;
+    (trigger?.isConnected && !trigger.disabled ? trigger : sliceStatus.current)?.focus();
+    editOpener.current = null;
+  }, [draft]);
   const readFailure = useRef<HTMLParagraphElement>(null);
   const sliceStatus = useRef<HTMLParagraphElement>(null);
   const readFocus = useConsentFocus();
@@ -157,12 +169,16 @@ function CatalogueFileProfileLive({
   const readable = !!read && !error && !query.isFetching;
   const blocker = useCatalogueEditorNavigation(() => !!draft);
   async function load(
-    next?: { stream?: string | undefined; cursor?: string | undefined; detail?: string | undefined },
+    next?: {
+      stream?: string | undefined;
+      cursor?: string | undefined;
+      detail?: string | undefined;
+      row?: string | undefined;
+    },
     event?: MouseEvent<HTMLButtonElement>,
   ) {
-    if (!slice.active()) return;
+    if (!slice.active() || running.current) return;
     readFocus.cancel();
-    if (running.current) return;
     const key = next?.stream ?? streamKey.current ?? read?.stream?.key;
     const continuation = next && 'cursor' in next ? next.cursor : cursor.current;
     const selected = next && 'detail' in next ? next.detail : detailId.current;
@@ -182,11 +198,13 @@ function CatalogueFileProfileLive({
         const survives =
           opener?.isConnected && !opener.disabled && !opener.closest('[hidden], [inert], [aria-hidden="true"]');
         if (survives) return opener;
-        const boundary = outcome === 'slice' ? sliceStatus.current : readFailure.current;
+        const boundary = outcome === 'slice' ? sliceStatus.current : (readFailure.current ?? heading.current);
         return boundary?.closest('[hidden]') ? null : boundary;
       },
       () => complete,
     );
+    const optional = readable && !!next && Object.keys(next).length > 0;
+    setUnavailable(false);
     running.current = true;
     setBusy(true);
     try {
@@ -194,7 +212,8 @@ function CatalogueFileProfileLive({
       if (!lifetime.active()) return;
       if (!value.ok) {
         outcome = 'failure';
-        setFailure(value);
+        if (optional && value.reason === 'unavailable') setUnavailable(true);
+        else setFailure(value);
         return;
       }
       setPage(value);
@@ -203,11 +222,13 @@ function CatalogueFileProfileLive({
       streamKey.current = value.stream?.key;
       cursor.current = continuation;
       detailId.current = selected;
+      if (next && 'detail' in next) setDetailRow(next.row);
       setFailure(undefined);
     } catch {
       if (!lifetime.active()) return;
       outcome = 'failure';
-      setFailure({ ok: false, reason: 'unavailable' });
+      if (optional) setUnavailable(true);
+      else setFailure({ ok: false, reason: 'unavailable' });
     } finally {
       if (!lifetime.active()) return;
       complete = true;
@@ -250,8 +271,11 @@ function CatalogueFileProfileLive({
         return codecEnum ? !codecEnum.includes(statement.value.content) : false;
       })
     : false;
+  const type = pickText(read?.release.types[read.public.subject.type]?.labels ?? {}, locale);
+  const detail = read?.detail?.subject;
+  const detailTitle = pickText(detail?.labels ?? {}, locale);
   return (
-    <section className="flex flex-col gap-4" data-slot="catalogue-file-profile" aria-busy={busy}>
+    <section className={specialistPage} data-slot="catalogue-file-profile" aria-busy={busy}>
       {sourceReturnHref ? (
         <p>
           <a href={sourceReturnHref} className={cn(buttonVariants({ variant: 'outline' }), actionClass)}>
@@ -270,7 +294,7 @@ function CatalogueFileProfileLive({
         </p>
       )}
       {!readable && (
-        <div className="flex flex-col gap-4 p-6">
+        <div className="flex min-w-0 flex-col items-start gap-4">
           <ViewHeading label={m.catalogue_file_title({}, o)} headingClassName="font-sans" headingRef={heading} />
           {query.isError || error?.reason === 'unavailable' ? (
             <EditorFailure reason="unavailable" locale={locale} />
@@ -285,229 +309,286 @@ function CatalogueFileProfileLive({
           ) : (
             <p role="status">{m.candidate_loading({}, o)}</p>
           )}
-          <button
-            type="button"
-            className={cn(buttonVariants({ variant: 'outline' }), actionClass)}
-            onClick={(event) => void load({}, event)}
-          >
-            {m.release_fidelity_reload({}, o)}
-          </button>
+          {!query.isPending && (
+            <Button
+              type="button"
+              disabled={busy}
+              variant="outline"
+              className={actionClass}
+              onClick={(event) => void load({ cursor: undefined, detail: undefined }, event)}
+            >
+              {m.release_fidelity_reload({}, o)}
+            </Button>
+          )}
         </div>
       )}
       {read && (
         <CatalogueCurrentReading visible={readable} ready={readable} revision={`${lifetime.generation}:${read.digest}`}>
-          <div hidden={!readable} className="mx-auto flex w-full min-w-0 max-w-4xl flex-col gap-6 p-4 sm:p-6">
-            <ViewHeading
-              label={m.catalogue_file_title({}, o)}
-              headingClassName="font-sans"
-              headingRef={heading}
-              headingTabIndex={-1}
-            />
-            <p data-slot="catalogue-file-disclaimer">{m.catalogue_file_disclaimer({}, o)}</p>
-            {read.profile === 'unreleased' && (
-              <p data-slot="catalogue-file-unreleased">{m.catalogue_file_unreleased({}, o)}</p>
+          <div hidden={!readable} className="min-w-0 space-y-6">
+            {readable && (
+              <header className="min-w-0 space-y-3">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                  <ViewHeading
+                    label={read.profile === 'group' ? m.catalogue_file_group({}, o) : m.catalogue_file_title({}, o)}
+                    headingClassName={specialistHeading}
+                    headingRef={heading}
+                    headingTabIndex={-1}
+                  />
+                  <nav className="flex min-w-0 flex-wrap items-center gap-2" data-slot="catalogue-file-return">
+                    {read.profile !== 'unreleased' && <SubjectChangesLink id={id} title={title.text} locale={locale} />}
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className={actionClass}
+                      disabled={busy}
+                      onClick={(event) => void load({}, event)}
+                    >
+                      {m.release_fidelity_reload({}, o)}
+                    </Button>
+                  </nav>
+                </div>
+                <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
+                  <h2 className={specialistTitle}>
+                    <a className={specialistLink} lang={title.lang ?? undefined} href={href}>
+                      {title.text || m.subject_value_unlabelled({}, o)}
+                    </a>
+                  </h2>
+                  {type.text && (
+                    <span lang={type.lang ?? undefined} className="text-sm text-muted-foreground">
+                      {type.text}
+                    </span>
+                  )}
+                </div>
+                <p className="max-w-prose text-sm text-muted-foreground" data-slot="catalogue-file-disclaimer">
+                  {m.catalogue_file_disclaimer({}, o)}
+                </p>
+                {read.profile === 'unreleased' && (
+                  <p role="status" data-slot="catalogue-file-unreleased">
+                    {m.catalogue_file_unreleased({}, o)}
+                  </p>
+                )}
+              </header>
             )}
             {read.profile !== 'unreleased' && (
               <>
-                <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
-                  <span lang={title.lang ?? undefined}>
-                    <a href={href} className={linkClass}>
-                      {title.text || m.subject_value_unlabelled({}, o)}
-                    </a>
-                  </span>
-                  <span
-                    lang={
-                      pickText(read.release.types[read.public.subject.type]?.labels ?? {}, locale).lang ?? undefined
-                    }
-                  >
-                    {pickText(read.release.types[read.public.subject.type]?.labels ?? {}, locale).text}
-                  </span>
-                </p>
-                {(['identifiers', 'technical', 'language'] as const).map((group) =>
-                  read.facts[group]?.length ? (
-                    <section key={group} className="space-y-3" data-slot={`catalogue-file-${group}`}>
-                      <ContentItemHeading level={2} className="text-lg font-semibold">
-                        {group === 'identifiers'
-                          ? m.catalogue_file_identifiers({}, o)
-                          : group === 'technical'
-                            ? m.catalogue_file_technical({}, o)
-                            : m.catalogue_file_language({}, o)}
-                      </ContentItemHeading>
-                      {read.facts[group]!.map((fact) => (
-                        <ContentItemFrame key={fact.property} as="div" className="min-w-0 space-y-2 p-4">
-                          <p lang={fact.label.lang ?? undefined} className="text-sm text-muted-foreground">
-                            {fact.label.text}
-                          </p>
-                          {fact.statements.map((statement) => {
-                            const identifier = rawIdentifier(statement);
-                            const quantity = quantityDisplay(statement, read.public.related, locale);
-                            return (
-                              <div key={statement.id} className="space-y-1">
-                                {identifier ? (
-                                  <>
-                                    <p data-raw={identifier.raw}>{identifier.display}</p>
-                                    <p className="text-sm text-muted-foreground">
-                                      {m.catalogue_file_hash_statement({}, o)}
-                                    </p>
-                                  </>
-                                ) : quantity ? (
-                                  <p>
-                                    {quantity.amount}
-                                    {quantity.unit ? ` ${quantity.unit}` : ''}
-                                  </p>
-                                ) : (
-                                  <PartValue part={statement} read={read} locale={locale} />
-                                )}
-                                {statement.qualifiers.map((part, index) => (
-                                  <div key={index} className="text-sm">
-                                    <PartValue part={part} read={read} locale={locale} />
-                                  </div>
-                                ))}
-                              </div>
-                            );
-                          })}
-                        </ContentItemFrame>
-                      ))}
-                    </section>
-                  ) : null,
-                )}
-                {unknownCodec && (
-                  <p data-slot="catalogue-file-unknown-codec">{m.catalogue_file_unknown_codec({}, o)}</p>
-                )}
-                <section className="space-y-3" data-slot="catalogue-file-group">
-                  <ContentItemHeading level={2} className="text-lg font-semibold">
-                    {m.catalogue_file_group({}, o)}
-                  </ContentItemHeading>
-                  {!read.facts.group?.length && <p>{m.catalogue_file_empty({}, o)}</p>}
-                  {read.facts.group?.map((fact) => (
-                    <ContentItemFrame key={fact.property} as="div" className="space-y-2 p-4">
-                      <p className="text-sm text-muted-foreground">{m.catalogue_file_group_credits({}, o)}</p>
-                      {fact.statements.map((statement) => (
-                        <PartValue key={statement.id} part={statement} read={read} locale={locale} />
-                      ))}
-                    </ContentItemFrame>
-                  ))}
-                </section>
-                <section className="space-y-3" data-slot="catalogue-file-creator-credits">
-                  <ContentItemHeading level={2} className="text-lg font-semibold">
-                    {m.catalogue_file_creator_credits({}, o)}
-                  </ContentItemHeading>
-                  {!read.facts.credits?.length && <p>{m.catalogue_file_empty({}, o)}</p>}
-                  {read.facts.credits?.map((fact) => (
-                    <ContentItemFrame key={fact.property} as="div" className="space-y-2 p-4">
-                      {fact.statements.map((statement) => (
-                        <PartValue key={statement.id} part={statement} read={read} locale={locale} />
-                      ))}
-                    </ContentItemFrame>
-                  ))}
-                </section>
-                <OverviewSection
-                  data-slot="catalogue-file-sources"
-                  headingId={`${headingId}-sources-title`}
-                  title={m.release_fidelity_sources({}, o)}
-                  headingClassName="text-lg"
-                  className="space-y-2"
+                <ProfileTask
+                  visible={readable}
+                  expanded={!!activeReview}
+                  label={m.release_fidelity_current_edit({}, o)}
                 >
-                  <SourceRecordList sources={read.sources} empty={m.sources_no_citations({}, o)} rel="nofollow" />
-                </OverviewSection>
-                <section className="space-y-3" data-slot="catalogue-file-related">
-                  <ContentItemHeading level={2} className="text-lg font-semibold">
-                    {m.catalogue_file_related({}, o)}
-                  </ContentItemHeading>
-                  {read.streams.length > 0 && (
-                    <RelatedCatalogueStreamPicker
-                      id={`${headingId}-stream`}
-                      label={m.catalogue_file_related({}, o)}
-                      streams={read.streams}
-                      selected={read.stream?.key}
-                      onSelect={(stream) => {
-                        streamKey.current = stream;
-                        cursor.current = undefined;
-                        detailId.current = undefined;
-                        void load({ stream, cursor: undefined, detail: undefined });
-                      }}
-                    />
-                  )}
-                  <p ref={sliceStatus} tabIndex={-1} className="sr-only">
-                    {m.catalogue_file_related({}, o)}
-                  </p>
-                  {!read.rows.length && <p>{m.catalogue_file_empty({}, o)}</p>}
-                  <ul className="space-y-3">
-                    {read.rows.map((row) => {
-                      const target = rowTarget(row);
-                      const summaryLabel = row.summary?.label?.value || m.subject_value_unlabelled({}, o);
-                      const kind = read.stream?.kind ?? 'file';
-                      const destination = target ? companionHref(kind, target, summaryLabel, locale) : undefined;
-                      return (
-                        <li key={`${row.holder}:${row.statementId}`}>
-                          <ContentItemFrame as="div" className="min-w-0 space-y-3 p-4">
-                            {row.summary && destination && row.readability === 'readable' && (
-                              <ListRowLink href={destination} lang={row.summary.label?.language}>
-                                {kind === 'episode'
-                                  ? m.catalogue_file_episode({}, o)
-                                  : kind === 'release'
-                                    ? m.catalogue_file_release({}, o)
-                                    : summaryLabel}
-                                {`: ${summaryLabel}`}
-                              </ListRowLink>
-                            )}
-                            {row.readability === 'concealed' && <p>{m.catalogue_file_episode_concealed({}, o)}</p>}
-                            {row.readability === 'unreadable' && <p>{m.release_fidelity_work_unreadable({}, o)}</p>}
-                            {row.statement && (
-                              <CandidateValue snak={row.statement} related={row.related} locale={locale} />
-                            )}
-                            {target && (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                className={actionClass}
-                                onClick={(event) => void load({ detail: target }, event)}
-                              >
-                                {m.release_fidelity_select_detail({}, o)}
-                              </Button>
-                            )}
-                            {read.stream && relationSlot(row, read.stream) && row.statement && (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                className={actionClass}
-                                onClick={() =>
-                                  setDraft({
-                                    holder: row.holder,
-                                    slot: relationSlot(row, read.stream!)!,
-                                    statement: relationDraft(row.statement!),
-                                    ...(read.session ? { session: read.session } : {}),
-                                  })
-                                }
-                              >
-                                {m.correction_title({}, o)}
-                              </Button>
-                            )}
-                          </ContentItemFrame>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                  {read.next && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className={actionClass}
-                      onClick={(event) => void load({ cursor: read.next ?? undefined }, event)}
-                    >
-                      {m.catalogue_file_next({}, o)}
-                    </Button>
-                  )}
-                  {read.detail && (
-                    <ContentItemFrame as="div" className="space-y-2 p-4" data-slot="catalogue-file-detail">
-                      <p lang={pickText(read.detail.subject.labels, locale).lang ?? undefined}>
-                        {pickText(read.detail.subject.labels, locale).text || m.subject_value_unlabelled({}, o)}
+                  <SubjectFacts
+                    initial={{ ok: true, public: read.public, release: read.release, source: null }}
+                    locale={locale}
+                    transport={{
+                      ...transport.facts,
+                      propose: (...args: Parameters<typeof transport.facts.propose>) =>
+                        refreshAcknowledged(() => transport.facts.propose(...args)),
+                    }}
+                    review={(property, currentSession) => {
+                      const current = transport.review(property, currentSession);
+                      return {
+                        ...current,
+                        confirm: (...args: Parameters<typeof current.confirm>) =>
+                          refreshAcknowledged(() => current.confirm(...args)),
+                      };
+                    }}
+                    initialReview={activeReview}
+                    embedded
+                    profile={{
+                      properties: (current) => fileScalarFields(current.release, current.public.subject.type),
+                      title: m.release_fidelity_current_edit({}, o),
+                      intro: m.release_fidelity_correction_review({}, o),
+                      empty: m.catalogue_file_empty({}, o),
+                      path: 'file',
+                    }}
+                  />
+                </ProfileTask>
+                {readable && (
+                  <>
+                    <FileMetadata read={read} locale={locale} />
+                    {unknownCodec && (
+                      <p role="status" data-slot="catalogue-file-unknown-codec">
+                        {m.catalogue_file_unknown_codec({}, o)}
                       </p>
-                    </ContentItemFrame>
-                  )}
-                </section>
+                    )}
+                    <section
+                      className="min-w-0 space-y-3"
+                      data-slot="catalogue-file-related"
+                      aria-busy={busy}
+                      aria-labelledby={`${headingId}-stream-title`}
+                    >
+                      <h2
+                        id={`${headingId}-stream-title`}
+                        className={read.streams.length > 1 ? 'sr-only' : 'text-lg font-semibold'}
+                      >
+                        {m.catalogue_file_related({}, o)}
+                      </h2>
+                      {read.streams.length > 1 && (
+                        <RelatedCatalogueStreamPicker
+                          id={`${headingId}-stream`}
+                          label={m.catalogue_file_related({}, o)}
+                          streams={read.streams}
+                          selected={read.stream?.key}
+                          disabled={busy}
+                          onSelect={(stream) => {
+                            if (stream && stream !== read.stream?.key)
+                              void load({ stream, cursor: undefined, detail: undefined });
+                          }}
+                        />
+                      )}
+                      <p
+                        ref={sliceStatus}
+                        tabIndex={-1}
+                        role="status"
+                        className={read.streams.length > 1 && !busy ? 'sr-only' : 'text-sm text-muted-foreground'}
+                      >
+                        {busy ? m.candidate_loading({}, o) : read.stream?.label.text}
+                      </p>
+                      {unavailable && (
+                        <p ref={readFailure} tabIndex={-1} role="alert">
+                          {m.release_fidelity_related_unavailable({}, o)}
+                        </p>
+                      )}
+                      {!read.rows.length && <p>{m.catalogue_file_empty({}, o)}</p>}
+                      <ul className="min-w-0 space-y-1">
+                        {read.rows.map((row) => {
+                          const target = fileAssociationTarget(read.release, id, read.stream, row);
+                          const label = row.summary?.label;
+                          const destination =
+                            target && read.stream && label
+                              ? companionHref(read.stream.kind, target, label.value, locale, id, href)
+                              : undefined;
+                          const slot = target && read.stream ? relationSlot(row, read.stream) : undefined;
+                          const selected = !!target && target === detailId.current && detailRow === row.statementId;
+                          const content =
+                            target && destination && label ? (
+                              <>
+                                <ListRow as="div" className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 py-1">
+                                  <ListRowLink href={destination} lang={label.language}>
+                                    {label.value}
+                                  </ListRowLink>
+                                  <span
+                                    lang={label.language}
+                                    aria-hidden="true"
+                                    className="min-w-0 basis-full font-medium sm:flex-1"
+                                  >
+                                    {label.value}
+                                  </span>
+                                  <ListRowControl className="flex min-w-0 flex-wrap gap-2">
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      className={actionClass}
+                                      disabled={busy}
+                                      aria-expanded={selected}
+                                      onClick={(event) => {
+                                        if (selected) {
+                                          setDetailRow(undefined);
+                                          detailId.current = undefined;
+                                        } else void load({ detail: target, row: row.statementId }, event);
+                                      }}
+                                    >
+                                      {selected
+                                        ? m.catalogue_file_inspection_close({}, o)
+                                        : m.release_fidelity_select_detail({}, o)}
+                                    </Button>
+                                    {slot && row.statement && (
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className={actionClass}
+                                        disabled={busy || !!draft}
+                                        onClick={(event) => {
+                                          if (running.current || draft || !slice.active() || !row.statement) return;
+                                          editOpener.current = event.currentTarget;
+                                          focusEditor.current = event.detail === 0;
+                                          setDraft({
+                                            holder: row.holder,
+                                            slot,
+                                            statement: relationDraft(row.statement),
+                                            ...(read.session ? { session: read.session } : {}),
+                                          });
+                                        }}
+                                      >
+                                        {m.correction_title({}, o)}
+                                      </Button>
+                                    )}
+                                  </ListRowControl>
+                                </ListRow>
+                                {selected &&
+                                  (detail && detail.id === target ? (
+                                    <div
+                                      className="mt-3 min-w-0 space-y-1 border-s-2 border-primary ps-4"
+                                      data-slot="catalogue-file-detail"
+                                    >
+                                      <p lang={detailTitle.lang ?? undefined} className="font-semibold">
+                                        {detailTitle.text || m.subject_value_unlabelled({}, o)}
+                                      </p>
+                                      <p className="text-sm text-muted-foreground">
+                                        {pickText(read.release.types[detail.type]?.labels ?? {}, locale).text}
+                                      </p>
+                                      <p>{pickText(detail.descriptions ?? {}, locale).text}</p>
+                                    </div>
+                                  ) : (
+                                    <p role="status">{m.release_fidelity_detail_unavailable({}, o)}</p>
+                                  ))}
+                              </>
+                            ) : (
+                              <p className="text-sm text-muted-foreground">
+                                {row.readability === 'concealed'
+                                  ? m.catalogue_file_episode_concealed({}, o)
+                                  : row.historical
+                                    ? m.release_fidelity_historical({}, o)
+                                    : m.release_fidelity_related_unreadable({}, o)}
+                              </p>
+                            );
+                          return (
+                            <li key={`${row.holder}:${row.statementId}`} className="min-w-0 py-3">
+                              {row.statement && spoilerLevel(row.statement) > 0 ? (
+                                <SpoilerGate
+                                  unmountOnHide
+                                  label={m.subject_spoiler_show({}, o)}
+                                  hideLabel={m.subject_spoiler_hide({}, o)}
+                                >
+                                  {content}
+                                </SpoilerGate>
+                              ) : (
+                                content
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      {read.next && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className={actionClass}
+                          disabled={busy}
+                          onClick={(event) => void load({ cursor: read.next ?? undefined, detail: undefined }, event)}
+                        >
+                          {m.catalogue_file_next({}, o)}
+                        </Button>
+                      )}
+                    </section>
+                  </>
+                )}
                 {draft && (
                   <RelationEditor
+                    embedded
+                    onOpeningFocus={(target) => {
+                      if (!focusEditor.current) return;
+                      focusEditor.current = false;
+                      const active = target.ownerDocument.activeElement;
+                      if (active === editOpener.current || active === target.ownerDocument.body) target.focus();
+                    }}
+                    onClose={() => {
+                      restoreFocus.current = true;
+                      setDraft(undefined);
+                    }}
                     id={draft.holder}
                     locale={locale}
                     search={search}
@@ -537,45 +618,19 @@ function CatalogueFileProfileLive({
                   onLeave={() => blocker.proceed?.()}
                   fallbackFocus={() => heading.current}
                 />
-                <details className="space-y-3">
-                  <NativeDisclosureSummary className={summaryClass}>
-                    {m.release_fidelity_current_edit({}, o)}
-                  </NativeDisclosureSummary>
-                  <SubjectFacts
-                    initial={{ ok: true, public: read.public, release: read.release, source: null }}
-                    locale={locale}
-                    transport={{
-                      ...transport.facts,
-                      propose: (...args: Parameters<typeof transport.facts.propose>) =>
-                        refreshAcknowledged(() => transport.facts.propose(...args)),
-                    }}
-                    review={(property, currentSession) => {
-                      const current = transport.review(property, currentSession);
-                      return {
-                        ...current,
-                        confirm: (...args: Parameters<typeof current.confirm>) =>
-                          refreshAcknowledged(() => current.confirm(...args)),
-                      };
-                    }}
-                    initialReview={activeReview}
-                    embedded
-                    profile={{
-                      properties: (current) => fileScalarFields(current.release, current.public.subject.type),
-                      title: m.release_fidelity_current_edit({}, o),
-                      intro: m.release_fidelity_correction_review({}, o),
-                      empty: m.catalogue_file_empty({}, o),
-                      path: 'file',
-                    }}
-                  />
-                </details>
+                {readable && (
+                  <OverviewSection
+                    data-slot="catalogue-file-sources"
+                    headingId={`${headingId}-sources-title`}
+                    title={m.release_fidelity_sources({}, o)}
+                    headingClassName="text-lg"
+                    className="space-y-2"
+                  >
+                    <SourceRecordList sources={read.sources} empty={m.sources_no_citations({}, o)} rel="nofollow" />
+                  </OverviewSection>
+                )}
               </>
             )}
-            <nav className="flex flex-wrap gap-2" data-slot="catalogue-file-return">
-              <SubjectChangesLink id={id} title={title.text} locale={locale} />
-              <Button type="button" variant="outline" className={actionClass} onClick={(event) => void load({}, event)}>
-                {m.release_fidelity_reload({}, o)}
-              </Button>
-            </nav>
           </div>
         </CatalogueCurrentReading>
       )}

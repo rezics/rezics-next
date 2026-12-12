@@ -111,7 +111,9 @@ The [native feed contract](../../../../../docs/feeds.md#home-dimensions) owns au
 Home displays one native page in its supplied order. The [FeedResults owner](README.md) and shared
 [ContentItem family](../../../../../packages/ui/src/components/content-item.md) render the ordered list with a
 level-two stream heading and level-three item titles. The first admitted Discovery work receives the larger title
-in its original position. Continue pairs the disclosed progress with a separate Resume link. A conversation keeps
+in its original position. Continue pairs the disclosed progress with a separate Resume link. For a completed-unit
+count without a label, Library's profile for that stored mode and unit supplies the localized noun. The count
+does not imply a current chapter, completion or a total. A conversation keeps
 its own author, excerpt, activity and reply destination where supplied. `homeFeedTitle`, `homeFeedDestination` and
 `homeFeedResume` own those identities. The feed adds no requests, rankings or extra copies of a featured row.
 
@@ -128,11 +130,15 @@ Subject ID. The key, summary and work destination must agree and the directory m
 action opens the work's own Collections slot. Guests sign in through the shared account dialog with that exact
 return target. Only a current occurrence can show saved state, a localized Entry label, confirmed absence or a
 personal score. Collection and Realm links remain public when follow advice is unavailable. Follow controls use
-only the existing reader, target and lifetime grants.
+only the existing reader, target and lifetime grants. The private read captures its request before awaiting
+dependencies. Only the session and CSRF header from that request can admit the returned follow batch. A missing
+or mismatched header leaves the public owner link usable and the follow state unavailable.
 
 Home and Following share a compact toolbar. Kind, exact-address Realm and question share the existing
 [selection surface](README.md#home-selection-context) and one mounted selector tree. Selected labels survive
-closing the dialog. Long labels wrap in the list, and the phone panel keeps dismissal and recovery reachable.
+closing the dialog. While the phone sheet is open, the background toolbar summary stays inert even when the
+reader makes the first selection. Closing returns focus to the opener in the toolbar or the sparse result. If
+that result disappears, the toolbar opener takes its place. Long choices wrap inside the selector.
 A refusal stays with its selector. The public catalogue fallback applies only to unfiltered initial Discovery.
 A partial response keeps usable rows and names each affected source. Next retains the current page while pending
 and moves focus to the replacement results unless another selection supersedes it.
