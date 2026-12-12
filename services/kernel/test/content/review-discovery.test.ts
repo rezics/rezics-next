@@ -20,6 +20,7 @@ import { observeSql } from './support/sql-observer.ts';
 import { erasePost, takedown } from '../../src/content/moderation.ts';
 import { createReviewDiscoverySource } from '../../src/content/review-discovery.ts';
 import { routeOf, newId, partitionOf } from '../../src/route/route.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { standingFixture } from '../access/standing-fixture.ts';
 
 const fixture = await standingFixture();
@@ -98,12 +99,7 @@ test('public review discovery refreshes the same thread and omits protected or r
      VALUES ($1,$2,'schema:Book',$2,'visible',1)`,
     [routeOf(subjectId), subjectId],
   );
-  const board = (
-    await fixture.reader.query<{ route: number; board_id: string }>(
-      "SELECT route, board_id FROM content.board WHERE realm_id IS NULL AND purpose = 'reviews'",
-    )
-  ).rows[0]!;
-  await fixture.grant(author.accountId, 'thread:create', { route: board.route, id: board.board_id });
+  await fixture.grant(author.accountId, 'thread:create', { route: 0, id: GLOBAL_CONTEXT });
 
   const create = (reviewAuthor: typeof author, target: string, body: string) =>
     createThread(
@@ -114,8 +110,8 @@ test('public review discovery refreshes the same thread and omits protected or r
         title: 'A public review title',
         body: fromPlainText(body),
         licence: 'MIT',
-        subjectIds: [target],
-        boardId: board.board_id,
+        subjectId: target,
+        placeId: GLOBAL_CONTEXT,
         visibility: 'published',
       },
       request(),
@@ -158,25 +154,27 @@ test('public review discovery refreshes the same thread and omits protected or r
   expect(await source.count(partition)).toMatchObject({ partition, position: first.position, unavailable: true });
 
   await fixture.reader.query(
-    "UPDATE content.board SET visibility='protected', security_revision=security_revision+1 WHERE route=$1 AND board_id=$2",
-    [board.route, board.board_id],
+    "UPDATE content.thread SET visibility='protected', security_revision=security_revision+1 WHERE route=$1 AND thread_id=$2",
+    [routeOf(published.value.threadId), published.value.threadId],
   );
   expect((await source.read(partition, [published.value.threadId])).reviews).toEqual([]);
   await fixture.reader.query(
-    "UPDATE content.board SET visibility='published', security_revision=security_revision+1 WHERE route=$1 AND board_id=$2",
-    [board.route, board.board_id],
+    "UPDATE content.thread SET visibility='published', security_revision=security_revision+1 WHERE route=$1 AND thread_id=$2",
+    [routeOf(published.value.threadId), published.value.threadId],
   );
 
   const hiddenAuthor = (await fixture.context()).actor;
-  await fixture.grant(hiddenAuthor.accountId, 'thread:create', { route: board.route, id: board.board_id });
+  await fixture.grant(hiddenAuthor.accountId, 'thread:create', { route: 0, id: GLOBAL_CONTEXT });
   for (let ordinal = 0; ordinal < 5; ordinal += 1) {
     const hiddenSubject = newId(0x6b32);
     await fixture.reader.query(
       `INSERT INTO semantic.subject(route,subject_id,type,recorded_transaction_id,visibility,security_revision)
-       VALUES ($1,$2,'schema:Book',$2,'hidden',1)`,
+       VALUES ($1,$2,'schema:Book',$2,'visible',1)`,
       [routeOf(hiddenSubject), hiddenSubject],
     );
+    // Publication requires a readable work. Withdraw it before anonymous discovery.
     await create(hiddenAuthor, hiddenSubject, `Hidden target ${ordinal}`);
+    await subjectGate(hiddenSubject, 'hidden');
   }
   const hiddenPartition = partitionOf(routeOf(hiddenAuthor.accountId)!);
   const closed = await subjectGate(subjectId, 'hidden');
@@ -210,7 +208,7 @@ test('public review discovery refreshes the same thread and omits protected or r
       itemId: published.value.itemId,
       title: 'A revised review title',
       body: fromPlainText('Revised review excerpt.'),
-    } as never,
+    },
     request(),
   );
   const revisedDirect = (await source.read(partition, [published.value.threadId])).reviews[0]!;
@@ -281,10 +279,7 @@ test('public review discovery refreshes the same thread and omits protected or r
 
 test('coherent review pages restart when a hidden lower key becomes eligible or a dependency changes during hydration', async () => {
   const author = (await fixture.context(fixture.principal)).actor;
-  const board = (
-    await fixture.reader.query("SELECT route,board_id FROM content.board WHERE realm_id IS NULL AND purpose='reviews'")
-  ).rows[0]!;
-  await fixture.grant(author.accountId, 'thread:create', { route: board.route, id: board.board_id });
+  await fixture.grant(author.accountId, 'thread:create', { route: 0, id: GLOBAL_CONTEXT });
   const deps = { clock: () => new Date(), pool: fixture.pool, access: fixture.access, routeKey };
   const create = (subject: string, title: string) =>
     createThread(
@@ -295,8 +290,8 @@ test('coherent review pages restart when a hidden lower key becomes eligible or 
         title,
         body: fromPlainText(title),
         licence: 'MIT',
-        subjectIds: [subject],
-        boardId: board.board_id,
+        subjectId: subject,
+        placeId: GLOBAL_CONTEXT,
         visibility: 'published',
       },
       request(),
@@ -541,10 +536,7 @@ test('opening publication and native takedown refresh the discovered review iden
     VALUES($1,$2,'schema:Book',$2,'visible',1)`,
     [routeOf(subject), subject],
   );
-  const board = (
-    await fixture.reader.query("SELECT route,board_id FROM content.board WHERE realm_id IS NULL AND purpose='reviews'")
-  ).rows[0]!;
-  await fixture.grant(author.accountId, 'thread:create', { route: board.route, id: board.board_id });
+  await fixture.grant(author.accountId, 'thread:create', { route: 0, id: GLOBAL_CONTEXT });
   const deps = { clock: () => new Date(), pool: fixture.pool, access: fixture.access, routeKey };
   const draft = await createThread(
     deps,
@@ -554,8 +546,8 @@ test('opening publication and native takedown refresh the discovered review iden
       title: 'Draft',
       body: fromPlainText('Draft body'),
       licence: 'MIT',
-      subjectIds: [subject],
-      boardId: board.board_id,
+      subjectId: subject,
+      placeId: GLOBAL_CONTEXT,
       visibility: 'draft',
     },
     request(),

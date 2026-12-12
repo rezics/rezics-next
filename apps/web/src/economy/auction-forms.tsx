@@ -1,3 +1,5 @@
+import { MarketChoice } from './market-choice';
+import { Input } from '@rezics/ui/shadcn/input';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useState, type FormEvent } from 'react';
 import { m } from '../paraglide/messages.js';
@@ -11,8 +13,6 @@ export type Auction = AuctionViewData['open']['auctions'][number];
 type Currency = Pick<Auction, 'assetId' | 'scale'>;
 type FeeTerms = Pick<Auction, 'feeBps' | 'feePolicyVersion'>;
 type Send = (command: AuctionCommand) => Promise<void>;
-
-const control = 'w-full rounded-md border bg-background px-2 py-1.5 text-sm text-foreground';
 
 export function auctionAmount(locale: string, currency: Currency, amount: string) {
   return `${formatEconomyAmount(locale, amount, currency.scale)} ${currency.assetId}`;
@@ -72,7 +72,7 @@ export function AuctionBidForm({
     const bid = BigInt(review.amount);
     const fee = (bid * BigInt(auction.feeBps)) / 10_000n;
     return (
-      <section aria-label={m.economy_auction_review_bid()} className="space-y-3 rounded-md bg-muted/40 p-3">
+      <section aria-label={m.economy_auction_review_bid()} className="space-y-3 border-s-2 ps-4">
         <EconomyFacts
           entries={[
             [m.economy_auction_bid_value(), display(bid)],
@@ -98,8 +98,7 @@ export function AuctionBidForm({
     <form className="min-w-0 space-y-3 border-t pt-3" onSubmit={reviewBid}>
       <label className="block space-y-1 text-sm">
         <span>{m.economy_auction_bid_input({ asset: auction.assetId })}</span>
-        <input
-          className={control}
+        <Input
           value={amount}
           onChange={(event) => setAmount(event.currentTarget.value)}
           inputMode="numeric"
@@ -164,7 +163,7 @@ export function AuctionSellerForm({
   }
 
   return (
-    <EconomySection title={m.economy_auction_list()}>
+    <EconomySection id="market-sell" title={m.economy_auction_list()}>
       {review && currency ? (
         <section aria-label={m.economy_auction_review_list()} className="space-y-3">
           <EconomyFacts
@@ -191,8 +190,7 @@ export function AuctionSellerForm({
           <form className="flex flex-wrap items-end gap-3" onSubmit={lookUp}>
             <label className="min-w-0 flex-1 basis-40 space-y-1 text-sm">
               <span>{m.economy_owned_item_id()}</span>
-              <input
-                className={control}
+              <Input
                 maxLength={64}
                 required
                 value={itemId}
@@ -227,25 +225,16 @@ export function AuctionSellerForm({
           )}
           {listable && (
             <form className="space-y-3" onSubmit={reviewListing}>
-              <label className="block space-y-1 text-sm">
-                <span>{m.economy_listing_asset()}</span>
-                <select
-                  className={control}
-                  value={asset}
-                  disabled={disabled}
-                  onChange={(event) => setAsset(event.currentTarget.value)}
-                >
-                  {options.assets.map((entry) => (
-                    <option key={entry.assetId} value={entry.assetId}>
-                      {entry.assetId}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <MarketChoice
+                label={m.economy_listing_asset()}
+                value={asset}
+                disabled={disabled}
+                onChange={setAsset}
+                choices={options.assets.map(({ assetId }) => ({ value: assetId, label: assetId }))}
+              />
               <label className="block space-y-1 text-sm">
                 <span>{m.economy_auction_opening_input({ asset })}</span>
-                <input
-                  className={control}
+                <Input
                   inputMode="numeric"
                   maxLength={19}
                   required
@@ -256,8 +245,7 @@ export function AuctionSellerForm({
               </label>
               <label className="block space-y-1 text-sm">
                 <span>{m.economy_auction_local_close()}</span>
-                <input
-                  className={control}
+                <Input
                   type="datetime-local"
                   step="1"
                   required

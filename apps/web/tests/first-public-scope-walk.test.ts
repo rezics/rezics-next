@@ -47,6 +47,12 @@ test('historical web.capabilities evidence retains every original active path', 
   }
 });
 
+test('every signed-in-only journey requires a dedicated native host', () => {
+  for (const path of FIRST_PUBLIC_SCOPE_PATHS) {
+    if (path.auth === 'signed-in') expect(path).toHaveProperty('nativeHost');
+  }
+});
+
 test('external paths retain their exact native/browser suites without claiming a seeded-walk pass', () => {
   const external = FIRST_PUBLIC_SCOPE_PATHS.flatMap((path) => ('nativeHost' in path ? [path] : []));
   expect(external.map(({ id, nativeHost }) => [id, nativeHost])).toEqual([

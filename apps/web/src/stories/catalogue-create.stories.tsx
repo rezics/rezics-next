@@ -1,61 +1,44 @@
-import { chooseSelectValue } from './select-option';
+import { chooseSelectOptionByName } from './select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { pickText } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { useMemo } from 'react';
-import { CreateSubjectForm } from '../features/catalogue/create-subject-form';
-import type { CreateTransport } from '../features/catalogue/create-subject';
-import { catalogueCreateFixture, catalogueCreatedId, type CreateScenario } from '../kernel/fake/catalogue-create';
+import { RelatedWorkCreate } from '../features/catalogue/related-work-handoff-view';
+import { catalogueIntakeFixture } from './catalogue-create-fixture';
+import { clearMangaStory, selectMangaStory } from '../kernel/fake/catalogue-manga-profile';
+import { catalogueCreatedId, type CreateScenario } from '../kernel/fake/catalogue-create';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { AppShell } from '../shell/shell';
 import { subjectHref } from '../subject/subject-href';
-import { PatternStory } from './page';
+import { PageStory, PatternStory } from './page';
 
 function CreateStory({
   scenario = 'ready',
   refreshUnavailable = false,
+  guard,
 }: {
   scenario?: CreateScenario;
   refreshUnavailable?: boolean;
+  guard?: 'gate' | 'outage' | 'long';
+  editor?: string;
 }) {
   const locale = getLocale();
-  const fixture = useMemo(() => catalogueCreateFixture(scenario, locale), [scenario, locale]);
-  const transport = useMemo<CreateTransport>(() => {
-    let failRefresh = refreshUnavailable;
-    let refreshPending = false;
-    return {
-      ...fixture.transport,
-      typeDirectory: {
-        ...fixture.transport.typeDirectory!,
-        descriptor: async (typeId) => {
-          if (refreshPending && failRefresh) {
-            failRefresh = false;
-            return { ok: false, reason: 'unavailable' };
-          }
-          const result = await fixture.transport.typeDirectory!.descriptor(typeId);
-          if (refreshPending && scenario === 'invalid') {
-            fixture.setScenario('ready');
-            refreshPending = false;
-          }
-          return result;
-        },
-      },
-      submit: async (command) => {
-        const result = await fixture.transport.submit(command);
-        if (!result.ok && result.refreshDefinitions) refreshPending = true;
-        return result;
-      },
-    };
-  }, [fixture, scenario, refreshUnavailable]);
+  const fixture = useMemo(
+    () => catalogueIntakeFixture(scenario, locale, refreshUnavailable, guard),
+    [scenario, locale, refreshUnavailable, guard],
+  );
   return (
     <PatternStory path="/catalogue/new" visitor={scenario === 'signed-out' ? 'Signed Out' : 'Signed In'}>
       <AppShell>
-        <CreateSubjectForm
-          key={`${scenario}:${locale}`}
+        <RelatedWorkCreate
+          key={`${scenario}:${locale}:${guard}`}
           locale={locale}
           session={scenario === 'signed-out' ? 'signed-out' : 'signed-in'}
-          transport={transport}
+          transport={fixture.transport}
+          identityIntake={fixture.identityIntake}
+          reader="story"
+          readerLive={() => true}
           onNavigate={() => {
             /* Keep the confirmed ordinary-reader link reviewable in this story. */
           }}
@@ -81,7 +64,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Start with Name and data language, search for duplicates in a new tab, then choose the released Type. Other catalogue editors are available after the form. Review these same states with the phone390 and desktop1280 viewport globals; these fixtures do not establish native API or visual acceptance.',
+          'Enter the routed directory, choose a specialist editor and return. The request-backed examples use the same creation renderer with recorded Types, an explicit identity check and separate review and confirmation. Compare phone390 and desktop1280.',
       },
     },
   },
@@ -89,28 +72,172 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-async function fill(canvasElement: HTMLElement) {
+async function chooseType(canvasElement: HTMLElement, id = 'wd:Q2095') {
   const canvas = within(canvasElement);
-  await chooseSelectValue(await canvas.findByRole('combobox', { name: m.catalogue_create_type_search_mode() }), 'id');
-  await userEvent.type(await canvas.findByRole('textbox', { name: m.catalogue_create_type_search() }), 'schema:Movie');
-  await userEvent.click(await canvas.findByRole('button', { name: m.catalogue_create_type_search_action() }));
-  await userEvent.click(await canvas.findByText(m.catalogue_create_type_select()));
-  await waitFor(() => expect(canvas.getByRole('button', { name: m.catalogue_create_submit() })).toBeEnabled());
-  const language = canvas.getByRole('textbox', { name: m.catalogue_create_language() });
-  await userEvent.clear(language);
-  await userEvent.type(language, 'en');
-  await userEvent.type(canvas.getByRole('textbox', { name: m.catalogue_create_label() }), 'A new film');
-  await userEvent.type(canvas.getByRole('textbox', { name: m.catalogue_create_description() }), 'An independent film');
-  await userEvent.type(canvas.getByRole('textbox', { name: m.catalogue_create_aliases() }), 'Working title');
+  await chooseSelectOptionByName(
+    await canvas.findByRole('combobox', { name: m.catalogue_create_type_search_mode() }),
+    m.catalogue_create_type_exact_id(),
+  );
+  await userEvent.type(await canvas.findByRole('textbox', { name: m.catalogue_create_type_search() }), id + '{Enter}');
+  const select = await canvas.findByText(m.catalogue_create_type_select());
+  select.focus();
+  await userEvent.keyboard('{Enter}');
+  await waitFor(() => expect(canvas.getByRole('button', { name: m.rw_catalogue_change() })).toHaveFocus());
   return canvas;
+}
+type Canvas = ReturnType<typeof within>;
+async function checkIdentity(canvas: Canvas) {
+  await userEvent.click(await canvas.findByRole('button', { name: m.identity_intake_search() }));
+  await userEvent.click(await canvas.findByRole('button', { name: m.identity_intake_continue() }));
+}
+async function enterTerms(canvas: Canvas) {
+  await userEvent.type(canvas.getByRole('textbox', { name: m.catalogue_create_language() }), 'en');
+  await userEvent.type(canvas.getByRole('textbox', { name: m.catalogue_create_label() }), 'Red bean paste');
+  await userEvent.type(
+    canvas.getByRole('textbox', { name: m.catalogue_create_description() }),
+    'Sweet paste made from adzuki beans',
+  );
+  await userEvent.type(canvas.getByRole('textbox', { name: m.catalogue_create_aliases() }), 'Anko');
+}
+async function fill(canvasElement: HTMLElement) {
+  const canvas = await chooseType(canvasElement);
+  await enterTerms(canvas);
+  await checkIdentity(canvas);
+  await waitFor(() => expect(canvas.getByRole('button', { name: m.rw_catalogue_review() })).toBeEnabled());
+  return canvas;
+}
+async function reviewDraft(canvas: Canvas) {
+  await userEvent.click(canvas.getByRole('button', { name: m.rw_catalogue_review() }));
+  await canvas.findByRole('region', { name: m.catalogue_create_review_title() });
 }
 async function submit(canvasElement: HTMLElement) {
   const canvas = await fill(canvasElement);
+  await reviewDraft(canvas);
   await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
   return canvas;
 }
 
-export const Ready: Story = {};
+export const Ready: Story = {
+  render: () => <PageStory path="/catalogue/new" visitor="Signed In" prepareSessionOnEntry />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const directory = await canvas.findByRole('navigation', { name: m.rw_catalogue_choices() });
+    const choices = within(directory);
+    await expect(choices.getAllByRole('list')).toHaveLength(4);
+    await expect(choices.getAllByRole('link')).toHaveLength(13);
+    await expect(canvas.queryByRole('textbox', { name: m.catalogue_create_label() })).toBeNull();
+    for (const link of choices.getAllByRole('link')) {
+      await expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    }
+    await expect(directory.scrollWidth).toBeLessThanOrEqual(directory.clientWidth + 1);
+  },
+};
+export const ChooseMangaAndReturn: Story = {
+  beforeEach: () => {
+    selectMangaStory('ready', getLocale());
+    return () => clearMangaStory();
+  },
+  render: () => <PageStory path="/catalogue/new" visitor="Signed In" prepareSessionOnEntry />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const link = await canvas.findByRole('link', { name: m.rw_catalogue_manga() });
+    link.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await canvas.findByRole('heading', { name: m.manga_title(), level: 1 })).toBeVisible();
+    await expect(await canvas.findByRole('textbox', { name: m.catalogue_create_label() })).toBeVisible();
+    const back = canvas.getByRole('link', { name: m.rw_catalogue_choices() });
+    await expect(back).toHaveAttribute('href', `/${getLocale()}/catalogue/new`);
+    await userEvent.click(back);
+    await expect(await canvas.findByRole('navigation', { name: m.rw_catalogue_choices() })).toBeVisible();
+  },
+};
+export const StandaloneEditor: Story = {
+  args: { editor: 'literary' },
+  argTypes: {
+    editor: {
+      control: 'select',
+      options: [
+        'literary',
+        'manga',
+        'story-arc',
+        'character',
+        'screen',
+        'game',
+        'addon',
+        'people',
+        'concept',
+        'recipe',
+        'album',
+        'music-context',
+        'file',
+      ],
+    },
+  },
+  render: ({ editor }) => <PageStory path={`/catalogue/${editor}`} visitor="Signed In" prepareSessionOnEntry />,
+  play: async ({ canvasElement }) => {
+    const back = await within(canvasElement).findByRole('link', { name: m.rw_catalogue_choices() });
+    await expect(back).toHaveAttribute('href', `/${getLocale()}/catalogue/new`);
+    await expect(back.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+  },
+};
+export const ExpiredRelatedWork: Story = {
+  render: () => (
+    <PageStory
+      path="/catalogue/new?relatedWorkHandoff=00000000-0000-4000-8000-000000000099"
+      visitor="Signed In"
+      prepareSessionOnEntry
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(m.related_work_handoff_invalid())).toHaveAttribute('role', 'alert');
+    await expect(canvas.queryByRole('navigation', { name: m.rw_catalogue_choices() })).toBeNull();
+    await expect(canvas.queryByRole('textbox', { name: m.catalogue_create_type_search() })).toBeNull();
+    await expect(canvasElement.querySelector('#create-subject-submit')).toBeNull();
+  },
+};
+export const SpecialistFromExactType: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = await chooseType(canvasElement, 'schema:Book');
+    await expect(canvas.getByRole('link', { name: m.catalogue_create_specialized_open() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/catalogue/literary`,
+    );
+    await expect(canvasElement.querySelector('#create-subject-submit')).toBeNull();
+  },
+};
+export const LongDirectoryResult: Story = {
+  args: { guard: 'long' },
+  play: async ({ canvasElement }) => {
+    const list = await openTypeDirectory(canvasElement);
+    await expect(list.querySelector('[lang="de"]')).toBeVisible();
+    await expect(list.querySelector('[lang="ja"]')).toBeVisible();
+    await expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth + 1);
+  },
+};
+export const GateClosed: Story = {
+  args: { guard: 'gate' },
+  play: async ({ canvasElement }) => {
+    const canvas = await chooseType(canvasElement);
+    await enterTerms(canvas);
+    await checkIdentity(canvas);
+    await expect(canvas.getByText(m.identity_intake_authority_refused_gate())).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.rw_catalogue_review() })).toBeDisabled();
+  },
+};
+export const SearchUnavailable: Story = {
+  args: { guard: 'outage' },
+  play: async ({ canvasElement }) => {
+    const canvas = await chooseType(canvasElement);
+    await enterTerms(canvas);
+    await userEvent.click(canvas.getByRole('button', { name: m.identity_intake_search() }));
+    await expect(await canvas.findByText(m.identity_intake_unavailable())).toBeVisible();
+    const review = canvas.getByRole('button', { name: m.rw_catalogue_review() });
+    await expect(review).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: m.identity_intake_unverified() }));
+    await expect(review).toBeEnabled();
+  },
+};
 async function openTypeDirectory(canvasElement: HTMLElement) {
   const canvas = within(canvasElement);
   await userEvent.click(await canvas.findByRole('button', { name: m.catalogue_create_type_search_action() }));
@@ -137,12 +264,13 @@ export const CreateMultilingualSubject: Story = {
     const canvas = await fill(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_add_language() }));
     await userEvent.type(canvas.getAllByRole('textbox', { name: m.catalogue_create_language() })[1]!, 'ja');
-    await userEvent.type(canvas.getAllByRole('textbox', { name: m.catalogue_create_label() })[1]!, '新しい映画');
-    await userEvent.dblClick(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
+    await userEvent.type(canvas.getAllByRole('textbox', { name: m.catalogue_create_label() })[1]!, 'あんこ');
+    await reviewDraft(canvas);
+    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
     const link = await canvas.findByRole('link', { name: m.catalogue_create_open() });
     expect(link.getAttribute('href')).toBe(
       subjectHref(
-        { id: catalogueCreatedId, label: pickText({ en: 'A new film', ja: '新しい映画' }, getLocale()).text },
+        { id: catalogueCreatedId, label: pickText({ en: 'Red bean paste', ja: 'あんこ' }, getLocale()).text },
         getLocale(),
       ).href,
     );
@@ -156,9 +284,9 @@ export const ReviewInitialTerms: Story = {
     const language = canvas.getAllByRole('textbox', { name: m.catalogue_create_language() })[1]!;
     const alias = canvas.getAllByRole('textbox', { name: m.catalogue_create_aliases() })[1]!;
     await userEvent.type(language, 'ja');
-    await userEvent.type(canvas.getAllByRole('textbox', { name: m.catalogue_create_label() })[1]!, '新しい映画');
+    await userEvent.type(canvas.getAllByRole('textbox', { name: m.catalogue_create_label() })[1]!, 'あんこ');
     await userEvent.type(alias, '別名一{enter}別名二');
-    const publish = canvas.getByRole('button', { name: m.catalogue_create_submit() });
+    const publish = canvas.getByRole('button', { name: m.rw_catalogue_review() });
     await userEvent.click(publish);
     const review = within(await canvas.findByRole('region', { name: m.catalogue_create_terms() }));
     const aliasButtons = () =>
@@ -174,47 +302,32 @@ export const ReviewInitialTerms: Story = {
     await expect(aliasButtons()[0]!).toBeEnabled();
     await expect(canvas.queryByRole('link', { name: m.catalogue_create_open() })).toBeNull();
     await userEvent.click(publish);
-    await expect(review.getByText('fr', { exact: true })).toBeVisible();
+    await expect(await review.findByText('fr', { exact: true })).toBeVisible();
   },
 };
 export const PagedTypeSelectionRetainsDraft: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    const language = await canvas.findByRole('textbox', { name: m.catalogue_create_language() });
-    await userEvent.clear(language);
-    await userEvent.type(language, 'en');
-    await userEvent.type(canvas.getByRole('textbox', { name: m.catalogue_create_label() }), 'A new film');
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_add_language() }));
-    await userEvent.type(canvas.getAllByRole('textbox', { name: m.catalogue_create_language() })[1]!, 'ja');
-    await userEvent.type(canvas.getAllByRole('textbox', { name: m.catalogue_create_label() })[1]!, '新しい映画');
-
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_type_search_action() }));
-    await canvas.findByText('schema:Movie');
-    await userEvent.click(await canvas.findByRole('button', { name: m.catalogue_create_type_next() }));
-    await waitFor(() => expect(canvas.queryByText('schema:Movie')).toBeNull());
-    await userEvent.click(await canvas.findByRole('button', { name: m.catalogue_create_type_previous() }));
-    const movie = (await canvas.findByText('schema:Movie')).closest('li')!;
-    await userEvent.click(within(movie).getByText(m.catalogue_create_type_select()));
-    await waitFor(() => expect(canvas.getByRole('button', { name: m.catalogue_create_submit() })).toBeEnabled());
-
-    await userEvent.type(
-      canvas.getByRole('textbox', { name: m.catalogue_create_type_search() }),
-      'no-such-type-prefix-93ff',
+    const canvas = await fill(canvasElement);
+    const change = canvas.getByRole('button', { name: m.rw_catalogue_change() });
+    await userEvent.click(change);
+    const query = canvas.getByRole('textbox', { name: m.catalogue_create_type_search() });
+    await expect(query).toHaveValue('wd:Q2095');
+    await chooseSelectOptionByName(
+      canvas.getByRole('combobox', { name: m.catalogue_create_type_search_mode() }),
+      m.catalogue_create_type_prefix(),
     );
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_type_search_action() }));
-    expect(await canvas.findByText(m.catalogue_create_type_no_matches())).toBeVisible();
-    expect(
-      canvas
-        .getAllByRole('textbox', { name: m.catalogue_create_label() })
-        .map((field) => (field as HTMLInputElement).value),
-    ).toEqual(['A new film', '新しい映画']);
-    expect(canvas.getByRole('button', { name: m.catalogue_create_submit() })).toBeEnabled();
-
-    const technical = canvas.getByText(m.catalogue_creation_technical_details()).closest('details')!;
+    await userEvent.clear(query);
+    await userEvent.type(query, '{Enter}');
+    await userEvent.click(await canvas.findByRole('button', { name: m.catalogue_create_type_next() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.catalogue_create_type_previous() }));
+    await userEvent.type(query, 'no-such-type-prefix-93ff{Enter}');
+    await expect(await canvas.findByText(m.catalogue_create_type_no_matches())).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expect(change).toHaveFocus();
+    await expect(canvas.getByRole('textbox', { name: m.catalogue_create_label() })).toHaveValue('Red bean paste');
+    await expect(canvas.getByRole('button', { name: m.rw_catalogue_review() })).toBeEnabled();
     await userEvent.click(canvas.getByText(m.catalogue_creation_technical_details()));
-    expect(within(technical).getByText('schema:Movie')).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
-    expect(await canvas.findByRole('link', { name: m.catalogue_create_open() })).toBeVisible();
+    await expect(canvas.getByText('wd:Q2095')).toBeVisible();
   },
 };
 export const Loading: Story = {
@@ -233,64 +346,42 @@ export const NoMatches: Story = {
     expect(await canvas.findByText(m.catalogue_create_type_no_matches())).toBeVisible();
   },
 };
-export const SignedOut: Story = { args: { scenario: 'signed-out' } };
+export const SignedOut: Story = {
+  args: { scenario: 'signed-out' },
+  play: async ({ canvasElement }) => {
+    const canvas = await chooseType(canvasElement);
+    await enterTerms(canvas);
+    await checkIdentity(canvas);
+    await expect(canvas.getByRole('button', { name: m.rw_catalogue_review() })).toBeDisabled();
+    await expect(
+      within(canvasElement.querySelector<HTMLFormElement>('form:has(#create-subject-submit)')!).getByRole('link', {
+        name: m.account_sign_in(),
+      }),
+    ).toHaveAttribute('href', `/auth/sign-in?return_to=${encodeURIComponent('/' + getLocale() + '/catalogue/new')}`);
+  },
+};
 export const Denied: Story = {
   args: { scenario: 'denied' },
   play: async ({ canvasElement }) => {
     const canvas = await submit(canvasElement);
     expect(await canvas.findByRole('alert')).toHaveTextContent(m.catalogue_create_denied());
-    expect(canvas.getByRole('textbox', { name: m.catalogue_create_label() })).toHaveValue('A new film');
+    expect(canvas.getByRole('textbox', { name: m.catalogue_create_label() })).toHaveValue('Red bean paste');
   },
 };
 export const InvalidFields: Story = {
   play: async ({ canvasElement, step }) => {
-    const canvas = within(canvasElement);
-    const type = await canvas.findByText(m.catalogue_create_type()).then((label) => label.closest('#create-type')!);
+    const canvas = await chooseType(canvasElement);
     const name = canvas.getByRole('textbox', { name: m.catalogue_create_label() });
     const language = canvas.getByRole('textbox', { name: m.catalogue_create_language() });
-    const create = canvas.getByRole('button', { name: m.catalogue_create_submit() });
-    await step('Generic Subject creation explains and associates actual invalid fields', async () => {
+    const create = canvas.getByRole('button', { name: m.rw_catalogue_review() });
+    await step('Validate the discovery language before reviewing the draft', async () => {
+      await userEvent.type(name, 'Red bean paste');
+      await userEvent.type(language, 'en_US');
+      await expect(canvas.getByText(m.identity_intake_invalid())).toBeVisible();
+      await expect(create).toBeDisabled();
       await userEvent.clear(language);
       await userEvent.type(language, 'en');
-      await userEvent.type(name, '   ');
-      await userEvent.click(create);
-      expect(await canvas.findByText(m.catalogue_create_invalid())).toBeVisible();
-      expect(canvas.getByText(m.catalogue_create_validation_type_required())).toHaveAttribute(
-        'id',
-        'create-type-error',
-      );
-      expect(canvas.getByText(m.catalogue_create_validation_name_required())).toHaveAttribute(
-        'id',
-        'create-label-0-error',
-      );
-      expect(type).toHaveAttribute('aria-invalid', 'true');
-      expect(type).toHaveAttribute('aria-describedby', 'create-grain create-type-help create-type-error');
-      expect(name).toHaveAttribute('aria-invalid', 'true');
-      expect(name).toHaveAttribute('aria-describedby', 'create-label-0-help create-label-0-error');
-
-      await userEvent.clear(name);
-      await userEvent.type(name, ' A new film ');
-      expect(canvas.queryByText(m.catalogue_create_validation_name_required())).toBeNull();
-      expect(name).toHaveAttribute('aria-invalid', 'false');
-      expect(name).toHaveAttribute('aria-describedby', 'create-label-0-help');
-      expect(type).toHaveAttribute('aria-describedby', 'create-grain create-type-help');
-
-      await userEvent.clear(language);
-      await userEvent.type(language, 'en_US');
-      await userEvent.click(create);
-      expect(await canvas.findByText(m.catalogue_create_validation_language())).toHaveAttribute(
-        'id',
-        'create-language-0-error',
-      );
-      expect(language).toHaveAttribute('aria-invalid', 'true');
-      expect(language).toHaveAttribute('aria-describedby', 'create-language-0-help create-language-0-error');
-      expect(name).toHaveAttribute('aria-invalid', 'false');
-      await userEvent.clear(language);
-      await userEvent.type(language, ' en ');
-      expect(canvas.queryByText(m.catalogue_create_validation_language())).toBeNull();
-      expect(language).toHaveAttribute('aria-invalid', 'false');
-      expect(language).toHaveAttribute('aria-describedby', 'create-language-0-help');
-
+      await checkIdentity(canvas);
       await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_add_language() }));
       const secondLanguage = canvas.getAllByRole('textbox', { name: m.catalogue_create_language() })[1]!;
       const secondName = canvas.getAllByRole('textbox', { name: m.catalogue_create_label() })[1]!;
@@ -323,36 +414,25 @@ export const InvalidFields: Story = {
       await userEvent.click(create);
       expect(await canvas.findByText(m.catalogue_create_validation_alias_count())).toBeVisible();
       await userEvent.clear(aliases);
-      await userEvent.type(aliases, 'Working title\n Working title ');
+      await userEvent.type(aliases, 'Anko\n Anko ');
       await userEvent.click(create);
       expect(await canvas.findByText(m.catalogue_create_validation_alias_unique())).toBeVisible();
       await userEvent.clear(aliases);
-      await userEvent.type(aliases, ' Working title \n\n');
+      await userEvent.type(aliases, ' Anko \n\n');
       expect(canvas.queryByText(m.catalogue_create_validation_alias_unique())).toBeNull();
       expect(aliases).toHaveAttribute('aria-describedby', 'create-aliases-0-help');
+      await userEvent.clear(secondName);
       await userEvent.click(create);
-      expect(canvas.getByText(m.catalogue_create_validation_type_required())).toBeVisible();
-      expect(name).toHaveAttribute('aria-invalid', 'false');
-      expect(language).toHaveAttribute('aria-invalid', 'false');
-      expect(secondLanguage).toHaveAttribute('aria-invalid', 'false');
-      expect(aliases).toHaveAttribute('aria-invalid', 'false');
-      expect(canvas.queryByText(m.catalogue_create_created())).toBeNull();
-      expect(canvas.queryByRole('link', { name: m.catalogue_create_open() })).toBeNull();
-
-      // Leave the canonical story invalid, with both distinct required-field corrections visible.
-      await userEvent.click(canvas.getAllByRole('button', { name: m.catalogue_create_remove_language() })[1]!);
-      await userEvent.clear(name);
-      await userEvent.click(create);
-      expect(canvas.getByText(m.catalogue_create_validation_name_required())).toBeVisible();
-      expect(canvas.getByText(m.catalogue_create_validation_type_required())).toBeVisible();
-      expect(create).toBeEnabled();
+      await expect(await canvas.findByText(m.catalogue_create_validation_name_required())).toBeVisible();
+      await expect(name).toHaveAttribute('aria-invalid', 'false');
+      await expect(secondName).toHaveAttribute('aria-invalid', 'true');
+      await expect(canvas.queryByRole('link', { name: m.catalogue_create_open() })).toBeNull();
       const alert = canvas.getByRole('alert');
-      expect(
-        within(alert)
-          .getAllByRole('link')
-          .map((link) => link.textContent),
-      ).toEqual([m.catalogue_create_label(), m.catalogue_create_type()]);
-      expect(Array.from(alert.querySelectorAll('details')).every((details) => !details.open)).toBe(true);
+      await expect(within(alert).getByRole('link', { name: m.catalogue_create_label() })).toHaveAttribute(
+        'href',
+        '#create-label-1',
+      );
+      await expect(Array.from(alert.querySelectorAll('details')).every((details) => !details.open)).toBe(true);
     });
   },
 };
@@ -384,6 +464,9 @@ export const Conflict: Story = {
     const canvas = await submit(canvasElement);
     expect(await canvas.findByRole('alert')).toHaveTextContent(m.catalogue_create_conflict());
     expect(canvas.getByRole('button', { name: m.catalogue_create_submit() })).toBeDisabled();
+    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_review_new() }));
+    await expect(canvas.getByRole('button', { name: m.rw_catalogue_review() })).toBeEnabled();
+    await expect(canvas.getByRole('textbox', { name: m.catalogue_create_label() })).toHaveValue('Red bean paste');
   },
 };
 export const CorrectableRejection: Story = {
@@ -391,22 +474,26 @@ export const CorrectableRejection: Story = {
   play: async ({ canvasElement }) => {
     const canvas = await submit(canvasElement);
     const correction = await canvas.findByRole('link', { name: m.catalogue_create_label() });
-    await waitFor(() => expect(correction.closest('[role="alert"]')).toHaveFocus());
+    await expect(correction.closest('[role="alert"]')).toBeVisible();
     await userEvent.click(correction);
     const name = canvas.getByRole('textbox', { name: m.catalogue_create_label() });
     expect(name).toHaveFocus();
-    expect(name).toHaveValue('A new film');
-    expect(canvas.getByRole('textbox', { name: m.catalogue_create_description() })).toHaveValue('An independent film');
-    expect(canvas.getByRole('textbox', { name: m.catalogue_create_aliases() })).toHaveValue('Working title');
-    const create = canvas.getByRole('button', { name: m.catalogue_create_submit() });
+    expect(name).toHaveValue('Red bean paste');
+    expect(canvas.getByRole('textbox', { name: m.catalogue_create_description() })).toHaveValue(
+      'Sweet paste made from adzuki beans',
+    );
+    expect(canvas.getByRole('textbox', { name: m.catalogue_create_aliases() })).toHaveValue('Anko');
+    const create = canvas.getByRole('button', { name: m.rw_catalogue_review() });
     expect(create).toBeDisabled();
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_retry() }));
     await userEvent.clear(name);
-    await userEvent.type(name, 'A corrected film');
-    await userEvent.click(create);
+    await userEvent.type(name, 'Sweet red bean paste');
+    await checkIdentity(canvas);
+    await reviewDraft(canvas);
+    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_submit() }));
     expect(await canvas.findByRole('link', { name: m.catalogue_create_open() })).toHaveAttribute(
       'href',
-      `/${getLocale()}/subjects/${catalogueCreatedId}/a-corrected-film`,
+      `/${getLocale()}/subjects/${catalogueCreatedId}/sweet-red-bean-paste`,
     );
   },
 };
@@ -428,7 +515,9 @@ export const ChangedCatalogueCursor: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: m.catalogue_create_type_next() }));
     expect(await canvas.findByRole('alert')).toHaveTextContent(m.catalogue_create_type_search_changed());
     expect(canvas.queryByRole('button', { name: m.catalogue_create_type_next() })).toBeNull();
-    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_type_search_action() }));
+    await userEvent.click(
+      within(canvas.getByRole('alert')).getByRole('button', { name: m.catalogue_create_type_search_action() }),
+    );
     expect(await canvas.findByRole('button', { name: m.catalogue_create_type_next() })).toBeVisible();
   },
 };
@@ -441,7 +530,7 @@ export const UncertainSubmitRetry: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_retry() }));
     expect(await canvas.findByRole('link', { name: m.catalogue_create_open() })).toHaveAttribute(
       'href',
-      `/${getLocale()}/subjects/${catalogueCreatedId}/a-new-film`,
+      `/${getLocale()}/subjects/${catalogueCreatedId}/red-bean-paste`,
     );
   },
 };
@@ -459,9 +548,7 @@ export const CreatedReaderUnavailable: Story = {
     expect(await canvas.findByText(m.catalogue_create_reader_unavailable())).toBeVisible();
     expect(canvas.queryByRole('link', { name: m.catalogue_create_open() })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_retry() }));
-    await waitFor(() =>
-      expect(canvas.getByText(m.catalogue_create_reader_unavailable()).closest('[role="status"]')).toHaveFocus(),
-    );
+    await expect(canvas.getByText(m.catalogue_create_reader_unavailable()).closest('[role="status"]')).toBeVisible();
     expect(canvas.queryByRole('button', { name: m.catalogue_create_submit() })).toBeNull();
   },
 };

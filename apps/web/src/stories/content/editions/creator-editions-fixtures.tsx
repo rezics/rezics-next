@@ -10,7 +10,7 @@ import {
 } from '@tanstack/react-router';
 import type { EditionMetadata } from '../../../content-editions/edition-api';
 import {
-  creatorEditionsSearch,
+  creatorEditionsRouteSearch,
   loadCreatorEditions,
   type CreatorEditionsPage,
 } from '../../../content-editions/creator-editions';
@@ -39,17 +39,34 @@ export const creatorEditionFixture: EditionMetadata = {
     revisionCreatedAt: '2026-10-31T12:00:00.000Z',
   },
 };
+export const publishedTitle =
+  'Night Train — field notes from the last winter service between the coast and the highlands';
 export const publishedEditionFixture: EditionMetadata = {
   ...creatorEditionFixture,
   editionId: '0192f3a0-6c1e-7b2a-9d4e-000000000081',
   editionRevision: '2',
   state: 'published',
+  targetSubjectId: '0192f3a0-6c1e-7b2a-9d4e-000000000021',
+  revisionId: '0192f3a0-6c1e-7b2a-9d4e-000000000004',
+  sha256: 'b'.repeat(64),
+  identity: {
+    subject: {
+      id: '0192f3a0-6c1e-7b2a-9d4e-000000000021',
+      kind: 'available',
+      label: { value: publishedTitle, language: 'en' },
+    },
+    revisionCreatedAt: '2026-10-23T17:05:00.000Z',
+  },
 };
 export const withdrawnEditionFixture: EditionMetadata = {
   ...creatorEditionFixture,
   editionId: '0192f3a0-6c1e-7b2a-9d4e-000000000082',
   editionRevision: '3',
   state: 'withdrawn',
+  identity: {
+    subject: { id: creatorEditionFixture.targetSubjectId, kind: 'withheld', label: null },
+    revisionCreatedAt: null,
+  },
 };
 export type CreatorEditionsExampleState =
   | 'editions'
@@ -95,7 +112,7 @@ export function CreatorEditionsExample({
     const route = createRoute({
       getParentRoute: () => root,
       path: '/editions/',
-      validateSearch: creatorEditionsSearch,
+      validateSearch: creatorEditionsRouteSearch,
       loaderDeps: ({ search }) => search,
       loader: async () =>
         page.kind === 'ready'

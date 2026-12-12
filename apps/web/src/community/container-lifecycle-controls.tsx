@@ -1,7 +1,11 @@
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { ArrowRight, History } from 'lucide-react';
+import { ManagementReference } from './members/management-ui';
+import { claimAction } from './realm-claim-layout';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { safeParse } from 'valibot';
@@ -130,6 +134,7 @@ function LifecycleControlsView({
     [target.kind, target.id, adapter, caller.lifetime, recovery],
   );
   const state = useSyncExternalStore(control.subscribe, control.getSnapshot, control.getSnapshot);
+  useLoadingFeedback(recovery && state.busy && caller.ready && caller.lifetime.current(), 'activity');
   const reasonBaseline = useRef({ control, value: state.reason });
   if (reasonBaseline.current.control !== control) reasonBaseline.current = { control, value: state.reason };
   const [confirmation, setConfirmation] = useState<LifecycleAction | null>(null);
@@ -264,7 +269,7 @@ function LifecycleControlsView({
       return;
     }
     focusRequestRef.current = null;
-    destination.focus({ preventScroll: true });
+    destination.focus({ preventScroll: !recovery });
   }, [
     targetKey,
     control,
@@ -279,6 +284,7 @@ function LifecycleControlsView({
     state.busy,
     state.outcome,
     settlementRevision,
+    recovery,
   ]);
   useEffect(() => {
     if (
@@ -318,7 +324,12 @@ function LifecycleControlsView({
     state.read.snapshot.actions.includes(confirmation);
   const unresolvedIntent = state.intent !== null && (state.outcome === 'sending' || state.outcome === 'uncertain');
   const acknowledgement = state.outcome === 'confirmed' ? (state.intent?.idempotencyKey ?? '') : '';
+  const canReviewRestore =
+    state.read.kind === 'ready' &&
+    state.read.snapshot.state === 'removed' &&
+    state.read.snapshot.actions.includes('restore');
   const reviewAvailable =
+    (!recovery || canReviewRestore) &&
     !state.busy &&
     state.reviewed &&
     state.read.kind === 'ready' &&
@@ -338,30 +349,78 @@ function LifecycleControlsView({
     },
   );
   if (!visible || !caller.ready || !caller.lifetime.current()) return null;
+  const restored = recovery && state.outcome === 'confirmed' && state.intent?.action === 'restore';
   return (
-    <section aria-labelledby={`${id}-heading`}>
-      <ContentItemFrame as="div" data-slot="content-item-frame" className="w-full min-w-0 space-y-5 p-5 sm:p-6">
-        <header className="min-w-0 space-y-3">
-          <div className="min-w-0 space-y-1">
-            <ContentItemHeading level={2} id={`${id}-heading`} className="text-lg font-semibold">
-              {target.kind === 'realm' ? m.container_lifecycle_realm() : m.container_lifecycle_space()}
+    <section
+      aria-labelledby={`${id}-heading`}
+      className={recovery ? 'border-t pt-5 [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full' : undefined}
+    >
+      <ContentItemFrame
+        as="div"
+        data-slot="content-item-frame"
+        className={recovery ? 'w-full min-w-0 space-y-5' : 'w-full min-w-0 space-y-5 p-5 sm:p-6'}
+      >
+        {recovery ? (
+          <header className="min-w-0 space-y-3">
+            <ContentItemHeading
+              level={2}
+              id={`${id}-heading`}
+              className="flex items-center gap-2 text-lg font-semibold"
+            >
+              <History aria-hidden="true" className="size-5 shrink-0" />
+              {restored ? m.container_lifecycle_restored() : m.container_lifecycle_realm()}
             </ContentItemHeading>
-            {recovery ? null : <p className="min-w-0 text-lg font-medium [overflow-wrap:anywhere]">{title}</p>}
-          </div>
-          <div className="min-w-0 space-y-2 rounded-xl bg-muted/40 p-4">
-            <p ref={readStatusRef} tabIndex={-1} role="status" className="text-sm font-medium [overflow-wrap:anywhere]">
-              {readMessage(state)}
+            {state.read.kind === 'ready' ? (
+              <dl className="flex min-w-0 flex-wrap items-baseline gap-x-3">
+                <dt className="text-sm text-muted-foreground">{m.realm_review_realm()}</dt>
+                <dd className="min-w-0">
+                  <ManagementReference>{target.id}</ManagementReference>
+                </dd>
+              </dl>
+            ) : null}
+            <p ref={readStatusRef} role="status" tabIndex={-1} className="text-sm leading-6">
+              {restored && state.busy
+                ? m.rw_claims_checking_destination()
+                : state.read.kind === 'unavailable' || state.read.kind === 'refused'
+                  ? m.rw_claims_recovery_unavailable()
+                  : readMessage(state)}
             </p>
-            {readOnly ? <p className="text-sm text-muted-foreground">{m.container_lifecycle_read_only()}</p> : null}
-          </div>
-        </header>
+            {readOnly && !restored ? (
+              <p className="text-sm text-muted-foreground">{m.container_lifecycle_read_only()}</p>
+            ) : null}
+          </header>
+        ) : (
+          <header className="min-w-0 space-y-3">
+            <div className="min-w-0 space-y-1">
+              <ContentItemHeading level={2} id={`${id}-heading`} className="text-lg font-semibold">
+                {target.kind === 'realm' ? m.container_lifecycle_realm() : m.container_lifecycle_space()}
+              </ContentItemHeading>
+              <p className="min-w-0 text-lg font-medium [overflow-wrap:anywhere]">{title}</p>
+            </div>
+            <div className="min-w-0 space-y-2 rounded-xl bg-muted/40 p-4">
+              <p
+                ref={readStatusRef}
+                tabIndex={-1}
+                role="status"
+                className="text-sm font-medium [overflow-wrap:anywhere]"
+              >
+                {readMessage(state)}
+              </p>
+              {readOnly ? <p className="text-sm text-muted-foreground">{m.container_lifecycle_read_only()}</p> : null}
+            </div>
+          </header>
+        )}
         {state.outcome !== 'none' || problem ? (
           <div
             ref={(element) => {
               resultBoundaryRef.current = element;
             }}
             tabIndex={-1}
-            className="min-w-0 space-y-3"
+            className={
+              recovery
+                ? 'min-w-0 space-y-3 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring'
+                : 'min-w-0 space-y-3'
+            }
           >
             {state.outcome === 'sending' && state.intent ? (
               <div role="status" className="space-y-1 rounded-xl bg-muted p-4 text-sm">
@@ -372,7 +431,17 @@ function LifecycleControlsView({
                 <p>{m.container_lifecycle_working()}</p>
               </div>
             ) : null}
-            {state.outcome === 'confirmed' ? (
+            {restored ? (
+              <div role="status" className="text-sm leading-6" aria-labelledby={`${id}-heading`}>
+                {state.destination ? (
+                  <a className={buttonVariants({ className: claimAction })} href={state.destination}>
+                    {m.container_lifecycle_open()} <ArrowRight aria-hidden="true" className="rtl:rotate-180" />
+                  </a>
+                ) : state.busy ? null : (
+                  <p>{m.container_lifecycle_recovery_link_unavailable()}</p>
+                )}
+              </div>
+            ) : state.outcome === 'confirmed' ? (
               <div role="status" className="space-y-2 rounded-xl bg-muted p-4 text-sm">
                 <p className="font-medium [overflow-wrap:anywhere]">
                   {state.intent?.action === 'remove'
@@ -388,11 +457,7 @@ function LifecycleControlsView({
                       {m.container_lifecycle_open()}
                     </a>
                   ) : (
-                    <p className="[overflow-wrap:anywhere]">
-                      {recovery
-                        ? m.container_lifecycle_recovery_link_unavailable()
-                        : m.container_lifecycle_link_unavailable()}
-                    </p>
+                    <p className="[overflow-wrap:anywhere]">{m.container_lifecycle_link_unavailable()}</p>
                   )
                 ) : null}
                 {state.intent?.action === 'remove' ? (
@@ -461,7 +526,7 @@ function LifecycleControlsView({
         ) : null}
         {presentation.canRetry ? (
           <div className="space-y-2">
-            {state.intent ? (
+            {!recovery && state.intent ? (
               <p className="text-sm font-medium [overflow-wrap:anywhere]">
                 {state.intent.action === 'remove' ? m.container_lifecycle_remove() : m.container_lifecycle_restore()} ·{' '}
                 {title}
@@ -507,36 +572,42 @@ function LifecycleControlsView({
               </Field>
             ) : null}
             <div className="flex flex-wrap gap-2">
-              {actions.map((action) => (
-                <Button
-                  key={action}
-                  className="whitespace-normal [overflow-wrap:anywhere]"
-                  ref={(element) => {
-                    if (element) actionButtonRefs.current.set(action, element);
-                    else actionButtonRefs.current.delete(action);
-                  }}
-                  variant={action === 'remove' ? 'destructive' : 'default'}
-                  disabled={action === 'remove' && !state.reason.trim()}
-                  onClick={(event) => {
-                    requestFocus('confirmation', action, event.currentTarget);
-                    setConfirmation(action);
-                  }}
-                >
-                  {action === 'remove' ? m.container_lifecycle_remove() : m.container_lifecycle_restore()}
-                </Button>
-              ))}
+              {recovery && reviewedConfirmation
+                ? null
+                : actions.map((action) => (
+                    <Button
+                      key={action}
+                      className="whitespace-normal [overflow-wrap:anywhere]"
+                      ref={(element) => {
+                        if (element) actionButtonRefs.current.set(action, element);
+                        else actionButtonRefs.current.delete(action);
+                      }}
+                      variant={action === 'remove' ? 'destructive' : 'default'}
+                      disabled={action === 'remove' && !state.reason.trim()}
+                      onClick={(event) => {
+                        requestFocus('confirmation', action, event.currentTarget);
+                        setConfirmation(action);
+                      }}
+                    >
+                      {action === 'remove' ? m.container_lifecycle_remove() : m.container_lifecycle_restore()}
+                    </Button>
+                  ))}
             </div>
             {reviewedConfirmation ? (
               <div role="group" aria-labelledby={`${id}-confirm`} className="space-y-3 rounded-xl bg-muted p-4">
                 <p id={`${id}-confirm`} className="text-sm [overflow-wrap:anywhere]">
-                  {confirmation === 'remove'
-                    ? m.container_lifecycle_confirm_remove({ title })
-                    : m.container_lifecycle_confirm_restore({ title })}
+                  {recovery
+                    ? m.rw_claims_confirm_restore()
+                    : confirmation === 'remove'
+                      ? m.container_lifecycle_confirm_remove({ title })
+                      : m.container_lifecycle_confirm_restore({ title })}
                 </p>
-                <p className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                  {target.kind === 'realm' ? m.container_lifecycle_realm() : m.container_lifecycle_space()} ·{' '}
-                  <code className="break-all font-mono">{target.id}</code>
-                </p>
+                {recovery ? null : (
+                  <p className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                    {target.kind === 'realm' ? m.container_lifecycle_realm() : m.container_lifecycle_space()} ·{' '}
+                    <code className="break-all font-mono">{target.id}</code>
+                  </p>
+                )}
                 <div className="flex flex-wrap gap-2">
                   <Button
                     className="whitespace-normal [overflow-wrap:anywhere]"
@@ -602,19 +673,21 @@ function LifecycleControlsView({
             </div>
           </details>
         ) : null}
-        <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
-          <Button
-            className="whitespace-normal [overflow-wrap:anywhere]"
-            variant="outline"
-            disabled={state.busy}
-            onClick={() => {
-              setConfirmation(null);
-              void control.refresh();
-            }}
-          >
-            {state.busy ? m.container_lifecycle_working() : m.container_lifecycle_refresh()}
-          </Button>
-        </div>
+        {recovery && reviewedConfirmation ? null : (
+          <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
+            <Button
+              className="whitespace-normal [overflow-wrap:anywhere]"
+              variant="outline"
+              disabled={state.busy}
+              onClick={() => {
+                setConfirmation(null);
+                void control.refresh();
+              }}
+            >
+              {state.busy ? m.container_lifecycle_working() : m.container_lifecycle_refresh()}
+            </Button>
+          </div>
+        )}
       </ContentItemFrame>
     </section>
   );

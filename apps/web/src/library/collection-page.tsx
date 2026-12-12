@@ -32,7 +32,11 @@ import { CollectionTransferReceiptPanel } from './collection-transfer-receipt';
 import { CollectionTransferReviewPanel } from './collection-transfer-review';
 import { CollectionAddMembers } from './collection-add-members';
 import type { CollectionReadMember } from './collection-member-details';
-import { CollectionReadActions, CollectionReadMembers, CollectionReadingTools } from './collection-reading';
+import { CollectionMemberFinder } from './collection-member-finder';
+import { ResourceMoreActions } from '../report/content-actions';
+import type { CollectionPageOrder } from './collection-page-order';
+import { ArrowRightIcon, ArrowUpIcon, ChevronsLeftIcon } from 'lucide-react';
+import { CollectionReadMembers, CollectionReadingTools } from './collection-reading';
 import {
   collectionPageIsFiltered,
   collectionPositionScope,
@@ -57,7 +61,7 @@ import {
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { useSession } from '../session';
@@ -187,6 +191,8 @@ type CollectionPageProps = {
   cursor: string | undefined;
   layout?: 'grid' | 'list';
   onLayoutChange?: (layout: 'grid' | 'list') => void;
+  navigateReading?: (href: string) => void;
+  returnTo?: string | undefined;
   search?: Record<string, string | string[]>;
   /** An enclosing read lifetime can retire this editor; it never supplies viewer authority. */
   isCurrent?: () => boolean;
@@ -258,6 +264,8 @@ function CollectionPageLifetime({
   cursor,
   layout = 'list',
   onLayoutChange,
+  navigateReading,
+  returnTo,
   search,
   isCurrent: sourceCurrent,
   current,
@@ -310,12 +318,29 @@ function CollectionPageLifetime({
   const applicationsChanged = useRef(false);
   const writeKeys = useRef(new Map<string, string>());
   const commandCredentials = useRef(new Map<string, string>());
+  const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [validationAttempt, setValidationAttempt] = useState(0);
+  const draftList = useRef<HTMLElement>(null);
+  const confirmDeparture = useRef<() => Promise<boolean>>(null);
+  const [pageOrder, setPageOrder] = useState<{ source: EditableCollectionPage; value: CollectionPageOrder }>();
+  const order = pageOrder?.source === page ? pageOrder.value : 'original';
+  useEffect(() => {
+    if (pageOrder && pageOrder.source !== page) setPageOrder(undefined);
+  }, [page, pageOrder]);
+  const readingHeading = useRef<HTMLHeadingElement>(null);
+  const toolbar = useRef<HTMLDivElement>(null);
+  const addTrigger = useRef<HTMLButtonElement>(null);
+  const previousTask = useRef({ adding: false, editing: false });
+  useLayoutEffect(() => {
+    if (previousTask.current.editing && !editing && ownerCurrent) readingHeading.current?.focus();
+    if (previousTask.current.adding && !adding && isCurrent('collection_member.create')) addTrigger.current?.focus();
+    previousTask.current = { editing, adding };
+  }, [editing, adding, ownerCurrent]);
   const [saveConfirmed, setSaveConfirmed] = useState(false);
   const [readingMembers, setReadingMembers] = useState(false);
   useLoadingFeedback(readingMembers);
   const membersReadActive = useRef(false);
-  const [adding, setAdding] = useState(false);
   const [moveChoice, setMoveChoice] = useState<CollectionMoveChoice | null>(null);
   const [transfer, setTransfer] = useState<CollectionTransferReview | null>(null);
   const [chooserEpoch, setChooserEpoch] = useState(0);
@@ -792,6 +817,7 @@ function CollectionPageLifetime({
       setConflictBasis(null);
       setConflictBasisState('idle');
       setRebaseIssue(null);
+      setTextSubmitted(false);
       setEditing(true);
     } catch {
       if (isCurrent()) setFailure(m.error_message());
@@ -1151,7 +1177,10 @@ function CollectionPageLifetime({
     if (transfer && !confirmedTransfer && saveIntent.current === null) return;
     if (saveIntent.current === null) {
       setTextSubmitted(true);
-      if (draftTextInvalid()) return;
+      if (draftTextInvalid()) {
+        setValidationAttempt((previous) => previous + 1);
+        return;
+      }
     }
     if (!confirmed && saveIntent.current === null && removalCount > 0) {
       setRemovalConfirmation(true);
@@ -1494,6 +1523,7 @@ function CollectionPageLifetime({
   const activeDesired = activeSave?.members ?? saveDesiredMembers;
   const activeOutcomes = activeSave?.outcomes ?? [];
   const draftNavigation = useCollectionDraftNavigation({
+    confirmDeparture,
     dirty: draftChanged && !saveConfirmed,
     locked:
       editing &&
@@ -1556,101 +1586,140 @@ function CollectionPageLifetime({
       ) : null}
     </>
   );
+  // Only navigation within this reading carries the directory return admitted by the route.
+  function readingAddress(nextLayout: 'grid' | 'list', nextCursor: string | undefined, clearFilters = false) {
+    const href = collectionViewAddress(page.id, nextLayout, nextCursor, clearFilters ? undefined : search);
+    if (!returnTo) return href;
+    return href + (href.includes('?') ? '&' : '?') + new URLSearchParams({ returnTo }).toString();
+  }
+
+  function openPage(event: MouseEvent<HTMLAnchorElement>) {
+    if (
+      !navigateReading ||
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      event.shiftKey
+    )
+      return;
+    event.preventDefault();
+    navigateReading(event.currentTarget.getAttribute('href')!);
+  }
+  if (editing && !ownerCurrent) return <p role="status">{m.library_collection_actions_unavailable()}</p>;
   return (
     <div className="w-full min-w-0 text-foreground">
       {draftNavigation}
-      <article className="w-full min-w-0 space-y-4 sm:space-y-5">
-        <CollectionHeader
-          collection={page}
-          description={editing ? null : page.description}
-          curator={page.curator}
-          curatorHref={page.curator?.handle ? `/${getLocale()}/@${encodeURIComponent(page.curator.handle)}` : undefined}
-          memberCount={page.memberCount}
-          visibility={visibleVisibility}
-          updatedAt={page.updatedAt}
-          attribution={
-            !editing && viewerId && page.provenance?.viewerId === viewerId && page.copiedFrom && current() ? (
-              <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-                {collectionPrivateCopyLabels(getLocale()).copiedFrom}{' '}
-                <a href={collectionHref(page.copiedFrom.id)} className="text-primary underline">
-                  {page.copiedFrom.title}
-                </a>
-              </p>
-            ) : null
-          }
-          actions={
-            <>
-              <ResourceAccessLink resourceId={page.id} />
-              {addAdmitted ? (
-                <Button
-                  type="button"
-                  disabled={!hydrated || pending || editing || adding}
-                  onClick={() => {
-                    if (isCurrent('collection_member.create')) setAdding(true);
-                  }}
-                >
-                  {m.library_collection_add_items()}
-                </Button>
-              ) : null}
-              {page.visibility === null ? <FollowTargetControl targetId={page.id} following={page.following} /> : null}
-              <CollectionReadActions
-                onShare={() => copyLink(collectionHref(page.id))}
-                primaryShare={!addAdmitted}
-                entries={[
-                  ...(ownerCurrent
-                    ? [
-                        {
-                          type: 'item' as const,
-                          label: m.library_collection_edit(),
-                          onSelect: beginEditing,
-                          disabled: !hydrated || pending || editing || adding,
-                        },
-                      ]
-                    : []),
-                  ...(followCountsHref
-                    ? [{ type: 'link' as const, label: m.library_follow_counts_heading(), href: followCountsHref }]
-                    : []),
-                  ...pinActions.entries,
-                  {
-                    type: 'submenu',
-                    label: m.library_nav_selector(),
-                    entries: libraryNavigationMenuEntries(
-                      { collectionId: page.id },
-                      pins,
-                      navigationCollections,
-                      getLocale(),
-                      progressAvailable,
-                    ),
-                  },
-                  ...(deleteAdmitted
-                    ? [
-                        {
-                          type: 'destructive' as const,
-                          label: m.library_collection_delete(),
-                          disabled: !hydrated || pending || editing || adding,
-                          onSelect: () => {
-                            if (!isCurrent('collection.delete')) return;
-                            setDeleteFailure('');
-                            setDeletion({
-                              collectionId: page.id,
-                              revision: page.revision,
-                              idempotencyKey: crypto.randomUUID(),
-                            });
-                          },
-                        },
-                      ]
-                    : []),
-                ]}
-              />
-              <PinControlNotice notice={pinActions.notice} />
-            </>
-          }
-        />
-        <LibraryNavigationNotice pins={pins} collectionsState={navigation.data?.collectionsState ?? 'loaded'} />
+      <article
+        className={cn(
+          'mx-auto w-full min-w-0 space-y-3 sm:space-y-4',
+          layout === 'grid' && !editing ? 'max-w-6xl' : 'max-w-4xl',
+        )}
+      >
+        {!editing ? (
+          <>
+            <CollectionHeader
+              headingRef={readingHeading}
+              collection={page}
+              description={page.description}
+              curator={page.curator}
+              curatorHref={
+                page.curator?.handle ? `/${getLocale()}/@${encodeURIComponent(page.curator.handle)}` : undefined
+              }
+              memberCount={page.memberCount}
+              visibility={visibleVisibility}
+              updatedAt={page.updatedAt}
+              attribution={
+                viewerId && page.provenance?.viewerId === viewerId && page.copiedFrom && current() ? (
+                  <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                    {collectionPrivateCopyLabels(getLocale()).copiedFrom}{' '}
+                    <a href={collectionHref(page.copiedFrom.id)} className="text-primary underline">
+                      {page.copiedFrom.title}
+                    </a>
+                  </p>
+                ) : null
+              }
+              actions={
+                <>
+                  {addAdmitted ? (
+                    <Button
+                      ref={addTrigger}
+                      type="button"
+                      disabled={!hydrated || pending || adding || !isCurrent('collection_member.create')}
+                      onClick={() => {
+                        if (isCurrent('collection_member.create')) setAdding(true);
+                      }}
+                    >
+                      {m.library_collection_add_items()}
+                    </Button>
+                  ) : null}
+                  {page.visibility === null ? (
+                    <FollowTargetControl targetId={page.id} following={page.following} />
+                  ) : null}
+                  <ResourceAccessLink resourceId={page.id} />
+                  <ResourceMoreActions
+                    outlinedTrigger
+                    target={{ kind: 'collection', id: page.id }}
+                    labels={{ moreActions: m.library_collection_actions(), report: m.report_action() }}
+                    canonicalHref={collectionHref(page.id)}
+                    sourceIsCurrent={() => mounted.current && admission.observed()}
+                    extraEntries={[
+                      ...(ownerCurrent
+                        ? [
+                            {
+                              type: 'item' as const,
+                              label: m.library_collection_edit(),
+                              onSelect: beginEditing,
+                              disabled: !hydrated || pending || adding,
+                            },
+                          ]
+                        : []),
+                      ...(followCountsHref
+                        ? [{ type: 'link' as const, label: m.library_follow_counts_heading(), href: followCountsHref }]
+                        : []),
+                      ...pinActions.entries,
+                      {
+                        type: 'submenu',
+                        label: m.library_nav_selector(),
+                        entries: libraryNavigationMenuEntries(
+                          { collectionId: page.id },
+                          pins,
+                          navigationCollections,
+                          getLocale(),
+                          progressAvailable,
+                        ),
+                      },
+                      ...(deleteAdmitted
+                        ? [
+                            {
+                              type: 'destructive' as const,
+                              label: m.library_collection_delete(),
+                              disabled: !hydrated || pending || adding,
+                              onSelect: () => {
+                                if (!isCurrent('collection.delete')) return;
+                                setDeleteFailure('');
+                                setDeletion({
+                                  collectionId: page.id,
+                                  revision: page.revision,
+                                  idempotencyKey: crypto.randomUUID(),
+                                });
+                              },
+                            },
+                          ]
+                        : []),
+                    ]}
+                  />
+                  <PinControlNotice notice={pinActions.notice} />
+                </>
+              }
+            />
+            <LibraryNavigationNotice pins={pins} collectionsState={navigation.data?.collectionsState ?? 'loaded'} />
+          </>
+        ) : null}
         {page.viewerActions?.state === 'unavailable' ? (
           <p role="status">{m.library_collection_actions_unavailable()}</p>
         ) : null}
-        {editing ? filteredOccurrenceActions : null}
         <AlertDialog
           open={deletion !== null && isCurrent()}
           onOpenChange={(open, details) => {
@@ -1796,8 +1865,17 @@ function CollectionPageLifetime({
         {!editing ? (
           <CollectionReadingToolbar
             value={layout}
-            href={(next) => collectionViewAddress(page.id, next, cursor, search)}
+            toolbarRef={toolbar}
+            href={(next) => readingAddress(next, cursor)}
             onValueChange={onLayoutChange}
+            order={
+              readPageReady && readMembers.length > 1
+                ? {
+                    value: order,
+                    change: (value) => setPageOrder({ source: page, value }),
+                  }
+                : undefined
+            }
           >
             {page.filterProperties && page.filterParams ? (
               <CollectionFilters
@@ -1805,6 +1883,7 @@ function CollectionPageLifetime({
                 type={page.filterType}
                 properties={page.filterProperties}
                 params={page.filterParams}
+                navigateReading={navigateReading}
                 {...(page.filterReleaseKey ? { filterReleaseKey: page.filterReleaseKey } : {})}
                 viewerKey={session.state === 'signed-in' ? (session.subject ?? 'signed-in') : 'anonymous'}
               />
@@ -1817,73 +1896,65 @@ function CollectionPageLifetime({
           {...(page.filterIgnored === undefined ? {} : { ignored: page.filterIgnored })}
           {...(page.filterStatus === undefined ? {} : { status: page.filterStatus })}
           {...(page.filterType === undefined ? {} : { filterType: page.filterType })}
-          empty={readPageReady && (editing ? members : readMembers).length === 0}
+          empty={readPageReady && !editing && readMembers.length === 0}
           emptyWindow={emptyMembersWindow}
           unavailable={page.memberState === 'unavailable'}
           emptyLabel={m.library_collection_empty()}
         />
         <CollectionAuthoringWorkspace
           editing={editing && ownerCurrent}
-          heading={
-            editing && ownerCurrent ? (
-              <section className="min-w-0 space-y-2 border-b border-border pb-4" data-collection-authoring-heading>
-                <h2 className="text-xl font-semibold tracking-tight">{m.collection_workbench_heading()}</h2>
-                <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-                  {m.collection_workbench_help()}
-                </p>
-                <nav className="flex flex-wrap gap-2" aria-label={m.collection_workbench_heading()}>
-                  <a
-                    className={cn(
-                      buttonVariants({ variant: 'outline' }),
-                      'h-auto min-h-7 max-w-full whitespace-normal',
-                    )}
-                    href="#collection-member-canvas-heading"
-                  >
-                    {m.library_collection_members()}
-                  </a>
-                  <a
-                    className={cn(
-                      buttonVariants({ variant: 'outline' }),
-                      'h-auto min-h-7 max-w-full whitespace-normal',
-                    )}
-                    href="#collection-edit-details-trigger"
-                  >
-                    {m.library_collection_details()}
-                  </a>
-                  <a
-                    className={cn(
-                      buttonVariants({ variant: 'outline' }),
-                      'h-auto min-h-7 max-w-full whitespace-normal',
-                    )}
-                    href="#collection-primary-save"
-                  >
-                    {m.library_collection_save()}
-                  </a>
-                </nav>
-              </section>
-            ) : undefined
-          }
+          title={draftPage.title}
+          selectionSize={selectedIds.size}
+          leaveDisabled={pending || conflict || draftFrozen}
+          onLeave={async () => {
+            if (await confirmDeparture.current?.()) cancelEditing();
+          }}
+          validationAttempt={validationAttempt}
           memberCanvas={
             <section
+              ref={draftList}
               className="min-w-0"
               aria-labelledby="collection-member-canvas-heading"
               data-collection-member-canvas
             >
-              <h3
+              <h2
                 id="collection-member-canvas-heading"
                 tabIndex={editing ? -1 : undefined}
-                className={editing ? 'mb-2 scroll-mt-4 text-lg font-semibold' : 'sr-only'}
+                className={editing ? 'mb-1 scroll-mt-24 text-lg font-semibold' : 'sr-only'}
               >
                 {m.library_collection_members()}
-              </h3>
-              {editing ? (
-                <p className="mb-4 max-w-prose text-sm leading-relaxed text-muted-foreground">
-                  {m.collection_workbench_members_help()}
+              </h2>
+              {editing && members.length > 0 ? (
+                <p className="mb-3 max-w-prose text-sm leading-relaxed text-muted-foreground">
+                  {isCurrent('collection_member.move') && members.length > (draftPage.firstPage ? 1 : 2)
+                    ? m.rw_collections_place_hint()
+                    : m.collection_workbench_members_help()}
                 </p>
               ) : null}
 
-              {editing && ownerCurrent ? (
-                <div className="mb-4 flex min-w-0 flex-wrap gap-2" data-collection-page-selection>
+              {editing && draftPage.filteredMembers ? (
+                <div className="space-y-2">
+                  <p className="text-sm text-muted-foreground">{m.rw_collections_filtered()}</p>
+                  <a className={buttonClass} href={readingAddress(layout, undefined, true)}>
+                    {m.collection_filter_clear()}
+                  </a>
+                </div>
+              ) : editing && members.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{m.library_collection_empty()}</p>
+              ) : null}
+              {editing && ownerCurrent && members.length ? (
+                <div className="mb-2 flex min-w-0 flex-wrap items-center gap-2" data-collection-page-selection>
+                  {members.length > 1 ? (
+                    <CollectionMemberFinder
+                      items={members.map(({ subject }, index) => ({
+                        position: index + 1,
+                        title: subject
+                          ? pageText(libraryTitleValue(subject.label), getLocale()).text || m.subject_value_unlabelled()
+                          : m.library_subject_unavailable(),
+                      }))}
+                      target={(index) => draftList.current?.querySelectorAll<HTMLElement>('[data-member]')[index]}
+                    />
+                  ) : null}
                   <Button
                     type="button"
                     variant="outline"
@@ -1902,23 +1973,31 @@ function CollectionPageLifetime({
                   >
                     {m.collection_workbench_select_page()}
                   </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="h-auto min-h-7 max-w-full whitespace-normal"
-                    disabled={pending || draftFrozen || transfer !== null || selectedIds.size === 0}
-                    onClick={() => {
-                      if (!isCurrent() || inFlight.current || saveIntent.current !== null || transfer !== null) return;
-                      setSelectedIds(new Set());
-                    }}
-                  >
-                    {m.collection_workbench_clear_selection()}
-                  </Button>
+                  {selectedIds.size > 0 ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="h-auto min-h-9 max-w-full whitespace-normal"
+                      disabled={pending || draftFrozen || transfer !== null}
+                      onClick={() => {
+                        if (!isCurrent() || inFlight.current || saveIntent.current !== null || transfer !== null)
+                          return;
+                        setSelectedIds(new Set());
+                      }}
+                    >
+                      {m.collection_workbench_clear_selection()}
+                    </Button>
+                  ) : null}
                 </div>
               ) : null}
-              {editing && ownerCurrent && boundaryAdmitted ? (
+              {editing && ownerCurrent && boundaryAdmitted && members.length > 0 ? (
                 <div className="mb-3 space-y-1 text-sm text-muted-foreground" data-collection-boundary-guidance>
-                  <p>{m.library_collection_boundary_help()}</p>
+                  <details>
+                    <LibraryDisclosureSummary>
+                      {m.library_collection_boundary_start()} / {m.library_collection_boundary_end()}
+                    </LibraryDisclosureSummary>
+                    <p>{m.library_collection_boundary_help()}</p>
+                  </details>
                   {draftChanged ? <p role="status">{m.library_collection_move_save_first()}</p> : null}
                 </div>
               ) : null}
@@ -1926,14 +2005,18 @@ function CollectionPageLifetime({
               ownerCurrent &&
               (selectedIds.size > 0 || batchRemovalIds.size > 0 || transfer !== null || !!bulkOccurrenceCapture) ? (
                 <div
-                  className="mb-3 flex flex-wrap items-end gap-2 rounded-xl bg-muted/40 p-3"
+                  className="mb-3 flex min-w-0 flex-wrap items-end gap-2 border-y border-border py-3"
                   data-collection-selection
                   role="group"
                   aria-labelledby="collection-selection-heading"
                 >
-                  <h4 id="collection-selection-heading" className="me-auto self-center text-sm text-muted-foreground">
+                  <h3
+                    id="collection-selection-heading"
+                    tabIndex={-1}
+                    className="me-auto scroll-mt-24 self-center text-sm font-medium"
+                  >
                     {m.library_collection_selection_count({ count: selectedIds.size })}
-                  </h4>
+                  </h3>
                   <Button
                     type="button"
                     variant="outline"
@@ -2117,25 +2200,6 @@ function CollectionPageLifetime({
                   ) : null}
                 </div>
               ) : null}
-              {ownerCurrent && !editing ? (
-                <CollectionApplicationFilter
-                  collectionId={page.id}
-                  titles={
-                    new Map(
-                      page.members.flatMap((member) =>
-                        member.subject && member.subjectId
-                          ? [
-                              [
-                                member.subjectId,
-                                pageText(libraryTitleValue(member.subject.label), getLocale()).text,
-                              ] as const,
-                            ]
-                          : [],
-                      ),
-                    )
-                  }
-                />
-              ) : null}
               <CollectionMembersStatus
                 state={page.memberState ?? 'ready'}
                 headingLevel={3}
@@ -2145,21 +2209,10 @@ function CollectionPageLifetime({
                   onRetry: () => void reloadFromControl(),
                 }}
               />
-              {viewerId ? (
-                <CollectionPrivateCopy
-                  address={JSON.stringify([page.id, cursor, search, layout])}
-                  windowKey={readPageKey}
-                  sourceId={page.id}
-                  revision={page.revision}
-                  members={page.members}
-                  sourceReady={!editing && shareMembers !== undefined}
-                  isSourceCurrent={() => admission.retained() && (sourceCurrent?.() ?? true)}
-                  onRefresh={() => void reloadFromControl()}
-                />
-              ) : null}
               {!editing ? (
                 <CollectionReadMembers<CollectionReadMember>
                   members={readMembers}
+                  order={order}
                   layout={layout}
                   pageReady={readPageReady}
                   pageKey={readPageKey}
@@ -2211,7 +2264,10 @@ function CollectionPageLifetime({
                   listPresentations={page.listPresentations}
                   comparisonDefinitions={page.comparisonDefinitions}
                   editing={editing && ownerCurrent}
-                  firstPage={page.firstPage}
+                  firstPage={draftPage.firstPage}
+                  canMove={isCurrent('collection_member.move')}
+                  canRemove={isCurrent('collection_member.delete')}
+                  canEditNote={isCurrent('collection_member.update')}
                   busy={pending || draftFrozen || transfer !== null}
                   selectedIds={selectedIds}
                   savedNoteIds={savedNoteIds}
@@ -2307,6 +2363,7 @@ function CollectionPageLifetime({
                   }}
                 />
               )}
+              {editing ? filteredOccurrenceActions : null}
             </section>
           }
           metadata={
@@ -2346,7 +2403,7 @@ function CollectionPageLifetime({
                       setDescription(value);
                   }}
                 >
-                  <details className="min-w-0 border-t border-border pt-3" data-collection-presentation-settings>
+                  <details className="min-w-0 border-t border-border pt-1" data-collection-presentation-settings>
                     <LibraryDisclosureSummary>{m.collection_choice_heading()}</LibraryDisclosureSummary>
                     <div className="pt-3">
                       <CollectionPresentationFields
@@ -2385,7 +2442,7 @@ function CollectionPageLifetime({
                       />
                     </div>
                   </details>
-                  <details className="min-w-0 border-t border-border pt-3" data-collection-advanced-settings>
+                  <details className="min-w-0 border-t border-border pt-1" data-collection-advanced-settings>
                     <LibraryDisclosureSummary>{m.collection_workbench_secondary()}</LibraryDisclosureSummary>
                     <div className="space-y-4 pt-3">
                       <VisibilityField
@@ -2441,7 +2498,7 @@ function CollectionPageLifetime({
           saveActions={
             editing && ownerCurrent ? (
               <section
-                className="flex min-w-0 flex-wrap items-center gap-3 rounded-xl bg-muted p-3 xl:sticky xl:bottom-3 xl:z-20"
+                className="flex min-w-0 flex-wrap items-center justify-end gap-2"
                 data-collection-save
                 aria-labelledby="collection-save-heading"
               >
@@ -2466,17 +2523,6 @@ function CollectionPageLifetime({
                 >
                   {m.library_collection_cancel()}
                 </Button>
-                <p
-                  className="basis-full min-w-0 text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]"
-                  data-collection-save-help
-                >
-                  {m.collection_workbench_save_help()}
-                </p>
-                {!saveConfirmed && (memberDraftChanged || transfer) ? (
-                  <span role="status" className="text-sm text-muted-foreground">
-                    {m.library_collection_unsaved_members()}
-                  </span>
-                ) : null}
               </section>
             ) : undefined
           }
@@ -2492,19 +2538,64 @@ function CollectionPageLifetime({
             recoverCurrent={false}
           />
         ) : null}
-        {mayContinueMembers && (laterMembersPage || page.next) ? (
-          <nav aria-label={m.library_collection_members()} className="flex min-w-0 flex-wrap gap-2">
+        {mayContinueMembers && (laterMembersPage || page.next || readMembers.length > 1) ? (
+          <nav
+            aria-label={m.library_collection_members()}
+            className="flex min-w-0 flex-wrap items-center gap-2 border-t border-border pt-3"
+          >
+            {readMembers.length > 1 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="me-auto h-auto min-h-9 max-w-full whitespace-normal"
+                onClick={() => {
+                  toolbar.current?.querySelector<HTMLElement>('button:not(:disabled)')?.focus();
+                  toolbar.current?.scrollIntoView?.({ block: 'center' });
+                }}
+              >
+                <ArrowUpIcon aria-hidden="true" />
+                {m.rw_collections_start()}
+              </Button>
+            ) : null}
             {laterMembersPage ? (
-              <a href={collectionViewAddress(page.id, layout, undefined, search)} className={buttonClass}>
+              <a onClick={openPage} href={readingAddress(layout, undefined)} className={buttonClass}>
+                <ChevronsLeftIcon aria-hidden="true" />
                 {m.library_dynamic_page_reader_first_page()}
               </a>
             ) : null}
             {page.next ? (
-              <a href={collectionViewAddress(page.id, layout, page.next, search)} className={buttonClass}>
+              <a onClick={openPage} href={readingAddress(layout, page.next)} className={buttonClass}>
                 {m.library_collection_more()}
+                <ArrowRightIcon aria-hidden="true" />
               </a>
             ) : null}
           </nav>
+        ) : null}
+        {ownerCurrent && !editing ? (
+          <CollectionApplicationFilter
+            collectionId={page.id}
+            titles={
+              new Map(
+                page.members.flatMap((member) =>
+                  member.subject && member.subjectId
+                    ? [[member.subjectId, pageText(libraryTitleValue(member.subject.label), getLocale()).text] as const]
+                    : [],
+                ),
+              )
+            }
+          />
+        ) : null}
+        {viewerId ? (
+          <CollectionPrivateCopy
+            address={JSON.stringify([page.id, cursor, search, layout])}
+            windowKey={readPageKey}
+            sourceId={page.id}
+            revision={page.revision}
+            members={page.members}
+            sourceReady={!editing && shareMembers !== undefined}
+            isSourceCurrent={() => admission.retained() && (sourceCurrent?.() ?? true)}
+            onRefresh={() => void reloadFromControl()}
+          />
         ) : null}
         {!editing ? (
           <CollectionReadingTools

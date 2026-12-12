@@ -114,7 +114,8 @@ function GeographyExample() {
   }));
   const url = new URL(href, 'https://geography.example');
   const openSubject = (event: MouseEvent) => {
-    const link = (event.target as Element).closest('a[href]');
+    if (!(event.target instanceof Element)) return;
+    const link = event.target.closest('a[href]');
     const destination = link && new URL(link.getAttribute('href') ?? '', url);
     if (!destination || destination.origin !== url.origin || !/\/subjects\//u.test(destination.pathname)) return;
     event.preventDefault();
@@ -222,7 +223,7 @@ async function mapContains(canvas: ReturnType<typeof within>, count: number) {
 }
 
 async function changeLayer(canvas: ReturnType<typeof within>, layer: GeoSearch['layer']) {
-  const trigger = canvas.getByRole('combobox', { name: /Map layers/u });
+  const trigger = canvas.getByRole('combobox', { name: m.geography_layers() });
   await userEvent.click(trigger);
   const option = await within(trigger.ownerDocument.body).findByRole('option', {
     name: layerLabel(layer ?? 'all', 'en'),
@@ -250,7 +251,20 @@ function installDeviceLocation() {
       if (!pending) throw new Error('No requested device position is waiting.');
       const callback = pending;
       pending = undefined;
-      callback({ coords: { ...deviceCoordinates, accuracy: 16 }, timestamp: Date.now() } as GeolocationPosition);
+      const coordinates = {
+        ...deviceCoordinates,
+        accuracy: 16,
+        altitude: null,
+        altitudeAccuracy: null,
+        heading: null,
+        speed: null,
+      };
+      const timestamp = Date.now();
+      callback({
+        coords: { ...coordinates, toJSON: () => coordinates },
+        timestamp,
+        toJSON: () => ({ coords: coordinates, timestamp }),
+      });
     },
     restore: () => {
       if (previous) Object.defineProperty(navigator, 'geolocation', previous);
@@ -281,7 +295,7 @@ export const BrowseAndReturn: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole('heading', { name: m.geography_title(), exact: true });
+    await canvas.findByRole('heading', { name: m.geography_title() });
     const controls = activeControls(canvasElement);
     await canvas.findByRole('button', { name: venueResult });
     const map = await mapContains(canvas, 2);
@@ -291,14 +305,16 @@ export const BrowseAndReturn: Story = {
     await mapContains(canvas, 1);
     expect(controls.queries.at(-1)?.search.layer).toBe('cities');
 
-    const zoom = within(map).getByRole('button', { name: 'Zoom in', exact: true });
+    const readsBeforeZoom = controls.queries.length;
+    const zoom = within(map).getByRole('button', { name: m.geography_zoom_in() });
     zoom.focus();
     await expect(zoom).toHaveFocus();
     await userEvent.keyboard('{Enter}');
     const currentSearch = () =>
       geoSearch(parseSearch(new URL(controls.getAddress(), 'https://geography.example').search));
     await waitFor(() => expect(currentSearch().z).toBeGreaterThan(position.z));
-    const searchArea = await canvas.findByRole('button', { name: m.geography_search_area(), exact: true });
+    expect(controls.queries).toHaveLength(readsBeforeZoom);
+    const searchArea = await canvas.findByRole('button', { name: m.geography_search_area() });
     await waitFor(() => expect(searchArea).toBeEnabled());
     await userEvent.click(searchArea);
     await waitFor(() => {
@@ -310,28 +326,32 @@ export const BrowseAndReturn: Story = {
 
     const document = canvasElement.ownerDocument;
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
+    const readsBeforeSelection = controls.queries.length;
     (await canvas.findByRole('button', { name: cityResult })).focus();
     await userEvent.keyboard('{Enter}');
     await expect(await openSources(canvas)).toBeVisible();
-    const directions = canvas.getByRole('link', { name: m.geography_directions(), exact: true }) as HTMLAnchorElement;
+    expect(currentSearch().selected).toBe(cityId);
+    expect(controls.queries).toHaveLength(readsBeforeSelection);
+    const directions = canvas.getByRole<HTMLAnchorElement>('link', { name: m.geography_directions() });
     expect(new URL(directions.href).searchParams.get('to')).toBe('25.04,121.55');
     const visit = controls.getAddress();
-    await userEvent.click(await canvas.findByRole('button', { name: m.geography_view_area(), exact: true }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.geography_view_area() }));
     await waitFor(() => expect(controls.queries.at(-1)?.search.area).toBe(citySubject));
     const follow = await canvas.findByRole('link', { name: m.rw_geography_follow() });
     expect(follow.getAttribute('href')).toContain('area=' + citySubject);
+    expect(currentSearch()).toEqual({ area: citySubject });
     controls.goBack();
     await openSources(canvas);
     expect(controls.getAddress()).toBe(visit);
-    await userEvent.click(canvas.getByRole('button', { name: m.geography_copy_link(), exact: true }));
+    await userEvent.click(canvas.getByRole('button', { name: m.geography_copy_link() }));
     await waitFor(() => expect(copiedAddress).toBe(new URL(visit, window.location.origin).href));
-    const destination = await canvas.findByRole('link', { name: m.geography_open_subject(), exact: true });
+    const destination = await canvas.findByRole('link', { name: m.geography_open_subject() });
     expect(destination.getAttribute('href')).toContain(citySubject);
     destination.focus();
     await userEvent.keyboard('{Enter}');
-    await canvas.findByRole('heading', { name: cityLabel, exact: true });
+    await canvas.findByRole('heading', { name: cityLabel });
     controls.goBack();
-    await canvas.findByRole('heading', { name: m.geography_title(), exact: true });
+    await canvas.findByRole('heading', { name: m.geography_title() });
     expect(controls.getAddress()).toBe(visit);
     await mapContains(canvas, 1);
   },
@@ -342,7 +362,7 @@ async function nearbyDevice(canvas: ReturnType<typeof within>) {
   const nearby = summary.closest('details');
   if (!nearby) throw new Error('Missing nearby disclosure.');
   if (!nearby.open) await userEvent.click(summary);
-  return within(nearby).findByRole('button', { name: m.geography_device_location(), exact: true });
+  return within(nearby).findByRole('button', { name: m.geography_device_location() });
 }
 
 let activeDevice: ReturnType<typeof installDeviceLocation> | undefined;
@@ -358,7 +378,7 @@ export const DeviceLocationAndAccess: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByRole('heading', { name: m.geography_title(), exact: true });
+    await canvas.findByRole('heading', { name: m.geography_title() });
     const device = activeDevice;
     if (!device) throw new Error('The illustrative device position provider was not installed.');
     const controls = activeControls(canvasElement);
@@ -376,9 +396,7 @@ export const DeviceLocationAndAccess: Story = {
       }),
     );
     expect(controls.getAddress()).toBe(before);
-    await waitFor(() =>
-      expect(canvas.getByRole('button', { name: m.geography_copy_link(), exact: true })).toBeDisabled(),
-    );
+    await waitFor(() => expect(canvas.getByRole('button', { name: m.geography_copy_link() })).toBeDisabled());
     const repeat = await nearbyDevice(canvas);
     await waitFor(() => expect(repeat).toBeEnabled());
 
@@ -393,7 +411,7 @@ export const DeviceLocationAndAccess: Story = {
     expect(canvas.queryByRole('group', { name: m.geography_map() })).toBeNull();
 
     controls.replaceReader('with-grant');
-    await canvas.findByRole('heading', { name: m.geography_title(), exact: true });
+    await canvas.findByRole('heading', { name: m.geography_title() });
     await mapContains(canvas, 2);
     expect(controls.queries.at(-1)?.window.kind).toBe('viewport');
     controls.revoke();

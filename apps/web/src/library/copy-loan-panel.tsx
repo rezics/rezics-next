@@ -15,7 +15,19 @@ import { loanAddressId } from './loans-query';
 const controlWrap = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 const compactWrap = 'h-auto min-h-6 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 
-export function CopyLoanPanel(props: { copy: CopyItem; originating: LoansOrigin; disabled: boolean }) {
+type PanelProps = {
+  copy: CopyItem;
+  viewer?: string | undefined;
+  originating: LoansOrigin;
+  disabled: boolean;
+  standalone?: {
+    open: boolean;
+    onClose: () => void;
+    onLockChange: (locked: boolean) => void;
+  };
+};
+
+export function CopyLoanPanel(props: PanelProps) {
   const [scope, setScope] = useState({ guard: props.originating.isCurrent, generation: 0 });
   if (scope.guard !== props.originating.isCurrent)
     setScope({ guard: props.originating.isCurrent, generation: scope.generation + 1 });
@@ -23,22 +35,14 @@ export function CopyLoanPanel(props: { copy: CopyItem; originating: LoansOrigin;
   return <CopyLoanVisit key={`${props.copy.id}:${props.copy.revision}:${scope.generation}`} {...props} />;
 }
 
-function CopyLoanVisit({
-  copy,
-  originating,
-  disabled,
-}: {
-  copy: CopyItem;
-  originating: LoansOrigin;
-  disabled: boolean;
-}) {
+function CopyLoanVisit({ copy, viewer, originating, disabled, standalone }: PanelProps) {
   const [read, setRead] = useState<OpenCopyLoanRead | null>(null);
   const [failed, setFailed] = useState(false);
   const [searching, setSearching] = useState(true);
   const [request, setRequest] = useState<{ cursor: string | null; sequence: number }>({ cursor: null, sequence: 0 });
   const sequence = useRef(0);
   const [readVersion, setReadVersion] = useState(0);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(!!standalone);
   const [retired, setRetired] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -48,6 +52,12 @@ function CopyLoanVisit({
   const focusAfterExpansion = useRef<'heading' | 'trigger' | null>(null);
   const refreshFocus = useRef<{ trigger: HTMLButtonElement; moved: boolean } | null>(null);
   const id = useId();
+  const panelTitle = useRef<HTMLHeadingElement>(null);
+  const onLockChange = standalone?.onLockChange;
+  useLayoutEffect(() => {
+    if (standalone?.open) panelTitle.current?.focus();
+  }, [standalone?.open]);
+  useLayoutEffect(() => () => onLockChange?.(false), [onLockChange]);
   const [source] = useState(originating);
   const current = !retired && source.isCurrent('copy.list');
   useLayoutEffect(() => {
@@ -98,10 +108,14 @@ function CopyLoanVisit({
   }, []);
   const pageCursor = read ? (read.page.requestedCursor ?? null) : null;
   const readCursor = read ? (read.requestedCursor === undefined ? pageCursor : read.requestedCursor) : null;
+  const outcome = read?.outcome;
+  const found = outcome?.kind === 'found' ? outcome.item : outcome === undefined && read?.item ? read.item : null;
   const unavailable =
     !!read &&
     (!read.page.signedIn ||
+      (viewer !== undefined && read.sessionSubject !== viewer) ||
       read.copyId !== copy.id ||
+      (found && (found.loan.copyId !== copy.id || found.copy.id !== copy.id)) ||
       (!searching && (readCursor !== request.cursor || pageCursor !== request.cursor)) ||
       !!read.page.inventoryState ||
       !read.page.boundary ||
@@ -110,9 +124,12 @@ function CopyLoanVisit({
     const pending = refreshFocus.current;
     if (!pending || searching) return;
     refreshFocus.current = null;
-    if (pending.moved || !source.isCurrent('copy.list')) return;
-    (failed || unavailable ? retry.current : (trigger.current ?? more.current ?? availability.current))?.focus();
-  }, [failed, read, searching, source, unavailable]);
+    if (pending.moved || standalone?.open === false || !source.isCurrent('copy.list')) return;
+    (failed || unavailable
+      ? retry.current
+      : (trigger.current ?? more.current ?? availability.current ?? panelTitle.current)
+    )?.focus();
+  }, [failed, read, searching, source, standalone?.open, unavailable]);
   const startSearch = (cursor: string | null, button?: HTMLButtonElement) => {
     if (!source.isCurrent('copy.list')) return;
     refreshFocus.current = button ? { trigger: button, moved: false } : null;
@@ -139,8 +156,6 @@ function CopyLoanVisit({
     setExpanded(false);
   };
   if (!current) return null;
-  const outcome = read?.outcome;
-  const found = outcome?.kind === 'found' ? outcome.item : outcome === undefined && read?.item ? read.item : null;
   const loanId = found?.loan.copyId === copy.id ? loanAddressId(found.loan.id) : undefined;
   const guardLoanLink = (event: MouseEvent<HTMLAnchorElement>) => {
     if (!source.isCurrent('copy.list')) event.preventDefault();
@@ -153,18 +168,29 @@ function CopyLoanVisit({
   return (
     <section className="min-w-0 space-y-4 border-t border-border pt-4" aria-labelledby={`${id}-title`}>
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h3 id={`${id}-title`} className="font-medium">
-          {m.library_loans_heading()}
-        </h3>
-        <Button
-          variant="outline"
-          size="sm"
-          className={compactWrap}
-          nativeButton={false}
-          render={<Link to="/library/loans" />}
+        <h3
+          id={`${id}-title`}
+          ref={standalone ? panelTitle : undefined}
+          tabIndex={-1}
+          className="font-semibold focus-visible:outline-2 focus-visible:outline-ring"
         >
-          {m.library_copy_loans()}
-        </Button>
+          {standalone ? m.library_loans_inspect() : m.library_loans_heading()}
+        </h3>
+        {standalone ? (
+          <Button type="button" variant="outline" size="sm" className={compactWrap} onClick={standalone.onClose}>
+            {m.library_loans_close()}
+          </Button>
+        ) : (
+          <Button
+            variant="outline"
+            size="sm"
+            className={compactWrap}
+            nativeButton={false}
+            render={<Link to="/library/loans" />}
+          >
+            {m.library_copy_loans()}
+          </Button>
+        )}
       </header>
       <CopyLabel copyId={copy.id} title={title} canDownload={() => source.isCurrent('copy.list')} disabled={disabled} />
       <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
@@ -243,37 +269,41 @@ function CopyLoanVisit({
           )}
           {found || (exhausted && copyCanStartLoan) ? (
             <>
-              <Button
-                ref={trigger}
-                type="button"
-                variant="outline"
-                className={controlWrap}
-                aria-expanded={expanded}
-                aria-controls={`${id}-controls`}
-                disabled={controlsDisabled}
-                onClick={inspect}
-              >
-                {m.library_loans_inspect()}
-              </Button>
+              {!standalone ? (
+                <Button
+                  ref={trigger}
+                  type="button"
+                  variant="outline"
+                  className={controlWrap}
+                  aria-expanded={expanded}
+                  aria-controls={`${id}-controls`}
+                  disabled={controlsDisabled}
+                  onClick={inspect}
+                >
+                  {m.library_loans_inspect()}
+                </Button>
+              ) : null}
               <section
                 id={`${id}-controls`}
                 hidden={!expanded}
-                aria-labelledby={`${id}-selected`}
+                aria-labelledby={standalone ? `${id}-title` : `${id}-selected`}
                 className="space-y-4 border-t border-border pt-4"
               >
-                <header className="flex flex-wrap items-center justify-between gap-3">
-                  <h4
-                    id={`${id}-selected`}
-                    ref={heading}
-                    tabIndex={-1}
-                    className="font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {m.library_loans_inspect()}
-                  </h4>
-                  <Button type="button" variant="outline" size="sm" className={compactWrap} onClick={close}>
-                    {m.library_loans_close()}
-                  </Button>
-                </header>
+                {!standalone ? (
+                  <header className="flex flex-wrap items-center justify-between gap-3">
+                    <h4
+                      id={`${id}-selected`}
+                      ref={heading}
+                      tabIndex={-1}
+                      className="font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {m.library_loans_inspect()}
+                    </h4>
+                    <Button type="button" variant="outline" size="sm" className={compactWrap} onClick={close}>
+                      {m.library_loans_close()}
+                    </Button>
+                  </header>
+                ) : null}
                 <LoanControls
                   {...(found ? { loan: found.loan } : {})}
                   {...(exhausted ? { copy: { id: copy.id, revision: copy.revision } } : {})}
@@ -282,6 +312,7 @@ function CopyLoanVisit({
                   disabled={controlsDisabled}
                   onRefresh={refresh}
                   readVersion={readVersion}
+                  {...(onLockChange ? { onLockChange } : {})}
                 />
               </section>
             </>

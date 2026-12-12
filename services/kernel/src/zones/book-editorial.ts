@@ -1,5 +1,6 @@
 import { selectBookEditorial, type BookEditorialRead } from '@rezics/composition';
 import { authoritativeTimeValue } from '../command/command.ts';
+import { readCollectionGate } from '../library/collection-source-native.ts';
 import type { HostedCurrentChapter } from '../library/contract/hosted-reading.ts';
 import { requireHostedReadingPort } from '../library/hosted-reading-bind.ts';
 import { routeOf } from '../route/route.ts';
@@ -56,11 +57,20 @@ export async function readBookEditorial(
   );
   if (!selected.length) return { entries: [] };
 
+  // An editorial link may name a different Collection from the Zone's membership witness.
+  const collectionsAdmitted = async () =>
+    (
+      await base.work.run((allowance) =>
+        readCollectionGate(dependencies.pool, { actor, at: base.at, access: dependencies.access, deadline, allowance }),
+      )
+    ).admitted;
+  const canReadCollections = selected.some((entry) => entry.collectionId) && (await collectionsAdmitted());
   const reads = zoneCollectionReads(dependencies);
   const collections = new Map<string, NonNullable<Awaited<ReturnType<typeof readCollection>>>>();
   const originals = new Set<string>();
   for (const entry of selected) {
     if (entry.collectionId && !collections.has(entry.collectionId)) {
+      if (!canReadCollections) continue;
       const collection = await readCollection(reads, input, entry.collectionId);
       if (!collection) continue;
       collections.set(collection.id, collection);
@@ -77,7 +87,6 @@ export async function readBookEditorial(
   const works = new Map<string, SubjectSummary>();
   let revalidate: (() => Promise<void>) | undefined;
   if (ids.size) {
-    base.work.select(`bookEditorial:${descriptor.section}`, 'id', ids.size);
     const membership = await createZoneMembership(dependencies, { ...base, actor, deadline });
     const admitted: string[] = [];
     for (const id of ids) {
@@ -150,5 +159,6 @@ export async function readBookEditorial(
   }
   await subjects?.verify();
   await revalidate?.();
+  if (previews.size && !(await collectionsAdmitted())) return zoneUnavailable();
   return { entries };
 }

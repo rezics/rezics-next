@@ -186,8 +186,10 @@ export const Route = createFileRoute('/subjects/$id_/$slug_/relations')({
         ),
       );
       signal.throwIfAborted();
+      if ('visitRedirect' in loaded && typeof loaded.visitRedirect === 'string')
+        throw redirect(canonicalRedirect(loaded.visitRedirect, location.searchStr, location.hash));
       if (loaded.kind === 'redirect') {
-        if (loaded.target === 'account')
+        if ('target' in loaded && loaded.target === 'account')
           throw redirect(
             canonicalRedirect(accountHref(getLocale(), loaded.id, 'relations'), location.searchStr, location.hash),
           );
@@ -373,50 +375,59 @@ function RelationsRoute() {
   );
   if (data.configured)
     return (
-      <RelationEvidenceLink.Provider value={realm ? undefined : relationEvidenceHref}>
-        <RelationHistorySlot.Provider value={relationHistory}>
-          <SubjectViewPage
-            page={data.page}
-            {...(data.via ? { returnTo: data.via } : {})}
-            currentHref={currentHref}
-            selectedNode={data.configured ? data.node : undefined}
-            selectedStreamProperty={data.configured ? data.streamProperty : undefined}
-            selectedStreamDirection={data.configured ? data.streamDirection : undefined}
-            selectedCursor={data.cursor}
-            onWorkContinue={onWorkContinue}
-            finiteWorkRegionReader={WorkFranchiseReading}
-            subjectLabel={frame.title.text}
-            locale={getLocale()}
-            messages={subjectPageMessages()}
-            reader={reader}
-            link={SubjectLink}
-            view="relations"
-            label={m.subject_relations()}
-            relations={relations}
-            frame={frameElement}
-            renderJsonLd={false}
-          />
-        </RelationHistorySlot.Provider>
-        {!realm && evidence && evidenceProperty && (
-          <RelationEvidencePane
-            address={{
-              subject: frame.id,
-              property: evidenceProperty,
-              target: evidence,
-              ...(evidenceKey ? { key: evidenceKey } : {}),
-            }}
-            locale={getLocale()}
-            visit={currentHref}
-            close={relationEvidenceHref(currentHref) ?? currentHref}
-          />
-        )}
-      </RelationEvidenceLink.Provider>
+      <div className="mx-auto w-full min-w-0 max-w-5xl wrap-anywhere [&_[data-slot=subject-streams]]:gap-2 [&_[data-slot=subject-streams]_a]:min-h-11 [&_[data-slot=subject-streams]_a[aria-current=page]]:font-semibold">
+        <RelationEvidenceLink.Provider value={realm ? undefined : relationEvidenceHref}>
+          <RelationHistorySlot.Provider value={relationHistory}>
+            <SubjectViewPage
+              page={data.page}
+              {...(data.via ? { returnTo: data.via } : {})}
+              currentHref={currentHref}
+              selectedNode={data.configured ? data.node : undefined}
+              selectedStreamProperty={data.configured ? data.streamProperty : undefined}
+              selectedStreamDirection={data.configured ? data.streamDirection : undefined}
+              selectedCursor={data.cursor}
+              onWorkContinue={onWorkContinue}
+              finiteWorkRegionReader={WorkFranchiseReading}
+              subjectLabel={frame.title.text}
+              locale={getLocale()}
+              messages={subjectPageMessages()}
+              reader={reader}
+              link={SubjectLink}
+              view="relations"
+              label={m.subject_relations()}
+              relations={relations}
+              frame={
+                <>
+                  {frameElement}
+                  {!realm && evidence && evidenceProperty && (
+                    <RelationEvidencePane
+                      address={{
+                        subject: frame.id,
+                        property: evidenceProperty,
+                        target: evidence,
+                        ...(evidenceKey ? { key: evidenceKey } : {}),
+                      }}
+                      locale={getLocale()}
+                      relationLabel={relations[evidenceProperty]?.forwardLabel}
+                      visit={currentHref}
+                      close={relationEvidenceHref(currentHref) ?? currentHref}
+                    />
+                  )}
+                </>
+              }
+              renderJsonLd={false}
+            />
+          </RelationHistorySlot.Provider>
+        </RelationEvidenceLink.Provider>
+      </div>
     );
   return (
     <RelationsView
       locale={getLocale()}
       subject={{ id: frame.id, label: frame.title.text }}
       frame={frameElement}
+      currentHref={currentHref}
+      via={data.via}
       data={{ body: data.body, property: property ?? null }}
       relations={relations}
       value={{
