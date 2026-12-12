@@ -64,10 +64,12 @@ import {
   type ControllerProofBindingV1,
 } from './check-custody.ts';
 
+import { cleanTestEnvironment, isolateCheckSuite } from './test-support/check-environment.ts';
+
 const repository = resolve(import.meta.dir, '..');
 const dirs: string[] = [];
 let suiteRoot: string;
-const inheritedCheckEnvironment = { ...process.env };
+let suite: ReturnType<typeof isolateCheckSuite>;
 
 async function needsStack(argv: readonly string[], cwd = repository): Promise<boolean> {
   const worker = (await import('./worker-check.ts')) as unknown as {
@@ -120,56 +122,18 @@ function stopOwnedWorkerCheck(id: string, cwd: string): void {
   }
 }
 
-function cleanTestEnvironment(environment: Record<string, string | undefined>): Record<string, string | undefined> {
-  const clean = { ...environment };
-  for (const key of Object.keys(clean)) {
-    if (
-      (key.startsWith('REZICS_CHECK_') && key !== 'REZICS_CHECK_LEDGER_DIR') ||
-      key.startsWith('REZICS_STACK_') ||
-      key === 'KERNEL_CHECK_REMOTE' ||
-      key === 'KERNEL_CHECK_ON_REMOTE'
-    )
-      delete clean[key];
-  }
-  return clean;
-}
-
 beforeAll(() => {
-  for (const key of Object.keys(process.env)) {
-    if (
-      key.startsWith('REZICS_CHECK_') ||
-      key.startsWith('REZICS_STACK_') ||
-      key === 'KERNEL_CHECK_REMOTE' ||
-      key === 'KERNEL_CHECK_ON_REMOTE'
-    )
-      delete process.env[key];
-  }
   const temporary = join(import.meta.dir, '../.temp');
   mkdirSync(temporary, { recursive: true });
   suiteRoot = mkdtempSync(join(temporary, 'worker-check-test-'));
-  process.env.REZICS_CHECK_LEDGER_DIR = join(suiteRoot, 'check-ledger');
+  suite = isolateCheckSuite(repository, suiteRoot);
 });
 afterAll(() => {
-  rmSync(suiteRoot, { recursive: true, force: true });
-  for (const directory of dirs.splice(0)) rmSync(directory, { recursive: true, force: true });
-  for (const key of Object.keys(process.env)) {
-    if (
-      key.startsWith('REZICS_CHECK_') ||
-      key.startsWith('REZICS_STACK_') ||
-      key === 'KERNEL_CHECK_REMOTE' ||
-      key === 'KERNEL_CHECK_ON_REMOTE'
-    )
-      delete process.env[key];
-  }
-  for (const [key, value] of Object.entries(inheritedCheckEnvironment)) {
-    if (
-      key.startsWith('REZICS_CHECK_') ||
-      key.startsWith('REZICS_STACK_') ||
-      key === 'KERNEL_CHECK_REMOTE' ||
-      key === 'KERNEL_CHECK_ON_REMOTE'
-    ) {
-      if (value !== undefined) process.env[key] = value;
-    }
+  try {
+    suite.finish();
+  } finally {
+    rmSync(suiteRoot, { recursive: true, force: true });
+    for (const directory of dirs.splice(0)) rmSync(directory, { recursive: true, force: true });
   }
 });
 afterEach(() => {
@@ -295,20 +259,6 @@ test('Kernel migration version and header failures refuse before budget admissio
   }
 });
 
-test('nested worker checks start with default placement environment', () => {
-  const environment = cleanTestEnvironment({
-    ...process.env,
-    REZICS_CHECK_SLICE: 'outer.slice',
-    REZICS_CHECK_RUN: 'outer-run',
-    KERNEL_CHECK_REMOTE: '/outer/hosts.json',
-    KERNEL_CHECK_ON_REMOTE: '1',
-  });
-  expect(environment.REZICS_CHECK_SLICE).toBeUndefined();
-  expect(environment.REZICS_CHECK_RUN).toBeUndefined();
-  expect(environment.KERNEL_CHECK_REMOTE).toBeUndefined();
-  expect(environment.KERNEL_CHECK_ON_REMOTE).toBeUndefined();
-});
-
 test('critical priority: worker-check rereads task-priority and overrides inherited priority each check', async () => {
   const directory = mkdtempSync(join(suiteRoot, 'worker-priority-'));
   dirs.push(directory);
@@ -408,23 +358,12 @@ test('critical priority: invalid task priority names its file and missing priori
 test('ledger records each physical worker execution with logical id and rerun number', async () => {
   const root = mkdtempSync(join(suiteRoot, 'worker-check-ledger-'));
   dirs.push(root);
-  process.env.REZICS_CHECK_MEMORY = 'off';
-  process.env.REZICS_CHECK_SCOPE = 'off';
-  const previousLedger = process.env.REZICS_CHECK_LEDGER_DIR;
-  process.env.REZICS_CHECK_LEDGER_DIR = join(root, '.temp/check-ledger');
-  try {
-    const result = await runWorkerCheck(['true'], root, false, undefined, 60_000, 'logical-1', 1);
-    expect(result).toBe(0);
-    const ledgerRoot = join(root, '.temp/check-ledger');
-    const day = readdirSync(ledgerRoot)[0]!;
-    const entry = JSON.parse(readFileSync(join(ledgerRoot, day, readdirSync(join(ledgerRoot, day))[0]!), 'utf8'));
-    expect(entry.logicalCheckId).toBe('logical-1');
-    expect(entry.rerunNumber).toBe(1);
-    expect(entry.terminalStatus).toBe('passed');
-    expect(entry.exitStatus).toBe(0);
-  } finally {
-    process.env.REZICS_CHECK_LEDGER_DIR = previousLedger;
-  }
+  const id = randomUUID();
+  const result = await withQuietAdmission(() => runWorkerCheck(['true'], root, false, undefined, 60_000, id, 1));
+  expect(result).toBe(0);
+  expect(suite.entries().filter((entry) => entry.logicalCheckId === id)).toMatchObject([
+    { rerunNumber: 1, terminalStatus: 'passed', exitStatus: 0 },
+  ]);
 });
 
 function withQuietAdmission<T>(run: () => Promise<T>): Promise<T> {
@@ -2695,13 +2634,7 @@ function lockedSlots(directory: string, capacity: number): number[] {
 }
 
 function latestLedgerEntries(root: string): any[] {
-  const directory = join(root, '.temp/check-ledger');
-  if (!existsSync(directory)) return [];
-  return readdirSync(directory).flatMap((day) =>
-    readdirSync(join(directory, day))
-      .filter((file) => file.endsWith('.json'))
-      .map((file) => JSON.parse(readFileSync(join(directory, day, file), 'utf8'))),
-  );
+  return suite.entries(join(root, '.temp/check-ledger'));
 }
 
 test('stack-free placement: the actual Web compiler invocation runs locally with memory admission and its native result', async () => {
