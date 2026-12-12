@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { expectedChoices } from './support/scheduled-votes.ts';
 import { replayJourneys, scoreJourneys, type Observation } from './support/scheduled-journeys.ts';
 
 test('an overloaded reader cannot improve the score by losing slow arrivals', async () => {
@@ -55,4 +56,16 @@ test('time waiting to dispatch belongs to the original action', () => {
     correctServiceMs: { p50: 2, p95: 3, p99: 3 },
   });
   expect(scores.post).toMatchObject({ offered: 1, timely: 1 });
+});
+
+test('a skipped clear retains the last confirmed vote and a lost reply needs private readback', () => {
+  const sent: Observation = { name: 'vote', dueMs: 0, budgetMs: 250, dispatchedMs: 0, completedMs: 40 };
+  const skipped = { ...sent, dispatchedMs: null, completedMs: null };
+  const failed = { ...sent, error: 'response lost' };
+  const rows = [sent, sent, { ...sent, name: 'chapter' }, sent, sent, skipped, failed];
+  const last = expectedChoices(rows, [null, null]);
+  expect(last).toEqual(['downvote', undefined]);
+  expect(expectedChoices([skipped, sent], last)).toEqual(['downvote', 'upvote']);
+  expect(expectedChoices([sent, sent, sent, sent, sent, sent], last)).toEqual([null, null]);
+  expect(scoreJourneys(rows).vote).toMatchObject({ offered: 6, timely: 4, failed: 1, unissued: 1 });
 });

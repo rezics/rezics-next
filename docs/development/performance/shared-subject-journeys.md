@@ -103,6 +103,86 @@ those boundaries, the last four positions, exhaustion and a real missing entry. 
 rows, 11 statements and 30, 33 and 33 blocks at 256, 1,024 and 4,096 reductions respectively. A real
 gap still withholds the projection.
 
+## Equal-rate interference around a shared Subject
+
+The [mounted schedule](../../../services/kernel/test/performance/shared-subject-http.test.ts)
+measures the time from each original arrival through the answer and its correctness checks.
+Each lane offers four actions/s for three seconds. Run two orders. Keep the same two member
+accounts for voting. A vote is a private action and readback on the ordinary post page. Use
+either the current discussion or an unrelated target. For the last two phases also schedule
+one chapter release, reply and cited correction at 750 ms. These are synthetic interference
+observations on B with workers, elevated write limits and no OpenSearch. The provisional
+late thresholds are 250 ms for ordinary arrivals and 1,000 ms for those extra writes.
+
+All three complete pairs returned correct answers for all 588 original actions with no missing
+arrivals. The [model inputs](models/shared_demand.csv) retain the two orders and worker drain
+separately. Times in the last column are p50 / p95 / p99 in ms at `54f427599a6ee`.
+The other two revisions are `364faf842524a` and `432d1de63f177`, in that order.
+
+| Action | Originals per pair | Late, first / second / third | Third pair ms |
+| --- | ---: | ---: | ---: |
+| Following | 84 | 10 / 5 / 3 | 109.1 / 212.9 / 329.3 |
+| Post page | 84 | 4 / 6 / 4 | 112.7 / 179.6 / 493.7 |
+| Character | 60 | 0 / 1 / 0 | 28.9 / 74.5 / 138.2 |
+| Related work | 60 | 5 / 4 / 4 | 47.3 / 363.9 / 642.5 |
+| Chapter | 60 | 33 / 41 / 5 | 174.7 / 325.1 / 601.2 |
+| Resume | 60 | 21 / 9 / 5 | 174.5 / 529.4 / 792.2 |
+| Vote and private readback | 168 | 55 / 52 / 52 | 226.2 / 460.6 / 731.9 |
+| Cited correction | 4 | 4 / 4 / 2 | 567.2 / 1601.2 / 1601.2 |
+| Chapter release | 4 | 4 / 2 / 2 | 642.0 / 1436.8 / 1436.8 |
+| Reply | 4 | 2 / 2 / 2 | 548.8 / 1169.2 / 1169.2 |
+
+| Active lanes in third pair | Offered | Late | p50 / p95 / p99 ms |
+| --- | ---: | ---: | ---: |
+| Forum only | 24 | 0 | 96.3 / 129.6 / 130.5 |
+| Encyclopedia only | 24 | 0 | 37.6 / 62.5 / 62.7 |
+| Reading only | 24 | 0 | 146.1 / 206.2 / 211.0 |
+| Votes only | 24 | 4 | 211.6 / 315.5 / 357.1 |
+| Forum and votes on the same thread | 48 | 5 | 146.8 / 286.2 / 345.9 |
+| Forum and votes elsewhere | 48 | 4 | 121.7 / 288.6 / 339.0 |
+| Four lanes, same Subject | 96 | 10 | 134.3 / 308.9 / 435.2 |
+| Four lanes, separate Subjects | 96 | 8 | 132.0 / 297.7 / 462.8 |
+| Same Subject plus simultaneous writes | 102 | 24 | 176.4 / 731.9 / 1436.8 |
+| Separate Subjects plus simultaneous writes | 102 | 24 | 166.1 / 642.0 / 1380.2 |
+
+For each release phase below, the first pair of numbers covers the same Subject and the second
+covers distinct Subjects. Show both orders in ms. Readback is the additional time from the
+acknowledgement through the first eligible read, including the read itself.
+
+| Action | Same, ACK | Same, readback | Separate, ACK | Separate, readback |
+| --- | ---: | ---: | ---: | ---: |
+| Reply | 772 / 335 | 288 / 212 | 230 / 839 | 263 / 327 |
+| Publication | 1159 / 440 | 276 / 190 | 470 / 1086 | 171 / 292 |
+| Correction | 1545 / 416 | 52 / 17 | 548 / 1471 | 17 / 16 |
+
+On the latest pair, vote queue time was 0.1 / 3.2 / 204.7 ms, request to ACK was
+58.5 / 151.0 / 326.5 ms, and personal readback took 156.9 / 248.2 / 552.7 ms.
+Do not sum percentiles. Votes account for 52 of the remaining 79 late actions.
+[The dedicated reaction trial](posts-and-reactions.md) owns local feedback, deliberate lag,
+lost responses and convergence. Both release placements had 24 late actions out of 102.
+Worker drain took 1,047 / 1,142 ms for shared and 1,040 / 839 ms for separate placement
+in the two orders. Delayed and maintenance queues have separate custody. These timings do
+not establish peak capacity, a process speedup or equivalence at other rates.
+
+### Incomplete comparisons
+
+The earlier `mxjos70r-2efc937a` lost both orders in host preparation, leaving all 588 unissued.
+B `mxjpsaph-92fd6453` used the parent `dcdaea7267871` under high pressure. An unissued
+clear can leave a real vote. The prior check still required zero after drain and stopped
+the forward schedule twice. Preserve the retry separately. No unobserved phase earns credit.
+
+| Attempt | Planned | Unreached | Unissued in reached phases | Failed | Late | Timely |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Forward | 294 | 51 | 17 | 4 | 160 | 62 |
+| Forward retry | 294 | 150 | 2 | 0 | 99 | 43 |
+| Reverse | 294 | 0 | 2 | 0 | 169 | 123 |
+
+Do not attribute the difference to one source change. The revised driver retains skipped
+ordinals, reads each account privately after drain, and checks the public count against their
+actual choices. A lost reply stays failed even if the private read resolves the outcome.
+Charge the additional two private and one public observation separately. A disagreement
+still fails the run after the remaining phases are recorded. This revision is unmeasured.
+
 ## Capacity controls
 
 Single-A pre-change run `mxjia7lw-e65d76f2` at `32c29d0557f3a` used PostgreSQL 19.0,
