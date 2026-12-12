@@ -17,7 +17,18 @@ import {
 import { GeoChoice } from '../../geo/controls';
 import { PageHeading } from '../../shell/page-heading';
 import { Link } from '@tanstack/react-router';
-import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import type { GeoBasemapViewport } from '../../geo/geo-basemap';
@@ -82,6 +93,69 @@ function cameraForSearch({ lon, lat, z }: GeoSearch): GeoMapCamera {
     : { longitude: lon, latitude: lat, zoom: z };
 }
 
+function areaLabel(page: GeoPage, area: string) {
+  return page.items.find((row) => row.subjectId === area && (row.kind === 'cities' || row.kind === 'areas'))?.label;
+}
+
+function AreaFollow({
+  area,
+  page,
+  port,
+  locale,
+  onDenied,
+  linkRef,
+}: Pick<GeographyWorkspaceProps, 'port' | 'onDenied'> & {
+  area: string;
+  page: GeoPage;
+  locale: ReturnType<typeof getLocale>;
+  linkRef: RefObject<HTMLAnchorElement | null>;
+}) {
+  const description = useId();
+  const label = areaLabel(page, area);
+  const [resolved, setResolved] = useState<string>();
+
+  // An area query can return only its members. Resolve the area itself without adding it to the page or pins.
+  useEffect(() => {
+    if (label) {
+      setResolved(undefined);
+      return;
+    }
+    const controller = new AbortController();
+    const { signal } = controller;
+    void port.query(queryForSearch({ subject: area }), signal).then(
+      (reply) => {
+        if (signal.aborted) return;
+        if (reply.state === 'denied') onDenied();
+        else setResolved(reply.state === 'ready' ? areaLabel(reply.data, area) : undefined);
+      },
+      () => {
+        if (!signal.aborted) setResolved(undefined);
+      },
+    );
+    return () => controller.abort();
+  }, [area, label, onDenied, port]);
+
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 border-b pb-2 text-sm">
+      <div id={description} className="min-w-0 flex-1 basis-48 wrap-anywhere">
+        <span className="text-muted-foreground">{m.geo_subscription_fixed_area({}, { locale })} </span>
+        <bdi className="font-semibold">{label ?? resolved ?? area}</bdi>
+      </div>
+      <Link
+        ref={linkRef}
+        to="/geography/subscriptions"
+        search={{ area }}
+        preload={false}
+        aria-describedby={description}
+        className="inline-flex min-h-11 max-w-full items-center gap-2 font-medium underline underline-offset-4"
+      >
+        <BellIcon className="size-4 shrink-0" aria-hidden="true" />
+        {m.rw_geography_follow({}, { locale })}
+      </Link>
+    </div>
+  );
+}
+
 export function GeographyWorkspace({
   search,
   onSearch,
@@ -95,6 +169,8 @@ export function GeographyWorkspace({
   const resultsId = useId();
   const selectionTarget = useRef<HTMLButtonElement>(null);
   const focusSelection = useRef<string | undefined>(undefined);
+  const followTarget = useRef<HTMLAnchorElement>(null);
+  const openingArea = useRef<string | undefined>(undefined);
   const { q, subject, area, zone, layer, bounds, cursor, searchVisit } = search;
   const [draft, setDraft] = useState(q ?? '');
   useLayoutEffect(() => setDraft(q ?? ''), [q]);
@@ -114,9 +190,10 @@ export function GeographyWorkspace({
       : undefined;
   const replacing = !!visible && visible.key !== queryKey;
   const page = visible?.state === 'ready' ? visible.page : undefined;
-  const selected =
-    page?.items.find((row) => row.id === search.selected) ??
-    page?.items.find((row) => row.subjectId === (subject ?? area));
+  const selected = search.selected
+    ? page?.items.find((row) => row.id === search.selected)
+    : page?.items.find((row) => row.subjectId === (subject ?? area));
+  const activeArea = !fixedScope && !visible?.nearby ? visible?.applied.search.area : undefined;
   const [busy, setBusy] = useState(false);
   useLoadingFeedback((busy || replacing) && !!page);
   const [locationError, setLocationError] = useState(false);
@@ -268,6 +345,7 @@ export function GeographyWorkspace({
   function changeFilters(next: GeoFilterChange) {
     const filter = changeGeoFilters(search, next, fixedScope);
     if (!filter) return;
+    openingArea.current = next !== 'clear' && 'area' in next ? next.area : undefined;
     activeGeolocation.current = undefined;
     setTemporaryCamera(undefined);
     setClipboard(undefined);
@@ -312,11 +390,24 @@ export function GeographyWorkspace({
   }
 
   useLayoutEffect(() => {
-    if (selected && selected.id === focusSelection.current) {
-      selectionTarget.current?.focus();
+    if (!area || openingArea.current !== area || !visible || replacing) return;
+    openingArea.current = undefined;
+    const link = followTarget.current;
+    if (link && link.ownerDocument.activeElement === link.ownerDocument.body) link.focus();
+  }, [area, replacing, visible]);
+
+  useLayoutEffect(() => {
+    const target = selectionTarget.current;
+    if (!target || !selected || replacing) return;
+    if (selected.id === focusSelection.current) {
+      target.focus();
       focusSelection.current = undefined;
+    } else if (search.selected === selected.id && !visible?.nearby) {
+      // A restored address resolves after the list mounts. Keep focus if the reader has already moved on.
+      const document = target.ownerDocument;
+      if (document.activeElement === document.body) target.focus();
     }
-  }, [selected]);
+  }, [replacing, search.selected, selected, visible?.nearby]);
 
   function selectPlacement(id: string) {
     if (busy || replacing) return;
@@ -376,7 +467,7 @@ export function GeographyWorkspace({
     }
   }
 
-  const target = selected?.subjectId ?? subject ?? area;
+  const target = selected?.subjectId ?? (search.selected ? undefined : subject ?? area);
   const tools: MenuEntry[] = [
     {
       type: 'link',
@@ -409,29 +500,16 @@ export function GeographyWorkspace({
     >
       <header className="flex flex-wrap items-center justify-between gap-2">
         <PageHeading id={titleId}>{m.geography_title({}, localized)}</PageHeading>
-        <div className="flex flex-wrap items-center gap-2">
-          {area && page && !fixedScope && !visible?.nearby && (
-            <Link
-              to="/geography/subscriptions"
-              search={{ area }}
-              preload={false}
-              className="inline-flex min-h-10 items-center gap-2 text-sm font-medium underline-offset-4 hover:underline"
-            >
-              <BellIcon className="size-4" aria-hidden="true" />
-              {m.rw_geography_follow({}, localized)}
-            </Link>
-          )}
-          <Menu
-            entries={tools}
-            title={m.rw_geography_tools({}, localized)}
-            backLabel={m.library_menu_back({}, localized)}
-            trigger={
-              <Button type="button" variant="outline" size="icon-lg" aria-label={m.rw_geography_tools({}, localized)}>
-                <EllipsisIcon aria-hidden="true" />
-              </Button>
-            }
-          />
-        </div>
+        <Menu
+          entries={tools}
+          title={m.rw_geography_tools({}, localized)}
+          backLabel={m.library_menu_back({}, localized)}
+          trigger={
+            <Button type="button" variant="outline" size="icon-lg" aria-label={m.rw_geography_tools({}, localized)}>
+              <EllipsisIcon aria-hidden="true" />
+            </Button>
+          }
+        />
       </header>
       {searchVisit ? (
         <div className="flex flex-wrap items-center gap-3">
@@ -486,6 +564,17 @@ export function GeographyWorkspace({
             </Button>
           )}
         </div>
+      )}
+      {activeArea && page && (
+        <AreaFollow
+          key={scope}
+          area={activeArea}
+          page={page}
+          port={port}
+          locale={locale}
+          onDenied={onDenied}
+          linkRef={followTarget}
+        />
       )}
       <a className="sr-only focus:not-sr-only focus:underline" href={'#' + resultsId}>
         {m.geography_results({}, localized)}
@@ -624,6 +713,7 @@ export function GeographyWorkspace({
           busy={busy || replacing}
           nearby={visible?.nearby ?? false}
           selected={selected}
+          selectionMissing={Boolean(search.selected && page && !selected && !visible?.nearby && !busy && !replacing)}
           port={port}
           zone={zone}
           onDenied={onDenied}

@@ -12389,6 +12389,8 @@
   "rwfootlocate_missing": "Änderungen gespeichert. Der aktualisierte Eintrag ist auf dieser Seite nicht zu sehen.",
   "rwfootlocate_saved": "Änderungen gespeichert.",
   "rwfootlocate_show": "Aktualisierten Eintrag anzeigen",
+  "rwgeoarea_missing": "Diese Ergebnisse enthalten die ausgewählte Version der Ortsangabe nicht.",
+  "rwgeoarea_sources": "Quellen für {place}",
   "rwgeoentry_another": "Anderen Vorschlag prüfen",
   "rwgeoentry_proposal": "Vorgeschlagene Ortsdaten",
   "rwgraphfact_back": "Zurück zu Aussage {number}",

@@ -12389,6 +12389,8 @@
   "rwfootlocate_missing": "已保存更改。更新后的足迹未显示在本页。",
   "rwfootlocate_saved": "已保存更改。",
   "rwfootlocate_show": "查看更新后的足迹",
+  "rwgeoarea_missing": "当前结果不包含所选版本的位置信息。",
+  "rwgeoarea_sources": "{place}的资料来源",
   "rwgeoentry_another": "审查其他候选项",
   "rwgeoentry_proposal": "提议的地点数据",
   "rwgraphfact_back": "返回陈述 {number}",

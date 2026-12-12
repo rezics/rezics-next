@@ -12389,6 +12389,8 @@
   "rwfootlocate_missing": "変更を保存しました。更新した記録はこのページに表示されていません。",
   "rwfootlocate_saved": "変更を保存しました。",
   "rwfootlocate_show": "更新した記録を表示",
+  "rwgeoarea_missing": "選択した位置情報のバージョンは、現在の結果に含まれていません。",
+  "rwgeoarea_sources": "{place}の出典",
   "rwgeoentry_another": "別の候補を審査",
   "rwgeoentry_proposal": "提案された場所のデータ",
   "rwgraphfact_back": "ステートメント {number} に戻る",

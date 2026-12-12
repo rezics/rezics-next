@@ -12389,6 +12389,8 @@
   "rwfootlocate_missing": "Changes saved. The updated footprint isn’t on this page.",
   "rwfootlocate_saved": "Changes saved.",
   "rwfootlocate_show": "Show updated footprint",
+  "rwgeoarea_missing": "These results don’t include the selected version of the location.",
+  "rwgeoarea_sources": "Sources for {place}",
   "rwgeoentry_another": "Review another candidate",
   "rwgeoentry_proposal": "Proposed place data",
   "rwgraphfact_back": "Back to statement {number}",

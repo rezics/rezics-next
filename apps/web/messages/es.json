@@ -12389,6 +12389,8 @@
   "rwfootlocate_missing": "Cambios guardados. El registro actualizado no aparece en esta página.",
   "rwfootlocate_saved": "Cambios guardados.",
   "rwfootlocate_show": "Ver el registro actualizado",
+  "rwgeoarea_missing": "Estos resultados no incluyen la versión seleccionada de la ubicación.",
+  "rwgeoarea_sources": "Fuentes de {place}",
   "rwgeoentry_another": "Revisar otra propuesta",
   "rwgeoentry_proposal": "Datos del lugar propuestos",
   "rwgraphfact_back": "Volver al enunciado {number}",

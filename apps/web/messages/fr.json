@@ -12389,6 +12389,8 @@
   "rwfootlocate_missing": "Modifications enregistrées. L’entrée mise à jour ne figure pas sur cette page.",
   "rwfootlocate_saved": "Modifications enregistrées.",
   "rwfootlocate_show": "Voir l’entrée mise à jour",
+  "rwgeoarea_missing": "La version sélectionnée de la localisation ne figure pas dans ces résultats.",
+  "rwgeoarea_sources": "Sources pour {place}",
   "rwgeoentry_another": "Examiner une autre proposition",
   "rwgeoentry_proposal": "Données proposées pour ce lieu",
   "rwgraphfact_back": "Revenir à l’énoncé {number}",
