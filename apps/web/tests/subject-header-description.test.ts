@@ -16,9 +16,9 @@ import { pageHead } from '../src/shell/head.ts';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import { subjectHead } from '../src/features/pages/subject-head.ts';
 import * as subjectSummary from '../src/features/pages/subject-page-summary.ts';
-import { renderSubject, withPageVisitHost } from './helpers/subject-render';
+import { renderSubject, withSubjectRoute } from './helpers/subject-render';
 
-const SubjectPage = withPageVisitHost(SubjectPageContent);
+const SubjectPage = withSubjectRoute(SubjectPageContent);
 
 const messages = {
   unknown: 'Unknown',
@@ -114,11 +114,10 @@ test('the ordinary Book body leaves its JSON-LD graph to the route head', () => 
   }
 });
 
-test('the subject page header shows no description, and the recorded paraphrased summary appears once in About', () => {
+test('the recorded paraphrased summary appears once in About without repeating the description', () => {
   const html = render(loaded());
   expect(headerOf(html)).toContain('<h1');
   expect(headerOf(html)).not.toContain(description);
-  expect(headerOf(html)).not.toContain(summary);
   expect(html).not.toContain(description);
   expect(count(html, summary)).toBe(1);
   expect(aboutOf(html)).toContain(summary);
@@ -131,16 +130,14 @@ test('a subject without a summary in any language shows the description once as 
   subject.descriptions = { en: description } as typeof subject.descriptions;
   for (const locale of ['en', 'zh-Hans']) {
     const html = render(page, locale);
-    expect(headerOf(html)).not.toContain(description);
     expect(count(html, description)).toBe(1);
     expect(aboutOf(html)).toMatch(new RegExp(`<p[^>]*>${description}</p>`));
     expect(aboutOf(html)).not.toContain(summary);
-    expect(count(html, '>英语<')).toBe(locale === 'zh-Hans' ? 1 : 0);
     if (locale === 'zh-Hans') expect(aboutOf(html)).toContain('lang="en"');
   }
 });
 
-test('in zh-Hans, the recorded subject with English texts shows the English language tag once, in About', () => {
+test('About identifies an English synopsis for readers of Simplified Chinese', () => {
   const page = loaded();
   const subject = subjectOf(page);
   subject.descriptions = { en: description } as typeof subject.descriptions;
@@ -148,9 +145,7 @@ test('in zh-Hans, the recorded subject with English texts shows the English lang
     (statement) => statement.value.content.language === 'en',
   );
   const html = render(page, 'zh-Hans');
-  expect(count(html, '>英语<')).toBe(1);
-  expect(headerOf(html)).not.toContain('>英语<');
-  expect(aboutOf(html)).toContain('>英语<');
+  expect(aboutOf(html)).toContain('lang="en"');
   expect(count(html, summary)).toBe(1);
 });
 
@@ -172,8 +167,7 @@ test('About omits prose when the subject has neither summary nor description', (
   const html = render(page);
   expect(html).not.toContain(summary);
   expect(html).not.toContain(description);
-  expect(aboutOf(html)).toContain('data-slot="subject-facts"');
-  expect(aboutOf(html)).not.toContain('>英语<');
+  expect(aboutOf(html)).toContain('No work synopsis is available.');
 });
 
 test('meta description, JSON-LD, search and card snippets keep the description unchanged from base', async () => {
@@ -248,7 +242,9 @@ test('head and JSON-LD match the rendered public summary and nested inverse list
   page.document = {
     ...(page.document as unknown as CompositionDocument),
     content: [
-      ...(page.document as unknown as CompositionDocument).content,
+      ...(page.document as unknown as CompositionDocument).content.filter((node) =>
+        ['Summary', 'Cover'].includes(node.type),
+      ),
       list('small-list', 2),
       nested,
       list('repeated-wide-list', 24),

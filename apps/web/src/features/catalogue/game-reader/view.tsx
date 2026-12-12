@@ -280,7 +280,8 @@ function GameWindow({
   const [missingReturnTarget, setMissingReturnTarget] = useState(false);
   const returnKey = returnSelection ? JSON.stringify(returnSelection) : '';
   const settledReturn = useRef('');
-  useLayoutEffect(() => {
+  // A prepared selection can be ready on mount, before the parent attaches the section and binds the reading.
+  useEffect(() => {
     const selection = returnSelection;
     if (
       !selection ||
