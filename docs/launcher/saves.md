@@ -149,8 +149,10 @@ keep independent histories. Signing in and closing a game never transfer a save.
 ### Imported local games
 
 1. In the imported game's **Settings**, select an existing **Save folder** used only by this
-   installation. Select it explicitly even if the game uses the default `saves` directory.
-   A [reviewed provider suggestion](local-game.md#review-a-suggested-save-folder) also counts.
+   installation. For cloud transfer, explicitly select the folder even when the game already uses
+   `saves` or `game/saves` during ordinary or protected play. Starting a protected run does not
+   select a cloud source. Accepting a built-in or [provider suggestion](local-game.md#review-a-suggested-save-folder)
+   after reviewing its destination also counts.
    Keep the executable, shared data, accounts and unrelated files outside this folder.
 2. In **Profile and sync**, link this installation to its edition. In **Cloud saves**, check the
    folder, close the game and create a local backup or select an eligible one. **Review upload**
@@ -170,8 +172,15 @@ distinct `local-save` header because visual novels can also have a manually sele
 The [file checks](../../packages/launcher-core/src/local-cloud-save.ts) accept one nonempty save tree,
 up to 2,048 entries, 12 nested folders and 2 GiB including archive details. Supported extensions include
 `.sav`, `.save`, `.dat`, `.srm`, `.sl2` and RPG Maker saves. Recognizable slot and checkpoint
-names can also be extensionless or use JSON. A link, program, hidden entry, suspected credential or
-unrecognized file blocks the whole copy. These checks cannot identify all private data in game files.
+names can also be extensionless or use JSON.
+
+A portable Ren'Py slot can travel with `persistent` and `persistent.bak`. RPG Maker MV and MZ can
+include `config`, `global` and numbered `file` saves with the matching `.rpgsave` or `.rmmzsave`
+extension and their `.bak` copies. Keep these companion files alongside at least one matching
+slot, with no subfolders or other files. Launcher checks names during discovery and examines
+contents at cloud review. A ZIP-based save, including a Ren'Py slot with a ZIP signature, stays
+local because Launcher cannot inspect its contents. A link, program, hidden entry, suspected
+credential or unrecognized file blocks the whole copy. These checks cannot identify all private data in game files.
 Only confirm saves you trust. The same restrictions protect existing files at restore. Keep unsupported
 games in local Save history. **Show all backups** still allows removal and profile recovery independently
 of the local folder.
