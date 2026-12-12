@@ -41,6 +41,24 @@ const discover = (accountId: string, store: string, role: string, page = 0) =>
 async function residue(table: string, role: string, id: string, routing: string) {
   const route = routing === 'owner' ? routeOf(id)! : 1;
   const nativeId = newId(route);
+  if (table === 'private_file_identity' || table === 'private_file' || table === 'private_file_chunk') {
+    const key = { route, account_id: id, snapshot_id: nativeId };
+    await insert('private_file_identity', { ...key, generation: 1 });
+    if (table !== 'private_file_identity')
+      await insert('private_file', {
+        ...key,
+        profile_id: 'profile',
+        kind: 'vn-save',
+        size_bytes: 1,
+        sha256: digest,
+        created_at: at,
+        state: 'complete',
+        next_chunk: 1,
+      });
+    if (table === 'private_file_chunk')
+      await insert(table, { ...key, chunk_index: 0, sha256: digest, payload: Buffer.from('a') });
+    return;
+  }
   const base = { route, transaction_id: newId(route) };
   const common = { account_id: nativeId };
   const receipt = { account_id: nativeId, receipt_id: newId(route) };
@@ -217,6 +235,9 @@ async function residue(table: string, role: string, id: string, routing: string)
 const inventory: Record<string, string> = {
   account: 'account_id,operator_account_id,controller_id',
   account_preferences: 'account_id',
+  private_file_identity: 'account_id',
+  private_file: 'account_id',
+  private_file_chunk: 'account_id',
   agent_page: 'account_id',
   agent_verification_request: 'account_id,requested_by,decided_by',
   committed_continuation: 'account_id,prior_operator_account_id',
@@ -263,6 +284,25 @@ for (const [store, role, routing] of ERASURE_DISCOVERY_ROLES) {
   test(`${store}.${role}: indexed native discovery preserves the row and all payload`, async () => {
     const id = await obligation();
     await residue(store, role, id, routing);
+    if (store === 'private_file_identity' || store === 'private_file' || store === 'private_file_chunk') {
+      const neighbors = Array.from({ length: 512 }, () => newId(routeOf(id)!));
+      await db.admin.query('INSERT INTO access.private_file_identity SELECT $1,n,n,1 FROM unnest($2::uuid[]) n', [
+        routeOf(id),
+        neighbors,
+      ]);
+      if (store !== 'private_file_identity')
+        await db.admin.query(
+          `INSERT INTO access.private_file(route,account_id,snapshot_id,profile_id,kind,size_bytes,sha256,created_at,state)
+           SELECT $1,n,n,'vn','vn-save',1,$3,now(),'uploading' FROM unnest($2::uuid[]) n`,
+          [routeOf(id), neighbors, digest],
+        );
+      if (store === 'private_file_chunk')
+        await db.admin.query("INSERT INTO access.private_file_chunk SELECT $1,n,n,0,$3,'a' FROM unnest($2::uuid[]) n", [
+          routeOf(id),
+          neighbors,
+          digest,
+        ]);
+    }
     if (store === 'resource_initialization') {
       // Populate the same route so a point lookup can be distinguished from a table scan.
       const route = routing === 'owner' ? routeOf(id)! : 1;
@@ -296,9 +336,11 @@ for (const [store, role, routing] of ERASURE_DISCOVERY_ROLES) {
     );
     // A resource initialization is unique on the exact routed key supplied by owner discovery.
     const roleIndexes =
-      store === 'resource_initialization' && role === 'resource_id'
-        ? ['resource_initialization_pkey']
-        : indexes.rows.filter((index) => index.first === role).map((index) => index.name);
+      store.startsWith('private_file') && role === 'account_id'
+        ? [store + '_pkey', 'private_file_identity_route_account_id_generation_key']
+        : store === 'resource_initialization' && role === 'resource_id'
+          ? ['resource_initialization_pkey']
+          : indexes.rows.filter((index) => index.first === role).map((index) => index.name);
     expect(roleIndexes.length).toBeGreaterThan(0);
     expect(scans.some((node) => roleIndexes.includes(node['Index Name']))).toBe(true);
     expect(costOf(measured).statements).toBeLessThanOrEqual(8 + 4 * value.keys.length);

@@ -1,0 +1,86 @@
+# Private save snapshots
+
+Launcher can store a reviewed VN backup or a single Minecraft world under the acting account. The
+[Launcher transfer](../../../../docs/launcher/cloud-sync.md) owns local selection, profile binding,
+archive validation and restore. Kernel treats the archive as opaque bytes. Only portable profile and
+world IDs belong in metadata. A Subject, local installation, filename or device path cannot select a
+remote save. Clearing portable settings leaves the player's backups available.
+
+## Access and retention
+
+All requests use a nondelegated account bearer. Its acting account must match the path, hold the direct
+`gate:private_files` grant on Global Context and pass the native own-account action. This group cannot
+open platform-wide. Inventory and download require `private_file:read`. Upload, completion and deletion
+require `private_file:write`. A write can return the selected snapshot's progress. Launcher requests
+both permissions to review a change. Every response is private and uncached. Each chunk passes through
+Kernel and no public object, sharing token or download URL exists.
+
+An account can retain 128 snapshots and 8 GiB across all profiles, with 1 byte to 2 GiB per archive.
+Outstanding uploads reserve the full declared size. Partial deletions keep the reservation until finished.
+At either limit the player chooses which snapshots to remove. There is no automatic eviction of divergent
+saves. Each reservation creates a new account-wide generation. A snapshot ID is a random lowercase UUID
+within the account. Multiple children may point to a completed parent in the identical profile, game
+family and world. A null parent starts an independent branch. Deleting a parent leaves the children and
+their original parent references intact. Each snapshot stores its own complete bytes.
+
+## Transfer
+
+Use the [typed client](../../../../packages/client/src/private-files.ts) with a fresh account-bound session
+and an abort signal. All paths below are relative to `/v1/accounts/{accountId}/private-files`. Every
+mutation requires a structured `Idempotency-Key`. Repeating a wire command with its original key requires
+the identical path and body. The helpers use fresh keys for independent attempts, with snapshot identity
+and chunk position enforcing convergence after an unknown outcome.
+
+| Client operation | Method and suffix | Effect |
+| --- | --- | --- |
+| `listPrivateFiles` | GET collection | Return all snapshots in descending generation order, `usedBytes` and `quotaBytes`. Filter locally by profile, kind and world. |
+| `beginPrivateFile` | POST collection | Reserve the immutable input below or return current progress for identical input. Persist the UUID for retries. |
+| `uploadPrivateFileChunk` | PUT `/{snapshotId}/chunks/{index}` | Send canonical base64 and lowercase hex SHA-256 for exactly one 512 KiB chunk or the remaining tail. Only the next contiguous zero-based index or an identical retry is accepted. |
+| `completePrivateFile` | POST `/{snapshotId}:complete` with `{}` | Make the fully verified snapshot readable. Repetition returns the same completed snapshot. |
+| `downloadPrivateFileChunk` | GET `/{snapshotId}/chunks/{index}` | Read any completed chunk by index. Kernel and the helper both verify its SHA-256. |
+| `deletePrivateFile` | POST `/{snapshotId}:retire` with `{}` | Cancel or remove one snapshot. The helper follows up to 64 pages until `done` is true. |
+
+Begin accepts exactly `snapshotId`, `profileId`, `kind`, `worldId`, `parentId`, `bytes` and `sha256` (lowercase
+hex of the entire archive). Profile and world IDs have 1 to 128 ASCII letters, digits, hyphens or
+underscores. A `vn-save` has a null world ID. A `minecraft-world` requires a world ID. Inventory and
+successful begin and completion responses add `generation`, `createdAt`, `state` and `nextChunk`.
+
+Resume an `uploading` file at `nextChunk`. The final append verifies the full archive digest before
+committing. Resume a download at the first missing local chunk and verify the assembled file against
+the reviewed size and digest before importing. An interrupted deletion leaves a `deleting` entry whose
+`nextChunk` counts the remaining prefix. It accepts only further removal. A missing snapshot is already
+removed for this operation. Deleting a cloud snapshot never changes the local game or restore history.
+
+On 401 or 403 obtain fresh authorization for the same account before continuing. On 409 re-read the
+inventory and review changed identity, ancestry or position. On 413 review the quota or size limits.
+A 422 indicates integrity failure or conflicting wire key reuse. Preserve local data. Each command spends
+one ordinary write unit. After throttling (429), interruption or an uncertain response, refresh inventory
+before resuming. The client rejects redirects and returns only status in private service errors.
+
+## Storage and erasure
+
+Access stores private rows on the account's PostgreSQL home. The serializable command checks quota against
+at most 128 active entries. A unique account generation index serializes competing reservations. Active
+inventory uses a routed account prefix and at most 128 identity probes. Each append locks one snapshot,
+stores a single chunk and advances a 32-byte SHA-256 checkpoint in the same transaction. All non-final
+chunks end on compression block boundaries. A restart needs only the eight words and committed length.
+The checkpoint format depends on the pinned SHA-256 implementation. Verify resumed digests against an
+independent implementation when updating it.
+
+Each retirement transaction removes at most 64 chunks (32 MiB), starting from the end. The first page
+disables all further reads and uploads. The final page removes the metadata, including its digest.
+A spent identity keeps just the routed account, UUID and generation so delayed retries cannot recreate
+a deleted snapshot. Identity storage grows by one key per reservation until account erasure. Command
+receipts store a keyed request digest and a boolean acknowledgement. Events carry an empty payload.
+Replaying begin or complete rechecks current authorization and reads live progress, so historical
+receipts cannot return deleted metadata.
+
+The account fence denies further access. The native erasure worker consumes the chunk, metadata and
+identity inventories in that order in indexed pages of at most 100 keys. This includes partial uploads,
+interrupted deletions and spent IDs. Shared History records the
+owner for each command receipt and change event. Its account barrier and event dispatch requirements
+apply independently to these acknowledgements.
+
+[Kernel behavior tests](../../test/private-files/snapshots.test.ts) exercise the client through the
+mounted router with native Access and PostgreSQL. [Client fixtures](../../../../packages/client/tests/private-files.test.ts)
+cover response validation and private transport.

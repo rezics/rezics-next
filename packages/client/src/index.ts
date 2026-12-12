@@ -26,12 +26,26 @@ import type { KnowledgeCollaborationRoutes, KnowledgeCollaboratorRoutes } from '
 import type { KnowledgePortabilityAccounts, KnowledgePortabilityRoutes } from './knowledge-portability.ts';
 import type { subjectRoutes } from './kernel/semantic/http/subjects.ts';
 import type { ZoneSubjectListRoutes } from './kernel/zones/subjects.ts';
+import type { PrivateFileAccounts } from './private-files.ts';
 import type { ZoneDirectoryPage } from './kernel/zones/contract.ts';
 import type {
   PublicCollectionDiscoverySummary as LibraryCollectionDiscoveryCard,
   ViewerPersonalActionsPage,
 } from './kernel/library/contract/index.ts';
 
+export {
+  PRIVATE_FILE_CHUNK_BYTES,
+  PrivateFileError,
+  beginPrivateFile,
+  completePrivateFile,
+  deletePrivateFile,
+  downloadPrivateFileChunk,
+  listPrivateFiles,
+  uploadPrivateFileChunk,
+  type PrivateFileInput,
+  type PrivateFileSnapshot,
+  type PrivateFileList,
+} from './private-files.ts';
 export type {
   ContributionAttribution,
   DeletedContributionAttribution,
@@ -355,7 +369,7 @@ type ClientApp = Elysia<
           feedItems: InstalledFeedRoutes;
           hostedCatalogues: InstalledHostedCatalogueRoutes;
           knowledge: KnowledgePortabilityRoutes<KnowledgeCollaborationRoutes>;
-          accounts: KnowledgePortabilityAccounts<InstalledAccountRoutes>;
+          accounts: PrivateFileAccounts<KnowledgePortabilityAccounts<InstalledAccountRoutes>>;
           paymentMethods: InstalledBuyerPaymentMethodRoutes;
         }
       : KernelType['~Routes'][Prefix];

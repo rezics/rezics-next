@@ -58,6 +58,7 @@ export function commandHistoryKind(id: number): string | undefined {
 export const COMMAND_HISTORY_COVERAGE = Object.freeze({
   delivered: Object.freeze([
     'access.account.preferences',
+    'access.private_file.change',
     'library.entry.retention.purge',
     'content.board.watch',
     'content.watch.remove',

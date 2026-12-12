@@ -3781,6 +3781,10 @@ closes through this inventory. Its implementing capability must pass its named n
 
 ### Identity and allocation stores
 
+- [Private save storage](../private-files/README.md) binds each archive to the acting account. After the
+  account fence, native erasure removes `access.private_file_chunk`, `access.private_file` and
+  `access.private_file_identity` in indexed pages. Removal includes partial transfers and spent IDs.
+
 - `access.account`, subject profile: [the barrier](lifecycle-fence.sql) clears handle, name, avatars, biography,
   links, birth date, content preferences, suspension reason, registration and own operator/controller fields;
   public views and speaker listing become false. This is the immediate identity/write fence.
