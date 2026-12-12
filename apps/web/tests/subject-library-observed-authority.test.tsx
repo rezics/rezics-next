@@ -9,7 +9,7 @@ import type {
 import type { SubjectLabelMutationResult, searchSubjectLabels } from '../src/library/subject-labels';
 import * as start from '../.storybook/react-start';
 
-// UNRUN: composed owning UI regressions with the actual scoped viewer-exposure lifetime and BFF.
+// Composed owning UI regressions with the actual scoped viewer-exposure lifetime and BFF.
 // Only transport outcomes are deferred fixtures; native/browser acceptance remains deferred.
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
@@ -18,6 +18,7 @@ const window = new Window({ url: 'https://site.test/en/subjects/subject/reader',
 const globals = {
   window,
   document: window.document,
+  scrollTo: window.scrollTo.bind(window),
   navigator: window.navigator,
   HTMLElement: window.HTMLElement,
   HTMLDivElement: window.HTMLDivElement,
@@ -35,7 +36,6 @@ const globals = {
   getComputedStyle: window.getComputedStyle.bind(window),
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  scrollTo: () => {},
   IS_REACT_ACT_ENVIRONMENT: true,
 };
 const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -83,6 +83,12 @@ const sessionEnv = {
   SESSIONS: {
     idFromName: (name: string) => name,
     get: () => ({
+      credential: async () => ({
+        status: 'active',
+        subject: actualViewer,
+        csrfToken: actualCredential,
+        accessToken: `native-${actualViewer}`,
+      }),
       credentialIfFresh: async () => ({
         status: 'active',
         subject: actualViewer,
@@ -105,6 +111,12 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   expect(request.headers.get('authorization')).toBe(`Bearer native-${actualViewer}`);
   return Response.json({ admitted });
 }) as typeof fetch;
+const { createKernelClient } = await import('@rezics/client');
+const kernel = await import('../src/kernel/client');
+mock.module('../src/kernel/client', () => ({
+  ...kernel,
+  kernelClient: () => createKernelClient(sessionEnv.KERNEL_ORIGIN, { fetch: globalThis.fetch }),
+}));
 mock.module('../src/library/subject-slot-actions', () => ({
   mutateSubjectLibrarySlot: (input: Parameters<typeof hold>[1]) => hold(entries, input),
   mutateSubjectLabelAction: (input: Parameters<typeof hold>[1]) => hold(labels, input),
@@ -125,7 +137,8 @@ mock.module('@rezics/ui/undo-toast', () => ({
   undoToast: (_message: string, callback: () => void) => undos.push(callback),
 }));
 const { createRoot } = await import('react-dom/client');
-const { QueryClient, QueryClientProvider, notifyManager } = await import('@tanstack/react-query');
+const { QueryClient, notifyManager } = await import('@tanstack/react-query');
+const { LibraryQueryProvider } = await import('./helpers/library-query');
 const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
 const { SubjectLibrarySlot } = await import('../src/library/subject-slot-view');
 const { SubjectLibraryLeaf } = await import('../src/features/pages/subject-library-leaf');
@@ -143,6 +156,7 @@ const admitted = [
   'personal_library',
   'collections',
   'library_entry.restore',
+  'library_entry.delete',
   'library_label.assignment_list',
   'library_label.list',
   'library_label.create',
@@ -184,7 +198,7 @@ const baseline = (owner = 'A'): SubjectLibrarySlotData => ({
 });
 const page = (owner: string, query = '', next: string | null = null, cursor?: string): SearchPage => ({
   state: 'loaded',
-  labels: [{ id: id(21), name: `${owner} choice`, revision: 1 }],
+  labels: [{ id: id(22), name: `${owner} choice`, revision: 1 }],
   next,
   provenance: { viewer: owner, csrfToken: `csrf-${owner}`, query, ...(cursor ? { cursor } : {}) },
 });
@@ -221,9 +235,9 @@ async function paint(data = props.data) {
   await act(async () => {
     root.render(
       <StrictMode>
-        <QueryClientProvider client={client}>
+        <LibraryQueryProvider client={client}>
           <RouterProvider router={router} />
-        </QueryClientProvider>
+        </LibraryQueryProvider>
       </StrictMode>,
     );
     renderProps?.(props);
@@ -241,13 +255,22 @@ async function observe(owner: string, data?: SubjectLibrarySlotData) {
 }
 function button(text: string) {
   const node = [...window.document.querySelectorAll('button')].find((node) => node.textContent?.trim() === text);
-  expect(node).toBeDefined();
+  expect(node, text).toBeDefined();
   return node as unknown as HTMLButtonElement;
 }
 async function click(text: string) {
   await act(async () => {
     button(text).click();
   });
+}
+async function confirmRemoval() {
+  await click(m.library_subject_remove());
+  const review = host.querySelector('[data-entry-removal-review]')!;
+  const confirm = [...review.querySelectorAll('button')].find(
+    (button) => button.textContent?.trim() === m.library_subject_remove(),
+  );
+  expect(confirm).toBeDefined();
+  await act(async () => confirm!.click());
 }
 async function submit(selector: string) {
   await act(async () => {
@@ -280,6 +303,7 @@ async function openCollections() {
   await act(async () => {
     host.querySelector<HTMLButtonElement>('[data-add-to-collection]')!.click();
   });
+  await settle();
 }
 beforeEach(async () => {
   entries.length = labels.length = pickers.length = prefixes.length = pages.length = restores.length = undos.length = 0;
@@ -340,7 +364,7 @@ const retained = (node: unknown) => node as HTMLElement;
 test('Complete Subject Library entry labels and member chooser authority preserves current authority and exact uncertain operations across observed replacement and ABA', async () => {
   await ready();
   expect(host.textContent).toContain('A private label');
-  // Real native mappings: entry put/delete share personal_library, restore needs its exact operation.
+  // Entry removal and restoration need their exact operations.
   // A label gate changes only the label family, even before React has committed that cache replacement.
   const remove = button(m.library_subject_remove());
   const labelForm = retained(host.querySelector('[data-subject-label-remove]')!);
@@ -351,6 +375,7 @@ test('Complete Subject Library entry labels and member chooser authority preserv
     remove.click();
   });
   expect(labels).toHaveLength(0);
+  await act(async () => host.querySelector<HTMLButtonElement>('[data-entry-removal-review] button')!.click());
   expect(entries).toHaveLength(1);
   expect(host.querySelector('[data-add-to-collection]')).not.toBeNull();
   await act(async () =>
@@ -421,8 +446,8 @@ test('Complete Subject Library entry labels and member chooser authority preserv
     expect(option).toBeDefined();
     retained(option).click();
   });
-  expect(entries).toHaveLength(0);
-  expect(host.textContent).toContain('Plan to read');
+  expect(entries).toHaveLength(1);
+  expect(host.textContent).toContain('A private state');
   expect(host.textContent).toContain('Finished reading');
   await click(m.library_entry_review_save());
   expect(entries.at(-1)!.data).toMatchObject({
@@ -455,10 +480,12 @@ test('Complete Subject Library entry labels and member chooser authority preserv
   await act(async () => prefixes.at(-1)!.resolve(page('A', 'Existing')));
   await click('A choice');
   expect(labels).toHaveLength(0);
-  expect(host.querySelector('[data-subject-label-review]')?.textContent).toContain('Use the existing Label');
+  expect(host.querySelector('[data-subject-label-review]')?.textContent).toContain(
+    m.library_subject_label_review_existing_note(),
+  );
   await click(m.library_subject_label_review_apply());
-  expect(labels.at(-1)!.data).toMatchObject({ intent: 'capture-assign', labelId: id(21), idempotencyKey: id(32) });
-  await act(async () => labels.at(-1)!.resolve({ ok: true, assignment: { id: id(20), revision: 10 } }));
+  expect(labels.at(-1)!.data).toMatchObject({ intent: 'capture-assign', labelId: id(22), idempotencyKey: id(32) });
+  await act(async () => labels.at(-1)!.resolve({ ok: true, assignment: { id: id(23), revision: 1 } }));
   await openLabels();
   await labelName('New label');
   await act(async () =>
@@ -484,6 +511,7 @@ test('Complete Subject Library entry labels and member chooser authority preserv
   expect(host.textContent).toContain('New label');
   const form = host.querySelector('[data-subject-label-remove]:has(input[value="' + id(25) + '"])');
   await act(async () => retained(form).dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true })));
+  await click(m.library_subject_label_review_remove());
   expect(labels.at(-1)!.data).toMatchObject({ intent: 'unassign', assignmentId: id(25), revision: 1 });
   await act(async () =>
     labels.at(-1)!.resolve({ ok: true, assignment: { id: id(25), revision: 1 }, restoreRevision: 2 }),
@@ -496,8 +524,9 @@ test('Complete Subject Library entry labels and member chooser authority preserv
 
 test('Retained callbacks and late A work cannot dispatch, expose data, invalidate or unlock B; address and viewer ABA never revive A', async () => {
   await ready();
-  await click(m.library_subject_remove());
+  await confirmRemoval();
   await submit('[data-subject-label-remove]');
+  await click(m.library_subject_label_review_remove());
   await openLabels();
   await openCollections();
   await submit('form:has(input[name="slot"])');
@@ -505,7 +534,7 @@ test('Retained callbacks and late A work cannot dispatch, expose data, invalidat
   await observe('B', baseline('B'));
   await settle();
   expect(host.textContent).not.toContain('A private');
-  await click(m.library_subject_remove());
+  await confirmRemoval();
   expect(entries).toHaveLength(2);
   expect(entries[1]!.csrf).toBe('csrf-B');
   const invalidation = spyOn(client, 'invalidateQueries');
@@ -530,16 +559,22 @@ test('Retained callbacks and late A work cannot dispatch, expose data, invalidat
   expect(invalidation).not.toHaveBeenCalled();
   expect(routerInvalidation).not.toHaveBeenCalled();
   // A's finally cannot release B's current in-flight exclusion.
+  expect(button(m.library_subject_remove()).disabled).toBe(true);
   await click(m.library_subject_remove());
   expect(entries).toHaveLength(2);
   await act(async () => entries[1]!.resolve({ result: 'cleared', entry: null }));
-  expect(host.textContent).toContain(m.library_subject_cleared());
+  expect(host.textContent).toContain(m.library_entry_removal_no_undo());
   invalidation.mockRestore();
   routerInvalidation.mockRestore();
 
   await observe('A', baseline());
   await settle();
-  await click(m.library_subject_remove());
+  expect(host.querySelector('[data-subject-label-retry]')).toBeNull();
+  expect(host.querySelector('[data-subject-label-pending-origin]')?.textContent).toBe(
+    m.library_subject_label_pending_origin(),
+  );
+  expect(labels).toHaveLength(1);
+  await confirmRemoval();
   await act(async () =>
     entries[2]!.resolve({ result: 'cleared', entry: null, undo: { deletionId: id(61), revision: 12 } }),
   );
@@ -553,7 +588,7 @@ test('Retained callbacks and late A work cannot dispatch, expose data, invalidat
   expect(restores).toHaveLength(0);
   expect(host.querySelector('[data-library-entry]')).toBeNull();
   await ready(baseline());
-  await click(m.library_subject_remove());
+  await confirmRemoval();
   await act(async () =>
     entries[3]!.resolve({ result: 'cleared', entry: null, undo: { deletionId: id(62), revision: 13 } }),
   );
@@ -579,8 +614,9 @@ test('Retained callbacks and late A work cannot dispatch, expose data, invalidat
 test('Healthy rotation and equivalent refresh preserve independent uncertain entry, label and member intent, revisions and keys without automatic dispatch', async () => {
   const data = { ...baseline(), collectionsLoaded: true, collections: [collection('A')] };
   await ready(data);
-  await click(m.library_subject_remove());
+  await confirmRemoval();
   await submit('[data-subject-label-remove]');
+  await click(m.library_subject_label_review_remove());
   await openCollections();
   await click('A private Collection2');
   await click(m.library_subject_add_confirm());
@@ -598,10 +634,15 @@ test('Healthy rotation and equivalent refresh preserve independent uncertain ent
   await settle();
   await act(async () => client.setQueryData(scopedKey(), { subject: 'A', admitted: [...admitted] }));
   await settle();
+  await ready({ ...data, csrfToken: 'rotated', provenance: { ...baseline().provenance!, csrfToken: 'rotated' } });
   expect(entries).toHaveLength(2);
   expect(labels).toHaveLength(1);
   const retries = () =>
-    [...host.querySelectorAll('button')].filter((node) => node.textContent?.trim() === m.library_selection_retry());
+    [...host.querySelectorAll('button')].filter((node) =>
+      [m.library_selection_retry(), m.library_entry_removal_retry(), m.library_subject_label_retry_original()].includes(
+        node.textContent?.trim() ?? '',
+      ),
+    );
   expect(retries()).toHaveLength(3);
   await act(async () => {
     for (const node of retries()) retained(node).click();
@@ -612,7 +653,7 @@ test('Healthy rotation and equivalent refresh preserve independent uncertain ent
   expect(entries[3]!.data).toEqual(member);
   expect(labels[1]!.data).toEqual(label);
   expect([entries[2]!.csrf, entries[3]!.csrf, labels[1]!.csrf]).toEqual(['csrf-A', 'csrf-A', 'csrf-A']);
-  // Already-dispatched writes keep their real result when an equivalent refresh retires the UI callback.
+  // The retired entry review cannot apply a response to a new read. Label and member commands retain their receipts.
   await act(async () => client.setQueryData(scopedKey(), { subject: 'A', admitted: [...admitted] }));
   await act(async () => {
     entries[2]!.resolve({ result: 'cleared', entry: null });
@@ -622,7 +663,10 @@ test('Healthy rotation and equivalent refresh preserve independent uncertain ent
   await act(async () => {
     for (const node of retries()) retained(node).click();
   });
-  expect(entries).toHaveLength(4);
+  expect(entries).toHaveLength(5);
+  expect(entries[4]!.data).toEqual(entry);
+  expect(entries[4]!.csrf).toBe('csrf-A');
+  await act(async () => entries[4]!.resolve({ result: 'cleared', entry: null }));
   expect(labels).toHaveLength(2);
   expect(host.textContent).toContain(m.library_subject_collection_added());
   expect(host.querySelector('[data-subject-label-chip]')).toBeNull();
