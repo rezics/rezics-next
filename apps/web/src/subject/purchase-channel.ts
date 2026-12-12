@@ -1,4 +1,4 @@
-import { gameDestinationUrl } from '@rezics/definitions/contract';
+import { catalogueDestinationUrl } from '@rezics/definitions/contract';
 import { createContext, type MouseEventHandler } from 'react';
 
 export type PurchaseChannel = Readonly<{
@@ -15,7 +15,7 @@ export type PurchaseChannel = Readonly<{
   };
 }>;
 
-export const purchaseDestination = gameDestinationUrl;
+export const purchaseDestination = catalogueDestinationUrl;
 
 /** Standalone game listings keep the holder's admission, source links and keyboard return. */
 export const GameStoreContext = createContext<{ subjectId: string; stores: PurchaseChannel[] } | null>(null);
