@@ -27,7 +27,8 @@ JOIN LATERAL (
  LIMIT 1
 ) locator ON true
 JOIN LATERAL (
- SELECT operation FROM semantic.fact WHERE route=wanted.route AND subject_id=wanted.id AND slot_id=locator.slot_id
+ SELECT operation, kind, body, statement_id, recorded_transaction_id
+ FROM semantic.fact WHERE route=wanted.route AND subject_id=wanted.id AND slot_id=locator.slot_id
    AND route>=wanted.home*16 AND route<(wanted.home+1)*16 ORDER BY log_seq DESC LIMIT 1
 ) head ON true
 LEFT JOIN LATERAL (
@@ -42,11 +43,18 @@ LEFT JOIN LATERAL (
 ) global_adoption ON true
 JOIN LATERAL (
  SELECT compact.body, r.release, r.revision FROM (
-   SELECT body, operation, recorded_transaction_id FROM semantic.fact
-   WHERE route=wanted.route AND subject_id=wanted.id AND slot_id=locator.slot_id AND statement_id=wanted.candidate
+   -- Recheck this snapshot's own head after the projection wait.
+   SELECT head.body, head.operation, head.recorded_transaction_id
+   WHERE head.statement_id=wanted.candidate AND head.kind='statement'
+   UNION ALL
+   (
+     SELECT body, operation, recorded_transaction_id FROM semantic.fact
+     WHERE route=wanted.route AND subject_id=wanted.id AND slot_id=locator.slot_id AND statement_id=wanted.candidate
+       AND head.statement_id IS DISTINCT FROM wanted.candidate
        AND statement_id IS NOT NULL AND kind='statement'
-     AND head.operation<>'expand' AND route>=wanted.home*16 AND route<(wanted.home+1)*16
-   ORDER BY log_seq DESC LIMIT 1
+       AND head.operation<>'expand' AND route>=wanted.home*16 AND route<(wanted.home+1)*16
+     ORDER BY log_seq DESC LIMIT 1
+   )
  ) compact
  JOIN LATERAL (
    SELECT release,revision FROM semantic.revision WHERE route=wanted.route AND subject_id=wanted.id

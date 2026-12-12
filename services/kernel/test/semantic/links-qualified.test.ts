@@ -133,6 +133,9 @@ test('native links and relations preserve each credit qualifier and stored relea
   expect(incoming.response.status).toBe(200);
   expect(incoming.body.links).toHaveLength(2);
   const assertions = incoming.body.links.map((row: any) => row.assertion);
+  // The latest fact in this author slot can prove only the second credit.
+  // The earlier statement must retain its own identity, qualifiers and release.
+  expect(assertions).toEqual(source.statements['schema:author']);
   expect(
     assertions.map(
       (assertion: any) => assertion.qualifiers.find((q: any) => q.property.id === 'wdt:P1932').value.content,
