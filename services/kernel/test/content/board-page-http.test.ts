@@ -1,3 +1,5 @@
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { realmBoardWorld } from './realm-board-create-support.ts';
@@ -125,12 +127,42 @@ test('Board projects only the producer count and source head while retaining its
   });
 });
 
-test.serial('the mounted opening page combines current Realm context and a disclosed discussion card', async () => {
-  const createdBoard = await world.board();
-  expect(createdBoard.response.status).toBe(201);
-  const boardId = createdBoard.value.board.id as string;
-  const createdThread = await world.checked('POST', '/v1/threads', {
+async function publication(placeId = world.realm.realmId) {
+  const boardId = await readPublicationPolicy(world.db.pool, { placeId, kind: 'discussion' }, Date.now() + 30_000);
+  if (!boardId) throw new Error('Missing discussion policy');
+  const access = world.kernel.testAccess;
+  const deadline = Date.now() + 60_000;
+  const actor = await access.authenticate(world.owner.bearer, { pool: world.db.pool, deadline });
+  const deps = {
+    cursorNow: () => Date.now(),
+    clock: () => new Date(),
+    pool: world.db.pool,
+    access,
+    tokens: testTokens(),
+    routeKey: world.routeKey,
+    realmParticipation: createRealmParticipationCheck({
+      clock: () => new Date(),
+      pool: world.db.pool,
+      access,
+      deadlineNow: () => Date.now(),
+    }),
+  };
+  const read = createBoardPageReader(deps);
+  return {
+    placeId,
     boardId,
+    actor,
+    deadline,
+    deps,
+    opening: (cursor?: string) => read(boardId, { actor, deadline }, { sort: 'new', ...(cursor ? { cursor } : {}) }),
+  };
+}
+
+test.serial('the mounted publication and native opening disclose the same discussion and Realm context', async () => {
+  const { placeId, boardId, opening } = await publication();
+  const createdThread = await world.checked('POST', '/v1/threads', {
+    placeId,
+    kind: 'discussion',
     title: 'Opening page discussion',
     body: fromPlainText('A useful opening post.'),
     licence: 'MIT',
@@ -138,30 +170,20 @@ test.serial('the mounted opening page combines current Realm context and a discl
     visibility: 'published',
   });
 
-  const result = await world.call('GET', `/v1/audiences/${boardId}/page`);
-  expect(result.response.status).toBe(200);
-  expect(Object.keys(result.value).sort()).toEqual(
-    [
-      'board',
-      'pinRevision',
-      'pinnedThreads',
-      'threads',
-      'next',
-      'rankRefreshedAt',
-      'reactionsAsOf',
-      'viewer',
-      'actions',
-    ].sort(),
-  );
-  expect(result.value.board).toMatchObject({
+  const path = `/v1/publication-places/${placeId}/threads?kind=discussion`;
+  const mounted = await world.call('GET', path);
+  expect(mounted.response.status, mounted.text).toBe(200);
+  expect(mounted.value).toMatchObject({ placeId, threads: [{ id: createdThread.thread.id }], next: null });
+  const result = await opening();
+  expect(result.board).toMatchObject({
     id: boardId,
     realmId: world.realm.realmId,
     community: { realmId: world.realm.realmId, rules: { state: expect.any(String) } },
   });
-  expect(result.value.pinnedThreads).toEqual([]);
-  expect(result.value.pinRevision).toBe('0');
-  expect(result.value.threads).toHaveLength(1);
-  expect(result.value.threads[0]).toMatchObject({
+  expect(result.pinnedThreads).toEqual([]);
+  expect(result.pinRevision).toBe('0');
+  expect(result.threads).toHaveLength(1);
+  expect(result.threads[0]).toMatchObject({
     thread: {
       id: createdThread.thread.id,
       title: 'Opening page discussion',
@@ -180,8 +202,8 @@ test.serial('the mounted opening page combines current Realm context and a discl
     comments: { state: 'unavailable' },
     actions: { share: 'available' },
   });
-  expect(result.value.next).toBeNull();
-  const invalid = await world.call('GET', `/v1/audiences/${boardId}/page?sort=oldest`);
+  expect(result.next).toBeNull();
+  const invalid = await world.call('GET', `${path}&sort=unsupported`);
   expect(invalid.response.status).toBe(400);
   expect(invalid.value.code).toBe('invalid_request');
 });
@@ -189,14 +211,18 @@ test.serial('the mounted opening page combines current Realm context and a discl
 test.serial(
   'opening and continuation carry the observed generation and reject pin ABA during hydration',
   async () => {
-    const conceptId = await world.subject('skos:Concept', world.schemeId);
-    const created = await world.board(conceptId);
-    expect(created.response.status).toBe(201);
-    const boardId = created.value.board.id as string;
+    const { realm } = await world.checked('POST', '/v1/realms', {
+      title: 'Pin generation',
+      summary: 'Pin generation',
+      visibility: 'public',
+      contextId: GLOBAL_CONTEXT,
+    });
+    const { placeId, boardId, opening, actor, deadline, deps } = await publication(realm.realmId);
     const threads: string[] = [];
     for (let index = 0; index < 22; index++) {
       const createdThread = await world.checked('POST', '/v1/threads', {
-        boardId,
+        placeId,
+        kind: 'discussion',
         title: `Generation discussion ${index}`,
         body: fromPlainText('An observed opening.'),
         licence: 'MIT',
@@ -205,57 +231,36 @@ test.serial(
       });
       threads.push(createdThread.thread.id);
     }
-    const pinPath = `/v1/audiences/${boardId}/threads/${threads[0]}/pin`;
-    await world.checked('POST', pinPath, { pinned: true }, 200);
-    const path = `/v1/audiences/${boardId}/page?sort=new`;
-    const initial = await world.call('GET', path);
-    expect(initial.response.status).toBe(200);
-    expect(initial.value.pinRevision).toBe('1');
-    expect(initial.value.pinnedThreads.map((card: any) => card.thread.id)).toEqual([threads[0]]);
-    expect(initial.value.threads).toHaveLength(20);
-    expect(initial.value.next).toBeString();
-    const continued = await world.call('GET', `${path}&cursor=${encodeURIComponent(initial.value.next)}`);
-    expect(continued.response.status).toBe(200);
-    expect(continued.value.pinRevision).toBe(initial.value.pinRevision);
-    expect(continued.value.pinnedThreads).toEqual([]);
-    expect(continued.value.threads).toHaveLength(1);
-
-    const access = world.kernel.testAccess;
-    const deadline = Date.now() + 60_000;
-    const actor = await access.authenticate(world.owner.bearer, { pool: world.db.pool, deadline });
+    const pinPath = `/v1/publication-places/${placeId}/pins/${threads[0]}?kind=discussion`;
+    await world.checked('PUT', pinPath, { pinned: true }, 200);
+    const initial = await opening();
+    expect(initial.pinRevision).toBe('1');
+    expect(initial.pinnedThreads.map((card) => card.thread.id)).toEqual([threads[0]!]);
+    expect(initial.threads).toHaveLength(20);
+    expect(initial.next).toBeString();
+    const continued = await opening(initial.next!);
+    expect(continued.pinRevision).toBe(initial.pinRevision);
+    expect(continued.pinnedThreads).toEqual([]);
+    expect(continued.threads).toHaveLength(1);
     let changed = false;
     const read = createBoardPageReader({
-      cursorNow: () => Date.now(),
-      clock: () => new Date(),
-      pool: world.db.pool,
-      access,
-      tokens: testTokens(),
-      routeKey: world.routeKey,
-      realmParticipation: createRealmParticipationCheck({
-        clock: () => new Date(),
-        pool: world.db.pool,
-        access,
-        deadlineNow: () => Date.now(),
-      }),
+      ...deps,
       async readConversationActivityBatch() {
         if (!changed) {
           changed = true;
-          await world.checked('POST', pinPath, { pinned: false }, 200);
-          await world.checked('POST', pinPath, { pinned: true }, 200);
+          await world.checked('PUT', pinPath, { pinned: false }, 200);
+          await world.checked('PUT', pinPath, { pinned: true }, 200);
         }
         return { items: [], anchors: [] };
       },
     });
     // The only pin returns to the same position, leaving the visible page identical.
     await expect(read(boardId, { actor, deadline }, { sort: 'new' })).rejects.toBeInstanceOf(BoardOpeningChangedError);
-    const obsolete = await world.call('GET', `${path}&cursor=${encodeURIComponent(initial.value.next)}`);
-    expect(obsolete.response.status).toBe(400);
-    expect(obsolete.value.code).toBe('invalid_cursor');
-    const restarted = await world.call('GET', path);
-    expect(restarted.response.status).toBe(200);
-    expect(restarted.value.pinRevision).toBe('3');
+    await expect(opening(initial.next!)).rejects.toThrow('Invalid content cursor');
+    const restarted = await opening();
+    expect(restarted.pinRevision).toBe('3');
     changed = false;
-    await expect(read(boardId, { actor, deadline }, { sort: 'new', cursor: restarted.value.next })).rejects.toThrow(
+    await expect(read(boardId, { actor, deadline }, { sort: 'new', cursor: restarted.next! })).rejects.toThrow(
       'Invalid content cursor',
     );
   },
