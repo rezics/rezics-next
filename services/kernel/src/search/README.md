@@ -2511,12 +2511,30 @@ A complete window with a visible successor retains the original ordered raw hits
 prepared segments. Search commits the exact original grant, attempt, request digest and expiry
 locator before returning the authenticated cursor. Erasure admission and the physical publication
 lock cover adoption through commit. The saved window has its own expiry and can outlive the original
-grant. Its continuation reopens the same rank and exact request. The bounded Book change history
-allows disjoint writes while the fresh disclosure snapshot confirms the current cut and owners. Such
-a continuation preserves the original score order even when new ranking requests see a changed
-scoring corpus. A lost observation, moved Book view, or eligible changed candidate requires
-restart. An unproven change interval returns readiness while the original cursor stays in custody.
-Native retained-copy erasure and the expiry worker scrub the same segments and observation.
+grant. Native retained-copy erasure and the expiry worker scrub the same segments and observation.
+
+### Complete Book continuations
+
+[Discovery](discovery-query.md#request-ordering-and-currentness) fixes membership and score order
+at the exhaustive opening. Authenticate the principal and request before dispatch. Replay the complete
+[stock execution](stock-book-rank-window.ts) or [prepared segments](book-rank-window.ts) under the
+original observation and expiry. A roster member opening page one still checks current index membership.
+An authenticated continuation needs no new engine comparison against unrelated pending or settled copies.
+
+On the same read-only snapshot as FINAL, check the original index UUID, allocation, restore lineage,
+identity writers and four repair lanes. Each original lane tip must still lie between the current history
+floor and tip. Probe one Discovery copy primary key per raw candidate, including previously consumed and
+filtered candidates. Require the original source position, settlement, a live copy and a rank stamp at
+or below that lane's opening tip. A same-version repair receives a new stamp. Missing evidence, a changed
+original, custody loss or an unknown writer prevents disclosure. Keep current Source parent, identity,
+privacy, Access, membership, presentation and capability checks. A pending owner can still refuse a page.
+
+The [HTTP case](../../test/search/book-word-filter-http.test.ts) opens a cursor, publishes a matching
+Book, then compares the new first search and old continuation. The [grant case](../../test/search/book-rank-grant-custody.test.ts)
+covers pending and settled copies beyond the old change budget, an original under repair and lost history.
+Native execution and capacity under publication remain open.
+
+### Rank receiver lifetime and replacement
 
 Same-host termination requires a single-node Linux x86-64 receiver. Its supervisor keeps one
 nonreplaceable host-local lock file mounted read-only at `/run/rezics-book-rank.lock` for the lifetime

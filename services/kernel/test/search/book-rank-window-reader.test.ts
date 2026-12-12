@@ -174,12 +174,6 @@ function fixture(nativeReply?: (index: string) => unknown) {
                       attempt: 'original-attempt',
                       rawDigest: createHash('sha256').update(canonicalize(retainedHits)!).digest('hex'),
                       rawCount: retainedHits.length,
-                      stableCut: {
-                        allocation: target.incarnation,
-                        lineage: 'book-copy-cut',
-                        lanes: ['0', '0', '0', '0'],
-                      },
-                      globalCutUnavailable: false,
                     },
                   ]
                 : [],
@@ -211,12 +205,16 @@ function fixture(nativeReply?: (index: string) => unknown) {
                   erasureRevision: '0',
                   writerRevision: '0',
                   originalCut: cut,
-                  currentCut: cut,
+                  currentCut: null,
                   binding: parent,
                   keyword: includeDirectOpeningScope ? keywordIdentityRows(keywordCount)[0] : null,
                 },
               ],
             };
+          }
+          if (query.name === 'search_discovery_book_rank_delta_v6') {
+            stockOpenings.push(query.name);
+            return { rows: [] };
           }
           if (query.name === 'stock_book_rank_disclosure_v1') {
             const examined = JSON.parse(query.values?.at(-3) as string).length;
@@ -559,6 +557,25 @@ test('a keyword alias published after a retained Book rank opens prevents FINAL 
       );
     }),
   ).rejects.toMatchObject({ code: 'search_restart_required' });
+});
+
+test('a page-one borrower still needs current membership when the same retained rank can resume', async () => {
+  const f = fixture();
+  const resume = f.stockContinuation();
+  const deadline = Date.now() + 5_000;
+  const member = { id: crypto.randomUUID(), deadline };
+  expect(await f.visit({ resume, deadline })).toBeDefined();
+  await expect(
+    f.visit({
+      deadline,
+      stockFirst: { rank: { queried: resume.queried, execution: resume.execution }, member, group: [member] },
+    }),
+  ).rejects.toMatchObject({ code: 'index_not_ready' });
+  expect(f.stockOpenings).toEqual([
+    'stock_book_rank_opening_v1',
+    'stock_book_rank_opening_v1',
+    'search_discovery_book_rank_delta_v6',
+  ]);
 });
 
 test.each([

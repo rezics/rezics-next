@@ -22,7 +22,7 @@ import {
   BOOK_RANK_WINDOW_LIMIT,
   adoptBookRankWindow,
   bookRankParentDigest,
-  bookRankWindowCutCurrent,
+  bookRankWindowCurrent,
   newBookRankWindowCursor,
   readBookRankWindowHits,
   readCurrentBookRankWindow,
@@ -516,22 +516,23 @@ export function createBookRankWindowReader(
     )
       return;
 
-    // An unchanged exact copy already owns the saved rank. Inspect change history only after that cut moves.
+    // A first-page borrower still needs current membership. An authenticated
+    // continuation will check every original on the final disclosure snapshot.
     const stableCut =
-      saved?.stableCut ??
-      (stock && isDeepStrictEqual(stock.row.currentCut, stock.row.originalCut) ? stock.row.originalCut : undefined);
+      stockFirst && stock && isDeepStrictEqual(stock.row.currentCut, stock.row.originalCut)
+        ? stock.row.originalCut
+        : undefined;
     const currentCut =
-      retained && !stableCut
+      stockFirst && stock && !stableCut
         ? await readDiscoveryBookRankDelta({
-            queried: retained.queried,
+            queried: stockFirst.rank.queried,
             target,
             registry,
             capture: plan,
             requestCapture,
             meaning: projection,
             remainingInputs: 160,
-            retainedWindow: !stock,
-            ...((saved?.globalCutUnavailable || stock?.row.originalCut.scope === true) && { scoped: true }),
+            scoped: stock.row.originalCut.scope === true,
             reserve() {},
             read: (statement, values) =>
               withBoundedReadConnection(pool, deadline, (client) => client.query({ ...statement, values })),
@@ -550,8 +551,11 @@ export function createBookRankWindowReader(
       throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
     const confirmedCut =
       stableCut ??
-      (currentCut && 'cuts' in currentCut ? currentCut.cuts?.current : undefined) ??
-      (currentCut?.status === 'stable' ? stock?.row.originalCut : undefined);
+      (currentCut?.status === 'disjoint'
+        ? currentCut.cuts.current
+        : currentCut?.status === 'stable'
+          ? stock?.row.originalCut
+          : undefined);
 
     // The native guard must bound the complete raw ranked window before scoring.
     let receipt: SignedRankResult | undefined;
@@ -707,12 +711,12 @@ export function createBookRankWindowReader(
             meaning.head,
             binding.parent,
           ];
-          if (stockRead && stock && confirmedCut) {
+          if (stockRead && stock) {
             const rank = stockBookRankWindowProof(
               target.prefix,
               stockRead,
               requestCapture,
-              stock.row,
+              stock,
               confirmedCut,
               deadline,
             );
@@ -725,15 +729,7 @@ export function createBookRankWindowReader(
             }
           } else {
             const rankCurrent = resume
-              ? saved &&
-                confirmedCut &&
-                (await bookRankWindowCutCurrent(client, {
-                  cursor: resume,
-                  window: saved,
-                  capture: requestCapture,
-                  current: confirmedCut,
-                  deadline,
-                }))
+              ? saved && (await bookRankWindowCurrent(client, { cursor: resume, window: saved, hits, deadline }))
               : fresh && (await bookRankGrantCurrentForDisclosure(client, fresh, fresh.erasureRevision));
             if (!rankCurrent || (await keywordBasis(client)) !== basis)
               throw new ProblemError('search_restart_required');

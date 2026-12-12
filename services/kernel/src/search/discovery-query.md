@@ -100,6 +100,15 @@ The engine assigns one sequence to every kind. `id` order breaks ties by UUID, k
 eligibility and current disclosure before publication. A withdrawn result cannot be carried onto a continuation.
 Same-UUID hits remain distinct when their registered kinds or canonical identities differ.
 
+For an anonymous Book relevance search with one tag and a word-count range, an authenticated
+`complete-book-window` cursor follows the original sequence for the remaining lifetime of that search.
+Only an exhaustive rank of at most 32 raw candidates qualifies. A Book published or newly eligible after
+the first page can join a new search. It cannot move, remove or add a row in that sequence. Recheck all
+originals, the current request, reader, view and disclosure on every page. Refuse an unproved page without
+returning results or a successor. A changed original can force a restart even if the reader already passed
+it. First-page readers, including readers sharing an opening, and non-exhaustive cursors keep their
+existing publication rules. [Retained rank checks](README.md#complete-book-continuations)
+
 Kind counts are never inferred from a producer census, engine bucket, index row count or page length. The initial
 page may show only a certified positive lower bound from current returned witnesses; otherwise the count is
 unavailable. Continuations and incomplete kind-filter populations keep counts unavailable.

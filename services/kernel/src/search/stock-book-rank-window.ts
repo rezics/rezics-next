@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { BookRankWindowCursor } from './discovery-service.ts';
 import type { DiscoveryEngineHit } from './discovery.ts';
 import { decode, encode, tree } from './public-filter-codec.ts';
-import { BOOK_RANK_WINDOW_LIMIT, isBookHit } from './book-rank-window.ts';
+import { BOOK_RANK_WINDOW_LIMIT, isBookHit, retainedBookCopies, retainedBookCopiesSql } from './book-rank-window.ts';
 import type { BookKeywordPruning } from './book-keyword-pruning.ts';
 import type { CustodyUse } from './public-filter-custody-contract.ts';
 import type { AuthoritativeTime } from '../command/command.ts';
@@ -243,7 +243,8 @@ const readRank = `WITH retained AS (
   SELECT retained.payload,retained.count,retained.registration,retained.expires_at::text AS "expiresAt",
     retained.original AS "originalCut",
     a.erasure_revision::text AS "erasureRevision",coalesce(w.revision::text,'0') AS "writerRevision",
-    CASE WHEN $12::boolean OR retained.original @> '{"scope":true}'::jsonb
+    CASE WHEN $13::jsonb IS NULL THEN NULL
+      WHEN $12::boolean OR retained.original @> '{"scope":true}'::jsonb
       THEN search.discovery_book_rank_registered_cut($4,$5,$6,$8)
       ELSE search.discovery_book_rank_copy_cut($4,$5) END AS "currentCut"
   FROM retained JOIN search.book_rank_admission a ON a.singleton
@@ -261,7 +262,8 @@ export function prepareStockBookRankWindow(
 ) {
   const cursor = 'member' in read ? read.rank : read;
   const member = 'member' in read ? read.member : undefined;
-  if (cursor.queried.snapshot.kind !== 'pit' || (member && member.deadline !== deadline)) return;
+  if (cursor.queried.snapshot.kind !== 'pit') return;
+  if ('member' in read ? member?.deadline !== deadline : !Number.isInteger(read.consumed) || read.consumed < 1) return;
   const values = coordinates(cursor, capture, deadline);
   return {
     text: readRank,
@@ -273,7 +275,7 @@ export function prepareStockBookRankWindow(
       member ? JSON.stringify(tree(member, 'value')) : null,
     ],
     decode(row: StockRankRow | undefined) {
-      if (!row || ('consumed' in read && (read.consumed < 1 || read.consumed >= row.count))) return;
+      if (!row || ('consumed' in read && read.consumed >= row.count)) return;
       const window = decode<{
         parent: string | null;
         before: unknown;
@@ -295,7 +297,7 @@ export function prepareStockBookRankWindow(
         isBookHit(value, cursor.queried.consumer.physicalTarget),
       );
       if (hits.length !== window.raw.length || new Set(hits.map(({ key }) => key.id)).size !== hits.length) return;
-      return { row, hits, keywordPruning: window.keywordPruning };
+      return { row, hits, copies: retainedBookCopies(hits), keywordPruning: window.keywordPruning };
     },
   };
 }
@@ -304,19 +306,24 @@ export function stockBookRankWindowProof(
   prefix: string,
   read: BookRankWindowCursor | StockBookRankBorrow,
   capture: string,
-  previous: StockRankRow,
-  cut: Readonly<Record<string, unknown>>,
+  stock: Readonly<{ row: StockRankRow; copies: string }>,
+  cut: Readonly<Record<string, unknown>> | undefined,
   deadline: number,
 ) {
   const cursor = 'member' in read ? read.rank : read;
   const member = 'member' in read ? read.member : undefined;
-  if (member && member.deadline !== deadline) return;
+  if ('member' in read && (member?.deadline !== deadline || !cut)) return;
+  const previous = stock.row;
   const values = coordinates(cursor, capture, deadline);
+  // A roster member is still opening page one. Only an authenticated cursor
+  // can rely on the original rank without re-proving current membership.
   return {
     text: `SELECT 1 FROM (${readRank}) stock
        WHERE stock.payload=$14 AND stock."erasureRevision"=$15 AND stock."writerRevision"=$16
          AND stock."originalCut"=$17::jsonb
-         AND CASE WHEN stock."currentCut" IS NULL THEN false
+         AND CASE WHEN $13::jsonb IS NULL THEN
+             ${retainedBookCopiesSql('stock')}
+           WHEN stock."currentCut" IS NULL THEN false
            WHEN stock."currentCut"=$18::jsonb THEN true
            ELSE search.discovery_book_pit_open_excludes($4,$6,$18::jsonb,stock."currentCut",$8)
          END`,
@@ -324,13 +331,14 @@ export function stockBookRankWindowProof(
       ...values,
       `close:${prefix}`,
       observationHash(values[1]),
-      cut.scope === true,
+      cut?.scope === true,
       member ? JSON.stringify(tree(member, 'value')) : null,
       previous.payload,
       previous.erasureRevision,
       previous.writerRevision,
       JSON.stringify(previous.originalCut),
-      JSON.stringify(cut),
+      cut ? JSON.stringify(cut) : null,
+      stock.copies,
     ],
   };
 }

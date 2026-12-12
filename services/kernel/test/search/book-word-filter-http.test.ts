@@ -845,6 +845,9 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
     expect(restarted.body.code).toBe('search_restart_required');
     exactHits(page(await send(10), selected.generation).hits, ordered);
 
+    const beforeCreate = page(await send(1), selected.generation);
+    exactHits(beforeCreate.hits, ordered.slice(0, 1));
+    expect(beforeCreate.next).toEqual(expect.any(String));
     const createKey = discoveryKey();
     const createInput = {
       type: 'schema:Book',
@@ -913,6 +916,14 @@ test('ordinary Book filter HTTP serves exact pages and current details across a 
       'New Book acknowledgement to exact ranked page',
       JSON.stringify({ elapsedMs: performance.now() - acknowledged }),
     );
+    // A new matching Book joins a fresh search, never an already ranked visit.
+    sql.mockClear();
+    const afterCreate = page(await send(1, beforeCreate.next!), selected.generation);
+    exactHits(afterCreate.hits, ordered.slice(1));
+    expect(afterCreate.next).toBeNull();
+    expect(queries('stock_book_rank_disclosure_v1')).toHaveLength(1);
+    expect(queries('search_discovery_book_rank_delta_v6')).toHaveLength(0);
+    expect(queries('search_discovery_book_rank_delta_scoped_v3')).toHaveLength(0);
     const replayed = await create();
     expect(replayed.status, JSON.stringify(replayed.body)).toBe(201);
     expect(replayed.body).toEqual(created.body);

@@ -4,6 +4,7 @@ import type { Pool, PoolClient } from 'pg';
 import { withBoundedCommandConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { routeOf } from '../route/route.ts';
+import { rankRestoreLineage } from './discovery-rank-birth.ts';
 import { bookRankGrantCurrentForDisclosure } from './book-rank-grant-custody.ts';
 import type { BookRankWindowCursor } from './discovery-service.ts';
 import type { DiscoveryEngineHit } from './discovery.ts';
@@ -28,8 +29,6 @@ type SavedWindow = {
   attempt: string;
   rawDigest: string;
   rawCount: number;
-  stableCut: Readonly<Record<string, unknown>> | null;
-  globalCutUnavailable: boolean;
 };
 
 export function bookRankParentDigest(parent: string): string {
@@ -160,9 +159,7 @@ export async function readCurrentBookRankWindow(
     `SELECT g.id,g.erasure_revision::text AS "erasureRevision",o.registration,
        writer.revision::text AS "writerRevision",
        w.parent_digest AS "parentDigest",w.request_digest AS "requestDigest",w.attempt,
-       w.raw_digest AS "rawDigest",w.raw_count AS "rawCount",
-       CASE WHEN rank_cut.unchanged THEN g.publication->'cut' END AS "stableCut",
-       rank_cut.unchanged IS NULL AS "globalCutUnavailable"
+       w.raw_digest AS "rawDigest",w.raw_count AS "rawCount"
      FROM search.book_rank_window w
      JOIN search.public_filter_observation o USING (partition_no,observation)
      JOIN search.book_rank_grant g ON g.id=w.grant_id
@@ -172,10 +169,6 @@ export async function readCurrentBookRankWindow(
        (o.partition_no,o.registration,o.prepared_build,o.prepared_generation)
      JOIN search.public_filter_registration r ON (r.partition_no,r.id)=(o.partition_no,o.registration)
      JOIN search.public_filter_target t ON (t.partition_no,t.physical_target)=(r.partition_no,r.physical_target)
-     CROSS JOIN LATERAL (
-       SELECT search.discovery_book_rank_copy_cut(g.physical_target,g.index_uuid)=g.publication->'cut' AS unchanged
-       OFFSET 0
-     ) rank_cut
      WHERE (w.partition_no,w.observation,o.prepared_build,o.queried,r.consumer)=(0,$1,$2,$3,$4)
        AND (r.physical_target,t.incarnation)=(g.physical_target,g.index_uuid)
        AND (r.physical_target,t.incarnation)=($5,$6)
@@ -247,44 +240,82 @@ export async function readBookRankWindowHits(client: PoolClient, cursor: BookRan
   return hits;
 }
 
-/** Recheck mutable custody and the compared cut on the same snapshot as the original Source parent. */
-export async function bookRankWindowCutCurrent(
+/** Only use after replaying an exhaustive, authenticated rank. Every raw original,
+ * even a consumed or filtered row, must still have its exact settled copy.
+ * A history loss or unknown identity writer invalidates the whole window. */
+export function retainedBookCopiesSql(source: 'prepared' | 'stock') {
+  const coordinates =
+    source === 'prepared'
+      ? "($10::text,$15::text,issued.publication->'cut',$16::jsonb)"
+      : '($4::text,$5::text,stock."originalCut",$19::jsonb)';
+  return `EXISTS (
+    WITH retained(physical,index_uuid,original,hits) AS (
+      VALUES ${coordinates}
+    ), allocation AS MATERIALIZED (
+      SELECT r.*,g.prefix,g.generation
+      FROM retained r
+      JOIN search.discovery_generation g ON g.partition_no=0
+        AND g.prefix=regexp_replace(r.physical,'discovery-g[1-9][0-9]*$','')
+        AND g.generation=substring(r.physical from 'discovery-g([1-9][0-9]*)$')::bigint
+        AND g.index_uuid=r.index_uuid AND g.incarnation::text=r.original->>'allocation'
+        AND g.state IN ('ready','active','retiring')
+      JOIN dbos.workflow_writer_fence_domain d ON d.singleton
+        AND (r.original->>'lineage')=(${rankRestoreLineage}||'/book-facets-v1')
+      WHERE jsonb_array_length(r.original->'lanes')=4
+        AND jsonb_array_length(r.hits) BETWEEN 2 AND ${BOOK_RANK_WINDOW_LIMIT}
+        AND NOT EXISTS (SELECT FROM search.identity_receiving_native_pending p WHERE p.physical_target=r.physical)
+    )
+    SELECT FROM allocation a WHERE (
+      SELECT count(*) FROM generate_series(0,3) l(lane)
+      LEFT JOIN search.public_filter_repair_authority clock ON (clock.physical_target,clock.lane)=(a.physical,l.lane)
+      WHERE (a.original->'lanes'->>l.lane)::bigint
+        BETWEEN coalesce(clock.book_rank_floor,0) AND coalesce(clock.book_rank_tip,0)
+    )=4 AND NOT EXISTS (
+      SELECT FROM jsonb_to_recordset(a.hits) h(route integer,id uuid,version text)
+      WHERE (SELECT c.settled AND NOT c.deleted AND c.position::text=h.version
+          AND c.book_rank_revision<=(a.original->'lanes'->>((h.route/16)%4))::bigint
+        FROM search.discovery_copy c
+        WHERE (c.route,c.source_id,c.prefix,c.generation,c.kind)=(h.route,h.id,a.prefix,a.generation,'schema:Book')
+      ) IS NOT TRUE
+    )
+  )`;
+}
+
+export function retainedBookCopies(hits: readonly DiscoveryEngineHit[]) {
+  return JSON.stringify(
+    hits.map(({ key, sourcePosition }) => ({ route: key.route, id: key.id, version: sourcePosition })),
+  );
+}
+
+/** Recheck mutable custody and all original copies on the Source disclosure snapshot. */
+export async function bookRankWindowCurrent(
   client: PoolClient,
   {
     cursor,
     window,
-    capture,
-    current,
+    hits,
     deadline,
   }: Readonly<{
     cursor: BookRankWindowCursor;
     window: SavedWindow;
-    capture: string;
-    current: Readonly<Record<string, unknown>>;
+    hits: readonly DiscoveryEngineHit[];
     deadline: number;
   }>,
 ): Promise<boolean> {
   const { queried, execution } = cursor;
   const { consumer, snapshot } = queried;
-  if (snapshot.kind !== 'prepared') return false;
-  // The opening validated the immutable grant. The caller's Source parent proof
-  // revalidates the registration and target on this same disclosure snapshot.
-  // If the cut moves, only the bounded native interval proof can retain the ranking.
+  if (snapshot.kind !== 'prepared' || hits.length !== window.rawCount || rawDigest(hits) !== window.rawDigest)
+    return false;
   const result = await client.query(
     `SELECT 1 FROM search.book_rank_window w
      JOIN search.public_filter_observation o USING (partition_no,observation)
      JOIN search.public_filter_prepared p ON (p.partition_no,p.registration,p.build,p.generation)=
        (o.partition_no,o.registration,o.prepared_build,o.prepared_generation)
      JOIN search.book_rank_admission a ON a.singleton AND a.erasure_revision=$9
+     JOIN search.book_rank_grant issued ON issued.id=w.grant_id AND issued.erasure_revision=a.erasure_revision
+       AND (issued.physical_target,issued.index_uuid)=($10,$15) AND issued.activation_receipt IS NOT NULL
      JOIN search.generation_publication_lock writer
        ON (writer.physical_target,writer.revision)=($10,$11)
-     CROSS JOIN LATERAL (
-       SELECT CASE WHEN $18::jsonb @> '{"scope":true}'::jsonb
-         THEN search.discovery_book_rank_registered_cut($10,$15,$16,$17)
-         ELSE coalesce(search.discovery_book_rank_copy_cut($10,$15),
-           search.discovery_book_rank_registered_cut($10,$15,$16,$17))
-       END AS cut OFFSET 0
-     ) rank
      WHERE (w.partition_no,w.observation,w.grant_id,w.attempt)=(0,$1,$2,$3)
        AND (w.request_digest,w.parent_digest,w.raw_digest,w.raw_count)=($4,$5,$6,$7)
        AND (o.registration,o.prepared_build,o.prepared_generation,o.queried)=($8,$12,1,$13)
@@ -292,10 +323,7 @@ export async function bookRankWindowCutCurrent(
        AND o.state='open' AND o.consumer_bootstrap IS NULL
        AND p.state='active' AND p.segment_state='complete' AND p.population_job IS NULL
        AND p.raw_exhausted AND (p.raw_count,p.output_count)=(w.raw_count,w.raw_count)
-       AND CASE WHEN rank.cut IS NULL THEN false
-         WHEN rank.cut=$18::jsonb THEN true
-         ELSE search.discovery_book_pit_open_excludes($10,$16,$18::jsonb,rank.cut,$17)
-       END`,
+       AND ${retainedBookCopiesSql('prepared')}`,
     [
       snapshot.observation,
       window.id,
@@ -312,9 +340,7 @@ export async function bookRankWindowCutCurrent(
       encode(queried),
       Math.ceil(deadline),
       consumer.incarnation,
-      encode(consumer),
-      capture,
-      JSON.stringify(current),
+      retainedBookCopies(hits),
     ],
   );
   return result.rowCount === 1;
