@@ -149,7 +149,7 @@ export async function bindHostedChapterLanguage(
         revisionId,
         expectedRevisionId: input.expectedRevisionId,
         occurrenceId,
-        title: input.makeDefault ? input.title : chapter.title,
+        title: defaultLanguage === input.language ? input.title : chapter.title,
         target: chapter.target,
         bodyLanguages: { version, defaultLanguage },
         transactionId,
