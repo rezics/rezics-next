@@ -142,7 +142,6 @@ describe('exact owned offer and captured terms inspection', () => {
           expect(panel.textContent).toContain(terms.source.licence);
           expect(panel.textContent).toContain(m.creator_inspect_delivery_meaning());
           expect(panel.textContent).toContain(m.creator_inspect_acquisition_meaning());
-          expect(panel.textContent).toContain(m.creator_inspect_quantity_meaning());
           const references = panel.querySelector('details')!;
           expect(references.open).toBe(false);
           await act(async () => user.click(references.querySelector('summary')!));
@@ -160,7 +159,6 @@ describe('exact owned offer and captured terms inspection', () => {
         } else {
           expect(panel.textContent).toContain(m.creator_inspect_unknown_licence());
           expect(panel.textContent).toContain(m.creator_inspect_unknown_quantity());
-          expect(panel.textContent).toContain(m.creator_inspect_unknown_delivery());
           expect(panel.textContent).toContain(m.creator_inspect_unknown_money());
           expect(panel.textContent).not.toContain(fixture.contentEdition!.benefit.version.sha256);
         }

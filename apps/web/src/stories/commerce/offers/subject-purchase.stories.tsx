@@ -125,7 +125,7 @@ async function inspectLongTitle({ canvasElement }: { canvasElement: HTMLElement 
   await expect(row).toHaveTextContent(
     formatMinorAmount(getLocale(), offer.currency, offer.unitAmountMinor, offer.moneyUnit, 'summary')!,
   );
-  await expect(within(row).getByText(m.benefit_heading(), { exact: true })).toBeVisible();
+  await expect(row).toHaveTextContent(offer.contentEdition!.source.licence);
   const details = row.querySelector('details')!;
   await expect(details).not.toHaveAttribute('open');
   await userEvent.click(within(row).getByText(m.commerce_full_title(), { exact: true }));
@@ -187,11 +187,15 @@ export const CompareOffers: Story = {
     await expect(compare).toBeDisabled();
     await userEvent.click(first!);
     await userEvent.click(compare);
+    await expect(view.queryByRole('list', { name: m.subject_choice_selected_list() })).toBeNull();
     const region = within(await view.findByRole('region', { name: m.subject_choice_compare_heading() }));
     await expect(region.getByRole('heading', { name: m.subject_choice_compare_heading() })).toHaveFocus();
     await expect(region.getByText(m.subject_choice_same_edition())).toBeVisible();
     await expect(region.getAllByRole('article')[0]).toHaveTextContent('Illustrated anniversary release');
-    await userEvent.click(region.getByRole('button', { name: m.subject_choice_clear() }));
+    await userEvent.click(region.getByRole('button', { name: m.subject_choice_edit() }));
+    await expect(compare).toHaveFocus();
+    await expect(view.getByRole('list', { name: m.subject_choice_selected_list() })).toBeVisible();
+    await userEvent.click(view.getByRole('button', { name: m.subject_choice_clear() }));
     await expect(second).toHaveFocus();
     await expect(view.queryByRole('button', { name: m.subject_choice_compare() })).toBeNull();
     await expect(view.queryByRole('button', { name: m.offer_buy() })).toBeNull();

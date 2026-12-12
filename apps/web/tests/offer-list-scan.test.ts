@@ -166,7 +166,7 @@ test('Creator scans offer price and status before expanding long titles', async 
     expect(subjectRow.classList.contains('[&_h3]:line-clamp-2')).toBe(true);
     const subjectScan = subjectRow.innerHTML.split('<details>')[0]!;
     expect(subjectScan).toContain('$12.99');
-    expect(subjectScan).toContain(m.benefit_heading());
+    expect(subjectRow.textContent).toContain(subjectOfferFixture.contentEdition!.source.licence);
     const review = subjectRow.querySelector('a')!;
     expect(review.getAttribute('href')).toBe(`/en/offers/${subjectOfferFixture.id}`);
     expect(review.textContent).toBe(subjectPage.kind === 'ready' ? subjectPage.offers[0]!.title : '');

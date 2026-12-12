@@ -127,29 +127,27 @@ export function SubjectOffersView({
         </AlertDescription>
       </Alert>
     ) : null;
-  const controls = (
+  const next = page.kind === 'ready' && page.projectionState === 'ready' ? page.next : null;
+  const retry = page.kind === 'pending' || page.kind === 'unavailable' || preparing ? onRetry : undefined;
+  const controls = (next && onNext) || onRestart || retry ? (
     <div className="flex flex-wrap gap-2">
-      {page.kind === 'ready' && page.projectionState === 'ready' && page.next && onNext ? (
-        <Button type="button" variant="outline" onClick={() => onNext(page.next!)}>
+      {next && onNext && (
+        <Button type="button" variant="outline" onClick={() => onNext(next)}>
           {m.subject_purchase_next({}, { locale: language })}
         </Button>
-      ) : null}
-      {onRestart ? (
+      )}
+      {onRestart && (
         <Button type="button" variant="outline" onClick={onRestart}>
           {m.subject_purchase_restart({}, { locale: language })}
         </Button>
-      ) : null}
-      {(page.kind === 'pending' || page.kind === 'unavailable' || page.kind === 'preparing' || preparing) && onRetry ? (
-        <Button type="button" variant="outline" onClick={onRetry}>
+      )}
+      {retry && (
+        <Button type="button" variant="outline" onClick={retry}>
           {m.subject_purchase_retry({}, { locale: language })}
         </Button>
-      ) : null}
+      )}
     </div>
-  );
-  const hasNext = page.kind === 'ready' && page.projectionState === 'ready' && page.next !== null && !!onNext;
-  const hasRetry =
-    (page.kind === 'pending' || page.kind === 'unavailable' || page.kind === 'preparing' || preparing) && !!onRetry;
-  const noPresentation = !state && !hasNext && !hasRetry && !onRestart;
+  ) : null;
   if (admitted)
     return (
       <section
@@ -161,15 +159,13 @@ export function SubjectOffersView({
           {m.subject_purchase_heading({}, { locale: language })}
         </h2>
         <p className="max-w-prose text-sm text-muted-foreground">
-          {m.subject_purchase_discovery({}, { locale: language })}
+          {m.subject_choice_capture_labels_meaning({}, { locale: language })}
         </p>
-        {page.kind === 'ready' ? (
-          <SubjectOfferChoice page={page} locale={language} version={pageVersion} current={current} origin={origin} />
-        ) : null}
+        <SubjectOfferChoice page={page} locale={language} version={pageVersion} current={current} origin={origin} />
         {controls}
       </section>
     );
-  if (noPresentation) return null;
+  if (!state && !controls) return null;
   return (
     <div className="mt-6 flex min-w-0 flex-col gap-3">
       {state}
@@ -305,11 +301,8 @@ export function SubjectOwnedBenefitsRegion({ locale }: SubjectPurchaseContext) {
   if (!language) return null;
   const href = purchaseHref('/entitlements', locale);
   return href ? (
-    <div className="mt-4 flex min-w-0 flex-col gap-1 text-sm">
-      <a href={href} className="inline-flex items-center underline underline-offset-4">
-        {m.subject_purchase_records({}, { locale: language })}
-      </a>
-      <p className="max-w-prose text-muted-foreground">{m.subject_purchase_records_hint({}, { locale: language })}</p>
-    </div>
+    <a href={href} className="mt-4 inline-flex min-h-9 items-center text-sm underline underline-offset-4">
+      {m.subject_purchase_records({}, { locale: language })}
+    </a>
   ) : null;
 }

@@ -8,7 +8,9 @@ of 2026-10-31 explains why a receipt can survive loss of access and why Library 
 [Commerce](../../../../docs/commerce.md) owns the monetary and authorization rules.
 
 - On the Subject, lead with the supplied offers. Inspect a single offer or compare two on the same received
-  page. Clearing the selection returns focus to its first row. Full review shows the captured edition, licence,
+  page. Show the selection in the buyer's chosen order until the comparison opens. Editing restores that list.
+  Clearing returns focus to its first row. The list and selection share a short price and tax line. Inspection
+  and comparison keep the recorded units and identifiers under their own disclosures. Full review shows the captured edition, licence,
   acquisition terms, price, currency, tax treatment and revision before Buy. Group the amount with its currency
   and tax treatment, wrapping the facts below long amounts. Keep the exact recorded units available after the
   action. The button waits for current visitor and operation admission. A keyboard purchase that needs

@@ -56,10 +56,6 @@ export function SubjectOfferInspection({
           {offer.title}
         </h2>
         <OfferObservedRevision offer={offer} locale={locale} />
-        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-          {m.subject_choice_seller_title({}, { locale })}
-        </p>
-        <p className="max-w-prose text-sm leading-relaxed">{m.subject_choice_observation({}, { locale })}</p>
       </header>
       <OfferReadingContents reading={reading} locale={locale} />
       <OfferTermsReading offer={offer} label={labels.get(subjectOfferKey(offer))} locale={locale} id={reading.id} />
@@ -71,9 +67,6 @@ export function SubjectOfferInspection({
         >
           {m.subject_choice_next_heading({}, { locale })}
         </h3>
-        {comparable && (
-          <p className="max-w-prose text-sm leading-relaxed">{m.subject_choice_next_meaning({}, { locale })}</p>
-        )}
         <div className="flex flex-wrap gap-2">
           {comparable && (
             <Button
