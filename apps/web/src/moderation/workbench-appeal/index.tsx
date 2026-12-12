@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode } from 'react';
+import { useState, type MouseEvent, type ReactNode } from 'react';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -118,7 +118,9 @@ export function AppealReviewDetail({
   onDraftChange?: (dirty: boolean) => void;
   nativeSession?: string;
 }) {
+  const [confirmed, setConfirmed] = useState(false);
   const resolution = appeal.resolution !== undefined ? appeal.resolution : (appeal.decision.appeal ?? null);
+  const resolved = confirmed || Boolean(resolution);
   const manuscript = originalTarget?.kind === 'manuscript';
   return (
     <article className="min-w-0 space-y-5 [overflow-wrap:anywhere]">
@@ -132,7 +134,7 @@ export function AppealReviewDetail({
           </p>
         </div>
         <Badge variant="secondary">
-          {resolution ? m.moderation_filter_resolved() : m.moderation_appeal_resolution_pending()}
+          {resolved ? m.moderation_filter_resolved() : m.moderation_appeal_resolution_pending()}
         </Badge>
       </header>
       <AppealEvidence
@@ -156,7 +158,7 @@ export function AppealReviewDetail({
             {m.moderation_queue_resolved_at()} <AppealDate value={resolution.resolvedAt} />
           </p>
         ) : null}
-        {manuscript && !resolution && appeal.canResolve ? (
+        {manuscript && !resolved && appeal.canResolve ? (
           <p className="text-sm text-muted-foreground">{m.moderation_manuscript_appeal_erasure()}</p>
         ) : null}
         <AppealResolution
@@ -165,6 +167,7 @@ export function AppealReviewDetail({
           {...(nativeSession ? { nativeSession } : {})}
           mayResolve={appeal.canResolve === true && (!manuscript || (!!nativeSession && appeal.resolution === null))}
           resolution={resolution}
+          onReceiptChange={setConfirmed}
           {...(isCurrent ? { isCurrent } : {})}
           {...(onUnresolvedChange ? { onUnresolvedChange } : {})}
         />

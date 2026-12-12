@@ -198,5 +198,6 @@ export const readReviewRatingQuestion = createServerFn({ method: 'GET' })
       scale: question.scale,
       ...(question.realmId ? { realmId: question.realmId } : {}),
       ...(realmLabel ? { realmLabel } : {}),
+      ...(question.lifecycle?.state === 'retired' ? { retired: true } : {}),
     };
   });

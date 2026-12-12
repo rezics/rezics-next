@@ -4,10 +4,10 @@ import { subjectHref } from '../../subject/subject-href';
 import type { MineFollow } from '../mine-following';
 import type { SelectedRealm } from './realm-reader';
 
-export type FollowingDestination = {
-  href: string;
-  kind: 'subject' | 'collection' | 'realm' | 'zone' | 'realm_category';
-};
+const categoryKey = v.picklist(['characters', 'works', 'concepts']);
+export type FollowingDestination =
+  | { kind: 'subject' | 'collection' | 'realm' | 'zone'; href: string }
+  | { kind: 'realm_category'; category: v.InferOutput<typeof categoryKey>; href: string };
 const uuid = v.pipe(v.string(), v.uuid());
 // The address reader accepts one nonempty path parameter, at most 128 characters.
 const address = v.pipe(v.string(), v.minLength(1), v.maxLength(128));
@@ -36,14 +36,17 @@ export function suppliedDestination(follow: MineFollow, title: string, locale: s
     if (
       follow.target.type !== 'realm_category' ||
       supplied.kind !== 'realm_category' ||
-      supplied.category !== 'characters' ||
+      !v.is(categoryKey, supplied.category) ||
+      !v.is(uuid, follow.targetId) ||
       supplied.realmId === follow.targetId ||
       !v.is(uuid, supplied.realmId)
     )
       return null;
+    const path = `/${encodeURIComponent(locale)}/realms/${encodeURIComponent(supplied.realmId)}`;
     return {
       kind: 'realm_category',
-      href: `/${encodeURIComponent(locale)}/realms/${encodeURIComponent(supplied.realmId)}?node=characters#realm-characters-heading`,
+      category: supplied.category,
+      href: `${path}?node=${supplied.category}#realm-${supplied.category}-heading`,
     };
   }
   if (

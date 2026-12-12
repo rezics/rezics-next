@@ -3,6 +3,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { ChevronRight, Globe2, Plus, Users } from 'lucide-react';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { ContextReturnLink } from './return-link';
+import { openSubjectReview, restoreSubjectChooser } from './subject-return';
 import { ShellPathLink } from '../../shell/path-link';
 import { pickText } from '@rezics/composition';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -26,8 +27,15 @@ import { EntityPicker, type EntityPickerSearch, type EntityPickerSubject } from 
 import { Tombstone } from '@rezics/ui/tombstone';
 import { PageHeading } from '../../shell/page-heading';
 import { m } from '../../paraglide/messages.js';
-import { subjectHref } from '../../subject/subject-href';
+import { subjectViewHref } from '../../subject/subject-href';
 import type { DirectoryWindowNavigation } from './directory-window-navigation';
+import {
+  directoryReturn,
+  openDirectoryContext,
+  ordinaryContextClick,
+  restoreDirectoryRow,
+  type DirectoryScope,
+} from './directory-return';
 import { useContextIntent } from './intent';
 import { useContextCurrent } from './lifetime';
 import {
@@ -261,21 +269,26 @@ export function ContextDirectoryView({
   data,
   reload,
   navigation,
+  directoryScope,
 }: {
   locale: string;
   input: DirectoryInput;
   data: DirectoryWorkspace | null;
   reload: () => Promise<unknown>;
   navigation?: DirectoryWindowNavigation;
+  directoryScope?: DirectoryScope;
 }) {
   const o = options(locale);
   const live = useContextCurrent();
   const router = useRouter({ warn: false });
   const heading = useRef<HTMLHeadingElement>(null);
+  const directory = directoryHref(locale, input);
   useLayoutEffect(() => {
-    if (live() && data?.page.kind === 'ready' && heading.current) navigation?.handoff(heading.current);
-    else if (data?.page && data.page.kind !== 'ready') navigation?.failed();
-  }, [data, live, navigation]);
+    if (!live() || !data || !heading.current) return;
+    if (data.page.kind === 'ready') navigation?.handoff(heading.current);
+    else navigation?.failed();
+    if (router && directoryScope) restoreDirectoryRow(router, directoryScope, directory, heading.current);
+  }, [data, live, navigation, router, directoryScope, directory]);
   const move =
     (direction: 'next' | 'previous' | 'first', cursor: string | undefined) =>
     (event: React.MouseEvent<HTMLAnchorElement>) => {
@@ -437,6 +450,12 @@ export function ContextDirectoryView({
                 title={title.text || m.context_unnamed({}, o)}
                 {...(title.lang ? { titleLang: title.lang } : {})}
                 href={detailHref(locale, entry.id)}
+                primaryLinkDataSlot="context"
+                onClick={(event: React.MouseEvent<HTMLLIElement>) => {
+                  if (!live()) event.preventDefault();
+                  else if (router && directoryScope)
+                    openDirectoryContext(event, router, directoryScope, directory, locale, entry.id);
+                }}
                 className="px-1 [&_[data-content-item-slot=trailing]]:pointer-events-none"
                 visual={<KindIcon aria-hidden="true" className="mt-1 size-5 text-muted-foreground" />}
                 railPlacement="beside"
@@ -773,13 +792,40 @@ function ServerDate({ value, locale }: { value: string; locale: string }) {
     </time>
   );
 }
-function SubjectJourney({ id, locale, search }: { id: string; locale: string; search?: EntityPickerSearch }) {
+function SubjectJourney({
+  id,
+  locale,
+  search,
+  directoryScope,
+}: {
+  id: string;
+  locale: string;
+  search?: EntityPickerSearch;
+  directoryScope?: DirectoryScope;
+}) {
   const current = useContextCurrent();
+  const router = useRouter({ warn: false });
+  const section = useRef<HTMLElement>(null);
+  const reviewLink = useRef<HTMLAnchorElement>(null);
+  const detail = detailHref(locale, id);
+  useLayoutEffect(() => {
+    if (current() && router && directoryScope && search && section.current)
+      restoreSubjectChooser(router, directoryScope, detail, section.current);
+  }, [current, router, directoryScope, search, detail]);
+  const selected = useId();
   const [subjects, setSubjects] = useState<EntityPickerSubject[]>([]);
   const o = options(locale);
   const subject = subjects[0];
+  const review =
+    subject &&
+    subjectViewHref(
+      { id: subject.id, label: subject.title },
+      locale,
+      'context-review',
+      `?${new URLSearchParams({ context: id })}`,
+    );
   return (
-    <section className="min-w-0 max-w-xl space-y-3">
+    <section ref={section} className="min-w-0 max-w-xl space-y-3">
       <h2 className="text-xl font-semibold">{m.rw_curation_review_subject({}, o)}</h2>
       <p className="text-sm text-muted-foreground">{m.ctxw_subjects_help({}, o)}</p>
       {search ? (
@@ -794,19 +840,47 @@ function SubjectJourney({ id, locale, search }: { id: string; locale: string; se
           src={(id, variant) => `/media/images/${id}/${variant}`}
         />
       ) : null}
-      {subject ? (
-        <a
-          className={cn(buttonVariants({ variant: 'outline' }), actionClassName)}
-          href={`${subjectHref({ id: subject.id, label: subject.title }, locale).href}/context-review?${new URLSearchParams({ context: id })}`}
-        >
-          {m.ctxw_review_subject({}, o)}
-        </a>
+      {search && subject && review ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-3">
+          <div id={selected} role="status" className="min-w-0 flex-1 basis-40">
+            <p dir="auto" className="font-medium">
+              {subject.title || m.subject_value_unlabelled({}, o)}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {subject.typeLabel}
+              {subject.year != null ? ` · ${subject.year}` : null}
+            </p>
+          </div>
+          <a
+            ref={reviewLink}
+            className={cn(buttonVariants(), actionClassName, 'w-full @min-[24rem]/contexts:w-auto')}
+            aria-describedby={selected}
+            href={review}
+            onClick={(event) => {
+              if (
+                !current() ||
+                reviewLink.current !== event.currentTarget ||
+                event.currentTarget.getAttribute('href') !== review
+              ) {
+                event.preventDefault();
+                return;
+              }
+              if (!router || !ordinaryContextClick(event, event.currentTarget)) return;
+              event.preventDefault();
+              void openSubjectReview(router, directoryScope, detail, subject.id, review, event.detail === 0);
+            }}
+          >
+            {m.ctxw_review_subject({}, o)}
+            <ChevronRight aria-hidden="true" className="shrink-0 rtl:rotate-180" />
+          </a>
+        </div>
       ) : null}
     </section>
   );
 }
 export function ContextDetailView({
   id,
+  directoryScope,
   locale,
   data,
   submit,
@@ -816,6 +890,7 @@ export function ContextDetailView({
   loadSettings,
 }: {
   id: string;
+  directoryScope?: DirectoryScope;
   locale: string;
   data: Result<Workspace> | null;
   submit: (command: Command) => Promise<MutationResult>;
@@ -825,6 +900,8 @@ export function ContextDetailView({
   loadSettings?: (digest?: string) => Promise<SettingsRead | undefined>;
 }) {
   const live = useContextCurrent();
+  const router = useRouter({ warn: false });
+  const back = router && directoryScope && directoryReturn(router, directoryScope, detailHref(locale, id), live);
   const o = options(locale);
   const intent = useContextIntent(submit, reload);
   const [confirm, setConfirm] = useState(false);
@@ -854,7 +931,7 @@ export function ContextDetailView({
   return (
     <article className={width} aria-busy={intent.busy || !data}>
       <header className="space-y-2 border-b border-border pb-4">
-        <ContextReturnLink locale={locale} />
+        <ContextReturnLink locale={locale} {...(back ? { back } : {})} />
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 flex-1 basis-52 space-y-1.5">
             <PageHeading lang={name?.lang ?? undefined} dir="auto">
@@ -913,7 +990,13 @@ export function ContextDetailView({
           ) : null}
           {current.context ? (
             <div className="grid min-w-0 gap-6 @min-[42rem]/contexts:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] @min-[42rem]/contexts:gap-8">
-              <SubjectJourney key={`${id}:${locale}`} id={id} locale={locale} {...(search ? { search } : {})} />
+              <SubjectJourney
+                key={`${id}:${locale}`}
+                id={id}
+                locale={locale}
+                {...(search && current.context.id === id && current.lifecycle?.state !== 'deleted' ? { search } : {})}
+                {...(directoryScope ? { directoryScope } : {})}
+              />
               <div className="min-w-0 border-t border-border pt-5 @min-[42rem]/contexts:border-s @min-[42rem]/contexts:border-t-0 @min-[42rem]/contexts:ps-6 @min-[42rem]/contexts:pt-0">
                 <CapturedSettings
                   locale={locale}

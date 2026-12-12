@@ -1500,8 +1500,10 @@ never supplies editorial scope, and this route does not change the selected Real
 The editor reuses candidate comparison for descriptive fields. Existing exact-slot links may additionally supply
 `property`, `target` or `sameAs`, and an admitted qualifier `key`. Those addresses travel intact through native
 candidate listing and adoption; a relation property without its exact address is not offered as a scalar field.
-The comparison shows separately the anonymous Global values and the authenticated Context reading, with supplied
-related summaries. Native adoption and resolution distinguish inherited, replaced, suppressed and unresolved
+The comparison names the selected field and shows anonymous Global values first, then the authenticated Context
+reading, each with its supplied related summaries. The two readings sit side by side on wide screens and stack
+in the same order on phones. Changing fields hides the previous comparison until the new read arrives.
+Native adoption and resolution distinguish inherited, replaced, suppressed and unresolved
 readings. Relation resolution is field-wide, so the editor labels its disclosed exact-slot preview accordingly
 instead of assigning a field diagnostic to one relation or picking a winning candidate.
 
@@ -1514,7 +1516,9 @@ The private no-store session BFF preserves current identity, CSRF, session conti
 comparison keeps the draft and mode, requires reload, then a new explicit confirmation and key. An uncertain
 request freezes its exact payload and key for retry. Confirmed writes re-read the actual Context, subject and slot;
 a failed reread remains unconfirmed. A local adoption never claims whole-Context publication. A separate link
-opens the ordinary public canonical subject. Candidate data never enters public SSR or its dehydrated cache.
+opens the ordinary public Global subject. When the review route carries a validated Realm, the return link uses
+that reading’s canonical slug and Realm alone. Editorial Context and slot parameters stay in the review.
+Candidate data never enters public SSR or its dehydrated cache.
 
 ### Named editorial Context lifecycle
 
@@ -1524,6 +1528,11 @@ noindex; Context content loads only after session preparation through the privat
 uses generated `POST /v1/contexts` with its data-language label and existing native creation authority. Success
 retains the returned identity and rereads `GET /v1/contexts/{id}` before offering the existing subject review link.
 Creating a Context does not publish a catalogue or website or change the Realm reader's selected Context.
+
+With a supplied Subject and slug, the public return remains available even when the Context cannot be read.
+The review link uses that Subject and the current readable Context. It disappears during an unresolved command,
+on a failed read and for a retained tombstone. A missing lifecycle response leaves the current reading available
+without an Active label. Review permissions and lifecycle actions are evaluated independently.
 
 A readable community Context offers an explicit deletion request and confirmation; it does not assert ownership.
 Global is communal and offers no deletion. Generated `DELETE /v1/contexts/{id}` and
@@ -2205,6 +2214,12 @@ Missing field labels have an unavailable label; identifiers live only in explici
 values, an empty disclosed citation list, refused correction and unavailable correction remain distinct.
 Return metadata preserves the native caller's link decision for an unlabelled work; it never substitutes a new anchor.
 
+The disclosed Person link in the original assertion lands at the biography. **Return to this credit** appears
+beside **Credits across works** only for an admitted Works address for this Person, locale, Context and Realm with
+a named window and a complete assertion locator. It preserves the address, including its cursor and any admitted
+public return. The general credits link remains local. A fresh window must identify one disclosed assertion and
+one surviving inspection control. Equal names, list order and work titles never select a credit.
+
 Person credit return carries one bounded assertion locator and reopens only an exact current holder, property, assertion, revision, release, slot and Definition pin. Return rereads the public window. Whole-association concealment gates inspection, links, labels and evidence together. Public reading and return intent grant no mutation; current native advice and the existing exact editor own correction. Current selection, replacement, disclosure and keyboard entry stay pinned by `person-credit-visit`; no extra stories.
 
 ### Person credit visit Cost
@@ -2222,7 +2237,8 @@ Each destination retains one address, no body, label, source snapshot, draft or 
 existing 8192-character envelope, the local locator is at most 4096 characters, and the existing validated complete
 return address is capped at 32768 ASCII URL characters/UTF-8 bytes.
 Encoding that address once in a destination’s `via` costs at most 98304 ASCII bytes plus the destination path/query;
-the existing parser permits only one nested hop. Only one assertion locator is retained, with zero history addresses. Explicit return repeats the ordinary current-page
+the existing parser permits only one nested hop. The credit handoff keeps its assertion locator and at most one
+admitted public origin. An oversized or deeper chain drops the extra origin before the locator. Explicit return repeats the ordinary current-page
 reader once; opening revision metadata adds one exact revision request, and correction uses one existing exact slot-page
 read. Sources and destination pages retain their own current reader costs. No engine query, native index, polling or
 new growth-sensitive producer is introduced.

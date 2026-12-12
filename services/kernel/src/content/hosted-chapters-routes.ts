@@ -391,7 +391,13 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
       {
         params: params(),
         query: strictContentSchema(HostedCatalogueQuerySchema),
-        response: { 200: withHeaders(strictContentSchema(HostedRevisionSchema), responseHeaders), ...failures() },
+        response: {
+          200: withHeaders(strictContentSchema(HostedRevisionSchema), {
+            ...responseHeaders,
+            'rezics-manuscript-opening': t.Optional(t.String()),
+          }),
+          ...failures(),
+        },
         detail: { ...readDetail, operationId: 'hosted_catalogue.get' },
       },
       async ({ actor, params: { id }, query, admission, job, session, set, request }) => {
@@ -408,6 +414,7 @@ export function hostedChapterRoutes(app: ReturnType<typeof contentRoutes>, deps:
         for (const anchor of result.anchors)
           session.record({ partition: anchor.partition.partitionNo, epoch: anchor.epoch, position: anchor.position });
         if (result.currentReleaseAt) set.headers['rezics-release-published-at'] = result.currentReleaseAt;
+        if (result.openingRevisionId) set.headers['rezics-manuscript-opening'] = result.openingRevisionId;
         set.headers['cache-control'] = 'private, no-store';
         return result.value;
       },

@@ -10,6 +10,8 @@ export const exampleAlbum = '00000000-0000-4000-8000-00000000a201';
 export const exampleRecording = '00000000-0000-4000-8000-00000000a202';
 export const exampleOtherRecording = '00000000-0000-4000-8000-00000000a203';
 export const examplePart = '00000000-0000-4000-8000-00000000a204';
+const exampleSecondPart = '00000000-0000-4000-8000-00000000a205';
+export const exampleArtist = '00000000-0000-4000-8000-00000000a206';
 export const exampleAddress: AlbumTrackAddress = { id: exampleAlbum, context: candidateContext };
 export type AlbumTrackExample = 'admitted' | 'unconfigured' | 'empty' | 'withheld' | 'continuation-unavailable';
 
@@ -27,7 +29,7 @@ export function albumTrackExample(scenario: AlbumTrackExample = 'admitted', loca
     facets: [],
   };
   const property = release.properties['wdt:P361']!;
-  property.qualifiers = ['schema:position', 'wdt:P518'];
+  property.qualifiers = ['schema:position', 'wdt:P518', 'schema:byArtist'];
   property.relation = { ...property.relation, group: 'membership', order: 'position', slotKey: 'wdt:P518' };
   const publicRead: SubjectRead = {
     subject: {
@@ -57,9 +59,17 @@ export function albumTrackExample(scenario: AlbumTrackExample = 'admitted', loca
       { property: { id: 'schema:position', data_type: 'string' }, value: { type: 'value', content: position } },
       {
         property: { id: 'wdt:P518', data_type: 'wikibase-item' },
-        value: { type: 'value', content: n === 3 ? exampleOtherRecording : examplePart },
+        value: { type: 'value', content: n === 3 ? exampleSecondPart : examplePart },
       },
       { property: { id: 'source:unknownPosition', data_type: 'string' }, value: { type: 'value', content: 'A-02?' } },
+      ...(n === 3
+        ? [
+            {
+              property: { id: 'schema:byArtist', data_type: 'wikibase-item' as const },
+              value: { type: 'value' as const, content: exampleArtist },
+            },
+          ]
+        : []),
     ],
     rezics: { release: publicRead.subject.release, revision: 1 },
     references: [
@@ -90,14 +100,26 @@ export function albumTrackExample(scenario: AlbumTrackExample = 'admitted', loca
       cover: null,
     },
     related: {
-      [examplePart]: {
-        id: examplePart,
+      [n === 3 ? exampleSecondPart : examplePart]: {
+        id: n === 3 ? exampleSecondPart : examplePart,
         type: 'schema:CreativeWork',
         types: ['schema:CreativeWork'],
         creativeWork: true,
         cover: null,
-        label: { value: 'Disc qualifier as supplied', language: 'en' },
+        label: { value: n === 3 ? 'Disc 2' : 'Disc 1', language: 'en' },
       },
+      ...(n === 3
+        ? {
+            [exampleArtist]: {
+              id: exampleArtist,
+              type: 'schema:Person',
+              types: ['schema:Person'],
+              creativeWork: false,
+              cover: null,
+              label: { value: 'Mara Lin', language: 'en' },
+            },
+          }
+        : {}),
     },
   });
   const first: Links = {

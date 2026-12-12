@@ -21,7 +21,7 @@ export function useFavoritesReader() {
     if (snapshot.state !== 'signed-in' || snapshot.observation.subject !== session.subject) return null;
     const { id, subject } = snapshot.observation;
     const current = () => source.getSnapshot() === snapshot;
-    return { id, subject, current, csrfToken: session.csrfToken };
+    return { id, subject, current, snapshot, csrfToken: session.csrfToken };
   }, [snapshot, source, session.subject, session.csrfToken]);
 }
 

@@ -89,6 +89,12 @@ export type ContentReadDependencies = Readonly<{
  * source snapshot; it must not prepare authority or open a foreign checkout.
  */
 export type RetainContentRead<T> = (current: (qualify?: (client: AccessClient) => Promise<void>) => Promise<Anchored<T | null>>) => void;
+/** A chapter consumes one exact body and closes the same Post observation
+ * after checking its canonical bytes. The close never selects another body. */
+type ExactBodyRead = Readonly<{
+    expectedSha256: string;
+    close: RetainContentRead<NativePostMetadata>;
+}>;
 export type NativeDraftMetadata = Readonly<{
     id: string;
     threadId: string;
@@ -356,7 +362,7 @@ export declare function readBookScopedPostMetadata(dependencies: ContentReadDepe
 export declare function readProtectedWorkOpening(dependencies: ContentReadDependencies, source: ProtectedWorkSourceGuard, context: ReadContext & {
     actor: ProtectedWorkOpening['actor'];
 }): Promise<PostEntry | null>;
-export declare function readPost(dependencies: ContentReadDependencies, threadId: ThreadId, postId: PostId, context: ReadContext, revisionId?: RevisionId, retain?: RetainContentRead<PostEntry>): Promise<Anchored<PostEntry | null>>;
+export declare function readPost(dependencies: ContentReadDependencies, threadId: ThreadId, postId: PostId, context: ReadContext, revisionId?: RevisionId, retain?: RetainContentRead<PostEntry> | ExactBodyRead): Promise<Anchored<PostEntry | null>>;
 /** Private inventory projection of ordinary source disclosure. This path never
  * requests revision bytes; account ownership does not replace container Access.
  */
@@ -379,6 +385,27 @@ export declare function prepareDiscussionAnswerChange(dependencies: Pick<Content
 }>;
 /** The post locator and reply page sign the same viewer-scoped cursor. */
 export declare function threadPostsCursorBinding(threadId: string, actor: Actor): CursorBinding;
+type PostPageEnrichment = (entries: readonly PostEntry[]) => Promise<void>;
+/** The enclosing reading page and its exact raw interval can use one
+ * authorized root. Only a closure bound to this actor, thread and cursor
+ * can reopen the selected Posts and finish that root after enrichment. */
+export declare function prepareThreadPostPage(dependencies: ContentReadDependencies, threadId: string, context: ReadContext, cursor: string | undefined, limit: number): Promise<{
+    value: ThreadView;
+    anchor: Readonly<{
+        partition: Partition;
+        epoch: number;
+        position: bigint;
+    }>;
+    posts: (beforeFinal?: PostPageEnrichment) => Promise<Readonly<{
+        entries: readonly PostEntry[];
+        nextCursor: string | null;
+        anchor: Readonly<{
+            partition: Partition;
+            epoch: number;
+            position: bigint;
+        }>;
+    }>>;
+}>;
 /** `beforeFinal` receives the disclosed entries and runs once, before the thread's final disclosure. */
 export declare function listThreadPosts(dependencies: ContentReadDependencies, threadId: ThreadId, context: ReadContext, cursor?: string, limit?: number, beforeFinal?: (entries: readonly PostEntry[]) => Promise<void>): Promise<Page<PostEntry>>;
 export declare function listPostRevisions(dependencies: ContentReadDependencies, threadId: ThreadId, postId: PostId, context: ReadContext, cursor?: string, limit?: number, { limitBodyBytes }?: {
@@ -423,6 +450,30 @@ export type NoticePostContext = Readonly<{
 /** Current header-only disclosure for one bounded Inbox candidate page.
  * Target keys are processed by native partition. Bodies and revisions are not read. */
 export declare function readNoticePostContexts(dependencies: ContentReadDependencies, references: readonly NoticePostReference[], context: ReadContext): Promise<ReadonlyMap<string, NoticePostContext>>;
+/** A readable opening and a readable saved post are independent. A missing post
+ * witness permits restart only when the opening itself survives both rounds. */
+export declare function readThreadPositionTargets(dependencies: ContentReadDependencies, positions: readonly {
+    threadId: string;
+    postId: string;
+}[], context: ReadContext): Promise<{
+    item: {
+        threadId: string;
+        title: string | null;
+        kind: "discussion" | "review";
+        position: {
+            state: 'saved';
+            postId: string;
+        } | {
+            postId?: never;
+            state: 'restart';
+        };
+    };
+    anchor: {
+        partition: Partition;
+        epoch: number;
+        position: bigint;
+    };
+}[]>;
 export type NoticeBoardContext = Readonly<{
     boardId: string;
     boardTitle: string | null;

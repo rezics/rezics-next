@@ -42,7 +42,13 @@ export function screenProfileFixture(
     if (scenario === 'empty') return { ok: true, release: { ...release, types: {} }, public: null, series: null };
     const current = await facts.transport.read();
     if (!current.ok) return { ok: false, reason: 'unavailable' };
-    return { ok: true, release, public: correction ? current.public : null, series: null };
+    return {
+      ok: true,
+      release,
+      public: correction ? current.public : null,
+      series: null,
+      ...(correction && current.actions ? { actions: current.actions } : {}),
+    };
   };
   const transport: ScreenTransport = {
     load,

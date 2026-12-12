@@ -1,5 +1,6 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
+import { fromPlainText } from '@rezics/document';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { m } from '../src/paraglide/messages.js';
@@ -91,6 +92,58 @@ test('two exact revisions retain their original document/block identity, licence
   expect(
     requests.some((call) => /\/posts\/[^/]+$|\/posts$|\/vote$|\/subjects\//.test(new URL(call.url).pathname)),
   ).toBe(false);
+});
+
+test('a visible Realm selects its rules independently of the thread head and the immutable reading', async () => {
+  const realmId = id(52);
+  const title = 'Quiet Novel Club';
+  const text = 'Mark spoilers beyond chapter six.';
+  const post = { ...selected, body: fromPlainText(text) };
+  const thread = { ...current.thread, placeId: realmId };
+  const rules = { postId: post.id, revisionId: post.revisionId };
+  const realm = { realmId, title, state: 'active', presentation: { rules } };
+  const reads: Request[] = [];
+  let response = Response.json({ realm });
+  const kernel = client((request) => {
+    const path = new URL(request.url).pathname;
+    if (path === `/v1/posts/${post.id}/revisions/${post.revisionId}`) return Response.json({ post });
+    if (path === `/v1/threads/${post.threadId}`) return Response.json({ thread });
+    if (path === `/v1/realms/${realmId}`) {
+      reads.push(request);
+      return response;
+    }
+    if (path === '/v1/accounts') return Response.json({ accounts: [] });
+    throw new Error(`Unexpected request: ${path}`);
+  });
+  const read = async () => markup(await loadExactRevision(kernel, identity, 'Bearer reader'));
+  const adopted = await read();
+  expect(reads).toHaveLength(1);
+  expect(reads[0]!.headers.get('authorization')).toBe('Bearer reader');
+  expect(adopted).toContain(m.rwrulesread_current());
+  expect(adopted).toContain(m.exact_revision_different_head());
+  expect(adopted).toContain(`href="/en/realms/${realmId}"`);
+  expect(adopted).toContain(`href="/en/realms/${realmId}?view=about#realm-rules"`);
+
+  response = Response.json({ realm: { ...realm, presentation: { rules: { ...rules, revisionId: later.revisionId } } } });
+  const changed = await read();
+  expect(changed).toContain(m.rwrulesread_different());
+  expect(changed).toContain(text);
+  expect(changed).not.toContain(later.revisionId);
+  expect(changed).not.toContain('The later edition');
+
+  for (const hidden of [
+    Response.json({}, { status: 403 }),
+    Response.json({ realm: { ...realm, realmId: id(53) } }),
+    Response.json({ realm: { ...realm, state: 'removed' } }),
+    Response.json({ realm: { ...realm, presentation: { rules: { ...rules, postId: id(54) } } } }),
+  ]) {
+    response = hidden;
+    const exact = await read();
+    expect(exact).toContain(text);
+    expect(exact).not.toContain(title);
+    expect(exact).not.toContain(m.rwrulesread_view());
+    expect(exact).not.toContain('/realms/');
+  }
 });
 
 test('current denial replaces readable content without cached body, parent title or an invented erasure reason; problems retry the exact resource', async () => {

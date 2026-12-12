@@ -561,7 +561,10 @@ test('Two long Label identities keep their anchors while one exact assignment is
   const undoFields = fields(undo);
   expect(undo.getAttribute('method')).toBe('post');
   expect(undo.getAttribute('action')).toBe(canonical);
-  expect(undo.querySelector('[role="status"]')?.textContent).toBe(m.library_subject_label_removed_status());
+  const status = undo.querySelector('[role="status"]')!;
+  expect(status.textContent).toBe(m.library_subject_label_removed({ name: longLabel }));
+  expect(status.textContent).not.toContain(multiwordLabel);
+  expect(undo.querySelector('button')?.getAttribute('aria-describedby')).toBe(status.id);
   expect(undoFields).toEqual({
     intent: 'restore',
     subjectId: subject.id,
@@ -593,6 +596,45 @@ test('Two long Label identities keep their anchors while one exact assignment is
   expect(host.querySelector('[data-label-undo]')).toBeNull();
 });
 
+test('Reviewing an assigned Label opens its own removal confirmation and Keep returns to that exact choice', async () => {
+  await ready();
+  await openLabels();
+  await act(async () =>
+    prefixes.at(-1)!.resolve({
+      ...page('A', ''),
+      labels: [
+        { id: id(27), name: longLabel.slice(0, -1) + 's', revision: 2 },
+        { id: id(21), name: longLabel, revision: 6 },
+      ],
+    }),
+  );
+  await click(longLabel);
+  const review = host.querySelector('[data-subject-label-review]')!;
+  expect(review.querySelector('a')?.getAttribute('href')).toBe(`/en/library?label=${id(21)}`);
+  expect(review.querySelector('[data-subject-label-review-apply]')).toBeNull();
+  const trigger = button(m.library_subject_label_unassign_review_heading());
+  await focusOnly([trigger]);
+  await act(async () => trigger.click());
+  expect(window.document.activeElement).toBe(host.querySelector('[data-subject-label-review-confirm]'));
+  await click(m.library_subject_label_review_keep());
+  expect(window.document.activeElement).toBe(trigger);
+  expect(host.querySelector('[data-subject-label-review]')).toBe(review);
+  await act(async () => trigger.click());
+  expect(labels).toHaveLength(0);
+  await click(m.library_subject_label_review_remove());
+  expect(labels[0]!.data).toEqual({
+    intent: 'unassign',
+    subjectId: subject.id,
+    labelId: id(21),
+    assignmentId: id(20),
+    idempotencyKey: id(30),
+    revision: 9,
+  });
+  await act(async () => labels[0]!.resolve({ ok: true, assignment: { id: id(20), revision: 9 }, restoreRevision: 12 }));
+  expect(host.querySelector('[data-label-undo]')?.textContent).toContain(longLabel);
+  expect(host.querySelector('[data-subject-label-chip] a')?.textContent).toBe(multiwordLabel);
+});
+
 test('Existing and create Label choices expose their whole names, keep search order, cancel independently and dispatch only the chosen immutable command', async () => {
   await ready();
   await openLabels();
@@ -616,7 +658,11 @@ test('Existing and create Label choices expose their whole names, keep search or
   await resolveSearch();
   await click(longLabel);
   expect(labels).toHaveLength(0);
-  expect(host.querySelector('[data-subject-label-review]')?.textContent).toContain(longLabel);
+  const review = host.querySelector('[data-subject-label-review]')!;
+  expect(review.textContent).toContain(longLabel);
+  // The already assigned chip has the same text but a different native ID.
+  expect(review.querySelector('a')?.getAttribute('href')).toBe(`/en/library?label=${id(28)}`);
+  expect(review.textContent).not.toContain(m.library_subject_label_unassign_review_heading());
   await click(m.library_subject_label_review_discard());
   expect(labels).toHaveLength(0);
   expect(host.querySelector('[data-subject-label-review]')).toBeNull();
@@ -644,6 +690,7 @@ test('Existing and create Label choices expose their whole names, keep search or
   await click(create.textContent!);
   expect(labels).toHaveLength(1);
   expect(host.querySelector('[data-subject-label-review]')?.textContent).toContain(name);
+  expect(host.querySelector('[data-subject-label-review] a')).toBeNull();
   await click(m.library_subject_label_review_edit());
   expect(host.querySelector<HTMLInputElement>('input[name="name"]')!.value).toBe(name);
   expect(window.document.activeElement).toBe(host.querySelector('input[name="name"]'));

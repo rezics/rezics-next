@@ -45,7 +45,10 @@ export type StudioDocumentPort = Pick<
 >;
 export type HostedStudioInput = Omit<StudioInput, 'profile' | 'canPublish' | 'publicationUnavailableReason'>;
 export type HostedStudioBinding = Readonly<{
-  workspace: Pick<StudioWorkspaceProps, 'input' | 'port' | 'bookPort' | 'bookHistory' | 'hostedReleaseReader'>;
+  workspace: Pick<
+    StudioWorkspaceProps,
+    'input' | 'port' | 'bookPort' | 'bookHistory' | 'hostedReleaseReader' | 'chapterLanguageOwner'
+  >;
   book: HostedBookAdapter;
   viewer: HostedOwnerViewer;
 }>;
@@ -472,6 +475,7 @@ export async function openHostedStudio(
         },
         port,
         bookPort: book,
+        ...(selected.threadId === null ? { chapterLanguageOwner: confirmed.value } : {}),
         bookHistory: { native, accountId: options.accountId, catalogueId: options.catalogueId, isCurrent: current },
         hostedReleaseReader: releaseReader,
       },

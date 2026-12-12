@@ -15,6 +15,7 @@ export function organizationCopy(locale: string) {
     sending: m.knowledge_organization_sending({}, options),
     uncertain: m.knowledge_organization_uncertain({}, options),
     retry_move: m.knowledge_organization_retry_move({}, options),
+    change_destination: m.knowledge_organization_change_destination({}, options),
     changed: m.knowledge_organization_changed({}, options),
     reselect: m.knowledge_organization_reselect({}, options),
     rejected: m.knowledge_organization_rejected({}, options),

@@ -20,6 +20,7 @@ export type BoardWatchView = Readonly<{
   phase: 'checking' | 'current' | 'read-failed' | 'conflict' | 'denied' | 'unavailable' | 'unknown' | 'retired';
   page?: BoardWatchPage;
   command: 'none' | 'sending' | 'acknowledged' | 'unknown' | 'conflict' | 'denied';
+  retryWatching?: boolean;
   acknowledgement?: Readonly<{ watching: boolean; revision: number }>;
 }>;
 
@@ -72,7 +73,9 @@ export class BoardWatchVisit {
   };
 
   private publish(view: BoardWatchView) {
-    this.view = Object.freeze(view);
+    this.view = Object.freeze(
+      view.command === 'unknown' && this.command ? { ...view, retryWatching: this.command.watching } : view,
+    );
     for (const listener of this.listeners) listener();
   }
 

@@ -5,6 +5,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { ZoneDirectoryError, ZoneDirectoryPage } from '../../zones/directory/page';
 import { directoryZoneSearch } from '../../zones/directory/role';
+import { ZoneRouteError, ZoneRouteNotFound } from '../../zones/selection-recovery';
 import { ZoneComposedPage, ZonePageSurface, ZoneReadBoundary, ZoneShell } from '../../zones/zone-shell';
 import { zonePageTitle } from '../../zones/zone-title';
 import { zoneReadSearch, zoneVisitSearch } from '../../zones/visit';
@@ -51,6 +52,8 @@ export const Route = createFileRoute('/zones/$id')({
     ],
   }),
   component: ZoneHomeRoute,
+  notFoundComponent: ZoneRouteNotFound,
+  errorComponent: ZoneRouteError,
 });
 
 function ZoneHomeRoute() {

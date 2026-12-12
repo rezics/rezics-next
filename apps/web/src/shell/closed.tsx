@@ -1,6 +1,6 @@
 import { useRouter } from '@tanstack/react-router';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { isPlatformClosedError } from '../kernel/platform-closed.ts';
 import { pageHead, type HeadContext } from './head.ts';
@@ -27,7 +27,15 @@ export function ClosedPage() {
 }
 
 /** The error boundary keeps its original loader and never retains a failed loader's payload. */
-export function ClosedErrorPage({ error, reset }: { error: unknown; reset?: () => void }) {
+export function ClosedErrorPage({
+  error,
+  reset,
+  genericRecovery,
+}: {
+  error: unknown;
+  reset?: () => void;
+  genericRecovery?: ReactNode;
+}) {
   const router = useRouter();
   const active = useRef(false);
   const mounted = useRef(true);
@@ -115,13 +123,17 @@ export function ClosedErrorPage({ error, reset }: { error: unknown; reset?: () =
       : waiting
         ? m.route_retry_after({ seconds: policy.delay })
         : undefined;
-  return errorContent(error, {
-    onRetry: policy.allowed && !policy.deferred ? retry : undefined,
-    retrying,
-    retryDisabled: waiting,
-    retryFailed,
-    ...(recovery ? { recovery } : {}),
-  });
+  return errorContent(
+    error,
+    {
+      onRetry: policy.allowed && !policy.deferred ? retry : undefined,
+      retrying,
+      retryDisabled: waiting,
+      retryFailed,
+      ...(recovery ? { recovery } : {}),
+    },
+    genericRecovery,
+  );
 }
 
 function errorContent(
@@ -130,6 +142,7 @@ function errorContent(
     Parameters<typeof DependencyUnavailablePage>[0],
     'onRetry' | 'retrying' | 'retryDisabled' | 'retryFailed' | 'recovery'
   >,
+  genericRecovery?: ReactNode,
 ) {
   if (isPlatformClosedError(error)) return <ClosedPage />;
   if (
@@ -156,6 +169,6 @@ function errorContent(
   return isDependencyUnavailableError(error) ? (
     <DependencyUnavailablePage {...retryProps} />
   ) : (
-    <RouteState kind="error" {...retryProps} />
+    <RouteState kind="error" {...retryProps} recovery={retryProps.recovery ?? genericRecovery} />
   );
 }

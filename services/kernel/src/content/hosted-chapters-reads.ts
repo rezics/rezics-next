@@ -231,6 +231,7 @@ export async function readHostedCatalogue(
   return {
     value: { ...selected.view, ...(title === null ? {} : { title }) },
     anchors: [final.anchor],
+    ...(title !== null && !('documentKind' in final.opening) ? { openingRevisionId: final.opening.revisionId } : {}),
     ...(currentReleaseAt ? { currentReleaseAt } : {}),
   };
 }

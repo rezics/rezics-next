@@ -2,11 +2,11 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExtern
 import { Cover, sharedRatio, type CoverSubject } from '@rezics/ui/cover';
 import { CoverCard, CoverRow } from '@rezics/ui/cover-card';
 import type { MenuEntry } from '@rezics/ui/menu';
-import { ArrowLeftIcon, CalendarCheckIcon } from 'lucide-react';
+import { ArrowLeftIcon, CalendarCheckIcon, ChevronRightIcon } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { RealmMembership } from './realm-membership';
 import { RealmHomeActions, type RealmFollowSession } from './realm-home-actions';
-import { RealmCharacters } from './realm-community/characters';
+import { RealmCategories } from './realm-community/categories';
 import { RealmDiscussionFeed } from './realm-community/feed';
 import { RealmDiscussionWatch } from './realm-community/publication-controls';
 import { CommunityFeedLayout, FeedInformationSidebar } from '../features/feed/community-feed-layout';
@@ -47,6 +47,7 @@ import {
   type RealmClaimSnapshot,
 } from './realm-claim';
 import { RealmHomeDetails, RealmHomeHeader } from './realm-home-header';
+import type { ReadingScheduleEntry } from './reading-schedule';
 import { ReadingScheduleView } from './reading-schedule-view';
 import { RealmCatalogueCurrent } from './realm-catalogue-current';
 import { useCommunityModerationAdvice } from '../moderation/community/entry';
@@ -69,6 +70,43 @@ function subjectTitle(subject: PublishedSubject, locale: string): string {
     subject.labels.en ??
     Object.values(subject.labels)[0] ??
     m.library_subject_unavailable()
+  );
+}
+
+function NextReadingMeeting({
+  schedule,
+  navigation,
+  locale,
+}: {
+  schedule: ReadingScheduleEntry[];
+  navigation: RealmPageNavigation;
+  locale: string;
+}) {
+  const today = new Date().toISOString().slice(0, 10);
+  const next = schedule.filter((event) => event.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
+  if (!next) return null;
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(next.date));
+  return (
+    <RealmPageLink
+      navigation={navigation}
+      to="about"
+      meetingId={next.id}
+      className="flex min-h-11 items-center gap-3 rounded-lg bg-muted/50 px-3 py-2 text-sm hover:bg-muted"
+    >
+      <span className="grid min-w-0 flex-1 gap-1">
+        <span className="flex flex-wrap items-baseline gap-x-3 font-medium">
+          {m.bd_meeting_next()}
+          <time dateTime={next.date}>{date}</time>
+        </span>
+        <span className="line-clamp-2 wrap-anywhere text-muted-foreground">
+          {next.edition
+            ? next.edition.label || m.realm_reading_schedule_edition()
+            : m.realm_reading_schedule_edition_unavailable()}
+          {next.reading && ` · ${next.reading}`}
+        </span>
+      </span>
+      <ChevronRightIcon aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+    </RealmPageLink>
   );
 }
 
@@ -417,6 +455,7 @@ export function RealmPage(props: {
   page: RealmPageData;
   realmTabs?: boolean;
   realmClaimAdapter?: RealmClaimAdapter;
+  onCheckMembership?: () => Promise<unknown>;
   onDiscussionPinsChanged?: () => void;
 }) {
   const { application } = props;
@@ -536,6 +575,7 @@ function RealmHome({
   application,
   page,
   realmClaimAdapter,
+  onCheckMembership,
   onDiscussionPinsChanged,
   viewer,
   followSession,
@@ -684,7 +724,7 @@ function RealmHome({
   const returnToShelf =
     suppliedBy === shelfVisit &&
     ((currentView === 'publications' && returnShelf === 'publications') ||
-      (currentView === 'categories' && returnShelf === 'characters'));
+      (currentView === 'categories' && returnShelf !== undefined && returnShelf !== 'publications'));
   const discussionControls = useMemo(
     () => ({
       key: JSON.stringify([lifetime?.scopeKey, localizedHref, shelfGeneration]),
@@ -752,6 +792,7 @@ function RealmHome({
             realm={page.realm}
             returnTo={participationReturn}
             onCompleted={onRealmCompleted}
+            onCheckMembership={!visit || currentView === 'home' ? onCheckMembership : undefined}
             admissionReader={
               !managementRestricted && (nativeObservation ? nativeReader : managementReader) ? viewer : null
             }
@@ -804,7 +845,10 @@ function RealmHome({
             {m.container_lifecycle_orphaned()}
           </p>
         ) : null}
-        {!showViews && readingSchedule !== undefined && (readingSchedule === null || readingSchedule.length > 0) ? (
+        {navigation?.view === 'home' && page.realm.credentialMode === 'session' && readingSchedule?.length ? (
+          <NextReadingMeeting schedule={readingSchedule} navigation={navigation} locale={locale} />
+        ) : null}
+        {!showViews && readingSchedule !== undefined ? (
           <ReadingScheduleView schedule={readingSchedule} locale={locale} currentHref={localizedHref} />
         ) : null}
         {!visit && hasCatalogue && readable ? (
@@ -860,8 +904,8 @@ function RealmHome({
             <h2 id="realm-about-heading" className="text-2xl font-semibold">
               {m.realm_view_about()}
             </h2>
-            <RealmHomeDetails realm={page.realm} summary showBanner />
-            {readingSchedule !== undefined && (readingSchedule === null || readingSchedule.length > 0) ? (
+            <RealmHomeDetails realm={page.realm} summary showBanner rulesTarget />
+            {readingSchedule !== undefined ? (
               <ReadingScheduleView schedule={readingSchedule} locale={locale} currentHref={localizedHref} />
             ) : null}
           </section>
@@ -875,7 +919,7 @@ function RealmHome({
           />
         ) : null}
         {hasCatalogue && showViews && currentView === 'categories' && !frozen ? (
-          <RealmCharacters
+          <RealmCategories
             key={`${page.realm.id}:${shelfGeneration}:${initialReturn}`}
             application={application}
             realm={page.realm}

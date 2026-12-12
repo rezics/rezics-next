@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type MouseEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -13,9 +14,9 @@ import {
   type IsbnEdition,
   type ReadBookIsbn,
 } from './isbn-intake';
-import { bookIsbnReturn, writeBookIsbnReturn } from './isbn-intake-history';
+import { bookIsbnReturn, writeBookIsbnReturn, type BookIsbnBookmark } from './isbn-intake-history';
 
-type IntakeResult = { returnEdition?: string } & (
+type IntakeResult = { bookmark?: BookIsbnBookmark } & (
   | { state: 'idle' | 'pending' | 'invalid' | 'unavailable' }
   | { state: 'unknown'; isbn: string }
   | { state: 'candidates'; isbn: string; editions: readonly IsbnEdition[] }
@@ -29,11 +30,12 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
   const active = useRef<AbortController | null>(null);
   const hidden = useRef(false);
   const candidates = useRef<HTMLUListElement>(null);
+  const contribute = useRef<HTMLAnchorElement>(null);
   const statusElement = useRef<HTMLParagraphElement>(null);
   const options = { locale };
 
   const lookup = useCallback(
-    async (value: string, returnEdition?: string) => {
+    async (value: string, bookmark?: BookIsbnBookmark) => {
       active.current?.abort();
       const isbn = normalizeBookIsbn(value);
       if (!isbn) {
@@ -47,11 +49,12 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
       const next = await lookUpBookIsbn(isbn, read, locale, operation.signal).catch(() => undefined);
       if (!next || operation.signal.aborted || active.current !== operation) return;
       active.current = null;
-      if (next.state === 'unique' && returnEdition === undefined) {
+      if (next.state === 'unique' && !bookmark) {
+        writeBookIsbnReturn(window.history, { isbn, action: 'edition', editionId: next.edition.id });
         window.location.assign(subjectHref(next.edition, locale).href);
         return;
       }
-      const returned = returnEdition === undefined ? {} : { returnEdition };
+      const returned = bookmark ? { bookmark } : {};
       if (next.state === 'ambiguous' || next.state === 'unique') {
         setResult({
           state: 'candidates',
@@ -76,13 +79,14 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
         return;
       }
       setInput(bookmark.isbn);
-      void lookup(bookmark.isbn, bookmark.editionId);
+      void lookup(bookmark.isbn, bookmark);
     }
-    function hide() {
+    function hide(event: PageTransitionEvent) {
       hidden.current = true;
       active.current?.abort();
       active.current = null;
-      setResult({ state: 'idle' });
+      if (event.isTrusted && event.persisted) flushSync(() => setResult({ state: 'idle' }));
+      else setResult({ state: 'idle' });
     }
     function show(event: PageTransitionEvent) {
       if (!event.persisted) return;
@@ -101,12 +105,33 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
   }, [lookup]);
 
   useEffect(() => {
-    if (!result.returnEdition || document.activeElement !== document.body) return;
-    const link = candidates.current?.querySelector<HTMLAnchorElement>(
-      `[data-isbn-edition="${result.returnEdition}"] a`,
-    );
+    const { bookmark } = result;
+    if (!bookmark || document.activeElement !== document.body) return;
+    const link =
+      bookmark.action === 'contribute'
+        ? contribute.current
+        : candidates.current?.querySelector<HTMLAnchorElement>(
+            `[data-isbn-edition="${bookmark.editionId}"] a[data-isbn-action="${bookmark.action}"]`,
+          );
     (link ?? statusElement.current)?.focus();
   }, [result]);
+
+  function remember(event: MouseEvent<HTMLAnchorElement>, bookmark: BookIsbnBookmark) {
+    if (hidden.current || active.current) {
+      event.preventDefault();
+      return;
+    }
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    )
+      return;
+    writeBookIsbnReturn(window.history, bookmark);
+  }
 
   const status =
     result.state === 'invalid'
@@ -159,10 +184,12 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
       <p ref={statusElement} id={statusId} role="status" tabIndex={-1} className="text-sm">
         {status}
       </p>
-      {contribution && (
+      {contribution && result.state === 'unknown' && (
         <a
+          ref={contribute}
           className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-7 max-w-full whitespace-normal' })}
           href={contribution.href}
+          onClick={(event) => remember(event, { isbn: result.isbn, action: 'contribute' })}
         >
           {contribution.label}
         </a>
@@ -173,22 +200,6 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
             const { isbn } = result;
             const label = edition.label || m.subject_value_unlabelled({}, options);
             const copiesHref = `/${locale}/library/copies?subjectId=${encodeURIComponent(edition.id)}`;
-            function remember(event: MouseEvent<HTMLAnchorElement>) {
-              if (hidden.current || active.current) {
-                event.preventDefault();
-                return;
-              }
-              if (
-                event.defaultPrevented ||
-                event.button !== 0 ||
-                event.metaKey ||
-                event.ctrlKey ||
-                event.shiftKey ||
-                event.altKey
-              )
-                return;
-              writeBookIsbnReturn(window.history, { isbn, editionId: edition.id });
-            }
             return (
               <li
                 key={edition.id}
@@ -199,7 +210,8 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
                   <a
                     className="underline underline-offset-4"
                     href={subjectHref(edition, locale).href}
-                    onClick={remember}
+                    data-isbn-action="edition"
+                    onClick={(event) => remember(event, { isbn, action: 'edition', editionId: edition.id })}
                   >
                     {label}
                   </a>
@@ -212,7 +224,8 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
                 <a
                   className="text-sm underline underline-offset-4"
                   href={copiesHref}
-                  onClick={remember}
+                  data-isbn-action="copy"
+                  onClick={(event) => remember(event, { isbn, action: 'copy', editionId: edition.id })}
                   aria-label={`${m.library_copy_add({}, options)} — ${label}`}
                 >
                   {m.library_copy_add({}, options)}

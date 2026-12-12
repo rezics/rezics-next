@@ -18,7 +18,10 @@ first-paint edge and the failed-journey retry that reads standing without resend
 A signed-in nonmember viewing the protected admission notice can reveal their own Account ID for private
 sharing with a Realm owner. The current Realm reader and session subject must agree. The field uses that
 subject only when it matches the [Members inspection format](members/page.tsx). Opening the disclosure
-performs no lookup or membership action. The browser handles copying, and changing accounts closes the disclosure.
+performs no lookup or membership action. The browser handles copying. **Check membership** closes the
+disclosure and rereads the current Home through its session query or route loader. Only the resulting Home
+determines standing and visible content. The disclosure belongs to one visit and caller, so admission, retirement
+or an account switch clears the displayed ID.
 
 Membership command attempts keep their original action, idempotency key and CSRF token. A later explicit retry keeps
 that immutable intent; it never substitutes the replacement token. The retry itself must have a current caller and

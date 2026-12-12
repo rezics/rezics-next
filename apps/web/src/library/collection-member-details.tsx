@@ -5,6 +5,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { pageText } from '../features/pages/shared';
 import { collectionSharedMemberAddress } from '../subject/collection-return';
+import { subjectHref } from '../subject/subject-href';
 import { libraryTitleValue } from './title';
 import {
   CollectionMemberDetails as CollectionSubjectDetails,
@@ -149,19 +150,30 @@ export function CollectionMemberActionEvidence({
   );
 }
 
+/** Only navigation carries the reader's Collection address, filters and occurrence. */
+function copyCollectionReference(id: string, label: string, locale: string) {
+  const target = subjectHref({ id, label }, locale);
+  return navigator.clipboard.writeText(new URL(target.href, window.location.origin).href);
+}
+
+export function copyCollectionMemberReference({ subject }: CollectionReadMember) {
+  if (!subject) return;
+  const locale = getLocale();
+  return copyCollectionReference(subject.id, pageText(libraryTitleValue(subject.label), locale).text, locale);
+}
+
 /** Clipboard is an external boundary: denied/unavailable writes keep an explicit outcome by their exact action. */
 export function CollectionReferenceCopy({
   id,
-  href,
   label,
   write,
 }: {
   id: string;
-  href: string;
   label: string;
   write?: (() => void | Promise<void>) | undefined;
 }) {
   const copyLabel = m.collection_reading_copy_reference();
+  const locale = getLocale();
   return (
     <div data-collection-reference-id={id} className="min-w-0 space-y-1 py-1">
       <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{id}</p>
@@ -170,7 +182,7 @@ export function CollectionReferenceCopy({
         ariaLabel={`${copyLabel}: ${label} (${id})`}
         referenceId={id}
         unavailableLabel={m.collection_reading_copy_unavailable()}
-        write={write ?? (() => navigator.clipboard.writeText(new URL(href, window.location.origin).href))}
+        write={write ?? (() => copyCollectionReference(id, label, locale))}
       />
     </div>
   );
@@ -289,7 +301,7 @@ export function CollectionMemberOccurrenceDetails<Member extends CollectionReadM
             >
               {title}
             </a>
-            <CollectionReferenceCopy id={subject.id} href="" label={title} write={() => onCopy(member)} />
+            <CollectionReferenceCopy id={subject.id} label={title} write={() => onCopy(member)} />
           </div>
         </section>
       ) : (

@@ -8,6 +8,7 @@ export type ReviewRatingQuestionChoice = {
   scale: { min: number; max: number; displayStep: number };
   realmId?: string;
   realmLabel?: string;
+  retired?: boolean;
 };
 
 export function citationScore(

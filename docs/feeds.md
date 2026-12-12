@@ -266,10 +266,29 @@ still rechecked. The HTTP composite cursor supplies the viewer/session lifetime.
 and `checkCurrentFollowSupport(actor,{targets},deadline)` returning
 `[{target,status:'following'|'not_following'|'unavailable'}]`. A request containing only Realm
 targets accepts up to twenty. All other requests retain the three-target limit.
-Subject, Collection, Realm and Realm category are supported. A Characters category matches exact opening
-references to readable Characters currently adopted by the same Realm. Following stores one category
-subscription and rechecks membership, opening and Realm authority at disclosure. Recipient keysets advance on examined
-inverse candidates, including stale/ineligible accounts. The indexed positive inverse
+Subject, Collection, Realm and Realm category are supported. A category subscription belongs to one configured
+Realm. Its first-publication activity requires an exact opening reference to a current adoption in that Realm.
+Community defines [category membership](../services/kernel/src/community/realm-categories.ts). Characters require
+`wd:Q95074`, Concepts require `skos:Concept`, and Works include `schema:CreativeWork` and types whose released
+bases include it. A discussion can reach all three subscriptions. Multiple members of one category supply one
+reason. Following still presents the discussion once.
+
+For one published opening, Content intersects at most 128 distinct references with current adoption heads by
+Realm and Subject key. An empty intersection skips Semantic. Otherwise one active release observation supplies
+the type vocabulary. Each participating Subject home reads the referenced states and visible, nonredirected
+types in one snapshot. The same pass matches all categories, followed by at most three exact Community identity
+reads. This yields at most 131 inventory writes and fanout starts per opening publication event, including
+the original 128 Subject reasons. Replies and later edits create no category activity.
+
+At disclosure, Content checks the stored category identity against the opening's place. Reasons for the same
+opening share one membership observation within a single hydration or final check. Each observation reopens
+Realm authority, intersects the exact keys, reads at most two Semantic batches of up to 100 originals each,
+verifies their current disclosure, then rechecks matching heads and the Realm revision. Only a still-adopted,
+readable original can support its own category. Final checks also reopen the exact opening revision and renew
+follow support. Losing one reason leaves independently valid reasons eligible. The [native publication journey](../services/kernel/test/content/feed-subject-publication.test.ts)
+covers mixed categories, cross-Realm exclusions, delivery and withdrawal.
+
+Recipient keysets advance on examined inverse candidates, including stale/ineligible accounts. The indexed positive inverse
 and its current terminal/epoch/readiness are candidate support only. Every positive
 disclosure independently reads current actor-home follows, explicit negatives, lifecycle
 and identity. Redirected support is positive only with a complete bounded native witness;

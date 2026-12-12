@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { Button } from '@rezics/ui/shadcn/button';
+import { formatMinorAmount } from '../../../checkout/money';
 import { CreatorOffersPage } from '../../../checkout/creator-offers-page';
 import type { CreatorOfferGuard, CreatorOffersPageData } from '../../../checkout/creator-offers';
 import {
@@ -30,11 +31,12 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
-type Variant = 'normal' | 'long-title' | 'rules-unavailable' | 'unavailable' | 'retired';
+type Variant = 'normal' | 'long-title' | 'rules-unavailable' | 'unavailable' | 'retired' | 'changed';
 const longTitle = 'A captured title / '.repeat(20) + '無空白の長い題名'.repeat(24);
 
 function Example({ variant = 'normal' }: { variant?: Variant }) {
   const [retired, setRetired] = useState(variant === 'retired');
+  const [refreshed, setRefreshed] = useState(false);
   const [authority] = useState(() => ({ current: variant !== 'retired' }));
   const [guard] = useState<CreatorOfferGuard>(() => ({
     isCurrent: () => authority.current,
@@ -42,6 +44,7 @@ function Example({ variant = 'normal' }: { variant?: Variant }) {
   }));
   const offer = {
     ...creatorOfferFixture,
+    ...(refreshed ? { revision: creatorOfferFixture.revision + 1, unitAmountMinor: 1550 } : {}),
     ...(variant === 'long-title' ? { title: longTitle } : {}),
     ...(variant === 'rules-unavailable' ? { moneyUnit: null, taxBehavior: null, contentEdition: null } : {}),
   };
@@ -61,6 +64,11 @@ function Example({ variant = 'normal' }: { variant?: Variant }) {
     <PatternStory visitor="Signed In" path="/creator/offers">
       <AppShell>
         <div className="min-w-0 space-y-4">
+          {variant === 'changed' && !retired && (
+            <Button type="button" variant="outline" disabled={refreshed} onClick={() => setRefreshed(true)}>
+              Receive a new recorded price
+            </Button>
+          )}
           {variant !== 'unavailable' && !retired && (
             <Button
               type="button"
@@ -129,6 +137,34 @@ export const DraftRemainsVisible: Story = {
     await expect(input).toBeVisible();
     await expect(input).toHaveValue('13.25');
     await expect(view.getByText(m.creator_offer_controls_retained())).toBeVisible();
+  },
+};
+export const ReviewRetainedPrice: Story = {
+  name: 'Return to an Edited Price After a Refresh',
+  tags: ['interaction'],
+  render: () => <Example variant="changed" />,
+  play: async ({ canvasElement }) => {
+    const { view, toggle } = await openManagement(canvasElement);
+    const input = view.getByRole('textbox', { name: m.creator_amount() });
+    await userEvent.type(input, '13.25');
+    const { id, revision, title, currency, unitAmountMinor, moneyUnit } = creatorOfferFixture;
+    const trigger = view.getByRole('button', { name: m.creator_inspect_trigger_label({ title, id, revision }) });
+    await userEvent.click(trigger);
+    await userEvent.click(view.getByRole('button', { name: 'Receive a new recorded price' }));
+    const panel = within(document.getElementById(trigger.getAttribute('aria-controls')!)!);
+    await userEvent.click(panel.getByRole('button', { name: m.creator_inspect_review_received() }));
+    await expect(panel.getByRole('heading', { level: 2 })).toHaveFocus();
+    const price = panel.getByRole('region', { name: m.creator_inspect_price_heading() });
+    await expect(price).toHaveTextContent(formatMinorAmount(getLocale(), currency, 1550, moneyUnit)!);
+    const original = within(panel.getByRole('region', { name: m.creator_inspect_return_heading() }));
+    await expect(original.getByText(formatMinorAmount(getLocale(), currency, unitAmountMinor, moneyUnit)!)).toBeVisible();
+    await expect(original.getByText(m.creator_inspect_acquisition_meaning(), { selector: 'dd' })).toBeVisible();
+    const manage = original.getByRole('button', { name: m.creator_inspect_go_management() });
+    manage.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(toggle).toHaveFocus();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(input).toHaveValue('13.25');
   },
 };
 export const LongTitleManagement: Story = {

@@ -30,7 +30,7 @@ import { realmCatalogueWindow } from './realm-catalogue-window';
 import { SearchResultsRegion } from './search-regions/results';
 import { QuerySharePreview } from './query-share-preview';
 import { SearchMapHandoff } from './search-map-handoff';
-import { parseQueryShare, shareUnavailable } from './query-share';
+import { parseQueryShare, queryShareRestriction, shareUnavailable } from './query-share';
 
 import { pickText } from '@rezics/composition';
 import { useLocation, useRouter } from '@tanstack/react-router';
@@ -241,8 +241,11 @@ const prepareShareWithLocale = createServerFn({ method: 'GET' })
   .validator(validateSearchInput)
   .handler(async ({ data }) => {
     const reader = await readScopedSearchReader(getRequest());
-    if ((data.reader ?? undefined) !== reader?.owner) return shareUnavailable();
-    const body = discoveryRequest({ ...requestParams(data), cursor: undefined }, requestLanguages(data.locale));
+    if (!reader || data.reader !== reader.owner) return shareUnavailable();
+    const state = requestParams(data);
+    const restriction = queryShareRestriction(state);
+    if (restriction) return restriction;
+    const body = discoveryRequest({ ...state, cursor: undefined }, requestLanguages(data.locale));
     const response = await kernelClient(data.locale).subjects.$search.post(
       { ...body, prepareShare: true },
       {
@@ -560,8 +563,9 @@ export function SearchPage({
     ready: data?.recovery?.status === 'ready',
     settled: data?.recovery?.status !== 'loading',
     recoverable: ['unavailable', 'index-not-ready', 'source-not-ready'].includes(data?.recovery?.status ?? ''),
+    isCurrent,
     enabled: !filtersOnly && isCurrent(),
-    resultReturn: overlay && isBookCatalogueSearch(committedState),
+    resultReturn: overlay,
   });
   const stateKey = JSON.stringify([committedState, locale]);
   const composition = useConditionComposition(stateKey);
@@ -989,7 +993,8 @@ export function SearchPage({
     const [, params, route] = router.getMatchedRoutes(deLocalizeUrl(url).pathname);
     if ((!route?.options.component && !route?.options.loader && !route?.options.beforeLoad) || params['**']) return;
     const destination = `${url.pathname}${url.search}${url.hash}`;
-    if (event.detail === 0) windowNavigation.captureResult(anchor, destination);
+    // Touch activation can leave focus on the composer. Keyboard activation must own the link.
+    if (event.detail > 0 || anchor.ownerDocument.activeElement === anchor) windowNavigation.captureResult(anchor);
     event.preventDefault();
     navigate(destination);
   }
@@ -1807,8 +1812,10 @@ export function SearchPage({
                   key={JSON.stringify([stateKey, locale, session])}
                   locale={locale}
                   changed={editing}
-                  prepare={(signal) =>
-                    prepareShareWithLocale({
+                  prepare={async (signal) => {
+                    const restriction = queryShareRestriction(committedState);
+                    if (restriction) return restriction;
+                    return prepareShareWithLocale({
                       signal,
                       data: {
                         query: committedState.query,
@@ -1826,8 +1833,8 @@ export function SearchPage({
                         ratingPopulation: committedState.ratingPopulation,
                         reader: session ?? undefined,
                       },
-                    })
-                  }
+                    });
+                  }}
                 />
               )}
               {overlay && data?.recovery?.status === 'ready' && data.queryState?.geo && result && (

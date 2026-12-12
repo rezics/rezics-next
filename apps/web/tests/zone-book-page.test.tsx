@@ -84,6 +84,42 @@ test('a localized Zone term refines its own native list, with a current-page and
   expect(document.activeElement?.getAttribute('data-book-section')).toBe('works');
 });
 
+test('More transfers only the exact preview filters to a disclosed full list and starts at its first page', () => {
+  const section = {
+    type: 'Section',
+    props: { id: 'browse', title: { en: 'Browse' }, moreRoute: 'all', children: [list('works', 'Books')] },
+  };
+  const hint = { section: 'browse', node: 'works', route: 'all' };
+  const current = { ...visit, focus: 'works.' + work };
+  function more(bookContinuation: unknown, disclosed = true, address: ZoneVisit = current) {
+    const document = render(
+      {
+        ...page,
+        zone: { ...page.zone, navigation: disclosed ? [{ route: '' }, { route: 'all' }] : [{ route: '' }] },
+        document: { ...page.document, content: [section] },
+        reads: { r0: { status: 200, body: { subjects: [book], next: null, bookContinuation } } },
+      },
+      address,
+    );
+    return document.querySelector('#section-browse-more')?.getAttribute('href');
+  }
+  expect(parseZoneVisit(more(hint)!)).toEqual({
+    locale: visit.locale,
+    zoneId,
+    target: { kind: 'route', route: 'all' },
+    selection: { filters: [tag] },
+    focus: 'works',
+  });
+  expect(more(null)).toBeUndefined();
+  expect(more({ ...hint, section: 'other' })).toBeUndefined();
+  expect(more({ ...hint, node: 'elsewhere' })).toBeUndefined();
+  expect(more({ ...hint, route: 'different' })).toBeUndefined();
+  expect(more(hint, false)).toBeUndefined();
+  expect(more(null, true, { locale: visit.locale, zoneId, target: visit.target })).toBe(
+    '/zh-Hant/zones/' + zoneId + '/all',
+  );
+});
+
 test('a reader can undo one filter outside the shortcut window without losing the others', () => {
   const second = { ...tag, scheme: genre.scheme };
   const current: ZoneVisit = { ...visit, selection: { filters: [genre, tag, second] }, focus: 'works.' + work };

@@ -368,11 +368,13 @@ test('Actual named Context selection through native provider queue/preparation/e
     ]);
     expect(fixture.calls.filter((call) => call.method === 'POST' && call.path.endsWith(':accept'))).toHaveLength(1);
     expect(mounted.host.textContent).toContain(m.provider_unavailable());
+    expect(mounted.host.textContent).toContain(m.prq_uncertain());
     expect([...mounted.host.querySelectorAll('button')].some((node) => node.textContent === m.provider_finish())).toBe(
       false,
     );
     fixture.setReadingStatus(200);
     await click(mounted.host, m.provider_refresh());
+    expect(mounted.host.textContent).toContain(m.prq_uncertain());
     expect(fixture.calls.filter((call) => call.path.endsWith(':accept'))).toHaveLength(1);
     const oldRetry = retained(button(mounted.host, m.provider_retry_failed()), 'onClick');
     fixture.setDecisionMode('normal');

@@ -14,6 +14,7 @@ import {
   readContextWorkspace,
 } from './actions';
 import { DirectoryWindowNavigation } from './directory-window-navigation';
+import { directoryScopeFor } from './directory-return';
 import type { SettingsRead } from './settings';
 import { ContextAdmissions, ContextWork, useContextVisit, type ContextAdmission } from './lifetime';
 import {
@@ -47,6 +48,7 @@ function VisitSession({
     admission,
     contextQueryKey(admission.reader, locale, props.mode, address),
   );
+  const directoryScope = useMemo(() => directoryScopeFor(admission), [admission]);
   const firstRead = useRef(true);
   const query = useQuery({
     ...personalRead,
@@ -152,6 +154,7 @@ function VisitSession({
       {props.mode === 'directory' ? (
         <ContextDirectoryView
           locale={locale}
+          directoryScope={directoryScope}
           input={props.input}
           data={
             query.isFetching
@@ -180,6 +183,7 @@ function VisitSession({
       ) : (
         <ContextDetailView
           id={props.id}
+          directoryScope={directoryScope}
           locale={locale}
           data={
             query.isFetching

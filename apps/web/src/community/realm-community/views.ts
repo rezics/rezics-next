@@ -1,4 +1,4 @@
-import { isRealmReadingScheduleHash } from '../realm-reading-return';
+import { isRealmReadingScheduleHash, realmShelfSelection } from '../realm-reading-return';
 
 export const realmViews = ['home', 'categories', 'tags', 'polls', 'catalogue', 'publications', 'about'] as const;
 export type RealmView = (typeof realmViews)[number];
@@ -35,8 +35,7 @@ export function realmCatalogueOverlayHost(href: string): string {
 function returnedRealmView(url: URL): RealmView {
   if (url.hash === '#realm-catalogue-works' || url.hash === '#search-results') return 'catalogue';
   if (isRealmReadingScheduleHash(url.hash)) return 'about';
-  const node = url.searchParams.get('node');
-  if (node === 'characters' || url.hash === '#realm-characters-heading') return 'categories';
-  if (node === 'publications' || url.hash === '#realm-published-heading') return 'publications';
-  return 'home';
+  const node = realmShelfSelection(url)?.node;
+  if (!node) return 'home';
+  return node === 'publications' ? 'publications' : 'categories';
 }

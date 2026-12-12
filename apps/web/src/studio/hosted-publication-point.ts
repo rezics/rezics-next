@@ -11,6 +11,7 @@ import type {
   HostedOutlineWindowPage,
 } from './hosted-contract';
 import type { DraftCommandIntent, DraftCommandTransport } from './hosted-draft-point-lifecycle';
+import { hostedOwnerBookHref } from './hosted-inventory';
 import { HostedOutlineWindow } from './hosted-outline-window';
 import { HostedReleaseReaderLinkProjection, type HostedReleaseReaderAdmission } from './hosted-release-reader-link';
 import { HostedSourceConsentVisit, type SourceConsentTransport } from './hosted-source-consent';
@@ -138,10 +139,12 @@ export class HostedPublicationPointVisit {
   private request: AbortController | null = null;
   private readRequest: AbortController | null = null;
   private retired = false;
+  readonly editorHref: string;
   readonly readerLink: HostedReleaseReaderLinkProjection;
   readonly sourceConsent: HostedSourceConsentVisit | null;
 
   constructor(private readonly options: PublicationPointOptions) {
+    this.editorHref = hostedOwnerBookHref(options.owner.item, options.owner.viewer);
     this.origin = options.source.read();
     this.state = {
       kind: 'active',

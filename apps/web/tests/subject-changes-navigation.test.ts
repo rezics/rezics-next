@@ -2,11 +2,57 @@ import { expect, test } from 'bun:test';
 import {
   firstChangePage,
   saveSubjectChangesReturn,
+  subjectRevisionHref,
+  subjectRevisionNumber,
   subjectChangesReturnForCorrection,
   subjectChangesReturnForReview,
   takeSubjectChangesReturn,
   type CurrentCorrectionAddress,
 } from '../src/features/catalogue/subject-changes-navigation';
+import { parseSearch, stringifySearch } from '../src/router-search';
+
+test('a shared change contains only its localized Subject and a single positive safe revision', () => {
+  const id = crypto.randomUUID();
+  const href = `/fr/subjects/${id}/le-petit-prince`;
+  const page = { id, href, title: { text: 'Le Petit Prince', lang: undefined } };
+  const address = { id, revision: 23 };
+  const target = subjectRevisionHref(page, 'fr', address);
+  expect(target).toBe(`${href}/changes?revision=23`);
+  const query = new URL(target!, 'https://site.test').search;
+  expect(stringifySearch(parseSearch(query))).toBe(query);
+  expect(subjectRevisionNumber(parseSearch(query).revision)).toBe(23);
+  expect(subjectRevisionNumber(String(Number.MAX_SAFE_INTEGER))).toBe(Number.MAX_SAFE_INTEGER);
+  for (const input of [
+    parseSearch('?revision=23&revision=24').revision,
+    undefined,
+    null,
+    true,
+    '',
+    '0',
+    '01',
+    ' 1',
+    '+2',
+    '-2',
+    '1.5',
+    '1e3',
+    '0x10',
+    '9007199254740992',
+    0,
+    -1,
+    1.1,
+    Number.NaN,
+    Number.POSITIVE_INFINITY,
+    Number.MAX_SAFE_INTEGER + 1,
+  ]) {
+    expect(subjectRevisionNumber(input)).toBeUndefined();
+  }
+  expect(subjectRevisionHref(page, 'en', address)).toBeUndefined();
+  expect(subjectRevisionHref(page, 'fr', { ...address, id: crypto.randomUUID() })).toBeUndefined();
+  expect(subjectRevisionHref(page, 'fr', { ...address, revision: -1 })).toBeUndefined();
+  for (const other of [`${href}?via=/private`, `${href}#detail`, `${href}/other`, `https://site.test${href}`]) {
+    expect(subjectRevisionHref({ ...page, href: other }, 'fr', address)).toBeUndefined();
+  }
+});
 
 function returnVisit() {
   const subject = crypto.randomUUID();

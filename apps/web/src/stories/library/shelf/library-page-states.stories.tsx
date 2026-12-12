@@ -1,6 +1,6 @@
 import { libraryShortcuts } from '../navigation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { setContinueStorySize } from '../../../kernel/fake/library-continue';
 import { setLibraryEntriesStoryMode, setLibraryMemberStoryState } from '../../../kernel/fake/library-entries-story';
 import { setLibraryNavigationStoryState } from '../../../kernel/fake/library-pins';
@@ -40,6 +40,35 @@ export const Empty: Story = {
     await expect(main.getByRole('link', { name: m.library_browse() })).toHaveAttribute(
       'href',
       `/${getLocale()}/search`,
+    );
+  },
+};
+
+export const EmptyWithCollectionRetry: Story = {
+  name: 'Empty shelf, recover Collections independently',
+  render: () => {
+    setLibraryMemberStoryState('first-use');
+    setContinueStorySize(0);
+    setLibraryNavigationStoryState({ collectionsUnavailable: true, collectionCount: 0 });
+    return <PageStory visitor="Signed In" credentialMode="session" path={pagePaths['library-entries']} />;
+  },
+  play: async (context) => {
+    await libraryHeadingReady(context, m.library_heading);
+    const main = within(within(context.canvasElement).getByRole('main'));
+    const title = await main.findByRole('heading', { name: m.library_empty_title(), level: 3 });
+    const retry = await main.findByRole('button', { name: m.library_collections_retry() });
+    await expect(retry).toHaveAccessibleDescription(m.library_collections_unavailable());
+    await expect(main.getByRole('link', { name: m.library_browse() })).toBeVisible();
+    setLibraryNavigationStoryState({ collectionCount: 0 });
+    retry.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(retry).not.toBeInTheDocument());
+    await expect(main.getByRole('heading', { name: m.library_heading(), level: 1 })).toHaveFocus();
+    await expect(title).toBeVisible();
+    await expect(main.queryByText(m.library_collections_unavailable())).toBeNull();
+    await expect(context.canvasElement.querySelector('[data-library-navigation]')).toHaveAttribute(
+      'data-collections-state',
+      'loaded',
     );
   },
 };

@@ -44,10 +44,10 @@ export function ArchiveEntryWorkspace({
       <header className="space-y-3">{header}</header>
       {areaNavigation}
       {status}
+      {beforeBodyActions}
       <div className="min-w-0 max-w-3xl">{upload}</div>
       {scope}
       {inventory}
-      {beforeBodyActions}
       {windowNavigation ? (
         <nav aria-label={windowNavigationLabel} className="flex flex-wrap gap-3">
           {windowNavigation}

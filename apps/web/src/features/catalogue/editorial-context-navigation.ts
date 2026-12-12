@@ -11,6 +11,17 @@ import {
   AlertDialogTitle,
 } from '@rezics/ui/shadcn/alert-dialog';
 import { m } from '../../paraglide/messages.js';
+import { editorialCreateHref } from './editorial-context-location';
+
+/** Only the admitted Subject pair can continue to creation and back into review. */
+export function editorialSubjectLinks(locale: string, subject?: string, slug?: string) {
+  if (!subject || !slug || slug === '.' || slug === '..') return {};
+  const entry = `/${locale}/subjects/${encodeURIComponent(subject)}/${encodeURIComponent(slug)}`;
+  return {
+    reviewHref: (context: string) => `${entry}/context-review?${new URLSearchParams({ context })}`,
+    createHref: editorialCreateHref(locale, subject, slug),
+  };
+}
 
 // Reuse localized departure copy; unresolved commands warn that leaving loses retry recovery but does not cancel the request.
 /** Protects this editor's creation draft and unresolved lifecycle command. */

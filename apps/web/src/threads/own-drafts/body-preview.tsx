@@ -1,7 +1,7 @@
 import type { DocumentSnapshot } from '@rezics/document';
 import { m } from '../../paraglide/messages.js';
 import { PostReadingBody } from '../post-reading-body';
-import type { OwnDraftLocale } from './model';
+import type { OwnDraftLocale, OwnDraftReadback } from './model';
 
 const sourceLabels = {
   server: m.own_drafts_server_source,
@@ -50,5 +50,45 @@ export function OwnDraftBodyPreview({
       tableContextLabel={sourceLabels[source]({}, { locale })}
       isReaderCurrent={current}
     />
+  );
+}
+
+export function OwnDraftCurrentPost({
+  readback,
+  visitKey,
+  locale,
+  current,
+}: {
+  readback: Extract<OwnDraftReadback, { state: 'available' }>;
+  visitKey: string;
+  locale: OwnDraftLocale;
+  current: () => boolean;
+}) {
+  return (
+    <article
+      className="min-w-0 space-y-3 rounded-md bg-muted/40 p-3"
+      aria-label={m.own_drafts_readback_heading({}, { locale })}
+    >
+      <h3 className="font-medium">{m.own_drafts_readback_heading({}, { locale })}</h3>
+      <p role="status">
+        {(readback.visibility === 'published'
+          ? m.own_drafts_readback_published
+          : readback.visibility === 'draft'
+            ? m.own_drafts_readback_draft
+            : m.own_drafts_readback_other)({ revision: readback.revision }, { locale })}
+      </p>
+      {readback.body ? (
+        <OwnDraftBodyPreview
+          document={readback.body}
+          source="readback"
+          visitKey={visitKey}
+          documentLanguage={null}
+          locale={locale}
+          current={current}
+        />
+      ) : (
+        <p>{m.own_drafts_readback_body_unavailable({}, { locale })}</p>
+      )}
+    </article>
   );
 }

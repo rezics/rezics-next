@@ -39,7 +39,7 @@ test('Provider review uses shared content rows with named native links and indep
   const html = render(fixture.page, fixture.transport);
   const row = fixture.page.rows[0]!;
   const primaryLink = [...html.matchAll(/<a\b[^>]*>/g)].find((match) => match[0]!.includes(`href="${row.href}"`));
-  const title = [...html.matchAll(/<h2\b(?=[^>]*data-content-item-slot="title")([^>]*)>([\s\S]*?)<\/h2>/g)].find(
+  const title = [...html.matchAll(/<h3\b(?=[^>]*data-content-item-slot="title")([^>]*)>([\s\S]*?)<\/h3>/g)].find(
     (match) => match[2] === row.label,
   );
 

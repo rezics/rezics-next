@@ -1,7 +1,7 @@
 // Authored regressions; original acceptance execution is deferred to integration custody.
 import { afterAll, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
-import { act, createElement, StrictMode } from 'react';
+import { act, createElement, StrictMode, useSyncExternalStore } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
 import type { DirectoryWorkspace, Command } from '../src/features/contexts/model';
@@ -174,6 +174,7 @@ const { ContextSession } = await import('../src/features/contexts/session');
 const actions = await import('../src/features/contexts/actions');
 const { sessionQuery } = await import('../src/session/query');
 const { m } = await import('../src/paraglide/messages.js');
+const { getLocale } = await import('../src/paraglide/runtime.js');
 const o = { locale: 'en' as const };
 const flush = () =>
   act(async () => {
@@ -557,10 +558,86 @@ test('original target searches and retained selection callbacks refuse queued wo
       const results = await fresh.search('Private', new AbortController().signal);
       expect(results[0]?.title).toBe('Private target');
       expect(searchNativeCalls.at(-1)?.headers.authorization).toBe('Bearer context-fixture');
+      await act(async () => fresh.onValueChange?.([...results]));
+      const review = mounted.host.querySelector<HTMLAnchorElement>('a[href*="/context-review?"]')!;
+      const target = new URL(review.href);
+      expect(target.pathname).toContain(`/${getLocale()}/subjects/${fixtureId}/`);
+      expect(target.search).toBe(`?context=${fixtureId}`);
+      const open = retained(review, 'onClick');
+      await act(async () => replace(mounted.client, replacement));
+      let prevented = false;
+      open({ currentTarget: review, preventDefault: () => (prevented = true) });
+      expect(prevented).toBe(true);
+      await until(() => !!mounted.host.querySelector('[data-slot="entity-picker"]'));
+      expect(mounted.host.querySelector('a[href*="/context-review?"]')).toBeNull();
       await mounted.dispose();
       envelopes.length = 0;
       searchNativeCalls.length = 0;
     }
+});
+
+test('the chooser return requires the exact review entry and the original session admission', async () => {
+  const { createMemoryHistory, createRootRoute, createRoute, createRouter, RouterProvider, useLocation } =
+    await import('@tanstack/react-router');
+  const { ContextAdmissions } = await import('../src/features/contexts/lifetime');
+  const { directoryScopeFor } = await import('../src/features/contexts/directory-return');
+  const { ContextSubjectReturn, openSubjectReview } = await import('../src/features/contexts/subject-return');
+  const client = new QueryClient();
+  client.setQueryData(sessionQuery.queryKey, signedIn());
+  const admissions = new ContextAdmissions(client);
+  const detail = `/en/my/contexts/${fixtureId}`;
+  const subject = '018f1234-5678-7000-8000-000000000022';
+  const review = `/en/subjects/${subject}/kokoro/context-review?context=${fixtureId}`;
+  function Review() {
+    const admission = useSyncExternalStore(admissions.subscribe, admissions.snapshot);
+    const location = useLocation();
+    if (!admission || location.publicHref !== review) return null;
+    return (
+      <ContextSubjectReturn
+        scope={directoryScopeFor(admission)}
+        locale="en"
+        context={fixtureId}
+        subject={subject}
+        live={() => admissions.current(admission)}
+      />
+    );
+  }
+  const parent = createRootRoute();
+  const route = createRoute({ getParentRoute: () => parent, path: '$', component: Review });
+  const router = createRouter({
+    routeTree: parent.addChildren([route]),
+    history: createMemoryHistory({ initialEntries: [review] }),
+  });
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    await act(async () => router.load());
+    await act(async () => root.render(<RouterProvider router={router} />));
+    expect(host.querySelector('a')).toBeNull();
+    for (const replacement of ['same', 'aba', 'entry'] as const) {
+      await act(async () => router.navigate({ href: detail }));
+      const scope = directoryScopeFor(admissions.snapshot()!);
+      await act(async () => openSubjectReview(router, scope, detail, subject, review, true));
+      await until(() => !!host.querySelector('a'));
+      const link = host.querySelector('a')!;
+      expect(link.getAttribute('href')).toBe(detail);
+      const back = retained(link, 'onClick');
+      if (replacement === 'entry') {
+        await act(async () => router.navigate({ href: '/en/my/contexts' }));
+        await act(async () => router.navigate({ href: review }));
+      } else await act(async () => replace(client, replacement));
+      expect(host.querySelector('a')).toBeNull();
+      let prevented = false;
+      back({ currentTarget: link, preventDefault: () => (prevented = true) });
+      expect(prevented).toBe(true);
+      expect(router.history.location.href).toBe(review);
+    }
+  } finally {
+    await act(async () => root.unmount());
+    client.clear();
+    host.remove();
+  }
 });
 
 test('a fresh uncertain create retries the exact original sealed command and key', async () => {

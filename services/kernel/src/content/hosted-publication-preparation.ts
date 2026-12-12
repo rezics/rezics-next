@@ -245,6 +245,8 @@ export function startHostedPublicationPreparation(
   }>,
   context: HostedCommandContext,
 ) {
+  // Capture the stage, both version preconditions and the mode before reading the catalogue.
+  input = { ...input };
   return preparationCommand(
     deps,
     actor,

@@ -1,3 +1,5 @@
+import { profileAdvice } from './profile-correction';
+import { loadProfileCorrectionActions } from './profile-correction-actions';
 import { editorRequest } from './editor-request';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { candidateSession } from '../../subject/candidate-lifetime';
@@ -68,14 +70,20 @@ function ScreenProfileSessionLive({
       handoffReader={editorWork.reader}
       handoffReaderLive={editorWork.live}
       transport={{
-        load: () =>
-          loadScreenProfile({
+        load: async () => {
+          const read = await loadScreenProfile({
             data: {
               ...(id ? { id } : {}),
               ...(series ? { series } : {}),
               ...(id ? { context } : {}),
             },
-          }),
+          });
+          if (!read.ok || !read.public || realm || context !== PAGE_GLOBAL_CONTEXT) return read;
+          const advice = await profileAdvice(editorWork, state, id, read.public.subject, (data) =>
+            loadProfileCorrectionActions({ data, headers: csrfHeaders() }),
+          );
+          return { ...read, ...advice };
+        },
         ...(id ? {} : { eligibility: () => readCatalogueCreateEligibility() }),
         create: (data) => createCatalogueScreen({ data: editorRequest(data, editorWork), headers: csrfHeaders() }),
         read: (data) => readCreatedCatalogueSubject({ data }),

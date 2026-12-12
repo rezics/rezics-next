@@ -135,6 +135,7 @@ export function RealmDiscussionFeed({
   const pinVisit = useBoardPinVisit();
   const pins = useBoardPinPage({
     boardId: realm.id,
+    adviceGeneration: source.generation,
     threadIds: selected.map(({ threadId }) => threadId),
     ...(onPinsChanged && preview?.pinRevision && selected.length === preview.threads.length
       ? { adviceSelection: { selected, pinRevision: preview.pinRevision } }

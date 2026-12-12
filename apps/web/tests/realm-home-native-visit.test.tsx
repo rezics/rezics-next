@@ -408,6 +408,93 @@ test('Realm Home and shelves use the installed root-derived client transport wit
   ]);
 });
 
+test('Home preserves the disclosed primary type independently of type closure order', async () => {
+  const home = fixture(1);
+  const row = home.publications.items[0]!;
+  row.summary.type = 'skos:Concept';
+  row.summary.types = ['schema:Thing', 'skos:Concept'];
+  const page = await readNativeRealmHome({ ...operations, home: async () => ({ status: 200, data: home }) }, input);
+  expect(page.realm.published).toMatchObject([
+    { id: row.summary.id, primaryType: 'skos:Concept', types: ['schema:Thing', 'skos:Concept'] },
+  ]);
+});
+
+test('each Realm category reads exactly its supplying window and admits only the disclosed kind', async () => {
+  const calls: URL[] = [];
+  let response: unknown;
+  const client = createKernelClient('https://kernel.test', {
+    fetch: async (request, init) => {
+      calls.push(new URL((request instanceof Request ? request : new Request(request, init)).url));
+      return Response.json(response);
+    },
+  });
+  const shelves = nativeRealmHomeShelves(bindNativeRealmHomeOperations(client, {}), {
+    realmId: id(1),
+    languages: ['ja', 'en'],
+  });
+  const published = fixture(2).publications.items;
+  const first = published[0]!;
+  const second = published[1]!;
+  const work = {
+    ...first,
+    summary: { ...first.summary, type: 'schema:CreativeWork', types: [] },
+  };
+  const derived = {
+    ...second,
+    summary: { ...second.summary, type: 'schema:Movie', types: ['schema:Thing', 'schema:CreativeWork'] },
+  };
+  const character = { ...first, summary: { ...first.summary, type: 'wd:Q95074', types: ['schema:Thing'] } };
+  const concept = { ...first, summary: { ...first.summary, type: 'skos:Concept', types: ['schema:Thing'] } };
+  for (const [key, categoryId, items] of [
+    ['characters', id(55), [character]],
+    ['works', id(56), [derived, work]],
+    ['concepts', id(57), [concept]],
+  ] as const) {
+    const category = { id: categoryId, key };
+    const cursor = `${key}-window`;
+    response = { category, items, next: 'opaque-next' };
+    const page = await shelves.publications({ category: key, cursor });
+    expect(page).toMatchObject({
+      kind: 'page',
+      category,
+      items: items.map(({ publication, summary }) => ({
+        id: summary.id,
+        publicationId: publication.publicationId,
+        primaryType: summary.type,
+      })),
+      next: 'opaque-next',
+      unavailable: 0,
+    });
+    const request = calls.at(-1)!;
+    expect(request.pathname).toBe(`/v1/realms/${input.realmId}/publicationShelf`);
+    expect(request.searchParams.getAll('category')).toEqual([key]);
+    expect(request.searchParams.getAll('languages')).toEqual(['ja', 'en']);
+    expect(request.searchParams.getAll('cursor')).toEqual([cursor]);
+  }
+  expect(calls).toHaveLength(3);
+
+  const category = { id: id(56), key: 'works' };
+  const misleading = { ...first, summary: { ...first.summary, creativeWork: true } };
+  for (const invalid of [
+    { items: [] },
+    { category: { ...category, key: 'concepts' }, items: [] },
+    { category: { ...category, id: 'not-a-category-id' }, items: [work] },
+    { category, items: [derived, misleading] },
+    { category, items: [{ ...work, publication: { ...work.publication, realmId: id(2) } }] },
+    { category, items: [{ ...work, publication: { ...work.publication, verdict: 'withdraw' } }] },
+    { category, items: [{ ...work, publication: { ...work.publication, subjectId: id(3) } }] },
+  ]) {
+    response = { ...invalid, next: 'must-not-escape' };
+    expect(await shelves.publications({ category: 'works' })).toEqual({ kind: 'unavailable' });
+  }
+  for (const key of ['characters', 'concepts'] as const) {
+    const indirect = { ...first, summary: { ...first.summary, types: ['wd:Q95074', 'skos:Concept'] } };
+    response = { category: { id: id(55), key }, items: [indirect], next: null };
+    expect(await shelves.publications({ category: key })).toEqual({ kind: 'unavailable' });
+    expect(await shelves.publications({})).toEqual({ kind: 'unavailable' });
+  }
+});
+
 test('Realm join advice needs both the exact action and mounted operation', async () => {
   const answers = [
     [],
@@ -805,9 +892,10 @@ function publicationButton(label = m.realm_publications_more()) {
 test('publication retry reuses the sparse cursor and leaves category continuation independent', async () => {
   native = fixture(0);
   let attempt = 0;
+  const identity = { id: id(55), key: 'characters' } as const;
   publicationRead = async ({ category }) =>
     category === 'characters'
-      ? { status: 200, data: { items: [], next: null } }
+      ? { status: 200, data: { items: [], next: null, category: identity } }
       : ++attempt === 1
         ? { status: 503 }
         : { status: 200, data: { items: [], next: 'publications-two' } };
@@ -822,6 +910,7 @@ test('publication retry reuses the sparse cursor and leaves category continuatio
   const shelf = nativeRealmHomeShelves(operations, input);
   expect(await shelf.publications({ cursor: 'characters-one', category: 'characters' })).toEqual({
     kind: 'page',
+    category: identity,
     items: [],
     next: null,
     unavailable: 0,
@@ -850,6 +939,8 @@ test('a social Realm keeps the feed and management without mounting catalogue or
     '?view=catalogue',
     '?view=publications',
     '?node=characters&cursor=stale',
+    '?node=works&cursor=stale',
+    '?node=concepts&cursor=stale',
   ]) {
     router.history.push(path + suffix);
     await router.load();
@@ -871,8 +962,11 @@ test('a social Realm keeps the feed and management without mounting catalogue or
       host.querySelector('a[href*="view=categories"], a[href*="view=publications"], a[href*="view=catalogue"]'),
     ).toBeNull();
     expect(
-      host.querySelector('#realm-published-heading, #realm-catalogue-works, #realm-characters-heading'),
+      host.querySelector(
+        '#realm-published-heading, #realm-catalogue-works, #realm-characters-heading, #realm-works-heading, #realm-concepts-heading',
+      ),
     ).toBeNull();
+    expect(host.querySelector('a[href*="node=characters"], a[href*="node=works"], a[href*="node=concepts"]')).toBeNull();
   }
   expect(calls).toEqual([]);
   expect(new Set(followTargets)).toEqual(new Set([id(1)]));
@@ -917,9 +1011,27 @@ test('Characters continue through a sparse category page and open Discussion wit
       };
     },
   };
-  router.history.push('/en/realms/by-address/realm?view=categories');
+  const home = '/en/realms/by-address/realm';
+  router.history.push(`${home}?view=categories`);
   await router.load();
   await paint(page, source, undefined, true);
+  const characters = host.querySelector<HTMLAnchorElement>(
+    `a[href="${home}?node=characters#realm-characters-heading"]`,
+  )!;
+  expect(characters).not.toBeNull();
+  const directory = characters.closest('nav')!;
+  expect(directory.querySelectorAll('a[href]')).toHaveLength(3);
+  for (const key of ['works', 'concepts']) {
+    expect(directory.querySelector(`a[href="${home}?node=${key}#realm-${key}-heading"]`)).not.toBeNull();
+  }
+  expect(reads).toEqual([]);
+  expect(followTargets).not.toContain(identity.id);
+  expect(host.querySelector('[data-slot="realm-community-characters"]')).toBeNull();
+  await act(async () => {
+    router.history.push(characters.getAttribute('href')!);
+    await router.load();
+  });
+  await settle(() => {});
   const category = host.querySelector('[data-slot="realm-community-characters"]')!;
   expect(category).not.toBeNull();
   expect(host.querySelector('[data-slot="realm-community-publications"]')).toBeNull();

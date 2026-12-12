@@ -586,6 +586,72 @@ test('Following marks only a successful single stale-cursor fallback and never r
   }
 });
 
+test('one FULL Realm category page uses only exact disclosed shelves and localized, distinct actions', async () => {
+  const realmId = '0192f3a0-6c1e-7b2a-9d4e-000000000099';
+  const edge = (index: number, category: string) => {
+    const targetId = `0192f3a0-6c1e-7b2a-9d4e-00000000000${index}`;
+    return {
+      targetId,
+      targetType: 'realm_category',
+      state: 'following',
+      reason: 'explicit',
+      updatedAt: stamp,
+      target: { id: targetId, type: 'realm_category', label: 'Spring Press' },
+      destination: { kind: 'realm_category', realmId, category },
+    };
+  };
+  const self = edge(8, 'concepts');
+  const follows = [
+    edge(1, 'characters'),
+    edge(2, 'works'),
+    edge(3, 'concepts'),
+    edge(4, 'works#private'),
+    { ...edge(5, 'characters'), target: null },
+    { ...edge(6, 'works'), destination: { kind: 'unavailable' } },
+    { ...edge(7, 'works'), target: edge(2, 'works').target },
+    { ...self, destination: { ...self.destination, realmId: self.targetId } },
+    edge(9, 'social'),
+  ];
+  const requests: URL[] = [];
+  const client = createKernelClient('https://kernel.example.test', {
+    fetch: async (input, init) => {
+      requests.push(new URL(new Request(input, init).url));
+      return Response.json({ follows, next: 'next/opaque+' });
+    },
+  });
+  const result = await loadMineFollowingPage(client, pageRequest('/ja/library/following'), sessionEnv(), {
+    kind: 'realm_category',
+    cursor: 'current/opaque+',
+  });
+  const { prepareFollowing } = await import('../src/library/following-reading/presentation');
+  const { rows, byId } = prepareFollowing(result, 'ja');
+  expect(requests).toHaveLength(1);
+  expect(requests[0]?.searchParams.get('view')).toBe('FULL');
+  expect(requests[0]?.searchParams.get('targetType')).toBe('realm_category');
+  expect(requests[0]?.searchParams.get('cursor')).toBe('current/opaque+');
+  expect(result.next).toBe('next/opaque+');
+  expect(rows.map(({ follow }) => follow.targetId)).toEqual(follows.map(({ targetId }) => targetId));
+  expect(rows.slice(0, 3).map(({ targetKind }) => targetKind)).toEqual(['キャラクター', '作品', '概念']);
+  expect(rows.slice(0, 3).map(({ actionTitle }) => actionTitle)).toEqual([
+    'Spring Pressのキャラクター',
+    'Spring Pressの作品',
+    'Spring Pressの概念',
+  ]);
+  for (const key of ['characters', 'works', 'concepts']) {
+    const row = rows.find(
+      ({ destination }) => destination?.kind === 'realm_category' && destination.category === key,
+    )!;
+    expect(row.destination?.href).toBe(`/ja/realms/${realmId}?node=${key}#realm-${key}-heading`);
+    expect(byId.get(row.follow.targetId)).toBe(row);
+  }
+  expect(byId.has(realmId)).toBe(false);
+  for (const row of rows.slice(3)) {
+    expect(row.destination).toBeNull();
+    expect(row.targetKind).toBe('レルムのカテゴリー');
+    expect(row.actionTitle).not.toContain('Spring Press');
+  }
+});
+
 test('live contribution attribution names the Subject without substituting an account ID or linking a deletion', async () => {
   const account = '0192f3a0-6c1e-7b2a-9d4e-000000000022';
   const agent = '0192f3a0-6c1e-7b2a-9d4e-000000000023';

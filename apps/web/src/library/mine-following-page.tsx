@@ -50,6 +50,7 @@ import { FollowingWorkspace } from './following-reading/workspace';
 import { createFollowIntent, type FollowIntentOwner } from './mine-following-intent';
 
 type ReviewFollow = (targetId: string) => Promise<FollowState | null>;
+type ReturnFocus = { targetId: string; admission: string };
 type FollowingWindowIdentity = { source: object; subject: string; locale: string; authorityEpoch: number };
 type FollowingWindowNavigation = {
   previous: FollowingWindow | null;
@@ -465,6 +466,8 @@ export function MineFollowingPageView({
   const requestedAddress = personalDirectoryAddress(cursor ?? undefined, PERSONAL_DIRECTORY_CURSOR_LIMITS.following);
   const addressRejected = invalidAddress || page.addressInvalid || page.kindUnavailable || !requestedAddress.valid;
   const requestedCursor = requestedAddress.cursor;
+  // The refreshed page can replace every row, including the temporarily focused Inspect button.
+  const returnFocus = useRef<ReturnFocus | null>(null);
   // This key tracks follow-command identity. Replaced summaries or Community advice retire reading
   // through page-object identity while the existing FollowTargetControl keeps its uncertain intent.
   const lifetime = JSON.stringify({
@@ -486,6 +489,7 @@ export function MineFollowingPageView({
     mounted: false,
   });
   if (ref.current.key !== lifetime || ref.current.parent !== origin?.lifetime) {
+    if (ref.current.parent !== origin?.lifetime) returnFocus.current = null;
     ref.current.active = false;
     ref.current = { key: lifetime, id: crypto.randomUUID(), parent: origin?.lifetime, active: true, mounted: false };
   }
@@ -508,6 +512,7 @@ export function MineFollowingPageView({
       cursor={requestedCursor}
       addressRejected={addressRejected}
       origin={originating}
+      returnFocus={returnFocus}
       status={status}
       onRetry={onRetry}
       onReview={onReview}
@@ -526,6 +531,7 @@ function MineFollowingPageState({
   cursor,
   addressRejected,
   origin,
+  returnFocus,
   status,
   onRetry,
   onReview,
@@ -540,6 +546,7 @@ function MineFollowingPageState({
   kind: FollowingKind;
   addressRejected: boolean;
   origin: HistoryOrigin;
+  returnFocus: { current: ReturnFocus | null };
   status?: 'unavailable' | 'preparing' | undefined;
   onRetry?: (() => void) | undefined;
   onReview?: ReviewFollow | undefined;
@@ -579,24 +586,50 @@ function MineFollowingPageState({
       !page.forbidden &&
       !addressRejected,
   });
-  const restoreFollowingFrontier = () => {
-    reading.restoreFocus();
-    if (!readingOrigin.subject || !origin.isCurrent()) return;
+  const admission = JSON.stringify([
+    locale,
+    cursor,
+    kind,
+    readingOrigin.admissionKey(0),
+    readingOrigin.admissionKey(1),
+  ]);
+  const matchingReturn = () => {
+    if (!readingOrigin.subject || !origin.isCurrent()) return null;
     const frontier = readFollowingReturn(locale, readingOrigin.subject);
-    if (!frontier || !followingReturnMatchesWindow(frontier, cursor, kind)) return;
-    followingReturnTrigger(article.current, frontier.targetId)?.focus();
-    clearFollowingReturn();
+    return frontier && followingReturnMatchesWindow(frontier, cursor, kind) ? frontier : null;
   };
-  useFollowingReturn(reading.returnCurrent, reading.suspend, onRefresh, restoreFollowingFrontier);
-  useLayoutEffect(() => {
-    if (!origin.isCurrent() || !readingOrigin.subject || status) return;
-    const frontier = readFollowingReturn(locale, readingOrigin.subject);
-    if (!frontier || !followingReturnMatchesWindow(frontier, cursor, kind)) return;
+  const restoreFollowingFrontier = () => {
+    const frontier = matchingReturn();
+    if (!frontier) return reading.restoreFocus();
+    clearFollowingReturn();
     const trigger = followingReturnTrigger(article.current, frontier.targetId);
     if (!trigger) return;
     trigger.focus();
-    clearFollowingReturn();
-  }, [active, locale, cursor, kind, readingOrigin.subject, origin, status]);
+    if (document.activeElement === trigger) returnFocus.current = { targetId: frontier.targetId, admission };
+  };
+  useFollowingReturn(reading.returnCurrent, reading.suspend, onRefresh, restoreFollowingFrontier);
+  // The parent visit becomes current in its layout effect, after a newly keyed list mounts.
+  useEffect(() => {
+    if (returnFocus.current && (returnFocus.current.admission !== admission || addressRejected))
+      returnFocus.current = null;
+    if (reading.suspended || !page.signedIn || !reading.current()) return;
+    const pending = returnFocus.current;
+    returnFocus.current = null;
+    const frontier = matchingReturn();
+    if (frontier) clearFollowingReturn();
+    const targetId = frontier?.targetId ?? pending?.targetId;
+    if (!targetId || page.cursorReset) return;
+    const trigger = followingReturnTrigger(article.current, targetId);
+    if (trigger && document.activeElement === document.body) trigger.focus();
+  }, [page, admission, addressRejected, reading.suspended, status, returnFocus]);
+  useEffect(() => {
+    if (!reading.suspended && !returnFocus.current) return;
+    const cancel = () => {
+      returnFocus.current = null;
+    };
+    document.addEventListener('focusin', cancel);
+    return () => document.removeEventListener('focusin', cancel);
+  }, [reading.suspended, returnFocus, page]);
   const focusedMovement = useRef<number | undefined>(undefined);
   useEffect(() => {
     if (navigation?.focusId === undefined || focusedMovement.current === navigation.focusId || !origin.isCurrent())
@@ -680,7 +713,7 @@ function MineFollowingPageState({
     !addressRejected && !page.forbidden && active.length ? (
       <ul className="min-w-0 list-none divide-y divide-border" aria-label={m.library_following_heading()}>
         {active.map((row) => {
-          const { follow, title } = row;
+          const { follow, actionTitle } = row;
           return (
             <FollowingReadingRow
               key={follow.targetId || follow.idempotencyKey}
@@ -710,7 +743,7 @@ function MineFollowingPageState({
                       following
                       disabled={!!status}
                       idempotencyKey={follow.idempotencyKey}
-                      menuTitle={m.library_follow_more_actions({ title: title.text })}
+                      menuTitle={m.library_follow_more_actions({ title: actionTitle })}
                       {...(navigation ? { onRemovalUnsettledChange: navigation.removalChanged } : {})}
                       onReview={onReview ? () => onReview(follow.targetId) : undefined}
                       onRemoved={() => {

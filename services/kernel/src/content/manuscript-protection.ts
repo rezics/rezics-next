@@ -11,7 +11,8 @@ import { ProblemError } from '../http/problem-error.ts';
 import type { Actor } from '../request/access.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { globalContextAnchor } from '../semantic/context.ts';
-import { resourceAuthorization } from './access-port.ts';
+import { readAccountCommandState, resourceAuthorization } from './access-port.ts';
+import { moderationReadSnapshot } from './moderation-read-connection.ts';
 import { RevisionPreconditionError } from './commands.ts';
 import type { RequestContext } from './model.ts';
 import type { ModerationDependencies } from './moderation.ts';
@@ -30,6 +31,27 @@ type Restriction = Readonly<
 >;
 
 export const manuscriptDecisionType = 'com.rezics.content.manuscript.restricted.v1';
+
+/** The Global grant check uses the account observed at authentication.
+ * Revisit the reviewer's own home after case hydration, outside the source checkout. */
+export async function manuscriptReviewerCurrent(
+  deps: Pick<ModerationDependencies, 'pool'>,
+  { actor, deadline }: { actor: Actor; deadline: number },
+) {
+  if (actor.kind !== 'account') return false;
+  const route = routeOf(actor.accountId);
+  if (route === null) return false;
+  const { value } = await moderationReadSnapshot(deps.pool, route, deadline, async (client) => {
+    const account = await readAccountCommandState(client, route, actor.accountId);
+    return (
+      account?.kind === 'actor' &&
+      account.state === 'active' &&
+      !account.fenced &&
+      BigInt(actor.authnEpoch) >= account.minimumAuthnEpoch
+    );
+  });
+  return value;
+}
 
 async function lockTarget(tx: CommandTransaction, route: number, id: string) {
   const { rows } = await tx.query<Target>(

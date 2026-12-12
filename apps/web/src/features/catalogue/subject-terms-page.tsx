@@ -261,7 +261,11 @@ function SubjectTermsPageLive({
       : query.data?.state === 'ready'
         ? query.data.snapshot
         : undefined;
-  const stale = failure?.reason === 'stale' || failure?.reason === 'conflict';
+  // A rejected resolution is still an edit against the comparison, never the original draft.
+  const stale =
+    failure?.reason === 'stale' ||
+    failure?.reason === 'conflict' ||
+    (!!resolution && comparison?.state === 'ready' && failure?.reason === 'invalid');
   const authoritySnapshot = stale && comparison?.state === 'ready' ? comparison.snapshot : base;
   const authorityQuery = useQuery({
     queryKey: [
@@ -450,8 +454,7 @@ function SubjectTermsPageLive({
       !busy &&
       !saved &&
       session === 'signed-in' &&
-      failure?.reason !== 'stale' &&
-      failure?.reason !== 'conflict' &&
+      !stale &&
       !(failure?.reason === 'unavailable' && pending.current),
   };
   const uncertain =
@@ -994,7 +997,19 @@ function SubjectTermsPageLive({
     if (!match) return;
     const [, fieldName, tag, index] = match;
     const field = fieldName as TermField;
-    if (resolving) return { tag: tag!, field, control: `resolve-${tag}/${field}` };
+    if (resolving) {
+      if (!tag || !resolved?.changes.some((row) => row.overlap && row.language === tag && row.field === field)) return;
+      const key = resolutionKey(tag, field);
+      const replacement = choices[key] === 'replacement' ? replacements[key] : undefined;
+      const edit = replacement ?? drafts[tag]?.[field];
+      if (
+        !edit ||
+        (index !== undefined &&
+          (field !== 'aliases' || edit.mode !== 'set' || Number(index) >= edit.value.split('\n').length))
+      )
+        return;
+      return { tag, field, control: replacement ? `resolve-${key}` : `resolve-${key}-choice` };
+    }
     const draft = drafts[tag!];
     if (
       !draft ||
@@ -1018,7 +1033,9 @@ function SubjectTermsPageLive({
       if (!target) continue;
       const { tag, field } = target;
       const key = `${tag}/${field}`;
-      const messages = termsFieldGuidance([error], field, tag, drafts[tag]![field], locale);
+      const edit = resolving && choices[key] === 'replacement' ? replacements[key] : drafts[tag]?.[field];
+      if (!edit) continue;
+      const messages = termsFieldGuidance([error], field, tag, edit, locale);
       const previous = corrections.get(key);
       if (previous) previous.messages = [...new Set([...previous.messages, ...messages])];
       else if (corrections.size < 12)
@@ -1247,7 +1264,7 @@ function SubjectTermsPageLive({
                     <SelectContent>
                       <SelectGroup>
                         {languages.map((tag) => (
-                          <SelectItem key={tag} value={tag}>
+                          <SelectItem key={tag} data-value={tag} value={tag}>
                             {tag}
                           </SelectItem>
                         ))}
@@ -1353,9 +1370,15 @@ function SubjectTermsPageLive({
                               </SelectTrigger>
                               <SelectContent>
                                 <SelectGroup>
-                                  <SelectItem value="keep">{m.catalogue_terms_keep({}, options)}</SelectItem>
-                                  <SelectItem value="set">{m.catalogue_terms_replace({}, options)}</SelectItem>
-                                  <SelectItem value="remove">{m.catalogue_terms_remove({}, options)}</SelectItem>
+                                  <SelectItem data-value="keep" value="keep">
+                                    {m.catalogue_terms_keep({}, options)}
+                                  </SelectItem>
+                                  <SelectItem data-value="set" value="set">
+                                    {m.catalogue_terms_replace({}, options)}
+                                  </SelectItem>
+                                  <SelectItem data-value="remove" value="remove">
+                                    {m.catalogue_terms_remove({}, options)}
+                                  </SelectItem>
                                 </SelectGroup>
                               </SelectContent>
                             </Select>
@@ -1524,6 +1547,18 @@ function SubjectTermsPageLive({
                   </ContentItemHeading>
                   {comparison.state === 'ready' ? (
                     <>
+                      {resolving && (
+                        <Button
+                          className={`${actionClassName} self-start`}
+                          type="button"
+                          variant="outline"
+                          disabled={busy}
+                          aria-controls={domId('resolve')}
+                          onClick={(event) => event.currentTarget.ownerDocument.getElementById(domId('resolve'))?.focus()}
+                        >
+                          {m.rwtermsresolve_decisions({}, options)}
+                        </Button>
+                      )}
                       {values(comparison.snapshot, [
                         ...new Set([
                           ...languages,
@@ -1552,6 +1587,8 @@ function SubjectTermsPageLive({
                   omittedLanguages={resolved.omittedLanguages}
                   removals={resolved.removals}
                   patch={resolved.patch}
+                  revision={comparison.snapshot.subject.revision}
+                  etag={comparison.snapshot.etag}
                   reviewed={reviewCurrent}
                   locale={locale}
                   fieldLabel={fieldLabel}

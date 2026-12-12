@@ -34,12 +34,12 @@ export function currentActivityReturnFixture(): ActivityReturnFixture {
 }
 
 /** Bind the exact contribution and its conversation to one set of current, public route fixtures. */
-export function installActivityReturnFixture() {
+export function installActivityReturnFixture(initial: 'populated' | 'sparse' = 'populated') {
   const overview = profilePage();
   const posts = contributionPage('posts');
   for (const read of Object.values(posts.reads)) {
     if (isRecord(read.body) && Array.isArray(read.body.posts))
-      read.body = { posts: [first], next: activityReturnCursor };
+      read.body = { posts: initial === 'sparse' ? [] : [first], next: activityReturnCursor };
   }
 
   const replySource = recordedPosts.posts[1];

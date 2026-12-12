@@ -86,6 +86,13 @@ heading must not change the link, route, query, section ID or cursor.
 
 ## Preview and continuation
 
+On a configured Zone page with at least two authored sections or level-two headings, **On this page**
+lists their localized titles in document order. A jump focuses the heading. A same-tab visit from the
+body records the enclosing section or preceding heading on that history entry, including when the
+reader scrolled there directly. Back resolves the saved node against the newly admitted page at the
+same localized Zone address and cursor. The index leaves source continuation and return URLs unchanged.
+Books keep their own reading controls.
+
 A curated Explore section builds a short view and routes to its separate configured page with a
 standard `Section` block. Its localized title and child content can be edited; the optional
 `moreRoute` selector works only under a host that can resolve the exact currently disclosed
@@ -100,6 +107,12 @@ or fake totals when evidence is unavailable. Different sibling lists do not shar
 Zone can curate “Mystery”, resolve a category's actual label, or offer a true date-based “New this
 week” section without changing the component. The list predicates must account for the chosen title
 and respect the existing source gate on all paths.
+
+For a filtered Books preview, the Zone reader compares the declared section and list with
+the paged destination on the same current head. Only a matching preview can offer “More”
+for those filters. Copy that list's terms into the destination and start at its first page.
+The preview cursor, sibling choices and earlier row focus belong to the source page.
+Without a matching destination, keep the selected preview and omit the misleading shortcut.
 
 ## Public palette and private extensions
 

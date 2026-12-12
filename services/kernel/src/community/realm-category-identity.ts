@@ -3,7 +3,7 @@ import { CommandUnavailableError, type CommandTransaction } from '../command/com
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { readPartition } from '../partition/partition.ts';
 import { derivedId, partitionOf, routeOf } from '../route/route.ts';
-import { REALM_CHARACTERS_CATEGORY, type RealmCategory } from './realm-categories.ts';
+import { REALM_CATEGORY_KEYS, type RealmCategory } from './realm-categories.ts';
 
 type RealmCategoryIdentity = Readonly<{ id: string; realmId: string; key: RealmCategory }>;
 
@@ -12,9 +12,12 @@ function categoryId(realmId: string, key: RealmCategory, route: number) {
 }
 
 export async function createRealmCategories(tx: CommandTransaction, realm: Readonly<{ route: number; id: string }>) {
+  const ids = REALM_CATEGORY_KEYS.map((key) => categoryId(realm.id, key, realm.route));
   await tx.query(
-    'INSERT INTO community.realm_category (route, category_id, realm_id, category_key) VALUES ($1, $2, $3, $4)',
-    [realm.route, categoryId(realm.id, REALM_CHARACTERS_CATEGORY, realm.route), realm.id, REALM_CHARACTERS_CATEGORY],
+    `INSERT INTO community.realm_category (route, category_id, realm_id, category_key)
+     SELECT $1, category_id, $2, category_key
+     FROM unnest($3::uuid[], $4::text[]) AS categories(category_id, category_key)`,
+    [realm.route, realm.id, ids, REALM_CATEGORY_KEYS],
   );
 }
 
@@ -34,7 +37,9 @@ export async function readRealmCategoryById(
        FROM community.realm_category WHERE route = $1 AND category_id = $2`,
       [route, id],
     );
-    return result.rows[0] ?? null;
+    const category = result.rows[0];
+    if (!category || !REALM_CATEGORY_KEYS.includes(category.key) || routeOf(category.realmId) !== route) return null;
+    return categoryId(category.realmId, category.key, route) === id ? category : null;
   });
 }
 
@@ -45,7 +50,7 @@ export async function readRealmCategoryIdentity(
   deadline: number,
 ): Promise<RealmCategoryIdentity | null> {
   const route = routeOf(realmId);
-  if (route === null) return null;
+  if (route === null || !REALM_CATEGORY_KEYS.includes(key)) return null;
   const value = await readRealmCategoryById(pool, categoryId(realmId, key, route), deadline);
   return value?.realmId === realmId && value.key === key ? value : null;
 }

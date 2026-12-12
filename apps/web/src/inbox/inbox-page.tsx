@@ -7,6 +7,7 @@ import {
   useState,
   type MouseEvent,
   type ReactNode,
+  type Ref,
 } from 'react';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -14,7 +15,7 @@ import { ListRow, ListRowControl, ListRowLink } from '@rezics/ui/list-row';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
-import { Settings2 } from 'lucide-react';
+import { ArrowDown, Settings2 } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { RelativeTime } from '@rezics/ui/relative-time';
@@ -28,7 +29,7 @@ import {
 } from './inbox-query';
 import { useInboxAmbient } from './adapters/ambient-view.tsx';
 import { InboxUnreadSummary } from './unread-badge';
-import { renderInboxCatchUp, revealInboxConversation } from './conversation-catch-up';
+import { inboxCatchUpEntries, renderInboxCatchUp, revealInboxConversation } from './conversation-catch-up';
 import { inboxViewerCsrfToken, useInboxViewer, type InboxViewer } from './inbox-viewer';
 import { InboxEntryState, retryInboxSession } from './inbox-entry-state';
 import { m } from '../paraglide/messages.js';
@@ -101,7 +102,7 @@ function visibleNoticeAction(button: HTMLButtonElement) {
 }
 
 function unreadNoticeFocus(intent: InboxPageIntent, event: MouseEvent<HTMLButtonElement>) {
-  if (intent.selection !== 'unread' || event.detail !== 0) return null;
+  if (event.detail !== 0) return null;
   const origin = event.currentTarget;
   if (origin.ownerDocument.activeElement !== origin) return null;
   const list = origin.closest('[data-inbox-rows]');
@@ -164,6 +165,8 @@ export function InboxRows({
   focusableWhilePending = false,
   confirmedNoticeId,
   returnNoticeId,
+  listRef,
+  triage,
   onOpenNotice,
   noticeDetailHref,
   renderConversationMute,
@@ -184,15 +187,23 @@ export function InboxRows({
   focusableWhilePending?: boolean;
   confirmedNoticeId?: string | null;
   returnNoticeId?: string | null;
-  onOpenNotice?: (noticeId: string, destination?: 'preferences') => void;
+  listRef?: Ref<HTMLOListElement>;
+  triage?: { noticeId: string; jump: (id: string) => void; busy: boolean } | undefined;
+  onOpenNotice?: (noticeId: string, destination?: InboxReturnReceipt['source']) => void;
   noticeDetailHref?: ((noticeId: string) => string) | undefined;
   renderConversationMute?: (item: ResolvedInboxPage['items'][number]) => ReactNode;
 }) {
   const locale = getLocale();
   const exactDate = inboxNoticeDateFormat(locale);
+  const entries = inboxCatchUpEntries(page.items, groupConversations);
+  const ordered = triage ? entries.flatMap((entry) => ('notices' in entry ? entry.notices : [entry])) : [];
+  const position = ordered.findIndex((item) => item.id === triage?.noticeId);
+  const nextUnread = ordered.find((item, index) => index > position && item.unread);
+  const endMessage = position >= 0 && !nextUnread ? m.rwtriage_end() : '';
   return (
     <>
       <ol
+        ref={listRef}
         data-inbox-rows=""
         aria-label={m.inbox_heading()}
         className="mt-3 space-y-1 border-t pt-2"
@@ -216,14 +227,21 @@ export function InboxRows({
           const item = noticeId ? page.items.find((candidate) => candidate.id === noticeId) : undefined;
           if (!noticeId || !item || !onOpenNotice) return;
           const preferences = anchor.hasAttribute('data-inbox-notice-preference');
-          const href = preferences ? inboxNoticeReason(item, !!item.href)?.preference?.href : item.href;
+          const detail = anchor.hasAttribute('data-inbox-notice-detail');
+          const href = detail
+            ? noticeDetailHref?.(noticeId)
+            : preferences
+              ? inboxNoticeReason(item, !!item.href)?.preference?.href
+              : item.href;
           if (!href || anchor.getAttribute('href') !== href) return;
           event.preventDefault();
-          if (preferences) onOpenNotice(noticeId, 'preferences');
+          if (detail) onOpenNotice(noticeId, 'detail');
+          else if (preferences) onOpenNotice(noticeId, 'preferences');
           else onOpenNotice(noticeId);
         }}
       >
-        {renderInboxCatchUp(page.items, groupConversations, (item) => {
+        {renderInboxCatchUp(entries, (item) => {
+          const current = triage?.noticeId === item.id;
           const conversationMute = renderConversationMute?.(item);
           const hasComposedDisclosure = !!item.actor && !!item.target && !!item.actions;
           const hiddenLegacyItem = item.unavailable && !hasComposedDisclosure;
@@ -280,7 +298,7 @@ export function InboxRows({
             <ListRow
               key={item.id}
               data-notice-id={item.id}
-              tabIndex={item.id === returnNoticeId ? -1 : undefined}
+              tabIndex={listRef || item.id === returnNoticeId ? -1 : undefined}
               data-unread={item.unread}
               data-kind={item.reportId ? 'report_outcome' : item.kind}
               data-actor-id={actor.actorId ?? undefined}
@@ -342,7 +360,7 @@ export function InboxRows({
                     </p>
                   ) : null}
                 </div>
-                {chosenAction || conversationMute || reason || (noticeDetailHref && hasComposedDisclosure) ? (
+                {chosenAction || conversationMute || reason || current || (noticeDetailHref && hasComposedDisclosure) ? (
                   <ListRowControl
                     data-content-item-slot="actions"
                     className="col-span-2 flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1 text-sm sm:col-span-1 sm:col-start-2"
@@ -350,11 +368,30 @@ export function InboxRows({
                     {chosenAction}
                     {noticeDetailHref && hasComposedDisclosure ? (
                       <a
+                        data-inbox-notice-detail=""
                         className="inline-flex min-h-11 max-w-full items-center rounded-sm underline underline-offset-4 wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring"
                         href={noticeDetailHref(item.id)}
                       >
                         {m.inbox_notice_detail_heading()}
                       </a>
+                    ) : null}
+                    {current && triage ? (
+                      nextUnread ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+                          disabled={triage.busy}
+                          onClick={() => triage.jump(nextUnread.id)}
+                        >
+                          <ArrowDown aria-hidden="true" />
+                          {m.rwtriage_next()}
+                        </Button>
+                      ) : (
+                        <span aria-hidden="true" className="py-3 text-muted-foreground wrap-anywhere">
+                          {endMessage}
+                        </span>
+                      )
                     ) : null}
                     {reason ? (
                       <NativeDisclosure
@@ -379,6 +416,11 @@ export function InboxRows({
           );
         })}
       </ol>
+      {listRef ? (
+        <span role="status" aria-atomic="true" className="sr-only">
+          {endMessage}
+        </span>
+      ) : null}
       {page.next && onLoadMore ? (
         <Button
           variant="outline"
@@ -532,6 +574,8 @@ export function ViewerInboxPage({
   });
   const boundaryId = useId();
   const boundary = useRef<HTMLHeadingElement>(null);
+  const noticeList = useRef<HTMLOListElement>(null);
+  const [triage, setTriage] = useState<{ intent: InboxPageIntent; noticeId: string } | null>(null);
   const continuation = useRef<{
     cursor: string | undefined;
     readId: number;
@@ -615,6 +659,35 @@ export function ViewerInboxPage({
       ? pageQuery.data
       : null;
   const admittedMarkSeen = page?.actions?.markSeen ?? null;
+  const triagePage =
+    page?.viewer.accountId === viewer.subject &&
+    received.current !== null &&
+    selection === 'all' &&
+    visibleItems.length > 0 &&
+    episodeOwnerCurrent();
+  const hasUnread = visibleItems.some((item) => item.unread);
+  const detailHref = (noticeId: string) =>
+    inboxNoticeDetailHref(noticeId, {
+      selection,
+      ...(kind === undefined ? {} : { kind }),
+      ...(cursor === undefined ? {} : { cursor }),
+    });
+  const noticeRow = (noticeId?: string) =>
+    Array.from(noticeList.current?.querySelectorAll<HTMLElement>('[data-notice-id]') ?? []).find((row) =>
+      noticeId === undefined ? row.dataset.unread === 'true' : row.dataset.noticeId === noticeId,
+    );
+  function jumpUnread(noticeId?: string) {
+    if (!triagePage || !active.current || !episodeOwnerCurrent() || pageIntentRef.current !== pageIntent) return;
+    const current = queryClient.getQueryState<InboxPage>(pageQueryOptions.queryKey);
+    if (current?.status !== 'success' || current.fetchStatus !== 'idle' || current.data !== page) return;
+    const row = noticeRow(noticeId);
+    const id = row?.dataset.noticeId;
+    if (!row || !id || !visibleItems.some((item) => item.id === id && item.unread)) return;
+    revealInboxConversation(row);
+    setTriage({ intent: pageIntent, noticeId: id });
+    row.focus({ preventScroll: true });
+    row.scrollIntoView({ block: 'center' });
+  }
   const isConversationMuteCurrent = (noticeId: string, threadId: string) => {
     if (!active.current || !episodeOwnerCurrent() || pageIntentRef.current !== pageIntent) return false;
     const current = queryClient.getQueryState<InboxPage>(pageQueryOptions.queryKey);
@@ -763,12 +836,19 @@ export function ViewerInboxPage({
       !page ||
       page.viewer.accountId !== viewer.subject ||
       pageQuery.isFetching ||
-      page.items.some((item) => item.id === noticeConfirmedId) ||
       request.origin.isConnected
     )
       return;
     const doc = request.origin.ownerDocument;
     if (doc.activeElement !== doc.body) return;
+    if (request.intent.selection === 'all') {
+      const row = noticeRow(noticeConfirmedId);
+      if (row?.dataset.unread === 'false' && !row.closest('details:not([open])')) {
+        (row.querySelector<HTMLAnchorElement>('[data-inbox-notice-detail]') ?? row).focus();
+      }
+      return;
+    }
+    if (page.items.some((item) => item.id === noticeConfirmedId)) return;
     const sameGroup = !request.group || (request.group.isConnected && request.group.open);
     const next = sameGroup
       ? request.successors.find(
@@ -844,14 +924,16 @@ export function ViewerInboxPage({
     setReturnNoticeId(item ? item.id : null);
     if (!completed.restoreFocus || !episodeOwnerCurrent() || !completed.receipt.owner.isCurrent()) return;
     const preferences = completed.receipt.source === 'preferences';
-    if (item && (preferences || item.unread)) {
-      const row = Array.from(document.querySelectorAll<HTMLElement>('[data-notice-id]')).find(
-        (candidate) => candidate.dataset.noticeId === item.id,
-      );
+    const detail = completed.receipt.source === 'detail';
+    if (item && (preferences || detail || item.unread)) {
+      const row = noticeRow(item.id);
       revealInboxConversation(row);
-      const action = preferences
-        ? row?.querySelector<HTMLAnchorElement>('[data-inbox-notice-preference]')
-        : row?.querySelector<HTMLButtonElement>('[data-inbox-notice-action]:not(:disabled)');
+      if (detail) setTriage({ intent: pageIntent, noticeId: item.id });
+      const action = detail
+        ? row?.querySelector<HTMLAnchorElement>('[data-inbox-notice-detail]')
+        : preferences
+          ? row?.querySelector<HTMLAnchorElement>('[data-inbox-notice-preference]')
+          : row?.querySelector<HTMLButtonElement>('[data-inbox-notice-action]:not(:disabled)');
       const reason = action?.closest<HTMLDetailsElement>('details[data-inbox-reason]');
       if (reason) reason.open = true;
       (action ?? boundary.current)?.focus();
@@ -942,6 +1024,7 @@ export function ViewerInboxPage({
       const token = inboxViewerCsrfToken(queryClient, viewer);
       if (!token) return;
       noticeFocus.current = unreadNoticeFocus(pageIntent, event);
+      if (pageIntent.selection === 'all') setTriage({ intent: pageIntent, noticeId: attempt.noticeId });
       if (deliberateRetry) {
         noticeRecovery.current = null;
         setNoticeRecoveryView(null);
@@ -1022,10 +1105,15 @@ export function ViewerInboxPage({
     void sendSeenAttempt(intent, false, pageIntent);
   };
 
-  const captureNoticeDeparture = (noticeId: string, destination?: 'preferences') => {
+  const captureNoticeDeparture = (noticeId: string, destination?: InboxReturnReceipt['source']) => {
     const item = readable?.items.find((candidate) => candidate.id === noticeId);
     if (!item) return;
-    const href = destination === 'preferences' ? inboxNoticeReason(item, !!item.href)?.preference?.href : item.href;
+    const href =
+      destination === 'detail'
+        ? detailHref(noticeId)
+        : destination === 'preferences'
+          ? inboxNoticeReason(item, !!item.href)?.preference?.href
+          : item.href;
     if (!href) return;
     const read = queryClient.getQueryState<InboxPage>(pageQueryOptions.queryKey);
     if (
@@ -1051,7 +1139,7 @@ export function ViewerInboxPage({
         ...(kind === undefined ? {} : { kind }),
         cursor,
         noticeId,
-        ...(destination === 'preferences' ? { source: destination } : {}),
+        ...(destination ? { source: destination } : {}),
         owner: {
           admitDeparture: () => {
             const current = queryClient.getQueryState<InboxPage>(pageQueryOptions.queryKey);
@@ -1586,6 +1674,18 @@ export function ViewerInboxPage({
                     >
                       {m.inbox_kind_mention()}
                     </Button>
+                    {triagePage && hasUnread ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+                        disabled={pageQuery.isFetching}
+                        onClick={() => jumpUnread()}
+                      >
+                        <ArrowDown aria-hidden="true" />
+                        {m.rwtriage_first()}
+                      </Button>
+                    ) : null}
                   </div>
                 </div>
                 <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
@@ -1659,6 +1759,11 @@ export function ViewerInboxPage({
               </div>
             </section>
           ) : null}
+          {triagePage && !hasUnread && !pageQuery.isFetching ? (
+            <p role="status" className="mt-2 text-sm text-muted-foreground">
+              {m.inbox_triage_no_unread_loaded()}
+            </p>
+          ) : null}
           {pageQuery.isPending && !readable ? (
             <div role="status" className="mt-4 space-y-6 border-t py-5">
               <span className="sr-only">{m.inbox_loading()}</span>
@@ -1693,6 +1798,12 @@ export function ViewerInboxPage({
               ) : null
             ) : (
               <InboxRows
+                listRef={noticeList}
+                triage={
+                  triagePage && hasUnread && triage?.intent === pageIntent
+                    ? { noticeId: triage.noticeId, jump: jumpUnread, busy: pageQuery.isFetching }
+                    : undefined
+                }
                 page={{
                   ...readable,
                   items: visibleItems,
@@ -1722,16 +1833,7 @@ export function ViewerInboxPage({
                 confirmedNoticeId={noticeConfirmedId}
                 returnNoticeId={returnNoticeId}
                 onOpenNotice={captureNoticeDeparture}
-                noticeDetailHref={
-                  received.current
-                    ? (noticeId) =>
-                        inboxNoticeDetailHref(noticeId, {
-                          selection,
-                          ...(kind === undefined ? {} : { kind }),
-                          ...(cursor === undefined ? {} : { cursor }),
-                        })
-                    : undefined
-                }
+                noticeDetailHref={received.current ? detailHref : undefined}
                 renderConversationMute={renderConversationMute}
               />
             )

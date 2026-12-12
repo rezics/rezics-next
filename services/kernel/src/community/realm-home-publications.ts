@@ -4,7 +4,7 @@ import { AccessUnavailableError, requireAccessDeadline } from '../access/unavail
 import { SubjectSummarySchema } from '../semantic/http/summaries.ts';
 import { readSubjectSummaryObservation } from './domain-ports.ts';
 import type { SubjectSummary } from '../semantic/summaries.ts';
-import { REALM_CATEGORY_SUBJECT_TYPES, REALM_CHARACTERS_CATEGORY, type RealmCategory } from './realm-categories.ts';
+import { REALM_CATEGORY_KEYS, realmCategoryMatches, type RealmCategory } from './realm-categories.ts';
 import { readRealmCategoryIdentity } from './realm-category-identity.ts';
 import {
   preparePublicationPage,
@@ -23,11 +23,12 @@ export type RealmHomePublicationPage = Readonly<{
 
 const closed = { additionalProperties: false } as const;
 const id = t.String({ format: 'uuid' });
+const categoryKeySchema = t.Unsafe<RealmCategory>(t.Union(REALM_CATEGORY_KEYS.map((key) => t.Literal(key))));
 export const RealmHomePublicationQuerySchema = t.Object(
   {
     cursor: t.Optional(t.String({ maxLength: 4096 })),
     languages: t.Optional(t.Array(t.String({ minLength: 1, maxLength: 64 }), { maxItems: 16 })),
-    category: t.Optional(t.Literal(REALM_CHARACTERS_CATEGORY)),
+    category: t.Optional(categoryKeySchema),
   },
   closed,
 );
@@ -56,7 +57,7 @@ export function RealmHomePublicationPageSchema() {
           { maxItems: REALM_HOME_PUBLICATION_LIMIT },
         ),
         next: t.Union([t.String(), t.Null()]),
-        category: t.Optional(t.Object({ id, key: t.Literal(REALM_CHARACTERS_CATEGORY) }, closed)),
+        category: t.Optional(t.Object({ id, key: categoryKeySchema }, closed)),
       },
       closed,
     ),
@@ -108,11 +109,11 @@ export function createRealmHomePublicationObservationReader(deps: PublicationDep
     // Semantic owns the source/label/media projection and each native home
     // witness. Publication owns exact selected heads and the container binding.
     // Both protocols release their connections before the other authority runs.
-    const subjectType = categoryKey === undefined ? undefined : REALM_CATEGORY_SUBJECT_TYPES[categoryKey];
     const items: RealmHomePublication[] = [];
     for (const publication of selection.page.items) {
       const summary = observation?.summaries.get(publication.subjectId);
-      if (summary && (subjectType === undefined || summary.type === subjectType)) items.push({ publication, summary });
+      if (!summary || (categoryKey !== undefined && !realmCategoryMatches(categoryKey, summary))) continue;
+      items.push({ publication, summary });
     }
     return {
       page: {

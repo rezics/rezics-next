@@ -6,10 +6,11 @@ import { dirname } from 'node:path';
 import { act } from 'react';
 import { QuerySharePreview } from '../src/search/query-share-preview';
 import type { QueryShare } from '../src/search/query-share';
+import { m } from '../src/paraglide/messages.js';
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
-const window = new Window({ url: 'https://site.test/en/search' });
+const window = new Window({ url: 'https://site.test/en/library?cursor=private#search?q=draft' });
 for (const [key, value] of Object.entries({
   window,
   document: window.document,
@@ -37,6 +38,7 @@ const share: QueryShare = {
   selections: [],
 };
 const button = (text: string) => [...host.querySelectorAll('button')].find((node) => node.textContent === text)!;
+const action = m.search_share_action({}, { locale: 'en' });
 const click = async (text: string) => {
   await act(async () => {
     button(text).focus();
@@ -83,14 +85,19 @@ test('complete executed preview visit keeps draft edits separate, copies and reo
     copied = url;
   });
   await mount(prepare);
-  await click('Share executed query');
-  expect(host.textContent).toContain('Unapplied edits are excluded');
+  await click(action);
+  expect(host.textContent).toContain(m.search_share_draft({}, { locale: 'en' }));
   expect(host.textContent).toContain('"complete text"');
   expect(document.activeElement?.getAttribute('role')).toBe('region');
   await mount(prepare, 'visit', 'en', false);
   expect(preparations).toBe(1);
-  expect(host.textContent).toContain('Recipients use their current permissions');
+  expect(host.textContent).toContain(m.search_share_executed({}, { locale: 'en' }));
+  const preview = host.querySelector('textarea')!;
+  expect(preview.readOnly).toBe(true);
+  expect(preview.value).toBe('https://site.test/en/search?' + share.parameters);
+  expect(preview.value).not.toContain('private');
   await click('Copy link');
+  expect(copied).toBe(preview.value);
   expect(copied).toBe('https://site.test/en/search?' + share.parameters);
   expect(host.textContent).toContain('Link copied.');
   const url = new URL(copied);
@@ -105,7 +112,7 @@ test('complete executed preview visit keeps draft edits separate, copies and reo
     throw new Error('refused');
   });
   await click('Copy link');
-  expect(host.textContent).toContain('Copy was refused');
+  expect(host.textContent).toContain(m.search_share_refused({}, { locale: 'en' }));
   expect(document.activeElement).toBe(button('Copy link'));
   await click('Select link');
   const fallback = host.querySelector('textarea')!;
@@ -114,7 +121,28 @@ test('complete executed preview visit keeps draft edits separate, copies and reo
   expect(fallback.selectionEnd).toBe(copied.length);
   await act(async () => fallback.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
   expect(host.querySelector('[role=region]')).toBeNull();
-  expect(document.activeElement).toBe(button('Share executed query'));
+  expect(document.activeElement).toBe(button(action));
+});
+
+test('missing clipboard leaves the exact link selectable and retry retires a conflicting projection', async () => {
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+  let current = share;
+  await mount(async () => current);
+  await click(action);
+  await click('Copy link');
+  expect(host.textContent).toContain(m.search_share_refused({}, { locale: 'en' }));
+  await click('Select link');
+  const field = host.querySelector('textarea')!;
+  expect(document.activeElement).toBe(field);
+  expect(field.value.slice(field.selectionStart, field.selectionEnd)).toBe(
+    'https://site.test/en/search?' + share.parameters,
+  );
+  current = { ...share, parameters: share.parameters + '&cursor=private' };
+  await click('Prepare again');
+  expect(host.textContent).toContain(m.search_share_unavailable({}, { locale: 'en' }));
+  expect(host.querySelector('textarea')).toBeNull();
+  expect(button('Copy link')).toBeUndefined();
+  expect(button('Select link')).toBeUndefined();
 });
 
 test('synchronous duplicate commands dispatch once; retry preserves context and close aborts preparation', async () => {
@@ -127,8 +155,8 @@ test('synchronous duplicate commands dispatch once; retry preserves context and 
     return calls === 1 ? Promise.resolve(share) : preparation.promise;
   });
   await act(async () => {
-    button('Share executed query').click();
-    button('Share executed query').click();
+    button(action).click();
+    button(action).click();
   });
   expect(calls).toBe(1);
   const writing = deferred<void>();
@@ -155,7 +183,7 @@ test('synchronous duplicate commands dispatch once; retry preserves context and 
   expect(button('Copy link').disabled).toBe(true);
   await click('Close preview');
   expect(signal.aborted).toBe(true);
-  await click('Share executed query');
+  await click(action);
   await act(async () => preparation.resolve(share));
   expect(calls).toBe(3);
   expect(host.textContent).toContain('"complete text"');
@@ -181,7 +209,7 @@ for (const replacement of ['reader', 'request', 'locale', 'unmount', 'close'] as
       return preparation.promise;
     };
     await mount(prepare);
-    await click('Share executed query');
+    await click(action);
     await replace(async () => share);
     expect(signal.aborted).toBe(true);
     elsewhere.focus();
@@ -192,7 +220,7 @@ for (const replacement of ['reader', 'request', 'locale', 'unmount', 'close'] as
     for (const refused of [false, true]) {
       await act(async () => root.render(null));
       await mount(async () => share);
-      await click('Share executed query');
+      await click(action);
       const writing = deferred<void>();
       let writes = 0;
       clipboard(() => {
@@ -213,8 +241,8 @@ for (const replacement of ['reader', 'request', 'locale', 'unmount', 'close'] as
 test('pending refusal and queued opening or closing never take unrelated focus', async () => {
   await mount(async () => share);
   await act(async () => {
-    button('Share executed query').focus();
-    button('Share executed query').click();
+    button(action).focus();
+    button(action).click();
     elsewhere.focus();
   });
   expect(document.activeElement).toBe(elsewhere);
@@ -246,7 +274,7 @@ test('native private, unsupported, oversized and unavailable advice remains dist
       }),
       reason,
     );
-    await click('Share executed query');
+    await click(action);
     expect(host.textContent).toContain(explanation);
     expect(host.textContent).toContain('"complete text"');
     expect(host.querySelector('textarea')).toBeNull();

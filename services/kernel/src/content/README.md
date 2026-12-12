@@ -3889,6 +3889,12 @@ check uses scales [256, 1024, 4096] with the series rule.
 
 ### Mention notices
 
+Reply and mention delivery check both the current post and the exact revision that triggered the notice.
+An edit cannot make a withheld first publication eligible again. For each otherwise readable recipient,
+probe that revision once using the routed post and thread. A public-only restriction requires an independent
+post grant and a second revision probe after the permission read. Hard restrictions and erased revisions
+suppress delivery. No extra revision body is fetched. These checks do not modify earlier deliveries.
+
 - **Touches:** One thread-route first-revision body read (at most 2 MiB), one independent board point read, and, for up to ten recipients, one preference check, one current Access read check and one notice row.
 - **Bound:** Constant source rows and statements plus a bounded board point and bounded thread/board/Realm read checks per recipient; logarithmic blocks in their indexed histories.
 - **Growth check:** `test/content/growth-mention-notices.test.ts`; mention nodes per post at scales [16, 64, 256], with at most ten notices and constant database rows beyond ten. `test/content/mention-notices.test.ts` proves native first-publication delivery when board and thread routes differ.
@@ -3932,7 +3938,8 @@ Limits: board candidates <= 200, collection <= 100, public pages <= 100 results 
 ### Reply notices
 
 - Touches: per post, at most two parent or thread primary-key reads and, per recipient, one `notificationAllowed`,
-  one complete post read check (including board, Realm and bounded ancestors), and one notice row.
+  one complete post read check (including board, Realm and bounded ancestors), the same
+  [first-publication checks](#mention-notices) as a mention, and one notice row.
 - Bound: constant rows and statements per post at fixed reply depth; logarithmic blocks in thread history.
 - Growth check: `test/content/growth-reply-notices.test.ts`, posts per thread at scales [64, 256, 1024], with
   constant rows per post.
@@ -4848,6 +4855,27 @@ Web retains the page/composer consumer and its phone/desktop recovery review; th
   these are internal projection commands, never person-write substitutes.
 - Growth check: the focused native journey exercises real source delivery and exact retry. Independently grow
   published history and revisions for projection/acknowledgement costs before adopting a physical-work ceiling.
+
+## Private discussion positions
+
+`PUT /v1/threads/{id}/reading-position` saves one explicit post for the acting account, or clears it with
+`postId: null`. The matching GET returns `none`, `saved` with a current post ID, or `restart` for a readable thread
+whose saved post is unavailable. Opening a thread never saves a position. Account erasure removes the same rows.
+
+`GET /v1/me/thread-reading-positions` lists those positions in ascending thread ID order. It returns private,
+no-store `{items, next}` pages. Each item contains the thread ID, nullable title, discussion or review kind and
+a saved or restart position. The list omits inaccessible threads and openings. A withheld post or ancestor
+leaves only restart. Opening the thread or [locating the post](#linked-post-location) checks access again.
+
+Omit the cursor on the first request. Continue with `next` until null, including after a short or empty page.
+The encrypted cursor binds the account, client, delegation, authentication epoch, home partition epoch and page
+size. Invalid, expired or mismatched cursors return 400 `invalid_cursor`. The page exposes no total or timestamps.
+
+The account range seeks strictly after the last examined thread in the existing `(route, account_id, thread_id)`
+primary key. Selection and final confirmation each read at most eight rows and one lookahead. Two native header
+rounds batch the selected threads, publication places, openings and up to 33 post levels per saved target.
+They compare current disclosure witnesses without loading post bodies. Only the account and returned threads
+contribute session anchors. The account owner and session fence are checked before returning the page.
 
 ## Current thread reading page
 

@@ -7,21 +7,31 @@ import {
   useState,
   useSyncExternalStore,
   type MouseEvent,
+  type ReactNode,
 } from 'react';
 import { createAuthoringNavigationFocus } from '../editor/authoring-navigation-focus';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
+import { HostedBookReaderLink } from '../books/reader/link';
 import { historicalReaderSource } from '../threads/historical-reader-provenance';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { bookDocumentCopy } from './book-document-copy';
 import type { StudioFailure } from './contract';
-import { HostedHistoryVisit, type HostedHistoryBinding, type HostedHistorySelection } from './hosted-history';
+import { releaseSelectionCopy } from './hosted-release-selection-copy';
+import {
+  HostedHistoryVisit,
+  type HostedHistoryBinding,
+  type HostedHistorySelection,
+  type InspectedHistoryPage,
+} from './hosted-history';
 import { hostedTargetId, type HostedHistoryEntry, type HostedOutlineWindowPage } from './hosted-contract';
+import type { HostedReleaseReaderAddress } from './hosted-release-reader-link';
 
-type HistoryProps = { binding: HostedHistoryBinding; inventory?: boolean };
+type HistoryProps = { binding: HostedHistoryBinding; inventory?: boolean; returnToBook?: ReactNode };
 
 /** Closing this disclosure unmounts the private directory and aborts both kinds of read. */
-export function HostedHistoryDisclosure({ binding, inventory = false }: HistoryProps) {
+export function HostedHistoryDisclosure({ binding, inventory = false, returnToBook }: HistoryProps) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const options = { locale: getLocale() };
@@ -38,6 +48,7 @@ export function HostedHistoryDisclosure({ binding, inventory = false }: HistoryP
         {open ? m.studio_book_history_hide({}, options) : m.studio_book_history_show({}, options)}
       </Button>
       <div id={id}>{open ? <MountedHistory binding={binding} inventory={inventory} /> : null}</div>
+      {open ? returnToBook : null}
     </div>
   );
 }
@@ -227,16 +238,14 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
             ) : (
               <p className="studio-help">{m.studio_book_history_complete({}, options)}</p>
             )}
-            {state.cursor !== null ? (
-              <Button
-                type="button"
-                variant="ghost"
-                className="h-auto min-h-7 max-w-full whitespace-normal"
-                onClick={(event) => move(event, visit.restart, 'page')}
-              >
-                {m.studio_book_history_newest({}, options)}
-              </Button>
-            ) : null}
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-auto min-h-7 max-w-full whitespace-normal"
+              onClick={(event) => move(event, visit.restart, 'page')}
+            >
+              {state.cursor === null ? m.studio_revision_refresh({}, options) : m.studio_book_history_newest({}, options)}
+            </Button>
           </div>
           {state.selection.kind !== 'none' ? (
             <section
@@ -285,6 +294,9 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
                 ) : null}
               </dl>
               <NativeTimestamp entry={state.selection.entry} />
+              {inventory && state.selection.kind === 'ready' && visit.canCheckReader(state.selection) ? (
+                <HistoryReaderLink visit={visit} selection={state.selection} />
+              ) : null}
               <HistorySelection
                 selection={state.selection}
                 onRetry={(event) => move(event, visit.retryOutline, 'outline')}
@@ -295,6 +307,47 @@ export function HostedHistoryPanel({ visit, inventory = false }: { visit: Hosted
         </>
       ) : null}
     </section>
+  );
+}
+
+function HistoryReaderLink({ visit, selection }: { visit: HostedHistoryVisit; selection: InspectedHistoryPage }) {
+  const locale = getLocale();
+  const options = { locale };
+  const pending = useRef<AbortController | null>(null);
+  const [result, setResult] = useState<'idle' | 'checking' | 'unavailable' | HostedReleaseReaderAddress>('idle');
+  useLayoutEffect(() => {
+    setResult('idle');
+    return () => {
+      pending.current?.abort();
+      pending.current = null;
+    };
+  }, [visit, selection, locale]);
+  async function check() {
+    if (pending.current || !visit.canCheckReader(selection)) return;
+    const request = new AbortController();
+    pending.current = request;
+    setResult('checking');
+    const link = await visit.checkReader(selection, request.signal).catch(() => null);
+    if (request.signal.aborted || pending.current !== request) return;
+    pending.current = null;
+    if (visit.canCheckReader(selection)) setResult(link ?? 'unavailable');
+  }
+  return (
+    <div className="studio-action-row">
+      <Button type="button" variant="outline" aria-disabled={result === 'checking'} onClick={() => void check()}>
+        {m.arc_history_check_reader({}, options)}
+      </Button>
+      <span role="status">
+        {result === 'checking' ? m.arc_history_checking({}, options) : null}
+        {result === 'unavailable' ? m.arc_history_reader_unconfirmed({}, options) : null}
+        {typeof result === 'object' ? (
+          <HostedBookReaderLink {...result} locale={locale} target="_blank">
+            {m.studio_hosted_view_published_book({}, options)}
+            <span className="sr-only"> — {m.books_catalogue_new_tab({}, options)}</span>
+          </HostedBookReaderLink>
+        ) : null}
+      </span>
+    </div>
   );
 }
 
@@ -381,8 +434,18 @@ function HistoryOutline({ page, title }: { page: HostedOutlineWindowPage; title:
                 <strong className="studio-break">{item.title}</strong>
                 {item.kind === 'chapter' ? (
                   <dl className="studio-help studio-break">
-                    <dt>{m.book_reader_chapter({}, options)}</dt>
-                    <dd>{hostedTargetId(item.target)}</dd>
+                    <dt>
+                      {'documentId' in item.target
+                        ? bookDocumentCopy[options.locale].document
+                        : m.studio_revision_post({}, options)}
+                    </dt>
+                    <dd>
+                      <bdi>{hostedTargetId(item.target)}</bdi>
+                    </dd>
+                    <dt>{releaseSelectionCopy[options.locale].defaultLanguage}</dt>
+                    <dd>
+                      <bdi>{item.selectedLanguage ?? releaseSelectionCopy[options.locale].unlabelledLanguage}</bdi>
+                    </dd>
                     <dt>{m.studio_book_history_pinned({}, options)}</dt>
                     <dd>{item.target.revisionId}</dd>
                     <dt>{m.studio_revision_digest({}, options)}</dt>

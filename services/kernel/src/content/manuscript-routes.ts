@@ -1,12 +1,23 @@
 import { withHeaders } from '@elysia/openapi';
 import { t } from 'elysia';
 import { AuthenticationError } from '../access/contract/authentication.ts';
+import { ApprovalIdentityDeniedError } from '../access/contract/index.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
 import { defineRateLimit } from '../http/route-metadata.ts';
+import type { AccountActor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
+import { verifiedBearerExpiry } from './access-port.ts';
 import { DocumentTooLargeError, InvalidDocumentError, MAX_DOCUMENT_BYTES } from './document.ts';
-import { commandContext, failures, headers, operation, responseHeaders } from './hosted-chapter-http.ts';
+import {
+  commandContext,
+  failures,
+  headers,
+  operation,
+  params,
+  readDetail,
+  responseHeaders,
+} from './hosted-chapter-http.ts';
 import type { hostedChapterLanguageRoutes } from './hosted-chapter-language-routes.ts';
 import type { HostedCommandDependencies } from './hosted-chapters-commands.ts';
 import { HostedDocumentTargetSchema } from './hosted-chapters-schemas.ts';
@@ -16,6 +27,7 @@ import {
   reviseManuscriptDocument,
   setManuscriptVisibility,
 } from './manuscript-commands.ts';
+import { readPublicManuscriptOpening } from './manuscript-disclosure.ts';
 import { listManuscriptPage, readManuscriptDocument } from './manuscript-reads.ts';
 import {
   ManuscriptCatalogueParams,
@@ -26,6 +38,7 @@ import {
   ManuscriptSelectionSchema,
   ManuscriptViewSchema,
   ManuscriptVisibilitySchema,
+  PublicManuscriptOpeningSchema,
 } from './manuscript-schemas.ts';
 import { InvalidMediaClaimError, MediaUnavailableError } from './media.ts';
 import type { AnchoredPosition } from './model.ts';
@@ -47,6 +60,24 @@ function expectedRevision(request: Request) {
   if (!value || value[0] !== '"' || value.at(-1) !== '"' || routeOf(value.slice(1, -1)) === null)
     throw new ProblemError('invalid_request');
   return value.slice(1, -1);
+}
+
+function retainAuthorRequest(deps: HostedCommandDependencies, request: Request, actor: AccountActor, deadline: number) {
+  // Scalar query parsing keeps only the last value. An exact selection must be unambiguous.
+  const search = new URL(request.url).searchParams;
+  for (const key of ['revisionId', 'cursor', 'limit'])
+    if (search.getAll(key).length > 1) throw new ProblemError('invalid_request');
+
+  const authorization = request.headers.get('authorization');
+  return () => {
+    if (!authorization || request.headers.get('authorization') !== authorization) throw new ProblemError('not_found');
+    try {
+      verifiedBearerExpiry(deps.access, actor, { pool: deps.pool, deadline });
+    } catch (error) {
+      if (error instanceof ApprovalIdentityDeniedError) throw new ProblemError('not_found');
+      throw error;
+    }
+  };
 }
 
 function pageInput({ limit, cursor }: { limit?: string; cursor?: string }) {
@@ -84,6 +115,31 @@ export function manuscriptRoutes(app: ReturnType<typeof hostedChapterLanguageRou
   const pageQuery = strictContentSchema(ManuscriptPageQuerySchema);
   const page = withHeaders(strictContentSchema(ManuscriptPageSchema), responseHeaders);
   return app
+    .get(
+      '/v1/hostedCatalogues/:id/opening',
+      {
+        params: params(),
+        query: noQuery,
+        response: { 200: withHeaders(strictContentSchema(PublicManuscriptOpeningSchema), responseHeaders), ...failures() },
+        detail: {
+          'x-exposure': 'public',
+          'x-resource-types': ['content.manuscript'],
+          'x-action': 'manuscript:read',
+          'x-private-response': true,
+          security: readDetail.security,
+          operationId: 'hosted_catalogue.opening',
+        },
+      },
+      async ({ params: { id }, request, actor, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        if (new URL(request.url).searchParams.size) throw new ProblemError('invalid_request');
+        const result = await operation(() =>
+          admission.run('normal', job, () => readPublicManuscriptOpening(deps, id, { actor, deadline: job.deadline })),
+        );
+        session.record(sessionPosition(result.anchor));
+        return result.value;
+      },
+    )
     .post(
       '/v1/manuscripts',
       {
@@ -208,13 +264,15 @@ export function manuscriptRoutes(app: ReturnType<typeof hostedChapterLanguageRou
         },
         detail: { ...privateDetail, operationId: 'manuscript.get_document' },
       },
-      async ({ actor, params: { catalogueId, documentId }, query, admission, job, session, set }) => {
+      async ({ actor, params: { catalogueId, documentId }, query, request, admission, job, session, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        const confirm = retainAuthorRequest(deps, request, actor, job.deadline);
         const result = await operation(() =>
           admission.run('normal', job, () =>
             readManuscriptDocument(deps, catalogueId, documentId, query.revisionId, { actor, deadline: job.deadline }),
           ),
         );
+        confirm();
         session.record(sessionPosition(result.anchor));
         set.headers['cache-control'] = 'private, no-store';
         if (query.revisionId === undefined) set.headers.etag = JSON.stringify(result.value.headRevisionId);
@@ -229,13 +287,15 @@ export function manuscriptRoutes(app: ReturnType<typeof hostedChapterLanguageRou
         response: { 200: page, ...failures() },
         detail: { ...privateDetail, operationId: 'manuscript.list_documents' },
       },
-      async ({ actor, params: { catalogueId }, query, admission, job, session, set }) => {
+      async ({ actor, params: { catalogueId }, query, request, admission, job, session, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        const confirm = retainAuthorRequest(deps, request, actor, job.deadline);
         const result = await operation(() =>
           admission.run('normal', job, () =>
             listManuscriptPage(deps, catalogueId, undefined, pageInput(query), { actor, deadline: job.deadline }),
           ),
         );
+        confirm();
         session.record(sessionPosition(result.anchor));
         set.headers['cache-control'] = 'private, no-store';
         return { ...result.value, items: [...result.value.items] };
@@ -249,13 +309,15 @@ export function manuscriptRoutes(app: ReturnType<typeof hostedChapterLanguageRou
         response: { 200: page, ...failures() },
         detail: { ...privateDetail, operationId: 'manuscript.list_revisions' },
       },
-      async ({ actor, params: { catalogueId, documentId }, query, admission, job, session, set }) => {
+      async ({ actor, params: { catalogueId, documentId }, query, request, admission, job, session, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
+        const confirm = retainAuthorRequest(deps, request, actor, job.deadline);
         const result = await operation(() =>
           admission.run('normal', job, () =>
             listManuscriptPage(deps, catalogueId, documentId, pageInput(query), { actor, deadline: job.deadline }),
           ),
         );
+        confirm();
         session.record(sessionPosition(result.anchor));
         set.headers['cache-control'] = 'private, no-store';
         return { ...result.value, items: [...result.value.items] };

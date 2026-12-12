@@ -203,10 +203,10 @@ function validateThreadDraft(input: unknown): StartThreadInput {
 function parseRetryAfter(value: unknown): number | undefined {
   if (typeof value !== 'string' || !value) return undefined;
   const seconds = Number(value);
-  if (Number.isFinite(seconds) && seconds >= 0) return Math.min(3600, Math.ceil(seconds));
+  if (Number.isFinite(seconds) && seconds >= 0) return Math.min(86400, Math.ceil(seconds));
   const date = Date.parse(value);
   if (!Number.isFinite(date)) return undefined;
-  return Math.min(3600, Math.max(0, Math.ceil((date - Date.now()) / 1000)));
+  return Math.min(86400, Math.max(0, Math.ceil((date - Date.now()) / 1000)));
 }
 
 function refusal(status: number, headers: HeadersInit | undefined, body?: unknown): WriteFailure {

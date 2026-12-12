@@ -1,7 +1,7 @@
 import { Link, createLink, useNavigate, useRouter } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowLeft, MessageCircle, Plus, Users } from 'lucide-react';
+import { ArrowLeft, Check, MessageCircle, Plus, Users } from 'lucide-react';
 import { ListRowLink } from '@rezics/ui/list-row';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -27,6 +27,19 @@ import {
 import { useMessagingDelivery } from './use-delivery';
 
 const ConversationLink = createLink(ListRowLink);
+
+type RequestReceipt =
+  | { kind: 'accepted'; membershipId: string }
+  | { kind: 'declined' | 'invitation-declined' | 'withdrawn' };
+
+function RequestNotice({ children }: { children: string }) {
+  return (
+    <p role="status" className="flex min-w-0 shrink-0 items-start gap-2 py-2 text-sm font-medium wrap-anywhere">
+      <Check className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+      {children}
+    </p>
+  );
+}
 
 export function MessagingWorkspace({
   port,
@@ -130,6 +143,7 @@ export function MessagingWorkspace({
   const navigate = useNavigate();
   const router = useRouter();
   const [retired, setRetired] = useState(() => new Set<string>());
+  const [receipt, setReceipt] = useState<RequestReceipt | null>(null);
   const retireMembership = useCallback((id: string) => {
     setRetired((memberships) => (memberships.has(id) ? memberships : new Set([...memberships, id])));
   }, []);
@@ -154,19 +168,33 @@ export function MessagingWorkspace({
   const previous = useRef<string | undefined>(undefined);
   const destination = conversationId ?? mode;
   const ready = list.first?.kind === 'ready';
+  const membership = useRef<string | undefined>(undefined);
+  useLayoutEffect(() => {
+    membership.current = ready ? (selected?.membershipId ?? openDetail?.membershipId) : undefined;
+  }, [ready, selected?.membershipId, openDetail?.membershipId]);
+
   useLayoutEffect(() => {
     if (!ready) return;
     const last = previous.current;
     previous.current = destination;
     if (destination) {
+      setReceipt(null);
       reader.current?.scrollTo({ top: 0 });
       reader.current?.focus({ preventScroll: true });
     } else if (last) {
+      setReceipt((current) => (current?.kind === 'accepted' ? null : current));
       const links = directory.current?.querySelectorAll<HTMLAnchorElement>('a[data-message-entry]');
       const origin = Array.from(links ?? []).find((link) => link.dataset.messageEntry === last);
-      (origin ?? directory.current?.querySelector('h1'))?.focus();
+      const filter = directory.current?.querySelector<HTMLButtonElement>('[data-message-filter]');
+      const target = origin ?? filter ?? directory.current?.querySelector('h1');
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: 'nearest' });
     }
   }, [destination, ready]);
+
+  useLayoutEffect(() => {
+    if (!split && receipt && receipt.kind !== 'accepted') directory.current?.scrollTo({ top: 0 });
+  }, [receipt, split]);
 
   useLayoutEffect(() => {
     if (!ready) return;
@@ -239,10 +267,19 @@ export function MessagingWorkspace({
 
   async function change(command: MessagingCommand, destination: 'open' | 'back' | 'stay' = 'stay') {
     const address = router.state.location.href;
+    const entry = router.state.location.state.__TSR_key;
+    const request =
+      openDetail &&
+      openDetail.membership !== 'active' &&
+      (command.kind === 'accept' || command.kind === 'reject' || command.kind === 'leave') &&
+      openDetail.id === command.conversationId &&
+      openDetail.membershipId === command.membershipId
+        ? openDetail
+        : undefined;
     const outcome = await run(command);
     if (!outcome) return false;
     if (outcome.kind !== 'ready') {
-      if (outcome.kind === 'denied' || outcome.kind === 'invalid') refresh();
+      if (outcome.kind === 'denied' || outcome.kind === 'invalid') refresh(!!request);
       return false;
     }
     if (command.kind === 'start-direct' || command.kind === 'create-group') {
@@ -251,9 +288,21 @@ export function MessagingWorkspace({
     if (destination === 'back' && 'membershipId' in command) {
       retireMembership(command.membershipId);
     }
-    if (router.state.location.href !== address) {
-      refresh();
+    if (
+      router.state.location.href !== address ||
+      (request && (router.state.location.state.__TSR_key !== entry || membership.current !== request.membershipId))
+    ) {
+      refresh(!!request);
       return true;
+    }
+    if (request) {
+      if (command.kind === 'accept') {
+        setReceipt({ kind: 'accepted', membershipId: command.membershipId });
+      } else {
+        setReceipt({
+          kind: command.kind === 'leave' ? 'withdrawn' : request.kind === 'group' ? 'invitation-declined' : 'declined',
+        });
+      }
     }
     if (command.kind === 'start-direct' && outcome.data.firstMessageRecorded === false && outcome.data.conversationId) {
       setExistingAfterRace({ accountId: command.accountId, conversationId: outcome.data.conversationId });
@@ -265,8 +314,22 @@ export function MessagingWorkspace({
     if (destination === 'back' && 'membershipId' in command) {
       await navigate({ to: '/messages', search: {}, replace: true });
     }
-    refresh();
+    refresh(!!request);
     return destination !== 'open' || !!outcome.data.conversationId;
+  }
+
+  async function checkRequest() {
+    if (!openDetail || openDetail.membership === 'active') return false;
+    const [current] = await Promise.all([detail.refetch(), list.refresh()]);
+    return (
+      current.isSuccess &&
+      !current.isFetching &&
+      current.dataUpdatedAt > detail.dataUpdatedAt &&
+      current.data.kind === 'ready' &&
+      current.data.data.id === openDetail.id &&
+      current.data.data.membershipId === openDetail.membershipId &&
+      current.data.data.membership === openDetail.membership
+    );
   }
 
   if (list.first?.kind !== 'ready') {
@@ -323,6 +386,7 @@ export function MessagingWorkspace({
       <div className="grid h-[calc(100dvh-var(--shell-header-height,0px)-var(--bottom-nav-height,0px)-3rem)] min-h-96 min-w-0 grid-rows-[minmax(0,1fr)] @3xl:grid-cols-[minmax(17rem,32%)_minmax(0,1fr)]">
         <div
           ref={directory}
+          data-message-directory=""
           className={`min-w-0 overflow-y-auto overscroll-contain px-1 @3xl:pe-4 ${split ? 'hidden @3xl:block' : ''}`}
         >
           <MessagingDirectory
@@ -341,7 +405,20 @@ export function MessagingWorkspace({
                 {children}
               </ConversationLink>
             )}
-            newChat={directoryLinks}
+            newChat={
+              <>
+                {directoryLinks}
+                {!split && receipt && receipt.kind !== 'accepted' ? (
+                  <RequestNotice>
+                    {receipt.kind === 'withdrawn'
+                      ? m.rwinviteresult_withdrawn()
+                      : receipt.kind === 'invitation-declined'
+                        ? m.rwinviteresult_invitation_declined()
+                        : m.rwinviteresult_declined()}
+                  </RequestNotice>
+                ) : null}
+              </>
+            }
             loadMore={list.hasMore ? () => void list.more() : undefined}
             loadingMore={list.loadingMore}
             loadError={list.olderError}
@@ -365,12 +442,17 @@ export function MessagingWorkspace({
               className={buttonVariants({
                 variant: 'ghost',
                 size: 'sm',
-                className: 'mb-1 min-h-11 shrink-0 self-start @3xl:hidden',
+                className: `mb-1 min-h-11 shrink-0 self-start ${lostDetail ? '' : '@3xl:sr-only @3xl:focus:not-sr-only'}`,
               })}
             >
               <ArrowLeft aria-hidden className="rtl:rotate-180" />
               {m.messaging_page_back()}
             </Link>
+          ) : null}
+          {receipt?.kind === 'accepted' && openDetail?.membershipId === receipt.membershipId ? (
+            <RequestNotice>
+              {openDetail.kind === 'group' ? m.rwinviteresult_joined() : m.rwinviteresult_accepted()}
+            </RequestNotice>
           ) : null}
           {conversationId ? (
             openDetail ? (
@@ -391,6 +473,7 @@ export function MessagingWorkspace({
                 closed={closed}
                 retireMembership={retireMembership}
                 change={change}
+                checkRequest={checkRequest}
               />
             ) : (
               <MessagingStatus

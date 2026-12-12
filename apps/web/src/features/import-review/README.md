@@ -34,6 +34,13 @@ Statement identifiers, citations and exact candidate references remain independe
 moves focus from the end of a long list to its decision controls without confirming anything. A returned candidate
 is marked only on the exact matching occurrence. Person comparison and the queue link to each other within the visit.
 
+Each visible suggestion names its provider, Context and actual decision state. Summarize only decisions available
+on selectable rows. An accepted, unselected suggestion can point to public selection review when the current
+Context allows adoption. The page jump list follows the same row numbers and field names as the comparisons, skips
+concealed subjects and closes when focus moves to the chosen subject link. Jumping preserves the checked rows
+without reading another page. Hide the index while a decision or refresh owns the list. Previous page and
+start over use the destination cursor, including the first page without a cursor.
+
 An explicit refresh or continuation in the same scope keeps the old page readable while the new read is pending.
 Retire old decision callbacks immediately, present the previous rows without write controls enabled and keep the
 old cursor until the new result arrives. Scope or reader replacement drops those rows. A denied read replaces
@@ -59,6 +66,13 @@ queue refresh. A failed reread remains uncertain; no automatic retry, no new key
 Explicit retries keep the original command; native controller success classification skips confirmed successes.
 Losing authority suppresses later effects without pretending to cancel an already admitted durable write. Readback
 and execution finally blocks cannot unlock a replacement visit. Focus and navigation callbacks check the same visit.
+
+Number decisions in confirmation order and keep those numbers through refresh and attention filtering. Results
+link each unresolved number to its original field, decision and evidence. A failed read can require attention
+even when the decision succeeded. Such a decision stays out of every retry. In a mixed batch, a reviewer can
+retry one visible uncertain or rate-limited decision with the same sealed command. Keep all other outcomes and
+reread the whole original batch. List the affected numbers beside the existing group retry. Concealed rows retain
+only their place and allowed outcome. A successful read alone cannot resolve an uncertain decision.
 
 ## Cross-provider Person comparison
 

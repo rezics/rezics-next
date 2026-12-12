@@ -1,29 +1,15 @@
 import { ContentItem, ContentItemHeading } from '@rezics/ui/content-item';
-import { CircleCheckIcon, MessageCircleQuestionIcon, PinIcon } from 'lucide-react';
+import { PinIcon } from 'lucide-react';
 import { FeedRows } from '../features/feed/feed-results';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ResourceMoreActions } from '../report/content-actions';
 import type { VerificationConfig } from '../report/turnstile';
-import type { BoardQuestionStatus } from './board-question-status';
+import { ConversationKind } from './conversation-presentation';
+import { QuestionStatus } from './question-status';
 import { Byline } from './byline';
 import type { DiscussionPage } from './publication-discussions';
 import { threadLocation } from './thread-href';
-
-export function QuestionStatus({ status }: { status: BoardQuestionStatus }) {
-  const answered = status === 'answered';
-  const Icon = answered ? CircleCheckIcon : MessageCircleQuestionIcon;
-  return (
-    <span className="inline-flex items-center gap-1 text-xs font-medium">
-      <Icon aria-hidden="true" className="size-3.5 shrink-0" />
-      {answered
-        ? m.board_question_answered()
-        : status === 'no-public-replies'
-          ? m.board_question_no_public_replies()
-          : m.board_question_unaccepted()}
-    </span>
-  );
-}
 
 type ReadyPage = Extract<DiscussionPage, { state: 'ready' }>;
 
@@ -62,6 +48,7 @@ export function DiscussionRows({
               className="gap-1.5 text-[13px]"
               size="sm"
             />
+            {thread.question ? <ConversationKind kind="discussion" question /> : null}
             {status ? <QuestionStatus status={status} /> : null}
           </>
         }

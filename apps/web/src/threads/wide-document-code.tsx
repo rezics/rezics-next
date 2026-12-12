@@ -22,6 +22,7 @@ export function WideDocumentCode({
   direction,
   locale,
   copyState,
+  isCurrent,
   onCopy,
   onInspect,
 }: {
@@ -31,8 +32,9 @@ export function WideDocumentCode({
   documentLanguage?: string | undefined;
   direction?: 'ltr' | 'rtl' | 'auto' | undefined;
   locale: string;
+  isCurrent: () => boolean;
   copyState?: WideDocumentCopyState | undefined;
-  onCopy: (descriptor: WideDocumentDescriptor) => void;
+  onCopy: (descriptor: WideDocumentDescriptor, trigger: HTMLButtonElement) => void;
   onInspect: (inspection: WideDocumentInspection, trigger: HTMLButtonElement) => void;
 }) {
   const [wrap, setWrap] = useState(true);
@@ -84,12 +86,22 @@ export function WideDocumentCode({
             variant="outline"
             className="max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
             disabled={!copyAvailable}
-            onClick={() => onCopy(descriptor)}
+            onClick={(event) => onCopy(descriptor, event.currentTarget)}
           >
             {m.wide_document_code_copy({}, options)}
           </Button>
         </CodeBlockActions>
       </CodeBlockHeader>
+      {feedback ? (
+        <CodeBlockFooter className="wide-document-code-feedback">
+          <WideDocumentCopyFeedback state={feedback} locale={locale} isCurrent={isCurrent} />
+        </CodeBlockFooter>
+      ) : null}
+      {!copyAvailable ? (
+        <CodeBlockFooter className="wide-document-code-feedback">
+          <p role="status">{m.wide_document_code_too_large({}, options)}</p>
+        </CodeBlockFooter>
+      ) : null}
       <CodeBlockContent
         wrap={wrap}
         dir={direction ?? 'ltr'}
@@ -98,21 +110,19 @@ export function WideDocumentCode({
       >
         {children}
       </CodeBlockContent>
-      {feedback ? (
-        <CodeBlockFooter className="wide-document-code-feedback">
-          <WideDocumentCopyFeedback state={feedback} locale={locale} />
-        </CodeBlockFooter>
-      ) : null}
-      {!copyAvailable ? (
-        <CodeBlockFooter className="wide-document-code-feedback">
-          <p role="status">{m.wide_document_code_too_large({}, options)}</p>
-        </CodeBlockFooter>
-      ) : null}
     </CodeBlock>
   );
 }
 
-export function WideDocumentCopyFeedback({ state, locale }: { state: WideDocumentCopyState; locale: string }) {
+export function WideDocumentCopyFeedback({
+  state,
+  locale,
+  isCurrent,
+}: {
+  state: WideDocumentCopyState;
+  locale: string;
+  isCurrent: () => boolean;
+}) {
   const options = { locale: locale as never };
   if (state.status === 'pending') {
     return <p role="status">{m.wide_document_code_copying({}, options)}</p>;
@@ -136,7 +146,18 @@ export function WideDocumentCopyFeedback({ state, locale }: { state: WideDocumen
           value={state.text}
           onFocus={(event) => event.currentTarget.select()}
           onClick={(event) => event.currentTarget.select()}
-          className="min-h-20 w-full min-w-0 resize-y font-mono text-xs leading-relaxed"
+          onCopy={(event) => {
+            if (!isCurrent()) {
+              event.preventDefault();
+              return;
+            }
+            const { selectionStart, selectionEnd, value } = event.currentTarget;
+            // The textarea normalizes CRLF to LF. Preserve the source for a full manual copy.
+            if (selectionStart !== 0 || selectionEnd !== value.length || !event.clipboardData) return;
+            event.clipboardData.setData('text/plain', state.text);
+            event.preventDefault();
+          }}
+          className="field-sizing-fixed max-h-40 min-h-20 w-full min-w-0 resize-y font-mono text-xs leading-relaxed"
         />
       </label>
     </div>

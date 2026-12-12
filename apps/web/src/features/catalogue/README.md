@@ -1,5 +1,28 @@
 # Catalogue creation
 
+## Returning to a recovered proposal
+
+In Settings → Account, the private withdrawal list identifies a proposal by Subject, field and candidate ID.
+The restore receipt settles the original command even if the follow-up read fails. Only a current, visible
+candidate on that same reader and address can offer a return. One separate Subject and Global Context action
+read checks `subject.list_candidates` for the exact editor link. The editor reads the candidate again.
+Checking availability retires old links before reading again. A missing Subject suppresses both links.
+The recovery window and public selection remain native decisions.
+
+## Encyclopedia
+
+Discover opens [the encyclopedia](../../routes/catalogue/index.tsx) on desktop and phone. The directory
+reuses the public list definitions on Home. It does not query the mixed feed or construct a second list
+of categories. Follow a list to browse further. Search stays on the directory when the overlay closes.
+
+Choose an entry by name to open it, follow its discussion, inspect sources or read its history. A signed-in
+reader can open proposals. The selection belongs to this visit and disappears on a reader change. Its title
+helps form a readable address. Each destination reads the Subject again and checks the current permissions.
+
+The import queue reads one provider, status and resolved Context. It covers suggestions from that source.
+History records past events. An editor who wants to decide an outstanding proposal opens the current proposal
+reader for that entry. A decision and a change to the public selection are separate actions.
+
 Decision: Screen profile and episode continuation construct through the Semantic-owned reading application (`screen-reading-application.tsx`). Navigation descriptors in `screen-episode-reader/navigation.ts` are dependency-free values. Search installs the page-value, spoiler, href and visit-return port at `OverviewRoot` and `ScreenReadingBoundary`.
 
 Decision: episode ordering uses only an admitted `schema:isPartOf` `schema:position` qualifier; source episode number, work kind and completion stay separate, and the historical recording remains unchanged with position unadmitted.
@@ -20,7 +43,9 @@ Album, Character, People, Literary, Screen, Addon, publication and changed-fact 
 `statement-summary.tsx` directly within the catalogue UI boundary. Released property labels and identifiers
 remain visible for the main assertion, ordered qualifiers and each original reference group, including empty
 groups; `PartValue` owns value states, time precision, calendars and uncertainty. Missing labels retain their
-property identifiers. Consumers retain their profile headings, admission notices, related labels and exact
+property identifiers. Each reference value is labelled by its own citation number and disclosed field in
+that review. Only the caller's value renderer supplies links, even when a source title looks like a URL.
+Consumers retain their profile headings, admission notices, related labels and exact
 field-return controls. Album and Character still apply `creationStatement` before rendering; changed-fact
 review projects the current native rank separately so deprecated assertions remain deprecated without changing
 editable operands. Current and proposed assertions remain independent, with an explicit absent baseline.

@@ -2,6 +2,7 @@ import { expect, test } from 'bun:test';
 import { parseSearch, stringifySearch } from '../src/router-search';
 import { advanceZoneCallback } from '../src/zones/callback';
 import {
+  bookCollectionRow,
   bookFilterHref,
   bookTabHref,
   parseZoneVisit,
@@ -62,9 +63,20 @@ test('changing one Book tab retires its list and request while keeping sibling i
   expect(retainZoneCursor(current, zoneVisitIdentity(sibling, '4'), '4')).toBeUndefined();
 });
 
+test('themed return addresses keep the exact member even with full-length editorial keys', () => {
+  const entry = 'a'.repeat(64);
+  const row = bookCollectionRow(entry, tag.scheme, tag.concept);
+  expect(row).toBe([entry, tag.scheme, tag.concept].join('~'));
+  expect(bookCollectionRow('other', tag.scheme, tag.concept)).not.toEqual(row);
+  const focus = 'themed.' + zoneId + '.' + row;
+  expect(parseZoneVisit(zoneVisitHref({ ...combined, focus }))?.focus).toBe(focus);
+  expect(zoneVisitReturn(zoneVisitHref({ ...combined, focus: focus + '~extra' }))).toBeUndefined();
+  expect(bookCollectionRow(entry + 'b', tag.scheme, tag.concept)).toBeUndefined();
+});
+
 test('return locators reject extra claims, duplicate selectors and invalid focus IDs', () => {
   const url = zoneVisitHref(selected);
-  for (const suffix of ['&selection=bad', '&focus=invalid', '&viewer=a', '&cursor=bad/cursor']) {
+  for (const suffix of ['&selection=bad', '&focus=bad.subject', '&viewer=a', '&cursor=bad/cursor']) {
     expect(zoneVisitReturn(url + suffix)).toBeUndefined();
   }
   for (const selection of [

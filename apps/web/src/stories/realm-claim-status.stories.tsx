@@ -203,8 +203,10 @@ async function observeReferenceDetails({ canvasElement, args }: Parameters<NonNu
   const summary = view.getByText(m.community_management_details_claim_summary(), { selector: 'summary' });
   const details = summary.closest('details')!;
   const reference = within(details).getByText(receipt.requestId);
+  const help = within(details).getByText(m.rwclaimvisit_reference_help());
   await expect(details.open).toBe(false);
   await expect(reference).not.toBeVisible();
+  await expect(help).not.toBeVisible();
   await expectDates(main, [
     [m.realm_claim_orphaned_at(), receipt.orphanedAt],
     ...(args.scenario === 'pending' ? [[m.realm_claim_eligible_at(), orphan.claimEligibleAt!] as const] : []),
@@ -234,6 +236,7 @@ async function observeReferenceDetails({ canvasElement, args }: Parameters<NonNu
   await userEvent.click(summary);
   await expect(details).toHaveAttribute('open');
   await expect(reference).toBeVisible();
+  await expect(help).toBeVisible();
   await expect(summary).toHaveFocus();
 
   if (matchMedia('(max-width: 767px), (pointer: coarse)').matches) {

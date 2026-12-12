@@ -19,6 +19,11 @@ the author's current rating. Native thread/post IDs and exact revision IDs selec
 display labels. A replacement page/revision remounts disclosure controls. Profile return preserves the original
 locale, view, cursor and query bytes and restores the exact surviving link without overriding newer focus.
 
+The Posts list excludes the thread opening. Even a post without a parent is a reply here. Its row opens the
+exact post, and a separate link opens the thread. The supplied thread title and ID do not distinguish a review
+from a discussion. Only the two thread lists name those kinds. On a dedicated page with no disclosed rows
+and an admitted continuation, show the next-page hint in place of private action prompts.
+
 Decision: retain only accepted cursor coordinates in tab-local memory, keyed by canonical account, contribution
 view, locale and publication state; keep eight predecessors plus the current coordinate, reuse the localized First
 page label, and translate Previous in all eight supported locales.

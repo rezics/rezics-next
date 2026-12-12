@@ -32,12 +32,11 @@ function admittedThread(notice: ResolvedNotice): string | undefined {
 }
 
 /** Group the admitted page in native order and keep each member's original notice row. */
-export function renderInboxCatchUp(
+export function inboxCatchUpEntries(
   items: readonly ResolvedNotice[],
   groupConversations: boolean,
-  renderNotice: (notice: ResolvedNotice) => ReactNode,
-): ReactNode[] {
-  if (!groupConversations) return items.map(renderNotice);
+): readonly (ResolvedNotice | Conversation)[] {
+  if (!groupConversations) return items;
 
   const conversations = new Map<string, Conversation>();
   const entries: (ResolvedNotice | Conversation)[] = [];
@@ -57,6 +56,13 @@ export function renderInboxCatchUp(
     entries.push(conversation);
   }
 
+  return entries;
+}
+
+export function renderInboxCatchUp(
+  entries: readonly (ResolvedNotice | Conversation)[],
+  renderNotice: (notice: ResolvedNotice) => ReactNode,
+): ReactNode[] {
   return entries.map((entry) => {
     if (!('notices' in entry)) return renderNotice(entry);
     const first = entry.notices[0]!;

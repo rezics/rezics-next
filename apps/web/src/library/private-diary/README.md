@@ -3,6 +3,18 @@
 The [Library private diary contract](../README.md#journal-and-history-reading) owns reads, explicit journal correction
 and occurrence lifecycle commands. This directory owns the occurrence caller's local departure integration.
 
+## Finding an entry on a recorded day
+
+When several adjacent entries start on the same UTC day, the date opens a chooser for that group on this
+page. It uses the admitted rows in their supplied order. Choosing one opens its recording details and focuses
+the summary. Returning closes the details and focuses the same choice. Replacing the page closes both.
+The chooser never fills gaps from other pages or assigns a day to a partial reported date.
+
+Opening a session requires its own read admission. When the existing History return names that session and
+History is admitted, the session header offers its recorded start day even if the journal is unavailable.
+The existing return preserves the reported period, cursor, applicable snapshot and caller. History restores
+focus only for an occurrence on the current admitted page. No date selection is persisted separately.
+
 ## Consumption history transport
 
 Decision: bind the incoming request signal to the diary page and its selected summary, with private no-store and

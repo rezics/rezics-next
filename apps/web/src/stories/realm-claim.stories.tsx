@@ -168,13 +168,52 @@ export const PendingReceipt: Story = {
   render: () => <ClaimScenario />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.click(await view.findByRole('button', { name: m.realm_claim_request() }));
-    await view.findByText(m.realm_claim_pending());
+    const submit = await view.findByRole('button', { name: m.realm_claim_request() });
+    submit.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await view.findByRole('heading', { name: m.realm_claim_pending() })).toHaveFocus();
+    await expect(view.getByText(m.realm_claim_review_help())).toBeVisible();
+    await userEvent.tab();
+    const status = view.getByRole('link', { name: m.realm_claim_status_open() });
+    await expect(status).toHaveFocus();
+    await expect(status).toHaveAttribute(
+      'href',
+      localizeHref(`/realms/${orphan.realmId}/claim-requests/${receipt.requestId}`),
+    );
+    await expect(view.getByText(receipt.requestId)).not.toBeVisible();
     await userEvent.click(view.getByText(m.community_management_details_claim_summary()));
     await expect(view.getByText(receipt.requestId)).toBeVisible();
+    await expect(view.getByText(m.rwclaimvisit_reference_help())).toBeVisible();
     await expect(view.getByRole('button', { name: m.realm_claim_copy() })).toBeVisible();
-    const status = view.getByRole('link', { name: m.realm_claim_status_open() });
-    await expect(status).toHaveAttribute(
+  },
+};
+
+export const StatusLookupUnavailable: Story = {
+  render: function StatusLookupPage() {
+    const adapter = useMemo<RealmClaimAdapter>(() => {
+      let submitted = false;
+      return {
+        read: async () => eligible,
+        mine: async () =>
+          submitted ? { kind: 'unavailable' } : { kind: 'ready', source: orphan, claimRequest: null },
+        request: async () => {
+          submitted = true;
+          return { kind: 'pending', request: receipt };
+        },
+      };
+    }, []);
+    return <ClaimPanelPage adapter={adapter} load />;
+  },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await userEvent.click(await view.findByRole('button', { name: m.realm_claim_request() }));
+    await view.findByRole('heading', { name: m.realm_claim_pending() });
+    await userEvent.click(view.getByRole('button', { name: m.realm_claim_refresh() }));
+    await expect(await view.findByText(m.rwclaimvisit_lookup())).toBeVisible();
+    await expect(view.queryByText(m.realm_claim_pending())).toBeNull();
+    await expect(view.queryByRole('button', { name: m.realm_claim_retry() })).toBeNull();
+    await expect(view.queryByRole('button', { name: m.realm_claim_request() })).toBeNull();
+    await expect(view.getByRole('link', { name: m.realm_claim_status_open() })).toHaveAttribute(
       'href',
       localizeHref(`/realms/${orphan.realmId}/claim-requests/${receipt.requestId}`),
     );
@@ -240,7 +279,10 @@ export const SignedInWithoutAdmission: Story = {
   render: () => <ClaimScenario initial={{ kind: 'ready', snapshot: orphan, admission: 'denied' }} />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await view.findByText(m.realm_claim_refused());
+    await view.findByText(m.rwclaimvisit_denied());
+    await expect(view.queryByText(m.realm_claim_refused())).toBeNull();
+    await expect(view.queryByRole('link', { name: m.realm_claim_status_open() })).toBeNull();
     await expect(view.queryByRole('button', { name: m.realm_claim_request() })).toBeNull();
+    await expect(view.getByRole('button', { name: m.realm_claim_refresh() })).toBeEnabled();
   },
 };

@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { requireSignedIn } from '../session/guard';
@@ -22,7 +23,25 @@ export const Route = createFileRoute('/discussions_/new/$placeId')({
   head: ({ match }) =>
     pageHead({ title: m.thread_new_heading(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   component: DiscussionComposer,
+  notFoundComponent: DiscussionUnavailable,
 });
+
+function DiscussionUnavailable() {
+  const { placeId } = Route.useParams();
+  const { returnTo } = Route.useSearch();
+  const href = publicationReturnForPlace(returnTo, placeId, getLocale());
+  return (
+    <section className="mx-auto max-w-2xl space-y-4 py-6">
+      <h1 className="text-xl font-semibold">{m.thread_new_heading()}</h1>
+      <p role="status">{m.board_start_unavailable()}</p>
+      {href ? (
+        <a href={href} className={buttonVariants({ variant: 'outline' })}>
+          {m.board_reading_return()}
+        </a>
+      ) : null}
+    </section>
+  );
+}
 
 function DiscussionComposer() {
   const { destination, publication, idempotencyKey, readerAdmission } = Route.useLoaderData();

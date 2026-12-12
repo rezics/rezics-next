@@ -5,14 +5,12 @@ import { queryOptions, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useLinkProps, useLocation } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
-import { ActivityIcon, ArrowRightIcon, ClockIcon, FlameIcon, GlobeIcon, HistoryIcon, PlusIcon } from 'lucide-react';
+import { ActivityIcon, ArrowLeftIcon, ArrowRightIcon, ClockIcon, FlameIcon, GlobeIcon, HistoryIcon } from 'lucide-react';
 import { useContext, useEffect, useRef } from 'react';
 import { kernelClient } from '../kernel/client';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { reportVerificationConfig } from '../report/verification-config';
-import { AccountActionDialog } from '../session/account-action-dialog';
-import { useSession } from '../session/query';
 import { pageHead } from '../shell/head';
 import { pageHeadContext } from '../shell/head-context';
 import { PageHeading } from '../shell/page-heading';
@@ -20,7 +18,10 @@ import { ReadingUpdateContext } from '../shell/reading-continuity';
 import { fullDateTime, timeText } from '../threads/byline-time';
 import { discussionFilters, type DiscussionFiltersValue } from '../threads/discussion-filter-values';
 import { DiscussionFilters } from '../threads/discussion-filters';
+import { DiscussionQuestionEntry } from '../threads/discussion-question-entry';
 import { DiscussionRows } from '../threads/discussion-rows';
+import { SavedDiscussions } from '../threads/saved-discussions';
+import { StartDiscussion } from '../threads/discussion-start';
 import {
   discussionSearch,
   discussionWindowHref,
@@ -57,32 +58,6 @@ export const Route = createFileRoute('/discussions')({
   head: ({ match }) => pageHead({ title: m.board_directory_discussion() }, pageHeadContext(match.pathname)),
   component: GlobalDiscussions,
 });
-
-function StartDiscussion({ returnTo }: { returnTo: string }) {
-  const session = useSession();
-  const label = (
-    <>
-      <PlusIcon aria-hidden="true" />
-      {m.board_start_thread()}
-    </>
-  );
-  const className = 'h-auto min-h-10 max-w-full whitespace-normal pointer-coarse:min-h-11';
-  return session.state === 'signed-out' ? (
-    <AccountActionDialog
-      returnTo={`/${getLocale()}/discussions/new/${PAGE_GLOBAL_CONTEXT}?returnTo=${encodeURIComponent(returnTo)}`}
-      trigger={<Button className={className}>{label}</Button>}
-    />
-  ) : (
-    <Link
-      to="/discussions/new/$placeId"
-      params={{ placeId: PAGE_GLOBAL_CONTEXT }}
-      search={{ returnTo }}
-      className={buttonVariants({ className })}
-    >
-      {label}
-    </Link>
-  );
-}
 
 const orders = [
   { option: 'new', Icon: ClockIcon, label: () => m.board_sort_new() },
@@ -177,7 +152,21 @@ function GlobalDiscussions() {
           </p>
           <PageHeading id="global-discussions-title">{m.board_directory_discussion()}</PageHeading>
         </div>
-        {state === 'closed' ? null : <StartDiscussion returnTo={returnHref} />}
+        {state !== 'closed' ? (
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <SavedDiscussions
+              returnFor={(id) =>
+                state === 'ready' &&
+                page.state === 'ready' &&
+                [...page.pinnedThreads, ...page.threads].some((row) => row.id === id)
+                  ? returnHref
+                  : undefined
+              }
+            />
+            {state === 'ready' ? <DiscussionQuestionEntry placeId={PAGE_GLOBAL_CONTEXT} /> : null}
+            <StartDiscussion placeId={PAGE_GLOBAL_CONTEXT} returnTo={returnHref} />
+          </div>
+        ) : null}
       </header>
       {state !== 'closed' ? (
         <DiscussionFilters
@@ -266,10 +255,11 @@ function GlobalDiscussions() {
                     search={firstPage}
                     activeOptions={{ exact: true }}
                     className={buttonVariants({
-                      variant: 'ghost',
+                      variant: 'outline',
                       className: 'min-h-11 h-auto whitespace-normal max-w-full',
                     })}
                   >
+                    <ArrowLeftIcon aria-hidden="true" className="rtl:rotate-180" />
                     {m.board_directory_restart()}
                   </Link>
                 ) : null}

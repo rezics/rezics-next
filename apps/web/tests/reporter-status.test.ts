@@ -310,7 +310,14 @@ test('withdrawal readback re-admits a rotated native position for the same priva
   const { createReporterStatusJourney, prepareReporterStatusRead } =
     await import('../src/moderation/reporter-status-read-model');
   const viewer = { subject: submission.reporterId, csrfToken: 'reporter-session' };
-  for (const readback of ['withdrawn', 'refused', 'unavailable', 'ordinary-refresh', 'other-reporter'] as const) {
+  for (const readback of [
+    'withdrawn',
+    'delayed',
+    'refused',
+    'unavailable',
+    'ordinary-refresh',
+    'other-reporter',
+  ] as const) {
     const cache = new QueryClient();
     cache.setQueryData(['session'], { state: 'signed-in', ...viewer });
     let report = submission;
@@ -336,7 +343,18 @@ test('withdrawal readback re-admits a rotated native position for the same priva
       if (readback === 'unavailable') status = 503;
       if (readback === 'other-reporter') report = { ...submission, reporterId: submission.target.id };
       if (readback === 'ordinary-refresh') await journey.refresh();
-      else await journey.revalidateWithdrawal();
+      else if (readback === 'delayed') {
+        await journey.revalidateWithdrawal('withdrawn');
+        expect(journey.snapshot()).toEqual({ state: 'withdrawn', read: 'pending', reportId: submission.id });
+        expect(journey.canWithdraw()).toBe(false);
+        status = 503;
+        await journey.retry();
+        expect(journey.snapshot()).toEqual({ state: 'withdrawn', read: 'unavailable' });
+        status = 200;
+        source = 'native-withdrawal-visible';
+        report = { ...submission, outcome: 'withdrawn', resolvedAt: '2026-10-31T10:00:00.000Z' };
+        await journey.retry();
+      } else await journey.revalidateWithdrawal();
       if (readback === 'unavailable') {
         expect(journey.snapshot()).toEqual({ state: 'unavailable' });
         status = 200;

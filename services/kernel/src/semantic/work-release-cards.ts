@@ -274,7 +274,10 @@ export async function readNativeWorkReleaseCards(input: WorkReleaseCardsInput): 
             continue;
           }
           const rows = relations ? relations[index]! : await readLocalCardRelation(local(id), context, slot);
-          if (rows.length > workReleaseCardFieldLimit || rows.some((row) => row.value === undefined)) {
+          if (
+            rows.length > workReleaseCardFieldLimit ||
+            !rows.every((row): row is Locator & { value: NonNullable<Locator['value']> } => row.value != null)
+          ) {
             fields.set(property, { facts: [], withheld: false, unavailable: true });
             continue;
           }

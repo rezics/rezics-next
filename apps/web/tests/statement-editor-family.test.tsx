@@ -1,3 +1,4 @@
+import { chooseSelect, selectValue } from './support/select';
 import { expect, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, useState, type ReactNode } from 'react';
@@ -37,6 +38,11 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
+    HTMLButtonElement: window.HTMLButtonElement,
+    HTMLInputElement: window.HTMLInputElement,
+    ShadowRoot: window.ShadowRoot,
+    NodeFilter: window.NodeFilter,
+    ResizeObserver: window.ResizeObserver,
     Element: window.Element,
     Node: window.Node,
     Document: window.Document,
@@ -45,6 +51,9 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
     Event: window.Event,
     MouseEvent: window.MouseEvent,
     FocusEvent: window.FocusEvent,
+    scrollTo: window.scrollTo.bind(window),
+    requestAnimationFrame: window.requestAnimationFrame.bind(window),
+    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     getComputedStyle: window.getComputedStyle.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
@@ -54,6 +63,7 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
   const { createRoot } = await import('react-dom/client');
   const { StatementEditor, StatementFields, PartValue, EditorFailure } =
     await import('../src/features/catalogue/statement-editor-view');
+  const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { catalogueEditor, CatalogueCurrentReading } = await import('../src/features/catalogue/editor-lifetime');
   const { m } = await import('../src/paraglide/messages.js');
@@ -88,7 +98,13 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
   window.document.body.append(host);
   const root = createRoot(host as unknown as HTMLElement);
   await act(async () =>
-    root.render(createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router }))),
+    root.render(
+      <QueryClientProvider client={client}>
+        <PageVisitBinding>
+          <RouterProvider router={router} />
+        </PageVisitBinding>
+      </QueryClientProvider>,
+    ),
   );
   const render = async (node: ReactNode) => {
     await act(async () => show(node));
@@ -122,14 +138,20 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
       (node) => node.textContent?.trim() === label,
     );
     expect(labels.length).toBeGreaterThan(index);
-    return window.document.getElementById(labels[index]!.htmlFor)! as unknown as HTMLInputElement | HTMLSelectElement;
+    const element = document.getElementById(labels[index]!.htmlFor);
+    if (!(element instanceof HTMLButtonElement || element instanceof HTMLInputElement))
+      throw new Error(`Missing labelled statement control: ${label}`);
+    return element;
   };
-  const input = async (element: HTMLInputElement | HTMLSelectElement, value: string) => {
+  const chooseProperty = async (trigger: Element, property: 'schema:url' | 'schema:position') => {
+    await chooseSelect(trigger, recorded.release.properties[property].labels.en);
+    expect(selectValue(trigger)).toBe(property);
+  };
+  const input = async (element: Element, value: string) => {
+    if (!(element instanceof HTMLInputElement)) throw new Error('Expected an editable statement input');
     await act(async () => {
-      const prototype =
-        element.tagName === 'SELECT' ? window.HTMLSelectElement.prototype : window.HTMLInputElement.prototype;
-      Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(element, value);
-      element.dispatchEvent(new window.Event(element.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(element, value);
+      element.dispatchEvent(new window.Event('input', { bubbles: true }));
     });
   };
   const submit = async () => {
@@ -278,14 +300,14 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
     ])
       expect(buttons(host, label)).toHaveLength(0);
     const addQualifier = control(first, m.correction_add_qualifier());
-    await input(addQualifier, 'schema:position');
+    await chooseProperty(addQualifier, 'schema:position');
     const addScope = addQualifier.closest('[data-slot="field"]')!.parentElement!;
     await click(addScope, m.correction_add());
     expect(draftChanges.A!.qualifiers).toEqual([
       ...original.qualifiers!,
       { property: { id: 'schema:position' }, value: { type: 'value', content: '' } },
     ]);
-    expect(control(second, m.correction_add_qualifier()).value).toBe('');
+    expect(selectValue(control(second, m.correction_add_qualifier()))).toBe('');
     expect(draftChanges.B).toBeUndefined();
     const other = second.querySelector<HTMLInputElement>('[aria-label="Supplied custom spelling"]')!;
     await input(other, 'Independent spelling · 別の表記');
@@ -301,7 +323,7 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
       [...first.querySelectorAll<HTMLLabelElement>('label')].slice(0, firstIds.length).map((node) => node.htmlFor),
     ).toContain(firstIds[0]!);
     const addPart = control(second, m.correction_add_part(), 1);
-    await input(addPart, 'schema:url');
+    await chooseProperty(addPart, 'schema:url');
     await click(addPart.closest('[data-slot="field"]')!.parentElement!, m.correction_add());
     const extra = control(second, m.correction_url(), 2);
     await input(extra, 'https://example.org/independent/third-part');
@@ -322,18 +344,20 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
     expect(draftChanges.A).toEqual(original);
     expect(window.document.activeElement).toBe(addQualifier);
     for (let count = 0; count < 2; count++) {
-      await input(addQualifier, 'schema:position');
+      await chooseProperty(addQualifier, 'schema:position');
       await click(addScope, m.correction_add());
     }
     const qualifierRemovals = buttons(first, m.correction_remove_qualifier());
-    const survivingValue = qualifierRemovals[1]!.parentElement!.querySelector<HTMLInputElement>('input')!;
+    const qualifierInput = (remove: HTMLButtonElement) =>
+      remove.parentElement!.querySelector<HTMLInputElement>('input:not([aria-hidden="true"]):not([type="hidden"])')!;
+    const survivingValue = qualifierInput(qualifierRemovals[1]!);
     await input(survivingValue, 'Keep this ordinal');
     await act(async () => qualifierRemovals[0]!.click());
     expect(draftChanges.A!.qualifiers).toEqual([
       ...original.qualifiers!,
       { property: { id: 'schema:position' }, value: { type: 'value', content: 'Keep this ordinal' } },
     ]);
-    expect(button(first, m.correction_remove_qualifier()).parentElement!.querySelector('input')).toBe(survivingValue);
+    expect(qualifierInput(button(first, m.correction_remove_qualifier()))).toBe(survivingValue);
     expect(window.document.activeElement).toBe(addQualifier);
     await click(first, m.correction_remove_qualifier());
     const qualifierRemove = button(first, m.correction_remove_qualifier());
@@ -342,7 +366,7 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
       type: 'value',
       content: 'Keep this ordinal',
     });
-    expect(button(first, m.correction_remove_qualifier()).parentElement!.querySelector('input')).toBe(survivingValue);
+    expect(qualifierInput(button(first, m.correction_remove_qualifier()))).toBe(survivingValue);
     expect(window.document.activeElement).toBe(qualifierRemove);
     await click(first, m.correction_remove_qualifier());
     await act(async () =>
@@ -380,17 +404,17 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
     await click(first, m.correction_add_reference());
     const localGroup = first.querySelectorAll('fieldset')[2]!;
     const localPartChoice = control(localGroup, m.correction_add_part());
-    await input(localPartChoice, 'schema:url');
+    await chooseProperty(localPartChoice, 'schema:url');
     await click(localPartChoice.closest('[data-slot="field"]')!.parentElement!, m.correction_add());
     await click(localGroup, m.correction_remove_reference_part());
     expect(draftChanges.A!.references).toEqual([...original.references, { parts: [] }]);
     expect(window.document.activeElement).toBe(localPartChoice);
     await click(first, m.correction_add_reference());
     const survivingChoice = control(first, m.correction_add_part(), 3);
-    await input(survivingChoice, 'schema:url');
+    await chooseProperty(survivingChoice, 'schema:url');
     await click(localGroup, m.correction_remove_reference());
     expect(control(first, m.correction_add_part(), 2)).toBe(survivingChoice);
-    expect(survivingChoice.value).toBe('schema:url');
+    expect(selectValue(survivingChoice)).toBe('schema:url');
     expect(window.document.activeElement).toBe(button(first, m.correction_add_reference()));
     for (let count = 0; count < 13; count++) await click(first, m.correction_add_reference());
     expect(button(first, m.correction_add_reference()).disabled).toBe(true);
@@ -405,7 +429,7 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
     // No-choice -> choice on the same AddPart mount keeps unconditional DOM ids valid.
     const hiddenChoices = structuredClone(current);
     hiddenChoices.release.properties['schema:author']!.qualifiers = [];
-    await input(addQualifier, 'schema:position');
+    await chooseProperty(addQualifier, 'schema:position');
     await click(addScope, m.correction_add());
     await render(pair(hiddenChoices));
     await click(first, m.correction_remove_qualifier());
@@ -423,7 +447,7 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
     await click(first, m.correction_add_reference());
     const retiredGroup = first.querySelectorAll('fieldset').at(-1)!;
     const retiredPart = control(retiredGroup, m.correction_add_part());
-    await input(retiredPart, 'schema:url');
+    await chooseProperty(retiredPart, 'schema:url');
     await click(retiredPart.closest('[data-slot="field"]')!.parentElement!, m.correction_add());
     await input(control(retiredGroup, m.correction_url()), 'https://example.org/retired-holder');
     await click(retiredGroup, m.correction_remove_reference());
@@ -474,24 +498,24 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
         target.focus();
         target.dispatchEvent(new window.MouseEvent('click', { bubbles: true, detail: keyboard ? 0 : 1 }));
       });
-    const addChosen = async (chooser: HTMLInputElement | HTMLSelectElement) => {
-      await input(chooser, 'schema:position');
+    const addChosen = async (chooser: Element) => {
+      await chooseProperty(chooser, 'schema:position');
       await activate(button(chooser.closest('[data-add-part]')!, m.correction_add()));
     };
     outside.focus();
     await render(focusFields());
     expect(window.document.activeElement).toBe(outside);
-    const preserved = host.querySelector('input');
+    const preserved = control(host, m.correction_language());
     await addChosen(control(host, m.correction_add_qualifier()));
     const localQualifier = button(host, m.correction_remove_qualifier()).closest('[data-statement-addition]')!;
-    expect(window.document.activeElement).toBe(localQualifier.querySelector('select'));
+    expect(window.document.activeElement).toBe(localQualifier.querySelector('[data-slot="select-trigger"]'));
     expect(focusDraft.qualifiers!.slice(0, -1)).toEqual(original.qualifiers!);
-    expect(host.querySelector('input')).toBe(preserved);
+    expect(control(host, m.correction_language())).toBe(preserved);
     await activate(button(host, m.correction_add_reference()));
     const newReference = host.querySelectorAll('fieldset').at(-1)!;
     expect(window.document.activeElement).toBe(control(newReference, m.correction_add_part()));
     await addChosen(control(newReference, m.correction_add_part()));
-    expect(window.document.activeElement).toBe(newReference.querySelector('select'));
+    expect(window.document.activeElement).toBe(newReference.querySelector('[data-slot="select-trigger"]'));
     expect(focusDraft.references.slice(0, -1)).toEqual(original.references);
     const pointerAdd = button(host, m.correction_add_reference());
     await activate(pointerAdd, false);
@@ -604,7 +628,7 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
     await input(year, '1946');
     await click(host, m.correction_add_reference());
     const citationSelect = control(host, m.correction_add_part(), 1);
-    await input(citationSelect, 'schema:url');
+    await chooseProperty(citationSelect, 'schema:url');
     await click(citationSelect.closest('[data-slot="field"]')!.parentElement!, m.correction_add());
     const citation = 'https://example.org/complete/citation-that-is-retained-through-uncertain-replay';
     await input(control(host, m.correction_url(), 1), citation);
@@ -900,7 +924,7 @@ test('statement family owns labels, independent supplied parts, feedback, exact 
     await input(navigationYear, '1946');
     await click(host, m.correction_add_reference());
     const navigationCitationSelect = control(host, m.correction_add_part(), 1);
-    await input(navigationCitationSelect, 'schema:url');
+    await chooseProperty(navigationCitationSelect, 'schema:url');
     await click(navigationCitationSelect.closest('[data-slot="field"]')!.parentElement!, m.correction_add());
     const navigationCitation = 'https://example.org/navigation-retained-citation';
     await input(control(host, m.correction_url(), 1), navigationCitation);

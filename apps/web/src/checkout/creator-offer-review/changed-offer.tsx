@@ -44,16 +44,35 @@ function differenceLabel(value: OfferDifference): string {
 }
 
 /** Both sides are owned-list observations; comparison does not become command authority. */
-function OfferObservationSummary({ offer, locale }: { offer: CreatorOffer; locale: string }) {
+export function OfferObservationSummary({
+  offer,
+  locale,
+  original = false,
+  differences = [],
+}: {
+  offer: CreatorOffer;
+  locale: string;
+  original?: boolean;
+  differences?: readonly OfferDifference[];
+}) {
   const terms = offer.contentEdition;
+  const mappingChanged = differences.includes('mapping');
   return (
-    <dl className="min-w-0 space-y-3 text-sm [&_dt]:font-medium [&_dd]:mt-1 [&_dd]:break-words [&_dd]:[overflow-wrap:anywhere]">
+    <dl className="grid min-w-0 gap-x-4 gap-y-3 text-sm @min-[30rem]/summary:grid-cols-2 [&_dt]:font-medium [&_dd]:mt-1 [&_dd]:break-words [&_dd]:[overflow-wrap:anywhere]">
       <div>
         <dt>{m.creator_inspect_title_label()}</dt>
         <dd>{offer.title}</dd>
       </div>
+      {original && (
+        <div>
+          <dt>{m.creator_offers_offer_id()}</dt>
+          <dd>
+            <code>{offer.id}</code>
+          </dd>
+        </div>
+      )}
       <div>
-        <dt>{m.creator_offers_offer_revision()}</dt>
+        <dt>{original ? m.creator_inspect_command_revision() : m.creator_offers_offer_revision()}</dt>
         <dd className="tabular-nums">{offer.revision}</dd>
       </div>
       <div>
@@ -64,9 +83,9 @@ function OfferObservationSummary({ offer, locale }: { offer: CreatorOffer; local
         <dt>{m.creator_inspect_price_label()}</dt>
         <dd>
           {formatMinorAmount(locale, offer.currency, offer.unitAmountMinor, recordedMoneyUnit(offer)) ??
-            m.creator_offers_amount_unavailable()}{' '}
-          {offer.currency.toUpperCase()}
+            `${m.creator_offers_amount_unavailable()} ${offer.currency.toUpperCase()}`}
           <p className="mt-1 text-muted-foreground">
+            {original && <span className="sr-only">{m.creator_inspect_command_tax()} </span>}
             {recordedTaxBehavior(offer) === 'exclusive' ? m.commerce_before_tax() : m.commerce_tax_unknown()}
           </p>
         </dd>
@@ -75,8 +94,40 @@ function OfferObservationSummary({ offer, locale }: { offer: CreatorOffer; local
         <dt>{m.creator_inspect_mapping_label()}</dt>
         <dd>{terms === null ? m.creator_offers_unknown() : m.creator_offers_captured()}</dd>
       </div>
+      {differences.includes('subject') && (
+        <div>
+          <dt>{m.creator_inspect_subject_reference()}</dt>
+          <dd>
+            <code>{offer.targetSubjectId}</code>
+          </dd>
+        </div>
+      )}
       {terms && (
         <>
+          {(mappingChanged || differences.includes('edition')) && (
+            <div>
+              <dt>{m.creator_offers_edition_locator()}</dt>
+              <dd>
+                <code>{`${terms.benefit.resource.route}/${terms.benefit.resource.id}`}</code>
+              </dd>
+            </div>
+          )}
+          {(mappingChanged || differences.includes('version')) && (
+            <>
+              <div>
+                <dt>{m.creator_inspect_revision_reference()}</dt>
+                <dd>
+                  <code>{terms.benefit.version.revisionId}</code>
+                </dd>
+              </div>
+              <div>
+                <dt>{m.creator_inspect_hash_label()}</dt>
+                <dd>
+                  <code>{terms.benefit.version.sha256}</code>
+                </dd>
+              </div>
+            </>
+          )}
           <div>
             <dt>{m.creator_inspect_licence_label()}</dt>
             <dd>{terms.source.licence}</dd>
@@ -85,6 +136,12 @@ function OfferObservationSummary({ offer, locale }: { offer: CreatorOffer; local
             <dt>{m.creator_inspect_quantity_label()}</dt>
             <dd>{terms.quantity}</dd>
           </div>
+          {original && (
+            <div>
+              <dt>{m.creator_inspect_acquisition_label()}</dt>
+              <dd>{m.creator_inspect_acquisition_meaning()}</dd>
+            </div>
+          )}
         </>
       )}
     </dl>
@@ -173,19 +230,19 @@ export function ChangedOfferReview({
           <li key={difference}>{differenceLabel(difference)}</li>
         ))}
       </ul>
-      <details className="min-w-0">
-        <NativeDisclosureSummary className="cursor-pointer content-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+      <details className="@container/comparison min-w-0">
+        <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           {m.creator_inspect_compare_heading()}
         </NativeDisclosureSummary>
-        <div className="grid min-w-0 gap-6 py-4 sm:grid-cols-2">
+        <div className="grid min-w-0 gap-6 py-4 @min-[32rem]/comparison:grid-cols-2">
           <section className="min-w-0 space-y-3" aria-label={m.creator_inspect_observed_heading()}>
             <h4 className="font-semibold">{m.creator_inspect_observed_heading()}</h4>
-            <OfferObservationSummary offer={observed} locale={locale} />
+            <OfferObservationSummary offer={observed} locale={locale} differences={status.differences} />
             <CapturedOfferReferences offer={observed} />
           </section>
           <section className="min-w-0 space-y-3" aria-label={m.creator_inspect_received_heading()}>
             <h4 className="font-semibold">{m.creator_inspect_received_heading()}</h4>
-            <OfferObservationSummary offer={status.current} locale={locale} />
+            <OfferObservationSummary offer={status.current} locale={locale} differences={status.differences} />
             <CapturedOfferReferences offer={status.current} />
           </section>
         </div>
@@ -193,7 +250,12 @@ export function ChangedOfferReview({
       <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
         {m.creator_inspect_review_command_notice()}
       </p>
-      <Button type="button" variant="outline" className="h-auto min-h-7 whitespace-normal text-start" onClick={review}>
+      <Button
+        type="button"
+        variant="outline"
+        className="h-auto min-h-11 max-w-full whitespace-normal text-start sm:min-h-9"
+        onClick={review}
+      >
         {m.creator_inspect_review_received()}
       </Button>
     </section>

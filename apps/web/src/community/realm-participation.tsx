@@ -15,12 +15,31 @@ export type MembershipRefreshState = 'checking' | 'pending' | 'unavailable' | nu
 const membershipActionClass =
   'h-auto min-h-9 max-w-full py-2 text-start whitespace-normal wrap-anywhere pointer-coarse:min-h-11';
 
-export function RealmAdmissionAccount({ accountId }: { accountId: string }) {
+export function RealmAdmissionAccount({
+  accountId,
+  onCheck,
+}: {
+  accountId: string;
+  onCheck?: (() => Promise<void>) | undefined;
+}) {
+  const [check, setCheck] = useState<'idle' | 'checking' | 'unavailable'>('idle');
   const [open, setOpen] = useState(false);
   const hintId = useId();
   // Match the exact Account ID accepted by Members' inspection form.
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(accountId)) return null;
-  return (
+  async function checkMembership() {
+    if (!onCheck || check === 'checking') return;
+    setOpen(false);
+    setCheck('checking');
+    try {
+      await onCheck();
+      setCheck('idle');
+    } catch {
+      setCheck('unavailable');
+    }
+  }
+
+  const disclosure = (
     <NativeDisclosure
       label={m.rm_admit_my_account_id()}
       className="max-w-prose"
@@ -46,6 +65,30 @@ export function RealmAdmissionAccount({ accountId }: { accountId: string }) {
         </>
       ) : null}
     </NativeDisclosure>
+  );
+  if (!onCheck) return disclosure;
+  return (
+    <div className="min-w-0 space-y-2">
+      {check !== 'checking' ? disclosure : null}
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
+        <span role="status" className="text-sm text-muted-foreground">
+          {check === 'checking'
+            ? m.realm_membership_loading()
+            : check === 'unavailable'
+              ? m.realm_membership_unavailable()
+              : m.realm_members_nonmember()}
+        </span>
+        <Button
+          type="button"
+          variant="outline"
+          className={membershipActionClass}
+          disabled={check === 'checking'}
+          onClick={() => void checkMembership()}
+        >
+          {m.realm_membership_retry()}
+        </Button>
+      </div>
+    </div>
   );
 }
 

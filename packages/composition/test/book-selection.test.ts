@@ -288,7 +288,7 @@ test('Book feeds budget each returned chapter or review together with its work',
   expect(slots('latestChapters')).toBe(12);
   expect(slots('updated')).toBe(12);
   expect(slots('recentReviews')).toBe(12);
-  expect(slots('newSerials')).toBe(6);
+  expect(slots('newSerials')).toBe(12);
   expect(slots('new')).toBe(6);
   expect(slots('recentlyCompleted')).toBe(6);
   expect(slots('topRatedCompleted')).toBe(6);

@@ -11,6 +11,7 @@ import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { websiteAccountSwitchHref, websiteSignInHref } from '../../session/return-target';
 import { PageHeading } from '../../shell/page-heading';
+import { accountHref } from '../../subject/subject-href';
 import type * as ProfilePresentation from '../../settings/ports/profile-editor-view';
 import { usePreferenceRetry } from '../../settings/ports/profile-editor';
 import { useSettingsAmbient } from '../../settings/adapters/ambient-view.tsx';
@@ -43,6 +44,24 @@ function SignIn({ accountId }: { accountId: string }) {
   return (
     <a className={linkClass} href={websiteSignInHref(accountProfileHref(accountId))}>
       {m.managed_sign_in_title()}
+    </a>
+  );
+}
+
+function PublicProfileLink({ handle, saved = false }: { handle: string; saved?: boolean }) {
+  return (
+    <a
+      href={accountHref(getLocale(), handle)}
+      className={`${linkClass} flex-wrap gap-y-0`}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={m.catalogue_context_new_tab()}
+    >
+      {saved ? <span>{m.rwprofileview_open()}</span> : null}
+      <span className="inline-flex min-w-0 max-w-full items-center gap-1.5">
+        <bdi>@{handle}</bdi>
+        <ArrowUpRight className="size-4 shrink-0" aria-hidden="true" />
+      </span>
     </a>
   );
 }
@@ -266,8 +285,20 @@ export function AccountProfileView({
         </AlertDescription>
       </Alert>
     );
-  const name = page.profile.displayName?.trim() || m.managed_unnamed();
-  const handle = page.publishedHandle;
+  const name = state.known?.displayName?.trim() || m.managed_unnamed();
+  // The route's page and the editor snapshot can commit in either order. Match the advice from
+  // this exact GET before exposing an address, even when only the handle changed on readback.
+  const currentAddress =
+    !!state.editing &&
+    state.editing === page.profile.editing &&
+    state.editing.viewer.accountId === page.viewerId &&
+    state.editing.target.accountId === accountId &&
+    !state.attempt &&
+    !state.readStatus &&
+    !state.failure &&
+    (state.phase === 'idle' || state.phase === 'saved' || state.phase === 'review');
+  const handle = currentAddress ? page.publishedHandle : undefined;
+  const savedLink = handle && state.phase === 'saved' ? <PublicProfileLink handle={handle} saved /> : null;
   const delegated = page.viewerId !== accountId;
   const review =
     confirmation && state.known && state.draft ? scopedChanges(state.known, state.draft, confirmation) : null;
@@ -283,18 +314,14 @@ export function AccountProfileView({
           <div className="flex min-w-0 flex-wrap items-center gap-x-4 text-sm text-muted-foreground">
             {delegated ? <span>{m.rw_identity_managed()}</span> : null}
             {handle ? (
-              <a
-                href={`/${getLocale()}/@${encodeURIComponent(handle)}`}
-                className={linkClass}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
+              savedLink ? (
                 <bdi>@{handle}</bdi>
-                <ArrowUpRight className="size-4 shrink-0" aria-hidden="true" />
-              </a>
-            ) : (
+              ) : (
+                <PublicProfileLink handle={handle} />
+              )
+            ) : currentAddress ? (
               <span>{m.managed_handleless()}</span>
-            )}
+            ) : null}
             <NativeDisclosure label={m.lifecycle_account_id()}>
               <bdi className="select-all font-mono text-xs">{accountId}</bdi>
             </NativeDisclosure>
@@ -322,6 +349,7 @@ export function AccountProfileView({
         aria-label={m.settings_profile_heading()}
         className={sectionClass}
       >
+        {state.scope === 'profile' ? savedLink : null}
         <ProfileCard editor={editor} previewActive />
       </section>
       <section
@@ -334,6 +362,7 @@ export function AccountProfileView({
         aria-label={m.settings_public_activity_heading()}
         className={sectionClass}
       >
+        {state.scope === 'views' ? savedLink : null}
         <PublicViewsCard editor={editor} />
       </section>
       <AccountConfirmationDialog

@@ -127,20 +127,20 @@ test('credited share links reopen works mode and subject visits return to the ex
     mode: 'works',
     name: 'Aki',
     role,
-    threshold: '1',
-    sort: 'relevance',
   });
-  parameters.append('language', 'ja');
-  parameters.append('language', 'en');
   parameters.append('kinds', 'schema:Book');
   parameters.append('kinds', 'wd:Q123');
+  parameters.append('language', 'ja');
+  parameters.append('language', 'en');
+  parameters.append('threshold', '1');
+  parameters.append('sort', 'relevance');
   const share = {
     viewer: 'signed-in' as const,
     action: 'allowed' as const,
     reason: 'ready' as const,
     document: {
       text: 'Aki',
-      filter: null,
+      filter: JSON.stringify({ kind: { in: ['schema:Book', 'wd:Q123'] } }),
       languages: ['ja', 'en'],
       sort: 'relevance',
       textField: 'credited_creator' as const,
@@ -152,6 +152,11 @@ test('credited share links reopen works mode and subject visits return to the ex
   };
   const shared = new URL(queryShareUrl('https://rezics.test', 'ja', share)!);
   expect(shared.pathname).toBe('/ja/search/characters');
+  for (const key of ['role', 'threshold', 'kinds', 'mode']) {
+    const incomplete = new URLSearchParams(parameters);
+    incomplete.delete(key);
+    expect(queryShareUrl(shared.origin, 'ja', { ...share, parameters: incomplete.toString() })).toBeNull();
+  }
   const replay = parseCharacterPersonSearch(
     {
       mode: shared.searchParams.get('mode'),

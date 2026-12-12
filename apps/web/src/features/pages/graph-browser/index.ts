@@ -1,7 +1,7 @@
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
-import { candidateFailure, type CandidateFailure } from '../visit-host-port';
+import { candidateContext, candidateFailure, type CandidateFailure } from '../visit-host-port';
 import { relationFields } from '../../../subject/relation-candidates';
 
 /** Native graph.ts: per-expansion neighbour page, not a vertex or whole-graph cap. */
@@ -237,11 +237,30 @@ function relationOptions(release: Definitions, type: string, locale: string, cou
   });
 }
 
-function statementOf(subject: SubjectRead, id: string) {
-  for (const statements of Object.values(subject.subject.statements)) {
-    const match = statements.find((statement) => statement.id === id);
-    if (match) return match;
-  }
+/** The graph and the source Subject are separate reads. Neither can fill in a missing endpoint for the other. */
+export function graphContainsEdge(graph: GraphPage, selection: GraphEdge) {
+  const matches = graph.edges.filter((edge) => edge.statement === selection.statement);
+  return (
+    matches.length === 1 &&
+    edgeKey(matches[0]!) === edgeKey(selection) &&
+    graph.nodes.some((node) => node.id === selection.from) &&
+    graph.nodes.some((node) => node.id === selection.to)
+  );
+}
+
+export function matchesEdgeDetail(anchor: SubjectRead, detail: GraphDetail | null, edge: GraphEdge) {
+  if (!detail?.statement) return false;
+  const { statement } = detail;
+  return (
+    anchor.subject.context === candidateContext &&
+    detail.subject.subject.context === anchor.subject.context &&
+    detail.subject.subject.id === edge.from &&
+    statement.id === edge.statement &&
+    statement.property.id === edge.property &&
+    statement.property.data_type === 'wikibase-item' &&
+    statement.value.type === 'value' &&
+    statement.value.content === edge.to
+  );
 }
 
 function statementLabels(
@@ -277,7 +296,10 @@ async function readDetail(
   signal?.throwIfAborted();
   recordCall(cost, `GET /v1/subjects/${id}`, 1, result.data ?? null);
   if (result.status !== 200 || !result.data) return { detail: null };
-  const statement = selection.kind === 'edge' ? statementOf(result.data, selection.statement) : undefined;
+  const statement =
+    selection.kind === 'edge'
+      ? result.data.subject.statements[selection.property]?.find((item) => item.id === selection.statement)
+      : undefined;
   const session = tokenOf(result);
   return {
     detail: {
@@ -481,13 +503,7 @@ export async function readSubjectGraphPage(
       requestedSelection &&
       (requestedSelection.kind === 'node'
         ? graph.nodes.some((node) => node.id === requestedSelection.id)
-        : graph.edges.some(
-            (edge) =>
-              edge.statement === requestedSelection.statement &&
-              edge.from === requestedSelection.from &&
-              edge.to === requestedSelection.to &&
-              edge.property === requestedSelection.property,
-          ))
+        : selectedProperty.includes(requestedSelection.property) && graphContainsEdge(graph, requestedSelection))
         ? requestedSelection
         : undefined;
     if (requestedSelection && !selected) return { ok: false, reason: 'stale' };
@@ -501,12 +517,7 @@ export async function readSubjectGraphPage(
       signal,
     );
     signal?.throwIfAborted();
-    if (
-      requestedSelection?.kind === 'edge' &&
-      (!inspected.detail?.statement ||
-        inspected.detail.subject.subject.id !== requestedSelection.from ||
-        inspected.detail.statement.property.id !== requestedSelection.property)
-    )
+    if (requestedSelection?.kind === 'edge' && !matchesEdgeDetail(current.data, inspected.detail, requestedSelection))
       return { ok: false, reason: 'stale' };
     if (requestedSelection?.kind === 'node' && !inspected.detail) return candidateFailure(404);
     const retained = { graph, detail: inspected.detail, query };
