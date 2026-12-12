@@ -302,6 +302,40 @@ and `python3 withdrawal_evidence.py CONTROL --attempt 2 --out RETRY` in
 `models`. Both retain incomplete control evidence and return a failing status.
 The paired comparison grants deltas only where both actions succeeded.
 
+### Holding registrations fixed while the number of editors grows
+
+B `mxky4s7t-55900d42` held 512 registrations constant, with 33 real Contexts
+and 479 retained addresses. The other editors selected a different candidate or
+had a superseded head. Their old selections did not receive a change.
+For M current matching replacements, the previous local price predicted 59 + 12M
+ordinary submissions on delete and 61 + 12M on restore. Replay costs 10 and 14.
+
+| Editors | Matches | Actual delete / restore SQL | Original delete / restore ms | Selector scan work on delete |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 1 | 71 / 73 | 104 / 70 | 13 |
+| 8 | 1 | 71 / 73 | 72 / 61 | 233 |
+| 32 | 1 | 71 / 73 | 66 / 74 | 1,570 |
+| 32 | 0 | 59 / 61 | 59 / 60 | 2,658 |
+| 32 | 8 | 155 / 157 | 99 / 101 | 3,746 |
+| 32 | 32 | 443 / 445 | 206 / 201 | 4,834 |
+
+All [24 original slots](models/private/mxky4s7t/edited.csv) met 250 ms at
+20.33 / 201.10 / 205.66 ms including replays. Changes alone took 72.02 /
+205.66 / 205.66 ms. The estimate matched exactly, including all 1,896 ordinary
+calls. Add 180 control and 16 catalogue calls. All 22 events and 86 changed
+edges matched. Direct disclosure, replay and 816 pairs of direction checks
+passed. The proof and drain cost another 41.98 s across these actions.
+The scenario took 79.98 s including setup. The whole job used 200.82 CPU s
+in 468.61 s and peaked at 5,836 MiB. Run `python3 edited_evidence.py LOG
+--out NEW.csv` to reproduce.
+
+The selector price in rows remains open. Scan work includes filtered rows
+and joins with per-loop rounding. The database accumulated six independent
+Subjects in that order. At 32 editors the price still rose with each new
+population. The matched submission formula cannot bound this internal work.
+Before projecting to more editors, isolate latest-head and registry seeks at
+fixed matches and independently growing unrelated populations.
+
 ## Sitemap assembly
 
 The [SEO contract](../../seo.md) publishes a single index. Google's

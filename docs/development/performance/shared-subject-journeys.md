@@ -485,10 +485,55 @@ unique-key errors still occurred. These runs are too few to attribute the small
 cost differences to compilation.
 
 Keep preparation selective in the HTTP host. Measure the combined listener
-startup with the other list validators separately. Next price the personal
-read following a vote and the reader's chapter access during a warm release.
+startup with the other list validators separately. Price chapter access during
+a warm release independently.
 The [onset](models/release_onset.py) and [stage](models/compile_stages.py)
 reducers both use `--prepared` and retain the incomplete arm.
+
+### Confirming the reader's vote on one Post
+
+Keep the existing signed Post read. On A, `mxkx5tvs-4a5f9e05` at
+`cdb3143d4867f` compared [six isolated runs](models/private/mxkx5tvs/m1/arms.csv)
+in the order below. The list confirms through a full discussion page. The point
+reads one Post as Web can do after a vote. Joined uses that same point and a
+single fresh closing check after attribution, the viewer's choice and the
+projected totals. Only point and joined promise the same result. All three
+retain ordinary Thread pages, Following, reading, cited edits and both releases.
+
+[Read SQL](models/private/mxkx5tvs/m1/vote_cost.csv) counts the 84 confirmations.
+Vote p95 includes waiting from the original due time, writing and reading.
+The last four columns count on-time actions. Each [release](models/private/mxkx5tvs/m1/phases.csv)
+includes the three writers. Shared ran first in forward order and second in reverse.
+
+| Run | Read SQL | Read p95 ms | Vote p95 ms | Votes / 84 | Shared / 51 | Independent / 51 | All / 294 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| List forward | 12,005 | 175 | 245 | 80 | 45 | 49 | 285 |
+| Point forward | 10,754 | 165 | 255 | 79 | 43 | 49 | 283 |
+| Joined forward | 7,730 | 129 | 231 | 81 | 44 | 51 | 284 |
+| Joined reverse | 7,730 | 151 | 278 | 77 | 42 | 38 | 267 |
+| Point reverse | 10,754 | 163 | 301 | 79 | 47 | 41 | 276 |
+| List reverse | 11,948 | 234 | 335 | 72 | 46 | 42 | 270 |
+
+All 1,764 actions returned correctly. All [504 confirmations](models/private/mxkx5tvs/m1/votes.csv)
+matched the voter, Post, revision and choice. All [126 full-page checks](models/private/mxkx5tvs/m1/convergence.csv)
+after drain passed, including guest omission. Every voting phase ended with
+both choices cleared. This establishes convergence to zero in this schedule.
+
+Each [paired point](models/private/mxkx5tvs/m1/paired.csv) saved 36 submissions.
+Both point variants delivered 158 of 168 votes on time. Joined improved the
+two releases together from 92 to 95 on time forward and fell from 88 to 80
+in reverse. In reverse, six fewer [resumes](models/private/mxkx5tvs/m1/actions.csv),
+two fewer votes and one fewer publication met their budgets during releases.
+One more discussion page met its budget. This misses the requirement to improve
+both orders without shifting delays to other readers. One comparison per order
+cannot identify the cause of those delays.
+
+Across both orders, phase submissions fell from 97,867 to 92,283 while fixture
+CPU rose from 30.61 to 31.44 seconds. These include drain and settlement.
+Each run separately spent 410 submissions on saved-reading withdrawal and
+resume. The counters exclude independent worker SQL and worker and database
+CPU. The enclosing command shared resources with other journeys. Its samples
+cannot establish M1 memory demand or sustainable throughput.
 
 ## Capacity controls
 

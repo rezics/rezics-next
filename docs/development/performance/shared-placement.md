@@ -418,6 +418,41 @@ orders. In the two bounded trials at 300 keys, 100 scalar autocommits outside
 physical custody consumed 3,009/3,033 and 675/691 ms of the mixed worker turn.
 Price those directly.
 
+### How much of the bounded price transfers to A?
+
+A `mxkx5tvs-4a5f9e05` used the grouped removal trigger in both arms. All
+[16 rotations](models/private/mxkx5tvs/c2/range_trials.csv) cleared the 40,000
+retiring locators in total, kept the active siblings and confirmed empty.
+The [separate plans](models/private/mxkx5tvs/c2/range_plans.csv) with inherited
+statistics reduced target rows from 6,400 and 12,800 to 100 in each order.
+At 12,800 rejected joins fell from 1,279,900 to 9,900. Both paths already
+examined 100 target rows at 800 and 2,500 and at every size with fresh statistics.
+
+At 6,400 the [two orders](models/private/mxkx5tvs/c2/range_pairs.csv) took
+7,165 → 1,460 and 1,459 → 1,228 ms. On the reverse order the bounded path
+paid four more SQL calls and one more physical GET. Across all eight pairs
+the elapsed total fell from 12.67 to 5.49 s, but only 198 ms of the saving
+came from the reverse order. The first ordered [slope](models/private/mxkx5tvs/c2/range_cost.csv)
+of 1.613 ms per remaining page missed the opposite order by 44.62 ms per
+page. With bounds the slope was 0.020 and the error 0.81 ms, close to
+0.83 ms with a constant. Keep the bounds. The price depends on plan and order.
+
+For the two bounded 6,400-key rotations, use only five and four complete
+[steady turns](models/private/mxkx5tvs/c2/range_service.csv), 49 and 46 pages.
+Each page cost 11.08 / 9.09 ms, including 4.86 / 4.03 for the page statement
+and 3.48 / 2.85 for physical identity. At constant price the illustrative
+all-root rotation takes 5.09–6.11 h at 1B, 14.77–17.82 h at 3B and
+48.65–58.80 h at 10B. At 10B even zero page statement time leaves
+28.19–33.87 h. Zero GET time alone leaves 33.93–41.19 h. Removing timer
+delays alone leaves 25.50–31.02 h. Keeping other work fixed, the daily
+case requires the combined statement and GET below 1.61 / 2.14 ms.
+Preserve fresh physical custody. These rotations used seeded locators,
+empty engine indices and no competing publication. The mixed page still
+used scalar deletes, so this offer does not price the current 16-key groups.
+
+Use [removal_service.py](models/removal_service.py) with the same retirement
+ledger and a new CSV path. The lock and connection spans overlap the service.
+
 ### Retiring mixed pages in order
 
 For A Accounts in a selected page and nonempty intervening runs of lengths L,
