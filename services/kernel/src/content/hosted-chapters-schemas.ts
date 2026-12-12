@@ -16,7 +16,7 @@ export const HostedLanguagePreferenceQueryFields = {
   preferredLanguages: t.Optional(t.String({ minLength: 1, maxLength: MAX_LANGUAGE_PREFERENCES_LENGTH })),
 };
 const selectedLanguage = t.Optional(t.Union([HostedLanguageKeySchema, t.Null()]));
-export const HostedChapterTargetSchema = t.Object(
+export const HostedPostTargetSchema = t.Object(
   {
     threadId: HostedIdSchema,
     postId: HostedIdSchema,
@@ -25,6 +25,11 @@ export const HostedChapterTargetSchema = t.Object(
   },
   closed,
 );
+export const HostedDocumentTargetSchema = t.Object(
+  { catalogueId: HostedIdSchema, documentId: HostedIdSchema, revisionId: HostedIdSchema, sha256: digest },
+  closed,
+);
+export const HostedChapterTargetSchema = t.Union([HostedPostTargetSchema, HostedDocumentTargetSchema]);
 const target = HostedChapterTargetSchema;
 const address = {
   occurrenceId: HostedIdSchema,
@@ -227,19 +232,34 @@ const ownerScope = t.Object(
   closed,
 );
 const ownerViewer = t.Object({ accountId: HostedIdSchema, authnEpoch: t.Integer({ minimum: 0 }) }, closed);
-const ownerEntry = t.Object(
-  {
-    catalogueId: HostedIdSchema,
-    threadId: HostedIdSchema,
-    createdAt: t.String({ format: 'date-time' }),
-    postRevisionId: HostedIdSchema,
-    postVisibility: t.Union([t.Literal('draft'), t.Literal('published'), t.Literal('protected')]),
-    title: t.Optional(t.String({ maxLength: 512 })),
-    headRevisionId: HostedIdSchema,
-    publicationId: nullableId,
-  },
-  closed,
-);
+const ownerAddress = {
+  catalogueId: HostedIdSchema,
+  createdAt: t.String({ format: 'date-time' }),
+  headRevisionId: HostedIdSchema,
+  publicationId: nullableId,
+};
+const ownerEntry = t.Union([
+  t.Object(
+    {
+      ...ownerAddress,
+      threadId: HostedIdSchema,
+      postRevisionId: HostedIdSchema,
+      postVisibility: t.Union([t.Literal('draft'), t.Literal('published'), t.Literal('protected')]),
+      title: t.Optional(t.String({ maxLength: 512 })),
+    },
+    closed,
+  ),
+  t.Object(
+    {
+      ...ownerAddress,
+      threadId: t.Null(),
+      documentRevisionId: HostedIdSchema,
+      visibility: t.Union([t.Literal('draft'), t.Literal('published')]),
+      title,
+    },
+    closed,
+  ),
+]);
 export const HostedOwnerInventoryQuerySchema = t.Object(
   {
     scope: t.Optional(t.Union([t.Literal('same-home'), t.Literal('all-homes')])),
