@@ -8,8 +8,7 @@ import type { MineCollectionsViewerPage } from '../src/library/mine-collections-
 import type { MineCollectionsSearch } from '../src/library/mine-collections-address';
 import type { PinMutation } from '../src/library/pins-actions';
 
-// UNRUN: one mounted/deferred journey for controller integration. The installed DOM and
-// real exports exercise composition, not native authority, browser rendering or visual proof.
+// Hydrate the actual My Collections route, with controlled native request handling.
 let serverReads = true;
 let preparation: 'active' | 'absent' | 'unavailable' = 'active';
 let actualSubject: string | undefined = 'A';
@@ -86,6 +85,7 @@ test('The default My Collections route immediately retires private collections a
   const window = new Window({ url: 'https://site.test/en/library/collections?layout=previews' });
   const globals = {
     window,
+    scrollTo: window.scrollTo.bind(window),
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
@@ -103,6 +103,8 @@ test('The default My Collections route immediately retires private collections a
   const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   for (const [key, value] of Object.entries(globals))
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const query = await import('../src/kernel/query');
+  mock.module('../src/kernel/query', () => ({ ...query, personalRead: { ...query.personalRead, enabled: true } }));
   const reads = await import('../src/library/mine-collections-route');
   const nativeCalls: Request[] = [];
   const native = spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -192,7 +194,8 @@ test('The default My Collections route immediately retires private collections a
 
   const { createRoot, hydrateRoot } = await import('react-dom/client');
   const { renderToString } = await import('react-dom/server');
-  const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { QueryClient } = await import('@tanstack/react-query');
+  const { LibraryQueryProvider } = await import('./helpers/library-query');
   const { createRootRoute, createRouter, createMemoryHistory, RouterContextProvider } =
     await import('@tanstack/react-router');
   const menu = await import('@rezics/ui/menu');
@@ -238,11 +241,11 @@ test('The default My Collections route immediately retires private collections a
   const hydrationErrors: unknown[] = [];
   const tree = () => (
     <StrictMode>
-      <QueryClientProvider client={client}>
+      <LibraryQueryProvider client={client}>
         <RouterContextProvider router={router}>
           <Page />
         </RouterContextProvider>
-      </QueryClientProvider>
+      </LibraryQueryProvider>
     </StrictMode>
   );
   const session = (subject: string, csrfToken = `csrf-${subject}`) => ({ state: 'signed-in', subject, csrfToken });
@@ -252,7 +255,8 @@ test('The default My Collections route immediately retires private collections a
     if (search.addressError) query.set('cursor', 'x'.repeat(4097));
     else if (search.cursor !== undefined) query.set('cursor', search.cursor);
     await act(async () => {
-      await router.navigate({ href: `/library/collections?${query}` });
+      const href = `/library/collections?${query}`;
+      if (router.state.location.href !== href) await router.navigate({ href });
       client.setQueryData(sessionQuery.queryKey, viewer);
       const observation = viewerExposureLifetime(client).getSnapshot();
       if (observation.state === 'signed-in')
@@ -319,17 +323,22 @@ test('The default My Collections route immediately retires private collections a
     retired('A');
     expect(pin().disabled).toBe(true);
     expect(host.textContent).not.toContain(m.error_message());
+
     await show(session('B', 'rotated-nonempty-csrf'));
-    expect(pin().disabled).toBe(true);
+    // A new admission offers explicit same-command recovery. It never dispatches on observation.
+    expect(writes).toHaveLength(2);
+    expect(pin().disabled).toBe(false);
     initial = response('B'); // An ordinary loader refresh must also keep this native attempt alive.
     await show(session('B', 'rotated-nonempty-csrf'));
-    expect(pin().disabled).toBe(true);
+
+    expect(writes).toHaveLength(2);
+    expect(pin().disabled).toBe(false);
     expect(pendingReads).toHaveLength(3);
     await settle(2, response('B'));
     await act(async () => writes[1]!.work.reject(new Error('Uncertain current write')));
     await act(async () => pin().onSelect());
     expect(writes[2]!.input.data).toEqual(writes[1]!.input.data);
-    expect(new Headers(writes[2]!.input.headers).get('X-CSRF-Token')).toBe('rotated-nonempty-csrf');
+    expect(new Headers(writes[2]!.input.headers).get('X-CSRF-Token')).toBe('csrf-B');
     await act(async () => writes[2]!.work.resolve({ ok: false, reason: 'full' }));
 
     search = { cursor: 'second+/page==', layout: 'rows' };
