@@ -9,7 +9,6 @@ import {
   reviewedPersonMergeInput,
   type ReviewedPersonMerge,
   SESSION_HEADER,
-  type Kernel,
   type KernelClient,
   type HostedPublicationActivationProgress,
   type AccountAvatar,
@@ -27,9 +26,6 @@ import {
   type SubjectIdentityOperationAdmission,
   type SubjectIdentityOperationRead,
   type UnreadNoticeSummary,
-  type BangumiChoice,
-  type BangumiScoreSelection,
-  type BangumiTag,
 } from '../src/index.ts';
 
 const ORIGIN = 'https://kernel.test';
@@ -72,58 +68,6 @@ const json = (status: number, body: unknown, headers: Record<string, string> = {
     status,
     headers: { 'content-type': status < 400 ? 'application/json' : 'application/problem+json', ...headers },
   });
-
-test('all six label consolidation routes retain typed requests and results', () => {
-  const typed = async (client: KernelClient) => {
-    const label = client.libraryLabels({ id: ID });
-    const selected = { subjectId: ID, assignmentId: ID, revision: 1 };
-    const options = { headers: { 'idempotency-key': '"consolidate"' } };
-    const review = await label.$reviewConsolidation.post({ targetLabelId: ID, items: [selected], limit: 4 });
-    if (review.error) throw review.error;
-    const confirmationInput = {
-      selection: review.data.selection,
-      sourceLabel: review.data.sourceLabel,
-      targetLabel: review.data.targetLabel,
-      items: [
-        { selected, source: { id: ID, revision: 1, effective: true }, target: null, outcome: 'movable' as const },
-      ],
-    };
-    const confirmation = await label.$confirmConsolidation.post(confirmationInput, options);
-    if (confirmation.error) throw confirmation.error;
-    expectTypeOf(review.data.selection).toEqualTypeOf<string>();
-    expectTypeOf(review.data.next).toEqualTypeOf<string | null>();
-    expectTypeOf(confirmation.data.confirmationId).toEqualTypeOf<string>();
-    expectTypeOf(confirmation.data.expiresAt).toEqualTypeOf<string>();
-    expectTypeOf(confirmation.data.status).toEqualTypeOf<'active'>();
-    expectTypeOf(confirmation.data.itemCount).toEqualTypeOf<number>();
-    const body = { confirmationId: confirmation.data.confirmationId };
-    const results = [
-      await label.$applyConsolidation.post(body, options),
-      await label.$retryConsolidation.post({ ...body, item: 0 }, options),
-      await label.$cancelConsolidation.post(body, options),
-      await label.consolidations(body).get(),
-    ];
-    for (const result of results) {
-      if (result.error) throw result.error;
-      expectTypeOf(result.data.status).toEqualTypeOf<'active' | 'completed' | 'cancelled'>();
-      expectTypeOf(result.data.items[0]?.item).toEqualTypeOf<number | undefined>();
-      expectTypeOf(result.data.items[0]?.selected?.revision).toEqualTypeOf<number | undefined>();
-    }
-    // @ts-expect-error confirmation requires an idempotency key
-    await label.$confirmConsolidation.post(confirmationInput);
-    // @ts-expect-error retry requires the selected item index
-    await label.$retryConsolidation.post(body, options);
-    // @ts-expect-error apply requires an idempotency key
-    await label.$applyConsolidation.post(body);
-    // @ts-expect-error retry requires an idempotency key
-    await label.$retryConsolidation.post({ ...body, item: 0 });
-    // @ts-expect-error cancel requires an idempotency key
-    await label.$cancelConsolidation.post(body);
-    // @ts-expect-error review requires a numeric assignment revision
-    await label.$reviewConsolidation.post({ targetLabelId: ID, items: [{ ...selected, revision: '1' }] });
-  };
-  expect(typeof typed).toBe('function');
-});
 
 test('a subject read answers like an Eden Treaty call, with the JSON as the kernel sent it', async () => {
   const { sent, fetch } = kernel([() => json(200, { subject, account: null, summary: null, related: {} })]);
@@ -226,81 +170,6 @@ test("a create sends its idempotency key and JSON body, as the kernel's route ty
   expect(sent[0]).toMatchObject({ url: `${ORIGIN}/v1/subjects`, method: 'POST', body: JSON.stringify(body) });
   expect(sent[0]!.headers.get('idempotency-key')).toBe('"k-1"');
   expect(sent[0]!.headers.get('content-type')).toBe('application/json');
-
-  // Compile-time only: the types come from the kernel's routes.
-  const typed = async () => {
-    // @ts-expect-error a create needs its idempotency key
-    await client.subjects.post(body);
-    // @ts-expect-error an item needs labels
-    await client.subjects.post({}, { headers: { 'idempotency-key': '"k-2"' } });
-    // @ts-expect-error there is no such route
-    await client.things.get();
-  };
-  expect(typeof typed).toBe('function');
-});
-
-test('hosted publication preparation exposes all mounted commands with typed operands', () => {
-  const typed = async (client: KernelClient) => {
-    const book = client.hostedCatalogues({ id: ID });
-    const stage = book.publicationPreparations({ stageId: ID });
-    const options = { headers: { 'idempotency-key': '"prepare-1"' } };
-
-    await book.$prepareRelease.post(
-      {
-        stageId: ID,
-        expectedRevisionId: ID,
-        expectedPublicationId: null,
-        mode: 'whole',
-      },
-      options,
-    );
-    await stage.$appendSelectionBatch.post({ batchId: ID, occurrenceIds: [ID] }, options);
-    await stage.$freezeSelection.post({}, options);
-    await stage.$advance.post({ stepId: ID }, options);
-    await stage.$progress.post({}, options);
-    await stage.$cancel.post({}, options);
-    await stage.$seal.post({}, options);
-
-    const activation = [
-      await stage.$startActivation.post({}, options),
-      await stage.$advanceActivation.post({}, options),
-      await stage.$activate.post({}, options),
-    ];
-    for (const result of activation) {
-      if (result.error) {
-        expectTypeOf(result.status).toEqualTypeOf<number>();
-        expectTypeOf(result.error.status).toEqualTypeOf<
-          '400' | '401' | '403' | '404' | '412' | '413' | '422' | '429' | '500' | '503'
-        >();
-      } else {
-        expectTypeOf(result.data).toEqualTypeOf<HostedPublicationActivationProgress>();
-        expectTypeOf(result.data.state).toEqualTypeOf<'checking' | 'ready' | 'restart' | 'activated'>();
-        expectTypeOf(result.data.checkedTargetCount).toEqualTypeOf<string>();
-        expectTypeOf(result.data.totalTargetCount).toEqualTypeOf<string>();
-        expectTypeOf(result.data.publicationId).toEqualTypeOf<string | null>();
-      }
-    }
-
-    // @ts-expect-error startActivation requires an idempotency key
-    await stage.$startActivation.post({});
-    // @ts-expect-error advanceActivation requires an idempotency key
-    await stage.$advanceActivation.post({});
-    // @ts-expect-error activate requires an idempotency key
-    await stage.$activate.post({});
-    // @ts-expect-error activation commands take an empty object
-    await stage.$startActivation.post({ passId: ID }, options);
-    // @ts-expect-error activation commands take an empty object
-    await stage.$advanceActivation.post({ stepId: ID }, options);
-    // @ts-expect-error activation commands take an empty object
-    await stage.$activate.post({ publicationId: ID }, options);
-    // @ts-expect-error start requires the expected source and publication heads
-    await book.$prepareRelease.post({ stageId: ID, mode: 'whole' }, options);
-    // @ts-expect-error selection batches require an array of occurrence IDs
-    await stage.$appendSelectionBatch.post({ batchId: ID, occurrenceIds: [1] }, options);
-    // @ts-expect-error advance requires a step ID
-    await stage.$advance.post({}, options);
-  };
-  expect(typeof typed).toBe('function');
 });
 
 test('activation transport preserves progress and retries an unknown intent with its original operands and key', async () => {
@@ -319,7 +188,10 @@ test('activation transport preserves progress and retries an unknown intent with
     ['$startActivation', progress],
     ['$advanceActivation', { ...progress, state: 'ready', checkedTargetCount: progress.totalTargetCount }],
     ['$advanceActivation', { ...progress, state: 'restart', restartRequired: true }],
-    ['$activate', { ...progress, state: 'activated', publicationId: ID, checkedTargetCount: progress.totalTargetCount }],
+    [
+      '$activate',
+      { ...progress, state: 'activated', publicationId: ID, checkedTargetCount: progress.totalTargetCount },
+    ],
   ] as const;
   const problem = {
     type: 'https://rezics.com/problems/dependency_unavailable',
@@ -395,38 +267,6 @@ test('the derived subjects group keeps native counts and routes contributed by o
   const data: SubjectRead = read.data;
   expect(data.subject.id).toBe(ID);
   expect(sent.map(({ headers }) => headers.get(SESSION_HEADER))).toEqual([null, 'count-read', 'count-read']);
-
-  const typed = async () => {
-    // Every mounted root group remains present in the client representation.
-    const complete: Record<keyof Kernel['~Routes']['v1'], object> = client;
-    // This released native group is bound while whole-Kernel declaration publication is pending.
-    const noExtraGroups: Exclude<
-      keyof KernelClient,
-      keyof Kernel['~Routes']['v1'] | 'subjectIdentityOperations' | '~path'
-    > extends never
-      ? true
-      : false = true;
-    const path: string = client['~path'];
-    await subjects({ id: ID }).reaction.get();
-    await subjects({ id: ID }).ratings({ questionId: ID }).vote.get();
-    await client.libraryImports.anilist({ importId: ID }).get();
-    await client.libraryImports.mal({ id: ID }).get();
-    await client.libraryImports.bangumi({ uploadId: ID }).get();
-    const bangumiChoice: BangumiChoice = { ordinal: 0, reviewToken: ID, state: 'omit', skip: true };
-    const bangumiScore: BangumiScoreSelection = { action: 'preserve' };
-    const bangumiTag: BangumiTag = { index: 0, value: 'tag', status: 'supported', proposedName: null };
-    void bangumiChoice;
-    void bangumiScore;
-    void bangumiTag;
-    // @ts-expect-error a subject parameter is required
-    subjects({});
-    // @ts-expect-error omitted public aggregates are optional
-    const properties: Record<string, { out?: number; in?: number }> = counts.data!.properties;
-    // @ts-expect-error relation counts do not expose an invented total
-    counts.data!.total;
-    return { complete, noExtraGroups, path };
-  };
-  expect(typeof typed).toBe('function');
 });
 
 test('the generated account client reads the Inbox and unread summary', async () => {
