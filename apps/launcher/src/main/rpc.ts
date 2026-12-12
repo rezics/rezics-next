@@ -19,6 +19,7 @@ import { workbenchRpc } from './workbench-rpc';
 import { libraryImportDesktop } from './library-import';
 import { createRezicsDevice, type DeviceOptions } from './rezics-device';
 import { createRezicsShelf } from './rezics-shelf';
+import { protectedGameDesktop } from './protected-game';
 import { localGameDesktop } from './plugins/local-game';
 import { hostDesktopCommands } from '../shared/desktop-commands';
 import type { LauncherHost } from './host';
@@ -146,7 +147,21 @@ export function createDesktopRpc(
     authorize: device.authorize,
     changed: publishInstalled,
   });
+  const protectedGame = protectedGameDesktop(core, async (message, detail, accept) => {
+    const window = getWindow();
+    if (!window || window.isDestroyed() || !window.isVisible()) return false;
+    const { response } = await dialog.showMessageBox(window, {
+      type: 'warning',
+      buttons: ['Cancel', accept],
+      defaultId: 0,
+      cancelId: 0,
+      message,
+      detail,
+    });
+    return response === 1 && window === getWindow() && !window.isDestroyed() && window.isVisible();
+  });
   const host: HostRpcHandlers = {
+    ...protectedGame.handlers,
     runCloudCommand: cloud.runCloudCommand,
     ...device.handlers,
     ...shelf.handlers,
@@ -178,11 +193,11 @@ export function createDesktopRpc(
       if (await shell.openPath(await core.instanceFolder(text(id))))
         throw new Error('Could not open the instance folder.');
     },
-    launch(id, mode) {
-      if (mode !== undefined && mode !== 'handoff' && mode !== 'confirm') throw new Error('Invalid tracking mode.');
+    launch(id, mode, ...extra) {
+      if (extra.length || (mode !== undefined && mode !== 'handoff' && mode !== 'confirm'))
+        throw new Error('Invalid tracking mode.');
       return core.launch(text(id), mode);
     },
-    confirmGameClosed: (sessionId) => core.confirmGameClosed(text(sessionId)),
     stopGame: (id) => core.stopGame(text(id)),
     currentSession: () => core.currentSession(),
     openDestination(id, destination) {
@@ -350,6 +365,7 @@ export function createDesktopRpc(
   return {
     handlers: Object.fromEntries(commands) as DesktopRpcHandlers,
     abandonRendererRequests() {
+      protectedGame.abandon();
       workbench.abandon();
       gameImport.abandonRendererRequests();
       for (const id of pluginIds) plugins[id].abandonRendererRequests?.();

@@ -109,6 +109,20 @@ function desktop(profile: Profile) {
     listPackages: async () => ({ items: [], nextCursor: null }),
     currentSession: async () => session,
     onSession: sessions.subscribe,
+    async reviewProtectedGame(id) {
+      return { ticket: id, platform: 'win32', executable: 'play.exe', directory: id };
+    },
+    async discardProtectedGame() {},
+    async launchProtectedGame(id, network) {
+      session = {
+        ...playing(id),
+        lifetime: 'confirm',
+        pid: 0,
+        protection: { platform: 'win32', executable: 'play.exe', network },
+      };
+      sessions.publish(session);
+      return true;
+    },
     async launch(id, mode) {
       session = { ...playing(id), ...(mode && { lifetime: 'confirm' as const, pid: 0 }) };
       sessions.publish(session);

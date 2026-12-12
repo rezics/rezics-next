@@ -53,6 +53,7 @@ import { AppearanceProvider, AppearanceSettings } from './appearance';
 import { Saves, useAutomaticBackup } from './saves';
 import { TaskHubPanel, useTaskHub } from './task-hub';
 import { LifetimeChoice, LifetimeStatus, type TrackingMode } from './game-lifetime';
+import { ProtectedPlay } from './protected-play';
 import { StopGame } from './stop-game';
 import { WorkbenchExtensions } from './workbench-extensions';
 import { WorkbenchGame, hasGameContributions } from './workbench-game';
@@ -337,11 +338,14 @@ function Launcher({ account }: { account: ReactNode }) {
         {session && (
           <section className="session" aria-label="Active game">
             <Badge variant="secondary">
-              <Play aria-hidden="true" data-icon="inline-start" /> {session.pid ? 'Playing' : 'Check game'}
+              <Play aria-hidden="true" data-icon="inline-start" />{' '}
+              {session.protection ? 'Protected play' : session.pid ? 'Playing' : 'Check game'}
             </Badge>
             <strong>{session.title}</strong>
             <LifetimeStatus key={`tracking-${session.sessionId}`} session={session} api={api} />
-            {session.pid > 0 && <OverlayControls key={session.sessionId} api={api} sessionId={session.sessionId} />}
+            {session.pid > 0 && !session.protection && (
+              <OverlayControls key={session.sessionId} api={api} sessionId={session.sessionId} />
+            )}
             {!offline &&
               session.destinations.map((target) => (
                 <Button
@@ -793,6 +797,14 @@ function Game({
               }}
             />
           )}
+          {canLaunch && !session && instance.kind === 'local' && !instance.openSource && (
+            <ProtectedPlay
+              key={instance.id}
+              api={api}
+              instanceId={instance.id}
+              disabled={action.pending || backingUp}
+            />
+          )}
           {canLaunch && !session && instance.kind !== 'minecraft' && !instance.openSource && (
             <LifetimeChoice mode={tracking} disabled={action.pending} change={setTracking} />
           )}
@@ -821,7 +833,13 @@ function Game({
               }
             >
               <Play aria-hidden="true" data-icon="inline-start" />
-              {activeSession ? (activeSession.pid ? 'Playing' : 'Check game') : 'Play'}
+              {activeSession?.protection
+                ? 'Protected play'
+                : activeSession
+                  ? activeSession.pid
+                    ? 'Playing'
+                    : 'Check game'
+                  : 'Play'}
             </Button>
           )}
           {activeSession && !activeSession.lifetime && <StopGame sessionId={activeSession.sessionId} />}

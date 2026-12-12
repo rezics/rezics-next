@@ -128,7 +128,7 @@ export function parseSubjectId(value: string) {
   return id;
 }
 
-function pathContains(directory: string, path: string) {
+export function pathContains(directory: string, path: string) {
   const offset = relative(directory, path);
   return (
     offset === '' ||
@@ -191,6 +191,15 @@ export class Instances {
   async activeRecords() {
     await this.recoverLifecycle();
     return (await this.recordsAt(this.root)).sort(compareInstances);
+  }
+
+  // Include archived registrations and explicit save folders when considering a directory share.
+  async localGameLocations() {
+    await this.recoverLifecycle();
+    return this.localChanges.run('installations', async () => {
+      const records = [...(await this.recordsAt(this.root)), ...(await this.recordsAt(this.archive))];
+      return records.filter((game): game is LocalInstance => game.kind !== 'minecraft');
+    });
   }
 
   async list() {

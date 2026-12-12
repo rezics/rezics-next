@@ -1,3 +1,4 @@
+import type { ProtectedGameDesktopApi } from './protected-game';
 import type { CloudBridge } from './cloud';
 import type {
   AutomaticBackupStatus,
@@ -87,6 +88,7 @@ import type { VisualNovelJournalDesktopApi, VisualNovelCatalogDesktopApi } from 
 import type { LibraryDesktopApi, LibraryImportDesktopApi, MinecraftFolderDesktopApi } from '@rezics/launcher-contract';
 
 export type DesktopApi = WorkbenchDesktopApi &
+  ProtectedGameDesktopApi &
   CloudBridge &
   TaskHubApi &
   MarketplaceApi &
