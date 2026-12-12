@@ -4,6 +4,8 @@ Every installation has one stable identity. A collection holds references to tha
 renaming, filtering or removing a collection never changes an installation, a save or a running game.
 This rule applies to the default collection a game provider supplies as well as to a player's collections.
 
+Connected players can also [choose online Library sources](library-sources.md) and open linked installations.
+
 ## Navigation
 
 Library opens on the local device. The left side keeps a searchable game list while the right side changes
