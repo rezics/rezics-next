@@ -1,5 +1,5 @@
 import { applyExtension, extensionDigest, termContext, type Extension } from '@rezics/definitions/extension';
-import { releaseDigest, validateRelease, type Release } from '@rezics/definitions';
+import { releaseDigest, storedReleaseValidator, type Release } from '@rezics/definitions';
 import type { FilterRelease } from '@rezics/filter';
 import { Pool } from 'pg';
 import { AccessUnavailableError, throwAccessUnavailable } from '../access/unavailable.ts';
@@ -26,6 +26,8 @@ import pointer from './extension-active.sql';
 import read from './extension-read.sql';
 import { currentReadSnapshot, withReadStatement, withReadTransaction, withStaticReadStatement } from './read.ts';
 
+// Pay fixed checker initialization once when loading the native reader, before opening a read transaction.
+const validateStoredRelease = storedReleaseValidator();
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
 /** Immutable bodies are cheap to reuse, but the process owns only its recent working set. */
 class RecentBodies<T> {
@@ -74,7 +76,7 @@ export function verifiedBaseRelease(digest: string): Release | undefined {
 }
 
 function validated(value: unknown): Release {
-  const violations = validateRelease(value);
+  const violations = validateStoredRelease(value);
   if (violations.length) throw new DefinitionInputError(violations);
   return value as Release;
 }

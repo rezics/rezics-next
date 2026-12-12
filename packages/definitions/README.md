@@ -43,6 +43,13 @@ replace another compiler. Publication-construction tests remain the causal cover
 capability, not a contract import. Exact release bytes, digests, pins, bounded expansion
 and safe-pattern admission are unchanged.
 
+The native `storedReleaseValidator()` binds that same validator at reader initialization.
+It proves seven exact module-generated value patterns with the current checker and Unicode policy.
+Only complete success enables reuse for those strings within that module instance. Wildcard units
+still use the structural IRI check. Every stored schema still visits every pattern. All other
+sources use the current checker with the existing per-validation deduplication. Reader initialization
+retains no release, caller data or published authority. Publication and injected hosts are unchanged.
+
 ## Semantic language selection
 
 The pure `@rezics/definitions/language` entry also exports `canonicalLanguageKey` and
