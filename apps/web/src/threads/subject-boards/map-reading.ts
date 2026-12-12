@@ -4,6 +4,37 @@ import { exactRevisionHref } from '../exact-revision-href';
 
 export type MapSource = ExactRevisionIdentity & { occurrenceId: string };
 
+export type MapView = {
+  layers: ReadonlySet<string>;
+  selection: string | null;
+  query: string;
+  hide: boolean;
+};
+
+export function initialMapView(map: SubjectMap): MapView {
+  return { layers: initialLayers(map), selection: null, query: '', hide: false };
+}
+
+// The canvas needs a check per marker, while two appearances of a shared goal count once.
+export function mapChecks(
+  markers: readonly MapMarker[],
+  visited: ReadonlySet<string>,
+  target: (key: string) => string = (key) => key,
+) {
+  const checked = new Set<string>();
+  const goals = new Set<string>();
+  const completed = new Set<string>();
+  for (const marker of markers) {
+    const id = target(marker.key);
+    goals.add(id);
+    if (visited.has(id)) {
+      checked.add(marker.key);
+      completed.add(id);
+    }
+  }
+  return { checked, count: completed.size, total: goals.size };
+}
+
 export function initialLayers(map: SubjectMap) {
   return new Set(map.layers.filter((layer) => !layer.spoiler).map((layer) => layer.key));
 }

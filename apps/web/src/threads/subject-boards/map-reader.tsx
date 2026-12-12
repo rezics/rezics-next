@@ -4,14 +4,15 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Check, EyeOff, Maximize, Search, X } from 'lucide-react';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
 import { browserSessionOwner, cachedBrowserSession } from '../../reader/lifetime/index';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import { CopyDiscussionLink } from '../copy-discussion-link';
-import { MapCanvas, MapSymbol } from './map-canvas';
+import { MapCanvas, MapSymbol, type MapViewport } from './map-canvas';
 import {
-  initialLayers,
+  initialMapView,
+  mapChecks,
   markerHref,
   markerTarget,
   progressKey,
@@ -20,6 +21,7 @@ import {
   toggleKey,
   writeProgress,
   type MapSource,
+  type MapView,
 } from './map-reading';
 import { Preview } from './preview';
 import { usePreviews } from './preview-scope';
@@ -81,14 +83,80 @@ function useProgress(map: SubjectMap, key: string | null) {
 
 function Explore({ map, source, immutable, editing, storageKey }: Props & { storageKey: string | null }) {
   const root = useRef<HTMLDivElement>(null);
-  const [expanded, expand] = useState(false);
-  const height = useRef<number>(0);
-  const [layers, show] = useState(() => initialLayers(map));
-  const [selection, select] = useState<string | null>(null);
-  const [query, search] = useState('');
-  const [hide, hideVisited] = useState(false);
-  const { visited, saved, toggle } = useProgress(map, storageKey);
+  const [view, change] = useState(() => initialMapView(map));
+  const progress = useProgress(map, storageKey);
+
+  useEffect(() => {
+    if (!immutable || !source) return;
+    const follow = () => {
+      const item = markerTarget(source, map, window.location.hash);
+      if (!item) return;
+      change({ ...initialMapView(map), selection: item.key });
+      root.current?.scrollIntoView?.({ block: 'center' });
+    };
+    follow();
+    window.addEventListener('hashchange', follow);
+    return () => window.removeEventListener('hashchange', follow);
+  }, [immutable, source?.occurrenceId, map]);
+
+  return (
+    <MapFrame title={map.title} root={root}>
+      {(expanded) => (
+        <MapExplorer
+          map={map}
+          source={source}
+          editing={editing}
+          expanded={expanded}
+          view={view}
+          onChange={change}
+          progress={editing ? undefined : progress}
+        />
+      )}
+    </MapFrame>
+  );
+}
+
+type ExplorerProps = {
+  map: SubjectMap;
+  source?: MapSource | undefined;
+  editing?: boolean | undefined;
+  expanded: boolean;
+  wide?: boolean;
+  view: MapView;
+  onChange: (view: MapView) => void;
+  position?: RefObject<MapViewport | null> | undefined;
+  progress?:
+    | {
+        visited: ReadonlySet<string>;
+        toggle: (target: string) => void;
+        target?: (marker: string) => string;
+        saved?: boolean;
+      }
+    | undefined;
+  details?: (marker: MapMarker) => ReactNode;
+};
+
+export function MapExplorer({
+  map,
+  source,
+  editing,
+  expanded,
+  wide,
+  view,
+  onChange,
+  position,
+  progress,
+  details: extra,
+}: ExplorerProps) {
+  const { layers, selection, query, hide } = view;
+  const select = (key: string | null) => onChange({ ...view, selection: key });
+  const reset = () => onChange(initialMapView(map));
   const allowed = map.markers.filter((marker) => layers.has(marker.layer));
+  const {
+    checked: visited,
+    count,
+    total,
+  } = mapChecks(allowed, progress?.visited ?? new Set<string>(), progress?.target);
   const ids = allowed.flatMap((marker) => (marker.subjectId ? [marker.subjectId] : []));
   const records = usePreviews(ids);
   const layerIndex = new Map(map.layers.map((layer) => [layer.key, layer]));
@@ -100,33 +168,9 @@ function Explore({ map, source, immutable, editing, storageKey }: Props & { stor
     (marker) => !hide || !visited.has(marker.key),
   );
   const selected = results.find((marker) => marker.key === selection);
-  const completed = allowed.filter((marker) => visited.has(marker.key)).length;
   const target = map.markers.find((marker) => marker.key === selection);
   const concealed = target && !layers.has(target.layer) ? layerIndex.get(target.layer) : undefined;
   const list = useRef<HTMLDivElement>(null);
-
-  function reset() {
-    show(initialLayers(map));
-    select(null);
-    search('');
-    hideVisited(false);
-  }
-
-  useEffect(() => {
-    if (!immutable || !source) return;
-    const follow = () => {
-      const item = markerTarget(source, map, window.location.hash);
-      if (!item) return;
-      search('');
-      hideVisited(false);
-      show(initialLayers(map));
-      select(item.key);
-      root.current?.scrollIntoView?.({ block: 'center' });
-    };
-    follow();
-    window.addEventListener('hashchange', follow);
-    return () => window.removeEventListener('hashchange', follow);
-  }, [immutable, source?.occurrenceId, map]);
 
   useEffect(() => {
     const box = list.current;
@@ -148,10 +192,13 @@ function Explore({ map, source, immutable, editing, storageKey }: Props & { stor
             key={layer.key}
             aria-pressed={active}
             variant={active ? 'secondary' : 'outline'}
-            onClick={() => {
-              show(toggleKey(layers, layer.key));
-              if (active && target?.layer === layer.key) select(null);
-            }}
+            onClick={() =>
+              onChange({
+                ...view,
+                layers: toggleKey(layers, layer.key),
+                selection: active && target?.layer === layer.key ? null : selection,
+              })
+            }
           >
             <span
               className="size-2.5 shrink-0 rounded-full ring-1 ring-foreground/25"
@@ -213,20 +260,21 @@ function Explore({ map, source, immutable, editing, storageKey }: Props & { stor
         <strong className="block wrap-anywhere">{selected.label}</strong>
       )}
       {selected.note ? <div className="whitespace-pre-wrap wrap-anywhere">{selected.note}</div> : null}
-      {!editing ? (
+      {progress ? (
         <label className="flex min-h-9 cursor-pointer items-center gap-2">
           <NativeCheckbox
             checked={visited.has(selected.key)}
             onChange={() => {
-              toggle(selected.key);
+              progress.toggle(progress.target?.(selected.key) ?? selected.key);
               if (hide) select(null);
             }}
           />
           {m.subject_map_visited()}
         </label>
       ) : null}
+      {extra?.(selected)}
     </div>
-  ) : concealed?.spoiler ? (
+  ) : source && concealed?.spoiler ? (
     <p role="status">{m.subject_map_hidden({ layer: concealed.label })}</p>
   ) : null;
   const index = (
@@ -246,30 +294,32 @@ function Explore({ map, source, immutable, editing, storageKey }: Props & { stor
           onKeyDown={(event) => {
             if (editing && event.key === 'Enter') event.preventDefault();
           }}
-          onChange={(event) => {
-            search(event.target.value);
-            select(null);
-          }}
+          onChange={(event) => onChange({ ...view, query: event.target.value, selection: null })}
         />
       </label>
-      {editing ? null : (
+      {progress ? (
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <span>
-            {m.subject_map_progress({ count: completed, total: allowed.length })} ·{' '}
-            {saved ? m.subject_map_device() : m.subject_map_visit()}
+            {m.subject_map_progress({ count, total })}
+            {progress.saved === undefined ? null : (
+              <> · {progress.saved ? m.subject_map_device() : m.subject_map_visit()}</>
+            )}
           </span>
           <label className="flex cursor-pointer items-center gap-2 min-h-8">
             <NativeCheckbox
               checked={hide}
-              onChange={() => {
-                hideVisited(!hide);
-                if (selected && visited.has(selected.key)) select(null);
-              }}
+              onChange={() =>
+                onChange({
+                  ...view,
+                  hide: !hide,
+                  selection: selected && visited.has(selected.key) ? null : selection,
+                })
+              }
             />
             {m.subject_map_hide_visited()}
           </label>
         </div>
-      )}
+      ) : null}
       {ids.some(records.error) ? (
         <Button type="button" size="sm" variant="outline" onClick={() => records.retry()}>
           {m.document_image_retry()}
@@ -316,14 +366,21 @@ function Explore({ map, source, immutable, editing, storageKey }: Props & { stor
       </div>
     </div>
   );
-  const content = (
-    <div className="min-w-0 space-y-2 text-sm leading-snug">
+  return (
+    <div className="@container/interactive-map min-w-0 space-y-2 text-sm leading-snug">
       {filters}
-      <div className={expanded ? 'grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]' : 'space-y-1'}>
+      <div
+        className={
+          expanded || wide
+            ? 'grid min-w-0 items-start gap-3 @3xl/interactive-map:grid-cols-[minmax(0,1fr)_minmax(16rem,32%)]'
+            : 'space-y-1'
+        }
+      >
         <MapCanvas
           map={{ ...map, markers: results }}
           selected={selected?.key ?? null}
           onSelect={select}
+          position={position}
           label={label}
           visited={visited}
           expanded={expanded}
@@ -332,6 +389,21 @@ function Explore({ map, source, immutable, editing, storageKey }: Props & { stor
       </div>
     </div>
   );
+}
+
+export function MapFrame({
+  title,
+  root: suppliedRoot,
+  children,
+}: {
+  title: string;
+  root?: RefObject<HTMLDivElement | null>;
+  children: (expanded: boolean) => ReactNode;
+}) {
+  const localRoot = useRef<HTMLDivElement>(null);
+  const root = suppliedRoot ?? localRoot;
+  const [expanded, expand] = useState(false);
+  const height = useRef<number>(0);
   return (
     <div
       ref={root}
@@ -347,7 +419,7 @@ function Explore({ map, source, immutable, editing, storageKey }: Props & { stor
         }}
       >
         <div className="flex items-center gap-2">
-          <strong className="me-auto min-w-0 wrap-anywhere">{map.title}</strong>
+          <strong className="me-auto min-w-0 wrap-anywhere">{title}</strong>
           <DialogTrigger render={<Button type="button" variant="ghost" size="sm" className={action} />}>
             <Maximize aria-hidden />
             {m.subject_map_expand()}
@@ -355,11 +427,11 @@ function Explore({ map, source, immutable, editing, storageKey }: Props & { stor
         </div>
         {expanded ? (
           <DialogContent className="max-h-[96dvh] max-w-[98dvw] gap-3 overflow-auto overscroll-contain rounded-xl p-4 sm:max-w-[96dvw]">
-            <DialogTitle className="pe-10 wrap-anywhere">{map.title}</DialogTitle>
-            {content}
+            <DialogTitle className="pe-10 wrap-anywhere">{title}</DialogTitle>
+            {children(true)}
           </DialogContent>
         ) : (
-          content
+          children(false)
         )}
       </Dialog>
     </div>
