@@ -446,8 +446,6 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
       };
       pending.current = command;
     }
-    setRows(draft);
-    setRemoved([]);
     setNotice('');
     writing.current = true;
     setBusy(true);
@@ -461,6 +459,11 @@ function ScheduleForm({ application, realmId, head, schedule }: ScheduleEditorPr
     }
     if (!current()) return;
     if (outcome !== 'unavailable') pending.current = null;
+    // A rejected edit can still be corrected, including after a retry of an uncertain save.
+    if (outcome === 'saved' || outcome === 'denied' || outcome === 'conflict') {
+      setRows(draft);
+      setRemoved([]);
+    }
     setBusy(false);
     setResult(outcome);
     if (outcome === 'saved') void refresh();
