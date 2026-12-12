@@ -14,6 +14,7 @@ import { startNativeWebStack, type NativeWebStack } from './stack.ts';
 const lifecycle = new NativeTestLifecycle('production Search startup');
 const matrix = process.env.NATIVE_WEB_STARTUP_MATRIX === '1';
 const registration = matrix && process.env.NATIVE_WEB_REGISTRATION_MATRIX === '1';
+const replays = matrix && process.env.NATIVE_WEB_STARTUP_REPLAY === '1' ? 8 : 0;
 const titles = { en: 'Nightfall', 'zh-Hant': '星河入夢' };
 const network = { offline: false, latency: 40, downloadThroughput: 10_000_000 / 8, uploadThroughput: 2_000_000 / 8 };
 const shell = '[data-shell-header-search]';
@@ -196,6 +197,7 @@ type Marks = {
   compositionStart: number;
   compositionEnd: number;
   submits: number;
+  submittedAt?: number;
   focus?: number;
   firstInput?: number;
   firstPaint?: number;
@@ -246,7 +248,10 @@ async function instrument(page: Page) {
           if (name === 'focusin' && event.target.matches('input')) marks.focus ??= performance.now();
           if (name === 'compositionstart') marks.compositionStart++;
           if (name === 'compositionend') marks.compositionEnd++;
-          if (name === 'submit') marks.submits++;
+          if (name === 'submit') {
+            marks.submits++;
+            marks.submittedAt ??= performance.now();
+          }
           if (name !== 'input' || marks.firstInput !== undefined) return;
           marks.firstInput = performance.now();
           requestAnimationFrame(() =>
@@ -269,10 +274,34 @@ async function sample(page: Page) {
       /\.m?js$/.test(new URL(entry.name).pathname),
     );
     const entries = all.filter((entry) => entry.responseEnd <= (marks.hydration ?? 0));
+    const scripts = all.filter((entry) => entry.startTime >= (marks.submittedAt ?? Infinity));
+    const module = (pattern: RegExp) => {
+      const match = scripts.find((entry) => pattern.test(new URL(entry.name).pathname));
+      if (!match || marks.submittedAt === undefined) return;
+      return {
+        start: match.startTime - marks.submittedAt,
+        end: match.responseEnd - marks.submittedAt,
+        bytes: match.encodedBodySize,
+        status: match.responseStatus,
+      };
+    };
     const results = document.querySelector('[data-search-overlay-results]');
     const input = document.querySelector<HTMLInputElement>(selector);
     return {
       ...marks,
+      ...(marks.submittedAt !== undefined && {
+        submittedScripts: {
+          count: scripts.length,
+          bytes: scripts.reduce((total, entry) => total + entry.encodedBodySize, 0),
+          transfer: scripts.reduce((total, entry) => total + entry.transferSize, 0),
+          refused: scripts
+            .filter((entry) => entry.responseStatus >= 400)
+            .map((entry) => entry.responseStatus)
+            .slice(0, 8),
+          overlay: module(/\/search-overlay-[\w-]+\.js$/),
+          page: module(/\/search-(?!overlay-)[\w-]{8}\.js$/),
+        },
+      }),
       resultRows: results?.querySelectorAll('a[href*="/subjects/"]').length,
       recovery: !!results?.querySelector('[data-search-recovery], [data-search-input-first]'),
       loading: !!results?.querySelector('[data-search-results][aria-busy]'),
@@ -309,6 +338,22 @@ async function observe(context: BrowserContext, trial: Trial, visit: number) {
     report.stage = stage;
   };
   page.on('pageerror', (error) => errors.push(error.name));
+  // Classify failures without retaining request URLs, console bodies or credentials.
+  const faults: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() !== 'error' || faults.length >= 12) return;
+    const diagnosis = message
+      .text()
+      .match(
+        /Minified React error #\d+|ChunkLoadError|(?:Type|Syntax|Reference|Range)Error|Content Security Policy|Failed to fetch dynamically imported module/,
+      );
+    faults.push(diagnosis?.[0] ?? 'console-error');
+  });
+  page.on('requestfailed', (request) => {
+    if (faults.length >= 12 || !['script', 'document', 'fetch'].includes(request.resourceType())) return;
+    const failure = request.failure()?.errorText.match(/net::ERR_[A-Z_]+/)?.[0] ?? 'transport';
+    faults.push(request.resourceType() + '-' + failure);
+  });
   let navigations = 0;
   let nativeSubmits = 0;
   page.on('request', (request) => {
@@ -426,6 +471,11 @@ async function observe(context: BrowserContext, trial: Trial, visit: number) {
         (matches, expected) => {
           const panel = matches[0];
           return {
+            elements: document.getElementsByTagName('*').length,
+            bodyChildren: Array.from(document.body?.children ?? [], (item) => item.tagName).slice(0, 12),
+            hydrated: document.documentElement.hasAttribute('data-hydrated'),
+            header: !!document.querySelector('[data-shell-header-search]'),
+            recovery: document.documentElement.hasAttribute('data-client-load-failed'),
             hasTarget: !!panel?.innerHTML.includes(expected.id),
             hasTitle: !!panel?.textContent?.includes(expected.title),
             slots: [
@@ -445,8 +495,8 @@ async function observe(context: BrowserContext, trial: Trial, visit: number) {
       .filter(({ url, fixtureRequest }) => !fixtureRequest && url === '/v1/subjects:search');
     const searches = attempts.map(({ responseStatus }) => responseStatus);
     const serving = attempts.map(({ discovery, failure }) => ({ ...discovery, problem: problemCode(failure?.body) }));
-    Object.assign(report, { navigations, nativeSubmits, searches, serving, errors });
-    console.info('search-startup-sample', JSON.stringify(report));
+    Object.assign(report, { navigations, nativeSubmits, searches, serving, errors, faults });
+    console.info(visit > 2 ? 'search-startup-replay' : 'search-startup-sample', JSON.stringify(report));
     await page.close();
   }
   return report;
@@ -476,7 +526,7 @@ nativeTest(
       }
     }
     const samples: Record<string, unknown>[] = [];
-    console.info('search-startup-plan', JSON.stringify({ trials, repeat: matrix }));
+    console.info('search-startup-plan', JSON.stringify({ trials, repeat: matrix, replays }));
     const signIn = [];
     let observedLogin = false;
     for (const trial of trials) {
@@ -503,6 +553,9 @@ nativeTest(
         }
         samples.push(await observe(context, trial, 1));
         if (matrix && trial.input !== 'none') samples.push(await observe(context, trial, 2));
+        // Additional warm-cache replays are separate from the matched cold/repeat pairs.
+        if (trial.path === 'home' && !phone && !trial.member && trial.input === 'early')
+          for (let i = 0; i < replays; i++) samples.push(await observe(context, trial, i + 3));
       } finally {
         await context.close();
       }

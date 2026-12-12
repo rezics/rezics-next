@@ -14,6 +14,8 @@ const groups = {
   rating: /\/kernel\/rating\/question-management-schemas\.ts$/,
   elysia: /\/elysia\//,
   definitions: /\/definitions\/.*\.json$/,
+  fullRelease: /\/definitions\/release\/rezics\.json$/,
+  display: /\/definitions\/release\/display\.json$/,
   insights: /\/reading-insights\/page\.tsx$/,
   reports: /\/moderation\/catalogue-reports-page\.tsx$/,
   catalogue: /\/features\/pages\/home-catalogue\.tsx$/,
