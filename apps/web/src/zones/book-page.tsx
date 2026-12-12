@@ -25,6 +25,8 @@ import { bookChapterReader, BookChapterTarget, BookReviewTarget } from './book-t
 import { isLocale, type Locale } from '../paraglide/runtime.js';
 import { Check, X } from 'lucide-react';
 import { bookFeedCaption } from './book-feed-caption';
+import { bookEditorialNames } from './book-editorial-names';
+import { useBookIndex } from './book-index';
 import { rememberBookOrigin, takeBookOrigin, type BookOrigin } from './book-origin';
 import { isZoneSubjectId } from './destinations';
 import type { ReceivedZonePage } from './receive';
@@ -109,6 +111,7 @@ export function BookPage({ context, children }: { context: BookContext; children
   const [missing, setMissing] = useState(false);
   const { visit, page } = context;
   const [withdrawn, setWithdrawn] = useState(false);
+  const index = useBookIndex(root, context.nodes, visit, withdrawn);
   useLayoutEffect(() => {
     setWithdrawn(false);
     const transition = (event: PageTransitionEvent) => {
@@ -133,6 +136,7 @@ export function BookPage({ context, children }: { context: BookContext; children
   if (withdrawn) return <PageReadState failure={{ status: 202 }} locale={visit.locale} href={zoneVisitHref(visit)} />;
   return (
     <Books.Provider value={context}>
+      {index}
       <div
         ref={root}
         tabIndex={-1}
@@ -384,7 +388,7 @@ function BookEditorial(props: Record<string, unknown>) {
   const { visit } = context;
   if (!slot.ok) return <PageReadState failure={slot} locale={visit.locale} href={zoneVisitHref(visit)} />;
   const { entries } = slot.body;
-  if (slot.read.kind !== 'bookEditorial' || !Array.isArray(entries)) return null;
+  if (slot.read.kind !== 'bookEditorial' || slot.read.section !== props.section || !Array.isArray(entries)) return null;
   const declared = slot.read.entries;
   if (entries.length > slot.read.limit) return null;
   const cards = entries.map((row) => {
@@ -496,6 +500,7 @@ function BookEditorial(props: Record<string, unknown>) {
       tabIndex={-1}
       data-book-section={node}
       data-book-editorial={props.section}
+      aria-label={bookEditorialNames[isLocale(visit.locale) ? visit.locale : 'en'][slot.read.section]}
       className={cn(
         'grid min-w-0 scroll-mt-24 gap-5',
         props.section === 'themed'

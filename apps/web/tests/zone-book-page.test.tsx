@@ -10,6 +10,7 @@ import { disclosedZoneListReturn, parseZoneVisit, zoneVisitHref, type ZoneVisit 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { ZoneComposedPage } = await import('../src/zones/page');
 const { BookPage, bookPageContext, restoreBookFocus } = await import('../src/zones/book-page');
+const { bookIndexEntries } = await import('../src/zones/book-index');
 
 const zoneId = '0192f3a0-6c1e-7b2a-9d4e-000000000040';
 const work = '0192f3a0-6c1e-7b2a-9d4e-000000000041';
@@ -163,7 +164,10 @@ test('an empty shortcut window keeps separate removal links for two saved tags',
 });
 
 test('a denied slot cannot advertise terms, row destinations or navigation from an old window', () => {
-  const document = render({ ...page, reads: { r0: { status: 403, body: null } } });
+  const input = { ...page, reads: { r0: { status: 403, body: null } } };
+  const document = render(input);
+  const context = bookPageContext(receiveZonePage(input)!, visit)!;
+  expect(bookIndexEntries(document.body as unknown as HTMLElement, context.nodes, visit.locale)).toEqual([]);
   expect(document.body.textContent).not.toContain('家庭');
   expect(document.querySelector('[data-zone-filters]')).toBeNull();
   expect(document.querySelector('a[data-slot="cover-card-title"]')).toBeNull();
@@ -177,10 +181,14 @@ test('only the admitted tab list renders, preserving the other tab selection on 
     props: { id, title: { en: id }, active, children: [list(active, active), list(id + '-other', 'Next ' + id)] },
   });
   const current: ZoneVisit = { ...visit, selection: { tabs: { shelf: 'works', second: 'other' } } };
-  const document = render(
-    { ...page, document: { root: { props: {} }, content: [group('shelf', 'works'), group('second', 'other')] } },
-    current,
-  );
+  const input = {
+    ...page,
+    document: { root: { props: {} }, content: [group('shelf', 'works'), group('second', 'other')] },
+  };
+  const document = render(input, current);
+  const context = bookPageContext(receiveZonePage(input)!, current)!;
+  const index = bookIndexEntries(document.body as unknown as HTMLElement, context.nodes, current.locale);
+  expect(index.map(({ id }) => id)).toEqual(['shelf', 'second']);
   expect(document.querySelectorAll('[data-slot="type-list"]')).toHaveLength(2);
   const shelf = document.querySelector('[data-book-section="shelf"] nav')!;
   expect(shelf.querySelectorAll('a[aria-current="page"]')).toHaveLength(1);
@@ -209,6 +217,7 @@ test('only approved editorial targets and notes survive a page reread', () => {
   const editorial = (entries: unknown[]) =>
     render({ ...page, document, reads: { r0: { status: 200, body: { entries } } } });
   const visible = editorial([{ ...entry, summary }]);
+  expect(visible.querySelector('[data-book-section="editors"]')?.getAttribute('aria-label')).toBe('精選作品');
   expect(visible.body.textContent).toContain('安靜的結局');
   expect(visible.querySelector('[data-book-row="guide"] a')?.getAttribute('href')).toContain('/subjects/' + work);
   for (const entries of [[], [{ ...entry, summary: null }], [{ ...entry, summary: { ...summary, id: concept } }]]) {
@@ -504,7 +513,11 @@ test('invalid evidence cannot turn a partial Book order into a successful chart 
 });
 
 test('a Books page with no eligible terms retires links and sample portals before a persisted return', async () => {
-  const scoped = receiveZonePage({ ...page, classifications: [] })!;
+  const scoped = receiveZonePage({
+    ...page,
+    document: { ...page.document, content: [list('works', 'Books'), list('later', 'Read later')] },
+    classifications: [],
+  })!;
   const first: ZoneVisit = { locale: 'zh-Hant', zoneId, target: { kind: 'route', route: '' } };
   expect(bookPageContext(scoped, first)).toBeDefined();
   const current = { ...visit, focus: 'works.' + work };
@@ -531,11 +544,24 @@ test('a Books page with no eligible terms retires links and sample portals befor
     await act(async () => {
       root.render(
         <BookPage context={context}>
-          <a href="/old-review">Old review</a>
+          <div data-book-section="works" tabIndex={-1}>
+            <a href="/old-review">Old review</a>
+          </div>
+          <div data-book-section="later" tabIndex={-1}>
+            Read later
+          </div>
           {createPortal(<p>Old sample</p>, portal)}
         </BookPage>,
       );
     });
+    const menu = host.querySelector<HTMLDetailsElement>('[data-book-index] details')!;
+    const jump = menu.querySelectorAll('a')[1]!;
+    expect(parseZoneVisit(jump.getAttribute('href')!)).toEqual({ ...current, focus: 'later' });
+    menu.open = true;
+    act(() => jump.click());
+    expect(menu.open).toBe(false);
+    expect(document.activeElement?.getAttribute('data-book-section')).toBe('later');
+    expect(window.location.pathname + window.location.search).toBe(zoneVisitHref(current));
     act(() => {
       dispatch('pagehide', false, true);
       dispatch('pageshow', false, true);
@@ -547,6 +573,7 @@ test('a Books page with no eligible terms retires links and sample portals befor
     expect(reloads).toBe(0);
     act(() => {
       dispatch('pagehide', true, true);
+      expect(host.querySelector('[data-book-index]')).toBeNull();
       expect(host.querySelector('a[href="/old-review"]')).toBeNull();
       expect(portal.textContent).toBe('');
     });

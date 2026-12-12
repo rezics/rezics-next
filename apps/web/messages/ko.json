@@ -537,7 +537,7 @@
   "bd_desk_day": "날짜로 추천 도서 찾기 또는 예약하기(UTC)",
   "bd_desk_edit": "{position}번째 항목 편집",
   "bd_desk_free": "이 날짜에 예약된 도서가 없습니다.",
-  "bd_desk_full": "이 섹션에 이미 {limit}권이 예약되어 있습니다.",
+  "bd_desk_full": "이 섹션은 이미 {limit}개 항목으로 가득 찼습니다.",
   "bd_desk_note_missing": "추천 글 추가",
   "bd_desk_other": "다른 ‘오늘의 책’ 섹션에서 이 UTC 날짜를 이미 사용하고 있습니다.",
   "bd_desk_private": "초안에 담긴 목록입니다. 독자는 열람할 수 있는 작품과 추천 글만 볼 수 있습니다.",
