@@ -175,7 +175,8 @@ async function readSample({ input, locale, selection }: ChapterRowProps, signal:
   return { page: result.page, signal };
 }
 
-export function BookChapterTarget({ target, ...props }: BookChapterTargetProps) {
+/** All chapter entries pin the same public reader selection without fetching its body. */
+export function bookChapterReader(target: BookChapterDestination, locale: Locale) {
   const {
     workId,
     title,
@@ -192,7 +193,7 @@ export function BookChapterTarget({ target, ...props }: BookChapterTargetProps) 
     return null;
   const input = v.safeParse(hostedBookVisitSchema, {
     catalogueId,
-    locale: props.locale,
+    locale,
     search: {
       view: 'chapter',
       release: releaseRevisionId,
@@ -207,25 +208,32 @@ export function BookChapterTarget({ target, ...props }: BookChapterTargetProps) 
   if (!input.success) return null;
   const selection = pinnedBookSelection(input.output.search);
   if (!selection) return null;
-  const href = hostedBookHref(catalogueId, props.locale, input.output.search);
+  return {
+    href: hostedBookHref(catalogueId, locale, input.output.search),
+    input: input.output,
+    selection,
+    targetKey: JSON.stringify([
+      workId,
+      editionId,
+      catalogueId,
+      occurrenceId,
+      releaseRevisionId,
+      language,
+      targetRevisionId,
+    ]),
+  };
+}
+
+export function BookChapterTarget({ target, ...props }: BookChapterTargetProps) {
+  const reader = bookChapterReader(target, props.locale);
+  if (!reader) return null;
   return (
     <ChapterRow
-      key={JSON.stringify([workId, href])}
+      key={JSON.stringify([target.workId, reader.href])}
       {...props}
-      targetKey={JSON.stringify([
-        workId,
-        editionId,
-        catalogueId,
-        occurrenceId,
-        releaseRevisionId,
-        language,
-        targetRevisionId,
-      ])}
-      workId={workId}
-      title={title}
-      href={href}
-      input={input.output}
-      selection={selection}
+      {...reader}
+      workId={target.workId}
+      title={target.title}
     />
   );
 }

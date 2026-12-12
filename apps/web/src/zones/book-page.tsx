@@ -13,7 +13,13 @@ import { TypeList, TypeListContext } from '../features/pages/type-list';
 import { OverviewContext } from '../features/pages/overview';
 import { SectionHeading } from '../library/section-heading';
 import { m } from '../paraglide/messages.js';
-import { BookChapterTarget, BookReviewTarget, chapterSource, type BookChapterDestination } from './book-targets';
+import {
+  bookChapterReader,
+  BookChapterTarget,
+  BookReviewTarget,
+  chapterSource,
+  type BookChapterDestination,
+} from './book-targets';
 import { isLocale, type Locale } from '../paraglide/runtime.js';
 import { Check, X } from 'lucide-react';
 import { bookFeedCaption } from './book-feed-caption';
@@ -491,6 +497,34 @@ function postedAt(value: unknown, locale: string) {
   );
 }
 
+function serialOpening(row: Record<string, unknown>, workId: string, locale: Locale) {
+  const chapter = row.startChapter;
+  if (
+    !isRecord(chapter) ||
+    chapter.workId !== workId ||
+    chapter.editionId !== null ||
+    chapter.chapterRole !== 'main' ||
+    chapter.releasedAt !== row.startedAt
+  )
+    return;
+  const target = chapterDestination(chapter);
+  const reader = target && bookChapterReader(target, locale);
+  if (!target || !reader) return;
+  return {
+    occurrence: target.occurrenceId,
+    link: (
+      <a
+        href={reader.href}
+        data-book-target={reader.targetKey}
+        className="mt-1 min-h-11 flex-col justify-center gap-0.5 rounded-sm text-primary underline-offset-4 hover:underline"
+      >
+        <span className="text-xs font-medium">{m.book_reader_open_chapter({}, { locale })}</span>
+        <bdi className="line-clamp-2 max-w-full">{target.title}</bdi>
+      </a>
+    ),
+  };
+}
+
 function BookFeed(props: Record<string, unknown>) {
   const context = useContext(Books);
   const value = useContext(OverviewContext);
@@ -562,10 +596,17 @@ function BookFeed(props: Record<string, unknown>) {
       }
       const evidence = caption?.(row);
       if (!evidence) return null;
+      const opening = read.order === 'newSerials' ? serialOpening(row, work.workId, locale) : undefined;
+      if (read.order === 'newSerials' && !opening) return null;
       return (
-        <li key={work.workId} className="min-w-0">
+        <li key={work.workId} data-book-row={opening?.occurrence} className="min-w-0">
           <CoverCard
-            secondary={evidence}
+            secondary={
+              <>
+                {evidence}
+                {opening?.link}
+              </>
+            }
             href={workHref(context, node, work.workId)}
             title={work.title}
             titleLang={work.lang}
