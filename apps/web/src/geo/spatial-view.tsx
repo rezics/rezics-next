@@ -1,7 +1,6 @@
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ContentItem } from '@rezics/ui/content-item';
-import { FileClockIcon, MessagesSquareIcon } from 'lucide-react';
 import { GeoChoice, GeographyLink } from './controls';
 import { Link } from '@tanstack/react-router';
 import { useId, useState } from 'react';
@@ -91,26 +90,21 @@ function SpatialAnnotationRow({ item }: { item: SpatialAnnotation }) {
   const { source, frame, anchor } = item;
   return (
     <ContentItem
-      title={source.label ?? filterLabel(source.kind)}
+      title={source.label?.trim() || filterLabel(source.kind)}
       context={
         <span>
           {scopeLabel(frame.scope)} ·{' '}
           {frame.definition.kind === 'earth' ? m.geo_annotations_earth() : m.geo_annotations_cartesian()}
         </span>
       }
-      preview={<p className="max-w-prose whitespace-pre-wrap wrap-anywhere">{anchor.description}</p>}
+      preview={
+        anchor.description.trim() ? (
+          <p className="max-w-prose whitespace-pre-wrap wrap-anywhere">{anchor.description}</p>
+        ) : null
+      }
       actions={
-        <div className="flex flex-wrap gap-2">
-          <Link
-            {...exactRevisionRoute(source)}
-            preload={false}
-            className={buttonVariants({
-              variant: 'outline',
-              size: 'sm',
-              className: 'min-h-10 h-auto max-w-full whitespace-normal',
-            })}
-          >
-            <FileClockIcon aria-hidden="true" />
+        <div className="flex flex-wrap gap-x-4 text-sm font-medium underline-offset-4">
+          <Link {...exactRevisionRoute(source)} preload={false} className="content-center min-h-10 underline">
             {m.geo_annotations_open_revision()}
           </Link>
           <Link
@@ -119,13 +113,8 @@ function SpatialAnnotationRow({ item }: { item: SpatialAnnotation }) {
             search={{ post: source.postId }}
             hash={`post-${source.postId}`}
             preload={false}
-            className={buttonVariants({
-              variant: 'ghost',
-              size: 'sm',
-              className: 'min-h-10 h-auto max-w-full whitespace-normal',
-            })}
+            className="content-center min-h-10 underline"
           >
-            <MessagesSquareIcon aria-hidden="true" />
             {m.geo_annotations_open_discussion()}
           </Link>
         </div>
@@ -156,19 +145,14 @@ export function SpatialAnnotationsView({
         ? m.geo_annotations_denied()
         : load.kind === 'unavailable'
           ? m.geo_annotations_unavailable()
-          : page === null
-            ? undefined
-            : page.items.length === 0
-              ? m.geo_annotations_empty()
-              : undefined;
+          : page?.items.length === 0
+            ? m.geo_annotations_empty()
+            : undefined;
   return (
     <section className="@container mx-auto w-full min-w-0 max-w-5xl space-y-5 pb-8 wrap-anywhere">
       <header className="space-y-2">
         <GeographyLink />
         <PageHeading>{m.geo_annotations_title()}</PageHeading>
-        {load.kind === 'ready' && page === null && (
-          <p className="text-sm text-muted-foreground">{m.geo_annotations_start()}</p>
-        )}
       </header>
       {load.kind === 'ready' && (
         <SpatialAnnotationFilter
@@ -184,7 +168,7 @@ export function SpatialAnnotationsView({
       )}
       {(load.kind === 'denied' || load.kind === 'unavailable') && (
         <Button type="button" variant="outline" onClick={retry}>
-          {m.exact_revision_retry()}
+          {load.kind === 'denied' ? m.geography_check_access() : m.geography_retry()}
         </Button>
       )}
       {page && page.items.length > 0 && (
@@ -198,12 +182,12 @@ export function SpatialAnnotationsView({
         <nav aria-label={m.geo_annotations_title()} className="flex flex-wrap justify-between gap-2">
           {canRestart && (
             <Link to="/geo/annotations" search={filter} preload={false} className={pageLink}>
-              {m.creator_offers_restart()}
+              {m.av_first_page()}
             </Link>
           )}
           {page?.next && (
             <Link to="/geo/annotations" search={{ ...filter, cursor: page.next }} preload={false} className={pageLink}>
-              {m.creator_editions_next()}
+              {m.geography_next()}
             </Link>
           )}
         </nav>

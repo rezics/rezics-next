@@ -86,14 +86,15 @@ export function GeoResultList({
     scrollRegion.current?.scrollTo({ top: 0 });
     onPage(trail);
   }
-  const fallback = busy || (!page && !unavailable)
-    ? m.geography_loading_results({}, localized)
-    : unavailable
-      ? m.geography_results_failed({}, localized)
-      : nearby || bounded || applied?.area
-        ? m.geography_no_results({}, localized)
-        : m.search_no_results({}, localized);
-  const unfiltered = !bounded && !applied?.q && !applied?.layer;
+  const fallback =
+    busy || (!page && !unavailable)
+      ? m.geography_loading_results({}, localized)
+      : unavailable
+        ? m.geography_results_failed({}, localized)
+        : nearby || bounded || applied?.area
+          ? m.geography_no_results({}, localized)
+          : m.search_no_results({}, localized);
+  const unfiltered = !bounded && !applied?.q && !applied?.layer && !cursors.length;
   return (
     <section aria-labelledby={headingId} className="min-w-0">
       <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 border-b pb-2">
