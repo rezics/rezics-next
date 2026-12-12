@@ -184,7 +184,8 @@ function planner(ctx: CloudContext, account: string, signal: AbortSignal) {
         if (!isApplicationDataValue('profile', draft))
           throw new ReviewError('Enter a portable label, edition and patch without paths or links.');
         local = draft;
-        const recover = selection.id && !profile && !owner && !current;
+        // A namespace clear can leave the original installation linked to the missing profile.
+        const recover = !!selection.id && !profile && ((!owner && !current) || current?.profileId === id);
         if (recover) {
           const access = await ctx.authorize(['private_file:read']);
           const client = createKernelClient(new URL(ctx.catalogUrl).origin, {

@@ -214,27 +214,42 @@ function Choices({
               })}
             </div>
           )}
-          {!linked && instance.kind !== 'local' && (
+          {!current && instance.kind !== 'local' && (
             <NativeDisclosure label="Recover a profile from a cloud backup">
               <p className="muted">
-                Paste the profile ID from Account storage in Cloud saves. Use an installation of the same edition. This
-                step leaves the save untouched.
+                {linked
+                  ? 'Check the linked ID against Account storage in Cloud saves.'
+                  : 'Paste the profile ID from Account storage in Cloud saves.'}{' '}
+                Use an installation of the same edition. This step leaves the save untouched.
               </p>
               <label>
                 Backup profile ID
-                <Input maxLength={36} value={recoverId} onChange={(event) => setRecoverId(event.target.value.trim())} />
+                <Input
+                  maxLength={36}
+                  readOnly={!!linked}
+                  value={id || recoverId}
+                  onChange={(event) => setRecoverId(event.target.value.trim())}
+                />
               </label>
               <label>
                 Recovered profile name
                 <Input maxLength={80} value={name} onChange={(event) => setName(event.target.value)} />
               </label>
+              <label>
+                Edition
+                <Input maxLength={80} value={edition} onChange={(event) => setEdition(event.target.value)} />
+              </label>
+              <label>
+                Patch
+                <Input maxLength={80} value={patch} onChange={(event) => setPatch(event.target.value)} />
+              </label>
               <Button
                 variant="outline"
-                disabled={!name.trim() || !recoverId}
+                disabled={!name.trim() || !(id || recoverId)}
                 onClick={() =>
                   review({
                     kind: 'profile',
-                    id: recoverId,
+                    id: id || recoverId,
                     instanceId,
                     draft: { label: name, edition, patch },
                   })
