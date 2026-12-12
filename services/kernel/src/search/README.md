@@ -3017,6 +3017,24 @@ older generations and without `discovery-v1`.
 Creator name, merge and concealment changes re-project every indexed work that cites the creator,
 in any partition; an activated release re-projects works with stale release stamps.
 
+For a single creator chunk or one stale-release lookup that fills the first
+500-hit page, `credit-dependent-run.ts` retains addresses by home in the
+strict ascending identity order supplied by the index. Reject a repeated,
+misrouted or malformed address. No projection starts before the last page
+and the local read have completed. The origin's local keys take precedence.
+Project at most 256 Semantic addresses together, followed by Accounts on
+the origin. Other homes keep first-seen order and their own position floor.
+Re-read all ordinary projection evidence before writing. Separate walks
+can overlap and still require the ordinary union. Failure leaves the relay
+position pending for an independent walk.
+
+Each retained address uses a four-byte kind index and a 16-byte UUID. For
+`D` distinct addresses across `H` nonempty homes the block storage is at
+most `20 × min(2D − H, D + 255H)` bytes. Charge the block objects, registry,
+kind table, 500-hit input, local prefix, and writer's transient work
+separately. This [memory bound](../../../../docs/development/performance/launch-costs.md#a-credited-creator-changes)
+still grows with fanout and does not establish a stable snapshot across pages.
+
 Decision: facets and kind refinements preserve credited name text and same-credit qualifiers in generation, cursor
 and query bindings. Facet preparation evaluates the complete nested predicate in its retained PIT, then verifies the
 current producer witness before a value is returned. Kind-count requests rerun the same credited predicate as bounded

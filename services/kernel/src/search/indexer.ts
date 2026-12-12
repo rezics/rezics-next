@@ -3,6 +3,7 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import { REALM_DISCOVERY_NATIVE_EVENTS, realmDiscoveryInvalidation } from './native-bindings.ts';
 import type { DiscoveryKey } from './discovery.ts';
 import type { DiscoveryProjection } from './account-discovery.ts';
+import type { CreditDependents } from './credit-dependent-run.ts';
 import type { Pool } from 'pg';
 import { createProjectionIntake, projectBatch, type Envelope } from '../events/log.ts';
 import { lookupEventType } from '../events/catalogue.ts';
@@ -288,13 +289,13 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
             !envelopes.some(({ events }) => events.some(({ type }) => type === 'com.rezics.definitions.activated.v1'))
           )
             admission = (admitBirth ??= projection.createBookBirthAdmission())(partition);
-          let dependents: readonly DiscoveryKey[] = [];
+          let dependents: CreditDependents = [];
           if (subjects.size) {
             const ids = [...subjects];
             // Both readers use the captured IDs. The native kind and old copy keys are only
             // needed when assembling the writes. Keep the grant until their SQL has released.
             const readReverse = Promise.resolve().then(() => projection.creditDependents({ creators: ids }));
-            let completedReverse: PromiseSettledResult<readonly DiscoveryKey[]> | undefined;
+            let completedReverse: PromiseSettledResult<CreditDependents> | undefined;
             const reverse = Promise.allSettled([readReverse]).then(([result]) => (completedReverse = result));
             const [local] = await Promise.allSettled([
               readDiscoverySubjectKeys(pool, projection.target, partition, ids),
@@ -309,15 +310,15 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
           }
           // A changed Subject can be a creator: every indexed work citing it re-projects, even in another partition.
           const byHome = new Map<number, DiscoveryKey[]>([[partition, keys]]);
-          function collect(dependents: readonly DiscoveryKey[]) {
-            for (const dependent of dependents) {
+          function collect(rows: CreditDependents) {
+            for (const dependent of rows) {
               const home = partitionOf(dependent.route);
               const group = byHome.get(home);
               if (group) group.push(dependent);
               else byHome.set(home, [dependent]);
             }
           }
-          collect(dependents);
+          let merged = false;
           if (dependents.length) {
             admission?.skip();
             admission = undefined;
@@ -332,10 +333,24 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
                 lookupEventType(event.type)?.Check(event.data) === true &&
                 record(event.data) &&
                 typeof event.data.digest === 'string'
-              )
-                collect(await projection.creditDependents({ staleRelease: event.data.digest }));
+              ) {
+                const stale = await projection.creditDependents({ staleRelease: event.data.digest });
+                if (!stale.length) continue;
+                if (!merged && !dependents.length) dependents = stale;
+                else {
+                  // Different walks can nominate the same work. Keep the original whole-home union.
+                  if (!merged) {
+                    collect(dependents);
+                    dependents = [];
+                    merged = true;
+                  }
+                  collect(stale);
+                }
+              }
+          if (!merged && Array.isArray(dependents)) collect(dependents);
+          const groups = !merged && !Array.isArray(dependents) ? dependents.batches(partition, keys) : byHome;
           // Only the event's own home inherits its captured outbox position.
-          for (const [home, group] of byHome) {
+          for (const [home, group] of groups) {
             const through = home === partition ? (envelopes.at(-1)?.position ?? 0n) : 0n;
             if (home === partition && births.size)
               await projection.project(home, group, through, false, births, admission);

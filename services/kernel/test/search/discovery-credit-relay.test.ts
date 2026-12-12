@@ -4,7 +4,11 @@ import { createPool } from '../../src/database/pool.ts';
 import type { ProjectionTrace } from '../../src/events/log.ts';
 import { withRelayTransportParking } from '../../src/events/relay-transport.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
+import { bundledRelease } from '@rezics/definitions/bundled';
 import type { DiscoveryProjection } from '../../src/search/account-discovery.ts';
+import { CreditDependentRun } from '../../src/search/credit-dependent-run.ts';
+import { discoveryDocumentId } from '../../src/search/discovery-documents.ts';
+import { createDiscoveryRegistry } from '../../src/search/discovery-registry.ts';
 import type { DiscoveryKey } from '../../src/search/discovery.ts';
 import { searchIdentityWriterChanged } from '../../src/search/identity-epoch-participant-events.ts';
 import { createDiscoveryIndexer } from '../../src/search/indexer.ts';
@@ -104,6 +108,91 @@ test('credit invalidations project every dependent in its own home before the so
       { home: partition + 2, keys: [last], floor: 0n },
     ]);
     expect((await checkpoint()).rows).toEqual([{ position: String(event.position) }]);
+  } finally {
+    await pool.query('DELETE FROM core.consumer_checkpoint WHERE consumer=$1 AND partition_no=$2', [
+      consumer,
+      partition,
+    ]);
+    await pool.query('DELETE FROM core.outbox WHERE partition_no=$1 AND position=$2', [
+      partition,
+      String(event.position),
+    ]);
+  }
+});
+
+test('a failed foreign batch keeps the origin pending and replay uses only the new reverse walk', async () => {
+  const partition = 764;
+  const consumer = `credit_walk_${crypto.randomUUID().replaceAll('-', '')}`;
+  const unavailable = async (): Promise<never> => {
+    throw new Error('Unexpected source read');
+  };
+  const registry = createDiscoveryRegistry({
+    release: bundledRelease,
+    semantic: {
+      source: { read: unavailable, count: unavailable },
+      hydrate: unavailable,
+      icons: Object.fromEntries(Object.keys(bundledRelease.types).map((kind) => [kind, 'catalogue'])),
+    },
+    accounts: {
+      source: { read: unavailable, count: unavailable, page: unavailable },
+      hydrate: unavailable,
+      labels: { en: 'Accounts' },
+      icon: 'account',
+    },
+  });
+  const keys = (home: number, length: number): DiscoveryKey[] =>
+    Array.from({ length }, () => newId(home * 16))
+      .sort()
+      .map((id): DiscoveryKey => ({ owner: 'semantic', kind: 'schema:Book', id, route: home * 16 }));
+  const local = keys(partition, 257);
+  const foreign = keys(partition + 1, 513);
+  const calls: Array<[number, readonly DiscoveryKey[], bigint]> = [];
+  let scans = 0;
+  let fail = true;
+  const projection = {
+    target: { prefix: 'credit-walk-', generation: 1 },
+    async creditDependents() {
+      scans++;
+      const run = new CreditDependentRun(registry);
+      const current = fail ? [...local, ...foreign] : [...local.slice(1), ...foreign.slice(1)];
+      for (const key of current.sort((a, b) => (a.id < b.id ? -1 : 1)))
+        run.append(key, [discoveryDocumentId(registry, key)]);
+      return run;
+    },
+    async project(home: number, group: readonly DiscoveryKey[], floor: bigint) {
+      calls.push([home, group, floor]);
+      if (fail && home !== partition) throw new Error('Foreign batch unavailable');
+    },
+  } as unknown as DiscoveryProjection;
+  const relay = createDiscoveryIndexer(pool, projection, consumer);
+  const release = 'sha256:' + 'c'.repeat(64);
+  const event = await runCommand(pool, { partition }, async () => ({
+    value: null,
+    events: [{ type: 'com.rezics.definitions.activated.v1', data: { digest: release, head: 1 } }],
+  }));
+  const checkpoint = async () =>
+    (await pool.query('SELECT position::text FROM core.consumer_checkpoint WHERE consumer=$1 AND partition_no=$2', [
+      consumer,
+      partition,
+    ])).rows;
+  try {
+    await expect(relay.run(partition)).rejects.toThrow('Foreign batch unavailable');
+    expect(await checkpoint()).toEqual([{ position: '0' }]);
+    expect(calls).toEqual([
+      [partition, local.slice(0, 256), event.position],
+      [partition, local.slice(256), event.position],
+      [partition + 1, foreign.slice(0, 256), 0n],
+    ]);
+    calls.length = 0;
+    fail = false;
+    expect(await relay.run(partition)).toMatchObject({ status: 'read', position: event.position });
+    expect(scans).toBe(2);
+    expect(calls).toEqual([
+      [partition, local.slice(1), event.position],
+      [partition + 1, foreign.slice(1, 257), 0n],
+      [partition + 1, foreign.slice(257), 0n],
+    ]);
+    expect(await checkpoint()).toEqual([{ position: String(event.position) }]);
   } finally {
     await pool.query('DELETE FROM core.consumer_checkpoint WHERE consumer=$1 AND partition_no=$2', [
       consumer,

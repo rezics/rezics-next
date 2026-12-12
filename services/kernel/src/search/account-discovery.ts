@@ -89,6 +89,7 @@ import type { DiscoveryMetadataKind, DiscoveryMetadataProducers, DiscoveryOmitte
 import type { ReviewDiscoveryRefresh } from '../content/index.ts';
 import { assertCompleteSearch } from './complete-search.ts';
 import { batchCreditDependentLookups } from './credit-dependent-batch.ts';
+import { CreditDependentRun, SEMANTIC_PROJECTION_CHUNK, type CreditDependents } from './credit-dependent-run.ts';
 import type { SubjectSource } from './source.ts';
 
 const MAX_NATIVE_REVISION = 9_223_372_036_854_775_807n;
@@ -1298,7 +1299,7 @@ export function createDiscoveryProjection(options: {
     }
     for (const owner of ['semantic', 'accounts'] as const) {
       const owned = keys.filter((key) => key.owner === owner);
-      const limit = owner === 'accounts' ? 100 : 256;
+      const limit = owner === 'accounts' ? 100 : SEMANTIC_PROJECTION_CHUNK;
       for (let offset = 0; offset < owned.length; offset += limit) {
         const actions = await prepareChunk(partition, owner, owned.slice(offset, offset + limit), atLeast, !!admission);
         if (!actions.length) admission?.skip();
@@ -1546,11 +1547,13 @@ export function createDiscoveryProjection(options: {
    * Works whose indexed credited names cite one of these creators, in every partition of this family.
    * A creator's rename, merge or concealment re-projects these works; each returned key routes to its own partition.
    */
-  async function readCreditDependents(query: CreditDependentQuery): Promise<DiscoveryKey[]> {
+  async function readCreditDependents(query: CreditDependentQuery): Promise<CreditDependents> {
     const index = discoveryIndexName(target.prefix, target.generation);
     await checkDocumentMapping();
     const found = new Map<string, DiscoveryKey>();
-    for (const chunk of 'creators' in query ? chunksOf(query.creators, 256) : [[]]) {
+    const chunks = 'creators' in query ? chunksOf(query.creators, 256) : [[]];
+    let run: CreditDependentRun | undefined;
+    for (const chunk of chunks) {
       let after: unknown[] | undefined;
       for (;;) {
         const response = await search.request<unknown>(
@@ -1578,23 +1581,24 @@ export function createDiscoveryProjection(options: {
           _source?: { id?: unknown; route?: unknown; kind?: unknown };
           sort?: unknown[];
         }[];
+        if (hits.length > 500 || !record(body._shards) || body._shards.total === 0)
+          throw new SearchUnavailableError('Invalid credited-name dependent page');
+        // Keep the small result and overlapping creator chunks on the ordinary path.
+        if (hits.length === 500 && chunks.length === 1) run ??= new CreditDependentRun(registry);
         for (const hit of hits) {
           const source = hit._source;
           if (typeof source?.id !== 'string' || typeof source.kind !== 'string' || typeof source.route !== 'number')
             throw new SearchUnavailableError('Credited-name dependent is malformed');
-          found.set(`${source.kind}:${source.id}`, {
-            owner: 'semantic',
-            kind: source.kind,
-            id: source.id,
-            route: source.route,
-          } as DiscoveryKey);
+          const key: DiscoveryKey = { owner: 'semantic', kind: source.kind, id: source.id, route: source.route };
+          if (run) run.append(key, hit.sort);
+          else found.set(`${source.kind}:${source.id}`, key);
         }
         if (hits.length < 500) break;
         after = hits.at(-1)?.sort;
         if (after === undefined) throw new SearchUnavailableError('Credited-name dependent page lost its cursor');
       }
     }
-    return [...found.values()];
+    return run ?? [...found.values()];
   }
   const creatorDependents = batchCreditDependentLookups(
     (creators) => readCreditDependents({ creators }),

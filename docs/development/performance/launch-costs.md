@@ -111,6 +111,16 @@ can change later membership and reveal a partial walk after a shard error.
 An incremental design needs a stable cut or equivalent reconciliation,
 durable continuation work and the existing failure barrier. Keep N152 open.
 
+For one full reverse walk [packed addresses](../../../services/kernel/src/search/credit-dependent-run.ts)
+retain a UUID and a kind index per work. Blocks double from one through 256
+entries per home, then grow by 256. For a million addresses in one home the
+packed storage is at most 20,005,100 bytes before object and index overhead.
+The writer expands at most 256 of those keys together. The same example
+still costs 3,907 writer batches, plus local work and all current disclosures.
+Independent creator chunks or overlapping positive walks retain the full
+deduplication path. Check both sides of the 500-hit boundary. Reject any
+change to ordering, creator coverage, replay, home floors or failure handling.
+
 ## Sitemap assembly
 
 The [SEO contract](../../seo.md) publishes a single index. Google's
