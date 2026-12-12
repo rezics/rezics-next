@@ -158,10 +158,14 @@ test('The actual returned avatar/public-view fields are used and denied/unavaila
 
 test('A new or unready actor never receives a prior private profile and an explicit native read denial hides cached server values without converting a transport-uncertain save into an unapplied result', async () => {
   const signedIn = { state: 'signed-in', subject: accountId, csrfToken: 'original-session' };
-  const original = new ProfileEditorSession(signedIn, () => ({
-    read: async () => source(),
-    save: async (attempt) => ({ ok: true, profile: attempt.after }),
-  }));
+  const original = new ProfileEditorSession(
+    signedIn,
+    () => ({
+      read: async () => source(),
+      save: async (attempt) => ({ ok: true, profile: attempt.after }),
+    }),
+    settingsAmbient,
+  );
   await original.editor.reload();
   original.editor.edit({ biography: 'Unsent private draft', avatar: { media: 'local-avatar' } });
   expect(original.matches({ ...signedIn })).toBe(true);
@@ -177,16 +181,20 @@ test('A new or unready actor never receives a prior private profile and an expli
     expect(original.matches(session)).toBe(false);
     let reads = 0;
     let writes = 0;
-    const next = new ProfileEditorSession(session, () => ({
-      read: async () => {
-        reads++;
-        return source();
-      },
-      save: async (attempt) => {
-        writes++;
-        return { ok: true, profile: attempt.after };
-      },
-    }));
+    const next = new ProfileEditorSession(
+      session,
+      () => ({
+        read: async () => {
+          reads++;
+          return source();
+        },
+        save: async (attempt) => {
+          writes++;
+          return { ok: true, profile: attempt.after };
+        },
+      }),
+      settingsAmbient,
+    );
     expect(next.key).not.toEqual(original.key);
     expect(next.editor.snapshot().known).toBeNull();
     expect(next.editor.snapshot().draft).toBeNull();
@@ -216,10 +224,14 @@ test('A new or unready actor never receives a prior private profile and an expli
     next.retire();
   }
   original.retire();
-  const returned = new ProfileEditorSession(signedIn, () => ({
-    read: async () => source(),
-    save: async (attempt) => ({ ok: true, profile: attempt.after }),
-  }));
+  const returned = new ProfileEditorSession(
+    signedIn,
+    () => ({
+      read: async () => source(),
+      save: async (attempt) => ({ ok: true, profile: attempt.after }),
+    }),
+    settingsAmbient,
+  );
   expect(original.matches(signedIn)).toBe(false);
   expect(returned.key).not.toEqual(original.key);
   expect(returned.editor.snapshot().draft).toBeNull();
@@ -320,18 +332,22 @@ test('retired actors ignore late read and save completions and release only thei
     });
     const confirmed: ProfileValues[] = [];
     let reads = 0;
-    const owner = new ProfileEditorSession({ state: 'signed-in', subject: accountId, csrfToken: 'old' }, () => ({
-      read: async () => {
-        reads++;
-        await pending;
-        return source();
-      },
-      save: async (attempt) => {
-        await pending;
-        return { ok: true, profile: attempt.after };
-      },
-      confirmed: (current) => confirmed.push(current),
-    }));
+    const owner = new ProfileEditorSession(
+      { state: 'signed-in', subject: accountId, csrfToken: 'old' },
+      () => ({
+        read: async () => {
+          reads++;
+          await pending;
+          return source();
+        },
+        save: async (attempt) => {
+          await pending;
+          return { ok: true, profile: attempt.after };
+        },
+        confirmed: (current) => confirmed.push(current),
+      }),
+      settingsAmbient,
+    );
     owner.editor.receive(source());
     owner.editor.edit({ biography: 'Old local draft' });
     let notifications = 0;

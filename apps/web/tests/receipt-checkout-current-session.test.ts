@@ -167,7 +167,7 @@ test('cached receipts and status renew admission before disclosure, retaining bo
       () => loadOrderPage(paid.order.id, 'en'),
       () => orderStatusResponse(request, paid.order.id),
     ])
-      await expect(read()).rejects.toMatchObject({ problem: { status: 502, code: 'dependency_unavailable' } });
+      await expect(read()).rejects.toMatchObject({ problem: { status: 502, code: 'session_unavailable' } });
     const preparations = session.calls;
     expect((await orderStatusResponse(request, 'invalid')).status).toBe(404);
     expect(session.calls).toBe(preparations);
@@ -222,7 +222,7 @@ test('receipt admission preserves native concealment, captured benefit associati
       h.native.entitlement = { ...mappedEntitlement, ...patch };
       const order = await loadOrderPage(paid.order.id, 'en');
       expect(order.canUseBenefit).toBe(false);
-      expect(order.money).toEqual(receiptStoryMoney);
+      expect(order.money).toEqual({ ...receiptStoryMoney, recordedPresentment: null });
       expect(order.settlement).toBe('paid');
     }
     h.native.entitlementStatus = 404;
@@ -271,7 +271,7 @@ test('Checkout refuses stale preparation before parsing and preserves real unsaf
     expect(unsafe.bodyUsed).toBe(false);
     session.status = 'unavailable';
     await expect(startCheckout(unsafe, env)).rejects.toMatchObject({
-      problem: { status: 502, code: 'dependency_unavailable' },
+      problem: { status: 502, code: 'session_unavailable' },
     });
     session.status = 'active';
     for (const header of ['origin', 'x-csrf-token']) {
@@ -290,7 +290,7 @@ test('Checkout refuses stale preparation before parsing and preserves real unsaf
     session.status = 'active';
     for (const input of [checkoutRequest(), checkoutRequest(undefined, true), explicitCookie]) {
       const response = await startCheckout(input, env);
-      expect(await response.json()).toEqual({ checkoutUrl: paid.order.checkoutUrl });
+      expect(await response.json()).toEqual({ orderId: paid.order.id });
       expect(response.headers.get('cache-control')).toBe('private, no-store');
     }
     expect(h.calls).toHaveLength(3);
@@ -351,13 +351,19 @@ test('Checkout keeps bounded JSON validation, native conflicts and safe URLs wit
     }
     h.native.checkoutStatus = 200;
     for (const checkoutUrl of ['javascript:alert(1)', '/relative', null]) {
-      h.native.checkout = { order: { ...paid.order, checkoutUrl } };
+      h.native.checkout = { order: { ...paid.order, settlement: 'pending', checkoutUrl } };
       const before = h.calls.length;
-      await expect(startCheckout(checkoutRequest(undefined, true), env)).rejects.toMatchObject({
-        problem: { status: 503 },
-      });
+      const recovery = await startCheckout(checkoutRequest(undefined, true), env);
+      expect(await recovery.json()).toEqual({ orderId: paid.order.id });
       expect(h.calls).toHaveLength(before + 1);
     }
+    h.native.checkout = { order: { ...paid.order, settlement: 'pending' } };
+    const pending = await startCheckout(checkoutRequest(undefined, true), env);
+    expect(await pending.json()).toEqual({ checkoutUrl: paid.order.checkoutUrl });
+    h.native.checkout = { order: { ...paid.order, offerId: other } };
+    await expect(startCheckout(checkoutRequest(undefined, true), env)).rejects.toMatchObject({
+      problem: { status: 503 },
+    });
     restrictive(h.calls);
     for (const call of h.calls) expect(call.headers.get('idempotency-key')).toBe(intent.idempotencyKey);
   } finally {

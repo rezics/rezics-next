@@ -104,7 +104,8 @@ test('caller cancellation releases a stalled read, removes its listener and prev
     state: 'unavailable',
   });
   expect(request.signal.aborted).toBe(true);
-  expect(remove.mock.calls[0]).toEqual(add.mock.calls[0]);
+  expect(add).toHaveBeenCalledWith('abort', expect.any(Function), { once: true });
+  expect(remove).toHaveBeenCalledWith('abort', add.mock.calls[0]![1]);
   expect(await loadPublicAccountJourney(client, { handle: 'reader', locale: 'en' }, caller.signal)).toEqual({
     kind: 'state',
     state: 'unavailable',
