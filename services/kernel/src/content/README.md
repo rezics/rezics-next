@@ -4852,6 +4852,11 @@ The page omits aggregate `reactions` and returns `reactionsAsOf: null` while ret
 A failed private read also leaves the component unavailable. A covered zero appears only after native confirmation.
 Following and selected-card reads retain their own failure and retry contracts.
 
+The [native first-vote journey](../../test/content/reading-vote-coverage.test.ts) checks a new page, a
+missing opening count, fully covered totals and a confirmed zero after clear. It switches between two
+accounts and a guest, loses and retries each write response, and checks aggregate and personal read failures
+separately while the source and exact action references remain available.
+
 Action projection receives the production Kernel's complete mounted resource and binding catalogues. Parent-post
 creation is evaluated on `content.thread`, matching the command anchor. Guest sign-in state comes from the mounted
 route's security declaration; resource permission comes only from `readViewerActions`. Missing catalogue/security
@@ -4985,8 +4990,9 @@ It retains the matching final Thread check until all selected Posts have been re
 post-hydration rounds have independent erasure admission, policy checks and root observations.
 
 The [native reply-page check](../../test/content/post-page-batch.test.ts) exercises two children sharing off-page
-ancestors, an independent sibling, Commerce failure, a withdrawal between guest and member observations
-and a guest tombstone.
+ancestors, an independent sibling and a Commerce failure. It changes client, account and authentication epoch,
+withdraws an ancestor during guest and member reads, and inserts an invisible draft during hydration.
+Withdrawn and erased slots must withhold personal votes and controls, even when adjacent replies remain votable.
 The [discussion journey](../../test/content/discussion-vote-journey.test.ts) records a full guest and member
 page and the exact return cursor under `REZICS_DISCUSSION_TIMING=1`. Its SQL trace and repeated handler timings
 run separately.
@@ -5034,11 +5040,12 @@ activity retries the same page frontier, while incomplete activity stays withhel
   installed producer limits. Preserve physical-prefix bounds for initial/final observations. Include duplicate keys,
   known-zero/lower-bound/withheld, sparse, guest/private, dependency-failure and exact retry branches. Output length
   alone cannot bound authority/history work.
-- **Growth check:** independently grow unrelated threads/posts, selected removed/contribution history, account/
-  authority history and source repair backlog at 256/1024/4096 while T, H, page limits and admitted bytes stay fixed.
-  Measure the complete consumer operation, including strict indexed plans, actual examined rows/blocks, SQL/control
-  work, retained/materialized/serialized UTF-8 bytes and all owner phases. Keep producer repair measurements with
-  its original owner; this journey measures how page consumers call it.
+- **Growth check:** independently grow unrelated threads and posts, selected contribution history, account
+  authority history, source repair backlog and other subscriptions at 256/1024/4096. Keep T, H, page limits
+  and admitted bytes fixed. The [consumer fixture](../../test/content/conversation-card-growth.test.ts) measures
+  the first complete request to each page and records all subsequent SQL, control, plan and JSON work.
+  [Feed growth](../../../../docs/feeds.md#cost-home-and-subject-conversation-activity-assembly) covers the operation and
+  its selected inputs. Producer repair measurements stay with their original owner.
 
 ## Current Home personal Library composition
 
