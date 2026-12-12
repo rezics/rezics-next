@@ -207,21 +207,10 @@ async function field(persona: Persona, name: string) {
   return { ...row, subject: id } as { id: string; candidate: string; subject: string };
 }
 async function thread(persona: Persona) {
-  const concept = (
-    await ok(personas.staff, 'POST', '/v1/subjects', { type: 'skos:Concept', labels: { en: 'Upload erasure board' } })
-  ).subject.id;
-  const board = (
-    await ok(personas.staff, 'POST', '/v1/audiences', {
-      conceptId: concept,
-      title: 'Uploads',
-      purpose: 'discussion',
-      visibility: 'published',
-    })
-  ).board.id;
-  await grant(persona, board, ['thread:create']);
+  await grant(persona, GLOBAL_CONTEXT, ['thread:create']);
   return (
     await ok(persona, 'POST', '/v1/threads', {
-      boardId: board,
+      placeId: GLOBAL_CONTEXT,
       subjectIds: [],
       title: 'Uploads',
       body: fromPlainText('Public contribution'),
@@ -281,7 +270,7 @@ beforeAll(async () => {
   });
   personas = await createPersonas(app, options());
   growthOwner = await auth.person(`uploads_growth_${crypto.randomUUID().replaceAll('-', '')}`);
-  for (const action of ['subject:create', 'board:create']) {
+  for (const action of ['subject:create', 'thread:create']) {
     await db.admin.query(
       `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
        VALUES ($1,$2,$3,$4,'(,)'::tstzrange,$3) ON CONFLICT DO NOTHING`,
