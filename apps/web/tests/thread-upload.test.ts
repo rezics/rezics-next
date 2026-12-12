@@ -298,11 +298,15 @@ test('abort remains cancellation before resume, during byte upload and while wai
   expect(decode).not.toHaveBeenCalled();
 });
 
-test('one episode shares a disclosed future container and repeats the exact uncertain reservation', async () => {
-  const context = {
-    target: { newThread: { boardId: 'board', idempotencyKey: 'draft' } },
+function futureThread() {
+  return {
+    target: { newThread: { placeId: '0192f3a0-6c1e-7b2a-9d4e-000000000002', idempotencyKey: crypto.randomUUID() } },
     session: { subject: 'writer', csrfToken: 'site-csrf' },
   };
+}
+
+test('one episode shares a disclosed future container and repeats the exact uncertain reservation', async () => {
+  const context = futureThread();
   const recovery = new ReplyImageUploadRecovery(() => context);
   let first = true;
   let lose = true;
@@ -346,10 +350,7 @@ test('one episode shares a disclosed future container and repeats the exact unce
 });
 
 test('unknown 409 identity stays unknown across exact retries and independent composers', async () => {
-  const context = {
-    target: { newThread: { boardId: 'board', idempotencyKey: 'same-key' } },
-    session: { subject: 'writer', csrfToken: 'site-csrf' },
-  };
+  const context = futureThread();
   intercept(() => Response.json({}, { status: 409 }));
   const one = new ReplyImageUploadRecovery(() => context);
   const two = new ReplyImageUploadRecovery(() => context);
@@ -365,10 +366,7 @@ test('unknown 409 identity stays unknown across exact retries and independent co
 });
 
 test('retired and aborted late reservations cannot refill recovery identity, including ABA', async () => {
-  const initial = {
-    target: { newThread: { boardId: 'board', idempotencyKey: 'old-key' } },
-    session: { subject: 'writer', csrfToken: 'site-csrf' },
-  };
+  const initial = futureThread();
   let context = initial;
   const recovery = new ReplyImageUploadRecovery(() => context);
   let resolve!: (response: Response) => void;
@@ -427,15 +425,14 @@ test('reply stage observations follow actual transport boundaries and known-medi
 });
 
 test('disclosed future-thread 409 retains its admitted container command through an uncertain response', async () => {
-  const recovery = new ReplyImageUploadRecovery(() => ({
-    target: { newThread: { boardId: 'board', idempotencyKey: 'draft' } },
-    session: { subject: 'writer', csrfToken: 'site-csrf' },
-  }));
+  let context = futureThread();
+  const recovery = new ReplyImageUploadRecovery(() => context);
   let lose = true;
   intercept((_path, init) => {
     if (init.method === 'POST') {
       const body = JSON.parse(String(init.body));
-      if (body.newThread) return Response.json({ containerId: 'disclosed-container' }, { status: 409 });
+      if (body.newThread)
+        return Response.json(lose ? { containerId: 'disclosed-container' } : {}, { status: 409 });
       if (lose) {
         lose = false;
         throw new Error('lost admitted reserve');
@@ -451,6 +448,21 @@ test('disclosed future-thread 409 retains its admitted container command through
     new Headers(calls[1]!.init.headers).get('idempotency-key'),
   );
   expect(JSON.parse(String(calls[2]!.init.body))).toMatchObject({ containerId: 'disclosed-container' });
+
+  // The same file and draft key in another place must not reuse the disclosed container.
+  const before = calls.length;
+  context = {
+    ...context,
+    target: { newThread: { ...context.target.newThread, placeId: '0192f3a0-6c1e-7b2a-9d4e-000000000003' } },
+  };
+  await refusal(recovery.upload(file, signal()));
+  expect(calls).toHaveLength(before + 1);
+  expect(JSON.parse(String(calls[before]!.init.body))).toEqual({
+    ...context.target,
+    purpose: 'post-image',
+    mediaType: file.type,
+    byteCount: file.size,
+  });
 });
 
 test('failing reservation and transfer keep Retry-After observed before body cleanup', async () => {

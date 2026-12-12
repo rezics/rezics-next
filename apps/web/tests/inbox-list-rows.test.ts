@@ -61,18 +61,25 @@ function markup(items: Item[]) {
   );
 }
 
-let browser: Browser | undefined;
-afterAll(async () => browser?.close());
+let browser: Promise<Browser> | undefined;
+async function inboxContext() {
+  const instance = await (browser ??= chromium.launch());
+  return instance.newContext();
+}
+afterAll(async () => (await browser)?.close());
 
 test('the inbox list has no accessibility violations', async () => {
-  browser = await chromium.launch();
-  const context = await browser.newContext();
-  const page = await context.newPage();
-  await page.setContent(
-    `<html lang="en"><head><title>Inbox</title></head><body><main><h1>Inbox</h1>${markup([linked, plain, unavailable])}</main></body></html>`,
-  );
-  const results = await new AxeBuilder({ page }).analyze();
-  expect(results.violations).toEqual([]);
+  const context = await inboxContext();
+  try {
+    const page = await context.newPage();
+    await page.setContent(
+      `<html lang="en"><head><title>Inbox</title></head><body><main><h1>Inbox</h1>${markup([linked, plain, unavailable])}</main></body></html>`,
+    );
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations).toEqual([]);
+  } finally {
+    await context.close();
+  }
 });
 
 test('InboxRows preserves complete localized information and announces the exact date once for linked plain and unavailable notices', async () => {
@@ -96,9 +103,9 @@ test('InboxRows preserves complete localized information and announces the exact
     href: '/threads/two',
   };
   const items: Item[] = [linkedWithActor, mention, plain, privateUnavailable];
-  browser ??= await chromium.launch();
-  const page = await browser.newPage();
+  const context = await inboxContext();
   try {
+    const page = await context.newPage();
     for (const locale of locales) {
       setLocale(locale, { reload: false });
       const date = new Intl.DateTimeFormat(locale, {
@@ -151,7 +158,10 @@ test('InboxRows preserves complete localized information and announces the exact
       }
     }
   } finally {
-    await page.close();
-    setLocale(previousLocale, { reload: false });
+    try {
+      await context.close();
+    } finally {
+      setLocale(previousLocale, { reload: false });
+    }
   }
 });
