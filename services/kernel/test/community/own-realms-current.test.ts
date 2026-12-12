@@ -46,7 +46,7 @@ async function inventory(actor: Account) {
   const client = createKernelClient('https://community.test', {
     fetch: Object.assign(
       async (input: URL | RequestInfo) => {
-        const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+        const url = new URL(typeof input === 'string' ? input : 'url' in input ? input.url : input.href);
         return driver.request({
           actor,
           method: 'GET',
