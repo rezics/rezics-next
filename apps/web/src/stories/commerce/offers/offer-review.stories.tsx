@@ -10,7 +10,7 @@ import {
   offerDelistedReady,
   offerPageReady,
 } from '../../page';
-import { acquisitionProblems, prepareMappedOffer } from '../../../kernel/fake/checkout';
+import { acquisitionProblems } from '../../../kernel/fake/checkout';
 import { localizeHref } from '../../../paraglide/runtime.js';
 import longOffer from '../../../kernel/recorded/offer-cjk.json';
 
@@ -46,7 +46,6 @@ async function reviewOffer(context: { canvasElement: HTMLElement }, verify = off
 }
 
 export const SignedIn: Story = {
-  beforeEach: prepareMappedOffer,
   name: 'Buyer',
   async play(context) {
     await reviewOffer(context);
@@ -54,7 +53,6 @@ export const SignedIn: Story = {
   render: () => <PageStory visitor="Signed In" path={pagePaths['offer']} />,
 };
 export const SignedOut: Story = {
-  beforeEach: prepareMappedOffer,
   name: 'Signed out',
   async play(context) {
     await reviewOffer(context);
@@ -63,7 +61,6 @@ export const SignedOut: Story = {
 };
 export const LongCjkTitle: Story = {
   name: 'Long CJK Title',
-  beforeEach: prepareMappedOffer,
   play: async (context) => {
     const view = await reviewOffer(context, offerCjkReady);
     const opener = view.getByRole('button', { name: m.offer_full_titles() });
@@ -85,13 +82,11 @@ export const LongCjkTitle: Story = {
   render: () => <PageStory visitor="Signed In" path={pagePaths['offer-cjk']} />,
 };
 export const Delisted: Story = {
-  beforeEach: prepareMappedOffer,
   name: 'Delisted',
   play: offerDelistedReady,
   render: () => <PageStory visitor="Signed In" path={pagePaths['offer-delisted']} />,
 };
 export const KernelUnavailable: Story = {
-  beforeEach: prepareMappedOffer,
   name: 'Kernel unavailable',
   tags: ['!dev'],
   play: async ({ canvasElement }) => {
@@ -122,7 +117,6 @@ export const ExposureClosed: Story = exposureStory(pagePaths.offer, true);
 export const TermsChanged: Story = {
   tags: ['interaction'],
   name: 'Terms changed after review',
-  beforeEach: prepareMappedOffer,
   play: async ({ canvasElement }) => {
     const originalFetch = window.fetch;
     let starts = 0;
@@ -159,7 +153,6 @@ export const TermsChanged: Story = {
 export const MappedFixedEdition: Story = {
   name: 'Review the Fixed Edition Promise',
   tags: ['interaction'],
-  beforeEach: prepareMappedOffer,
   render: () => <PageStory visitor="Signed In" path={pagePaths.offer} />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
@@ -188,7 +181,6 @@ export const MappedFixedEdition: Story = {
 
 function recoveryStory(problem: (typeof acquisitionProblems)[keyof typeof acquisitionProblems]): Story {
   return {
-    beforeEach: prepareMappedOffer,
     render: () => <PageStory visitor="Signed In" path={pagePaths.offer} />,
     async play({ canvasElement, step }) {
       const originalFetch = window.fetch;
