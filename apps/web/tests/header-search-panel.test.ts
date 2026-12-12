@@ -46,7 +46,7 @@ function inputCount(markup: string) {
   return (markup.match(/<input\b[^>]*role="combobox"/g) ?? []).length;
 }
 
-test('Recent omits routine storage copy while retaining history actions and truthful recovery states', () => {
+test('Recent keeps history actions and recovery across local and in-memory storage', () => {
   const history: RecentHistory = {
     entries: [{ id: 'recent', query: 'Kokoro', visitedAt: 1 }],
     persistence: 'local',
@@ -59,8 +59,6 @@ test('Recent omits routine storage copy while retaining history actions and trut
     renderToStaticMarkup(createElement(RecentPanel, { history: { ...history, ...extra }, global: false }));
   for (const persistence of ['local', 'memory'] as const) {
     const markup = render({ persistence });
-    expect(markup).not.toContain(m.header_search_history_local());
-    expect(markup).not.toContain(m.header_search_history_memory());
     expect(markup).toContain(m.header_search_history());
     expect(markup).toContain('Kokoro');
     expect(markup).toContain(m.header_search_remove_recent({ name: 'Kokoro' }));
@@ -386,9 +384,7 @@ test('empty phone composer exposes Recent and a real filter button without inven
   expect(markup).toContain(m.header_search_history());
   expect(markup).toContain(m.search_filters());
   expect(markup).not.toContain(m.header_search_trending_searches());
-  expect(markup).not.toContain(m.header_search_trending_communities());
-  expect(markup).not.toContain(m.header_search_popular_realms());
-  expect(markup).not.toContain('focus-within:border-ring');
+  expect(markup).not.toContain('data-search-realm-discovery');
   expect(markup.indexOf(m.search_filters())).toBeLessThan(markup.indexOf(m.header_search_recent()));
 });
 

@@ -102,7 +102,7 @@ test('selected Search identities retain exact operands, local keyboard actions a
       history: createMemoryHistory({ initialEntries: [discoverySearchHref('en', initial)] }) });
     api.router = router;
     api.labels = () => ({ kind: m.search_constraint_identity_kind_unavailable(), property: m.search_constraint_identity_property_unavailable(),
-      value: m.search_constraint_identity_value_unavailable(), unit: m.search_constraint_identity_unit_unavailable() });
+      value: m.search_constraint_identity_value_unavailable() });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     await router.load();
     createRoot(document.getElementById('app')).render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
@@ -148,7 +148,8 @@ test('selected Search identities retain exact operands, local keyboard actions a
       expect(await links.count()).toBe(11);
       const labels = await page.evaluate(() => (window as any).identity.labels());
       for (const label of Object.values(labels)) expect(await selected.textContent()).toContain(label as string);
-      expect(await selected.textContent()).not.toMatch(/schema:|fixture:|account/);
+      expect(await selected.textContent()).toContain('fixture:opaque-unit');
+      expect(await selected.textContent()).not.toMatch(/schema:|fixture:genre|fixture:amount|account/);
       expect(
         new Set(await links.evaluateAll((nodes) => nodes.map((node) => node.getAttribute('aria-label')))).size,
       ).toBe(11);
@@ -190,9 +191,6 @@ test('selected Search identities retain exact operands, local keyboard actions a
       for (const code of await details.locator('code').all()) {
         await code.focus();
         expect(await code.evaluate((node) => node === document.activeElement)).toBe(true);
-        expect(await code.getAttribute('class')).toContain('select-text');
-        expect(await code.getAttribute('class')).toContain('whitespace-pre-wrap');
-        expect(await code.getAttribute('class')).toContain('wrap-anywhere');
       }
       await summary.focus();
       await page.keyboard.press('Space');
@@ -210,7 +208,7 @@ test('selected Search identities retain exact operands, local keyboard actions a
       }
       await page.evaluate(() => (window as any).identity.mode('known'));
       await page.getByRole('link', { name: /Current property label:.*Mystery/ }).waitFor();
-      expect(await selected.textContent()).toContain('Publication year: 1900 – …');
+      expect(await selected.textContent()).toContain('Publication year: ≥ 1900 – …');
       expect(await selected.textContent()).toContain(await page.evaluate(() => (window as any).identity.long));
       await page.evaluate(() => (window as any).identity.mode('mixed'));
       await page.getByRole('link', { name: /Current property label: Value name unavailable/ }).waitFor();

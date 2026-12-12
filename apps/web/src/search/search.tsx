@@ -24,7 +24,6 @@ export type {
   SearchParams,
   SearchUrlIntake,
 } from './search-params';
-export { SearchInputRecovery } from './search-input-recovery';
 import { useSearchWindow } from './search-window';
 import { realmCatalogueWindow } from './realm-catalogue-window';
 import { SearchResultsRegion } from './search-regions/results';
