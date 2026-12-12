@@ -1,7 +1,9 @@
 import {
   boardDefinition,
   isSubjectBoard,
-  isSubjectPreview,
+  subjectExtension,
+  mapDefinition,
+  type SubjectMap,
   subjectDefinition,
   type BoardLayoutKind,
   type SubjectBoard,
@@ -48,11 +50,12 @@ export function boardInput(payload: SubjectBoard): DocumentExtensionInput {
   };
 }
 
+export function mapInput(payload: SubjectMap): DocumentExtensionInput {
+  return { inline: false, definition: mapDefinition, version: '1', payload, fallback: payload.title };
+}
+
 export function readInput(input: DocumentExtensionInput) {
-  if (input.version !== '1') return null;
-  if (input.inline && input.definition === subjectDefinition && isSubjectPreview(input.payload)) return input.payload;
-  if (!input.inline && input.definition === boardDefinition && isSubjectBoard(input.payload)) return input.payload;
-  return null;
+  return subjectExtension({ type: input.inline ? 'extensionInline' : 'extensionBlock', attrs: input });
 }
 
 /** A new author must supply their own Post media. Catalogue choices remain references, never copied pixels. */

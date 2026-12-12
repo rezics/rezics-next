@@ -182,6 +182,13 @@ up to 200 board items has a unique occurrence key. A Subject can repeat. Cell -1
 cells use zero-based row-major order, with a single destination in rankings. Tiers have up to 20 rows. Matrices
 and grids have up to 20 rows and 10 columns. Other definition versions remain opaque.
 
+A `rezics.map` version `1` block places up to 200 uniquely keyed markers on one optional Post upload.
+A point, open path or implicitly closed area belongs to one of up to 20 named layers. Each vertex uses
+integer x and y from 0 to 10000, right and down from the upper left of the uncropped image. Paths and areas
+take at most 64 distinct vertices each and the map admits at most 1024 vertices in total. Markers name
+a Subject UUID, an authored label or both. Stripping the upload leaves a valid text index.
+[Post map behavior](../../apps/web/src/threads/subject-boards/maps.md)
+
 `fromMarkdown` imports CommonMark through `prosemirror-markdown`, with the
 existing Reddit-style `>!spoiler!<` spelling mapped to a `spoiler` mark and
 `[^label]` references paired with `[^label]:` definitions. Definitions are

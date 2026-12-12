@@ -44,9 +44,10 @@ class PreviewBatch {
       if (this.queued.size === 1) queueMicrotask(() => void this.flush());
     }
   }
-  retry() {
-    for (const id of this.failed) this.wanted.delete(id);
-    this.request([...this.failed]);
+  retry(ids: readonly string[]) {
+    const failed = ids.filter(this.error);
+    for (const id of failed) this.wanted.delete(id);
+    this.request(failed);
   }
   private async flush() {
     if (!this.queued.size) return;
@@ -116,7 +117,8 @@ export function usePreviews(ids: readonly string[]) {
   useEffect(() => {
     batch.request(ids);
   }, [batch, ids]);
-  return batch;
+  // A retry belongs to the requesting surface. Other failed entries can be concealed by now.
+  return { get: batch.get, error: batch.error, retry: () => batch.retry(ids) };
 }
 
 export function useRetainedImage(id?: string) {

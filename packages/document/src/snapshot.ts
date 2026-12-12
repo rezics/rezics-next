@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { mapDefinition } from './subject-maps.ts';
 import { boardDefinition, subjectDefinition, subjectExtension, previewUploads } from './subject-boards.ts';
 import canonicalize from 'canonicalize';
 import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
@@ -113,7 +114,9 @@ function blockIds(block: DocumentNode): string[] | null {
   const ids: string[] = [];
   const visit = (node: DocumentNode): boolean => {
     if (
-      (node.attrs?.definition === boardDefinition || node.attrs?.definition === subjectDefinition) &&
+      (node.attrs?.definition === mapDefinition ||
+        node.attrs?.definition === boardDefinition ||
+        node.attrs?.definition === subjectDefinition) &&
       node.attrs.version === '1' &&
       !subjectExtension(node)
     )
@@ -229,7 +232,11 @@ export function documentPhotoAlts(doc: DocumentNode, revealSpoilers: boolean): M
   while (pending.length) {
     const node = pending.pop()!;
     if (!revealSpoilers && concealedForPreview(node)) continue;
-    for (const media of previewUploads(node)) if (!photos.has(media)) photos.set(media, '');
+    for (const media of previewUploads(node)) {
+      if (photos.has(media)) continue;
+      const alt = node.attrs?.definition === mapDefinition ? node.attrs.fallback : '';
+      photos.set(media, typeof alt === 'string' ? alt.slice(0, 160) : '');
+    }
     const id = node.attrs?.src;
     if (node.type === 'image' && typeof id === 'string' && !photos.has(id)) {
       photos.set(id, typeof node.attrs?.alt === 'string' ? node.attrs.alt.slice(0, 4096) : '');

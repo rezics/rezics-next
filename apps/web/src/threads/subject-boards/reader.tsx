@@ -2,13 +2,14 @@ import { ConversationPostVisible } from '../conversation-visibility';
 import { useContext, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { DocumentExtensionOccurrence } from '@rezics/editor/reader';
-import type { SubjectBoard, SubjectPreview } from '@rezics/document';
+import type { SubjectBoard, SubjectPreview, SubjectMap } from '@rezics/document';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { exactRevisionHref } from '../exact-revision-href';
 import type { ReplyQuoteReceiver } from '../reply-quote-blocks';
 import { BoardCompare } from './compare';
 import { downloadTemplate, readInput, reuseBoard } from './model';
+import { MapReader } from './map-reader';
 import { BoardLayout } from './layout';
 import { BoardExport } from './layout-export';
 import { Preview } from './preview';
@@ -18,6 +19,7 @@ export type BoardSource = {
   postId: string;
   revisionId: string;
   author?: string | undefined;
+  immutable?: boolean;
   reply?: ReplyQuoteReceiver | undefined;
 };
 const action = 'h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11';
@@ -116,11 +118,19 @@ function PublishedExtension({
   source,
   occurrence,
 }: {
-  data: SubjectBoard | SubjectPreview;
+  data: SubjectBoard | SubjectPreview | SubjectMap;
   source?: BoardSource | undefined;
   occurrence: DocumentExtensionOccurrence;
 }) {
   if (!useContext(ConversationPostVisible)) return null;
+  if ('markers' in data)
+    return (
+      <MapReader
+        map={data}
+        immutable={!!source?.immutable}
+        source={source && { postId: source.postId, revisionId: source.revisionId, occurrenceId: occurrence.id }}
+      />
+    );
   return 'items' in data ? (
     <PublishedBoard board={data} source={source} occurrenceId={occurrence.id} />
   ) : (
