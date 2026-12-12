@@ -28,6 +28,9 @@ Check the destination in the restore preview before continuing.
 
 ## Review a suggested save folder
 
+Open **Settings** for [built-in save discovery](save-discovery.md). Launcher can suggest an existing
+portable save folder without an extension. You can ignore the suggestion or review it before use.
+
 For an imported local game, **Game extensions** lists active game providers and the files that
 identified each [edition](extension-sdk.md#recognize-an-edition-and-suggest-saves). Close the game,
 choose **Review folder** beside a suggestion and compare its full path with the current backup folder.
@@ -95,10 +98,11 @@ process, running an automatic backup or recording a Footprint.
 - A managed open-source game shows its package, version, release and local folders in **Overview**.
   Use **Repair game** for missing launch files. The host verifies this release when starting it.
   The editor refuses managed games even if a caller submits an update directly.
-- Settings edits use native picker selections. A provider suggestion uses a separate Host review. Opening a folder takes an instance
-  ID. The host checks the stored working folder again. Launch checks the executable, working folder
-  and arguments again before spawning. Windows requires an `.exe` file.
-- A settings read checks three locations without scanning their contents. The host serializes an
+- Manual path edits use native picker selections. Built-in and extension suggestions use a separate
+  Host review. Opening a folder takes an instance ID. The host checks the stored working folder
+  again. Launch checks the executable, working folder and arguments again before spawning. Windows
+  requires an `.exe` file.
+- A settings read checks the launch and save locations and eligible portable save evidence. The host serializes an
   edit with launch and save operations for the same game. A change of location also recovers any
   interrupted restore against the previous settings. If recovery fails, the previous settings remain.
 - A failed selection or edit keeps the draft for correction. If another edit changed the stored

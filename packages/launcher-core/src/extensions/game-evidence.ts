@@ -26,7 +26,13 @@ export async function matchGame(instance: LocalInstance, game: ExtensionGame, pr
   }
 }
 
-export async function inspectGamePath(instance: LocalInstance, profile: string, path: string, kind: 'marker' | 'save') {
+export async function inspectGamePath(
+  instance: LocalInstance,
+  profile: string,
+  path: string,
+  kind: 'marker' | 'save',
+  portableDevice?: bigint,
+) {
   const base = dirname(instance.executable);
   const target = join(base, path);
   const issue = new Error(
@@ -38,6 +44,7 @@ export async function inspectGamePath(instance: LocalInstance, profile: string, 
     const executable = await lstat(instance.executable, { bigint: true });
     if (
       !executable.isFile() ||
+      (portableDevice !== undefined && (executable.dev !== portableDevice || executable.nlink !== 1n)) ||
       relative(base, await realpath(base)) ||
       pathOverlaps(target, await storagePath(profile)) ||
       (kind === 'marker' && pathOverlaps(target, instance.saveDirectory ?? join(instance.workingDirectory, 'saves')))
@@ -50,6 +57,7 @@ export async function inspectGamePath(instance: LocalInstance, profile: string, 
       const marker = current === target && kind === 'marker';
       if (
         (marker ? !info.isFile() || info.nlink !== 1n : !info.isDirectory()) ||
+        (portableDevice !== undefined && (info.dev !== portableDevice || (marker && info.size === 0n))) ||
         relative(current, await realpath(current))
       )
         throw issue;
@@ -64,6 +72,9 @@ export async function inspectGamePath(instance: LocalInstance, profile: string, 
           String(info.birthtimeNs),
           marker && String(info.ctimeNs),
           marker && String(info.size),
+          ...(portableDevice === undefined
+            ? []
+            : [String(executable.size), String(executable.ctimeNs), String(info.mtimeNs), String(info.ctimeNs)]),
         );
         return { target, identity };
       }
