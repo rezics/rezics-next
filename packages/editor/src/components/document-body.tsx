@@ -15,7 +15,7 @@ import {
 } from 'react';
 import { DocumentSpoiler } from './document-spoiler.tsx';
 import { Prose } from './prose.tsx';
-import { documentReadingExtensions } from './document-extensions.ts';
+import { documentReadingExtensions, documentReadingNode } from './document-extensions.ts';
 import { safeDocumentUrl } from './document-url.ts';
 import { safeAlignment, safeHeadingLevel } from './document-style.ts';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
@@ -347,10 +347,7 @@ export function DocumentBody({
   const hasVisibleBlocks = visibleBlocks.length > 0;
   const renderedContent = renderToReactElement({
     extensions: documentReadingExtensions,
-    content: {
-      type: 'doc',
-      content: hasVisibleBlocks ? visibleBlocks : [{ type: 'paragraph' }],
-    },
+    content: documentReadingNode(hasVisibleBlocks ? visibleBlocks : [{ type: 'paragraph' }]),
     options: {
       nodeMapping: {
         // Without the optional port, the installed extension retains its exact default markup.

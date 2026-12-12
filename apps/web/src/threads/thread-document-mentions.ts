@@ -20,13 +20,16 @@ function referencedInPost(post: Extract<ThreadPost, { availability: 'available' 
   return found;
 }
 
+const noPostMentions: DocumentMentions = Object.freeze({});
+
 function receiveMentions(
   projection: ThreadDocumentMentions | undefined,
   postAt: (pageIndex: number) => ThreadPost | undefined,
 ): DocumentMentions {
-  if (!projection || projection.state !== 'current') return {};
+  if (!projection || projection.state !== 'current' || !projection.sources.length || !projection.identities.length)
+    return noPostMentions;
   const identities = firstIdentityRows(projection.identities);
-  const resolved: Record<string, { handle: string }> = {};
+  let resolved: Record<string, { handle: string }> | undefined;
   for (const source of projection.sources) {
     const post = postAt(source.pageIndex);
     if (
@@ -42,10 +45,11 @@ function receiveMentions(
     for (const id of actualReferences) {
       const identity = identities.get(id);
       if (identity?.state === 'active' && isMentionHandle(identity.handle))
-        resolved[id] ??= { handle: identity.handle };
+        (resolved ??= {})[id] ??= { handle: identity.handle };
     }
   }
-  return resolved;
+  // The reader memo can reuse an empty result after checking the current disclosure.
+  return resolved ?? noPostMentions;
 }
 
 /** Resolve only active identities referenced by exact current posts on this admitted page. */

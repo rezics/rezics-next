@@ -2,7 +2,34 @@ import { getSchema } from '@tiptap/core';
 import { EditorState } from '@tiptap/pm/state';
 import { normalizeDocument, parseDocument, serializeDocument } from '@rezics/document';
 import { expect, test } from 'bun:test';
-import { documentExtensionsForProfile } from '../src/components/document-extensions.ts';
+import {
+  documentExtensionsForProfile,
+  documentReadingExtensions,
+  documentReadingNode,
+} from '../src/components/document-extensions.ts';
+
+test('the reader shares its extension schema but decodes each body and mark independently', () => {
+  const reference = getSchema(documentReadingExtensions);
+  const bodies = Array.from({ length: 21 }, (_, index) => {
+    const content = [
+      {
+        type: 'paragraph',
+        attrs: { id: 'block-' + index, lang: 'fr' },
+        content: [{ type: 'text', text: 'Row ' + index, marks: [{ type: 'bold' }] }],
+      },
+    ];
+    const body = documentReadingNode(content);
+    expect(body.toJSON()).toEqual(reference.nodeFromJSON({ type: 'doc', content }).toJSON());
+    expect(body.firstChild!.type.spec.draggable).toBeFalsy();
+    return body;
+  });
+  expect(new Set(bodies.map((body) => body.type.schema)).size).toBe(1);
+  expect(new Set(bodies.map((body) => body.firstChild)).size).toBe(21);
+  expect(bodies[0]!.textContent).toBe('Row 0');
+  expect(bodies[20]!.textContent).toBe('Row 20');
+  expect(() => documentReadingNode([{ type: 'unknown-application-block' }])).toThrow();
+  expect(documentReadingNode([{ type: 'paragraph' }]).textContent).toBe('');
+});
 
 test('the blocks editor exposes draggable top-level units and keeps parsing contract whitespace', () => {
   const schema = getSchema(documentExtensionsForProfile('blocks'));

@@ -13,7 +13,20 @@ import {
 } from './types.ts';
 
 export * from './types.ts';
-export * from './schema.ts';
+export {
+  blocksDocumentSchema,
+  blocksNodeNames,
+  documentSchema,
+  identifiableNodeNames,
+  markAttributes,
+  nodeAttributes,
+  schemaForProfile,
+  textDocumentSchema,
+  textNodeNames,
+  topLevelNodeNames,
+  wireNodeChecker,
+} from './schema.ts';
+export * from './published-schema.ts';
 export { DOCUMENT_TABLE_MAP_CELL_BUDGET } from './table-map-budget.ts';
 
 /** Reject data that JSON would silently omit or coerce before entering a snapshot. */

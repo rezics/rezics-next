@@ -227,6 +227,18 @@ export function ThreadPostReadingBody({
   isReaderCurrent?: () => boolean;
 }) {
   const images = useMemo(() => documentImagesForPost(documentMedia, post, pageIndex), [documentMedia, post, pageIndex]);
+  const renderImage = useCallback<NonNullable<ComponentProps<typeof DocumentBody>['renderImage']>>(
+    (occurrence) => (
+      <NativeDocumentImage
+        image={images.get(occurrence.mediaId) ?? null}
+        mediaId={occurrence.mediaId}
+        occurrence={occurrence}
+        alt={occurrence.alt}
+        locale={locale}
+      />
+    ),
+    [images, locale],
+  );
   if (post.availability !== 'available') return null;
   return (
     <PostReadingBody
@@ -238,15 +250,7 @@ export function ThreadPostReadingBody({
       document={post.body}
       mentions={mentions}
       locale={locale}
-      renderImage={(occurrence) => (
-        <NativeDocumentImage
-          image={images.get(occurrence.mediaId) ?? null}
-          mediaId={occurrence.mediaId}
-          occurrence={occurrence}
-          alt={occurrence.alt}
-          locale={locale}
-        />
-      )}
+      renderImage={renderImage}
     />
   );
 }

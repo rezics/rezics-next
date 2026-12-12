@@ -432,10 +432,7 @@ function useDraftMediaCheck(
   return { check, checking };
 }
 
-export function csrfHeaders(): HeadersInit {
-  const token = sessionCsrfToken() ?? '';
-  return { 'X-CSRF-Token': token };
-}
+export { csrfHeaders } from '../session/browser-state';
 
 export function draftFetch(body: DocumentSnapshot): typeof fetch {
   return Object.assign(

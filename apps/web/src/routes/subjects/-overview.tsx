@@ -39,6 +39,7 @@ import { shareCardPath } from '../../media/share-card';
 import { catalogueCoverReport } from '../../moderation/cover-evidence';
 import { pageHeadContext } from '../../shell/head-context';
 import { useSession } from '../../session/query';
+import { useOperationAdmission } from '../../kernel/exposure';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import type { Route } from './$id_.$slug';
@@ -99,13 +100,14 @@ export function SubjectOverview({
     ...subjectLibraryQuery(id, locale, slot === 'collections', labelResult, labelUndo, subjectPageType(page)),
     enabled: session === 'signed-in',
   });
+  const ratingAdmission = useOperationAdmission('rating.vote_get');
   const personal = useSubjectPersonalReader({
     subjectId: id,
     locale,
     view: 'overview',
     session: browserSession,
     enabled: currentReader,
-    includeOwnRating: true,
+    includeOwnRating: ratingAdmission === 'available',
   });
   const subjectReaction = useSubjectReactionReader({
     subjectId: id,
@@ -115,7 +117,10 @@ export function SubjectOverview({
     enabled: currentReader,
   });
   const reader = personal.reader;
-  const ownRating = personal.ownRating;
+  const ownRating =
+    ratingAdmission === 'denied' || ratingAdmission === 'unavailable'
+      ? { reader: personal.readerId, kind: 'unavailable' as const }
+      : personal.ownRating;
   const reactions = publicReactions ? { ...publicReactions, value: subjectReaction.ownReaction?.value ?? null } : null;
   const ratings = publicRatings;
   const location = useLocation();

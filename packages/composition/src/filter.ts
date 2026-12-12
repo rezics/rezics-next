@@ -1,4 +1,5 @@
-import Type, { type TSchema } from 'typebox';
+import type { TSchema } from 'typebox/type';
+import * as Type from './schema-builders.ts';
 import { SUBJECT_ID_PATTERN } from './strings.ts';
 import type { CompositionDocument, CompositionNode, CompositionRegistry, CompositionViolation } from './registry.ts';
 import {

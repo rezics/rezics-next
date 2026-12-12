@@ -15,8 +15,9 @@ import { SearchInputRecovery } from './search-input-recovery';
 import { correctSearchInput, removeSearchInput, searchUrlIntake, type SearchLoaderDeps } from './search-params';
 import { SEARCH_VISIT_ADDRESS_CHARACTER_LIMIT } from './search-input/intake';
 import { searchOverlayHref, searchOverlayHrefForState, type SearchOverlayAddress } from './search-overlay-address';
+import { loadSearchResultsView } from './search-overlay-code';
 
-const SearchPage = lazy(() => import('./search').then(({ SearchPage }) => ({ default: SearchPage })));
+const SearchPage = lazy(loadSearchResultsView);
 
 /** Own the current search visit beside the header form. */
 export function SearchOverlay({ address }: { address: SearchOverlayAddress }) {

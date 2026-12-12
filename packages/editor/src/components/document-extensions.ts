@@ -1,6 +1,6 @@
-import { Mark, Node, mergeAttributes, type Extensions } from '@tiptap/core';
+import { Mark, Node, getSchema, mergeAttributes, type Extensions } from '@tiptap/core';
 import type { TagParseRule, ParseRule } from '@tiptap/pm/model';
-import type { DocumentProfile } from '@rezics/document';
+import type { DocumentNode, DocumentProfile } from '@rezics/document';
 import { blocksNodeNames, markAttributes, textNodeNames } from '@rezics/document';
 import { safeDocumentUrl } from './document-url.ts';
 import {
@@ -772,6 +772,14 @@ export const documentExtensions: Extensions = [
 export const documentReadingExtensions: Extensions = documentExtensions.map((extension) =>
   extension instanceof Node && extension.config.draggable ? extension.extend({ draggable: false }) : extension,
 );
+
+let readingSchema: ReturnType<typeof getSchema> | undefined;
+
+/** Only the static reader grammar is shared. Decode a new tree for every supplied body. */
+export function documentReadingNode(blocks: readonly DocumentNode[]) {
+  const schema = (readingSchema ??= getSchema(documentReadingExtensions));
+  return schema.nodeFromJSON({ type: 'doc', content: blocks });
+}
 
 /** Select only the node names admitted by a document profile. */
 export function documentExtensionsForProfile(profile: DocumentProfile): Extensions {

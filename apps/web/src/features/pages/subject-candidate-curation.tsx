@@ -4,7 +4,7 @@ import { candidateSession, useCatalogueLifetime } from '../../subject/candidate-
 import { useLocation } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { csrfHeaders } from '../../threads/composer';
+import { csrfHeaders } from '../../session/browser-state';
 import { confirmSubjectCandidate, readSubjectCandidates } from './curate-actions';
 import { changeOwnContribution, rereadOwnContribution } from '../catalogue/contribution-lifecycle-actions';
 import { editorRequest } from '../catalogue/editor-request';
