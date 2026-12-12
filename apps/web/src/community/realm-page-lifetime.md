@@ -123,8 +123,8 @@ hydration; this local boundary supplies neither native viewer currentness nor pr
 
 ## Selected shelf return
 
-Both Realm addresses accept `node=characters` or `node=publications` with the supplying shelf’s opaque
-`cursor`. A row fragment can restore focus. An obsolete board coordinate alone leaves the reader on
+Both Realm addresses accept `node=characters`, `node=works`, `node=concepts` or `node=publications` with
+the supplying shelf’s opaque `cursor`. A row fragment can restore focus only within its own category or publication list. An obsolete board coordinate alone leaves the reader on
 Home, whether or not the Realm has a catalogue.
 
 The selected return window replaces the shelf in one read without scanning earlier pages. Row links
@@ -197,7 +197,7 @@ focus the schedule heading when present. A withheld Edition offers neither link.
 Following the [forum and reading references](../../../../ref/web/reference-structure.md), put Tags, any
 admitted Polls and, [when configured](realm-catalogue-navigation.md#a-community-visit), Categories
 beside Recent discussions. On a complete, empty public Home, place these
-links in the empty result instead. Preserve the [discussion continuation and return](realm-catalogue-navigation.md#realm-discussions-and-characters).
+links in the empty result instead. Preserve the [discussion continuation and return](realm-catalogue-navigation.md#realm-discussions-and-categories).
 For a configured Realm, the reading area distinguishes the complete Catalogue from Publications.
 It may preview up to two published subjects already disclosed by Home. Each opens with the same Realm and Home return address.
 Never infer catalogue membership, ordering or totals from that selection. Place reading and About beside
