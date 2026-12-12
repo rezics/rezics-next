@@ -28,7 +28,7 @@ import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
-import { useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { PageHeading } from './page-heading';
 import { RouteState } from './route-state';
 import { HeaderSearchFilterProvider } from '../search/header-search/filter-region';
@@ -174,13 +174,13 @@ function NavigationColumn({ visit, session }: { visit: NavigationVisit; session:
       <div
         data-shell-rail-divider
         data-collapsed={!open || undefined}
-        className="fixed start-(--sidebar-width) top-(--shell-rail-top) bottom-0 z-20 -ms-px w-px bg-foreground/40 dark:bg-foreground/25 transition-[inset-inline-start,top] duration-200 ease-out data-collapsed:start-8 motion-reduce:transition-none"
+        className="fixed start-(--sidebar-width) top-(--shell-rail-top) bottom-0 z-20 -ms-px w-px bg-black/20 dark:bg-white/25 transition-[inset-inline-start,top] duration-200 ease-out data-collapsed:start-8 motion-reduce:transition-none"
       >
         <Button
           type="button"
           variant="outline"
-          size="icon"
-          className="ui-touch-target absolute start-full top-3 -translate-x-1/2 bg-background shadow-xs dark:bg-background"
+          size="icon-sm"
+          className="ui-touch-target absolute start-0 top-5 -translate-x-1/2 rounded-full border-black/50 bg-background! bg-clip-border shadow-[0_1px_2px_rgb(0_0_0/0.25)] hover:border-black disabled:opacity-100 dark:border-white/50 dark:hover:border-white"
           data-shell-rail-toggle
           disabled={!hydrated}
           aria-expanded={open}
@@ -676,6 +676,7 @@ function ShellContent({
       <PhoneNavigationClearance>
         <HeaderSearchFilterProvider>
           <SidebarProvider
+            style={{ '--sidebar-width': '17rem' } as CSSProperties}
             className="flex-col [--shell-rail-top:var(--shell-header-height)] [--sidebar:var(--background)] [--sidebar-foreground:var(--foreground)] [--sidebar-accent:var(--accent)] [--sidebar-accent-foreground:var(--accent-foreground)] has-[>[data-zone-header-state=hidden]]:[--shell-rail-top:0px]"
             open={!railCollapsed}
             onOpenChange={(open) => {

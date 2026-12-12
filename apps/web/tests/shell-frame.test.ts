@@ -234,19 +234,32 @@ test(
       const wide = await open('/en', { storageState: themed(origin, theme) });
       const divider = wide.locator('[data-shell-rail-divider]');
       const checkDivider = async () => {
-        const edge = await divider.evaluate((line) => {
+        await divider.getByRole('button').hover();
+        const edge = await divider.evaluate(async (line) => {
+          const button = line.querySelector('button')!;
+          await Promise.all(button.getAnimations().map((animation) => animation.finished));
+          const surface = document.createElement('span');
+          surface.style.backgroundColor = 'var(--background)';
+          line.append(surface);
+          const background = getComputedStyle(surface).backgroundColor;
+          surface.remove();
           const rect = line.getBoundingClientRect();
-          const toggle = line.querySelector('button')!.getBoundingClientRect();
+          const toggle = button.getBoundingClientRect();
           return {
             width: rect.width,
             above: toggle.top - rect.top,
+            toggleWidth: toggle.width,
+            fill: getComputedStyle(button).backgroundColor,
+            background,
             below: window.innerHeight - rect.bottom,
             offset: rect.x + rect.width / 2 - toggle.x - toggle.width / 2,
             color: getComputedStyle(line).backgroundColor,
           };
         });
         expect(edge.width, theme).toBe(1);
-        expect(edge.above, theme).toBeGreaterThan(0);
+        expect(edge.above, theme).toBe(20);
+        expect(edge.toggleWidth, theme).toBe(32);
+        expect(edge.fill, theme).toBe(edge.background);
         expect(edge.below, theme).toBe(0);
         expect(Math.abs(edge.offset), theme).toBeLessThanOrEqual(0.5);
         expect(edge.color, theme).not.toBe('rgba(0, 0, 0, 0)');
