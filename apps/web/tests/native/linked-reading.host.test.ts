@@ -154,12 +154,28 @@ async function timed(
     const requests = (await stack.sampleKernelRequests()).slice(requestStart).filter((r) => !r.fixtureRequest);
     const refused = requests.filter((request) => (request.responseStatus ?? 0) >= 400);
     const document = await diagnostics(page).catch(() => null);
+    const threadPaths =
+      trial.journey === 'F2'
+        ? requests
+            .filter((r) => r.method === 'GET' && r.url.startsWith('/v1/threads/'))
+            .map((r) => ({
+              route: r.url
+                .split('?')[0]!
+                .replace(/[a-f0-9-]{32,}/g, ':id')
+                .slice(0, 120),
+              account: !!r.authorization,
+              status: r.responseStatus,
+            }))
+        : undefined;
+    const deniedWindow =
+      ok && threadPaths?.some((r) => r.route.endsWith('/reading-page') && r.status !== undefined && r.status >= 400);
     console.info(
       'linked-reading-step',
       JSON.stringify({
         ...trial,
         action,
-        ok,
+        ok: ok && !deniedWindow,
+        threadPaths,
         elapsed,
         document,
         requests: requests.length,
@@ -179,6 +195,7 @@ async function timed(
         }),
       }),
     );
+    if (deniedWindow) throw new Error('A reading-page response refused the selected window');
   }
 }
 
@@ -225,8 +242,11 @@ async function openView(page: Page, id: string, name: string) {
           .locator(`a[href*="/subjects/${id}/"][href*="/sources"]`)
           .filter({ hasText: 'Explain selected facts and sources' })
       : page.locator(`[data-slot="view-tabs"] a[href*="/subjects/${id}/"][data-view="${name}"]`);
+  await link.first().waitFor({ state: 'attached' });
   const shown = link.filter({ visible: true }).first();
-  const disclosure = page.locator('details:not([open])').filter({ has: link, visible: true }).first();
+  // More contains only the anchor, while the reading tools can contain the complete navigation.
+  const destination = name === 'sources' ? link : page.locator(`a[href*="/subjects/${id}/"][data-view="${name}"]`);
+  const disclosure = page.locator('details:not([open])').filter({ has: destination, visible: true }).first();
   const closed = !(await shown.isVisible()) && (await disclosure.count()) > 0;
   const original = closed ? await disclosure.elementHandle() : null;
   try {
@@ -392,15 +412,31 @@ async function readReply(page: Page, view: View, visit: number, window: ReplyWin
     await page.waitForURL((url) => url.searchParams.get('post') === window.target.id);
     await visible(post.getByText(window.targetText, { exact: true }));
   });
+  const memberReady = (row: Locator) =>
+    visible(row.locator('button[data-slot="reaction-vote-button"]:enabled:not([aria-disabled="true"])'));
+  let documentStart: number | undefined;
   await timed(page, trial, 'next-window', async () => {
+    if (view.member) {
+      await memberReady(post);
+      documentStart = await page.evaluate(() => performance.timeOrigin);
+    }
     await page.getByRole('link', { name: 'Next page', exact: true }).click();
-    await visible(page.locator(`#post-${window.expected[20]}`));
+    const next = page.locator(`#post-${window.expected[20]}`);
+    await visible(next);
+    if (view.member) {
+      await memberReady(next);
+      expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart);
+    }
     expect(await post.count()).toBe(0);
   });
   await timed(page, trial, 'return-to-reply', async () => {
     await page.goBack({ waitUntil: 'commit' });
     await page.waitForURL((url) => url.searchParams.get('post') === window.target.id);
     await visible(post.getByText(window.targetText, { exact: true }));
+    if (view.member) {
+      await memberReady(post);
+      expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart);
+    }
   });
 }
 

@@ -1,4 +1,5 @@
 import { writeFileSync } from 'node:fs';
+import { libraryStateDisplay } from '../src/library-state-display.ts';
 import { compileCatalogue } from '../src/compile.ts';
 import { bundledSources } from '../src/bundled.ts';
 
@@ -13,6 +14,7 @@ const display = {
   typeDescriptions: Object.fromEntries(
     Object.entries(release.types).flatMap(([id, type]) => (type.descriptions ? [[id, type.descriptions]] : [])),
   ),
+  libraryStateLabels: libraryStateDisplay(release),
   legacyCopyStatusLabels: Object.fromEntries((legacyCopy?.statuses ?? []).map(({ id, labels }) => [id, labels])),
 };
 writeFileSync(new URL('../release/display.json', import.meta.url), `${JSON.stringify(display, null, 2)}\n`);

@@ -51,11 +51,15 @@ async function cacheProof() {
     console.info('search-startup-cache', JSON.stringify(observation));
     if (fingerprinted) {
       expect(response.status).toBe(200);
+      expect(header).toBe('public, max-age=31536000, immutable');
       expect(bytes.byteLength).toBeGreaterThan(0);
       expect(response.headers.has('set-cookie')).toBe(false);
     } else {
       expect(header?.includes('immutable') ?? false).toBe(false);
-      if (kind !== 'missing') expect(response.status).toBe(200);
+      if (kind === 'missing') {
+        expect(response.status).toBe(302);
+        expect(header).toContain('no-store');
+      } else expect(response.status).toBe(200);
     }
   }
 }

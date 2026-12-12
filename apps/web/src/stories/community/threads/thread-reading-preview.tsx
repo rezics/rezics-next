@@ -5,7 +5,7 @@ import { ThreadReading } from '../../../threads/thread-reading';
 import { AuthoringDepartureProvider } from '../../../threads/authoring-departure';
 import type { ThreadPost } from '../../../threads/thread-page';
 import { ThreadReadingHeader, ThreadReadingPost } from '../../../threads/thread-page-view';
-import { threadPageQuery, threadPersonalQuery } from '../../../threads/thread-queries';
+import { needsThreadReviewVotes, threadPageQuery, threadPersonalQuery } from '../../../threads/thread-queries';
 import { useSession } from '../../../session/query';
 import { SignInPrompt } from '../../../threads/composer';
 import { AppShell, ErrorPage, NotFoundPage } from '../../../shell/shell';
@@ -73,7 +73,7 @@ function Connected({ state }: { state: ReadingState }) {
       id,
       undefined,
       postIds.length ? postIds : (loaded?.posts.posts.map((post) => post.id) ?? []),
-      { readReactions: !loaded?.composed },
+      { readReactions: !loaded?.composed, readReviewVotes: needsThreadReviewVotes(loaded) },
     ),
     enabled: session === 'signed-in' && loaded !== undefined,
   });
