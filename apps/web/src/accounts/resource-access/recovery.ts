@@ -137,7 +137,8 @@ export class AccessRecovery {
   private async readWindow(movement: StagedWindowRead, allowPending = false) {
     if (!this.active || this.state.busy || (!allowPending && this.state.pending)) return false;
     const generation = ++this.generation;
-    this.update({ busy: true, page: { status: 'loading' } });
+    // A foreground read leaves the admitted window visible. Writes still retire old facts before readback.
+    this.update({ busy: true, page: this.state.page.status === 'ready' ? this.state.page : { status: 'loading' } });
     const page = await this.current(movement.cursor);
     if (!this.owns(generation)) return false;
     if (page.status === 'ready') this.windows.admitReady();

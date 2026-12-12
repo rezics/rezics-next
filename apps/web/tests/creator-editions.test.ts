@@ -250,10 +250,13 @@ test('A creator recognizes a bounded edition list item by authorized document or
   expect(source.recognition?.revisionId).toBe(revisionId);
   expect(source.recognition?.subjects[0]?.label?.value).toBe('夜の航路');
   const selection = renderToStaticMarkup(createElement(EditionPublication, { controller: fixture.controller }));
-  expect(selection).toContain('lang="ja"');
-  expect(selection).toMatch(new RegExp(`<option[^>]*value="${subjectId}"[^>]*>夜の航路</option>`));
-  expect(selection).not.toContain(`>${subjectId}</option>`);
+  expect(selection).toContain('role="combobox"');
+  expect(selection).toContain(m.edition_publication_choose_subject());
   fixture.controller.chooseSubject(subjectId);
+  const chosen = renderToStaticMarkup(createElement(EditionPublication, { controller: fixture.controller }));
+  expect(chosen).toContain('lang="ja"');
+  expect(chosen).toContain('夜の航路');
+  expect(chosen).toContain(m.rw_editions_go_to_actions());
   await fixture.controller.create();
 
   const listApi = createNativeCreatorEditionsApi('https://kernel.example', fixture.fetcher);
@@ -287,7 +290,7 @@ test('A creator recognizes a bounded edition list item by authorized document or
   controller.acceptReview();
   expect(review()).toContain(m.edition_identity_withheld());
   expect(review()).not.toContain('夜の航路');
-  expect(review()).toMatch(/type="checkbox"[^>]*disabled=""/);
+  expect(review()).toMatch(/<[^>]*role="checkbox"(?=[^>]*disabled)[^>]*>|<[^>]*disabled[^>]*role="checkbox"[^>]*>/);
   expect(review()).toContain(m.edition_publication_refresh());
   fixture.restoreIdentity();
   await controller.refresh();

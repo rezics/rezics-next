@@ -61,23 +61,23 @@ export function ImportReviewHeader({
   help?: string;
 }) {
   return (
-    <header className="min-w-0 space-y-2">
+    <header className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 [overflow-wrap:anywhere]">
       <h2 className="text-xl font-semibold">{m.library_import_review()}</h2>
-      {help ? <p className="text-sm text-muted-foreground">{help}</p> : null}
       <p
         ref={statusRef}
         role="status"
         tabIndex={-1}
-        className="rounded-sm focus-visible:outline-2 focus-visible:outline-ring"
+        className="scroll-mt-24 rounded-sm text-sm font-medium tabular-nums focus-visible:outline-2 focus-visible:outline-ring"
         data-import-review-status
       >
         {status}
       </p>
+      {help ? <p className="basis-full text-sm text-muted-foreground">{help}</p> : null}
     </header>
   );
 }
 
-const actionClass = 'h-auto min-h-7 max-w-full shrink whitespace-normal [overflow-wrap:anywhere]';
+const actionClass = 'h-auto min-h-11 max-w-full shrink whitespace-normal [overflow-wrap:anywhere]';
 
 export function ImportPageNavigation({
   position,
@@ -99,10 +99,15 @@ export function ImportPageNavigation({
   onNext: () => void;
 }) {
   return (
-    <nav className="space-y-2" aria-label={m.library_import_page_navigation()}>
-      <p className="text-sm text-muted-foreground">{help ?? m.library_import_page_navigation_help()}</p>
+    <nav
+      className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-2 border-y py-3"
+      aria-label={m.library_import_page_navigation()}
+    >
+      <p className="min-w-0 flex-1 basis-52 text-sm text-muted-foreground">
+        {help ?? m.library_import_page_navigation_help()}
+      </p>
       {position.atRetainedEdge ? <p role="status">{m.library_import_page_history_edge()}</p> : null}
-      <div className="flex flex-wrap gap-3">
+      <div className="flex min-w-0 flex-wrap gap-2">
         <Button
           type="button"
           variant="outline"
@@ -133,7 +138,11 @@ export function ImportPageNavigation({
 
 export function ImportPageReadRecovery({ busy, onRetry }: { busy: boolean; onRetry: () => void }) {
   return (
-    <div className="space-y-2 rounded-md border p-3" role="group" aria-label={m.library_import_page_retry()}>
+    <div
+      className="flex flex-wrap items-center gap-3 border-l-2 border-primary pl-4 text-sm"
+      role="group"
+      aria-label={m.library_import_page_retry()}
+    >
       <p role="status">{m.library_import_page_read_failed()}</p>
       <Button type="button" variant="outline" className={actionClass} disabled={busy} onClick={onRetry}>
         {m.library_import_page_retry()}

@@ -16,13 +16,21 @@ function ChangesRoute() {
   const locale = getLocale();
   const currentHref = `/${encodeURIComponent(locale)}/subjects/${encodeURIComponent(id)}`;
   return (
-    <>
+    <div className="mx-auto w-full min-w-0 max-w-4xl space-y-3">
       {via && (
-        <a className="underline underline-offset-4" href={via}>
+        <a
+          className="inline-flex min-h-11 max-w-full items-center wrap-anywhere text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+          href={via}
+        >
           {m.release_fidelity_origin()}
         </a>
       )}
-      <SubjectChangesSession id={id} locale={locale} currentHref={currentHref} />
-    </>
+      <SubjectChangesSession
+        key={JSON.stringify([id, locale, via])}
+        id={id}
+        locale={locale}
+        currentHref={currentHref}
+      />
+    </div>
   );
 }

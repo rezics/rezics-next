@@ -58,8 +58,13 @@ export const Overflow: Story = {
     const field = canvasElement.querySelector('[id="profile-fact-wdt%3AP106"]')!.parentElement!;
     await userEvent.click(within(field).getByRole('button', { name: m.people_facts_browse() }));
     await userEvent.click(within(field).getByRole('button', { name: m.people_facts_next() }));
+    await expect(field.querySelector('h4')).toHaveFocus();
     await expect(within(field).getByText('Condition 21')).toBeVisible();
     await expect(canvas.getByText(m.people_facts_scope())).toBeVisible();
+    await userEvent.type(within(field).getByRole('searchbox'), 'Condition 43');
+    await expect(within(field).getByText(m.people_facts_empty())).toBeVisible();
+    await userEvent.click(within(field).getByRole('button', { name: m.people_facts_reset() }));
+    await expect(within(field).getByText('Condition 21')).toBeVisible();
   },
 };
 export const LocalAdmissionUnavailable: Story = { args: { oversized: true } };

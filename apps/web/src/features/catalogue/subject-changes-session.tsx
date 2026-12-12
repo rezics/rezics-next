@@ -57,9 +57,20 @@ export const SubjectChangesSession = candidateSession(function SubjectChangesSes
   }>({ checked: false });
   useEffect(() => {
     if (embedded) return;
-    const visit = lease ? takeSubjectChangesReturn(id, lease.reader) : undefined;
-    setRestored({ ...(lease ? { lease } : {}), checked: true, ...(visit ? { visit } : {}) });
-  }, [embedded, id, lease]);
+    const visit = lease ? takeSubjectChangesReturn(id, lease.reader, locale) : undefined;
+    // Replaying the mount effect must not consume a second return or drop the first one.
+    setRestored((previous) => {
+      if (
+        !visit &&
+        lease &&
+        previous.lease === lease &&
+        previous.visit?.subject === id &&
+        previous.visit.locale === locale
+      )
+        return previous;
+      return { ...(lease ? { lease } : {}), checked: true, ...(visit ? { visit } : {}) };
+    });
+  }, [embedded, id, lease, locale]);
   const transport = useMemo(() => {
     const headers = observed.csrfToken ? { 'X-CSRF-Token': observed.csrfToken } : {};
     const address = () => {

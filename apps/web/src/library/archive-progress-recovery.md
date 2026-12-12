@@ -15,6 +15,10 @@ composes current profile choices, existing independent measure presentation and 
 review resolves direct membership for the displayed ten IDs; final selection stays explicit and capped at twenty.
 No archived count, date, profile pin or revision becomes a current native operand.
 
+Progress intake checks its 32 MiB limit before reading the file or offering completed archive reuse. Selecting an
+occurrence brings its mapping into focus if the reader has kept focus on the selection. No selection or mapping
+is inferred from a sparse page.
+
 One occurrence, review and confirmation creates one Session. Recovery reads the actual native result after apply;
 recoverable replies hide facts until original checkpoint reconciliation. Cancellation and evidence removal preserve
 accepted Sessions. The mounted visit keeps unresolved operands for explicit retry and blocks voluntary departure

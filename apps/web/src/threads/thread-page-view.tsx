@@ -3,7 +3,7 @@ import { ThreadPublicationPin } from '../community/realm-community/publication-c
 import { subjectPublicationReturn } from '../features/pages/subject-community-navigation';
 import { FavoriteButton, ThreadFavoriteProvider } from '../favorites/entry';
 import { RemovedPost } from './post-removed';
-import { ReplyContext, type ReplyParents } from './reply-context';
+import { ReplyContext, type ReplyParentReader, type ReplyParents } from './reply-context';
 import { draftFetch, InlinePostEditor, SignInPrompt } from './composer';
 import { erasePost, restorePost as restorePostAction, revisePost, type WriteFailure } from './actions';
 import type { ThreadSubject } from './subjects';
@@ -806,7 +806,7 @@ export function ThreadReadingPost({
   onPageRefresh: (reason?: ThreadPageRefreshReason) => Promise<ThreadReadingPage | undefined>;
   onOpeningPostChange: (restored: boolean) => void;
   replyParents: ReplyParents;
-  replyParentReader?: import('../../threads/reply-context').ReplyParentReader | undefined;
+  replyParentReader?: ReplyParentReader | undefined;
   replyCount?: ConversationReplyCount | undefined;
   firstReplyAnchor?: string | undefined;
   replyPending: boolean;

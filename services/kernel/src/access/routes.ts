@@ -29,6 +29,7 @@ import {
 } from './preferences.ts';
 import { AccessUnavailableError, throwAccessUnavailable } from './unavailable.ts';
 import { NOTIFICATION_KINDS, type Notifications, type NotificationsPatch } from './notification-kinds.ts';
+import { launcherPreferencesSchema } from './launcher-preferences-schema.ts';
 import { customMethod } from '../http/custom-method.ts';
 import { ProblemError, problemSchema } from '../http/problem.ts';
 import { defineRateLimit } from '../http/rate-limit.ts';
@@ -491,6 +492,7 @@ function preferences() {
         ...preferenceValues,
         shelf: shelf(),
         editor: editorPreferenceSchema(),
+        launcher: launcherPreferencesSchema,
         notifications: notifications(),
         version: t.Integer({ minimum: 0 }),
         page: preferencePage,
@@ -1257,6 +1259,7 @@ export function accessRoutes(
               suitability: t.Optional(preferenceValues.suitability),
               shelf: t.Optional(nullable(shelfPatch())),
               editor: t.Optional(nullable(editorPreferenceSchema(true))),
+              launcher: t.Optional(nullable(launcherPreferencesSchema)),
               notifications: t.Optional(nullable(notificationsPatch())),
             },
             closed,

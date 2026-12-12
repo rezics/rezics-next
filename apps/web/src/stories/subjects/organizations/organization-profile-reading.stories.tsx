@@ -1,4 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { m } from '../../../paraglide/messages.js';
 import { PeopleReadingPage } from '../../people-reading-page';
 
 const meta = {
@@ -18,6 +20,26 @@ const meta = {
 } satisfies Meta<typeof PeopleReadingPage>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const Complete: Story = {};
+export const Complete: Story = {
+  play: async ({ canvasElement }) => {
+    const title = await within(canvasElement).findByRole('heading', { name: m.organization_reader_title() });
+    const profile = title.closest<HTMLElement>('[data-slot="organization-reader"]')!;
+    const reading = within(profile);
+    const works = await reading.findByRole('link', { name: m.subject_works() });
+    await expect((works as HTMLAnchorElement).pathname).toMatch(/\/works$/);
+    await expect((reading.getByRole('link', { name: m.subject_relations() }) as HTMLAnchorElement).pathname).toMatch(
+      /\/relations$/,
+    );
+    const inspect = profile.querySelector<HTMLButtonElement>('button[data-organization-property="wdt:P1365"]')!;
+    inspect.focus();
+    await userEvent.keyboard('{Enter}');
+    const evidence = await reading.findByRole('region', { name: m.organization_reader_inspect() });
+    await expect(evidence).toHaveFocus();
+    await expect(evidence).toHaveTextContent('1999');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(inspect).toHaveFocus());
+    await expect(inspect).toHaveAttribute('aria-expanded', 'false');
+  },
+};
 export const SparseFacts: Story = { args: { state: 'sparse' } };
 export const IndependentRelationFailure: Story = { args: { state: 'relation-failure' } };

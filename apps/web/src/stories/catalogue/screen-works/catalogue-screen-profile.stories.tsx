@@ -1,7 +1,11 @@
+import { anime } from '../../../kernel/fixtures/anime-showcase';
+import { selectAnimeShowcase } from '../../../kernel/fake/anime-showcase';
+import { subjectHref } from '../../../subject/subject-href';
 import { chooseSelectValue } from '../../select-option';
 import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
+import { SpecialistVisit } from '../../../features/catalogue/specialist-profile';
 import { ScreenProfile } from '../../../features/catalogue/screen-profile-view';
 import { screenName } from '../../../features/catalogue/screen-profile';
 import { screenProfileFixture, type ScreenScenario } from '../../../kernel/fake/catalogue-screen-profile';
@@ -27,33 +31,38 @@ function ScreenStory({
     [scenario, locale, correction, type],
   );
   return (
-    <PatternStory path="/catalogue/screen" visitor={scenario === 'signed-out' ? 'Signed Out' : 'Signed In'}>
+    <PatternStory
+      path={correction ? `/subjects/${fixture.id}/the-observatory/screen` : '/catalogue/screen'}
+      visitor={scenario === 'signed-out' ? 'Signed Out' : 'Signed In'}
+    >
       <AppShell>
-        <ScreenProfile
-          locale={locale}
-          id={correction ? fixture.id : undefined}
-          session={scenario === 'signed-out' ? 'signed-out' : 'signed-in'}
-          transport={fixture.transport}
-          onNavigate={() => {
-            /* Keep the exact ordinary-reader link visible. */
-          }}
-          search={async () => [
-            {
-              id: '00000000-0000-4000-8000-000000000301',
-              title: 'Observatory season',
-              types: ['schema:TVSeason'],
-              typeLabel: 'Season',
-              cover: null,
-            },
-            {
-              id: '00000000-0000-4000-8000-000000000302',
-              title: 'A. Observer',
-              types: ['schema:Person'],
-              typeLabel: 'Person',
-              cover: null,
-            },
-          ]}
-        />
+        <SpecialistVisit>
+          <ScreenProfile
+            locale={locale}
+            id={correction ? fixture.id : undefined}
+            session={scenario === 'signed-out' ? 'signed-out' : 'signed-in'}
+            transport={fixture.transport}
+            onNavigate={() => {
+              /* Keep the exact ordinary-reader link visible. */
+            }}
+            search={async () => [
+              {
+                id: '00000000-0000-4000-8000-000000000301',
+                title: 'Observatory season',
+                types: ['schema:TVSeason'],
+                typeLabel: 'Season',
+                cover: null,
+              },
+              {
+                id: '00000000-0000-4000-8000-000000000302',
+                title: 'A. Observer',
+                types: ['schema:Person'],
+                typeLabel: 'Person',
+                cover: null,
+              },
+            ]}
+          />
+        </SpecialistVisit>
       </AppShell>
     </PatternStory>
   );
@@ -180,10 +189,48 @@ export const Route: Story = {
   },
 };
 export const CurrentRoute: Story = {
-  render: () => <PageStory visitor="Signed In" path="/subjects/01a1773a-f700-7072-b9eb-3c03e51c0440/mushishi/screen" />,
+  globals: { locale: 'en' },
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={`${subjectHref(anime, getLocale()).href}/screen`}
+      prepareFixture={() => {
+        selectAnimeShowcase('rich');
+        return () => selectAnimeShowcase();
+      }}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const heading = await canvas.findByRole('heading', { name: anime.label, level: 2 });
+    await expect(within(heading).getByRole('link')).toHaveAttribute('href', subjectHref(anime, getLocale()).href);
+    const task = await within(heading.closest('article')!).findByText(m.screen_credits_parts(), {
+      selector: 'summary',
+    });
+    task.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(task.closest('details')).toHaveAttribute('open');
+    await userEvent.keyboard('{Enter}');
+    await expect(task).toHaveFocus();
+  },
 };
 export const Ready: Story = {};
 export const Loading: Story = { args: { scenario: 'loading' } };
+export const PublicEpisode: Story = {
+  args: { correction: true, type: 'schema:Episode', scenario: 'signed-out' },
+  globals: { locale: 'en' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const title = await canvas.findByRole('heading', { name: m.candidate_current() });
+    const link = within(title.closest('article')!).getByRole('link', { name: m.account_sign_in() });
+    await expect(new URL(link.getAttribute('href')!, 'https://example.test').searchParams.get('return_to')).toContain(
+      '/the-observatory/screen',
+    );
+    await expect(canvasElement.querySelector('[data-slot="specialist-task"]')).toBeNull();
+    await expect(title).toBeVisible();
+  },
+};
 export const CorrectionLoading: Story = { args: { correction: true, scenario: 'loading' } };
 export const Empty: Story = { args: { scenario: 'empty' } };
 export const SignedOut: Story = { args: { scenario: 'signed-out' } };
@@ -271,12 +318,23 @@ export const Partial: Story = {
 };
 async function proposeDate({ canvasElement }: { canvasElement: HTMLElement }, partial = false) {
   const canvas = within(canvasElement);
+  const facts = await canvas.findByText(m.facts_title(), { selector: 'summary' });
+  facts.focus();
+  await userEvent.keyboard('{Enter}');
+  await expect(facts.closest('details')).toHaveAttribute('open');
   const heading = (await canvas.findAllByRole('heading', { name: field('schema:datePublished') })).at(-1)!;
   const row = within(heading.closest('section')!);
   await userEvent.click(row.getByRole('button', { name: m.facts_edit_field() }));
   const date = row.getByRole('textbox', { name: m.correction_year() });
   await userEvent.clear(date);
   await userEvent.type(date, '2026');
+  await userEvent.click(facts);
+  const classification = canvas.getByText(m.screen_classification(), { selector: 'summary' });
+  await userEvent.click(classification);
+  await expect(classification.closest('details')).toHaveAttribute('open');
+  await userEvent.click(classification);
+  await userEvent.click(facts);
+  await expect(date).toHaveValue('2026');
   if (partial) {
     const languageHeading = canvas.getByRole('heading', { name: field('schema:inLanguage') });
     const languageRow = within(languageHeading.closest('section')!);

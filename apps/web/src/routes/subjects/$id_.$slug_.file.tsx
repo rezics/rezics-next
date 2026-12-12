@@ -1,3 +1,4 @@
+import { SpecialistVisit } from '../../features/catalogue/specialist-profile';
 import { createFileRoute, notFound, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
@@ -130,19 +131,21 @@ function FileRoute() {
   const originMatchesSubject = origin.kind === 'valid' && origin.origin.subject.toLowerCase() === id.toLowerCase();
   const parsedOrigin = originMatchesSubject ? origin.origin : undefined;
   return (
-    <CatalogueFileProfileSession
-      id={id}
-      locale={getLocale()}
-      context={parsedOrigin?.context}
-      realm={parsedOrigin?.realm}
-      origin={parsedOrigin}
-      originInvalid={origin.kind === 'invalid' || (origin.kind === 'valid' && !originMatchesSubject)}
-      restartWithoutOrigin={origin.kind === 'absent'}
-      returnHref={(origin.kind === 'valid' ? origin.origin.returnHref : undefined) ?? via}
-      returnSourceId={fileSource}
-      initialReview={
-        origin.kind === 'absent' && reviewProperty && candidate ? { property: reviewProperty, candidate } : undefined
-      }
-    />
+    <SpecialistVisit>
+      <CatalogueFileProfileSession
+        id={id}
+        locale={getLocale()}
+        context={parsedOrigin?.context}
+        realm={parsedOrigin?.realm}
+        origin={parsedOrigin}
+        originInvalid={origin.kind === 'invalid' || (origin.kind === 'valid' && !originMatchesSubject)}
+        restartWithoutOrigin={origin.kind === 'absent'}
+        returnHref={(origin.kind === 'valid' ? origin.origin.returnHref : undefined) ?? via}
+        returnSourceId={fileSource}
+        initialReview={
+          origin.kind === 'absent' && reviewProperty && candidate ? { property: reviewProperty, candidate } : undefined
+        }
+      />
+    </SpecialistVisit>
   );
 }

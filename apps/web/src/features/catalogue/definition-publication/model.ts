@@ -221,6 +221,11 @@ export function publishBody(
   return context ? { extension: document } : { release: document };
 }
 
+/** A first extension has no activation head even when the preview includes its base release. */
+export function reviewedHead(preview: PublicationPreview) {
+  return preview.reconciliation ? preview.reconciliation.current : preview.current;
+}
+
 export function activateBody(expectedHead: number | null): { expected_head: number | null } {
   return { expected_head: expectedHead };
 }

@@ -1,6 +1,7 @@
 import { ContentItemHeading } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId, type ReactNode } from 'react';
+import { isLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
 import type { InitialSubject, TermDraft } from './create-subject';
 
@@ -19,7 +20,7 @@ export function CreateTermsReview({
   editTerm?: EditCreateTerm;
 }) {
   const id = useId();
-  const options = { locale: locale as never };
+  const options = { locale: isLocale(locale) ? locale : 'en' };
   const languages = new Set([
     ...Object.keys(terms.labels),
     ...Object.keys(terms.descriptions ?? {}),
@@ -44,7 +45,7 @@ export function CreateTermsReview({
           const languageId = `${id}-language-${index}`;
           const label = terms.labels[language];
           const description = terms.descriptions?.[language];
-          const aliases = terms.aliases?.[language];
+          const aliases: readonly string[] | undefined = terms.aliases?.[language];
           const values: Record<keyof TermDraft, ReactNode> = {
             language: <bdi className="font-mono">{language}</bdi>,
             label: label && <bdi lang={language}>{label}</bdi>,

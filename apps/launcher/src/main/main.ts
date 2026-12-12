@@ -47,6 +47,17 @@ import {
   secondInstanceReleaseActivation,
 } from './release-activation';
 import { createDesktopRpc } from './rpc';
+import { liveRenderer } from './live-renderer';
+
+declare const __REZICS_LAUNCHER_DEBUG__: boolean;
+const development = __REZICS_LAUNCHER_DEBUG__ && !app.isPackaged;
+const source =
+  development && process.env.REZICS_LAUNCHER_VITE ? liveRenderer(process.env.REZICS_LAUNCHER_VITE) : undefined;
+delete process.env.REZICS_LAUNCHER_VITE;
+const hiddenCheck = process.env.REZICS_LAUNCHER_TEST_HEADLESS === '1';
+if (hiddenCheck && (!development || !app.commandLine.getSwitchValue('user-data-dir'))) {
+  throw new Error('Desktop checks require a debug build and a disposable profile.');
+}
 
 const scheme = 'rezics-launcher';
 const rendererUrl = `${scheme}://app/`;
@@ -54,7 +65,9 @@ const rendererRoot = resolve(import.meta.dirname, 'renderer');
 const iconPath = resolve(import.meta.dirname, 'rezics.png');
 const githubCommitPath = /^\/[a-zA-Z0-9][a-zA-Z0-9-]{0,38}\/[a-zA-Z0-9_.-]{1,100}\/commit\/[a-f0-9]{40}$/u;
 const runFile = promisify(execFile);
-protocol.registerSchemesAsPrivileged([{ scheme, privileges: { standard: true, secure: true } }]);
+protocol.registerSchemesAsPrivileged([
+  { scheme, privileges: { standard: true, secure: true, supportFetchAPI: !!source } },
+]);
 app.enableSandbox();
 
 const releaseActivations = createReleaseActivationInbox();
@@ -107,8 +120,13 @@ async function start() {
     safeStorage.isEncryptionAvailable() &&
     (process.platform !== 'linux' || safeStorage.getSelectedStorageBackend() !== 'basic_text');
   let launcher: BrowserWindow | null = null;
+  function refuseTestNetwork(): never {
+    process.env.REZICS_LAUNCHER_TEST_ONLINE_ATTEMPT = '1';
+    throw new Error('The isolated desktop fixture has no network access.');
+  }
   const host = await createLauncherHost({
     dataDir,
+    ...(hiddenCheck && { fetch: (async () => refuseTestNetwork()) as unknown as typeof fetch }),
     catalogUrl,
     webUrl,
     launcherVersion: app.getVersion(),
@@ -154,6 +172,7 @@ async function start() {
       if (launcher && !launcher.webContents.isDestroyed()) launcher.webContents.send(overlayPreferencesChannel, value);
     },
     async openExternal(link: string) {
+      if (hiddenCheck) refuseTestNetwork();
       const url = new URL(link);
       const rezicsPage = url.origin === webOrigin && ['https:', 'http:'].includes(url.protocol);
       const sourceCommit =
@@ -227,8 +246,8 @@ async function start() {
     }
   });
 
-  const tray = new Tray(nativeImage.createFromPath(iconPath));
-  tray.on('click', show);
+  const tray = hiddenCheck ? undefined : new Tray(nativeImage.createFromPath(iconPath));
+  tray?.on('click', show);
   updateTray();
   app.on('activate', show);
   showLauncher = show;
@@ -242,7 +261,7 @@ async function start() {
     const work = core.gameWorkState();
     if (work !== 'idle' || (quitRequest && !quitRequest.confirmed)) {
       event.preventDefault();
-      if (!quitRequest) void scheduleQuit(work === 'playing');
+      if (!quitRequest) void scheduleQuit(!hiddenCheck && work === 'playing');
       return;
     }
     event.preventDefault();
@@ -259,7 +278,7 @@ async function start() {
       .catch(() => {})
       .finally(() => {
         quitting = true;
-        tray.destroy();
+        tray?.destroy();
         app.quit();
       });
   });
@@ -283,6 +302,7 @@ async function start() {
   }
 
   function updateTray() {
+    if (!tray) return;
     const pending = quitRequest?.confirmed;
     tray.setToolTip(pending ? 'REZICS Launcher · Quit scheduled' : 'REZICS Launcher');
     tray.setContextMenu(
@@ -327,12 +347,14 @@ async function start() {
   function show(): void {
     if (closing) return;
     if (launcher) {
+      if (hiddenCheck) return;
       if (launcher.isMinimized()) launcher.restore();
       launcher.show();
       launcher.focus();
       return;
     }
     const window = new BrowserWindow({
+      show: !hiddenCheck,
       title: 'REZICS Launcher',
       icon: iconPath,
       width: 1120,
@@ -342,6 +364,7 @@ async function start() {
       backgroundColor: nativeTheme.shouldUseDarkColors ? '#0a0a0a' : '#ffffff',
       autoHideMenuBar: true,
       webPreferences: {
+        devTools: development,
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
@@ -349,6 +372,20 @@ async function start() {
       },
     });
     launcher = window;
+    if (development) {
+      window.webContents.on('before-input-event', (event, input) => {
+        if (input.type !== 'keyDown' || input.isAutoRepeat || input.alt) return;
+        const modifier = process.platform === 'darwin' ? input.meta : input.control;
+        if (input.key === 'F12' || (modifier && input.shift && input.code === 'KeyI')) {
+          event.preventDefault();
+          if (window.webContents.isDevToolsOpened()) window.webContents.closeDevTools();
+          else window.webContents.openDevTools({ mode: 'right', activate: !hiddenCheck });
+        }
+      });
+      if (!hiddenCheck && process.argv.includes('--open-devtools')) {
+        window.webContents.once('did-finish-load', () => window.webContents.openDevTools({ mode: 'right' }));
+      }
+    }
     window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     window.webContents.on('will-navigate', (event) => event.preventDefault());
     window.webContents.on('will-redirect', (event) => event.preventDefault());
@@ -357,7 +394,7 @@ async function start() {
     });
     window.webContents.on('render-process-gone', abandonWindowRequests);
     window.on('close', (event) => {
-      if (quitting) return;
+      if (quitting || hiddenCheck) return;
       event.preventDefault();
       window.hide();
     });
@@ -380,6 +417,7 @@ function registerRendererRoutes(): void {
   protocol.handle(scheme, (request) => {
     const url = new URL(request.url);
     if (request.method !== 'GET' || url.hostname !== 'app') return new Response(null, { status: 404 });
+    if (source) return source(url);
     try {
       const pathname = decodeURIComponent(url.pathname);
       const asset = resolve(rendererRoot, pathname === '/' ? 'index.html' : `.${pathname}`);
