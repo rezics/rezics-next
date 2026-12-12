@@ -92,6 +92,13 @@ openings here. Show the selected discussions first, with the directory beside th
 A separate link opens the Concept itself. Signed-out visitors can sign in and return to the same view.
 A reader without the grant sees neither a tag label nor any matching discussions.
 
+Filtering names is immediate and local to this directory window. **Find more concepts** explicitly
+asks for one bounded page of global suggestions and keeps only Concepts. Choosing one requests the
+exact Concept in this Realm. Only a current tag selection supplies a name, follow action, Concept
+destination and Copy link in the discussion pane. A suggested Concept can have no visible opening here.
+Search text stays in the local input. A copied address contains only the localized Realm path, Tags view
+and selected Concept. It confers no access and starts from the first page.
+
 Choosing another `tag` preserves `tagCursor` and starts its discussions from the beginning. Directory paging
 keeps the selection and `threadCursor`, even when the selected Concept leaves the visible directory.
 Discussion paging preserves the directory window. **Back to tags** clears the selection and its results
