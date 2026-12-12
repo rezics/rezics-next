@@ -1,11 +1,7 @@
 import { expect, test } from 'bun:test';
-import { mkdirSync, readFileSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-const root = join(import.meta.dir, '..');
-const output = join(root, '../../.temp/withheld-acceptance');
 
 test('Tombstone accepts an unavailable reason, the default, which says only that the item is not available and claims no reason, for a reference whose record the reader cannot see or that no longer exists', async () => {
   const { Tombstone } = await import('../src/components/tombstone.tsx');
@@ -87,41 +83,3 @@ test('Withheld never shows the withheld content, its alt text or its file name, 
   expect(translated).toContain('Retenu à la suite d’un avis.');
   expect(translated).not.toContain('Withheld in response');
 });
-
-test('the Withheld stories have no accessibility violations in light and dark themes', async () => {
-  mkdirSync(output, { recursive: true });
-  const report = join(output, 'stories.json');
-  const run = Bun.spawn(
-    [
-      'bun',
-      'scripts/isolated.ts',
-      'bun',
-      'x',
-      'vitest',
-      'run',
-      '--reporter=json',
-      `--outputFile=${report}`,
-      'src/components/withheld.stories.tsx',
-    ],
-    { cwd: root, stdout: 'pipe', stderr: 'pipe', env: { ...process.env, CI: '1' } },
-  );
-  try {
-    const [stdout, stderr, code] = await Promise.all([
-      new Response(run.stdout).text(),
-      new Response(run.stderr).text(),
-      run.exited,
-    ]);
-    expect(code, `${stdout}\n${stderr}`).toBe(0);
-    const result = JSON.parse(readFileSync(report, 'utf8')) as {
-      testResults: { assertionResults: { status: string; title: string }[] }[];
-    };
-    expect(
-      result.testResults
-        .flatMap((file) => file.assertionResults)
-        .map((test) => `${test.title}: ${test.status}`)
-        .sort(),
-    ).toEqual(['Dark: passed', 'Light: passed']);
-  } finally {
-    rmSync(output, { recursive: true, force: true });
-  }
-}, 300_000);

@@ -210,21 +210,16 @@ nativeTest(
     await prepareLibraryContinue(stack, alice.accountId, signal);
     await expectNativeContinue('alice', aliceBook);
 
-    const rating = page.locator('details[data-slot="book-rating-personal"]');
-    const openRating = () => rating.locator('summary').click();
-    const slider = rating.getByRole('slider');
-    const ownRating = rating.locator('[data-slot="rating-control-value"]');
-    const saveRating = rating.getByRole('button', { name: 'Save rating', exact: true });
-    await openRating();
-    await slider.press('Home');
-    for (let step = 0; step < 15; step++) await page.keyboard.press('ArrowRight');
-    await saveRating.click();
-    await check(saveRating).toHaveAttribute('aria-disabled', 'true');
-    await check(rating.locator('[data-slot="rating-control-reserved"]')).toHaveAttribute('aria-busy', 'false');
-    await check(ownRating).toHaveText('7.5 / 10');
+    const rating = page.locator('#book-ratings-and-reviews [data-slot="rating-control-reserved"]');
+    const star = rating.getByRole('button', { name: 'Rate 4 out of 5 stars', exact: true });
+    const ownRating = rating.getByText('Your rating: 8 out of 10', { exact: true });
+    await star.click();
+    await check(star).toHaveAttribute('aria-pressed', 'true');
+    await check(rating).toHaveAttribute('aria-busy', 'false');
+    await check(ownRating).toBeVisible();
     const saved = await stack.kernel(votePath, {}, 'alice');
     expect(saved.status).toBe(200);
-    expect(await saved.json()).toMatchObject({ units: 15 });
+    expect(await saved.json()).toMatchObject({ units: 16 });
 
     await page.goBack({ waitUntil: 'domcontentloaded' });
     await waitForHomeBook(page, aliceBook);
@@ -242,8 +237,7 @@ nativeTest(
       'Website renewal replaces the HttpOnly session',
     ).toBe(true);
     await openHomeBook(page, aliceBook);
-    await openRating();
-    await check(ownRating).toHaveText('7.5 / 10');
+    await check(ownRating).toBeVisible();
 
     await signOutOnPage(page);
     await signInOnPage(page, 'bob');
@@ -254,9 +248,8 @@ nativeTest(
     await page.goto(subjectAddress(aliceBook), { waitUntil: 'domcontentloaded' });
     await check(page.getByRole('heading', { level: 1, name: aliceBook.label, exact: true })).toBeVisible();
     await check(entryControl(page)).toContainText('Add to library');
-    await openRating();
-    await check(slider).toBeVisible();
-    await check(ownRating).toHaveText('Not rated');
+    await check(star).toHaveAttribute('aria-pressed', 'false');
+    await check(page.getByText('Your rating: 8 out of 10', { exact: true })).toHaveCount(0);
 
     await signOutOnPage(page);
     await signInOnPage(page, 'alice');
@@ -264,8 +257,7 @@ nativeTest(
     await check(continueCard(page, bobBook)).toHaveCount(0);
     await openHomeBook(page, aliceBook);
     await check(entryControl(page)).toContainText('In progress');
-    await openRating();
-    await check(ownRating).toHaveText('7.5 / 10');
+    await check(ownRating).toBeVisible();
 
     await signOutOnPage(page);
     await check(page.locator(continueCards)).toHaveCount(0);
@@ -273,10 +265,11 @@ nativeTest(
     await check(page.getByRole('heading', { level: 1, name: aliceBook.label, exact: true })).toBeVisible();
     await check(page.locator('html[data-hydrated]')).toHaveCount(1);
     await check(entryControl(page)).toHaveCount(0);
-    await openRating();
-    await check(rating.getByText('Sign in to read or change your rating.', { exact: true })).toBeVisible();
-    await check(ownRating).toHaveCount(0);
-    await check(slider).toHaveCount(0);
+    await check(
+      rating.getByRole('link', { name: 'Sign in to read or change your rating.', exact: true }),
+    ).toBeVisible();
+    await check(page.getByText('Your rating: 8 out of 10', { exact: true })).toHaveCount(0);
+    await check(star).toHaveCount(0);
   },
   lifecycle,
 );

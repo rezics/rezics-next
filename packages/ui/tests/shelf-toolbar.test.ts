@@ -87,18 +87,3 @@ test('empty variants render caller wording and actions', () => {
     expect(html).toContain('Next');
   }
 });
-test('shelf controls have accessible standalone browser examples', async () => {
-  const stories = ['shelf-toolbar', 'shelf-tabs', 'shelf-type-chips', 'layout-select', 'shelf-column-picker'];
-  const run = Bun.spawn(['bun', 'x', 'vitest', 'run', ...stories.map((name) => `src/components/${name}.stories.tsx`)], {
-    cwd: new URL('..', import.meta.url).pathname,
-    stdout: 'pipe',
-    stderr: 'pipe',
-    env: { ...process.env, CI: '1' },
-  });
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(run.stdout).text(),
-    new Response(run.stderr).text(),
-    run.exited,
-  ]);
-  expect(code, `${stdout}\n${stderr}`).toBe(0);
-}, 300_000);

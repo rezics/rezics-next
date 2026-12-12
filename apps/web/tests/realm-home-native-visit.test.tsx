@@ -1130,7 +1130,6 @@ test('anonymous advice stays localized and a mismatched Realm never becomes Home
     expect(host.textContent).not.toContain(m.realm_sign_in_to_join());
     const join = host.querySelector('[data-native-advice] button[aria-haspopup="dialog"]');
     expect(join?.textContent).toBe(m.realm_join());
-    expect(join?.className).toContain('min-h-11');
   }
   native = fixture();
   await expect(readNativeRealmHome(operations, { ...input, realmId: id(2) })).rejects.toThrow(

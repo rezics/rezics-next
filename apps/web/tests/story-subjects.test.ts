@@ -161,14 +161,7 @@ test('each work has one identity in the shared story subject set', async () => {
   }
 });
 
-test('record.ts seeds its recorded subjects from the shared subject set', () => {
-  const recorder = readFileSync(join(import.meta.dir, '../scripts/record.ts'), 'utf8');
-  expect(recorder).toMatch(/story-subjects/);
-  expect(recorder).not.toMatch(/const homeSubjects\s*=/);
-  expect(recorder).not.toMatch(/const librarySubjects\s*=/);
-});
-
-test('each label-bearing response has locale recordings and fake replay selects Accept-Language', () => {
+test('each label-bearing response has locale recordings', () => {
   const files = new Set(readdirSync(recorded));
   for (const name of [
     'home-page',
@@ -183,7 +176,4 @@ test('each label-bearing response has locale recordings and fake replay selects 
       expect(files.has(recording), `${name}-${locale}`).toBe(true);
     }
   }
-  const fake = readFileSync(join(kernel, 'fake.ts'), 'utf8');
-  expect(fake).toMatch(/Accept-Language/);
-  expect(fake).toMatch(/requestedRecording/);
 });

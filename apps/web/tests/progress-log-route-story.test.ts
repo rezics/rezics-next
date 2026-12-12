@@ -1,5 +1,4 @@
 import { afterEach, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { createKernelClient } from '@rezics/client';
 import { createStoryRecordedKernelFetch, storyViewerId } from '../src/kernel/fake';
 import {
@@ -14,7 +13,6 @@ import type { SessionStore } from '../src/session/store';
 
 afterEach(() => setLibraryProgressLogsStory());
 
-const story = readFileSync(new URL('../src/stories/progress-log-route.stories.tsx', import.meta.url), 'utf8');
 const recordedNote = recording.publishedLogs[0]!.note;
 
 function sessionEnv() {
@@ -60,18 +58,6 @@ async function body(accountId: string, cursor?: string) {
     code?: string;
   }>;
 }
-
-test('Progress log route stories enter the actual detail route and reset the opt-in fake', () => {
-  expect(story).toContain("pagePaths['library-progress-session']");
-  expect(story).toContain('<PageStory visitor="Signed In" path={path(logs)} />');
-  expect(story).not.toContain('PatternStory');
-  expect([...story.matchAll(/export const (\w+): Story/g)].map((match) => match[1])).toEqual([
-    'LongUnavailableSummaries',
-    'FirstEmpty',
-    'LaterEmptyWithContinuation',
-    'StaleCursorRestart',
-  ]);
-});
 
 test('opt-in published log pages stay on the story account and cursors, then decline', async () => {
   setLibraryProgressLogsStory('long');

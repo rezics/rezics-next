@@ -94,19 +94,15 @@ async function createWork(label: string) {
   };
 }
 
-async function openWorkRating(page: Page) {
-  const rating = page.locator('details[data-slot="book-rating-personal"]');
-  const summary = rating.locator(':scope > summary');
-  await summary.waitFor({ state: 'visible' });
-  if ((await rating.getAttribute('open')) === null) await summary.click();
-  return rating;
+function bookRating(page: Page) {
+  return page.locator('#book-ratings-and-reviews [data-slot="rating-control-reserved"]');
 }
 
 async function expectBrowserRatingCommand(
   path: string,
   method: 'PUT' | 'DELETE',
   offset: number,
-  rating: Awaited<ReturnType<typeof openWorkRating>>,
+  rating: ReturnType<typeof bookRating>,
 ) {
   const submitted = (await stack.sampleKernelRequests())
     .slice(offset)
@@ -146,7 +142,7 @@ async function rateSubjectWithoutScript() {
       publicQuestionReads.map(({ authorization, responseStatus }) => [Boolean(authorization), responseStatus]),
     ).toEqual([[false, 200]]);
     expect(documentRequests.some(({ url }) => url === votePath)).toBe(false);
-    const rating = await openWorkRating(noScriptPage);
+    const rating = bookRating(noScriptPage);
     const noScriptForm = rating.locator('noscript form');
     expect(await noScriptForm.count(), (await rating.innerText()).slice(0, 300)).toBe(1);
     const noScriptSlider = noScriptForm.getByRole('slider');
@@ -176,35 +172,33 @@ async function rateSubject() {
   await page.goto(pageUrl, { waitUntil: 'domcontentloaded' });
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
   await page.getByRole('heading', { name: label, exact: true }).waitFor({ state: 'visible' });
-  const rating = await openWorkRating(page);
-  const control = rating.getByRole('slider');
-  const value = rating.locator('[data-slot="rating-control-value"]');
-  const status = rating.locator('[data-slot="rating-control-reserved"]');
-  const save = rating.getByRole('button', { name: 'Save rating', exact: true });
-  await control.waitFor({ state: 'visible' });
-  await control.press('Home');
-  for (let step = 0; step < 15; step++) await page.keyboard.press('ArrowRight');
-  await browserExpect(value).toHaveText('7.5 / 10');
+  const rating = bookRating(page);
+  const star = rating.getByRole('button', { name: 'Rate 4 out of 5 stars', exact: true });
+  const jump = page.locator('a[href="#book-ratings-and-reviews"]');
+  const score = 'Your rating: 8 out of 10';
+  await browserExpect(star).toHaveAttribute('aria-pressed', 'false');
   const saveOffset = (await stack.sampleKernelRequests()).length;
-  await save.click();
-  await browserExpect(save).toHaveAttribute('aria-disabled', 'true');
-  await browserExpect(status).toHaveAttribute('aria-busy', 'false');
-  await browserExpect(value).toHaveText('7.5 / 10');
+  await star.press('Enter');
+  await browserExpect(star).toHaveAttribute('aria-pressed', 'true');
+  await browserExpect(rating).toHaveAttribute('aria-busy', 'false');
+  await browserExpect(rating).toContainText(score);
   await expectBrowserRatingCommand(votePath, 'PUT', saveOffset, rating);
 
   const ownVote = await stack.kernel(votePath, undefined, 'alice');
   expect(ownVote.status, await ownVote.clone().text()).toBe(200);
-  expect(await ownVote.json()).toMatchObject({ units: 15 });
+  expect(await ownVote.json()).toMatchObject({ units: 16 });
   expect((await stack.kernel(votePath, undefined, 'bob')).status).toBe(404);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
-  await openWorkRating(page);
-  await browserExpect(value).toHaveText('7.5 / 10');
+  await browserExpect(star).toHaveAttribute('aria-pressed', 'true');
+  await browserExpect(jump).toContainText(score);
 
   const clearOffset = (await stack.sampleKernelRequests()).length;
-  await control.press('Delete');
-  await browserExpect(value).toHaveText('Not rated');
-  await browserExpect(status).toHaveAttribute('aria-busy', 'false');
+  await rating.getByRole('button', { name: 'Clear your rating', exact: true }).click();
+  await browserExpect(star).toHaveAttribute('aria-pressed', 'false');
+  await browserExpect(rating).toHaveAttribute('aria-busy', 'false');
+  await browserExpect(rating).not.toContainText(score);
+  await browserExpect(jump).toHaveText('Rate this book');
   await expectBrowserRatingCommand(votePath, 'DELETE', clearOffset, rating);
   const cleared = await stack.kernel(votePath, undefined, 'alice');
   expect(cleared.status).toBe(404);

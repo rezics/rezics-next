@@ -1,11 +1,10 @@
 import { expect, test } from 'bun:test';
 import { slug } from '@rezics/definitions/slug';
-import { join } from 'node:path';
 import { createElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderToString } from 'react-dom/server';
 import { createKernelClient } from '@rezics/client';
-import { VIEWS, type View } from '@rezics/composition';
+import type { View } from '@rezics/composition';
 import { agentAccount, avatarSummary, demoAgentSubjects } from '../src/kernel/agent-fixtures.ts';
 import { createFakeKernelFetch, type FixtureAccount } from '../src/kernel/fake.ts';
 import fixtures from '../src/kernel/fixtures.json';
@@ -304,31 +303,11 @@ test('an unknown handle, a reserved handle and a deleted account answer the same
   for (const answer of views) expect(answer).toEqual({ kind: 'missing' });
   // The deleted account's activity stays out of reach.
   expect(sent.every((line) => !line.includes('/v1/accounts/'))).toBe(true);
-
-  // Both routes turn a missing page into the site's not-found page, built from no handle.
-  const actions = await Bun.file(join(import.meta.dir, '..', 'src', 'features', 'pages', 'agent-actions.ts')).text();
-  expect(actions).toContain("result.kind === 'missing'");
-  expect(actions).toContain('throw notFound()');
-  for (const file of ['@{$handle}.tsx', '@{$handle}_.$view.tsx']) {
-    const route = await Bun.file(join(import.meta.dir, '..', 'src', 'routes', file)).text();
-    expect(route).toContain('readAgentPage(');
-    expect(route).not.toContain('errorComponent');
-    expect(route).not.toContain('notFoundComponent');
-  }
 });
 
 test('an agent page is never routed inside a Realm or Zone', async () => {
-  const routes = join(import.meta.dir, '..', 'src', 'routes');
-  // The route sits at the top of the address space, and neither venue's routes name an agent page.
-  expect(await Bun.file(join(routes, '@{$handle}.tsx')).exists()).toBe(true);
-  expect(await Bun.file(join(routes, 'realms', '@{$handle}.tsx')).exists()).toBe(false);
-  expect(await Bun.file(join(routes, 'spaces', '@{$handle}.tsx')).exists()).toBe(false);
-  const route = await Bun.file(join(routes, '@{$handle}.tsx')).text();
-  expect(route).toContain("createFileRoute('/@{$handle}')");
-  expect(route).not.toMatch(/from '[^']*(community|realm|space)/i);
   expect(agentPath('en', 'mira')).toBe('/en/@mira');
   expect(agentPath('zh-Hans', 'mira', 'posts')).toBe('/zh-Hans/@mira/posts');
-  expect(VIEWS).toContain('posts');
 
   // The page read names the account and nothing about a venue, and every link on the page stays on the site's
   // own address space: the agent's views, subjects, threads and collections.

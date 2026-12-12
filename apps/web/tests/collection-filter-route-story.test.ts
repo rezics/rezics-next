@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import {
   collectionFilterRoutePath,
   collectionFilterSearch,
@@ -11,8 +10,6 @@ import {
 } from '../src/kernel/fake/collection-filters';
 import type { FakeRoute } from '../src/kernel/fake-modules';
 import type { KernelRecording } from '../src/kernel/fake';
-
-const source = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 async function dispatch(request: Request, candidates: FakeRoute[] = routes): Promise<KernelRecording | undefined> {
   const path = new URL(request.url).pathname;
@@ -30,53 +27,12 @@ function membersRequest(document: unknown) {
   return new Request(`https://kernel.test/v1/collections/${collectionFilterStoryId}/members?${query}`);
 }
 
-test('the routed Collection filter story uses the generated route, product reader and explicit combined search', () => {
-  const story = source('../src/stories/lists/collections/library-collection-filters.stories.tsx');
-  const page = source('../src/stories/page.tsx');
-  const route = source('../src/routes/collections/$id.tsx');
-  const queries = source('../src/library/collection-queries.ts');
-  const filters = source('../src/library/collection-filters.tsx');
-  const exports = [...story.matchAll(/export const (\w+): Story =/g)];
-  expect(exports.map((entry) => entry[1])).toEqual([
-    'Reference',
-    'ConceptSelected',
-    'WordRangeApplied',
-    'CombinedFilters',
-    'ActualCombined',
-    'ActualCombinedTraditionalChinese',
-    'ActualCombinedJapanese',
-    'NoMatches',
-    'Preparing',
-    'FilterSourceUnavailable',
-  ]);
-  const scenarios = Object.fromEntries(
-    exports.map((entry, index) => [entry[1]!, story.slice(entry.index, exports[index + 1]?.index ?? story.length)]),
-  );
-
-  expect(route).toContain("createFileRoute('/collections/$id')");
-  expect(route).toContain('collectionPageQuery(');
-  expect(queries).toContain('export function collectionPageQuery(');
-  expect(filters).toContain('export function CollectionFilters(');
-  expect(page).toContain('export function PageStory(');
-  expect(scenarios.ActualCombined).toContain('<PageStory visitor="Signed Out"');
-  expect(scenarios.ActualCombined).toContain('collectionFilterRoutePath(states.combined)');
-  expect(scenarios.ActualCombined).not.toContain('CollectionPage');
-  expect(scenarios.ActualCombined).not.toContain('filterProperties');
-  expect(scenarios.ActualCombined).not.toContain('FilterRegion');
-  expect(collectionFilterRoutePath(collectionFilterSearch.combined)).toContain(collectionFilterStoryId);
-  expect(collectionFilterRoutePath(collectionFilterSearch.combined)).toContain(`f.schema%3Akeywords=${haremConceptId}`);
-  expect(collectionFilterRoutePath(collectionFilterSearch.combined)).toContain('l.schema%3Akeywords=Harem');
-  expect(collectionFilterRoutePath(collectionFilterSearch.combined)).toContain(
-    'r.schema%3AwordCount=1000001%2C999999999999999',
-  );
-
-  for (const name of ['Reference', 'ConceptSelected', 'WordRangeApplied', 'CombinedFilters', 'NoMatches', 'Preparing'])
-    expect(scenarios[name]).toContain('PatternStory');
-  expect(story).toContain('longFilterPropertySuffix');
-  expect(story).toContain('search === states.combined');
-  expect(scenarios.CombinedFilters).toContain('states.combined');
-  expect(scenarios.FilterSourceUnavailable).toContain('CollectionFilterFeedback');
-  expect(scenarios.FilterSourceUnavailable).toContain('status="failed"');
+test('the combined Collection link carries both the selected concept and the word range', () => {
+  const url = new URL(collectionFilterRoutePath(collectionFilterSearch.combined), 'https://site.test');
+  expect(url.pathname).toBe(`/collections/${collectionFilterStoryId}`);
+  expect(url.searchParams.get('f.schema:keywords')).toBe(haremConceptId);
+  expect(url.searchParams.get('l.schema:keywords')).toBe('Harem');
+  expect(url.searchParams.get('r.schema:wordCount')).toBe('1000001,999999999999999');
 });
 
 test('the filter scenario seam keeps combined, empty, preparing and unsupported members distinct', async () => {

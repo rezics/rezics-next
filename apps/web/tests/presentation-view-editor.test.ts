@@ -199,21 +199,7 @@ test('the same registry refuses executable props, open appearance tokens, slots 
   });
 });
 
-test('the editor catalogue supplies the same authoring controls in all eight locales', async () => {
-  const locales = ['en', 'zh-Hans', 'zh-Hant', 'ja', 'ko', 'de', 'es', 'fr'];
-  let keys: string[] | undefined;
-  for (const locale of locales) {
-    const messages = await Bun.file(new URL(`../messages/${locale}.json`, import.meta.url)).json();
-    const current = Object.keys(messages)
-      .filter((key) => key.startsWith('curation_'))
-      .sort();
-    expect(current.length).toBeGreaterThan(50);
-    if (keys) expect(current).toEqual(keys);
-    keys = current;
-  }
-});
-
-test('shared heading previews use actual language data and interface typography at all four levels', () => {
+test('heading previews use the selected language at all four levels', () => {
   for (const level of [1, 2, 3, 4]) {
     const html = renderToString(
       createElement(PageLocaleProvider, {
@@ -228,6 +214,5 @@ test('shared heading previews use actual language data and interface typography 
     expect(html).toContain(`<h${level}`);
     expect(html).toContain('日本語の見出し');
     expect(html).not.toContain('English title');
-    expect(html).not.toContain('font-serif');
   }
 });

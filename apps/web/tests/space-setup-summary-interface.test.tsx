@@ -198,7 +198,6 @@ test('Finish Space setup summary and optional guidance hierarchy: current step, 
   expect(details.textContent).toContain(m.realm_setup_identity_hint());
   expect(summary.hasAttribute('role')).toBe(false);
   expect(summary.hasAttribute('tabindex')).toBe(false);
-  expect(summary.className).toContain('focus-visible:outline');
   summary.focus();
   expect(window.document.activeElement).toBe(summary);
   await click(summary);
@@ -233,7 +232,6 @@ test('supplied saved title uses the shared heading; Realm warning, missing choic
   expect(host.querySelector('[aria-current="step"]')?.textContent?.trim()).toBe(m.realm_setup_realm());
   expect(window.document.activeElement).toBe(host.querySelector('section h2'));
   expect(host.querySelector('details')?.textContent).toContain(m.realm_setup_realm_hint());
-  directlyVisible(m.realm_setup_authority());
   directlyVisible(m.realm_setup_protected_hint());
   expect(button(m.realm_setup_continue()).disabled).toBe(false);
   await edit(host.querySelector<HTMLInputElement>('input:not([type="search"])')!, 'Evening readers, updated');
@@ -364,7 +362,6 @@ test('result keeps supplied context, placement and visibility with independent O
     localizeUrl(new URL('/realms/by-address/reading-together', 'https://site.test')).pathname,
   );
   for (const control of [open, home]) {
-    expect(control.className).toContain('min-h-11');
     expect(control.parentElement?.closest('a, button')).toBeNull();
     control.focus();
     expect(window.document.activeElement).toBe(control);

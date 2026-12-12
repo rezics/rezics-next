@@ -1,5 +1,4 @@
 import { afterAll, expect, mock, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
 import { storyViewerId } from '../src/kernel/fake';
@@ -31,7 +30,6 @@ const env = {
     }),
   } as unknown as DurableObjectNamespace<SessionStore>,
 } as Partial<SessionEnv>;
-const source = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const privateHeaders = { 'cache-control': 'private, no-store' };
 
 function request(signedIn = true) {
@@ -64,14 +62,7 @@ function transport() {
   return { client, calls };
 }
 
-test('signed-out and restarted-empty stories enter the actual history route', async () => {
-  const logs = source('../src/stories/library-my-logs.stories.tsx');
-  const phone = source('../src/stories/published-log-history-phone.stories.tsx');
-  const signedOut = logs.slice(logs.indexOf('export const SignedOut'));
-  expect(signedOut).toContain('<PageStory visitor="Signed Out" path="/library/logs" />');
-  expect(signedOut).toContain('myLogsStoryActivity().listReads');
-  expect(signedOut).toContain('`/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/library/logs`)}`');
-  expect(signedOut).not.toContain('MyLogsPageView');
+test('signed-out visits to log history preserve the requested return destination', async () => {
   const { QueryClient } = await import('@tanstack/react-query');
   const { Route } = await import('../src/routes/library/logs');
   const { requireSignedIn } = await import('../src/session/guard');
@@ -91,20 +82,6 @@ test('signed-out and restarted-empty stories enter the actual history route', as
   } finally {
     queryClient.clear();
   }
-  const restartedEmpty = phone.slice(
-    phone.indexOf('export const RestartedEmpty'),
-    phone.indexOf('export const SignedOutRecovery'),
-  );
-  const signedOutRecovery = phone.slice(phone.indexOf('export const SignedOutRecovery'));
-  expect(restartedEmpty).toContain("beforeEach: scenario('restart-empty')");
-  expect(restartedEmpty).toContain('<PageStory visitor="Signed In" path="/library/logs?cursor=expired-epoch" />');
-  expect(restartedEmpty).toContain('library_my_logs_restarted');
-  expect(restartedEmpty).toContain('library_logs_empty');
-  expect(restartedEmpty).toContain('library_my_logs_newest');
-  expect(restartedEmpty).not.toContain('MyLogsPageView');
-  expect(signedOutRecovery).toContain('supplemental view');
-  expect(signedOutRecovery).toContain('<PatternStory visitor="Signed Out"');
-  expect(signedOutRecovery).toContain("page={{ state: 'signed-out' }}");
 });
 
 test('restart-empty is a constructed FULL-recording consumer example: stale cursor then empty first page', async () => {

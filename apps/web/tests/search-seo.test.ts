@@ -1,13 +1,11 @@
 import { afterAll, expect, test } from 'bun:test';
 import { startDevServer } from './support/dev-server.ts';
-import { join } from 'node:path';
 import { exportJWK, generateKeyPair } from 'jose';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { FILTER_LIMITS } from '@rezics/filter';
 import { chromium, type Browser, type Page } from 'playwright';
 import homePage from '../src/kernel/recorded/home-page.json';
 
-const app = join(import.meta.dir, '..');
 const timeout = 300_000;
 const clientId = 'rezics-website';
 const resource = 'https://api.rezics.test';
@@ -109,22 +107,7 @@ afterAll(async () => {
 
 const searches = (since: number) => kernelCalls.slice(since).filter((call) => call.path === '/v1/subjects:search');
 
-test('the search query factory uses publicRead and keys the locale with all validated params', async () => {
-  const [querySource, applicationSource] = await Promise.all([
-    Bun.file(join(app, 'src/search/search-query-options.ts')).text(),
-    Bun.file(join(app, 'src/search/search-application.ts')).text(),
-  ]);
-  expect(querySource).toContain('queryOptions');
-  expect(querySource).toContain('...publicRead');
-  expect(querySource).toContain('searchApplication.queryKey(locale, params, reader)');
-  expect(applicationSource).toMatch(/searchSessionLifetime\(locale, params, reader\)/);
-});
-
 test('search validates and defaults every public search parameter, and its loader deps match the read', async () => {
-  const routeSource = await Bun.file(join(app, 'src/routes/search.tsx')).text();
-  expect(routeSource).toContain('validateSearch: searchParams');
-  expect(routeSource).toContain('loaderDeps: ({ search }) => searchLoaderDeps(search)');
-
   const paramsModule = await import('../src/search/search-params.ts');
   const valibot = await import('valibot');
   const missing = valibot.safeParse(paramsModule.searchParams, {});

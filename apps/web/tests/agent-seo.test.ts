@@ -139,54 +139,12 @@ test('organizations use Organization, unpictured profiles use the default card, 
   expect(graph(withheldHead)['@graph'][0]!.mainEntity).not.toHaveProperty('image');
 });
 
-test('agent routes use public query factories and keep reader queries out of the server render', async () => {
-  const root = new URL('../src/', import.meta.url);
-  const files = [
-    ['routes/@{$handle}.tsx', true],
-    ['routes/@{$handle}_.$view.tsx', true],
-  ] as const;
-  for (const [file] of files) {
-    const source = await Bun.file(new URL(file, root)).text();
-    expect(source).toContain('ensureQueryData');
-    expect(source).toContain('useSuspenseQuery');
-    expect(source).toContain(file.includes('$view') ? 'agentViewQuery' : 'agentPageQuery');
-    expect(source).toContain('useSession()');
-    expect(source).toContain('useQuery(');
-    expect(source).toContain('agentReaderQuery');
-    expect(source).toContain('agentPagePaths');
-    expect(source).not.toContain("from '../features/pages/agent-actions'");
-    expect(source).not.toContain('loadReader(');
-  }
-  const queries = await Bun.file(new URL('features/pages/agent-queries.ts', root)).text();
-  expect(queries).toContain('queryOptions(');
-  expect(queries).toContain('publicRead');
-  expect(queries).toContain('personalRead');
-  expect(queries).toContain('agentViewQuery');
-  expect(queries).toContain('agentReaderQuery');
-  const page = await Bun.file(new URL('features/pages/agent-page.ts', root)).text();
-  expect(page).not.toContain('getRequest(');
-  expect(page).not.toContain('loadReader(');
-  const actions = await Bun.file(new URL('features/pages/agent-actions.ts', root)).text();
-  const publicRead = actions.slice(
-    actions.indexOf('export const readAgentPage'),
-    actions.indexOf('export const readAgentReader'),
-  );
-  expect(publicRead).not.toContain('getRequest(');
-  expect(publicRead).not.toContain('loadReader(');
-});
-
-test('view routes reject unsupported paths and generate alternates for the current view', async () => {
-  const root = new URL('../src/', import.meta.url);
-  const source = await Bun.file(new URL('routes/@{$handle}_.$view.tsx', root)).text();
-  expect(source).toContain('throw notFound()');
-  expect(source).toContain('agentPagePaths');
-  expect(source).toContain('agentPageHead');
+test('view routes reject unsupported paths and generate alternates for the current view', () => {
   expect(agentPathView('unknown-view')).toBeUndefined();
   expect(agentPathView('overview')).toBeUndefined();
   expect(agentPathView('posts')).toBe('posts');
   expect(agentViewAvailable([{ view: 'posts' }], 'posts')).toBe(true);
   expect(agentViewAvailable([{ view: 'posts' }], 'reviews')).toBe(false);
-  expect(source).toContain('agentViewAvailable(page.tabs, view)');
   const paths = agentPagePaths('haruka', 'works');
   expect(paths.en).toBe('/@haruka/works');
   expect(paths['zh-Hans']).toBe('/@haruka/works');

@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
-import { locales } from '../src/paraglide/runtime.js';
+import { discoveryDocument } from './support/discovery-dom';
 import { DiscoveryResults } from '../src/search/discovery-results';
 import { parseDiscoveryPage, type DiscoveryPage } from '../src/search/discovery';
 
@@ -30,31 +30,12 @@ test('the live mixed result row shows current alias and description matches as s
   const html = renderToStaticMarkup(
     createElement(DiscoveryResults, { state: { status: 'ready', page: page! }, locale: 'en' }),
   );
-  expect(html).toContain('data-slot="search-match-primary"');
-  expect(html).toContain('lang="zh-Hant"');
-  expect(html).toContain('lang="ja"');
-  expect(html).toContain('&lt;<mark');
-  expect(html).toContain('Harbor</mark>&gt; &amp; Silence');
-  expect(html).toContain('<details');
-  expect(html).not.toContain('<Harbor> & Silence');
-  for (const locale of locales) {
-    const translated = renderToStaticMarkup(
-      createElement(DiscoveryResults, { state: { status: 'ready', page: page! }, locale }),
-    );
-    expect(translated).toContain('data-slot="search-match-primary"');
-    expect(translated).not.toContain('undefined');
-  }
-});
-
-test('unavailable evidence retires an old excerpt, while unsupported owner evidence is explicit', () => {
-  const page = parseDiscoveryPage(pageWithEvidence({ state: 'unavailable' }));
-  expect(page).toBeDefined();
-  const html = renderToStaticMarkup(
-    createElement(DiscoveryResults, { state: { status: 'ready', page: page! }, locale: 'en' }),
-  );
-  expect(html).toContain('Match details are unavailable.');
-  expect(html).toContain('Match details are not supported for this result.');
-  expect(html).not.toContain('old excerpt');
+  const document = discoveryDocument(html);
+  const alias = document.querySelector('[lang="zh-Hant"] mark');
+  expect(alias?.textContent).toBe('Harbor');
+  expect(alias?.parentElement?.textContent).toBe('<Harbor> & Silence');
+  expect(document.querySelector('harbor')).toBeNull();
+  expect(document.querySelector('details [lang="ja"]')?.textContent).toBe('A story at blue hour');
 });
 
 test('CJK and Latin alias evidence stays separate from reader labels and canonical destinations', () => {
@@ -133,21 +114,19 @@ test('a Chinese alias keeps its language and targets the Japanese-titled book be
   const html = renderToStaticMarkup(
     createElement(DiscoveryResults, { state: { status: 'ready', page: page! }, locale: 'en' }),
   );
-  const [, bookRow, mangaRow] = html.split('data-slot="item-content"');
-  const bookLink = bookRow?.match(/<a\b[^>]*data-slot="list-row-link"[^>]*>/)?.[0];
-  const mangaLink = mangaRow?.match(/<a\b[^>]*data-slot="list-row-link"[^>]*>/)?.[0];
-  expect(bookLink).toContain(`href="/en/subjects/${source.key.id}/`);
-  expect(mangaLink).toContain(`href="/en/subjects/${mangaId}/`);
-  expect(bookLink).toContain('lang="ja"');
-  expect(mangaLink).toContain('lang="ja"');
-  expect(bookRow).toContain(`>${title}</span>`);
-  expect(mangaRow).toContain(`>${title}</span>`);
-  expect(bookRow).toContain('>Book</span>');
-  expect(mangaRow).toContain('>Manga</span>');
-  expect(bookRow).toContain('<span class="font-medium" lang="en">Matched alternate title:</span>');
-  expect(bookRow).toContain('<span lang="zh-Hant" dir="auto"><mark');
-  expect(bookRow).toContain(`>${alias}</mark>`);
-  expect(mangaRow).not.toContain('data-slot="search-match-evidence"');
+  const document = discoveryDocument(html);
+  const book = document.querySelector(`a[href^="/en/subjects/${source.key.id}/"]`)!;
+  const manga = document.querySelector(`a[href^="/en/subjects/${mangaId}/"]`)!;
+  for (const link of [book, manga]) {
+    expect(link.getAttribute('lang')).toBe('ja');
+    expect(link.closest('li')?.textContent).toContain(title);
+  }
+  const bookRow = book.closest('li')!;
+  const mangaRow = manga.closest('li')!;
+  expect(bookRow.textContent).toContain('Book');
+  expect(mangaRow.textContent).toContain('Manga');
+  expect(bookRow.querySelector('[lang="zh-Hant"] mark')?.textContent).toBe(alias);
+  expect(mangaRow.textContent).not.toContain(alias);
 });
 
 test('malformed spans, overlong UTF-8 excerpts and a different source identity are refused', () => {
