@@ -15,6 +15,7 @@ import {
   type ReporterHistoryVisit,
 } from './journey';
 import type { ReporterHistoryEntry, ReporterHistoryPage as HistoryPage, ReporterHistoryQuery } from './model';
+import { isManuscriptOpeningHref } from './manuscript';
 import { reporterHistoryStatusHref } from './navigation';
 import type { ReporterHistoryFocus } from './focus';
 import { ModerationReference } from '../presentation';
@@ -397,6 +398,14 @@ function historyTargetLabel({ target, targetSummary }: ReporterHistoryEntry): st
   return targetSummary.label || (target.kind === 'account' ? m.public_account_heading() : m.reporter_status_target());
 }
 
+function historyTargetHref({ target, targetSummary }: ReporterHistoryEntry) {
+  if (targetSummary.state !== 'available') return null;
+  if (target.kind === 'account') return localizeHref(targetSummary.href);
+  if (target.kind === 'manuscript' && isManuscriptOpeningHref(target.id, targetSummary.href))
+    return localizeHref(`/books/${target.id}/read?view=opening`);
+  return targetSummary.href;
+}
+
 function HistoryEntry({
   entry,
   selected,
@@ -410,9 +419,7 @@ function HistoryEntry({
   onSelect: (reportId: string) => void | Promise<void>;
   onOpenStatus?: (reportId: string, cursor?: string) => Promise<void>;
 }) {
-  const summary = entry.targetSummary;
-  const accountTarget = entry.target.kind === 'account';
-  const targetHref = summary.state === 'available' ? (accountTarget ? localizeHref(summary.href) : summary.href) : null;
+  const targetHref = historyTargetHref(entry);
   const targetLabel = historyTargetLabel(entry);
   const statusHref = selected ? localizeHref(reporterHistoryStatusHref(entry.id, query.cursor)) : undefined;
   return (

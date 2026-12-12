@@ -8,13 +8,17 @@ export function sameManuscriptRoute(documentId: string, id: string | null | unde
   return route !== undefined && !!id && hostedId.exec(id)?.[1] === route;
 }
 
+export function isManuscriptOpeningHref(documentId: string, href: string): boolean {
+  return hostedId.test(documentId) && href === `/v1/hostedCatalogues/${documentId}/opening`;
+}
+
 const publishedChapter =
   /^\/v1\/hostedCatalogues\/([^/]+)\/occurrences\/([^/]+)\/body\?kind=publication&revisionId=([^&]+)(?:&language=([^&]+))?$/;
 
 /** Only the opening is its own catalogue. A chapter's URL names the frozen release,
  * independently of the submitted document revision. History supplies no digest for a reader pin. */
 export function isManuscriptHistoryHref(documentId: string, href: string): boolean {
-  if (href === `/v1/hostedCatalogues/${documentId}?kind=publication`) return true;
+  if (isManuscriptOpeningHref(documentId, href)) return true;
   const match = publishedChapter.exec(href);
   if (!match) return false;
   const [, catalogueId, occurrenceId, releaseId, language] = match;

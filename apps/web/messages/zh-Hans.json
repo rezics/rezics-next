@@ -306,6 +306,8 @@
   "arc_point_publish_manuscript": "确认后将公开此章节的这个版本及其关联的所有其他语言版本。",
   "arc_point_renew_consent": "重新允许这本书使用此版本",
   "arc_point_replace_help": "替换时会保留已公开的标题、上级条目和顺序，并采用草稿中固定的正文、默认语言及关联的其他语言版本。",
+  "arc_protect_opening_actions": "此书开篇的更多操作",
+  "arc_protect_report_opening": "举报此书开篇",
   "arc_reader_appearance_label": "筛选后的登场",
   "arc_reader_appearances": "仅限此作品上符合本篇章的登场。",
   "arc_reader_arc_filter": "故事篇章筛选",

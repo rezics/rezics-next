@@ -306,6 +306,8 @@
   "arc_point_publish_manuscript": "Confirming makes this exact chapter version public together with all attached language alternatives.",
   "arc_point_renew_consent": "Renew permission for this version and Book",
   "arc_point_replace_help": "Replacement keeps the public title, parent and order. It uses the draft’s pinned text, default language and attached language alternatives.",
+  "arc_protect_opening_actions": "More actions for this book opening",
+  "arc_protect_report_opening": "Report this book opening",
   "arc_reader_appearance_label": "Filtered appearances",
   "arc_reader_appearances": "Only appearances qualified for this arc on this work.",
   "arc_reader_arc_filter": "Story arc filter",
