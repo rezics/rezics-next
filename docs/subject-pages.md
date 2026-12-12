@@ -2516,6 +2516,9 @@ mixed feed. It filters that feed at `/questions`. Keep it out of the overview ba
 The mixed feed links to Questions and Quotations. On Questions, link directly to Discussion beside the work
 identity and place the admitted Ask action by the heading. Each page names the task once, without an active
 filter linking back to itself. Keep the current window in continuation, publication and question returns.
+The [reply search](../apps/web/src/threads/README.md#search-replies-across-discussions) following the
+current list uses that same window. A question result carries the original question anchor. Quotations
+stay out of the search.
 A rating question defines a score, and Realm question management configures rating questions. Neither belongs
 in reader Q&A. The overview link adds no feed read and carries no question count.
 
