@@ -11,6 +11,7 @@ import type {
 } from '../community/realm-claim-review';
 import { reviewExample, reviewRequest } from './patterns/realm-claim-review/example';
 import { m } from '../paraglide/messages.js';
+import { localizeHref } from '../paraglide/runtime.js';
 
 function CurrentReview({
   count = 1,
@@ -63,7 +64,7 @@ function CurrentReview({
     });
     const page: NativeRealmClaimReviewPage = {
       claimRequests: rows,
-      next: 'opaque-native-next',
+      next: count === 0 || count === 20 ? 'opaque-native-next' : null,
       selectedRequest: null,
       realmPresentation: context
         ? {
@@ -78,11 +79,15 @@ function CurrentReview({
     const initial: RealmClaimReviewRead = { kind: 'ready', page };
     const adapter: RealmClaimReviewAdapter = {
       read: async (input) => {
+        if (input.realmId !== reviewRequest.realmId) return { kind: 'denied' };
         if (input.inspectRequestId) {
-          if (inspectionUnavailable) return { kind: 'unavailable' };
-          const { realmId: _realm, ...row } = rows.find((row) => row.requestId === input.inspectRequestId)!;
+          const selected = rows.find((row) => row.requestId === input.inspectRequestId);
+          if (!selected || input.cursor || inspectionUnavailable) return { kind: 'unavailable' };
+          const { realmId: _realm, ...row } = selected;
           return { kind: 'ready', page: { ...page, selectedRequest: { ...row, currentEpisode: true } } };
         }
+        if (!input.cursor) return initial;
+        if (input.cursor !== page.next) return { kind: 'invalid-cursor' };
         return { kind: 'ready', page: { ...page, claimRequests: [], next: null } };
       },
       approve: async () => ({ kind: 'conflict' }),
@@ -115,8 +120,17 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 async function keyboardReview({ canvasElement }: { canvasElement: HTMLElement }) {
-  const view = within(canvasElement);
-  const button = view.getAllByRole('button', { name: m.realm_review_review() })[0]!;
+  const view = within(await within(canvasElement).findByRole('main'));
+  const article = view.getByRole('article', { name: m.realm_review_heading() });
+  const queue = view.getByRole('list', { name: m.realm_review_queue() });
+  const button = within(queue).getByRole('button', { name: m.realm_review_review() });
+  await expect(button).toBeEnabled();
+  await expect(button).toHaveAccessibleDescription(/01a1a000-0000-7000-8000-000000000101/);
+  await expect(view.getByRole('link', { name: /Readers across languages/ })).toHaveAttribute(
+    'href',
+    localizeHref(`/realms/${reviewRequest.realmId}`),
+  );
+  await expect(view.queryByRole('button', { name: m.realm_review_confirm() })).toBeNull();
   button.focus();
   await expect(button).toHaveFocus();
   await userEvent.keyboard('{Enter}');
@@ -125,10 +139,12 @@ async function keyboardReview({ canvasElement }: { canvasElement: HTMLElement })
   await expect(confirmation).toHaveFocus();
   await expect(view.queryByRole('list', { name: m.realm_review_queue() })).toBeNull();
   await expect(confirmation.querySelectorAll('time')).toHaveLength(3);
+  await expect(confirmation).toHaveTextContent('01a1a000-0000-7000-8000-000000000101');
+  await expect(confirmation.scrollWidth).toBeLessThanOrEqual(confirmation.clientWidth + 1);
   await userEvent.click(within(confirmation).getByRole('button', { name: m.realm_review_cancel() }));
   await expect(view.queryByRole('region', { name: m.realm_review_confirm_heading() })).toBeNull();
   await expect(view.getAllByRole('button', { name: m.realm_review_review() })[0]).toHaveFocus();
-  const article = canvasElement.querySelector('article[aria-busy]')!;
+  await expect(view.getByRole('list', { name: m.realm_review_queue() })).toBeVisible();
   await expect(article.scrollWidth).toBeLessThanOrEqual(article.clientWidth + 1);
 }
 export const Ordinary: Story = { play: keyboardReview };
@@ -137,7 +153,7 @@ export const TenRequests: Story = { args: { count: 10 } };
 export const TwentyRequests: Story = {
   args: { count: 20 },
   play: async ({ canvasElement }) => {
-    const page = within(canvasElement);
+    const page = within(await within(canvasElement).findByRole('main'));
     const openers = () => page.getAllByRole('button', { name: m.realm_review_review() });
     await expect(openers()).toHaveLength(20);
     await userEvent.click(openers()[19]!);
@@ -150,7 +166,7 @@ export const TwentyRequests: Story = {
 export const ConcealedIdentityWithoutContext: Story = {
   args: { concealed: true, context: false },
   play: async ({ canvasElement }) => {
-    const page = within(canvasElement);
+    const page = within(await within(canvasElement).findByRole('main'));
     const queue = page.getByRole('list', { name: m.realm_review_queue() });
     await expect(within(queue).queryByRole('link')).toBeNull();
     await expect(within(queue).getByRole('heading', { name: m.rw_claims_claimant() })).toBeVisible();
@@ -168,7 +184,7 @@ export const LongAdmittedValues: Story = {
 export const InspectThenRecover: Story = {
   args: { uncertain: true },
   play: async ({ canvasElement }) => {
-    const view = within(canvasElement);
+    const view = within(await within(canvasElement).findByRole('main'));
     await userEvent.click(view.getByRole('button', { name: m.realm_review_review() }));
     await userEvent.click(await view.findByRole('button', { name: m.realm_review_confirm() }));
     await expect(view.queryByRole('button', { name: m.realm_review_retry() })).toBeNull();
@@ -183,17 +199,20 @@ export const InspectThenRecover: Story = {
 export const SparseCurrentQueue: Story = {
   args: { count: 0 },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const canvas = within(await within(canvasElement).findByRole('main'));
     await expect(canvas.getByText(m.realm_review_sparse())).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.realm_review_next() })).toBeEnabled();
     await expect(canvas.queryByText(m.realm_review_empty())).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.realm_review_next() }));
+    await expect(await canvas.findByText(m.realm_review_empty())).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.realm_review_next() })).toBeNull();
   },
 };
 
 export const UnavailableCurrentInspection: Story = {
   args: { inspectionUnavailable: true },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const canvas = within(await within(canvasElement).findByRole('main'));
     await userEvent.click(canvas.getByRole('button', { name: m.realm_review_review() }));
     await expect(await canvas.findByText(m.realm_review_unavailable())).toBeVisible();
     await expect(canvas.queryByRole('button', { name: m.realm_review_confirm() })).toBeNull();
@@ -203,7 +222,7 @@ export const UnavailableCurrentInspection: Story = {
 export const AcceptedApprovalWithUnavailableQueue: Story = {
   args: { readbackUnavailable: true },
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
+    const canvas = within(await within(canvasElement).findByRole('main'));
     await userEvent.click(canvas.getByRole('button', { name: m.realm_review_review() }));
     await userEvent.click(await canvas.findByRole('button', { name: m.realm_review_confirm() }));
     const receipt = await canvas.findByRole('status', { name: m.realm_review_success() });

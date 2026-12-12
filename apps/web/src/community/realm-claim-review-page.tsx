@@ -94,7 +94,8 @@ function ClaimantName({ request }: { request: RealmClaimReviewRequest }) {
     <bdi>{label}</bdi>
   );
 }
-function RequestDetails({ request, compact = false }: { request: RealmClaimReviewRequest; compact?: boolean }) {
+function RequestDetails({ request, rowDetailsId }: { request: RealmClaimReviewRequest; rowDetailsId?: string }) {
+  const compact = !!rowDetailsId;
   return (
     <div className="w-full min-w-0 space-y-3">
       {!compact ? (
@@ -102,7 +103,7 @@ function RequestDetails({ request, compact = false }: { request: RealmClaimRevie
           <ClaimantName request={request} />
         </p>
       ) : null}
-      <dl className="grid min-w-0 gap-x-6 gap-y-2 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <dl id={rowDetailsId} className="grid min-w-0 gap-x-6 gap-y-2 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <ManagementField label={m.realm_review_claimant()} className={compact ? '' : 'sm:col-span-2'}>
           <Reference>{request.claimantAccountId}</Reference>
         </ManagementField>
@@ -169,7 +170,8 @@ function RealmClaimReviewContent({
   const setRecoveryBoundary = (node: HTMLElement | null) => {
     recoveryBoundary.current = node;
   };
-  useEffect(() => {
+  // An admitted row is operable as soon as it mounts, before passive effects run.
+  useLayoutEffect(() => {
     const cancel = () => {
       pendingFocus.current = null;
     };
@@ -187,10 +189,9 @@ function RealmClaimReviewContent({
       document.removeEventListener('keydown', cancelOnTab, true);
       window.removeEventListener('blur', cancel);
     };
-  }, []);
+  }, [control, load, lifetime, connectionRevision]);
   useRealmClaimDeparture(lifetime, control, ready);
   useEffect(() => {
-    pendingFocus.current = null;
     control.reconnect();
     if (load || (lifetime && connectionRevision > 0)) {
       const ticket = lifetime?.ticket();
@@ -199,10 +200,7 @@ function RealmClaimReviewContent({
         void control.loadInitial();
       });
     }
-    return () => {
-      pendingFocus.current = null;
-      control.disconnect();
-    };
+    return () => control.disconnect();
   }, [control, load, lifetime, connectionRevision]);
   const active = ready && (!lifetime || lifetime.current());
   const hidden: typeof snapshot = {
@@ -302,6 +300,7 @@ function RealmClaimReviewContent({
     <article
       className="mx-auto w-full max-w-4xl min-w-0 space-y-5 pb-10 text-foreground [overflow-wrap:anywhere] [&_summary]:min-h-11 [&_summary]:min-w-11"
       aria-busy={state.busy}
+      aria-labelledby={`${id}-heading`}
     >
       <header className="space-y-2">
         {context && context.name.trim() ? (
@@ -311,7 +310,7 @@ function RealmClaimReviewContent({
         ) : (
           <ClaimReturn />
         )}
-        <PageHeading>{m.realm_review_heading()}</PageHeading>
+        <PageHeading id={`${id}-heading`}>{m.realm_review_heading()}</PageHeading>
         {page && showQueue ? (
           <p className="max-w-prose text-sm leading-6 text-muted-foreground">{m.realm_review_intro()}</p>
         ) : null}
@@ -575,7 +574,7 @@ function RealmClaimReviewContent({
               as="article"
               role="status"
               aria-labelledby={`${id}-receipt`}
-              className="space-y-5 text-sm leading-6"
+              className="min-w-0 space-y-5 text-sm leading-6 before:inset-0"
             >
               <div
                 ref={receiptBoundary}
@@ -651,7 +650,7 @@ function RealmClaimReviewContent({
                         <ClaimantName request={request} />
                       </span>
                     }
-                    metadata={<RequestDetails request={request} compact />}
+                    metadata={<RequestDetails request={request} rowDetailsId={`${id}-details-${request.requestId}`} />}
                     state={
                       <span className="text-xs font-medium text-muted-foreground">{m.realm_review_pending()}</span>
                     }
@@ -661,7 +660,7 @@ function RealmClaimReviewContent({
                         className={claimAction}
                         disabled={!active || state.outcome !== 'idle' || !request.approvalAdvice || !request.claimant}
                         aria-disabled={state.busy || !editable || !request.approvalAdvice || !request.claimant}
-                        aria-describedby={`${id}-${request.requestId}`}
+                        aria-describedby={`${id}-${request.requestId} ${id}-details-${request.requestId}`}
                         ref={
                           pendingFocus.current?.kind === 'cancel' && sameRequest(pendingFocus.current.request, request)
                             ? selectedReviewButton
