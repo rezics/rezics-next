@@ -47,6 +47,7 @@ test('Editorial Context family retains supplied comparison, independent controls
   const { createRoot } = await import('react-dom/client');
   const { userEvent } = await import('storybook/test');
   const { EditorialContextWorkspace } = await import('../src/features/catalogue/editorial-context-view');
+  const { editorialSubjectLinks } = await import('../src/features/catalogue/editorial-context-navigation');
   const { CatalogueCurrentReading } = await import('../src/features/catalogue/editor-lifetime');
   const { ContextComparisonView } = await import('../src/features/catalogue/context-curation-view');
   const { CandidateReview } = await import('../src/subject/candidate-review');
@@ -341,6 +342,52 @@ test('Editorial Context family retains supplied comparison, independent controls
     await act(async () => createCurrent({ preventDefault() {} }));
     expect(editorialNativeCalls(draft.calls).map((call) => call.method)).toEqual(['POST', 'GET']);
     expect(editorialNativeCalls(draft.calls)[0]!.body).toEqual({ labels: { ja: 'Current' } });
+    expect(host.querySelector('[data-editorial-panel] h2')?.getAttribute('lang')).toBe('ja');
+
+    // A readable Context keeps its Subject review even when status metadata and write actions are absent.
+    await render(null);
+    const partial = editorialContextFixture();
+    const origin = partial.review.id;
+    const slug = '読者の選択';
+    const links = editorialSubjectLinks('en', origin, slug);
+    for (const invalid of [undefined, '', '.', '..']) {
+      expect(editorialSubjectLinks('en', origin, invalid)).toEqual({});
+    }
+    expect(editorialSubjectLinks('en', undefined, slug)).toEqual({});
+    const partialTransport: EditorialTransport = {
+      ...partial.transport,
+      read: async (address) => {
+        const result = await partial.transport.read(address);
+        if (!result.ok) return result;
+        return { ...result, lifecycle: null, lifecycleUnavailable: true, actions: { kind: 'ready' as const, value: [] } };
+      },
+    };
+    await render(<EditorialContextWorkspace id={partial.id} locale="en" transport={partialTransport} {...links} />);
+    await until(() => !!host.querySelector('a[href*="/context-review"]'));
+    const subjectReview = host.querySelector('a[href*="/context-review"]')!;
+    expect(subjectReview.getAttribute('href')).toBe(
+      `/en/subjects/${origin}/${encodeURIComponent(slug)}/context-review?context=${partial.id}`,
+    );
+    expect(host.querySelector('a[href*="/contexts/new"]')?.getAttribute('href')).toBe(
+      `/en/contexts/new?${new URLSearchParams({ subject: origin, slug })}`,
+    );
+    expect(host.querySelector(`a[href^="/en/contexts/${partial.id}"]`)).toBeNull();
+    expect(host.textContent).toContain(m.rwcontextselect_partial({}, o));
+    expect(host.textContent).not.toContain(m.rwcontextselect_active({}, o));
+    expect(host.textContent).toContain(m.ctxw_no_action({}, o));
+    expect(buttons(host, m.editorial_delete({}, o))).toHaveLength(0);
+    expect(buttons(host, m.editorial_restore({}, o))).toHaveLength(0);
+    const retainedReview = retained(subjectReview, 'onClick');
+    await click(m.candidate_reload({}, o));
+    await until(() => !!host.querySelector('a[href*="/context-review"]'));
+    let blocked = false;
+    retainedReview({
+      preventDefault: () => {
+        blocked = true;
+      },
+    });
+    expect(blocked).toBe(true);
+    expect(editorialNativeCalls(partial.calls).map((call) => call.method)).toEqual(['GET', 'GET']);
 
     // A deliberate delete confirmation keeps confirm/cancel adjacency, then removes review content.
     await render(null);
@@ -357,6 +404,10 @@ test('Editorial Context family retains supplied comparison, independent controls
     );
     await until(() => buttons(host, m.editorial_delete({}, o)).length === 1);
     expect(editorialNativeCalls(lifecycle.calls)).toHaveLength(1);
+    expect(host.textContent).toContain(m.rwcontextselect_active({}, o));
+    expect(host.querySelector('a[href^="/exact-review"]')?.getAttribute('href')).toBe(
+      `/exact-review?context=${lifecycle.id}`,
+    );
     await click(m.editorial_delete({}, o));
     expect(host.textContent).toContain(m.editorial_authority({}, o));
     expect(host.textContent).toContain(m.editorial_confirm_delete({}, o));
@@ -399,6 +450,9 @@ test('Editorial Context family retains supplied comparison, independent controls
       'GET',
     ]);
     expect(host.querySelector('[data-review-entry]')).not.toBeNull();
+    expect(host.querySelector('a[href^="/exact-review"]')?.getAttribute('href')).toBe(
+      `/exact-review?context=${lifecycle.id}`,
+    );
     expect(
       editorialNativeCalls(lifecycle.calls)
         .slice(1)
@@ -415,11 +469,14 @@ test('Editorial Context family retains supplied comparison, independent controls
       expect(buttons(host, m.editorial_delete({}, o))).toHaveLength(0);
       if (scenario === 'global') expect(host.textContent).toContain(m.editorial_global({}, o));
       if (scenario === 'unretained') {
-        expect(host.textContent).toContain(m.editorial_deleted({}, o));
+        expect(host.textContent).toContain(m.rwcontextselect_deleted({}, o));
+        expect(host.textContent).toContain(m.ctxw_deleted_help({}, o));
+        expect(host.textContent).not.toContain(m.editorial_deleted({}, o));
         expect(host.textContent).toContain(m.ctxw_no_action({}, o));
       }
       if (scenario === 'unavailable') {
-        expect(host.textContent).toContain(m.editorial_unavailable({}, o));
+        expect(host.textContent).toContain(m.ctxw_unavailable({}, o));
+        expect(host.textContent).not.toContain(m.editorial_unavailable({}, o));
         await click(m.candidate_reload({}, o));
         await until(() => buttons(host, m.editorial_delete({}, o)).length === 1);
         expect(editorialNativeCalls(sample.calls)).toHaveLength(2);
@@ -548,7 +605,8 @@ test('Editorial Context family retains supplied comparison, independent controls
       expect(host.querySelector('[data-review-entry], a[href="/private-review"]')).toBeNull();
       if (['current', 'pointer', 'moved away and back'].includes(intent)) {
         expect(boundary!.textContent).toContain(m.editorial_created({}, o));
-        expect(boundary!.textContent).toContain(m.editorial_unavailable({}, o));
+        expect(boundary!.textContent).toContain(m.ctxw_unavailable({}, o));
+        expect(boundary!.textContent).not.toContain(m.editorial_unavailable({}, o));
         expect(host.querySelector('input')).toBeNull();
         expect(editorialNativeCalls(sample.calls).map((call) => call.method)).toEqual(['POST', 'GET']);
       } else expect(host.textContent).not.toContain(m.editorial_created({}, o));
