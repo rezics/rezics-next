@@ -24,6 +24,7 @@ type Listing = Context & { catalogueId: string } & (
         documentId: string;
         pinned?: HostedDocumentTarget | undefined;
         head: ManuscriptView;
+        observeHistoryHead: (head: ManuscriptView, revisionId: string) => void;
         copyVersion: (view: ManuscriptView) => void;
         copyBlocked: string | undefined;
       }
@@ -79,6 +80,8 @@ export function ManuscriptList(props: Listing) {
   const options = { locale };
   const copy = manuscriptCopy[locale];
   const documentId = props.kind === 'history' ? props.documentId : undefined;
+  const head = props.kind === 'history' ? props.head : undefined;
+  const observeHistoryHead = props.kind === 'history' ? props.observeHistoryHead : undefined;
   const [page, setPage] = useState<ManuscriptPage>();
   const [exact, setExact] = useState<ManuscriptView>();
   const [request, setRequest] = useState<{ cursor: string | null; target?: HostedDocumentTarget }>({ cursor: null });
@@ -109,6 +112,7 @@ export function ManuscriptList(props: Listing) {
         if (!active()) return;
         if (!result.ok) return fail(result.error);
         if (result.value.authorId !== viewer.accountId || !sameHostedTarget(result.value, target)) return denied();
+        if (head) observeHistoryHead?.(head, result.value.headRevisionId);
         setExact(result.value);
         return;
       }
@@ -133,7 +137,7 @@ export function ManuscriptList(props: Listing) {
         if (active()) setLoading(false);
       });
     return () => controller.abort();
-  }, [request, catalogueId, documentId, viewer, locale, current, denied]);
+  }, [request, catalogueId, documentId, viewer, locale, current, denied, head, observeHistoryHead]);
   useEffect(() => {
     if (exact) preview.current?.focus();
   }, [exact]);
