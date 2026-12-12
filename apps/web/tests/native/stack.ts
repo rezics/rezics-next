@@ -90,6 +90,15 @@ export type NativeKernelRequest = {
   body?: string;
   responseStatus?: number;
   threadHandleMs?: number;
+  feedHandleMs?: number;
+  feedProofMs?: number;
+  feedProof?: {
+    rows: number;
+    order: string;
+    next: boolean;
+    lanes: number[];
+    privacy: boolean;
+  };
   /** A browser action may start a second lookup before Back completes. Never export the request. */
   discoveryAttempt?: {
     received: number;
@@ -177,6 +186,7 @@ export type NativeWebStackOptions = {
   localShowcaseBoardCreation?: boolean;
   /** Bind the native mixed Discovery reader to this stack's Search worker. */
   mixedDiscovery?: boolean;
+  observeFeedVisit?: boolean;
   /** Collect only the bounded readiness stages and result codes for actual mixed searches. */
   observeDiscovery?: boolean;
   /** Admit the original Semantic editor's native actions and synchronize its Account Agent. */
@@ -1739,8 +1749,38 @@ async function startStack(): Promise<
             if (!observed.fixtureRequest) observed.discoveryAttempt = { received: Date.now() };
           }
           const timedThread = !observed.fixtureRequest && request.method === 'GET' && url.pathname.startsWith('/v1/threads/');
-          const start = observed.discovery || timedThread ? performance.now() : 0;
+          const feed = process.env.NATIVE_WEB_OBSERVE_FEED_VISIT === '1' && !observed.fixtureRequest &&
+            request.method === 'GET' && url.pathname === '/v1/feedItems';
+          const start = observed.discovery || timedThread || feed ? performance.now() : 0;
           const response = await accessRequest.run(observed, () => sourceApp.handle(request));
+          if (feed) {
+            const ended = performance.now();
+            observed.feedHandleMs = ended - start;
+            if (response.status === 200) {
+              // Keep only a local comparison fingerprint in IPC. Never emit it in the receipt.
+              try {
+                const wire = await response.clone().json() as import('@rezics/client').FeedPage;
+                const rows = wire.feedItems;
+                if (rows.length <= 20 && rows.every((r) => typeof r.id === 'string')) {
+                  observed.feedProof = {
+                    rows: rows.length,
+                    next: typeof wire.next === 'string' && wire.next.length > 0,
+                    order: new Bun.CryptoHasher('sha256')
+                      .update(JSON.stringify(rows.map((r) => [r.source, r.id]))).digest('hex'),
+                    lanes: [wire.sources.continue, wire.sources.following, wire.sources.discovery]
+                      .map((s) => ['not_requested', 'ready', 'preparing', 'unavailable'].indexOf(s)),
+                    privacy: observed.authorization
+                      ? response.headers.get('cache-control') === 'private, no-store'
+                      : !Object.hasOwn(wire, 'viewerFollows') && !Object.hasOwn(wire, 'viewerPersonalActions') &&
+                        rows.every((r) => r.source === 'discovery'),
+                  };
+                }
+              } catch {
+                // The original response reaches Web. Missing proof remains charged.
+              }
+            }
+            observed.feedProofMs = performance.now() - ended;
+          }
           if (observed.discovery) observed.discovery.elapsedMs = performance.now() - start;
           if (timedThread) observed.threadHandleMs = Math.round(performance.now() - start);
           if (
@@ -2361,6 +2401,7 @@ export async function startNativeWebStack(options: NativeWebStackOptions = {}): 
     NATIVE_WEB_LOCAL_SHOWCASE_BOARD_CREATION: options.localShowcaseBoardCreation ? '1' : '0',
     NATIVE_WEB_OBSERVE_PERSONAL_ACCESS: options.observePersonalAccess ? '1' : '0',
     NATIVE_WEB_CONTRIBUTION_TRIAL: options.contributionProgressTrial ? '1' : '0',
+    NATIVE_WEB_OBSERVE_FEED_VISIT: options.observeFeedVisit ? '1' : '0',
     NATIVE_WEB_MIXED_DISCOVERY: options.mixedDiscovery ? '1' : '0',
     NATIVE_WEB_OBSERVE_DISCOVERY: options.observeDiscovery ? '1' : '0',
     ...(options.commerce

@@ -166,10 +166,10 @@ async function open(page: Page, path: string) {
 
 const lastDocument = new WeakMap<Page, number>();
 
-async function diagnostics(page: Page, gestures: boolean, f2: boolean) {
+async function diagnostics(page: Page, gestures: boolean, f2: boolean, address?: string) {
   const previous = lastDocument.get(page);
   lastDocument.delete(page);
-  const { documentStart, ...snapshot } = await page.evaluate(({ includeGestures, measureThread }) => {
+  const { documentStart, ...snapshot } = await page.evaluate(({ includeGestures, measureThread, expected }) => {
     const safeDetail = (value: unknown): number[] =>
       Array.isArray(value) && value.length === 4 && value.every((v) => Number.isInteger(v) && v >= 0 && v <= 21)
         ? value
@@ -179,12 +179,22 @@ async function diagnostics(page: Page, gestures: boolean, f2: boolean) {
     const scripts = resources.filter((entry) => /\.m?js$/.test(new URL(entry.name).pathname));
     const tasks = performance.getEntriesByName('reading-task');
     const focus = document.activeElement;
+    const anchored = expected ? document.getElementById('post-' + expected) : null;
+    const geometry = anchored?.getBoundingClientRect();
     return {
       route: location.pathname.replace(/[a-f0-9-]{32,}/g, ':id'),
       documentStart: performance.timeOrigin,
       discussionClock: measureThread
         ? {
             sampled: Math.round(performance.now()),
+            destination: expected ? {
+              located: !!anchored && location.hash === '#post-' + expected &&
+                new URL(location.href).searchParams.get('post') === expected,
+              focused: !!anchored && (focus === anchored || anchored.contains(focus)),
+              visible: !!geometry && geometry.bottom > 0 && geometry.top < innerHeight && geometry.height > 0,
+              top: geometry ? Math.round(geometry.top) : null,
+              enabled: !!anchored?.querySelector('button[data-slot="reaction-vote-button"]:enabled:not([aria-disabled="true"])'),
+            } : undefined,
             events: performance
               .getEntriesByType('mark')
               .filter(({ name }) => ['f2-click', 'f2-pop', 'f2-mount', 'f2-control'].includes(name))
@@ -245,7 +255,7 @@ async function diagnostics(page: Page, gestures: boolean, f2: boolean) {
       selectedVotes: document.querySelectorAll('[data-slot="reaction-vote-button"][aria-pressed="true"]').length,
       sources: document.querySelectorAll('[data-slot="source-property"]').length,
     };
-  }, { includeGestures: gestures, measureThread: f2 });
+  }, { includeGestures: gestures, measureThread: f2, expected: address });
   lastDocument.set(page, documentStart);
   return { ...snapshot, sameDocument: previous === undefined ? null : previous === documentStart };
 }
@@ -342,6 +352,7 @@ async function timed(
   trial: Record<string, string | number | boolean>,
   action: string,
   run: () => Promise<void>,
+  address?: string,
 ) {
   const requestStart = (await stack.sampleKernelRequests()).length;
   const start = performance.now();
@@ -363,7 +374,7 @@ async function timed(
     });
     const requests = windowRequests.filter((r) => !r.fixtureRequest);
     const refused = requests.filter((request) => (request.responseStatus ?? 0) >= 400);
-    const document = await diagnostics(page, !ok || action === 'linked-work' || action === 'appearances', trial.journey === 'F2').catch(
+    const document = await diagnostics(page, !ok || action === 'linked-work' || action === 'appearances', trial.journey === 'F2', address).catch(
       () => null,
     );
     const threadPaths =
@@ -631,20 +642,20 @@ async function readReply(page: Page, view: View, visit: number, window: ReplyWin
       .evaluateAll((items) => items.map((item) => item.id.slice(5)));
     expect(ids.filter((id) => window.expected.includes(id))).toEqual(window.expected.slice(0, 20));
     expect(await parent.count()).toBe(0);
-  });
+  }, window.target.id);
   await timed(page, trial, 'parent-context', async () => {
     await post.getByRole('button', { name: 'View parent post', exact: true }).click();
     await visible(post.getByText(window.parentText, { exact: true }));
-  });
+  }, window.target.id);
   await timed(page, trial, 'earlier-parent', async () => {
     await post.getByRole('link', { name: 'Go to the parent post', exact: true }).click();
     await visible(parent.getByText(window.parentText, { exact: true }));
-  });
+  }, window.parent.id);
   await timed(page, trial, 'back-to-reply', async () => {
     await page.goBack({ waitUntil: 'commit' });
     await page.waitForURL((url) => url.searchParams.get('post') === window.target.id);
     await visible(post.getByText(window.targetText, { exact: true }));
-  });
+  }, window.target.id);
   const memberReady = (row: Locator) =>
     visible(row.locator('button[data-slot="reaction-vote-button"]:enabled:not([aria-disabled="true"])'));
   let documentStart: number | undefined;
@@ -685,7 +696,7 @@ async function readReply(page: Page, view: View, visit: number, window: ReplyWin
       back.controlsAfterTextMs = performance.now() - seen;
       expect(await page.evaluate(() => performance.timeOrigin)).toBe(documentStart);
     }
-  });
+  }, window.target.id);
 }
 
 // One lifecycle owns the native services. Keep unrelated attempts observable even when a previous route fails.
