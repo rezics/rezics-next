@@ -2,7 +2,7 @@ import { afterAll, expect, test } from 'bun:test';
 import type { Pool, PoolClient } from 'pg';
 import { createPool } from '../../src/database/pool.ts';
 import { readNativeWorkReleaseCards } from '../../src/semantic/work-release-cards.ts';
-import selectedFacts from '../../src/semantic/slots-read-selection.sql';
+import selectedFacts from '../../src/semantic/slots-read-global-candidates.sql';
 import type { WorkReleaseCardMembershipLink } from '../../src/semantic/copy-work-reader-port.ts';
 import {
   createReleasedDiscoveryFixture,
