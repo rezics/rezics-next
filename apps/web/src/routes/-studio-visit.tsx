@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Link, type ParsedLocation, useRouter, useRouterState } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -43,6 +43,8 @@ import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { historicalReaderSource, type HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import { manuscriptNative } from '../studio/manuscript-actions';
+import { manuscriptReaderCurrent } from '../studio/manuscript-editor-visit';
+import { ManuscriptEraseReview } from '../studio/manuscript-erase-review';
 import { hostedOutlineWindowNative } from '../studio/hosted-actions';
 import { hostedReleaseTransport } from '../studio/hosted-release-preparation-actions';
 import { hostedReleaseActivationTransport } from '../studio/hosted-release-activation-actions';
@@ -70,6 +72,46 @@ export default function StudioVisit({
   useEffect(() => {
     setSource(historicalReaderSource(queryClient));
   }, [queryClient, accountId]);
+
+  if (search.eraseDocument !== undefined || search.eraseRevision !== undefined) {
+    const { catalogueId, ownerAccount, ownerEpoch, eraseDocument, eraseRevision } = search;
+    if (!source) return <StudioPreparing />;
+    if (
+      !owner ||
+      !eraseDocument ||
+      !eraseRevision ||
+      owner.item.catalogueId !== catalogueId ||
+      owner.item.threadId !== null ||
+      (eraseDocument === catalogueId && owner.item.documentRevisionId !== eraseRevision)
+    ) {
+      return (
+        <StudioCanvas>
+          <StudioMessage message={m.studio_document_operation_unavailable({}, { locale })} />
+        </StudioCanvas>
+      );
+    }
+    const sameAuthor =
+      ownerAccount !== undefined &&
+      ownerEpoch !== undefined &&
+      accountId === ownerAccount &&
+      sameHostedViewer(owner.viewer, { accountId: ownerAccount, authnEpoch: Number(ownerEpoch) });
+    return (
+      <StudioCanvas>
+        {sameAuthor && csrfToken ? (
+          <EraseReviewVisit
+            owner={owner}
+            documentId={eraseDocument}
+            revisionId={eraseRevision}
+            source={source}
+            csrfToken={csrfToken}
+            locale={locale}
+          />
+        ) : (
+          <StudioMessage message={m.studio_books_ended({}, { locale })} />
+        )}
+      </StudioCanvas>
+    );
+  }
 
   if (owner) {
     return (
@@ -119,6 +161,19 @@ export default function StudioVisit({
       ) : null}
     </CreatorCenter>
   );
+}
+
+function EraseReviewVisit(props: Parameters<typeof ManuscriptEraseReview>[0]) {
+  const { owner, source, csrfToken, locale } = props;
+  const [binding] = useState(() => ({
+    source,
+    csrfToken,
+    current: manuscriptReaderCurrent({ viewer: owner.viewer, source, csrfToken, locale }),
+  }));
+  const current = useSyncExternalStore(binding.source.subscribe, binding.current, binding.current);
+  if (!current || binding.source !== source || binding.csrfToken !== csrfToken)
+    return <StudioMessage message={m.studio_books_ended({}, { locale })} />;
+  return <ManuscriptEraseReview {...props} />;
 }
 
 function StudioCanvas({ children }: { children: React.ReactNode }) {

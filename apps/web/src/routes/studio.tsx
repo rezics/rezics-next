@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute, Link, useRouterState, type ErrorComponentProps } from '@tanstack/react-router';
 import * as v from 'valibot';
 import { readOwnedHostedBook } from '../studio/hosted-actions';
 import { hostedId } from '../studio/hosted-contract';
@@ -7,6 +7,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { useSession } from '../session/query';
 import { requireSignedIn } from '../session/guard';
+import { ClosedErrorPage } from '../shell/closed';
 import { pageHead } from '../shell/head';
 import { pageHeadContext } from '../shell/head-context';
 import { StudioMessage, StudioPreparing } from './-studio-state';
@@ -24,6 +25,8 @@ const searchSchema = v.pipe(
     prepare: v.optional(v.literal('1')),
     import: v.optional(v.literal('1')),
     stageId: v.optional(hostedId),
+    eraseDocument: v.optional(hostedId),
+    eraseRevision: v.optional(hostedId),
     ownerAccount: v.optional(hostedId),
     ownerEpoch: v.optional(
       v.pipe(
@@ -35,6 +38,16 @@ const searchSchema = v.pipe(
     cursor: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(4096))),
     draftCursor: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(32768))),
   }),
+  v.check(
+    ({ catalogueId, ownerAccount, ownerEpoch, eraseDocument, eraseRevision, ...other }) =>
+      (eraseDocument === undefined && eraseRevision === undefined) ||
+      (catalogueId !== undefined &&
+        ownerAccount !== undefined &&
+        ownerEpoch !== undefined &&
+        eraseDocument !== undefined &&
+        eraseRevision !== undefined &&
+        Object.values(other).every((value) => value === undefined)),
+  ),
   v.check(
     (value) =>
       !value.section || !(value.catalogueId || value.postId || value.books || value.cursor || value.draftCursor),
@@ -60,6 +73,8 @@ export const Route = createFileRoute('/studio')({
   validateSearch: (search: unknown) => v.parse(searchSchema, search),
   loaderDeps: ({ search }) => ({
     catalogueId: search.catalogueId ?? null,
+    eraseDocument: search.eraseDocument,
+    eraseRevision: search.eraseRevision,
     expectedViewer:
       search.ownerAccount !== undefined && search.ownerEpoch !== undefined
         ? { accountId: search.ownerAccount, authnEpoch: Number(search.ownerEpoch) }
@@ -79,8 +94,26 @@ export const Route = createFileRoute('/studio')({
     const context = pageHeadContext(match.pathname);
     return pageHead({ title: m.studio_title({}, { locale: context.locale }), robots: 'noindex, nofollow' }, context);
   },
+  errorComponent: StudioRouteError,
   component: StudioRoute,
 });
+
+function StudioRouteError(props: ErrorComponentProps) {
+  const invalidReview = useRouterState({
+    select: ({ location }) =>
+      ('eraseDocument' in location.search || 'eraseRevision' in location.search) &&
+      !v.is(searchSchema, location.search),
+  });
+  if (!invalidReview) return <ClosedErrorPage {...props} />;
+  const locale = getLocale();
+  return (
+    <StudioMessage message={m.studio_document_operation_unavailable({}, { locale })}>
+      <Link className="studio-skip min-h-10" to="/studio" search={{ books: '1' }} reloadDocument>
+        {m.studio_books_reopen({}, { locale })}
+      </Link>
+    </StudioMessage>
+  );
+}
 
 // URLSearchParams and Router can enumerate the same search fields in different
 // orders after an in-place stage write. Keep the authoring visit keyed by values.
