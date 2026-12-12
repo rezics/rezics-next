@@ -23,16 +23,10 @@ export const REACH: ReachEntry[] = [
   outcomeSpec('specs/native-account-workflow-outcomes.test.ts', 'module'),
   outcomeSpec('specs/native-credential-effect-outcomes.test.ts'),
   outcomeSpec('specs/platform-gates-outcomes.test.ts'),
-  // Its callers pass `src/` or `src/content/`; the wider directory is listed.
   {
     module: 'services/kernel/test/support/partition-binding.ts',
     site: 'pathToFileURL(file).href',
     globs: ['services/kernel/src/**/*.sql'],
-  },
-  {
-    module: 'services/kernel/test/semantic/support/sql-guard.ts',
-    site: 'pathToFileURL(path).href',
-    globs: ['services/kernel/src/semantic/**/*.sql'],
   },
   {
     module: 'services/kernel/test/content/board-projection.test.ts',

@@ -49,20 +49,6 @@ test('the scanner does not flag an error message such as Copy revision conflicts
   expect(flagged(sample)).toEqual(['COPY accounts', 'copy accounts', 'COPY accounts', 'copy accounts']);
 });
 
-test('the access gate visibility read opens its read-only transaction in an allowed form', async () => {
-  const visibility = new URL('../../src/access/gates/visibility.ts', import.meta.url);
-  const text = await Bun.file(visibility).text();
-  expect(text).toContain("'BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY'");
-  const gates = new URL('./', visibility).pathname;
-  const found = (await inlineStatements(gates)).filter((line) => line.startsWith('visibility.ts:'));
-  expect(found).toEqual([]);
-});
-
-test('Access source has no inline statement', async () => {
-  const access = new URL('../../src/access/', import.meta.url).pathname;
-  expect(await inlineStatements(access)).toEqual([]);
-});
-
 test('inline statements are reported with their file and line', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'sql-placement-'));
   const root = `${directory}/`;

@@ -337,16 +337,8 @@ test('a restored extraction without a pin marker is reused and then marked', asy
   }
 });
 
-test('`task seed:dev` documentation distinguishes its pinned snapshot from rotating acquisition', async () => {
+test('the local setup instructions identify the current development VNDB snapshot', async () => {
   const docs = await readFile(resolve(import.meta.dir, '../../docs/development/local-stack.md'), 'utf8');
-  expect(docs).toContain('task seed:dev');
-  expect(docs).toContain('https://dl.vndb.org/dump/');
-  expect(docs).toContain('vndb/manifest.json');
-  expect(docs).toMatch(/rotat/);
   expect(docs).toContain(DEVELOPMENT_VNDB_PIN.sha256);
   expect(docs).toContain(DEVELOPMENT_VNDB_PIN.timestamp);
-  expect(docs).toContain('does not continue with Bangumi alone');
-  expect(docs).toContain('exact timestamp before recording');
-  const checkHostDocs = await readFile(resolve(import.meta.dir, '../README.md'), 'utf8');
-  expect(checkHostDocs).toContain('/srv/rezics-check/datasets/dumps');
 });

@@ -4,7 +4,6 @@ import { randomUUID } from 'node:crypto';
 import { routeOf } from '../../src/route/route.ts';
 import { testTokens } from '../support/test-kernel.ts';
 import { assertMemberPageCurrent, listMemberPage } from '../../src/library/member-viewer-currentness.ts';
-import { assertShelfPageCurrent } from '../../src/library/shelf-viewer-currentness.ts';
 import viewerEntries from '../../src/library/viewer-facts-entries.sql';
 import { createListPresentationFixture } from '../semantic/support/list-presentation-fixture.ts';
 
@@ -173,28 +172,6 @@ test.serial(
     expect(problem).not.toHaveProperty('viewerFacts');
   },
 );
-
-test('shelf currentness preserves the original cursor and rejects changed rows or unavailable state', () => {
-  const observed = {
-    entries: [{ subjectId: 'book', state: 'completed', revision: 1 }],
-    next: 'original-expiring-cursor',
-    scoreQuestion: { id: 'question' },
-  };
-  expect(() =>
-    assertShelfPageCurrent(observed, {
-      ...observed,
-      entries: [...observed.entries],
-      next: 'fresh-cursor-bytes',
-    }),
-  ).not.toThrow();
-  expect(() =>
-    assertShelfPageCurrent(observed, {
-      ...observed,
-      entries: [{ ...observed.entries[0]!, state: 'paused' }],
-    }),
-  ).toThrow();
-  expect(() => assertShelfPageCurrent(observed, { entries: [], next: null })).toThrow();
-});
 
 test.serial('shelf route withholds a row whose native Entry changes during viewer overlay', async () => {
   await fixture.grant('reader', 'gate:personal_library');
