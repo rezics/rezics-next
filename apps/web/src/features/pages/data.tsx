@@ -51,6 +51,7 @@ import {
 } from '../catalogue/software-overview/view';
 import type { SoftwareOverviewReading } from '../catalogue/software-overview/model';
 import { CharacterRelationshipsSlot, SubjectPurchaseSlot } from './subject-slots';
+import { candidateContext } from '../catalogue/candidate-context';
 import { StatementCorrectionLink } from '../catalogue/statement-editor-link';
 import {
   StatementReadingProvider,
@@ -132,6 +133,7 @@ const subjectMessages: SubjectMessages = {
 export { pageText };
 type Frame = { typeLabel?: string; ratio?: CoverRatio };
 type Options = {
+  valueRealm?: { id: string; context: string };
   locale: string;
   contentLanguage?: string;
   subject?: string;
@@ -857,20 +859,25 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
       );
       const actions = (
         <div className="flex min-w-0 flex-wrap items-start gap-x-3 [&_a]:ms-0">
-          <StatementCorrectionLink
-            id={read.subject.id}
-            title={pageText(read.subject.labels, options.locale).text}
-            statement={statement.id}
-            property={property}
-            datatype={statement.property.data_type}
-            locale={options.locale}
-          />
+          {read.subject.context === candidateContext && (
+            <StatementCorrectionLink
+              id={read.subject.id}
+              title={pageText(read.subject.labels, options.locale).text}
+              statement={statement.id}
+              property={property}
+              datatype={statement.property.data_type}
+              locale={options.locale}
+            />
+          )}
           <ValueExplanationEntry
             id={read.subject.id}
             title={pageText(read.subject.labels, options.locale, original).text}
             statement={statement.id}
             property={property}
             context={read.subject.context}
+            {...(options.valueRealm && options.valueRealm.context === read.subject.context
+              ? { realm: options.valueRealm.id }
+              : {})}
             locale={options.locale}
           />
           {(() => {
@@ -1294,6 +1301,9 @@ export function PageData({
         planned.id === subject
           ? {
               ...options,
+              ...(realm && context?.population.kind === 'realm' && context.population.id === realm
+                ? { valueRealm: { id: realm, context: context.id } }
+                : {}),
               ...(editionTranslator ? { editionTranslator } : {}),
               ...(contentLanguage ? { contentLanguage } : {}),
             }
