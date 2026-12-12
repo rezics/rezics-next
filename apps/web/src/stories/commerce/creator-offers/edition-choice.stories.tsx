@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useLocation } from '@tanstack/react-router';
-import { expect, screen, userEvent, within } from 'storybook/test';
+import { expect, screen, userEvent, waitFor, within } from 'storybook/test';
 import { Button } from '@rezics/ui/shadcn/button';
 import { creatorEditionSearch } from '../../../checkout/creator-offer-address';
 import { CreatorOfferEditor } from '../../../checkout/creator-offer-editor';
@@ -112,9 +112,16 @@ export const Normal: Story = {
     await userEvent.click(title);
     await userEvent.type(title, 'My offer title');
     await userEvent.tab();
-    await expect(canvas.getByRole('combobox', { name: m.creator_currency() })).toHaveFocus();
-    await userEvent.click(canvas.getByRole('combobox', { name: m.creator_currency() }));
+    const currency = canvas.getByRole('combobox', { name: m.creator_currency() });
+    await expect(currency).toHaveFocus();
+    await userEvent.click(currency);
     await userEvent.click(await screen.findByRole('option', { name: 'USD' }));
+    await waitFor(() => {
+      expect(currency).toHaveFocus();
+      expect(currency).toHaveAttribute('aria-expanded', 'false');
+      expect(screen.queryByRole('listbox')).toBeNull();
+    });
+    await expect(currency).toHaveTextContent('USD');
     await userEvent.tab();
     await expect(canvas.getByRole('textbox', { name: m.creator_amount() })).toHaveFocus();
     await userEvent.type(canvas.getByRole('textbox', { name: m.creator_amount() }), '12.99');
@@ -124,15 +131,18 @@ export const Normal: Story = {
     await expect(canvas.getByRole('button', { name: m.creator_create() })).toBeDisabled();
     // The disabled write action is skipped; the next target is the native disclosure.
     await userEvent.tab();
-    const summary = canvas.getByText(m.creator_edition_details_summary());
+    const summary = canvas.getByText(m.creator_edition_details_summary(), { selector: 'summary' });
     await expect(summary).toHaveFocus();
-    await userEvent.keyboard('{Enter}');
+    // Native summary activation requires a click in user-event. Verify Tab order and focus independently.
+    await userEvent.click(summary);
+    await expect(summary.closest('details')).toHaveAttribute('open');
     await expect(digest).toBeVisible();
     await expect(canvas.getByText(m.creator_edition_details_edition_id())).toBeVisible();
     await expect(canvas.getByText(ready.editor.edition.editionId)).toBeVisible();
     await expect(canvas.getByText(m.creator_edition_details_revision_id())).toBeVisible();
     await expect(canvas.getByText(ready.editor.edition.revisionId)).toBeVisible();
-    await userEvent.keyboard(' ');
+    await userEvent.click(summary);
+    await expect(summary.closest('details')).not.toHaveAttribute('open');
     await expect(digest).not.toBeVisible();
     await expect(summary).toHaveFocus();
     await expect(title).toHaveValue('My offer title');
