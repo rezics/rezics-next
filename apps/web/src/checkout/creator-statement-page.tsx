@@ -125,10 +125,18 @@ export function CreatorStatementPage({
       ) : (
         <>
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium">
-            <a className="inline-flex min-h-10 items-center underline underline-offset-4" href="#statement-payment">
+            <a
+              className="inline-flex min-h-10 items-center underline underline-offset-4"
+              href="#statement-payment"
+              target="_self"
+            >
               {m.statements_payment_heading()}
             </a>
-            <a className="inline-flex min-h-10 items-center underline underline-offset-4" href="#statement-lines">
+            <a
+              className="inline-flex min-h-10 items-center underline underline-offset-4"
+              href="#statement-lines"
+              target="_self"
+            >
               {m.statements_lines()}
             </a>
           </div>
@@ -186,7 +194,11 @@ export function CreatorStatementPage({
             <div className="min-w-0">{payment ?? <StatementPayment statement={page.statement} locale={locale} />}</div>
           </div>
           <section className="min-w-0 space-y-3 border-t pt-5" aria-labelledby="statement-lines">
-            <h2 id="statement-lines" tabIndex={-1} className="scroll-mt-24 text-xl font-semibold">
+            <h2
+              id="statement-lines"
+              tabIndex={-1}
+              className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] text-xl font-semibold"
+            >
               {m.statements_lines()}
             </h2>
             <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.statements_lines_note()}</p>

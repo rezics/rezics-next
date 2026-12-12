@@ -45,6 +45,10 @@ confirmation, affected identity, warnings and truthful outcomes together inside 
 native ordering explanations use About this Collection view. Member-read failures and viewer-action availability
 remain at their reading locations. The editing organizer keeps its separate canvas and owner controls.
 
+Filtered curated results expose subjects without editable occurrence IDs or notes. Visitor pages omit concealed
+subjects and retain each visible row's original response index for binding viewer facts. The collection total
+stays withheld on filtered and partial visitor pages.
+
 An exhausted empty first members page shows the Collection or filter empty state. An empty continuing or
 later page reports page-local absence and retains the available continuation. A later page can restart at
 the first members page while preserving layout and accepted filters. Preparing, failed and unavailable reads
@@ -164,6 +168,8 @@ The curated reader uses its existing actions submenu and the dynamic reader uses
 
 Each Collection identity occurs once within navigation. A state Collection becomes a shortcut only by pinning.
 An unavailable pin keeps its position without a link. The directory owns pin management and pagination.
+Layout sits beside the directory actions unless the first page proves the directory is empty. A sparse
+continuation keeps layout and movement controls. Search remains in the shell.
 Each Collection row has one primary link named for its title. A chevron marks the destination. Sign-in rows
 also name the required action and carry the return address. Pin, copy and rule actions stay independent.
 [Saved queries](saved-query-directory.md) share the same window and pager as the ordinary directory rows.
@@ -179,7 +185,11 @@ supplies counts. The Collection count accompanies All Collections under its own 
 and retries remain visible outside the selector. Changing a state starts on page one with the other explicit
 choices intact. The pre-hydration disclosure uses the same GET links. The Type or independent label stays visible.
 Sort details and saved display preferences expand in place.
-First use has one Browse action and only offers imports admitted for their registered preview operations.
+The summary reads again when Entry-list admission arrives or its dispatch credentials change. A response
+from an earlier grant cannot install counts for the current visit. Only admitted, unfiltered first-page rows
+and a matching zero total establish first use. That view keeps the state and type filters, hides sort and
+layout controls, and offers one Browse action plus imports admitted for their registered preview operations.
+A later empty page keeps its return to the first page. A first page never links back to itself for that empty state.
 
 Continue follows the shelf. Layout and column changes retain the installed page, cursor and selection. Shared
 shelf primitives keep their existing interfaces. Missing progress meaning and finish history use explicit text,

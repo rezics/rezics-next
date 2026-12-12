@@ -1,4 +1,5 @@
-import { describe, expect, mock, test } from 'bun:test';
+import { afterAll, describe, expect, mock, test } from 'bun:test';
+import { Window } from 'happy-dom';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { readFile } from 'node:fs/promises';
 import { createElement } from 'react';
@@ -9,6 +10,7 @@ import * as start from '../.storybook/react-start';
 import { getServerAsyncLocalStorage, locales, overwriteServerAsyncLocalStorage } from '../src/paraglide/runtime.js';
 import { m } from '../src/paraglide/messages.js';
 import type { SessionEnv } from '../src/session/client';
+import { readingAdviceFor } from '../src/settings/reading-preferences';
 import { performanceAmbientTree } from './performance-ambient';
 
 // Controlled transport boundaries exercise the installed session query, without a native service or database.
@@ -49,7 +51,12 @@ type Session = NonNullable<PageProps['requestSession']>;
 const prepared: PageProps['page'] = {
   signedIn: true,
   accountId: 'current-viewer',
-  preferences: { spoilerLevel: 2, suitability: 'show', version: 37 },
+  preferences: {
+    spoilerLevel: 2,
+    suitability: 'show',
+    version: 37,
+    advice: readingAdviceFor({ spoilerLevel: 2, suitability: 'show' }),
+  },
   notifications: { reply: false, mention: true },
   csrfToken: 'old-loader-token',
   securityHref: 'https://auth.test/security',
@@ -97,8 +104,40 @@ const fallback = (props: Parameters<typeof SettingsSessionRecovery>[0]) =>
       ),
     ),
   );
+// Parse server markup in a detached document. Localized text is escaped in the HTML response.
+const markupWindow = new Window();
+afterAll(async () => {
+  await markupWindow.happyDOM.close();
+});
+function parsed(html: string) {
+  const root = markupWindow.document.createElement('div');
+  root.innerHTML = html;
+  return root;
+}
 const retryButtons = (html: string) =>
-  html.match(new RegExp(`<button\\b[^>]*>${m.settings_retry()}</button>`, 'g')) ?? [];
+  [...parsed(html).querySelectorAll('button')].filter((button) => button.textContent === m.settings_retry());
+
+function expectLocalControls(html: string) {
+  const root = parsed(html);
+  const appearance = [...root.querySelectorAll('section')].filter(
+    (section) => section.getAttribute('aria-label') === m.shell_appearance(),
+  );
+  expect(appearance).toHaveLength(1);
+  expect(appearance[0]!.closest('#display')).not.toBeNull();
+  const controls = [...appearance[0]!.querySelectorAll('button[disabled]')];
+  expect(controls).toHaveLength(2);
+  const labels = controls.map((button) => button.getAttribute('aria-label'));
+  expect(labels).toContain(m.shell_theme());
+  expect(labels.some((label) => label?.startsWith(`${m.shell_language()}: `))).toBe(true);
+  expect(root.querySelector('h2#settings-display-heading')?.textContent).toBe(m.settings_display_heading());
+  expect(root.querySelector('h2#settings-search-heading')?.textContent).toBe(m.settings_search_heading());
+  expect(root.querySelectorAll('#search [role="switch"]')).toHaveLength(1);
+  expect(root.querySelector('#search label')?.textContent).toBe(m.search_text_operators());
+  for (const control of root.querySelectorAll('[role="radio"], [role="radiogroup"], [role="switch"]')) {
+    expect(control.closest('#search, #display [data-slot="editor-preferences"]')).not.toBeNull();
+  }
+}
+
 const noPrivateSections = (html: string) => {
   expect(html).not.toMatch(/id="(?:reading|notifications|privacy|verification|profile|public-activity)"/);
   expect(html).not.toMatch(/name="(?:csrf_token|expectedVersion|idempotencyKey)"/);
@@ -117,8 +156,8 @@ describe('Recover Settings after an initial session read failure without weakeni
           for (const sessionRead of [undefined, { status: 'pending', fetchStatus: 'fetching' }] as const) {
             const html = fallback({ state: 'unknown', sessionRead, onRetry() {} });
             expect(html).toContain('role="status" aria-busy="true"');
-            expect(html).toContain(m.settings_sections_loading());
-            expect(html).toContain(m.settings_display_heading());
+            expect(parsed(html).textContent).toContain(m.settings_sections_loading());
+            expect(parsed(html).textContent).toContain(m.settings_display_heading());
             expect(retryButtons(html)).toHaveLength(0);
             noPrivateSections(html);
           }
@@ -132,11 +171,13 @@ describe('Recover Settings after an initial session read failure without weakeni
                 retrying,
                 onRetry() {},
               });
-              expect(html).toContain(m.settings_session_unavailable());
-              expect(html).toContain(m.settings_display_heading());
+              expect(parsed(html).querySelector('[role="status"][aria-busy]')?.textContent).toBe(
+                m.settings_session_unavailable(),
+              );
+              expect(parsed(html).textContent).toContain(m.settings_display_heading());
               const buttons = retryButtons(html);
               expect(buttons).toHaveLength(1);
-              expect(buttons[0]!.includes('disabled=""')).toBe(retrying);
+              expect(buttons[0]!.hasAttribute('disabled')).toBe(retrying);
               noPrivateSections(html);
             }
           }
@@ -169,7 +210,7 @@ describe('Recover Settings after an initial session read failure without weakeni
           onRetry() {},
         });
         expect(retryButtons(html)).toHaveLength(1);
-        expect(retryButtons(html)[0]).not.toContain('disabled');
+        expect(retryButtons(html)[0]!.hasAttribute('disabled')).toBe(false);
       }
       expect(requests - before).toBe(3);
       expect(invalidations).toBe(0);
@@ -267,9 +308,13 @@ describe('Recover Settings after an initial session read failure without weakeni
         { state: 'unavailable', csrfToken: null },
         '/fr/settings?managedAccount=019a0000-0000-7000-8000-000000000002&view=accounts#account',
       );
-      expect(html).toContain(m.settings_session_unavailable());
+      expect(parsed(html).querySelector('[role="status"][aria-busy]')?.textContent).toBe(
+        m.settings_session_unavailable(),
+      );
       expect(html).toContain(m.managed_detail_title());
-      expect(html).toContain('/fr/accounts?view=accounts');
+      const content = parsed(html);
+      expect(content.querySelector('#account a')?.getAttribute('href')).toBe('/fr/accounts?view=accounts');
+      expect(content.querySelector('#account + #display')).not.toBeNull();
       expect(retryButtons(html)).toHaveLength(1);
       noPrivateSections(html);
       expect(client.isFetching()).toBe(0);
@@ -282,12 +327,9 @@ describe('Recover Settings after an initial session read failure without weakeni
 
 test('recovery retains one named Display region, its heading and the shared Language and Theme controls', () => {
   const html = fallback({ state: 'unknown', onRetry() {} });
-  expect(html.match(/<section\b[^>]*>/g)).toEqual([expect.stringContaining(`aria-label="${m.shell_appearance()}"`)]);
+  expectLocalControls(html);
   expect(html).toContain('id="display"');
-  expect(html).toContain(`<h2 id="settings-display-heading">${m.settings_display_heading()}</h2>`);
-  expect(html).toContain(m.shell_language());
-  expect(html).toContain(`aria-label="${m.shell_theme()}"`);
-  expect(html.match(/<button\b[^>]*disabled=""/g)).toHaveLength(2);
+  expect(parsed(html).querySelectorAll('button[disabled]')).toHaveLength(2);
   noPrivateSections(html);
 });
 
@@ -374,7 +416,7 @@ test('the current authorized closed reading recording reaches the guarded page a
     expect(html).toContain('data-response-status="403"');
     expect(html).toContain('data-response-code="platform_closed"');
     expect(html).toContain(m.settings_closed_title());
-    expect(html).toContain(m.settings_closed_text());
+    expect(parsed(html).querySelector('#reading [role="alert"]')?.textContent).toContain(m.settings_closed_text());
     expect(html).not.toContain('role="radio"');
     expect(html).not.toContain('role="radiogroup"');
     expect(sent).toHaveLength(1);
@@ -435,17 +477,12 @@ test('A settled signed-out browser Settings view retains local Display controls 
         const html = await pageMarkup(client, { state: 'signed-out', csrfToken: null }, path);
         expect(html).toContain(`href="/auth/sign-in?return_to=${encodeURIComponent(path)}"`);
         expect(html).toContain('id="display"');
-        expect(html).toContain(`<h2 id="settings-display-heading">${m.settings_display_heading()}</h2>`);
-        expect(html.match(/<section\b[^>]*>/g)).toEqual([
-          expect.stringContaining(`aria-label="${m.shell_appearance()}"`),
-        ]);
-        expect(html).toContain(m.shell_language());
-        expect(html).toContain(`aria-label="${m.shell_theme()}"`);
-        expect(html).toContain(m.settings_account_sign_in_text());
-        expect(html).not.toMatch(/role="(?:radio|radiogroup|switch)"/);
+        expectLocalControls(html);
+        expect(parsed(html).querySelector('h2')?.id).toBe('settings-account-heading');
+        expect(parsed(html).textContent).toContain(m.settings_account_sign_in_text());
         expect(html).not.toContain('<form');
         expect(html).not.toContain('https://auth.test/security');
-        expect(html).not.toContain(m.settings_account_delete_continue());
+        expect(parsed(html).textContent).not.toContain(m.settings_account_delete_continue());
         expect(html).not.toContain(m.settings_sections_loading());
         expect(retryButtons(html)).toHaveLength(0);
         noPrivateSections(html);
@@ -479,7 +516,7 @@ test('a settled signed-out request ignores cached identity and private loader da
     expect(html).not.toContain('current-viewer');
     expect(html).not.toContain(m.managed_detail_title());
     expect(html).not.toContain(m.managed_back());
-    expect(html).not.toMatch(/role="(?:radio|radiogroup|switch)"/);
+    expectLocalControls(html);
     expect(html).not.toContain('<form');
     expect(requests).toBe(before);
     expect(
@@ -510,8 +547,16 @@ test('a successful original subject with null CSRF renders the actual read-only 
     expect(html).not.toContain('data-slot="managed-accounts"');
     expect(html).toContain('id="settings-reading-heading"');
     expect(html).toContain(m.settings_reading_heading());
-    expect(html).not.toContain(m.settings_reading_text());
-    expect(html).not.toContain(m.settings_session_unavailable());
+    const reading = parsed(html).querySelector('#reading');
+    expect(reading?.textContent).toContain(m.settings_reading_read_only_text());
+    expect(reading?.textContent).not.toContain(m.settings_reading_text());
+    expect(reading?.textContent).not.toContain(m.settings_automatic_save_help());
+    expect(reading?.querySelectorAll('[role="radio"]')).toHaveLength(3);
+    expect(reading?.querySelectorAll('[role="switch"]')).toHaveLength(1);
+    expect(reading?.querySelector('[role="switch"][aria-disabled="true"]')).not.toBeNull();
+    expect(reading?.querySelectorAll('[role="radio"][aria-disabled="true"]')).toHaveLength(3);
+    expect(reading?.querySelector('input:not([disabled])')).toBeNull();
+    expect(parsed(html).textContent).not.toContain(m.settings_session_unavailable());
     expect(html).not.toContain('old-loader-token');
     expect(html).not.toContain('ignored-prop');
     expect(html).toContain('disabled=""');

@@ -78,6 +78,23 @@ test('Leaving with a changed or unresolved reading draft offers one stay-or-leav
   expect(navigation.block('/settings', '/')).toBe(false);
 });
 
+test('a sign-out POST can leave once without discarding the mounted draft if the browser stays', async () => {
+  const navigation = new SettingsNavigationDrafts();
+  navigation.register({ kind: 'profile', needsDecision: () => true });
+  expect(navigation.warnOnUnload()).toBe(true);
+  navigation.beginSignOut();
+  expect(navigation.warnOnUnload()).toBe(false);
+  expect(navigation.warnOnUnload()).toBe(true);
+  navigation.beginSignOut();
+  navigation.cancelSignOut();
+  expect(navigation.warnOnUnload()).toBe(true);
+  const next = navigation.block('/settings', '/accounts');
+  expect(navigation.blocked).toBe(true);
+  navigation.stay();
+  expect(await next).toBe(true);
+  expect(navigation.needsDecision()).toBe(true);
+});
+
 test('an unresolved original command warns even with a matching draft; confirmed current settings release navigation', async () => {
   const fixture = readingFixture('lost');
   const original = readingMutation(fixture.initial, { ...fixture.initial, spoilerLevel: 1 }, settingsAmbient.id)!;

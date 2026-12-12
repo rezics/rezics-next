@@ -8,6 +8,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { ShellContextNavigation } from '../shell/contextual-navigation';
 import { shellNavigationLinkClass } from '../shell/navigation-view';
 import { PageHeading } from '../shell/page-heading';
+import { WorkspaceSectionButton } from '../shell/workspace-section';
 import type { OwnDraftPageData } from '../threads';
 import { resumableDrafts } from './creator-drafts';
 import { workbenchCopy } from './workbench-copy';
@@ -60,7 +61,10 @@ export function CreatorCenter({ section, children }: { section: StudioSection; c
         </SidebarMenu>
       </ShellContextNavigation>
       <header className="studio-section-heading">
-        <PageHeading>{section === 'overview' ? m.studio_title() : labels[section]}</PageHeading>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <PageHeading>{section === 'overview' ? m.studio_title() : labels[section]}</PageHeading>
+          <WorkspaceSectionButton label={m.studio_title()} current={labels[section]} compact={section !== 'overview'} />
+        </div>
         {section === 'overview' ? (
           <Link className="studio-skip min-h-10 gap-2 text-sm" to="/insights/studio">
             <ChartNoAxesColumn aria-hidden="true" className="size-4" />

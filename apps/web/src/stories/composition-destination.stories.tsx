@@ -4,6 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { littlePrinceRealm } from '../kernel/fake/little-prince-readers';
 import { communitySubject } from '../kernel/fake/subject-community';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
 import { writingIndexKey } from '../threads/local-writing-draft';
 import { PageStory, newThreadReady } from './page';
 
@@ -18,7 +19,46 @@ export const Discussion = {
   render: () => (
     <PageStory visitor="Signed In" credentialMode="session" path={`/discussions/new/${littlePrinceRealm.realmId}`} />
   ),
-  play: newThreadReady,
+  play: async (context: { canvasElement: HTMLElement }) => {
+    await newThreadReady(context);
+    const writer = within(within(context.canvasElement).getByRole('article'));
+    const href = `/${getLocale()}/realms/${littlePrinceRealm.realmId}`;
+    await expect(writer.getByRole('link', { name: m.realm_reading_return() })).toHaveAttribute('href', href);
+    await expect(writer.getByRole('link', { name: littlePrinceRealm.title })).toHaveAttribute('href', href);
+    await expect(writer.getByText(m.composition_destination_heading())).toBeVisible();
+    await expect(writer.getByText(m.board_community_rules_none())).toBeVisible();
+  },
+};
+
+export const RealmRoundTrip = {
+  tags: ['interaction'],
+  render: () => (
+    <PageStory visitor="Signed In" credentialMode="session" path={`/realms/${littlePrinceRealm.realmId}`} />
+  ),
+  play: async (context: { canvasElement: HTMLElement }) => {
+    const view = within(context.canvasElement);
+    const overlay = within(context.canvasElement.ownerDocument.body);
+    const start = await view.findByText(m.board_start_thread(), { selector: 'a' });
+    await expect(start).toHaveAttribute('href', `/${getLocale()}/discussions/new/${littlePrinceRealm.realmId}`);
+    await userEvent.click(start);
+    await Discussion.play(context);
+    const writer = within(view.getByRole('article'));
+    const title = writer.getByRole('textbox', { name: m.thread_title_label() });
+    const question = 'Why does the fox ask for a regular meeting time?';
+    await userEvent.type(title, question);
+    const realm = writer.getByRole('link', { name: littlePrinceRealm.title });
+    realm.focus();
+    await userEvent.keyboard('{Enter}');
+    const prompt = await overlay.findByRole('alertdialog', { name: m.thread_authoring_leave_title() });
+    await userEvent.click(within(prompt).getByRole('button', { name: m.thread_authoring_stay() }));
+    await waitFor(() => expect(realm).toHaveFocus());
+    await expect(title).toHaveValue(question);
+    await userEvent.click(writer.getByRole('link', { name: m.realm_reading_return() }));
+    const leave = await overlay.findByRole('alertdialog', { name: m.thread_authoring_leave_title() });
+    await userEvent.click(within(leave).getByRole('button', { name: m.thread_authoring_leave() }));
+    await expect(await view.findByRole('heading', { level: 1, name: littlePrinceRealm.title })).toBeVisible();
+    await expect(title).not.toBeInTheDocument();
+  },
 };
 
 export const Review = {

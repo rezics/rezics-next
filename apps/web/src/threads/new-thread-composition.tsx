@@ -16,6 +16,7 @@ import type { StartedThread, VoteCitation } from './post-writes';
 import type { ThreadPublication, ThreadComposerDestination } from './new-thread-read';
 import type { PublicationScope } from './publication-scope';
 import { PageHeading } from '../shell/page-heading';
+import { ShellPathLink } from '../shell/path-link';
 import { canSubmitThread } from './review-policy';
 import { DiscussionSubjects } from './discussion-subjects';
 import { CommunityPollFields } from './community-poll-fields';
@@ -222,6 +223,25 @@ function NewThreadEditor({
 
   const heading = review ? m.thread_review_write() : question ? m.thread_question_write() : m.thread_new_heading();
   const place = origin.label ?? m.own_drafts_board_unavailable();
+  const community = visibleDestination?.community;
+  const realm = community?.state === 'available' ? community : null;
+  const realmLink = realm ? (
+    <ShellPathLink
+      path={`/realms/${realm.realmId}`}
+      href={`/${getLocale()}/realms/${realm.realmId}`}
+      className="text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+    >
+      {realm.name}
+    </ShellPathLink>
+  ) : null;
+  const hasRules = realm?.rules.state === 'available';
+  const rules = visibleDestination ? (
+    <CompositionDestinationPanel
+      key={compositionDestinationPanelKey(visibleDestination)}
+      destination={visibleDestination}
+      isCurrent={destinationIsCurrent}
+    />
+  ) : null;
   const subjectTitle = origin.presetSubjectTitle ?? m.subject_value_unlabelled();
   const admitted = current && canSubmitThread(origin.purpose, subjectId);
   const options = (
@@ -269,7 +289,7 @@ function NewThreadEditor({
         onNavigationLeave={lifetime.depart}
       >
         <article
-          className={`mx-auto w-full min-w-0 space-y-5 text-foreground wrap-anywhere ${visibleDestination ? 'max-w-6xl' : 'max-w-3xl'}`}
+          className={`mx-auto w-full min-w-0 space-y-5 text-foreground wrap-anywhere ${hasRules ? 'max-w-6xl' : 'max-w-3xl'}`}
         >
           <header className="min-w-0 space-y-2">
             {origin.returnTo ? <CompositionReturn href={origin.returnTo} /> : null}
@@ -280,9 +300,15 @@ function NewThreadEditor({
                 <dt className="text-muted-foreground">{m.composition_destination_heading()}</dt>
                 <dd className="min-w-0 font-medium">
                   {!review && !question ? `${m.own_drafts_discussion()} · ` : null}
-                  {place}
+                  {realm?.name === place ? realmLink : place}
                 </dd>
               </div>
+              {realm && realm.name !== place ? (
+                <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                  <dt className="text-muted-foreground">{m.composition_destination_community_label()}</dt>
+                  <dd className="min-w-0 font-medium">{realmLink}</dd>
+                </div>
+              ) : null}
               {origin.subjectRoot ? (
                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-2" data-slot="discussion-root-subject">
                   <dt className={review ? 'sr-only' : 'text-muted-foreground'}>
@@ -294,23 +320,14 @@ function NewThreadEditor({
                 </div>
               ) : null}
             </dl>
+            {!hasRules ? rules : null}
           </header>
           <div
             className={
-              visibleDestination
-                ? 'grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-10'
-                : 'min-w-0'
+              hasRules ? 'grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-10' : 'min-w-0'
             }
           >
-            {visibleDestination ? (
-              <aside className="min-w-0 lg:col-start-2 lg:row-start-1">
-                <CompositionDestinationPanel
-                  key={compositionDestinationPanelKey(visibleDestination)}
-                  destination={visibleDestination}
-                  isCurrent={destinationIsCurrent}
-                />
-              </aside>
-            ) : null}
+            {hasRules ? <aside className="min-w-0 lg:col-start-2 lg:row-start-1">{rules}</aside> : null}
             <div className="min-w-0 lg:col-start-1 lg:row-start-1" inert={!current}>
               <SlowModePortProvider port={slowModePort}>
                 <PostComposer<StartedThread, ThreadSubmissionContext | undefined>
