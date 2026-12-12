@@ -1,6 +1,6 @@
 # App shell
 
-Every route uses `AppShell` from the root route. The root mounts Library's installed application boundary around the reader host, shell and route content, so the shell's current-reader consumer and route error or closed states use the same capabilities. Library owns this consumer composition; Session retains its installed reader and admission producers. The top bar keeps the existing header search, logo, shared Create actions, notifications and account controls. Account display controls use the existing theme, contrast and locale protocols; the shell keeps system preference listeners mounted while the menu is closed. The phone navigation and navigation drawer use the shared responsive Menu.
+Every route uses `AppShell` from the root route. The root mounts Library's installed application boundary around the reader host, shell and route content, so the shell's current-reader consumer and route error or closed states use the same capabilities. Library owns this consumer composition; Session retains its installed reader and admission producers. The platform header presents global navigation, search and session actions. Account display controls use the existing theme, contrast and locale protocols; the shell keeps system preference listeners mounted while the menu is closed. The phone navigation and navigation drawer use the shared responsive Menu.
 
 ## Storybook review
 
@@ -119,7 +119,7 @@ when the task needs dedicated navigation. The admitted region then takes the ful
 a way back to the source page. Leaving the workspace, losing access or placing the contents in the document
 restores browse links. Keep one sidebar and the current form or editor in the main canvas.
 
-The account menu opens Accounts, Settings and Studio directly. Extra destinations appear in its Account tools
+The account menu opens Profile, Accounts, Settings and Studio directly. Extra destinations appear in its Account tools
 disclosure under their own admission rules. Settings owns personal preferences and has no appended tools index.
 
 The declaration portals its children from the consumer's React tree; the shell stores only live owner identities
@@ -201,9 +201,9 @@ header while the server-rendered session is unknown.
 
 ## Session and navigation continuity
 
-Both Create menus use the same site navigation entries. The Library contribution supplies Create collection
-once. Sessions in preparation show progress. Signed-out readers see sign-in, and an unavailable session
-also explains the failure. A signed-in reader sees only actions admitted for that visit.
+The member header and phone Create menus use the same site navigation entries. The Library contribution
+supplies Create collection once. The phone menu shows progress during session preparation, sign-in for guests
+and recovery when session preparation fails. A signed-in reader sees only actions admitted for that visit.
 The phone Inbox waits while preparation is pending or unavailable. Shell sign-in links receive the router's existing
 localized public URL, including its admitted query and excluding its fragment; they do not rebuild it from pathname.
 Account and unread queries retain their existing owners, private exposure and viewer retirement.
@@ -248,11 +248,15 @@ authority. Preparing, signed-out and unavailable phone Create stories supplement
 
 ## Responsive header and shared recovery
 
-Decision: below 1024px, identity and account actions occupy the first header row and search owns the full second
-row. Desktop uses flexible side columns with a bounded action group; translated labels may wrap without consuming
-the search entrance. Unavailable-account text is visible at every width beside the safe sign-in recovery anchor.
-Create in the header and phone tabs uses `ShellCreationMenu`, the existing contribution contract and the same
-Menu focus/dismissal owner. Standalone phone displays retain header account and appearance entrances when tabs are hidden.
+The platform header gives guests Sign up, Sign in and an account menu opened with an ellipsis. Both links
+retain the localized return address. Members get Create, admitted messages, notifications and the account
+avatar. Language, appearance and contrast live in both account menus, including the phone sheet. These
+controls remain reachable on standalone phones with hidden bottom tabs. Session recovery keeps its text
+visible beside the sign-in anchor.
+
+Below 1024px, the platform header gives identity and account controls the first row and search the full second
+row. Desktop uses flexible side columns around the search entrance. The [Zone header](#zone-navigation)
+has a separate layout.
 
 The shell measures both header and phone navigation. `--shell-header-height` offsets heading and recovery anchors.
 The desktop rail sticks to the visible header and scrolls within the remaining viewport height. The phone bar
@@ -262,21 +266,25 @@ ready pages. Route recovery stays in the page's content column with shared Empty
 without imposing a card around route content. The shell does not change private reads, session/exposure admission,
 account internals or navigation destinations. All control copy uses the existing eight-locale messages.
 
-`ZoneShell` supplies `SecondaryNavigation` with a breadcrumb and the disclosed route tree. A Zone can supply
+## Zone navigation
+
+`ZoneShell` supplies `SecondaryNavigation` with an optional local trail and the disclosed route tree. A Zone can supply
 an authored menu with groups and branch landing links. Desktop exposes the main branches in a horizontal bar
 and opens adjacent columns for their children. The phone sheet uses the same tree with an explicit back control.
 The admitted links also provide page suggestions to the shared [header search](../search/README.md). The active
 branch identifies the current page.
 Breadcrumb rendering is off by default.
 
-The platform toolbar is visible on entry. The Zone masthead lives in the content column, with the Zone mark on
-the left and the title and local menu stacked beside it. The inline and compact headers use the same mark:
-authored artwork when available, then the Zone avatar, then an icon. The active Zone's avatar also supplies
-the browser tab icon. Native links remain available before hydration.
+The platform header appears on entry. The Zone hero groups the artwork or avatar, linked title and local
+menu. Its upper end holds the Zone toolbar, where admitted actions include Follow and More. The toolbar
+stays mounted in the hero when the menu moves. The active Zone's avatar supplies the browser tab icon.
+Native links remain available before hydration. Global exits belong to platform navigation. The only trails in
+the Zone reader describe a local hierarchy.
 
-`AppShell` uses the [saved Zone header mode](../../../../docs/zones.md). In `replace`, the Zone identity and menu
-join the top bar when the inline masthead passes it. Both states use the same full-width row frame, start inset,
-end inset and search mount. A narrow layout fits the compact navigation and search trigger on the second row.
-Returning to the masthead reverses the move. An active compact menu holds its position until dismissal.
-In `auto-hide`, the frame and the masthead below it slide vertically out of view on downward scroll and return
-on upward scroll. Open or keyboard-focused controls keep this toolbar available. Both modes honor reduced motion.
+`AppShell` uses the [saved Zone header mode](../../../../docs/zones.md). In `replace`, scrolling past the
+hero replaces the platform layout with one row. The Zone mark, name and local destinations take the leading
+space. A search icon opens the existing composer, retaining the scope and draft. Notifications and the
+account menu remain available. Admitted messages move to the account menu. Scrolling back restores the
+platform layout and the menu beneath the Zone title. Open and keyboard-focused controls hold the presentation.
+In `auto-hide`, the header and hero slide out on downward scroll and return on upward scroll. Both modes
+honor reduced motion.

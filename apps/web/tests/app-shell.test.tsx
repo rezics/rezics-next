@@ -19,7 +19,7 @@ afterAll(() => mock.restore());
 const html = (content: React.ReactNode) =>
   renderToStaticMarkup(<QueryClientProvider client={new QueryClient()}>{content}</QueryClientProvider>);
 
-test('the top bar keeps search and logo, offers Create and counted notifications, and replaces account controls with sign-in', () => {
+test('the header gives members Create and notifications and guests both authentication options and the menu', () => {
   const router = createRouter({
     routeTree: createRootRoute(),
     history: createMemoryHistory({ initialEntries: ['/'] }),
@@ -58,7 +58,9 @@ test('the top bar keeps search and logo, offers Create and counted notifications
   expect(member).toContain('href="/en/inbox" aria-current="page"');
   const visitor = render('signed-out');
   expect(visitor).toContain('/auth/sign-in?return_to=%2Fen%2Finbox%3Fq%3Da');
-  expect(visitor).not.toContain('Account controls');
+  expect(visitor).toContain('/auth/sign-in?return_to=%2Fen%2Finbox%3Fq%3Da&amp;screen=signup');
+  expect(visitor).toContain('Account controls');
+  expect(visitor).not.toContain('aria-label="Create"');
   expect(visitor).not.toContain('99+ unread notifications');
   expect(
     html(

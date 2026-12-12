@@ -599,9 +599,9 @@ in the configured guest sidebar and in an account's native Zone follows in the s
 Existing public directory URLs lead to the configured public Zone and keep their listing cursor or sort.
 Catalogue Zones use ordinary authored Zone pages and their admitted sources.
 
-The localized REZICS link leaves a Zone. The directory link opens the public directory and is omitted
-on the directory itself. The Zone name opens home only when that route is disclosed. Nested routes
-show links to disclosed parents. The same destinations remain available in the script-free menu.
+Platform navigation provides Home and discovery. The [Zone hero](../apps/web/src/shell/README.md#zone-navigation)
+contains the local title, menu and admitted Zone actions. The name links home only when that route is disclosed.
+Nested routes show links to disclosed parents. The same destinations remain available in the script-free menu.
 An admitted document with no blocks has its own empty state. Missing, denied and unavailable reads
 never borrow an earlier document, its navigation or its empty state. Published list choices and
 classification refinements are ordinary links for the current native read. Changing a choice drops

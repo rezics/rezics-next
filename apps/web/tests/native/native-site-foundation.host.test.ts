@@ -87,6 +87,7 @@ nativeTest(
 
     await page.goto(localizedUrl('fr', '?source=localized-shell&view=overview'), { waitUntil: 'domcontentloaded' });
     await ready(page);
+    await page.locator('[data-shell-guest-menu]').press('Enter');
     const switcher = page.getByRole('button', { name: /langue/i });
     await switcher.focus();
     await page.keyboard.press('Enter');
@@ -105,10 +106,10 @@ nativeTest(
     const returnTo = `${subject.paths.fr}?next=exact%20destination&view=overview`;
     await page.goto(`${stack.web}${returnTo}`, { waitUntil: 'domcontentloaded' });
     await ready(page);
-    const account = page.locator('[data-session-slot] button');
+    const account = page.locator('[data-shell-guest-menu]');
     await account.focus();
     await page.keyboard.press('Enter');
-    const signIn = page.getByRole('link', { name: /se connecter/i });
+    const signIn = page.getByRole('dialog').getByRole('link', { name: /se connecter/i });
     expect(await signIn.getAttribute('href')).toBe(`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`);
     await page.keyboard.press('Escape');
     const journey = await auth.signIn('alice', { returnTo });
@@ -161,6 +162,8 @@ nativeTest(
           expect(await page.getByRole('button', { name: 'Navigation einklappen', exact: true }).isVisible()).toBe(true);
         }
 
+        const account = page.locator('#account-menu-button');
+        await account.press('Enter');
         const language = page.getByRole('button', { name: /sprache/i });
         await language.focus();
         await page.keyboard.press('Enter');
@@ -175,10 +178,7 @@ nativeTest(
         await page.keyboard.press('Escape');
         expect(await appearance.evaluate((element) => element === document.activeElement)).toBe(true);
 
-        const account = page.locator('#account-menu-button');
-        await account.focus();
-        await page.keyboard.press('Enter');
-        expect(await page.getByRole('link', { name: /einstellungen/i }).isVisible()).toBe(true);
+        expect(await page.getByRole('link', { name: 'Einstellungen', exact: true }).isVisible()).toBe(true);
         await page.keyboard.press('Escape');
         expect(await account.evaluate((element) => element === document.activeElement)).toBe(true);
         await page.screenshot({ path: nativeSiteScreenshotPath('de', width, theme), fullPage: true });
