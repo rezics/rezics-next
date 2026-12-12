@@ -5203,7 +5203,8 @@ CREATE TABLE library.hosted_reading (
     catalogue_id uuid NOT NULL,
     publication_revision_id uuid NOT NULL,
     occurrence_id uuid NOT NULL,
-    target_post_id uuid NOT NULL,
+    target_post_id uuid,
+    target_document_id uuid,
     target_revision_id uuid NOT NULL,
     target_sha256 bytea NOT NULL,
     document_block_id text,
@@ -5215,10 +5216,12 @@ CREATE TABLE library.hosted_reading (
     CONSTRAINT hosted_reading_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT hosted_reading_block_check CHECK (((document_block_id IS NULL) OR ((char_length(document_block_id) >= 1) AND (char_length(document_block_id) <= 128)))),
     CONSTRAINT hosted_reading_body_language_check CHECK (((body_language IS NULL) OR (((char_length(body_language) >= 1) AND (char_length(body_language) <= 63)) AND (body_language ~ '^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$'::text)))),
+    CONSTRAINT hosted_reading_document_check CHECK (((target_document_id IS NULL) OR ((target_document_id <> catalogue_id) AND (SUBSTRING(uuid_send(target_document_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(catalogue_id) FROM 11 FOR 2)) AND (SUBSTRING(uuid_send(target_revision_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(catalogue_id) FROM 11 FOR 2))))),
     CONSTRAINT hosted_reading_offset_check CHECK (((document_offset IS NULL) OR ((document_offset >= 0) AND (document_offset <= 2097152)))),
     CONSTRAINT hosted_reading_position_check CHECK (((document_block_id IS NULL) = (document_offset IS NULL))),
     CONSTRAINT hosted_reading_revision_check CHECK ((revision > 0)),
     CONSTRAINT hosted_reading_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT hosted_reading_target_check CHECK (((target_post_id IS NULL) <> (target_document_id IS NULL))),
     CONSTRAINT hosted_reading_target_sha256_check CHECK ((octet_length(target_sha256) = 32))
 );
 
@@ -5254,20 +5257,6 @@ CREATE TABLE library.hosted_reading_fence (
     CONSTRAINT hosted_reading_fence_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
     CONSTRAINT hosted_reading_fence_revision_check CHECK ((revision >= 0)),
     CONSTRAINT hosted_reading_fence_route_check CHECK (((route >= 0) AND (route <= 65535)))
-);
-
-
---
--- Name: hosted_reading_unsupported; Type: TABLE; Schema: library; Owner: -
---
-
-CREATE TABLE library.hosted_reading_unsupported (
-    route integer NOT NULL,
-    account_id uuid NOT NULL,
-    subject_id uuid NOT NULL,
-    evidence jsonb NOT NULL,
-    reason text NOT NULL,
-    CONSTRAINT hosted_reading_unsupported_reason_check CHECK ((reason = 'exact_target_unavailable'::text))
 );
 
 
@@ -8929,14 +8918,6 @@ ALTER TABLE ONLY library.hosted_reading
 
 
 --
--- Name: hosted_reading_unsupported hosted_reading_unsupported_pkey; Type: CONSTRAINT; Schema: library; Owner: -
---
-
-ALTER TABLE ONLY library.hosted_reading_unsupported
-    ADD CONSTRAINT hosted_reading_unsupported_pkey PRIMARY KEY (route, account_id, subject_id);
-
-
---
 -- Name: identity_epoch_admitted_directory_positive identity_epoch_admitted_directory_positive_pkey; Type: CONSTRAINT; Schema: library; Owner: -
 --
 
@@ -10908,7 +10889,7 @@ CREATE INDEX geo_subscription_radius_seek ON library.geo_subscription USING btre
 -- Name: hosted_reading_activity_idx; Type: INDEX; Schema: library; Owner: -
 --
 
-CREATE INDEX hosted_reading_activity_idx ON library.hosted_reading USING btree (route, account_id, activity_sequence DESC, subject_id) INCLUDE (changed_at, revision, catalogue_id, publication_revision_id, occurrence_id, body_language, target_post_id, target_revision_id, target_sha256, document_block_id, document_offset);
+CREATE INDEX hosted_reading_activity_idx ON library.hosted_reading USING btree (route, account_id, activity_sequence DESC, subject_id) INCLUDE (changed_at, revision, catalogue_id, publication_revision_id, occurrence_id, body_language, target_post_id, target_document_id, target_revision_id, target_sha256, document_block_id, document_offset);
 
 
 --
@@ -13175,14 +13156,6 @@ ALTER TABLE ONLY library.entry_source_observation
 
 ALTER TABLE ONLY library.follow_count_terminal_source
     ADD CONSTRAINT follow_count_terminal_source_partition_no_fkey FOREIGN KEY (partition_no) REFERENCES core.partition(partition_no);
-
-
---
--- Name: hosted_reading_unsupported hosted_reading_unsupported_route_account_id_subject_id_fkey; Type: FK CONSTRAINT; Schema: library; Owner: -
---
-
-ALTER TABLE ONLY library.hosted_reading_unsupported
-    ADD CONSTRAINT hosted_reading_unsupported_route_account_id_subject_id_fkey FOREIGN KEY (route, account_id, subject_id) REFERENCES library.hosted_reading_fence(route, account_id, subject_id) ON DELETE CASCADE;
 
 
 --
