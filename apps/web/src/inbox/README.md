@@ -211,7 +211,8 @@ and moving focus while waiting leave the reader in control. Following the link t
 
 ## Scanning and filtering notices
 
-Inbox owns one notification list. All and Unread select the page, and Mention narrows either selection.
+Inbox owns one notification list. All and Unread form a connected group with exactly one active choice.
+Activating the selected choice leaves it selected. A separate Mention toggle narrows either selection.
 Keep the applied choice and existing rows visible while the first page of a new filter loads. Show foreground
 progress and preserve filter focus. Retained rows cannot authorize writes, discussion controls or links to a
 detail with the pending address. A failed filter replacement drops those rows. A denial retires the page.

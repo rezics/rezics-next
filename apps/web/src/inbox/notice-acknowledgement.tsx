@@ -38,7 +38,7 @@ export function NoticeAcknowledgement({
       <Button
         type="button"
         variant="outline"
-        className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+        className="h-auto min-h-11 min-w-11 max-w-full whitespace-normal wrap-anywhere"
         data-inbox-notice-action="true"
         disabled={disabled || waiting || state === 'pending' || !onActivate}
         focusableWhenDisabled={focusableWhilePending && state === 'pending'}
