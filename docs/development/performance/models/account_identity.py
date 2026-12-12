@@ -12,7 +12,7 @@ from collections import Counter
 from pathlib import Path
 
 from a_pressure import quantiles
-from offer_routes import interval, limits
+from offer_routes import public_statement_window
 from single_a_demand import read_file
 
 QUERIES = {
@@ -29,12 +29,14 @@ def summarize(key, times):
 
 
 def observations(arm):
-    control, start, end = interval(arm)
     trace = read_file(arm, "request-work")
-    limits(control, trace)
+    start, end, window = public_statement_window(arm, trace)
     ids = {h: k for k, h in QUERIES.items()}
     by_id = {str(i): ids[v.split()[-1]] for i, v in enumerate(trace["summaries"]) if v.split()[-1] in ids}
-    if Counter(by_id.values()) != Counter(QUERIES.keys()):
+    expected = Counter(QUERIES.keys())
+    if arm.name == "accounts" and "home" not in by_id.values():
+        del expected["home"]
+    if Counter(by_id.values()) != expected:
         raise ValueError("Missing or ambiguous native identity statements")
     groups = {}
     for r in trace["requests"]:
@@ -67,7 +69,7 @@ def observations(arm):
                 # The page already in the trace has separate obligations and stays in the price.
                 packed.append(max(0, elapsed - price + 8 * ms["page"] + guards / 2))
                 free.append(max(0, elapsed - price))
-        yield dict(arm=arm.name, surface=surface, status=status, links_per_leg=links, homes_per_leg=home,
+        yield dict(arm=arm.name, window=window, surface=surface, status=status, links_per_leg=links, homes_per_leg=home,
                    http=len(entries), sql=totals["all"], **{k: totals[k] for k in QUERIES},
                    **{k + "_ms": round(prices[k], 3) for k in QUERIES},
                    packed_sql=totals["all"] - 24 * len(packed) if packed else None,

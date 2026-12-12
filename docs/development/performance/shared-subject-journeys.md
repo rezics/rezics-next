@@ -672,6 +672,70 @@ rose from 0.584 to 0.808 cores and 794.60 to 1,009.73 MiB peak. These exclude th
 database, engine and relay. The [disjoint timing model](unified-capacity.md#which-discovery-stages-can-close-the-latency-gap)
 prices the remaining work. No claim of stable concurrent publishing follows.
 
+### Reusing a search position and rendering the first page
+
+On A `mxk2s8sv-25db3c1a`, restore the same 72 Subjects and actor population for
+each arm. Use `32c29d0557f3a` with the shared reader and `128eefb6ca2db` throughout,
+one listener, 40 data clients, 32 Normal permits, ordinary publishers and the same
+12/s for 120 s. Add Profile reuse (`27a160d6f01a6`), type closure reuse
+(`d9af4fdaaf622`) and paired Account mappings (`54885059fb48f`) cumulatively.
+The four single passes ran in this order with listener sampling on. The earlier
+shared offer used a different population. Keep it out of these comparisons.
+
+| Arm | Correct / issued | 503 / wrong | Within budget | Page correct / 240 | Valid page p50 / p95 / p99 ms | After 10 s, valid page p50 / p95 / p99 ms | Listener exit |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Latest position | 1,436/1,441 | 5 / 0 | 237 | 240 | 167 / 288 / 1,891 | 164 / 232 / 288 | 0 |
+| + Profile | 1,423/1,440 | 15 / 2 | 243 | 237 | 149 / 220 / 1,501 | 145 / 197 / 220 | 1 |
+| + Type | 1,426/1,441 | 15 / 0 | 252 | 238 | 154 / 294 / 1,699 | 153 / 210 / 294 | 1 |
+| + Account | 1,422/1,441 | 19 / 0 | 270 | 237 | 129 / 354 / 1,791 | 126 / 183 / 237 | 0 |
+
+The [issuer ledger](models/latest_visits.csv) includes all 5,763 visits and three
+extra Home arrivals. The [opening](models/latest_onset.csv) starts at the earliest
+observed issuer start (wall finish minus elapsed). All 56 misses were among its first
+481 arrivals, including two Home results with HTTP 200. The earlier fixture did not
+identify the failing field. The [listener](models/latest_listener.csv) took its last
+failing HTTP request within 3.36 s of the first start in each arm. Each opening had
+three intervals over 200 ms on a 20 ms timer. Combined excess was 949, 1,073, 1,234
+and 1,175 ms. None recurred in the remaining 110 s. A stalled event loop can include
+descheduling. Attribute the interval before choosing what to move to boot.
+
+All 5,282 later visits were correct, including 220 composed pages per arm. Only
+0, 8, 19 and 37 of those pages met 100 ms. The [preparation counters](models/latest_pages.csv)
+show 434 Profile reads including 194 redirects in every arm. Profile elapsed totaled
+7,610 → 57 ms with 433 exact hits and at most 106,688 extra serialized bytes observed.
+Across 240 type projections the second and third arms took 3,626 → 583 ms with 45 → 238
+hits. These clocks can overlap. The type increment alone missed the whole-visit prediction
+in this order, including a later p95 of 197 → 210 ms. Require a paired comparison.
+All arms missed the visitor gate. The [identity ledger](models/latest_identity.csv)
+shows no paired Account opportunity on these ID pages. Text saw only single-home groups.
+Do not attribute a faster fourth arm to a treatment that never applied.
+
+The [position check](models/latest_replay.csv) in the first arm spent the original cursor
+and changed languages (400), then tried the spent cursor again at +189.736 s (409).
+None attempted the membership stop statement. The latest cursor still advanced at
++189.798 s. An independent unused cursor advanced at +189.980 s to the same second
+page. All [comparable ordered keys and full summaries](models/latest_copies.csv)
+matched. No Account appeared in those first six hits. At 450 s two members still shared
+one reader. By 460 s the [inventory](models/latest_leases.csv) showed 923 transfers,
+one release and zero outstanding claims. No query, locator or visitor ID is exported.
+
+The two middle listeners failed during observation close. The native receipt exited 1
+and every k6 threshold run exited 99. Preserve both failures. In the absence of a final
+control, the [statement window](models/offer_routes.py) uses the two inventories
+bracketing k6 only if every surface's HTTP count reconciles. The [resource samples](models/latest_resources.csv),
+[HTTP work](models/latest_routes.csv), [completion periods](models/latest_pressure.csv),
+[engine counts](models/latest_contexts.csv) and [phase times](models/latest_phases.csv)
+cover the two listeners with complete controls. Listener CPU averaged 0.747 and 0.735
+cores, peak RSS 1,310 and 1,342 MiB. Background and load generation are outside those
+figures. All four arms together used 5,951 CPU seconds over 2,919 s, peaking at 8,001 MiB
+for the A run including preparation, publication and drain.
+
+The first arm waited 490 s for the cursor audit. At a shorter 150 s, Profile failed
+with 724 fresh memberships on one reader while Account exited successfully with 728.
+Age and count do not identify the cause. Measure the [checkout and custody path](unified-capacity.md#retirement-while-cursors-are-still-young)
+under the same short window and require the terminal receipts. Keep sharing opt-in
+until the failure can be accounted for.
+
 ### A fixed mix below the target
 
 The other three offers in `mxjryzbb-e858b381` used 400 VUs and 20 seconds each, one listener,

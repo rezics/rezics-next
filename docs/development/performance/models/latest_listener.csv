@@ -1,0 +1,9 @@
+arm,window,period,http,errors,last_error_start,redirects,statements,checkouts,sql_ms,held_ms,slow_intervals,excess_ms,gap_p50,gap_p95,gap_p99
+latest,control,opening,155,5,1342.75,17,19360,7806,71418.19,73684.73,3,948.6,295.878,482.68,482.68
+latest,control,later,1719,0,,177,215636,86799,176012.62,197260.58,0,0,,,
+cached,inventory_failed_close,opening,153,15,2376.36,17,18689,7532,100358.78,102251.45,3,1073.28,300.722,586.319,586.319
+cached,inventory_failed_close,later,1718,0,,177,215535,86752,191165.78,207906.69,0,0,,,
+types,inventory_failed_close,opening,152,15,2012.98,17,18810,7558,100156.48,102142.17,3,1234.04,340.061,641.958,641.958
+types,inventory_failed_close,later,1719,0,,177,215642,86798,200852.61,218592.72,0,0,,,
+accounts,control,opening,152,19,3352.72,17,18656,7494,128547.57,130679.69,3,1175.06,384.417,560.878,560.878
+accounts,control,later,1719,0,,177,215637,86799,186159.21,202486.02,0,0,,,

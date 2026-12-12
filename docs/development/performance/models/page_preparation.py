@@ -11,20 +11,20 @@ from datetime import datetime
 from pathlib import Path
 
 from journey_stages import distribution
-from offer_routes import interval, limits
+from offer_routes import public_statement_window
 from public_visits import public_visits
 from single_a_demand import read_file
 
 
 def ledger(arm):
-    controls, start, end = interval(arm)
     page = next(r for r in public_visits(arm, 120) if r['journey'] == 'page')
     trace = read_file(arm, 'request-work')
-    limits(controls, trace)
+    start, end, window = public_statement_window(arm, trace)
     rows = [r for r in trace['requests'] if r['surface'] == 'page' and start <= r['at'] < end]
     if len(rows) != page['http'] or len([r for r in rows if r['status'] == 308]) != page['redirects']:
         raise ValueError('Incomplete page or redirect population')
     for r in rows:
+        r['window'] = window
         r['holds'] = sorted((p for p in r['permits'] if p[0] == 'normal'), key=lambda p: p[3])
     return rows, trace['summaries']
 
@@ -110,12 +110,12 @@ def measured(arm):
     for (status, width), requests in sorted(groups.items()):
         profiles = [p for r in requests for p in r.get('profiles', [])]
         closures = [p for r in requests for p in r.get('types', [])]
-        if not profiles or (status == 200 and not closures):
+        if status == 200 and (not profiles or not closures):
             raise ValueError('Missing page preparation counters')
-        yield dict(arm=arm.name, status=status, normal_holds=width, http=len(requests),
+        yield dict(arm=arm.name, window=requests[0]['window'], status=status, normal_holds=width, http=len(requests),
                    sql=sum(v[0] for r in requests for v in r['sql'].values()),
                    profile_reads=len(profiles), profile_hits=sum(p[2] for p in profiles),
-                   max_extra_bytes=max(p[3] for p in profiles),
+                   max_extra_bytes=max((p[3] for p in profiles), default=None),
                    projections=len(closures), projection_hits=sum(p[2] for p in closures),
                    profile_total_ms=round(sum(p[1] for p in profiles), 3),
                    projection_total_ms=round(sum(c[1] for c in closures), 3),

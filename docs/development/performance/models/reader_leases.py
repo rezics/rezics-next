@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import argparse
 import csv
+import re
 import sys
 from pathlib import Path
 
 from journey_stages import distribution
+from offer_routes import public_statement_window
 from single_a_demand import read_file
 
 
@@ -59,7 +61,7 @@ def replay(arm):
     """Distinguish a consumed position from a delayed first use of the next position."""
     rows = read_file(arm, 'reader-replay')
     trace = read_file(arm, 'request-work')
-    end = read_file(arm, 'public-control')['finish']
+    _, end, window = public_statement_window(arm, trace)
     visits = [r for r in trace['requests'] if r['at'] >= end and r['surface'] == 'discovery']
     # Only associate serial calls in the separate, post-offer audit with a unique listener request.
     issued = [r for r in rows if 'at' in r and r['status']]
@@ -107,15 +109,42 @@ def replay(arm):
         yield dict(arm=arm.name, probe=label, expected=expectation, issued=bool(row), status=row.get('status'),
                    at_ms=row['at'] - start if row else None, elapsed_ms=row.get('elapsed'),
                    page_complete=row.get('complete'), response_match=bool(ok) if row else None,
-                   stop_attempts=stopping)
+                   stop_attempts=stopping, window=window)
+
+
+def copies(arms):
+    """Compare the ordered key and complete summary of each hit. Never export keys or digests."""
+    labels = {'first': 'first', 'reserve': 'first', 'second': 'second', 'delayed': 'second', 'latest': 'latest'}
+    baseline = {}
+    for arm in arms:
+        audit = {row['label']: row for row in read_file(arm, 'reader-replay')}
+        for receipt in replay(arm):
+            label = receipt['probe']
+            if label not in labels:
+                continue
+            row = audit.get(label, {})
+            body = row.get('body')
+            observed = bool(receipt['response_match'] and row.get('complete')
+                            and isinstance(body, str) and re.fullmatch('[0-9a-f]{64}', body))
+            if arm == arms[0] and label in ('first', 'second') and observed:
+                baseline[label] = body
+            reference = baseline.get(labels[label])
+            yield dict(arm=arm.name, window=receipt['window'], probe=label, issued=receipt['issued'], valid=observed,
+                       summaries=row.get('summaries'), accounts=row.get('accounts'),
+                       ordered=receipt['response_match'], comparison=labels[label] if reference else None,
+                       same_body=(observed and body == reference) if reference else None)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('arms', nargs='+', type=Path)
-    parser.add_argument('--replay', action='store_true')
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument('--replay', action='store_true')
+    output.add_argument('--copies', action='store_true', help='use the first supplied arm as the content reference')
     args = parser.parse_args()
-    rows = [r for arm in args.arms for r in (replay if args.replay else series)(arm)]
+    rows = list(copies(args.arms)) if args.copies else [
+        r for arm in args.arms for r in (replay if args.replay else series)(arm)
+    ]
     if not rows:
         parser.error('No reader evidence')
     writer = csv.DictWriter(sys.stdout, fieldnames=list(rows[0]), lineterminator='\n')

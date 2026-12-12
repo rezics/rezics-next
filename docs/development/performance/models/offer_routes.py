@@ -29,6 +29,29 @@ def interval(arm):
     return read_file(arm, "summary"), report["windowStartMs"], report["windowStartMs"] + 1000 * report["durationSeconds"]
 
 
+def public_statement_window(arm, trace):
+    """Attribute only SQL and listener time if the factory failed after k6.
+
+    The two inventories bracket the whole issuer. A one-to-one count for every
+    HTTP surface, including redirects and failed calls, excludes additional
+    work. This fallback never supplies durability, resources or a valid exit.
+    """
+    if (arm / "public-control.json").exists():
+        control, start, end = interval(arm)
+        limits(control, trace)
+        exit_code = control.get("nativeExit", 0)
+        return start, end, "control" if exit_code == 0 else "failed_close"
+    if "Search observation close returned" not in (arm / "http.stderr").read_text(errors="replace"):
+        raise ValueError("Missing control without evidence of a failed observation close")
+    start = read_file(arm, "inventory-start")["at"]
+    end = read_file(arm, "inventory-end")["at"]
+    expected = {r["journey"]: r["http"] for r in public_visits(arm, 120)}
+    received = Counter(r["surface"] for r in trace["requests"] if start <= r["at"] < end)
+    if received != expected or len(trace["requests"]) >= 53000 or len(trace["serving"]) >= 140000:
+        raise ValueError("Cannot reconcile the failed listener with the issuer")
+    return start, end, "inventory_failed_close"
+
+
 def resources(arm):
     return resource_summary(arm, read_file(arm, "request-work"))
 
