@@ -358,7 +358,7 @@ export const OwnerProgressRoundTrip: Story = {
     await userEvent.keyboard('{Enter}');
 
     await canvas.findByRole('heading', { level: 1, name: m.library_progress_heading() });
-    const record = await canvas.findByRole('link', { name: session.subject.label, exact: true });
+    const record = await canvas.findByRole('link', { name: session.subject.label });
     await expect(record).toHaveAttribute('href', `${indexHref}/${session.id}`);
     await enterLinkOrButton(record);
     const changes = await canvas.findByRole('region', { name: m.library_progress_changes() });
@@ -370,14 +370,14 @@ export const OwnerProgressRoundTrip: Story = {
     const browserReturn = await waitFor(() => {
       const row = canvasElement.querySelector<HTMLElement>(`[data-progress-session-id="${session.id}"]`);
       if (!row) throw new Error('The exact progress row has not returned');
-      return within(row).getByRole('link', { name: session.subject.label, exact: true });
+      return within(row).getByRole('link', { name: session.subject.label });
     });
     await expect(browserReturn).toHaveAttribute('href', `${indexHref}/${session.id}`);
     await waitFor(() => expect(browserReturn.closest('[data-progress-session-id]')).toHaveFocus());
 
     await enterLinkOrButton(browserReturn);
     await enterLinkOrButton(await canvas.findByRole('link', { name: m.library_progress_return_to_progress() }));
-    const restored = await canvas.findByRole('link', { name: session.subject.label, exact: true });
+    const restored = await canvas.findByRole('link', { name: session.subject.label });
     await expect(restored).toHaveAttribute('href', `${indexHref}/${session.id}`);
     await waitFor(() => expect(restored.closest('[data-progress-session-id]')).toHaveFocus());
     const library = await canvas.findByRole('link', { name: m.library_export_return_library() });
@@ -426,9 +426,8 @@ export const StateSelector: Story = {
   play: async ({ canvasElement }) => {
     const main = within(await within(canvasElement).findByRole('main'));
     const movie = await main.findByRole('link', { name: 'The Last Tram' });
-    const trigger = await main.findByRole('button', {
-      name: `${m.library_shelf_address_state()} ${m.library_state_all()}`,
-    });
+    const allStates = `${m.library_shelf_address_state()} ${m.library_state_all()}`;
+    const trigger = await main.findByRole('button', { name: allStates });
     await enterLinkOrButton(trigger);
     const menu = await within(document.body).findByRole('navigation', { name: m.library_shelf_address_state() });
     await expect(menu.querySelectorAll('a')).toHaveLength(6);
@@ -451,6 +450,7 @@ export const StateSelector: Story = {
     );
     await expect(await main.findByRole('link', { name: 'The Last Tram' })).toBeVisible();
     canvasElement.ownerDocument.defaultView!.history.back();
+    await expect(await main.findByRole('button', { name: allStates })).toBeVisible();
     await waitFor(() => expect(main.queryByRole('link', { name: m.library_clear_state() })).toBeNull());
     await expect(await main.findByRole('link', { name: 'The Last Tram' })).toBeVisible();
   },

@@ -5,6 +5,12 @@ native continuation, including empty continuing windows. Inspection replaces the
 current native advice. The existing container return descriptor contains row, viewer, cursor, locale and source;
 it is a focus hint, not read authority.
 
+Each row names the supplied purpose and processing state, with dates, size and disclosed container alongside
+on desktop and beneath on a phone. Knowledge document images keep their own purpose. Inspect one row to see
+the declared file type, size comparison, advice and authorized destinations. Moving inspection removes the
+previous destinations. The inventory loads no media bodies. Removal confirmation focuses Cancel first.
+Cancelling restores focus to the same removal control and sends nothing.
+
 Decision: preserve the mounted removal episode by withholding deliberate page movement while its original
 request is sending or uncertain; ordinary row inspection and original-command recovery remain available.
 The synchronous episode ref gates activation before React renders the sending state. Acknowledgement or refusal

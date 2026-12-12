@@ -29,7 +29,7 @@ export function BottomSheet({
   finalFocus,
 }: {
   open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onOpenChange: NonNullable<DrawerPrimitive.Root.Props['onOpenChange']>;
   title: ReactNode;
   description?: ReactNode;
   id?: string;

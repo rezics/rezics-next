@@ -442,16 +442,19 @@ function CollectionRowView({
 /** Mounts afresh whenever the prepared account or operation admission changes. */
 export function CollectionPrivacySection() {
   const admitted = useSettingsOperation('account.collections');
+  const canSave = useSettingsOperation('collection.update');
   const { state, subject, csrfToken } = useSettingsSession();
   return admitted && state === 'signed-in' && subject ? (
-    <CollectionPrivacyView key={JSON.stringify([subject, csrfToken])} />
+    <CollectionPrivacyView key={JSON.stringify([subject, csrfToken])} showSaveHelp={canSave} />
   ) : null;
 }
 
 export function CollectionPrivacyView({
   read = nativePageRead,
   io,
+  showSaveHelp = false,
 }: {
+  showSaveHelp?: boolean;
   read?: CollectionPrivacyPageRead;
   io?: CollectionPrivacyIO;
 }) {
@@ -619,6 +622,11 @@ export function CollectionPrivacyView({
           ) : null}
           {state.loaded && !state.failure && state.collections.length === 0 && state.next === null ? (
             <p className="text-sm text-muted-foreground">{m.settings_privacy_empty()}</p>
+          ) : null}
+          {showSaveHelp &&
+          owner?.isCurrent() &&
+          state.collections.some((row) => row.allowedVisibilityActions.length > 0) ? (
+            <p className="text-sm text-muted-foreground">{m.settings_automatic_save_help()}</p>
           ) : null}
           <ListRestartContext.Provider value={pager}>
             <ul

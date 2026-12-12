@@ -219,6 +219,20 @@ test('only available loans open their exact copy and retain the admitted Loans a
       loanCursor: cursor,
     });
 
+    const review = button(view.host, m.library_loans_inspect());
+    await click(review);
+    const details = view.host.querySelector<HTMLAnchorElement>('li a[href*="/library/loans/"]')!;
+    expect(new URL(details.href).pathname).toBe(`/library/loans/${open.items[0]!.loan.id}`);
+    expect(Object.fromEntries(new URL(details.href).searchParams)).toEqual({
+      filter: 'open',
+      direction: 'lent',
+      dueThrough: '2026-11-14',
+      cursor,
+    });
+    await click(review);
+    expect(review.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(review);
+
     const historyAddress = { ...address, filter: 'history', direction: 'lent', cursor } as const;
     const history = {
       ...page,
@@ -552,6 +566,27 @@ test('create snapshots the supplied exact copy and response day without trimming
       }),
     );
     expect(document.activeElement?.textContent).toBe(m.library_loans_receipt());
+  } finally {
+    await view.close();
+  }
+});
+
+test('denial retires visible rows and paging even when the prior window was populated', async () => {
+  const page = source();
+  const view = await mount(
+    <LoansPage
+      page={{ ...page, inventoryState: 'forbidden', next: 'private-next' }}
+      address={address}
+      originating={origin}
+      onRefresh={() => {}}
+    />,
+  );
+  try {
+    expect(view.host.textContent).toContain(m.library_loans_forbidden());
+    expect(view.host.textContent).not.toContain(page.items[0]!.loan.copyId);
+    expect(view.host.querySelector('li')).toBeNull();
+    expect(view.host.innerHTML).not.toContain('private-next');
+    expect(view.host.textContent).not.toContain(m.library_loans_create());
   } finally {
     await view.close();
   }

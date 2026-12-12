@@ -25,6 +25,21 @@ Without Wallet admission, it offers Market at an admitted landing, checking Spot
 auctions. Discovery reads only current operations when the menu opens or revalidates. The destination checks
 admission again before loading balances, listings or transactions.
 
+Wallet and Market are separate private destinations. Both offer a return to account settings. Only admitted
+directories appear as links. A prediction needs its exact market address. Without script, explain how to load
+the private view and keep the settings link usable. Never include balances or orders in that fallback.
+
+Use the [December 12 directory review](../ref/web/reference-structure.md#outside-references) to keep the
+selection visible with its results. Wallet leads with the selected asset's available balance and statement,
+with the directory alongside on a wide screen. Phone links jump to the other balances and permitted actions.
+Spot pairs the order book with the order form. A selected order, fixed-price receipt or auction opens before
+its directory and receives focus. Returning to orders retains the pair and order cursor. Each continuation
+moves only its own list and focuses its heading.
+
+A same-address refresh keeps the current reader's work visible while waiting. Recheck a fresh transfer or
+withdrawal against the refreshed balance. A changed listing revision requires a new purchase review.
+An uncertain command keeps its original operands and key. Denial removes private details and actions together.
+
 `KERNEL_ECONOMY_BOOK_ID` selects the installed book and `KERNEL_ECONOMY_NODE` selects the local native owner. Both
 settings are required to bind the wallet and spot adapters. Fixed-price market requests also require
 `KERNEL_ECONOMY_MARKET_ITEM_HOME_ID`, `KERNEL_ECONOMY_MARKET_FEE_ACCOUNT_ID`, `KERNEL_ECONOMY_MARKET_FEE_BPS`

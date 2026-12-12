@@ -390,7 +390,8 @@ test('review panel retires a queued prepare across CSRF readiness replacement an
 
   await settle(approvals[0]!, { kind: 'approved', claim: approvalReceipt });
   expect(reviewReads).toHaveLength(4);
-  expect(host.textContent).not.toContain(m.realm_review_success());
+  expect(host.textContent).toContain(m.realm_review_success());
+  expect(host.textContent).not.toContain(m.realm_review_review_current());
   await settle(reviewReads[3]!, reviewPage([], null));
   expect(host.textContent).toContain(m.realm_review_success());
   expect(host.textContent).toContain(claimantId);

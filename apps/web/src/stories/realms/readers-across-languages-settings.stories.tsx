@@ -83,6 +83,38 @@ export const Manager: Story = {
   },
 };
 
+export const SectionMenu: Story = {
+  name: 'Section menu, keyboard dismissal and focus',
+  render: render(manage, realmSettingsOwnerId),
+  play: async ({ canvasElement }) => {
+    const view = await workspace(canvasElement, m.rw_realm_overview());
+    const body = within(canvasElement.ownerDocument.body);
+    const name = `${m.rw_realm_manage()} · ${m.rw_realm_overview()}`;
+    if (canvasElement.ownerDocument.defaultView!.matchMedia('(max-width: 767px)').matches) {
+      const opener = await view.findByRole('button', { name });
+      opener.focus();
+      await userEvent.keyboard('{Enter}');
+      const dialog = await body.findByRole('dialog', { name: m.shell_navigation() });
+      await expect(await within(dialog).findByRole('region', { name: m.rw_realm_manage() })).toBeVisible();
+      await userEvent.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(body.queryByRole('dialog', { name: m.shell_navigation() })).toBeNull();
+        expect(opener).toHaveFocus();
+      });
+      await userEvent.click(opener);
+    } else {
+      await expect(view.queryByRole('button', { name })).toBeNull();
+    }
+    const nav = within(await body.findByRole('region', { name: m.rw_realm_manage() }));
+    await userEvent.click(nav.getByRole('link', { name: m.rw_realm_community() }));
+    const heading = await view.findByRole('heading', { level: 1, name: m.rw_realm_community() });
+    await waitFor(() => {
+      expect(body.queryByRole('dialog', { name: m.shell_navigation() })).toBeNull();
+      expect(heading).toHaveFocus();
+    });
+  },
+};
+
 export const Community: Story = {
   render: render(`${manage}?section=community`, realmSettingsOwnerId),
   play: async ({ canvasElement }) => {

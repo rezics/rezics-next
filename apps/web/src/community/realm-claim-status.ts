@@ -150,8 +150,8 @@ export function createRealmClaimStatus(
   async function refresh() {
     if (state.busy || state.outcome === 'confirming' || !callerCurrent()) return;
     const owns = start();
-    // Withhold the old positive receipt until fresh disclosure is checked.
-    update({ read: unavailable, busy: true });
+    // The same visit keeps its receipt while checking. A settled refusal or retirement clears it.
+    update({ busy: true });
     let read: RealmClaimStatusRead;
     try {
       if (!owns()) return;

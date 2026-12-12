@@ -38,7 +38,7 @@ function loadStripe() {
       else failed();
     };
     script.onerror = failed;
-    document.head.append(script);
+    document.head.appendChild(script);
   }).catch((error: unknown) => {
     scriptLoad = undefined;
     throw error;

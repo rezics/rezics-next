@@ -6,6 +6,7 @@ import { createReviewDiscoverySource, type RecentReviewSource } from '../../src/
 import { newId, routeOf } from '../../src/route/route.ts';
 import { readBookReviews } from '../../src/zones/book-reviews.ts';
 import { observeSql } from './support/sql-observer.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { standingFixture } from '../access/standing-fixture.ts';
 
 const fixture = await standingFixture();
@@ -18,12 +19,7 @@ const request = () => ({
 
 test('recent reviews seek exact opening times and recheck edits, spoilers and withdrawal between pages', async () => {
   const author = (await fixture.context()).actor;
-  const board = (
-    await fixture.reader.query<{ route: number; board_id: string }>(
-      "SELECT route,board_id FROM content.board WHERE realm_id IS NULL AND purpose='reviews'",
-    )
-  ).rows[0]!;
-  await fixture.grant(author.accountId, 'thread:create', { route: board.route, id: board.board_id });
+  await fixture.grant(author.accountId, 'thread:create', { route: 0, id: GLOBAL_CONTEXT });
   const deps = {
     pool: fixture.pool,
     access: fixture.access,
@@ -50,8 +46,8 @@ test('recent reviews seek exact opening times and recheck edits, spoilers and wi
         title: 'A review',
         body: fromPlainText('Readable opening'),
         licence: 'MIT',
-        subjectIds: [workId],
-        boardId: board.board_id,
+        subjectId: workId,
+        placeId: GLOBAL_CONTEXT,
         visibility: 'published',
       },
       request(),
@@ -76,12 +72,7 @@ test('recent reviews seek exact opening times and recheck edits, spoilers and wi
   // Editing an older review changes its text eligibility without moving its opening.
   const older = tied[1]!;
   const revise = (text: string) =>
-    revisePost(
-      deps,
-      author,
-      { threadId: older.threadId, itemId: older.itemId, body: fromMarkdown(text) },
-      request(),
-    );
+    revisePost(deps, author, { threadId: older.threadId, itemId: older.itemId, body: fromMarkdown(text) }, request());
   await revise('a'.repeat(170) + ' >!hidden ending!<');
   const remaining = await source.recentCandidates(first[1]!, 2);
   expect(remaining).toEqual([{ threadId: older.threadId, workId: older.workId, publishedAt: tiedAt }]);
