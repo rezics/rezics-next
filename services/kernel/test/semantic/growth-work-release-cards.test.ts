@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from 'bun:test';
+import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
@@ -9,18 +9,13 @@ import {
   workReleaseCardProperties,
   workReleaseCardResponseBytes,
 } from '../../src/semantic/work-release-cards.ts';
-import { checkGrowth, openGrowthDatabase, type Population } from '../support/growth.ts';
+import { checkGrowth, type Population } from '../support/growth.ts';
 import { logGrowthSeeding } from './planner-fixtures.ts';
 import { seedSubjectBirths } from './support/seed-subject-births.ts';
 import { createListPresentationFixture } from './support/list-presentation-fixture.ts';
 
-// The native runner already gives this single-check file its own database.
-// Keep the HTTP pool under the same capture lifecycle as the population.
-const db = await openGrowthDatabase();
-afterAll(async () => db.close());
-
 test('composed release cards stay keyed at 64, 512 and 4096 unrelated Subjects and obsolete selections', async () => {
-  const f = await createListPresentationFixture({ db, poolMax: 1 });
+  const f = await createListPresentationFixture({ poolMax: 1 });
   try {
     const work = await f.create('wd:Q689445', {}, { en: 'Growth Visual Novel' });
     const platform = await f.create('skos:Concept', {}, { en: 'Growth platform' });
