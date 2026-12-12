@@ -5,6 +5,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { m } from '../../../paraglide/messages.js';
 import { creditDestinationHref } from './destinations';
+import { personReaderAnchor } from '../person-reader/contract';
 import { useCharacterReadingSlots, type LinkProps, type Snak } from '../character-reading-port';
 import { candidateContext } from '../../../subject/candidates';
 import { useCatalogueLifetime } from '../../../subject/candidate-lifetime';
@@ -22,12 +23,9 @@ import {
   type CreditVisit,
 } from './model';
 
-const wrapTarget = 'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]';
-const wrapLink = cn(
-  buttonVariants({ variant: 'link' }),
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
-  'underline',
-);
+const wrapTarget =
+  'h-auto min-h-7 max-md:min-h-11 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]';
+const wrapLink = cn(buttonVariants({ variant: 'link' }), wrapTarget, 'underline');
 
 /** Independent destinations keep the bounded original credit window mounted in its original tab. */
 function DisclosedTarget({ children, ...props }: LinkProps) {
@@ -128,7 +126,19 @@ export function CreditInspection({
       (typeof snak.value.content !== 'string' || !Object.hasOwn(related, snak.value.content))
     )
       return <span>{m.subject_value_unlabelled({}, o)}</span>;
-    const Target = (props: LinkProps) => <DisclosedTarget {...props} href={destination(props.href)} />;
+    const biography =
+      snak === statement &&
+      statement.value.content === visit.person &&
+      credit.related[visit.person]?.type === 'schema:Person';
+    const Target = (props: LinkProps) => (
+      <DisclosedTarget
+        {...props}
+        className={
+          biography ? cn(props.className, 'inline-flex max-w-full items-center max-md:min-h-11') : props.className
+        }
+        href={destination(biography ? `${props.href}#${personReaderAnchor}` : props.href)}
+      />
+    );
     return <CandidateValue snak={snak} related={related} locale={locale} link={Target} />;
   }
   function part(snak: Snak, index: number) {

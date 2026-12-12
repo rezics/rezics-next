@@ -25,3 +25,11 @@ Decision: use ordinal and language choices within the retained reading, with ass
 inspection; unavailable language bodies remain selectable without substituting another language.
 
 Quotation gates opt into immediate content removal on Hide, so closing animations retain no assertion evidence or links.
+
+When a reader follows a focused attribution, qualifier or reference to another Subject in the same tab, the one-use
+receipt also remembers its place within the assertion. After readmission, only a unique visible link in the same
+quotation observation, role, statement and evidence position with the same target can regain focus. The reference
+hash distinguishes citations. No label, evidence address or focus marker is added to the URL. A closed spoiler,
+missing match or ambiguous link leaves focus on the selected quotation heading. The action below the evidence moves
+focus to that heading without rereading the page or changing the selected language. External HTTP(S) sources open
+separately without a referrer or an internal visit address.

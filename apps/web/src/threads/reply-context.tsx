@@ -6,6 +6,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import type { PageAuthor, PageAuthors } from '../identity/read';
 import { exactRevisionHref } from './exact-revision-href';
 import { replyParentExcerpt, type ReplyParentResult } from './reply-parent-read';
+import { threadLocation } from './thread-href';
 import type { ThreadPost } from './thread-page';
 import { useReplyParentNavigation } from './conversation-branches';
 
@@ -143,19 +144,29 @@ function ParentAuthor({ author, link = true }: { author: PageAuthor | undefined;
   );
 }
 
-function ParentRevisionLink({ postId, revisionId }: { postId: string; revisionId: string }) {
+function ParentPreviewLink({ href, label, hint }: { href: string; label: string; hint: string }) {
   return (
     <a
-      href={exactRevisionHref({ postId, revisionId }, getLocale())}
+      href={href}
       target="_blank"
       rel="noopener noreferrer"
-      title={m.revision_history_new_tab()}
-      aria-description={m.revision_history_new_tab()}
+      title={hint}
+      aria-description={hint}
       className="inline-flex min-h-11 max-w-full items-center gap-1 rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-8"
     >
-      {m.exact_revision_heading()}
+      {label}
       <ExternalLinkIcon aria-hidden="true" className="size-4 shrink-0" />
     </a>
+  );
+}
+
+function ParentRevisionLink({ postId, revisionId }: { postId: string; revisionId: string }) {
+  return (
+    <ParentPreviewLink
+      href={exactRevisionHref({ postId, revisionId }, getLocale())}
+      label={m.exact_revision_heading()}
+      hint={m.revision_history_new_tab()}
+    />
   );
 }
 
@@ -287,9 +298,16 @@ function OffPageParent({ parentId, reader }: { parentId: string; reader: ReplyPa
               <p className="text-xs">
                 {m.thread_history_licence()}: {result.licence}
               </p>
-              {result.revisionId ? (
-                <ParentRevisionLink postId={result.id} revisionId={result.revisionId} />
-              ) : null}
+              <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
+                <ParentPreviewLink
+                  href={threadLocation(getLocale(), { id: result.threadId }, undefined, result.id)}
+                  label={m.exact_revision_open_post()}
+                  hint={m.guide_new_tab()}
+                />
+                {result.revisionId ? (
+                  <ParentRevisionLink postId={result.id} revisionId={result.revisionId} />
+                ) : null}
+              </div>
             </>
           ) : null}
         </section>

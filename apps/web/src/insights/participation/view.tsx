@@ -13,7 +13,7 @@ import { ShellContextNavigation } from '../../shell/contextual-navigation';
 import { shellNavigationLinkClass } from '../../shell/navigation-view';
 import { PageHeading } from '../../shell/page-heading';
 import { WorkspaceSectionButton } from '../../shell/workspace-section';
-import { QuestionStatus } from '../../threads/discussion-rows';
+import { QuestionStatus } from '../../threads/question-status';
 import { threadLocation } from '../../threads/thread-href';
 import { count, dates } from '../format';
 import { DurationSelector, PeriodLabel } from '../period';

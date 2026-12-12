@@ -124,6 +124,10 @@ test('returning from detail restores only directory coordinates and keeps them o
   expect(html).toContain(
     `href="/${getLocale()}/accounts?organizationsCursor=group+%2B%2F%26&amp;operatorsCursor=software+%3D%3F"`,
   );
+  expect(html).toContain(
+    `href="/${getLocale()}/accounts/${automation.id}?fromOrganizations=group+%2B%2F%26&amp;fromOperators=software+%3D%3F"`,
+  );
+  expect(html).not.toContain('managedAccountVisit');
   expect(html).not.toContain('returnTo');
   expect(readCursors({ fromOrganizations: 'x'.repeat(4097), fromOperators: [] })).toEqual({});
 });

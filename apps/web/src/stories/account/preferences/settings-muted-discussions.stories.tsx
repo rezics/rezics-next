@@ -22,6 +22,8 @@ export default meta;
 const visibleId = '00000000-0000-7000-8000-000000000001';
 const hiddenId = '00000000-0000-7000-8000-000000000002';
 const laterId = '00000000-0000-7000-8000-000000000003';
+const untitledId = '00000000-0000-7000-8000-000000000004';
+const untitledThread = '00000000-0000-7000-8000-000000000015';
 const watches: WatchManagementIO = {
   read: async ({ accountId }) => ({
     kind: 'page',
@@ -54,6 +56,7 @@ function Preview() {
                 id: laterId,
                 target: { title: 'Winter reading list', href: `/${locale}/threads/winter/winter-reading-list` },
               },
+              { id: untitledId, target: { title: ' ', href: `/${locale}/threads/${untitledThread}/thread` } },
             ];
       return {
         kind: 'page',
@@ -100,6 +103,17 @@ export const Inventory: StoryObj<typeof meta> = {
     await expect(await region.findByRole('link', { name: 'Reading together at the harbour' })).toBeVisible();
     await expect(region.getByText(m.settings_muted_discussions_withheld())).toBeVisible();
     await expect(region.getAllByRole('button', { name: m.settings_muted_discussions_unmute() })).toHaveLength(2);
-    await expect(region.getByRole('button', { name: m.settings_muted_discussions_next() })).toBeEnabled();
+    await expect(region.getAllByRole('link')).toHaveLength(1);
+    const next = region.getByRole('button', { name: m.settings_muted_discussions_next() });
+    await expect(next).toBeEnabled();
+    await userEvent.click(next);
+    const untitled = await region.findByRole('link', { name: m.threads_untitled() });
+    await expect(untitled).toHaveAttribute('href', `/${getLocale()}/threads/${untitledThread}/thread`);
+    await expect(
+      region.getByRole('button', { name: m.settings_muted_discussions_unmute(), description: m.threads_untitled() }),
+    ).toBeVisible();
+    await userEvent.click(region.getByRole('button', { name: m.settings_watches_previous() }));
+    await expect(await region.findByRole('link', { name: 'Reading together at the harbour' })).toBeVisible();
+    await expect(region.queryByRole('link', { name: m.threads_untitled() })).toBeNull();
   },
 };

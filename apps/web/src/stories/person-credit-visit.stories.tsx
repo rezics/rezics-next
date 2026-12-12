@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import { CreditInspection } from '../features/catalogue/credit-inspection/view';
 import { CharacterReadingBinding } from '../features/pages/character-reading-binding';
 import { creditAssertion, type CreditVisit } from '../features/catalogue/credit-inspection/model';
+import { creditReturn } from '../features/catalogue/credit-inspection/navigation';
 import { CoverList } from '../features/pages/cover-list';
 import { holderItems, type RowValue } from '../features/pages/overview';
 import { relationFixture, relationActor, relationProperty } from '../kernel/fake/catalogue-relations';
@@ -32,10 +33,11 @@ function PersonCreditVisit({ mode = 'normal', signedIn = false }: { mode?: Mode;
   const fixture = useMemo(() => {
     const fixture = relationFixture('ready', locale);
     fixture.candidate.id = fixture.original.id;
-    fixture.original.qualifiers.find((part) => part.property.id === 'wdt:P1932')!.value = {
-      type: 'value',
-      content: '悠木 碧 / A very long original professional credited name for this performance',
-    };
+    for (const statement of mode === 'two' ? [fixture.original, fixture.sibling] : [fixture.original])
+      statement.qualifiers.find((part) => part.property.id === 'wdt:P1932')!.value = {
+        type: 'value',
+        content: '悠木 碧 / A very long original professional credited name for this performance',
+      };
     const role = '00000000-0000-8000-8000-000000000310';
     fixture.publicRead.related[role] = { type: 'skos:Concept', labels: { en: 'Narration' } };
     fixture.original.qualifiers.push({
@@ -105,7 +107,8 @@ function PersonCreditVisit({ mode = 'normal', signedIn = false }: { mode?: Mode;
     unlabelled: m.subject_value_unlabelled(),
     spoilerShow: m.subject_spoiler_show(),
   };
-  const items = holderItems({ links: rows }, 20, locale)!.items.map((item, index) => ({
+  const current = holderItems({ links: rows }, 20, locale)!.items;
+  const items = current.map((item, index) => ({
     ...item,
     gated: mode === 'concealed',
     supportSlot: (
@@ -119,7 +122,13 @@ function PersonCreditVisit({ mode = 'normal', signedIn = false }: { mode?: Mode;
       <main className="mx-auto max-w-5xl space-y-6 p-4 sm:p-8">
         <h1 className="text-2xl font-semibold">悠木 碧 · {m.subject_works()}</h1>
         {retired && <p role="status">{m.credit_return_unavailable()}</p>}
-        <CoverList items={items} value={value} label={m.subject_works()} />
+        {mode === 'two' ? (
+          <CharacterReadingBinding>
+            <CoverList items={current} value={value} label={m.subject_works()} creditVisit={visit} />
+          </CharacterReadingBinding>
+        ) : (
+          <CoverList items={items} value={value} label={m.subject_works()} />
+        )}
         {selected !== undefined && (
           <CharacterReadingBinding>
             <CreditInspection
@@ -158,7 +167,27 @@ function PersonCreditVisit({ mode = 'normal', signedIn = false }: { mode?: Mode;
   );
 }
 export const PersonQualifiedVoice: Story = { render: () => <PersonCreditVisit signedIn /> };
-export const SameWorkTwoCredits: Story = { render: () => <PersonCreditVisit mode="two" /> };
+export const SameWorkTwoCredits: Story = {
+  render: () => <PersonCreditVisit mode="two" />,
+  play: async ({ canvasElement }) => {
+    const owner = within(canvasElement.ownerDocument.body);
+    const controls = await within(canvasElement).findAllByRole('button', { name: m.credit_inspect() });
+    await expect(controls).toHaveLength(2);
+    const second = controls[1]!;
+    await expect(second.dataset.creditStatement).not.toBe(controls[0]!.dataset.creditStatement);
+    second.focus();
+    await userEvent.keyboard('{Enter}');
+    const dialog = within(await owner.findByRole('dialog'));
+    const person = dialog.getByRole('link', { name: 'Aoi Yuki' }) as HTMLAnchorElement;
+    await expect(person.hash).toBe('#person-biography');
+    const source = dialog.getByRole('link', { name: m.subject_sources() }) as HTMLAnchorElement;
+    const via = new URL(person.href).searchParams.get('via');
+    await expect(via).toBe(new URL(source.href).searchParams.get('via'));
+    await expect(creditReturn(new URL(via!, person.href).hash)?.statement).toBe(second.dataset.creditStatement);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(second).toHaveFocus());
+  },
+};
 export const HumanQualifierLabels: Story = { render: () => <PersonCreditVisit />, globals: { locale: 'zh-Hant' } };
 export const JapanesePartialDate: Story = { render: () => <PersonCreditVisit />, globals: { locale: 'ja' } };
 export const SourceUnavailable: Story = { render: () => <PersonCreditVisit mode="partial" /> };

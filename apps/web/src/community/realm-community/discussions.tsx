@@ -3,7 +3,7 @@ import { useLocation } from '@tanstack/react-router';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { ArrowLeft, UsersRound } from 'lucide-react';
+import { ArrowLeft, Shapes } from 'lucide-react';
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { FeedRows } from '../../features/feed/feed-results';
 import { m } from '../../paraglide/messages.js';
@@ -14,7 +14,8 @@ import { PageHeading } from '../../shell/page-heading';
 import { Byline } from '../../threads/byline';
 import { discussionFilters } from '../../threads/discussion-filter-values';
 import { DiscussionFilters } from '../../threads/discussion-filters';
-import { QuestionStatus } from '../../threads/discussion-rows';
+import { DiscussionQuestionEntry } from '../../threads/discussion-question-entry';
+import { QuestionStatus } from '../../threads/question-status';
 import { threadLocation } from '../../threads/thread-href';
 import { realmDiscussionsHref, realmPlace, type RealmDiscussionSearch } from './discussion-address';
 import { useDiscoveryNavigation } from './discovery-navigation';
@@ -149,19 +150,22 @@ export function RealmDiscussions({ realmId, search }: { realmId: string; search:
             {page.hasCatalogue ? (
               <a
                 href={realmViewHref(home, 'categories')}
-                data-history-return-key="characters"
+                data-history-return-key="categories"
                 className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'pointer-coarse:min-h-11' })}
               >
-                <UsersRound aria-hidden="true" />
-                {m.character_person_characters()}
+                <Shapes aria-hidden="true" />
+                {m.realm_view_categories()}
               </a>
             ) : null}
           </nav>
         ) : null}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <PageHeading tabIndex={-1} data-history-return-heading data-discovery-heading="discussions">
-            {heading}
-          </PageHeading>
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
+            <PageHeading tabIndex={-1} data-history-return-heading data-discovery-heading="discussions">
+              {heading}
+            </PageHeading>
+            {page.state === 'ready' ? <DiscussionQuestionEntry placeId={realmId} /> : null}
+          </div>
           {page.state === 'ready' || page.state === 'expired' ? (
             <nav aria-label={m.board_sort_label()} className="flex flex-wrap gap-1">
               {(['new', 'active', 'hot', 'oldest'] as const).map((option) => (
@@ -282,8 +286,12 @@ export function RealmDiscussions({ realmId, search }: { realmId: string; search:
                   href={href()}
                   data-history-return-key="first"
                   data-discovery-focus="discussions"
-                  className={buttonVariants({ variant: 'ghost' })}
+                  className={buttonVariants({
+                    variant: 'outline',
+                    className: 'h-auto min-h-11 max-w-full whitespace-normal',
+                  })}
                 >
+                  <ArrowLeft aria-hidden="true" className="rtl:rotate-180" />
                   {m.realms_first_page()}
                 </a>
               ) : null}

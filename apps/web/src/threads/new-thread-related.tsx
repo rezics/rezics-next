@@ -1,9 +1,12 @@
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
+import { ExternalLinkIcon } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { realmDiscussionsHref } from '../community/realm-community/discussion-address';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { threadTitleCodeUnitLimit } from './authoring-limits';
-import { QuestionStatus } from './discussion-rows';
+import { QuestionStatus } from './question-status';
 import { readRelatedDiscussions, type RelatedDiscussion } from './new-thread-related-read';
 import { useThreadCreationVisit } from './thread-creation-lifetime';
 import { threadLocation } from './thread-href';
@@ -123,28 +126,42 @@ function ComparisonPanel({ placeId, title, subjectIds, focusTitle }: Comparison)
         {result === 'failed' ? m.rw_discussion_unavailable() : null}
         {Array.isArray(result) ? (result.length ? m.thread_related_results() : m.thread_related_empty()) : null}
       </div>
+      {Array.isArray(result) || result === 'failed' ? (
+        <p id={newTab} className="text-muted-foreground">
+          {m.guide_new_tab()}
+        </p>
+      ) : null}
       {Array.isArray(result) && result.length > 0 ? (
-        <>
-          <p id={newTab} className="text-muted-foreground">
-            {m.guide_new_tab()}
-          </p>
-          <ul className="min-w-0 divide-y">
-            {result.map((row) => (
-              <li key={row.id} className="min-w-0">
-                <a
-                  href={threadLocation(getLocale(), row)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-describedby={newTab}
-                  className="flex min-h-11 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 py-2 focus-visible:outline-2 focus-visible:outline-ring"
-                >
-                  <bdi className="min-w-0 font-medium text-primary underline underline-offset-4">{row.title}</bdi>
-                  {row.status ? <QuestionStatus status={row.status} /> : null}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </>
+        <ul className="min-w-0 divide-y">
+          {result.map((row) => (
+            <li key={row.id} className="min-w-0">
+              <a
+                href={threadLocation(getLocale(), row)}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-describedby={newTab}
+                className="flex min-h-11 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 py-2 focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <bdi className="min-w-0 font-medium text-primary underline underline-offset-4">{row.title}</bdi>
+                {row.status ? <QuestionStatus status={row.status} /> : null}
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {Array.isArray(result) || result === 'failed' ? (
+        <div>
+          <a
+            href={placeId === PAGE_GLOBAL_CONTEXT ? `/${getLocale()}/discussions` : realmDiscussionsHref(getLocale(), placeId)}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-describedby={newTab}
+            className="inline-flex min-h-11 items-center gap-1 text-primary underline underline-offset-4"
+          >
+            {m.thread_related_browse()}
+            <ExternalLinkIcon aria-hidden="true" className="size-4" />
+          </a>
+        </div>
       ) : null}
       {result !== 'idle' ? (
         <Button

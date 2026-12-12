@@ -49,6 +49,7 @@ let receipt:
       selection?: Selection | undefined;
       previous?: Page | undefined;
       origin?: string | undefined;
+      place?: string | undefined;
       current: () => boolean;
     }
   | undefined;
@@ -110,9 +111,36 @@ function readingMatchesContext(read: Success, context: string) {
 }
 
 function safePath(value?: string) {
-  return value && value.length <= 2048 && value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/\\')
+  return value &&
+    value.length <= 2048 &&
+    value.startsWith('/') &&
+    !value.startsWith('//') &&
+    !/[\\\u0000-\u001f\u007f]/u.test(value) &&
+    new TextEncoder().encode(value).byteLength <= 2048
     ? value
     : undefined;
+}
+
+// Only the current, disclosed links in this quotation can receive focus. The receipt holds
+// neither an element nor its label, and the same target can occur in several assertions.
+function linkPlace(link: HTMLAnchorElement) {
+  const owner = link.closest<HTMLElement>('[data-quotation-owner]')?.dataset.quotationOwner;
+  const place = link.dataset.quotationPlace;
+  if (!owner || !place) return;
+  const reference = link.closest<HTMLElement>('[data-source-reference-hash]')?.dataset.sourceReferenceHash;
+  return JSON.stringify([owner, reference, place]);
+}
+
+function returnLink(heading: HTMLHeadingElement, place: string) {
+  const links = heading.parentElement?.querySelectorAll<HTMLAnchorElement>('a[data-quotation-place]');
+  if (!links) return;
+  let match: HTMLAnchorElement | undefined;
+  for (const link of links) {
+    if (linkPlace(link) !== place) continue;
+    if (match) return;
+    match = link;
+  }
+  return match;
 }
 
 function returnContext(value: string | null | undefined) {
@@ -138,7 +166,7 @@ export function useQuotationVisit(props: {
   transport.current = props.transport;
   const sequence = useRef(0);
   const mounted = useRef(false);
-  const focus = useRef<{ owner: number; element: Element | null } | undefined>(undefined);
+  const focus = useRef<{ owner: number; element: Element | null; place: string | undefined } | undefined>(undefined);
   const url = typeof window === 'undefined' ? undefined : new URL(window.location.href);
   const returnToken = url?.searchParams.get('quotationReturn');
   const [restoration] = useState(() => {
@@ -222,9 +250,15 @@ export function useQuotationVisit(props: {
           ? restoration?.selection
           : undefined
         : expectedSelection;
-    if (!expected) selectedIntent.current = undefined;
+    if (!expected) {
+      restorePending.current = false;
+      selectedIntent.current = undefined;
+    }
     const requestIntent = { ...intent, context };
-    focus.current = focusSelected ? { owner, element: document.activeElement } : undefined;
+    focus.current =
+      focusSelected || restorePending.current
+        ? { owner, element: document.activeElement, place: restorePending.current ? restoration?.place : undefined }
+        : undefined;
     publish({ intent: requestIntent, previous, phase: 'loading', observation: owner });
     let result: QuotationRead;
     try {
@@ -306,8 +340,12 @@ export function useQuotationVisit(props: {
       visit.result.selected &&
       (document.activeElement === ticket.element ||
         (!ticket.element?.isConnected && document.activeElement === document.body))
-    )
-      selectedRef.current?.focus();
+    ) {
+      const heading = selectedRef.current;
+      if (!heading) return;
+      const link = ticket.place ? returnLink(heading, ticket.place) : undefined;
+      (link ?? heading).focus();
+    }
   }, [visit, work]);
 
   const read: Success | undefined = visit.phase === 'ready' && visit.result?.ok ? visit.result : undefined;
@@ -322,8 +360,24 @@ export function useQuotationVisit(props: {
   const returnHref = `${returnUrl.pathname}${returnUrl.search}`;
 
   function depart(event: MouseEvent<HTMLElement>) {
-    const link = (event.target as Element).closest('a');
-    if (!read?.selected || !link?.getAttribute('href')?.startsWith('/') || !work.active()) return;
+    const link = event.target instanceof Element ? event.target.closest('a') : null;
+    const href = link?.getAttribute('href');
+    if (
+      !read?.selected ||
+      !link ||
+      !href?.startsWith('/') ||
+      href.startsWith('//') ||
+      /[\\\u0000-\u001f\u007f]/u.test(href) ||
+      (link.target && link.target !== '_self') ||
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      !work.active()
+    )
+      return;
     // Following a source in the comparison resumes that exact admitted version.
     const version = link.closest<HTMLElement>('[data-quotation-version]')?.dataset.quotationVersion;
     const selected =
@@ -344,21 +398,14 @@ export function useQuotationVisit(props: {
       selection: selectionOf(read, selected, locale),
       previous: current.current.previous,
       origin: safeOrigin,
+      place: read.selected.observation && link === document.activeElement ? linkPlace(link) : undefined,
       current: () => reader === observed.reader && readerGeneration === observed.generation && observed.current(),
     };
     // Departure retires every pending focus ticket without changing the admitted page.
     focus.current = undefined;
-    if (
-      router &&
-      event.type === 'click' &&
-      event.button === 0 &&
-      !event.metaKey &&
-      !event.ctrlKey &&
-      !event.shiftKey &&
-      !event.altKey
-    ) {
+    if (router) {
       event.preventDefault();
-      void router.navigate({ href: link.getAttribute('href')! });
+      void router.navigate({ href });
     }
   }
 

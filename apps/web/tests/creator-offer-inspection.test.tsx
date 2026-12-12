@@ -42,6 +42,7 @@ for (const [key, value] of Object.entries(globals))
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const offersApi = await import('../src/checkout/creator-offers');
+const { formatMinorAmount } = await import('../src/checkout/money');
 const readBindings = await import('../src/routes/-creator-offer-read');
 const { CreatorOffersPage } = await import('../src/checkout/creator-offers-page');
 const { CreatorOffersCurrent } = await import('../src/checkout/creator-offers-current');
@@ -151,6 +152,11 @@ describe('exact owned offer and captured terms inspection', () => {
           expect(references.textContent).toContain(terms.benefit.version.sha256);
           expect(references.textContent).toContain(terms.saleTermsReference);
           expect(references.textContent).toContain(m.creator_inspect_hash_meaning());
+          await act(async () => user.click(references.querySelector('summary')!));
+          expect(references.open).toBe(false);
+          await page.click(m.creator_inspect_jump_references(), panel);
+          expect(references.open).toBe(true);
+          expect(document.activeElement).toBe(references.querySelector('summary'));
         } else {
           expect(panel.textContent).toContain(m.creator_inspect_unknown_licence());
           expect(panel.textContent).toContain(m.creator_inspect_unknown_quantity());
@@ -177,6 +183,60 @@ describe('exact owned offer and captured terms inspection', () => {
 });
 
 describe('same row management handoff', () => {
+  test('a changed active row must be reviewed before the inspection can hand off to its new controls', async () => {
+    const page = mount();
+    const source = fixture.contentEdition!;
+    const current: CreatorOffer = {
+      ...fixture,
+      revision: fixture.revision + 1,
+      targetSubjectId: id(51),
+      contentEdition: {
+        ...source,
+        targetSubjectId: id(51),
+        benefit: {
+          ...source.benefit,
+          resource: { ...source.benefit.resource, id: id(52) },
+          version: { revisionId: id(53), sha256: 'c'.repeat(64) },
+        },
+      },
+    };
+    const duplicate = { ...fixture, id: id(55) };
+    const writes = spyOn(offersApi, 'manageCreatorOffer').mockImplementation(async () => {
+      throw new Error('Inspection cannot write');
+    });
+    try {
+      await page.show(data([fixture, duplicate]));
+      await page.click(m.creator_inspect_open(), page.rows()[0]!);
+      await page.show(data([duplicate, current]));
+      const panel = page.inspect()!;
+      expect(panel.textContent).toContain(m.rwpriceproof_changed());
+      expect(panel.textContent).not.toContain(m.creator_inspect_go_management());
+      const compare = [...panel.querySelectorAll('summary')].find(
+        (node) => node.textContent === m.creator_inspect_compare_heading(),
+      )!;
+      await act(async () => user.click(compare));
+      const sides = compare.closest('details')!.querySelectorAll('section > dl');
+      for (const [index, terms] of [source, current.contentEdition!].entries()) {
+        const side = sides[index]!.textContent!;
+        expect(side).toContain(terms.targetSubjectId);
+        expect(side).toContain(`${terms.benefit.resource.route}/${terms.benefit.resource.id}`);
+        expect(side).toContain(terms.benefit.version.revisionId);
+        expect(side).toContain(terms.benefit.version.sha256);
+      }
+      await page.click(m.rwpriceproof_review({ revision: current.revision }), panel);
+      expect(document.activeElement).toBe(panel.querySelector('h2'));
+      expect(panel.textContent).not.toContain(source.benefit.version.revisionId);
+      expect(panel.textContent).toContain(id(53));
+      await page.click(m.creator_inspect_go_management(), panel);
+      expect(page.inspect()).toBeNull();
+      expect(document.activeElement).toBe(page.button(m.creator_offer_controls_manage(), page.rows()[1]!));
+      expect(writes).not.toHaveBeenCalled();
+    } finally {
+      writes.mockRestore();
+      await page.close();
+    }
+  });
+
   test('inspection dispatches nothing and preserves original reprice/delist recovery through refresh', async () => {
     for (const operation of ['reprice', 'delist'] as const) {
       for (const outcome of ['retry', 'conflict', 'saved'] as const) {
@@ -204,12 +264,46 @@ describe('same row management handoff', () => {
             expectedRevision: fixture.revision,
             idempotencyKey: current.keys[fixture.id]![operation],
           });
-          await page.show(data([{ ...fixture, revision: 8, title: 'New received title', unitAmountMinor: 2200 }]));
+          const source = fixture.contentEdition!;
+          await page.show(
+            data([
+              {
+                ...fixture,
+                revision: 8,
+                title: 'New received title',
+                unitAmountMinor: 2200,
+                contentEdition: {
+                  ...source,
+                  benefit: {
+                    ...source.benefit,
+                    resource: { ...source.benefit.resource, id: id(81) },
+                    version: { revisionId: id(82), sha256: 'd'.repeat(64) },
+                  },
+                },
+              },
+            ]),
+          );
           await page.click(m.creator_inspect_open(), row);
           expect(page.inspect()?.textContent).toContain(m.creator_inspect_changed_heading());
           await page.click(m.creator_inspect_review_received(), page.inspect()!);
           expect(page.inspect()?.querySelector('h2')?.textContent).toBe('New received title');
           expect(page.inspect()?.textContent).toContain(m.creator_inspect_command_original());
+          const handoff = page.button(m.creator_inspect_go_management(), page.inspect()!).closest('section')!;
+          const summary = handoff.querySelector('dl')!;
+          expect(summary.closest('details')).toBeNull();
+          expect(summary.textContent).toContain(
+            formatMinorAmount('en', fixture.currency, fixture.unitAmountMinor, fixture.moneyUnit)!,
+          );
+          expect(summary.textContent).not.toContain(formatMinorAmount('en', fixture.currency, 2200, fixture.moneyUnit)!);
+          expect(summary.textContent).toContain(fixture.contentEdition!.source.licence);
+          expect(summary.textContent).toContain(m.creator_inspect_acquisition_meaning());
+          expect(summary.textContent).toContain(source.benefit.resource.id);
+          expect(summary.textContent).toContain(source.benefit.version.revisionId);
+          expect(summary.textContent).not.toContain(id(81));
+          expect(summary.textContent).not.toContain(id(82));
+          expect(handoff.querySelector('details')?.textContent).toContain(
+            fixture.contentEdition!.benefit.version.revisionId,
+          );
           await page.click(m.creator_inspect_go_management(), page.inspect()!);
           expect(page.inspect()).toBeNull();
           expect(manage.getAttribute('aria-expanded')).toBe('true');
@@ -249,6 +343,8 @@ describe('current received source and private inspection retirement', () => {
       expect(page.inspect()?.querySelector('a')).toBeNull();
       await page.show(data([], 'next-not-read'));
       expect(page.inspect()?.textContent).toContain(m.creator_inspect_missing_meaning());
+      expect(page.inspect()?.textContent).not.toContain(m.creator_inspect_go_management());
+      expect(page.inspect()?.textContent).not.toContain(m.creator_inspect_back_row());
       expect(page.inspect()?.querySelector('a')?.getAttribute('href')).toBe('/en/creator/offers');
       await page.show({ ...data(), page: { kind: 'denied' } });
       expect(page.inspect()).toBeNull();

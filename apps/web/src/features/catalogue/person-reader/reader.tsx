@@ -29,8 +29,10 @@ import { SuppliedNames } from '../../pages/showcase-people/names';
 import { ProfileDetails } from '../../pages/shared';
 import { peopleOccupationConcept } from '../people-biography';
 import { OverviewSection } from '../../pages/overview-section';
+import { personReaderAnchor, type ProfileReading } from './contract';
+import { personCreditOrigin } from './credit-origin';
 
-export const personReaderAnchor = 'person-biography';
+export { personReaderAnchor };
 const control = cn(
   buttonVariants({ variant: 'link' }),
   'h-auto min-h-10 max-w-full justify-start whitespace-normal px-0 py-1 text-start [overflow-wrap:anywhere]',
@@ -44,7 +46,6 @@ const title = (kind: 'biography' | 'occupations' | 'languages', locale: string) 
       ? m.people_occupations_title({}, options(locale))
       : m.people_languages_title({}, options(locale));
 
-import type { ProfileReading } from './contract';
 export type { ProfileReading } from './contract';
 type Reading = ProfileReading;
 
@@ -213,6 +214,13 @@ function PersonFacts(reading: Reading) {
   const href = subjectHref({ id: read.subject.id, label }, locale).href;
   const page = overview?.subject === read.subject.id && overview.locale === locale ? overview : undefined;
   const realm = page?.context?.population.kind === 'realm' ? page.context.population.id : page?.realm;
+  const creditOrigin = personCreditOrigin(
+    page?.currentHref,
+    read.subject.id,
+    locale,
+    page?.context?.id ?? read.subject.context,
+    realm,
+  );
   const correction = peopleCurrentVisitHref({
     id: read.subject.id,
     label,
@@ -282,9 +290,16 @@ function PersonFacts(reading: Reading) {
   return (
     <div className="min-w-0 space-y-5 [overflow-wrap:anywhere]" data-slot="person-reader-facts">
       <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-5 gap-y-1 text-sm">
-        <a className={control} href="#connections">
-          {m.showcase_people_credits({}, o)}
-        </a>
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-5">
+          {creditOrigin && (
+            <a className={cn(control, 'max-md:min-h-11')} href={creditOrigin}>
+              {m.rwcreditorigin_return({}, o)}
+            </a>
+          )}
+          <a className={cn(control, 'max-md:min-h-11')} href="#connections">
+            {m.showcase_people_credits({}, o)}
+          </a>
+        </div>
         {identity !== 'current' && (
           <p role="status" className="max-w-prose text-muted-foreground">
             {identity === 'conflicting' ? m.person_identity_conflicting({}, o) : m.person_identity_unconfirmed({}, o)}
