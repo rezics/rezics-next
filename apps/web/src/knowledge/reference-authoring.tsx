@@ -18,6 +18,7 @@ import {
   type KnowledgeReference,
   type ReferenceDraft,
 } from './reference-model';
+import { LocalReferencePicker, type LocalReferenceSource } from './reference-local';
 import { inspectPastedReference, referenceAddressLimit } from './reference-paste';
 import { referenceCopy } from './reference-copy';
 import { KnowledgeReferenceList, ReferenceIdentity, referenceControl, referenceInput } from './reference-view';
@@ -58,6 +59,7 @@ export function KnowledgeReferenceAuthoring({
   disabled,
   onChange,
   inspect,
+  localSource,
   onEditingChange,
 }: {
   draft: ReferenceDraft;
@@ -65,6 +67,7 @@ export function KnowledgeReferenceAuthoring({
   disabled: boolean;
   onChange: (draft: ReferenceDraft) => void;
   inspect?: ReferenceInspector | undefined;
+  localSource?: LocalReferenceSource | undefined;
   onEditingChange: (editing: boolean) => void;
 }) {
   const copy = referenceCopy(locale);
@@ -85,6 +88,7 @@ export function KnowledgeReferenceAuthoring({
   disabledRef.current = disabled;
   const [editing, setEditing] = useState<Entry | null>(null);
   const [invalid, setInvalid] = useState(false);
+  const [choosingLocal, setChoosingLocal] = useState(false);
   const [address, setAddress] = useState('');
   const [pasteState, setPasteState] = useState<'idle' | 'loading' | 'invalid' | 'unavailable' | 'ready'>('idle');
   const pasteSequence = useRef(0);
@@ -219,7 +223,7 @@ export function KnowledgeReferenceAuthoring({
           value={editing![name]}
           maxLength={maxLength}
           autoComplete="off"
-          disabled={disabled}
+          disabled={disabled || (choosingLocal && name !== 'label')}
           onChange={(event) => {
             setInvalid(false);
             if (name !== 'label') changeAddress('');
@@ -269,7 +273,7 @@ export function KnowledgeReferenceAuthoring({
     );
   }
   function apply(event: MouseEvent<HTMLButtonElement>) {
-    if (!editing || address) return;
+    if (!editing || address || choosingLocal) return;
     const e = editing;
     const target = parseReferenceTarget(
       e.kind === 'unavailable'
@@ -401,7 +405,25 @@ export function KnowledgeReferenceAuthoring({
                   referenceRoles.map((role) => ({ value: role, label: copy.roles[role] })),
                 )}
               </div>
-              {editing.kind === 'revision' && inspect && (
+              {editing.kind === 'revision' && inspect && localSource && !disabled && !address && (
+                <LocalReferencePicker
+                  key={JSON.stringify([localSource.notebookId, localSource.documentId, editing.id, locale])}
+                  onOpenChange={setChoosingLocal}
+                  source={localSource}
+                  locale={locale}
+                  inspect={inspect}
+                  onChoose={(target) => {
+                    setPasteState('ready');
+                    setInvalid(false);
+                    setEditing((current) =>
+                      current?.id === editing.id && current.kind === 'revision'
+                        ? { ...current, ...target, blockId: '' }
+                        : current,
+                    );
+                  }}
+                />
+              )}
+              {editing.kind === 'revision' && inspect && !choosingLocal && (
                 <Field className="min-w-0">
                   <FieldLabel htmlFor={`${fields}-address`}>{copy.paste}</FieldLabel>
                   <Textarea
@@ -460,7 +482,7 @@ export function KnowledgeReferenceAuthoring({
               </p>
               {invalid ? <p role="alert">{copy.invalid}</p> : null}
               <div className="flex flex-wrap gap-3">
-                <Button type="button" className={referenceControl} disabled={!!address} onClick={apply}>
+                <Button type="button" className={referenceControl} disabled={!!address || choosingLocal} onClick={apply}>
                   {copy.apply}
                 </Button>
                 <Button type="button" variant="outline" className={referenceControl} onClick={finishEntry}>
