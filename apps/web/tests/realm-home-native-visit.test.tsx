@@ -854,6 +854,7 @@ test('Characters continue through a sparse category page and open Discussion wit
     type: 'wd:Q95074',
     types: ['wd:Q95074'],
     label: { value: 'Adopted character', language: 'en' },
+    cover: null,
   };
   const identity = { id: id(55), key: 'characters' } as const;
   const reads: { realmId: string; cursor?: string; category?: string }[] = [];
@@ -886,6 +887,11 @@ test('Characters continue through a sparse category page and open Discussion wit
     { realmId: id(1), category: 'characters', cursor: 'continue-characters' },
   ]);
   const link = category.querySelector<HTMLAnchorElement>('a[href*="/discussion"]')!;
+  const row = link.closest('li')!;
+  expect(row.querySelector('h3')?.textContent).toBe('Adopted character');
+  expect(row.querySelector('[data-slot="cover"]')).toBeNull();
+  expect(row.querySelectorAll('a')).toHaveLength(1);
+  expect(document.getElementById(link.getAttribute('aria-describedby')!)?.textContent).toBe(m.subject_discussion());
   const destination = new URL(link.href);
   expect(destination.pathname).toBe(`/en/subjects/${character.summary.id}/adopted-character/discussion`);
   expect(destination.searchParams.get('realm')).toBe(id(1));

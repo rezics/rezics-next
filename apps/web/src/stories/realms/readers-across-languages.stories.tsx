@@ -198,6 +198,17 @@ export const Categories: Story = {
     const categories = within(await view.findByRole('region', { name: m.character_person_characters() }));
     const character = await categories.findByRole('link', { name: 'The fox' });
     await expect(character).toHaveAttribute('href', expect.stringContaining('/discussion'));
+    await expect(character).toHaveAccessibleDescription(m.subject_discussion());
+    const destination = new URL(character.getAttribute('href')!, 'https://rezics.test');
+    await expect(destination.searchParams.get('realm')).toBe(interfaceRealmId);
+    await expect(destination.searchParams.get('via')).toContain('node=characters');
+    const list = categories.getByRole('list', { name: m.character_person_characters() });
+    await expect(within(list).getAllByText('The fox')).toHaveLength(1);
+    await expect(list.querySelector('[data-slot="cover"]')).toBeNull();
+    await expect(getComputedStyle(list).overflowY).toBe('visible');
+    await expect(character.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    character.focus();
+    await expect(character).toHaveFocus();
     const latest = within(view.getByRole('region', { name: m.rw_discover_latest() }));
     await expect(latest.getByRole('link', { name: interfaceThreadTitle })).toBeVisible();
     await expect(latest.getByRole('link', { name: m.rw_discover_all() })).toHaveAttribute(
