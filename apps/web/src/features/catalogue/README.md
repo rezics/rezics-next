@@ -32,6 +32,32 @@ The import queue reads one provider, status and resolved Context. It covers sugg
 History records past events. An editor who wants to decide an outstanding proposal opens the current proposal
 reader for that entry. A decision and a change to the public selection are separate actions.
 
+### A first citation
+
+Choose an entry and select **Find citation tasks for this entry**. The signed-in reader can keep up to three
+entries in this tab. Each explicit request uses one current [correction editor read](statement-edit-application.ts)
+for the chosen Subject, its active definitions and a single batch of Subject and Global Context actions. The
+[task list](encyclopedia-citation-actions.ts) returns up to three fields from that reading. Search contributes
+only the selected identity. No per-field requests, background scans or browser storage are involved.
+
+Each field has one disclosed top-ranked scalar statement with a known value, no qualifiers and an explicitly
+empty citation array. The [native projection](../../../../../services/kernel/src/semantic/core/item-projection.ts)
+maps every citation on that statement. Fields subject to source or consent rules stay outside this list.
+An empty result describes this limited selection. It says nothing about other statements, provider evidence
+or the completeness of translations. The Subject reader can omit terms whose sources are withheld.
+
+**Why this value** opens the exact Global statement. **Propose correction** appears with current proposal
+authority and seeds the ordinary correction editor with that statement. Both open in new tabs. Check the
+evidence there, add a citation and return to this tab to check again. Review and public selection remain
+separate decisions. Reloading an uncited source allows the missing citation in the original reading only.
+Submission still requires the complete native proposal validation.
+
+Rechecking replaces the old links before the read starts. A failure leaves an individual retry. Removal,
+page departure or reader replacement retires pending results. A changed or concealed statement cannot seed
+another correction under the original address.
+
+## Catalogue reading and creation decisions
+
 Decision: Screen profile and episode continuation construct through the Semantic-owned reading application (`screen-reading-application.tsx`). Navigation descriptors in `screen-episode-reader/navigation.ts` are dependency-free values. Search installs the page-value, spoiler, href and visit-return port at `OverviewRoot` and `ScreenReadingBoundary`.
 
 Decision: episode ordering uses only an admitted `schema:isPartOf` `schema:position` qualifier; source episode number, work kind and completion stay separate, and the historical recording remains unchanged with position unadmitted.

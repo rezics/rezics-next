@@ -28,6 +28,7 @@ import { subjectHref, subjectViewHref } from '../../subject/subject-href';
 import { CatalogueLists } from '../pages/home-catalogue';
 import type { RoutePageLoad } from '../pages/route';
 import { usePageVisitHost } from '../pages/visit-host-port';
+import { EncyclopediaCitations } from './encyclopedia-citations';
 import { encyclopediaSearchHref, lookupEntries } from './encyclopedia-lookup';
 
 type Locale = (typeof locales)[number];
@@ -39,11 +40,13 @@ const primary = cn(buttonVariants({ size: 'sm' }), 'h-auto min-h-11 max-w-full w
 function EntryLookup({
   locale,
   signedIn,
+  editor,
   disabled,
   current,
 }: {
   locale: Locale;
   signedIn: boolean;
+  editor: { reader: string; csrfToken: string } | null;
   disabled: boolean;
   current: () => boolean;
 }) {
@@ -187,6 +190,7 @@ function EntryLookup({
       ) : status ? null : (
         <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.wikidesk_hint({}, options)}</p>
       )}
+      {editor && <EncyclopediaCitations id={hit?.id} locale={locale} current={current} {...editor} />}
     </section>
   );
 }
@@ -258,6 +262,7 @@ export function Encyclopedia({ locale, result }: { locale: Locale; result: Route
           key={JSON.stringify([locale, session.state, visit.reader, visit.generation, signedIn, lookup.current.id])}
           locale={locale}
           signedIn={signedIn}
+          editor={signedIn && session.csrfToken ? { reader: visit.reader, csrfToken: session.csrfToken } : null}
           disabled={!signedIn && (session.state !== 'signed-out' || !!visit.reader)}
           current={visit.current}
         />
