@@ -15,6 +15,7 @@ import type {
 import { SearchOperationError, recoverSearchOperands } from '../../src/search/operation-outcomes.ts';
 import { SearchUnavailableError } from '../../src/search/opensearch.ts';
 import { OwnerCurrentRestartRequired } from '../../src/search/discovery-errors.ts';
+import { problemResponse } from '../../src/http/problem.ts';
 import { ProblemError } from '../../src/http/problem-error.ts';
 import { searchHttpExecute } from '../../src/search/http/search.ts';
 import type { DiscoveryPage } from '../../src/search/discovery.ts';
@@ -326,14 +327,13 @@ test('the installed application preserves owner context and order through nested
       expect(error).toBeInstanceOf(OwnerCurrentRestartRequired);
       expect(error).toBeInstanceOf(leaf.OwnerCurrentRestartRequired);
       expect(error).toBeInstanceOf(SearchOperationError);
-      await expect(
-        searchHttpExecute({}, async () => {
-          throw error;
-        }),
-      ).rejects.toMatchObject({
-        code: 'search_restart_required',
-        status: 409,
-      });
+      const problem = await searchHttpExecute({}, async () => {
+        throw error;
+      }).catch((failure: unknown) => failure);
+      expect(problem).toBeInstanceOf(ProblemError);
+      const response = problemResponse(problem, { method: 'POST', id: crypto.randomUUID() });
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({ code: 'search_restart_required' });
     }
   }
 });
