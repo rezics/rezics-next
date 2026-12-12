@@ -3,7 +3,15 @@ import type { FakeRoute } from '../fake-modules';
 import { storySubjects } from '../story-subjects';
 import { interfaceCursors, interfaceInventory, interfaceRealmId } from './realm-home-interface';
 
-type CheckInStory = 'eligible' | 'checked-in' | 'history' | 'site-and-realm' | 'denied' | 'attendance-only' | 'retry';
+type CheckInStory =
+  | 'eligible'
+  | 'checked-in'
+  | 'history'
+  | 'site-and-realm'
+  | 'denied'
+  | 'attendance-only'
+  | 'paged-history'
+  | 'retry';
 type ScopeState = { checkedIn: boolean; claimed: boolean; rows: CheckInXpActivity[] };
 type Fixture = {
   scenario: CheckInStory;
@@ -11,6 +19,7 @@ type Fixture = {
   realm: ScopeState;
   attendanceReadFailed: boolean;
   attendanceWriteFailed: boolean;
+  historyReadFailed: boolean;
 };
 
 const day = '2026-12-02';
@@ -30,7 +39,7 @@ export function prepareCheckInFixture(scenario: CheckInStory) {
     const fixture: Fixture = {
       scenario,
       global: {
-        checkedIn: scenario === 'checked-in' || scenario === 'history',
+        checkedIn: scenario === 'checked-in' || scenario === 'history' || scenario === 'paged-history',
         claimed: scenario === 'checked-in',
         rows:
           scenario === 'history'
@@ -42,6 +51,7 @@ export function prepareCheckInFixture(scenario: CheckInStory) {
       realm: { checkedIn: false, claimed: false, rows: [] },
       attendanceReadFailed: false,
       attendanceWriteFailed: false,
+      historyReadFailed: false,
     };
     active = fixture;
     return () => {
@@ -81,7 +91,10 @@ export const routes: FakeRoute[] = [
       const fixture = fixtureFor(request);
       if (!fixture) return;
       const cursor = new URL(request.url).searchParams.get('cursor');
-      const first = fixture.scenario === 'attendance-only' ? interfaceCursors.sparse : interfaceCursors.member;
+      const first =
+        fixture.scenario === 'attendance-only' || fixture.scenario === 'paged-history'
+          ? interfaceCursors.sparse
+          : interfaceCursors.member;
       const page = interfaceInventory(cursor ?? first);
       return page ? { status: 200, ...page } : { status: 400, code: 'invalid_request' };
     },
@@ -99,7 +112,13 @@ export const routes: FakeRoute[] = [
       if (endpoint && isRealm && fixture.scenario === 'attendance-only') return closed;
 
       if (method === 'GET') {
-        if (endpoint === '/xp/history') return { status: 200, rows: scope.rows };
+        if (endpoint === '/xp/history') {
+          if (isRealm && fixture.scenario === 'paged-history' && scope.claimed && !fixture.historyReadFailed) {
+            fixture.historyReadFailed = true;
+            return unavailable;
+          }
+          return { status: 200, rows: scope.rows };
+        }
         if (endpoint === '/xp') return readXp(scope, isRealm);
         if (!isRealm && fixture.scenario === 'retry' && !fixture.attendanceReadFailed) {
           fixture.attendanceReadFailed = true;
