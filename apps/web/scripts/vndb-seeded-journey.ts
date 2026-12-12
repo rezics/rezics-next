@@ -8,8 +8,13 @@ import { resolve } from 'node:path';
 import type { Browser, Page } from 'playwright';
 import type { CrossMediaSeedResult } from '../../../services/importer/src/dev-fixtures/seed/cross-media-seed.ts';
 import type { DevelopmentShowcaseReport } from '../../../scripts/datasets/cross-media-seed.ts';
-import { releaseWalkFileCache, walkIssuerForward } from '../../../scripts/walk-stack.ts';
-import { issuerPublicJwksUrl } from '../../../services/auth/scripts/dev-stack.ts';
+import {
+  releaseWalkFileCache,
+  walkIssuerForward,
+  walkOriginListening,
+  withWalkResources,
+} from '../../../scripts/walk-stack.ts';
+import { issuerPublicJwksUrl, startSeededFrontends } from '../../../services/auth/scripts/dev-stack.ts';
 
 const root = resolve(import.meta.dir, '../../..');
 const evidence = resolve(root, '.temp/vndb-journey');
@@ -33,7 +38,7 @@ const report: {
   error?: string;
 } = {
   revision: (await Bun.$`git rev-parse HEAD`.cwd(root).text()).trim(),
-  browser: 'Browser plugin not available; Playwright on the supported attempt-owned walk stack',
+  browser: 'Playwright on the attempt-owned walk stack',
   phases: [],
   visits: [],
 };
@@ -44,27 +49,13 @@ function requiredOrigin(name: string): string {
   const url = new URL(value);
   assert.equal(url.protocol, 'http:');
   assert.equal(url.hostname, '127.0.0.1');
+  assert(url.origin === value, 'Walk origins must be bare loopback origins');
   return url.origin;
 }
 
 async function run(command: string[], env = process.env): Promise<void> {
   const child = Bun.spawn(command, { cwd: root, env, stdin: 'ignore', stdout: 'inherit', stderr: 'inherit' });
   assert.equal(await child.exited, 0, `${command.join(' ')} failed`);
-}
-
-async function untilOrigin(origin: string, starting?: ReturnType<typeof Bun.spawn>): Promise<void> {
-  const deadline = Date.now() + 600_000;
-  while (true) {
-    const ready = await fetch(`${origin}/`, { signal: AbortSignal.timeout(2_000) }).then(
-      (response) => response.status < 500,
-      () => false,
-    );
-    if (ready) return;
-    if (starting && (starting.exitCode !== null || starting.signalCode !== null))
-      throw new Error(`walk frontend exited (${starting.exitCode ?? starting.signalCode}) before it was ready`);
-    if (Date.now() > deadline) throw new Error(`walk frontend ${origin} was not ready after ten minutes`);
-    await Bun.sleep(500);
-  }
 }
 
 /** Kernel fetches JWKS at the public issuer origin; native Auth already serves it. */
@@ -76,37 +67,6 @@ function issuerProxy(): ReturnType<typeof Bun.serve> {
       return fetch(walkIssuerForward(request, stack.native));
     },
   });
-}
-
-async function withFrontends<T>(run: () => Promise<T>): Promise<T> {
-  const spawn = (action: 'pages' | 'web' | 'worker') =>
-    Bun.spawn([...bun, 'services/auth/scripts/dev-stack.ts', action], {
-      cwd: root,
-      env: process.env,
-      stdin: 'ignore',
-      stdout: 'inherit',
-      stderr: 'inherit',
-    });
-  const worker = spawn('worker');
-  const pages = spawn('pages');
-  try {
-    await untilOrigin(stack.issuer, pages);
-    const web = spawn('web');
-    try {
-      await untilOrigin(stack.web, web);
-      if (worker.exitCode !== null || worker.signalCode !== null)
-        throw new Error(`walk worker exited (${worker.exitCode ?? worker.signalCode}) before browsers ran`);
-      return await run();
-    } finally {
-      web.kill('SIGTERM');
-      await web.exited;
-    }
-  } finally {
-    pages.kill('SIGTERM');
-    worker.kill('SIGTERM');
-    await pages.exited;
-    await worker.exited;
-  }
 }
 
 function data<T>(response: { data: T | null; error: unknown; status: number }, label: string): T {
@@ -189,10 +149,10 @@ async function withPage<T>(
 assert(walkAcceptanceId(process.env), 'Run through the controller-owned dev-stack.ts walk');
 await mkdir(evidence, { recursive: true });
 try {
-  await run([...bun, 'services/auth/scripts/dev-stack.ts', 'persona']);
+  // The walk host has already provisioned the persona and started Work before Kernel readiness.
   const jwks = await fetch(`${stack.native}/.well-known/jwks.json`, { signal: AbortSignal.timeout(5_000) });
   assert(jwks.ok, `Native Auth JWKS must answer before seed: HTTP ${jwks.status}`);
-  const proxy = issuerProxy();
+  const proxy = (await walkOriginListening(stack.issuer)) ? undefined : issuerProxy();
   try {
     const issuerJwks = await fetch(issuerPublicJwksUrl(stack.issuer), { signal: AbortSignal.timeout(5_000) });
     assert(issuerJwks.ok, `Issuer JWKS through native Auth must answer before seed: HTTP ${issuerJwks.status}`);
@@ -204,7 +164,7 @@ try {
       KERNEL_ORIGIN: stack.kernel,
     });
   } finally {
-    await proxy.stop(true);
+    await proxy?.stop(true);
   }
   const seed = JSON.parse(
     await readFile(resolve(root, '.temp/cross-media-seed/result.json'), 'utf8'),
@@ -235,7 +195,9 @@ try {
   report.phases.push('actual-publication-and-native-entry');
   releaseWalkFileCache();
 
-  await withFrontends(async () => {
+  await withWalkResources(async (own) => {
+    const frontends = await startSeededFrontends();
+    own('VNDB frontends', () => frontends.stop());
     ({ chromium } = await import('playwright'));
     ({ expect } = await import('playwright/test'));
     await withBrowser(async (browser) => {

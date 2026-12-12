@@ -1,17 +1,23 @@
 /**
- * Seeded VN Realm catalogue-to-community walk. Runs inside `dev-stack.ts walk`. Persona and seed use the stack
+ * Seeded VN Realm catalogue-to-community walk. Run with REZICS_WALK_DEFER_FRONTENDS=0 for catalogue search. Persona and seed use the stack
  * origins. The walk creates a public visual-novel Realm, publishes a discussion about an imported Subject and
  * follows the anonymous, ordinary-member and Realm-member journeys through the Realm.
  */
 import { parseEnv } from 'node:util';
 import { walkWebsiteIdentity } from './walk-website.ts';
 import { walkAcceptanceId } from '../../../scripts/stack-run.ts';
-import { createRequire } from 'node:module';
+import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
-import { fromPlainText } from '@rezics/document';
-import { withWalkResources } from '../../../scripts/walk-stack.ts';
-import { startSeededFrontends } from '../../../services/auth/scripts/dev-stack.ts';
+import type { CrossMediaSeedResult } from '../../../services/importer/src/dev-fixtures/seed/cross-media-seed.ts';
+import type { DevelopmentShowcaseReport } from '../../../scripts/datasets/cross-media-seed.ts';
+import {
+  releaseWalkFileCache,
+  walkIssuerForward,
+  walkOriginListening,
+  withWalkResources,
+} from '../../../scripts/walk-stack.ts';
+import { issuerPublicJwksUrl, startSeededFrontends } from '../../../services/auth/scripts/dev-stack.ts';
 
 const root = resolve(import.meta.dir, '../../..');
 const evidenceDir = join(root, '.temp/vn-realm-walk');
@@ -22,7 +28,7 @@ const globalContext = '00000000-0000-8000-8000-000000000000';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 type Json = Record<string, unknown>;
-type Origins = { web: string; issuer: string; kernel: string };
+type Origins = { web: string; issuer: string; kernel: string; native: string };
 type Work = { id: string; source: string; externalId: string };
 type Identities = {
   realmId: string;
@@ -41,20 +47,21 @@ type Evidence = {
   defects: string[];
 };
 
-function origin(variable: string, fallback: string): string {
+function origin(variable: string): string {
   const value = process.env[variable];
-  if (value === undefined) return fallback;
+  assert(value, `${variable} must be supplied by dev-stack.ts walk`);
   const url = new URL(value);
-  if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1')
-    throw new Error(`${variable} must be an unauthenticated loopback HTTP origin`);
+  if (url.origin !== value || url.protocol !== 'http:' || url.hostname !== '127.0.0.1')
+    throw new Error(`${variable} must be a bare loopback HTTP origin`);
   return url.origin;
 }
 
 function origins(): Origins {
   return {
-    web: origin('REZICS_LOCAL_STACK_WEB_ORIGIN', 'http://127.0.0.1:3000'),
-    issuer: origin('REZICS_LOCAL_STACK_ISSUER_ORIGIN', 'http://127.0.0.1:4200'),
-    kernel: origin('REZICS_LOCAL_STACK_KERNEL_ORIGIN', 'http://127.0.0.1:4100'),
+    web: origin('REZICS_LOCAL_STACK_WEB_ORIGIN'),
+    issuer: origin('REZICS_LOCAL_STACK_ISSUER_ORIGIN'),
+    kernel: origin('REZICS_LOCAL_STACK_KERNEL_ORIGIN'),
+    native: origin('REZICS_LOCAL_STACK_NATIVE_ORIGIN'),
   };
 }
 
@@ -70,20 +77,38 @@ function publicFields(value: unknown): unknown {
   return output;
 }
 
-async function run(
-  command: string[],
-  options: { allowFailure?: boolean; env?: NodeJS.ProcessEnv } = {},
-): Promise<number> {
-  const child = Bun.spawn(command, {
-    cwd: root,
-    stdin: 'ignore',
-    stdout: 'inherit',
-    stderr: 'inherit',
-    env: options.env ?? process.env,
-  });
-  const code = await child.exited;
-  if (code !== 0 && !options.allowFailure) throw new Error(`${command.join(' ')} exited ${code}`);
-  return code;
+async function seedCatalogue(stack: Origins) {
+  // The stack host owns both the developer persona and Work. Forward JWKS only while Auth pages are deferred.
+  const proxy = (await walkOriginListening(stack.issuer))
+    ? undefined
+    : Bun.serve({
+        hostname: '127.0.0.1',
+        port: Number(new URL(stack.issuer).port),
+        fetch: (request) => fetch(walkIssuerForward(request, stack.native)),
+      });
+  try {
+    const jwks = await fetch(issuerPublicJwksUrl(stack.issuer), { signal: AbortSignal.timeout(5_000) });
+    assert(jwks.ok, 'The issuer must serve native Auth JWKS before seed');
+    const child = Bun.spawn([process.execPath, '--smol', 'scripts/datasets/cross-media-seed.ts', '--dev'], {
+      cwd: root,
+      stdin: 'ignore',
+      stdout: 'inherit',
+      stderr: 'inherit',
+      env: {
+        ...process.env,
+        ...parseEnv(await readFile(join(root, '.temp/local-stack/seed.env'), 'utf8')),
+        AUTH_ORIGIN: stack.native,
+        REZICS_LOCAL_STACK_ISSUER_ORIGIN: stack.issuer,
+        KERNEL_ORIGIN: stack.kernel,
+      },
+    });
+    assert.equal(await child.exited, 0, 'Cross-media seed failed');
+  } finally {
+    await proxy?.stop(true);
+  }
+  return JSON.parse(
+    await readFile(join(root, '.temp/cross-media-seed/result.json'), 'utf8'),
+  ) as CrossMediaSeedResult & { developmentShowcase: DevelopmentShowcaseReport };
 }
 
 async function kernel(
@@ -125,38 +150,17 @@ async function websiteToken(stack: Origins): Promise<string> {
   return (await walkWebsiteIdentity(stack, { email: 'developer@rezics.test', password: keys.password })).bearer;
 }
 
-function selectedWorks(seed: Json): Work[] {
-  const works: Work[] = [];
-  const seen = new Set<string>();
-  const push = (id: string, externalId: string) => {
-    if (seen.has(id)) return;
-    seen.add(id);
-    works.push({ id, source: 'vndb', externalId });
-  };
-  for (const entry of Array.isArray(seed.readings) ? seed.readings : []) {
-    if (!entry || typeof entry !== 'object') continue;
-    const row = entry as Json;
-    const subject = (row.subject as Json | undefined)?.subject as Json | undefined;
-    if (row.source !== 'vndb' || row.selection !== 'selected' || typeof row.externalId !== 'string') continue;
-    if (typeof subject?.id !== 'string' || !uuid.test(subject.id)) continue;
-    if (
-      subject.type === visualNovelType ||
-      selectedVndbWorks.includes(row.externalId as (typeof selectedVndbWorks)[number])
-    )
-      push(subject.id, row.externalId);
-  }
-  for (const entry of Array.isArray(seed.workLinks) ? seed.workLinks : []) {
-    if (!entry || typeof entry !== 'object') continue;
-    const source = (entry as Json).source as Json | undefined;
-    const subject = source?.subject as Json | undefined;
-    if (source?.provider !== 'vndb' || typeof source.externalId !== 'string' || typeof subject?.subjectId !== 'string')
-      continue;
-    if (!uuid.test(subject.subjectId)) continue;
-    if (selectedVndbWorks.includes(source.externalId as (typeof selectedVndbWorks)[number]))
-      push(subject.subjectId, source.externalId);
-  }
-  if (works.length === 0) throw new Error('Seed result has no selected visual-novel work identities');
-  return works;
+function selectedWorks(seed: CrossMediaSeedResult): Work[] {
+  return selectedVndbWorks.map((externalId) => {
+    const reading = seed.readings.find(
+      (row) => row.source === 'vndb' && row.selection === 'selected' && row.externalId === externalId,
+    );
+    assert(
+      reading && reading.subject.subject.type === visualNovelType,
+      `Missing imported VNDB reading for ${externalId}`,
+    );
+    return { id: asId(reading.subject.subject.id, externalId), source: 'vndb', externalId };
+  });
 }
 
 async function provisionRealm(
@@ -164,6 +168,7 @@ async function provisionRealm(
   bearer: string,
   works: Work[],
 ): Promise<Omit<Identities, 'discoveryListed'>> {
+  const { fromPlainText } = await import('@rezics/document');
   const realm = requireOk(
     await kernel(stack, 'POST', '/v1/realms', {
       bearer,
@@ -256,9 +261,8 @@ function loopbackOnly(route: import('playwright').Route) {
 }
 
 async function walkPersonas(stack: Origins, identities: Identities, evidence: Evidence): Promise<void> {
-  const require = createRequire(resolve(root, 'apps/web/package.json'));
-  const { chromium } = require('playwright') as typeof import('playwright');
-  const { expect } = require('playwright/test') as typeof import('playwright/test');
+  const { chromium } = await import('playwright');
+  const { expect } = await import('playwright/test');
   await withWalkResources(async (own) => {
     const browser = await chromium.launch({ headless: true });
     own('VN Realm browser', () => browser.close());
@@ -406,30 +410,21 @@ const evidence: Evidence = {
 if (!walkAcceptanceId(process.env))
   throw new Error('This walk runs on a controller-owned walk stack with native and browser acceptance');
 
-await run(['bun', 'services/auth/scripts/dev-stack.ts', 'persona']);
-evidence.sequence.push('persona');
-const seedEnv = {
-  ...process.env,
-  ...parseEnv(await readFile(join(root, '.temp/local-stack/seed.env'), 'utf8')),
-  AUTH_ORIGIN: stack.issuer,
-  KERNEL_ORIGIN: stack.kernel,
-};
-const seedCode = await run(['bun', 'scripts/datasets/cross-media-seed.ts', '--dev'], {
-  allowFailure: true,
-  env: seedEnv,
-});
-const seedPath = join(root, '.temp/cross-media-seed/result.json');
-const seed = JSON.parse(await readFile(seedPath, 'utf8')) as Json;
-const community = (seed.developmentShowcase as Json | undefined)?.community as Json | undefined;
-evidence.seed.showcasePlaceId = typeof community?.placeId === 'string' ? community.placeId : null;
+const seed = await seedCatalogue(stack);
+releaseWalkFileCache();
+assert.equal(seed.developmentShowcase.state, 'complete', 'Actual seed publication must complete');
+const community = seed.developmentShowcase.community;
+assert(community.state === 'published', 'Seeded Global discussion is missing');
+evidence.sequence.push('persona', 'seed');
+evidence.seed.showcasePlaceId = community.placeId;
 const works = selectedWorks(seed);
 evidence.seed.workCount = works.length;
 evidence.native.push({
-  seedExit: seedCode,
+  seedExit: 0,
   showcasePlaceId: evidence.seed.showcasePlaceId,
   works: works.map((work) => ({ source: work.source, externalId: work.externalId })),
 });
-// Auth pages and Web start after the seed, as an admitted stack requires; `stop` follows the persona walk.
+// Start Web after import and leave any host-owned issuer running.
 const { bearer, identities, discoveryListed } = await withWalkResources(async (own) => {
   const frontends = await startSeededFrontends();
   own('VN Realm frontends', () => frontends.stop());
