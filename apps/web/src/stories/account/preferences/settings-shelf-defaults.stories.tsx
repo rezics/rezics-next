@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { setLibraryEntriesStoryMode } from '../../../kernel/fake/library-entries-story';
@@ -162,12 +163,12 @@ export const SaveMovieLayoutAndOpenLibrary: Story = {
     await expect(preferences.reads()).toBeGreaterThan(readsBeforeLibrary);
 
     const presentation = async (message: string) => {
-      const source = await library.findByTestId('shelf-presentation-source');
-      const details = source.closest('details');
-      if (details && !details.open)
-        await userEvent.click(within(details).getByText(m.library_shelf_view_details(), { exact: true }));
+      const compact = !library.queryByTestId('shelf-presentation-source');
+      const view = compact ? await openResourceDetails(canvasElement, m.library_shelf_view_details()) : library;
+      const source = await view.findByTestId('shelf-presentation-source');
       await waitFor(() => expect(source).toHaveTextContent(message));
       await expect(source).toBeVisible();
+      if (compact) await userEvent.keyboard('{Escape}');
     };
     await presentation(m.library_layout_source_type());
     if (window.matchMedia('(width < 40rem)').matches) await expect(shelf.queryByRole('table')).not.toBeInTheDocument();

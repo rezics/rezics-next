@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import {
@@ -30,7 +31,7 @@ type Story = StoryObj<typeof meta>;
 
 export const OpenEmptyYear: Story = {
   name: 'Open a year with no reported completions',
-  play: async ({ canvas, loaded, userEvent }) => {
+  play: async ({ canvas, canvasElement, loaded, userEvent }) => {
     const fixture = loaded.fixture as InsightsFixture;
     await expect(await canvas.findByText('9007199254740993.250000')).toBeVisible();
     const originalYear = within(
@@ -45,26 +46,9 @@ export const OpenEmptyYear: Story = {
       'href',
       `/${getLocale()}/library/goals?year=${readingInsightsYear}`,
     );
-    const breakdown = originalYear.getByText(m.rw_progress_month_details(), { selector: 'details > summary' });
-    const details = breakdown.closest('details')!;
-    const unallocatedMonth = within(details).getByText(m.library_insights_unallocated(), { selector: 'dt' });
-    originalYear.getByRole('link', { name: m.library_insights_unallocated() }).focus();
-    await userEvent.tab();
-    await expect(breakdown).toHaveFocus();
-    await expect(details).not.toHaveAttribute('open');
-    await expect(unallocatedMonth).not.toBeVisible();
-    // user-event does not synthesize Enter's native click on a summary.
-    await userEvent.click(breakdown);
-    await expect(details).toHaveAttribute('open');
-    await expect(unallocatedMonth).toBeVisible();
-    await userEvent.click(breakdown);
-    await expect(breakdown).toHaveFocus();
-    await expect(details).not.toHaveAttribute('open');
-    await expect(unallocatedMonth).not.toBeVisible();
-
-    // Leave the breakdown open so the next year must reset it.
-    await userEvent.click(breakdown);
-    await expect(details).toHaveAttribute('open');
+    const details = await openResourceDetails(canvasElement, m.rw_progress_month_details());
+    await expect(details.getByText(m.library_insights_unallocated(), { selector: 'dt' })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     const table = originalYear.getByRole('table');
     await expect(table.scrollWidth).toBeLessThanOrEqual(table.parentElement!.clientWidth + 1);
     const year = canvas.getByRole('textbox', { name: m.library_insights_year() });
@@ -86,9 +70,7 @@ export const OpenEmptyYear: Story = {
     await expect(destination.searchParams.get('returnTo')).toBe(
       `/${getLocale()}/library/insights?year=${emptyReadingInsightsYear}`,
     );
-    await expect(
-      selectedYear.getByText(m.rw_progress_month_details(), { selector: 'summary' }).closest('details'),
-    ).not.toHaveAttribute('open');
+    await expect(within(canvasElement.ownerDocument.body).queryByRole('dialog', { name: m.rw_progress_month_details() })).toBeNull();
     for (const count of within(unallocated.closest('tr')!).getAllByRole('cell')) {
       await expect(count).toHaveTextContent(/^0$/);
     }

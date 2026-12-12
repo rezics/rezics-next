@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import { ruleType } from '../saved-queries/rule-type';
 import { SavedQueryConditionInput } from '../../../search/saved-query-condition-input';
 import type { Meta, StoryObj } from '@storybook/react-vite';
@@ -98,9 +99,9 @@ export const ActualReady: Story = {
     await expect(canvas.queryByText(m.library_rule_denied())).toBeNull();
     await expect(canvas.queryByText(m.library_rule_unavailable())).toBeNull();
     await expect(canvas.getByRole('link', { name: m.library_rule_members() })).toBeVisible();
-    const technical = canvas.getByText(`${m.catalogue_technical_details()} · ${m.library_rule_details()}`);
-    await userEvent.click(technical);
-    await expect(within(technical.closest('details')!).getByText(active.digest)).toBeVisible();
+    const details = await openResourceDetails(canvasElement, `${m.catalogue_technical_details()} · ${m.library_rule_details()}`);
+    await expect(details.getByText(active.digest)).toBeVisible();
+    await userEvent.keyboard('{Escape}');
   },
 };
 export const PrivateUnavailable: Story = {

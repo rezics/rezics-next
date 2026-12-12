@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { expect, userEvent, within } from 'storybook/test';
@@ -297,7 +298,9 @@ export const Review: Story = {
     await expect(canvas.getByText(m.library_archive_recovery_presentation_source_mixed())).toBeVisible();
     await expect(canvas.getByText(occurrenceRows[0]!.note!)).toBeVisible();
     await expect(canvas.getByText(occurrenceRows[1]!.note!)).toBeVisible();
-    await expect(canvas.getByText(m.library_archive_progress_exact()).closest('details')).not.toHaveAttribute('open');
+    const exact = await openResourceDetails(canvasElement, m.library_archive_progress_exact());
+    await expect(exact.getByRole('heading', { name: m.library_archive_progress_exact() })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await userEvent.click(canvas.getByRole('checkbox', { name: m.library_archive_recovery_confirm_private() }));
     await expect(apply).toBeEnabled();
     await userEvent.click(apply);

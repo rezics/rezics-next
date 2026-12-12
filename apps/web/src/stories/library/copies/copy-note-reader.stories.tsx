@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import recording from '../../../kernel/recorded/library-copies.json';
@@ -172,11 +173,12 @@ export const UnresolvedHistory: Story = {
     const ui = within(row);
     expect(ui.getByRole('heading', { level: 2, name: m.library_subject_unavailable() })).toBeVisible();
     expect(ui.queryByRole('link')).not.toBeInTheDocument();
-    await userEvent.click(ui.getByText(m.library_copy_history_details(), { exact: true }));
-    expect(ui.getByText(m.library_copy_meaning_unknown())).toBeVisible();
-    expect([...row.querySelectorAll('code')].map((code) => code.textContent)).toEqual(['null', 'historic/raw-status']);
+    const details = await openResourceDetails(row, m.library_copy_history_details());
+    await expect(details.getByText(m.library_copy_meaning_unknown())).toBeVisible();
+    await expect(details.getByText('null')).toBeVisible();
+    await expect(details.getByText('historic/raw-status')).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await userEvent.click(reader(row, m.library_copy_note()).control);
-    expect(row.querySelector('details')).toHaveAttribute('open');
     expect(reader(row, m.library_copy_note()).text.textContent).toBe(exactNote);
     expect(ui.queryByText(`${m.library_copy_acquired()}:`)).not.toBeInTheDocument();
     expect(ui.queryByText(`${m.library_copy_disposed()}:`)).not.toBeInTheDocument();
@@ -214,12 +216,11 @@ export const HistoricalMeaningUnavailable: Story = {
   ),
   async play({ canvasElement }) {
     const row = (await rowsOf(canvasElement))[0]!;
-    await userEvent.click(within(row).getByText(m.library_copy_history_details(), { exact: true }));
-    expect(within(row).getByText(m.library_history_unavailable())).toBeVisible();
-    expect([...row.querySelectorAll('code')].map((code) => code.textContent)).toEqual([
-      'retired/raw-kind',
-      'old/status',
-    ]);
+    const details = await openResourceDetails(row, m.library_copy_history_details());
+    await expect(details.getByText(m.library_history_unavailable())).toBeVisible();
+    await expect(details.getByText('retired/raw-kind')).toBeVisible();
+    await expect(details.getByText('old/status')).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await userEvent.click(reader(row, m.library_copy_note()).control);
     expect(reader(row, m.library_copy_note()).text.textContent).toBe(exactNote);
   },

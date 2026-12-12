@@ -153,17 +153,15 @@ for (const layout of ['list', 'grid'] as const) {
             createElement(CollectionReadingTools, {
               key: owner,
               actions: createElement(ActionOwner),
-              details: createElement('p', null, 'Supplied view explanation'),
             }),
           ),
         );
       await renderTools('original');
       const disclosures = [...host.querySelectorAll<HTMLDetailsElement>('details')];
-      expect(disclosures).toHaveLength(2);
+      expect(disclosures).toHaveLength(1);
       expect(disclosures.every((item) => !item.open)).toBe(true);
       expect(disclosures.map((item) => item.querySelector('summary')!.textContent)).toEqual([
         m.collection_reading_bulk_actions(),
-        m.collection_reading_view_details(),
       ]);
       const actions = disclosures[0]!;
       const draft = actions.querySelector<HTMLInputElement>('input')!;
@@ -174,11 +172,9 @@ for (const layout of ['list', 'grid'] as const) {
       draft.value = 'completed';
       retry.click();
       actions.open = false;
-      disclosures[1]!.open = true;
       await renderTools('original');
       expect(actions.isConnected).toBe(true);
       expect(actions.open).toBe(false);
-      expect(disclosures[1]!.open).toBe(true);
       expect(retired).toBe(0);
       actions.open = true;
       expect(actions.querySelector('input')).toBe(draft);

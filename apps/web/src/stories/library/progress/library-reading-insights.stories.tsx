@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import { useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
@@ -28,25 +29,18 @@ export const FivePanels: Story = {
     );
     await expect(canvas.getAllByText(m.library_insights_historical_unknown())[0]!).toBeVisible();
 
-    const year = within(canvas.getByRole('region', { name: m.library_insights_reported_year({ year: full.year }) }));
+    const region = canvas.getByRole('region', { name: m.library_insights_reported_year({ year: full.year }) });
+    const year = within(region);
     const about = year.getByText(m.rw_progress_about_counts(), { selector: 'details > summary' });
     const precision = year.getByText(m.library_insights_precision());
-    const revision = year.getByText('year-8');
-    year.getByText(m.rw_progress_month_details(), { selector: 'summary' }).focus();
-    await userEvent.tab();
-    await expect(about).toHaveFocus();
+    await expect(year.queryByText('year-8')).toBeNull();
     await expect(precision).not.toBeVisible();
     await userEvent.click(about);
     await expect(precision).toBeVisible();
 
-    const exact = year.getByText(m.library_insights_exact_details(), { selector: 'details > summary' });
-    await userEvent.tab();
-    await expect(exact).toHaveFocus();
-    await expect(revision).not.toBeVisible();
-    await userEvent.click(exact);
-    await expect(revision).toBeVisible();
-    await userEvent.click(exact);
-    await expect(revision).not.toBeVisible();
+    const details = await openResourceDetails(region, m.library_insights_exact_details());
+    await expect(details.getByText('year-8')).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await userEvent.click(about);
     await expect(precision).not.toBeVisible();
   },

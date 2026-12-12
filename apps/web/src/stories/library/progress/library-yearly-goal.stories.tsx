@@ -1,6 +1,7 @@
+import { openResourceDetails } from '../../support/resource-details';
 import { useEffect, useMemo, useState } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { createKernelClient } from '@rezics/client';
 import { Button } from '@rezics/ui/shadcn/button';
 import { createYearlyGoalVisit } from '../../../library/yearly-goal-current';
@@ -215,8 +216,10 @@ export const TargetEditAndClear: Story = {
     await userEvent.clear(input);
     await userEvent.type(input, '12');
     await userEvent.keyboard('{Enter}');
-    await expect(await canvas.findByText(m.library_yearly_goal_target_revision({ revision: '1' }))).toBeInTheDocument();
-    await expect(canvasElement.querySelector('[tabindex="-1"]')).toHaveFocus();
+    await waitFor(() => expect(canvasElement.querySelector('[tabindex="-1"]')).toHaveFocus());
+    const revision1 = await openResourceDetails(canvasElement, m.library_insights_exact_details());
+    await expect(revision1.getByText(m.library_yearly_goal_target_revision({ revision: '1' }))).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await expect(canvas.getByText(m.rw_progress_goal_tally({ completed: '2', target: 12 }))).toBeVisible();
     const february = canvasElement.querySelector<HTMLAnchorElement>('a[href*="month=2&"]')!;
     await expect(new URL(february.href).searchParams.get('returnTo')).toMatch(/\/library\/goals\?year=2026$/);
@@ -230,8 +233,9 @@ export const TargetEditAndClear: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.library_yearly_goal_clear() }));
     await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByText(m.library_yearly_goal_target_none())).toHaveFocus();
-    await userEvent.click(canvas.getByText(m.library_insights_exact_details(), { selector: 'summary' }));
-    await expect(canvas.getByText(m.library_yearly_goal_target_revision({ revision: '2' }))).toBeVisible();
+    const revision2 = await openResourceDetails(canvasElement, m.library_insights_exact_details());
+    await expect(revision2.getByText(m.library_yearly_goal_target_revision({ revision: '2' }))).toBeVisible();
+    await userEvent.keyboard('{Escape}');
   },
 };
 export const ProgressUnavailableTargetEditable: Story = {
@@ -256,8 +260,10 @@ export const UncertainDelivery: Story = {
     const retry = canvas.getByRole('button', { name: m.library_yearly_goal_retry_exact() });
     await expect(retry).toHaveFocus();
     await userEvent.keyboard('{Enter}');
-    await expect(await canvas.findByText(m.library_yearly_goal_target_revision({ revision: '1' }))).toBeInTheDocument();
-    await expect(canvasElement.querySelector('[tabindex="-1"]')).toHaveFocus();
+    await waitFor(() => expect(canvasElement.querySelector('[tabindex="-1"]')).toHaveFocus());
+    const revision1 = await openResourceDetails(canvasElement, m.library_insights_exact_details());
+    await expect(revision1.getByText(m.library_yearly_goal_target_revision({ revision: '1' }))).toBeVisible();
+    await userEvent.keyboard('{Escape}');
   },
 };
 export const StaleRevisionReview: Story = {
@@ -274,8 +280,10 @@ export const StaleRevisionReview: Story = {
     await expect(canvas.getByRole('textbox', { name: m.library_yearly_goal_target() })).toHaveFocus();
     await expect(await canvas.findByText(m.library_yearly_goal_review())).toBeInTheDocument();
     await userEvent.keyboard('{Enter}');
-    await expect(await canvas.findByText(m.library_yearly_goal_target_revision({ revision: '9' }))).toBeInTheDocument();
-    await expect(canvasElement.querySelector('[tabindex="-1"]')).toHaveFocus();
+    await waitFor(() => expect(canvasElement.querySelector('[tabindex="-1"]')).toHaveFocus());
+    const revision9 = await openResourceDetails(canvasElement, m.library_insights_exact_details());
+    await expect(revision9.getByText(m.library_yearly_goal_target_revision({ revision: '9' }))).toBeVisible();
+    await userEvent.keyboard('{Escape}');
   },
 };
 export const AcknowledgedWithReadbackFailure: Story = {
@@ -288,7 +296,9 @@ export const AcknowledgedWithReadbackFailure: Story = {
     await expect(await canvas.findByText(m.library_yearly_goal_saved())).toBeInTheDocument();
     await expect(canvas.queryByText(m.library_yearly_goal_uncertain())).toBeNull();
     await userEvent.click(await canvas.findByRole('button', { name: m.library_yearly_goal_refresh() }));
-    await expect(await canvas.findByText(m.library_yearly_goal_target_revision({ revision: '1' }))).toBeInTheDocument();
+    const revision1 = await openResourceDetails(canvasElement, m.library_insights_exact_details());
+    await expect(revision1.getByText(m.library_yearly_goal_target_revision({ revision: '1' }))).toBeVisible();
+    await userEvent.keyboard('{Escape}');
   },
 };
 

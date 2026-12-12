@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import {
   progressInterfaceSessionId,
   setProgressInterfaceScenario,
@@ -278,11 +279,9 @@ export const OriginalHistoryUnknownMeaning: Story = {
     const history = canvas.getByRole('region', { name: m.library_progress_changes() });
     expect(within(history).getByText(exactLongLocator.trim())).toBeVisible();
     expect(within(history).getByText('12.250001')).toBeVisible();
-    const summary = canvas.getByText(m.library_progress_details());
-    summary.focus();
-    await userEvent.keyboard('{Enter}');
-    expect(summary.closest('details')).toHaveAttribute('open');
-    expect(canvas.getByText('historic-cursor-unit-x')).toBeVisible();
+    const details = await openResourceDetails(canvasElement, m.library_progress_details());
+    await expect(details.getByText('historic-cursor-unit-x')).toBeVisible();
+    await userEvent.keyboard('{Escape}');
   },
   render: () => {
     setLibraryProgressStoryMode('recorded');
@@ -553,9 +552,9 @@ export const OriginalCursorHistoryRoute: Story = {
     expect(
       within(history).getByRole('heading', { level: 3, name: m.library_progress_state_completed() }),
     ).toBeVisible();
-    const summary = canvas.getByText(m.library_progress_details());
-    await userEvent.click(summary);
-    expect(summary.closest('details')?.textContent).toContain(libraryProgressOriginalHistory.unit);
+    const details = await openResourceDetails(context.canvasElement, m.library_progress_details());
+    await expect(details.getByText(libraryProgressOriginalHistory.unit)).toBeVisible();
+    await userEvent.keyboard('{Escape}');
   },
   render: () => {
     setLibraryProgressStoryMode('detail-original');

@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useReducer, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
@@ -279,8 +280,9 @@ export const PopulatedReview: Story = {
     await expect(await canvas.findByText(m.library_archive_present_review_complete())).toBeVisible();
     const confirm = canvas.getByRole('button', { name: m.library_archive_progress_confirm() });
     await expect(confirm).toBeDisabled();
-    const exact = canvas.getByText(m.library_archive_progress_exact());
-    await expect(exact.closest('details')).not.toHaveAttribute('open');
+    const exact = await openResourceDetails(canvasElement, m.library_archive_progress_exact());
+    await expect(exact.getByRole('heading', { name: m.library_archive_progress_exact() })).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await userEvent.click(canvas.getByRole('checkbox', { name: m.library_archive_progress_consent() }));
     await expect(confirm).toBeEnabled();
   },

@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import { SavedQueryConditionInput } from '../../../search/saved-query-condition-input';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
@@ -114,10 +115,9 @@ export const Available: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByLabelText(m.library_rule_label())).toHaveValue('label:weekend');
-    const release = canvas.getByText(available.rule.releaseDigest);
-    await expect(release).not.toBeVisible();
-    await userEvent.click(canvas.getByText(`${m.catalogue_technical_details()} · ${m.library_rule_details()}`));
-    await expect(release).toBeVisible();
+    const details = await openResourceDetails(canvasElement, `${m.catalogue_technical_details()} · ${m.library_rule_details()}`);
+    await expect(details.getByText(available.rule.releaseDigest)).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await expect(canvas.getByLabelText(m.library_rule_profile())).toHaveValue('profile:reading');
   },
 };
@@ -173,8 +173,9 @@ export const RetainedStateSet: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText(m.library_rule_state_set_unavailable())).toBeVisible();
     await expect(canvas.getByLabelText(m.library_rule_state())).toHaveValue(['state:reading', 'state:retired']);
-    await userEvent.click(canvas.getByText(`${m.catalogue_technical_details()} · ${m.library_rule_state()}`));
-    await expect(canvas.getByText('state-set:reading:v1')).toBeVisible();
+    const details = await openResourceDetails(canvasElement, `${m.catalogue_technical_details()} · ${m.library_rule_state()}`);
+    await expect(details.getByText('state-set:reading:v1')).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await userEvent.click(
       canvas.getByRole('button', { name: `${m.library_subject_clear()} · ${m.library_rule_state()}` }),
     );
@@ -196,8 +197,9 @@ export const UnavailableChoices: Story = {
     await expect(canvas.getByText(m.condition_metadata_unavailable())).toBeVisible();
     await expect(canvas.getByText(m.library_rule_labels_unavailable())).toBeVisible();
     await expect(canvas.getByLabelText(m.library_rule_label())).toHaveValue('label:weekend');
-    await userEvent.click(canvas.getByText(`${m.catalogue_technical_details()} · ${m.library_rule_label()}`));
-    await expect(canvas.getByText('label:weekend')).toBeVisible();
+    const details = await openResourceDetails(canvasElement, `${m.catalogue_technical_details()} · ${m.library_rule_label()}`);
+    await expect(details.getByText('label:weekend')).toBeVisible();
+    await userEvent.keyboard('{Escape}');
   },
 };
 export const UnconfirmedSave: Story = {

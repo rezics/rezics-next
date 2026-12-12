@@ -207,6 +207,9 @@ function ReadingOccurrence({
   const returned = canOpenSession && address.focus === occurrence.id;
   const trigger = useRef<HTMLButtonElement>(null);
   const returnChoice = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (open) returnChoice.current = null;
+  }, [open]);
   const subjectLanguage = occurrence.subject?.language ?? m.library_diary_language_unavailable();
   const title = occurrenceTitle(occurrence);
   const versionAttached = occurrence.versionSubjectId !== null;
@@ -299,7 +302,6 @@ function ReadingOccurrence({
             triggerRef={trigger}
             finalFocus={() => {
               const target = returnChoice.current;
-              returnChoice.current = null;
               return target?.isConnected ? target : trigger.current ?? false;
             }}
             renderMenu={(entries, triggerRef) => (

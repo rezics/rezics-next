@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
@@ -138,8 +139,9 @@ export const AccountAndSubject: Story = {
     const dialog = await within(article).findByRole('dialog', { name });
     await expect(within(dialog).getByRole('heading', { name })).toHaveFocus();
     await expect(within(dialog).queryByRole('navigation', { name: m.rwfollowdesk_links({ title: name }) })).toBeNull();
-    await userEvent.click(within(dialog).getByText(m.following_reading_details()));
-    await expect(within(dialog).getByText(id)).toBeVisible();
+    const details = await openResourceDetails(dialog, m.following_reading_details());
+    await expect(details.getByText(id)).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await expect(article.scrollWidth).toBeLessThanOrEqual(article.clientWidth + 1);
     await userEvent.keyboard('{Escape}');
     await expect(inspect).toHaveFocus();
@@ -175,8 +177,9 @@ export const RealmCategories: Story = {
       const panel = await canvas.findByRole('dialog', { name: `${realm} ${names[category]}` });
       await expect(within(panel).getByRole('heading', { name: realm })).toHaveFocus();
       await expect(within(panel).getByRole('link')).toHaveAttribute('href', href);
-      await userEvent.click(within(panel).getByText(m.following_reading_details()));
-      await expect(within(panel).getByText(targetId)).toBeVisible();
+      const details = await openResourceDetails(panel, m.following_reading_details());
+      await expect(details.getByText(targetId)).toBeVisible();
+      await userEvent.keyboard('{Escape}');
       await userEvent.keyboard('{Escape}');
       await expect(inspect).toHaveFocus();
     }
@@ -204,9 +207,10 @@ export const NativeZoneInspection: Story = {
     );
     const panel = await within(canvasElement).findByRole('dialog');
     await expect(within(panel).getByRole('heading', { name: followingStoryZoneTitle })).toHaveFocus();
-    await userEvent.click(within(panel).getByText(m.following_reading_details()));
-    await expect(within(panel).getByText(m.following_reading_zone_id())).toBeVisible();
-    await expect(within(panel).getByText(followingStoryZoneId)).toBeVisible();
+    const details = await openResourceDetails(panel, m.following_reading_details());
+    await expect(details.getByText(m.following_reading_zone_id())).toBeVisible();
+    await expect(details.getByText(followingStoryZoneId)).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await expect(libraryFollowingStoryReads().some(({ targetType }) => targetType === null)).toBe(true);
   },
 };
@@ -410,13 +414,10 @@ export const InspectionReady: Story = {
       'href',
       `/${getLocale()}/realms/${followingStorySpaceId}`,
     );
-    const details = panel.querySelector('details')!;
-    await expect(details.open).toBe(false);
-    await expect(within(panel).getByText(followingStorySpaceId)).not.toBeVisible();
-    await userEvent.click(within(panel).getByText(m.following_reading_details()));
-    await expect(within(panel).getByText(followingStorySpaceId)).toBeVisible();
-    await expect(within(panel).getByText(m.following_reading_remove_meaning())).toBeVisible();
-    await userEvent.click(within(panel).getByText(m.following_reading_details()));
+    const details = await openResourceDetails(panel, m.following_reading_details());
+    await expect(details.getByText(followingStorySpaceId)).toBeVisible();
+    await expect(details.getByText(m.following_reading_remove_meaning())).toBeVisible();
+    await userEvent.keyboard('{Escape}');
   },
 };
 export const CommunityPreparing: Story = {

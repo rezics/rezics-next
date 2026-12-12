@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { releasedTypeLabel, ruleType } from './rule-type';
@@ -131,8 +132,9 @@ export const ExistingRule: Story = {
     const canvas = within(within(context.canvasElement).getByRole('main'));
     await expect(await canvas.findByRole('heading', { name: 'Private saved definition' })).toBeVisible();
     await expect(canvas.getByText(m.library_rule_review_saved())).toBeVisible();
-    await userEvent.click(canvas.getByText(m.library_rule_details(), { selector: 'summary' }));
-    await expect(canvas.getByText(m.library_rule_edit_release_help())).toBeVisible();
+    const details = await openResourceDetails(context.canvasElement, m.library_rule_details());
+    await expect(details.getByText(m.library_rule_edit_release_help())).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await expect(await ruleType(canvas, 'schema:Book')).toBeEnabled();
     await expect(canvas.queryByRole('textbox', { name: m.library_collection_title() })).toBeNull();
     await expect(canvas.getByRole('link', { name: m.library_rule_members() })).toBeVisible();

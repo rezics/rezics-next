@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { publicationStoryIds } from '../../../kernel/fake/collection-publication';
@@ -103,12 +104,11 @@ export const SelectedNonempty: Story = {
     await expect(review.getAllByRole('listitem')).toHaveLength(1);
     await expect(review.getByRole('link')).toHaveTextContent('Snow Country');
     await expect(canvas.getByText(m.collection_workbench_publication_help())).toBeVisible();
-    const details = canvas.getByText(m.library_publication_details()).closest('details')!;
-    await expect(details).not.toHaveAttribute('open');
-    await expect(canvas.getByText(m.library_publication_canonical())).not.toBeVisible();
-    await userEvent.click(within(details).getByText(m.library_publication_details()));
-    await expect(canvas.getByText(m.library_publication_canonical())).toBeVisible();
-    await expect(canvas.getByText(m.library_publication_description())).toBeVisible();
+    await expect(canvas.queryByText(m.library_publication_canonical())).toBeNull();
+    const details = await openResourceDetails(canvasElement, m.library_publication_details());
+    await expect(details.getByText(m.library_publication_canonical())).toBeVisible();
+    await expect(details.getByText(m.library_publication_description())).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     await userEvent.click(canvas.getAllByRole('checkbox')[1]!);
     await expect(canvas.getByText(m.library_publication_count({ count: '2' }))).toBeVisible();
     const confirmation = canvas.getByRole('checkbox', { name: m.library_publication_confirm({ count: '2' }) });

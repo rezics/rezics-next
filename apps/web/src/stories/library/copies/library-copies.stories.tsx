@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
@@ -61,18 +62,12 @@ export const ManyCopies: Story = {
     if (!kokoro) throw new globalThis.Error('The recorded Kokoro copy did not render in the list.');
     expect(kokoro.textContent).toContain('Kokoro');
     expect(canvas.getAllByText(m.library_copy_history_notice(), { exact: true })).toHaveLength(1);
-    // The ordinary row stays readable; the closed disclosure retains this copy's exact evidence.
-    expect(kokoro.textContent).toContain('digital');
-    expect(kokoro.textContent).not.toContain('physical');
-    expect(kokoro.textContent).toContain(recordedCopy.status);
-    const disclosure = within(kokoro).getByText(m.library_copy_history_details(), { exact: true });
-    expect(disclosure.closest('details')).not.toHaveAttribute('open');
-    expect(within(kokoro).getByText('digital', { exact: true })).not.toBeVisible();
-    expect(within(kokoro).getByText(m.library_history_unavailable(), { exact: true })).not.toBeVisible();
-    await userEvent.click(disclosure);
-    expect(within(kokoro).getByText('digital', { exact: true })).toBeVisible();
-    expect(within(kokoro).getByText(m.library_history_unavailable(), { exact: true })).toBeVisible();
-    await userEvent.click(disclosure);
+    expect(kokoro.textContent).not.toContain('digital');
+    const details = await openResourceDetails(kokoro, m.library_copy_history_details());
+    await expect(details.getByText('digital')).toBeVisible();
+    await expect(details.getByText(recordedCopy.status)).toBeVisible();
+    await expect(details.getByText(m.library_history_unavailable())).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     const image = kokoro.querySelector('[data-slot="cover"] img');
     if (!image?.getAttribute('src')?.includes(`/media/${coverMedia}/`)) {
       throw new globalThis.Error('The recorded Kokoro copy cover did not render from its /media/ fixture.');
@@ -397,12 +392,10 @@ export const UnknownLegacy: Story = {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { level: 1, name: m.library_copy_heading() });
     expect(canvas.getByText(m.library_copy_history_notice())).toBeVisible();
-    const disclosure = canvas.getByText(m.library_copy_history_details());
-    expect(disclosure.closest('details')).not.toHaveAttribute('open');
-    expect(canvas.getByText('legacy-unspecified')).not.toBeVisible();
-    await userEvent.click(disclosure);
-    expect(canvas.getByText('legacy-unspecified')).toBeVisible();
-    expect(canvas.getByText(m.library_copy_meaning_unknown())).toBeVisible();
+    const details = await openResourceDetails(canvasElement, m.library_copy_history_details());
+    await expect(details.getByText('legacy-unspecified')).toBeVisible();
+    await expect(details.getByText(m.library_copy_meaning_unknown())).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     expect(canvas.queryByText('Renamed at current head')).not.toBeInTheDocument();
     expect(canvas.queryByRole('combobox')).not.toBeInTheDocument();
   },
@@ -414,10 +407,9 @@ export const RequiredReleaseUnavailable: Story = {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { level: 1, name: m.library_copy_heading() });
     expect(canvas.getByText(m.library_copy_history_notice())).toBeVisible();
-    const disclosure = canvas.getByText(m.library_copy_history_details());
-    expect(disclosure.closest('details')).not.toHaveAttribute('open');
-    await userEvent.click(disclosure);
-    expect(canvas.getByText(m.library_history_unavailable())).toBeVisible();
+    const details = await openResourceDetails(canvasElement, m.library_copy_history_details());
+    await expect(details.getByText(m.library_history_unavailable())).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     expect(canvas.queryByText('Renamed at current head')).not.toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: m.library_copy_more_actions() }));
     const view = within(document.body);
@@ -589,7 +581,8 @@ export const UnavailableLaterPage: Story = {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { level: 2, name: m.library_subject_unavailable() });
     await expect(await canvas.findByRole('link', { name: m.library_collections_first_page() })).toBeVisible();
-    await userEvent.click(canvas.getByText(m.library_copy_history_details()));
-    expect(canvas.getByText(m.library_history_unavailable())).toBeVisible();
+    const details = await openResourceDetails(canvasElement, m.library_copy_history_details());
+    await expect(details.getByText(m.library_history_unavailable())).toBeVisible();
+    await userEvent.keyboard('{Escape}');
   },
 };

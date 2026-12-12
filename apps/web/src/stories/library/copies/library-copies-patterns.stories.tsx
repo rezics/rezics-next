@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Suspense } from 'react';
@@ -145,11 +146,9 @@ export const HistoricalMeaningUnavailable: Story = {
     await copiesReady(canvasElement);
     const canvas = within(canvasElement);
     expect(canvas.getAllByText(m.library_copy_history_notice())).toHaveLength(1);
-    const disclosure = canvas.getByText(m.library_copy_history_details());
-    expect(disclosure.closest('details')).not.toHaveAttribute('open');
-    expect(canvas.getByText(m.library_history_unavailable())).not.toBeVisible();
-    await userEvent.click(disclosure);
-    expect(canvas.getByText(m.library_history_unavailable())).toBeVisible();
+    const details = await openResourceDetails(canvasElement, m.library_copy_history_details());
+    await expect(details.getByText(m.library_history_unavailable())).toBeVisible();
+    await userEvent.keyboard('{Escape}');
   },
 };
 export const StaleDelete: Story = {

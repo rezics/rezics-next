@@ -1,3 +1,4 @@
+import { openResourceDetails } from '../../support/resource-details';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { setFakeAdmitted } from '../../../kernel/fake';
@@ -177,10 +178,9 @@ export const ReadMeaningfulMembers: Story = {
     const reading = context.canvasElement.querySelector<HTMLElement>('[data-received-assignment-reader]')!;
     await expect(reading).toBeVisible();
     await expect(within(reading).getByRole('heading', { name: 'The Left Hand of Darkness' })).toBeVisible();
-    const details = reading.querySelector<HTMLDetailsElement>('[data-received-progress] details')!;
-    await expect(details.open).toBe(false);
-    await userEvent.click(within(details).getByText(m.library_labels_reading_details()));
-    await expect(details.open).toBe(true);
+    const details = await openResourceDetails(reading, m.library_labels_reading_details());
+    await expect(details.getByText(m.library_progress_unit())).toBeVisible();
+    await userEvent.keyboard('{Escape}');
     const link = within(reading).getByRole('link', { name: m.library_received_reading_open_work() });
     const href = link.getAttribute('href')!;
     await expect(href).not.toContain('label=');
