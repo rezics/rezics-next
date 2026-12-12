@@ -90,6 +90,7 @@ import {
   type NativePostRevisionPage,
 } from './history-page.ts';
 import read from './read-chain.sql';
+import confirmRoot from './confirm-reading-root.sql';
 import pageCounts from './reaction-count-page.sql';
 import viewerReactions from './reaction-viewer.sql';
 import pageSubjectReactionCounts from './subject-reaction-count-page.sql';
@@ -664,6 +665,43 @@ async function chain(
   return { thread, posts, revision };
 }
 
+/** Reopen only an already admitted parentless discussion opening. Neither a
+ * newly selected first Post nor a replacement head can satisfy the old witness. */
+async function confirmReadingRoot(client: AccessClient, initial: Chain): Promise<Chain | null> {
+  const post = initial.posts[0]!;
+  const parameters = {
+    route: route(initial.thread.id),
+    thread_id: initial.thread.id,
+    post_id: post.id,
+    head_id: initial.revision!.id,
+  };
+  const { rows } = await client.query<Row>({
+    name: 'content_reading_confirm_root_v1',
+    text: confirmRoot.sql,
+    values: confirmRoot.params.map((name) => parameters[name as keyof typeof parameters]),
+  });
+  const thread = rows.find((row) => row.kind === 'thread');
+  const current = rows.find((row) => row.kind === 'post');
+  const revision = rows.find((row) => row.kind === 'revision');
+  if (
+    rows.length !== 3 ||
+    !thread ||
+    !current ||
+    !revision ||
+    thread.id !== parameters.thread_id ||
+    thread.first_post_id !== parameters.post_id ||
+    current.thread_id !== thread.id ||
+    current.id !== parameters.post_id ||
+    current.parent_id !== null ||
+    current.head_id !== parameters.head_id ||
+    revision.id !== parameters.head_id ||
+    revision.thread_id !== thread.id ||
+    revision.parent_id !== current.id
+  )
+    return null;
+  return { thread, posts: [current], revision };
+}
+
 const signature = (row: Row) =>
   JSON.stringify([
     row.kind,
@@ -794,17 +832,36 @@ function admissible(
 
 type ErasedReadProof = { explicit: boolean };
 
-// A fresh published discussion pass owns this evidence. Map original row
-// objects to their exact reopened counterparts, never to a permission result.
-const currentPostRows = new WeakMap<
+// The live repeatable-read checkout owns these exact reopened rows.
+// Ordinary Thread roots have no supplied T. Their Access clocks remain independent.
+const currentContentRows = new WeakMap<
   object,
   {
     actor: Actor;
-    time: AuthoritativeTime;
+    time: AuthoritativeTime | undefined;
     owns: (client: AccessClient) => boolean;
     rows: ReadonlyMap<Row, Row>;
   }
 >();
+
+async function withCurrentContentRows<T>(
+  client: AccessClient,
+  evidence: object,
+  actor: Actor,
+  time: AuthoritativeTime | undefined,
+  rows: ReadonlyMap<Row, Row>,
+  evaluate: () => Promise<T>,
+): Promise<T> {
+  if (realmSubjectReadRoot(client) || currentContentRows.has(evidence)) return evaluate();
+  return withDeadlineClientOrigin(client, async (owns) => {
+    currentContentRows.set(evidence, { actor, time, owns, rows });
+    try {
+      return await evaluate();
+    } finally {
+      currentContentRows.delete(evidence);
+    }
+  });
+}
 
 /** @internal Shared post-read resources: every domain operand uses the evaluator's principal. */
 export function readResource(
@@ -835,8 +892,8 @@ export function readResource(
       async verify(context) {
         const { client, actor, at } = context;
         const pass =
-          row.kind === 'post' && !context.work && context.evidence === evidence
-            ? currentPostRows.get(evidence)
+          (row.kind === 'post' || row.kind === 'thread') && !context.work && context.evidence === evidence
+            ? currentContentRows.get(evidence)
             : undefined;
         const observed =
           pass && pass.actor === actor && pass.time === context.time && pass.owns(client)
@@ -1857,6 +1914,31 @@ async function disclose(
   const rows = initial ? [initial.thread, ...initial.posts] : [];
   const erasedProof = erased ? { explicit: false } : undefined;
   const withheld = threadReference && !erased && !!initial?.posts[0] && isCommittedWithheldReference(initial.posts[0]);
+  // The ordinary mounted Thread and each Watch lookup independently reopen
+  // this exact chain. Only their domain row reads can use the matching snapshot.
+  const rootEvidence =
+    readingPagePlans.getStore() &&
+    threadDetail &&
+    !postId &&
+    !revisionId &&
+    !replayedRevisionId &&
+    !metadataOnly &&
+    !opening &&
+    !subjectScope &&
+    !(context as RealmSubjectReadContext).work &&
+    (context.actor.kind === 'anonymous' || context.actor.requestedBy === null) &&
+    initial?.thread.thread_kind === 'discussion' &&
+    initial.thread.visibility === 'published' &&
+    initial.thread.availability === 'available' &&
+    initial.posts.length === 1 &&
+    initial.posts[0]!.id === initial.thread.first_post_id &&
+    initial.posts[0]!.parent_id === null &&
+    initial.posts[0]!.visibility === 'published' &&
+    initial.posts[0]!.availability === 'available' &&
+    initial.revision?.availability === 'available' &&
+    initial.revision.revision_restriction === null
+      ? { observed, publication }
+      : undefined;
   // Each selected Post benefit shares an owned native T with its Access checks.
   // Retained observations prepare a fresh round without replacing the original source baseline.
   const withReadChecks = async <T>(
@@ -1893,7 +1975,7 @@ async function disclose(
             dependencies,
             row,
             context,
-            { observed, publication },
+            rootEvidence ?? { observed, publication },
             erasureRead,
             placeholder,
             row === initial?.posts[0] ? erasedProof : undefined,
@@ -1940,7 +2022,10 @@ async function disclose(
   ): Promise<NativeDisclosed | null> => {
     if (!initial || !publication || checks.length !== rows.length) return null;
     if (context.authorRealmId !== undefined && publication.realmId !== context.authorRealmId) return null;
-    const current = await chain(client, threadId, initial.posts[0]?.id, revisionId);
+    const current =
+      rootEvidence && !selected && !realmSubjectReadRoot(client)
+        ? await confirmReadingRoot(client, initial)
+        : await chain(client, threadId, initial.posts[0]?.id, revisionId);
     if (!current || fingerprint(initial) !== fingerprint(current)) return null;
     // This keyed policy is checked after the fresh exact chain is selected and
     // before any metadata or body is formed. It has no author or grant bypass.
@@ -1952,21 +2037,39 @@ async function disclose(
         !current.revision?.subject_ids.includes(subjectScope.subjectId))
     )
       return null;
-    for (let index = 0; index < rows.length; index++) {
-      if (
-        !admissible(
-          rows[index]!,
-          context.actor,
-          erased ||
-            rows[index]!.availability === 'erased' ||
-            (threadReference && isCommittedWithheldReference(rows[index]!)),
-          opening,
-          rows[index] === current.posts[0] ? current.revision?.revision_restriction : null,
-        ) ||
-        !(await measureHistory('access_check', () => checks[index]!(client)))
-      )
-        return null;
-    }
+    const checkRows = async () => {
+      for (let index = 0; index < rows.length; index++) {
+        if (
+          !admissible(
+            rows[index]!,
+            context.actor,
+            erased ||
+              rows[index]!.availability === 'erased' ||
+              (threadReference && isCommittedWithheldReference(rows[index]!)),
+            opening,
+            rows[index] === current.posts[0] ? current.revision?.revision_restriction : null,
+          ) ||
+          !(await measureHistory('access_check', () => checks[index]!(client)))
+        )
+          return false;
+      }
+      return true;
+    };
+    const admitted =
+      rootEvidence && !selected
+        ? await withCurrentContentRows(
+            client,
+            rootEvidence,
+            context.actor,
+            undefined,
+            new Map([
+              [initial.thread, current.thread],
+              [initial.posts[0]!, current.posts[0]!],
+            ]),
+            checkRows,
+          )
+        : await checkRows();
+    if (!admitted) return null;
     if (selected) {
       const buyer = selected.buyer;
       if (!buyer) throw new Error('Selected opening lacks its buyer check');
@@ -3462,7 +3565,19 @@ async function publishedPostPage(
             return chain && fingerprint(chain) === fingerprint(source.get(id)!) ? [chain] : [];
           });
           const evaluate = (check: AccessCheck) => measureHistory('access_check', () => check(client, time));
-          if (!chains.length || !(await evaluate(root))) return [];
+          if (!chains.length) return [];
+          const admitted =
+            readingPagePlans.getStore() && (context.actor.kind === 'anonymous' || context.actor.requestedBy === null)
+              ? await withCurrentContentRows(
+                  client,
+                  evidence,
+                  context.actor,
+                  time,
+                  new Map([[thread, chains[0]!.thread]]),
+                  () => evaluate(root),
+                )
+              : await evaluate(root);
+          if (!admitted) return [];
           const passed = guest ? await guestPublishedPosts(client, context.actor, guest, chains) : [];
           if (!guest) {
             const checkPosts = async () => {
@@ -3481,22 +3596,15 @@ async function publishedPostPage(
               }
             };
             if (!time) await checkPosts();
-            else
-              await withDeadlineClientOrigin(client, async (owns) => {
-                // Only complete, fingerprint-matched chains from this snapshot
-                // participate. The buyer and ordinary parent checks stay distinct.
-                const rows = new Map<Row, Row>();
-                for (const { posts } of chains) {
-                  const original = source.get(posts[0]!.id)!.posts;
-                  for (const [index, row] of posts.entries()) rows.set(original[index]!, row);
-                }
-                currentPostRows.set(evidence, { actor: context.actor, time, owns, rows });
-                try {
-                  await checkPosts();
-                } finally {
-                  currentPostRows.delete(evidence);
-                }
-              });
+            else {
+              // The buyer and ordinary parent checks stay distinct.
+              const rows = new Map<Row, Row>();
+              for (const { posts } of chains) {
+                const original = source.get(posts[0]!.id)!.posts;
+                for (const [index, row] of posts.entries()) rows.set(original[index]!, row);
+              }
+              await withCurrentContentRows(client, evidence, context.actor, time, rows, checkPosts);
+            }
           }
           const rows = await batchRows(
             client,
