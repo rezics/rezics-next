@@ -12389,6 +12389,8 @@
   "rwprofileedits_read_discussion": "Read discussion",
   "rwprofileedits_read_reply": "Read reply",
   "rwprofileedits_read_review": "Read review",
+  "rwprofilereply_parent": "Parent context unavailable",
+  "rwprofilereply_revision": "Reply revision",
   "rwprofileview_open": "View public profile",
   "rwproofreturn_all": "All achievements",
   "rwproofreturn_correction": "Adopted catalogue correction",

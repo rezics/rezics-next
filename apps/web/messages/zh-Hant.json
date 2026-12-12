@@ -12389,6 +12389,8 @@
   "rwprofileedits_read_discussion": "查看討論",
   "rwprofileedits_read_reply": "查看回覆",
   "rwprofileedits_read_review": "查看評論",
+  "rwprofilereply_parent": "無法顯示所回覆貼文的上下文",
+  "rwprofilereply_revision": "回覆的存檔版本",
   "rwprofileview_open": "查看公開個人檔案",
   "rwproofreturn_all": "所有成就",
   "rwproofreturn_correction": "已採納的目錄勘誤",

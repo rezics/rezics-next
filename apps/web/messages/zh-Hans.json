@@ -12389,6 +12389,8 @@
   "rwprofileedits_read_discussion": "查看讨论",
   "rwprofileedits_read_reply": "查看回复",
   "rwprofileedits_read_review": "查看评论",
+  "rwprofilereply_parent": "无法显示所回复帖子的上下文",
+  "rwprofilereply_revision": "回复的存档版本",
   "rwprofileview_open": "查看公开主页",
   "rwproofreturn_all": "全部成就",
   "rwproofreturn_correction": "已采纳的目录勘误",

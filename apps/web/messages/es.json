@@ -12389,6 +12389,8 @@
   "rwprofileedits_read_discussion": "Leer discusión",
   "rwprofileedits_read_reply": "Leer respuesta",
   "rwprofileedits_read_review": "Leer reseña",
+  "rwprofilereply_parent": "No se muestra el contexto del mensaje al que se respondió",
+  "rwprofilereply_revision": "Versión registrada de la respuesta",
   "rwprofileview_open": "Ver perfil público",
   "rwproofreturn_all": "Todos los logros",
   "rwproofreturn_correction": "Corrección de catálogo aceptada",

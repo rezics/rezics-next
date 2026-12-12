@@ -387,6 +387,11 @@ export const RecordedContributions: Story = {
     for (const [index, post] of recording.reads.r11.body.posts.entries()) {
       const row = posts[index]!;
       const { primary, conversation } = await postDestinations(row, post);
+      await expect(row.querySelector('[data-profile-context], [data-feed-parent-context]')).toBeNull();
+      await expect(row.querySelector('[data-content-item-slot="preview"]')).not.toHaveTextContent(
+        post.thread.title || m.threads_untitled(),
+      );
+      await expect(row.querySelector('time')).toHaveAttribute('datetime', post.createdAt);
       await expect(row.querySelector('[data-content-item-slot="metadata"]')).toHaveTextContent(
         dates.format(new Date(post.createdAt)),
       );
