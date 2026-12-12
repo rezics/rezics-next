@@ -659,6 +659,10 @@ recorded. Do not bypass an unknown copy or spend a run on a title heuristic. Pri
 the work paid on every page. The separate `mxjioohb-d6bbea69` row preserves the
 earlier mixed result and is excluded from these 60-second calculations.
 
+The [two-page cost model](search-service.md) separates first-page work that can be shared
+from the fresh evidence each visitor needs to continue. It includes publisher and retirement
+costs and gives a rejection condition for a replacement.
+
 ### Sharing a verified population across name orders
 
 Consider a visitor looking for a Character before a new community exists. The proposed
