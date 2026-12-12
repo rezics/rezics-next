@@ -450,6 +450,15 @@ test('an admitted private serial checkout settles once, reads protected chapter 
     if (!originalConsent) throw new Error('Expected the original exact source consent');
     expect(await originalConsent.recheck()).toBe(true);
     expect(await withConnection(pool, originalConsent.check)).toBe(true);
+    // Even matching coordinates and bytes cannot transfer Post consent to a manuscript.
+    const manuscript = {
+      catalogueId,
+      documentId: later.targetPostId,
+      revisionId: later.targetRevisionId,
+      sha256: later.targetSha256,
+    };
+    expect(await prepareConsent({ ...source, target: manuscript })).toBeNull();
+    expect(await prepareConsent({ ...source, target: { ...source.target, ...manuscript } })).toBeNull();
     expect(await prepareConsent({ ...source, bodyLanguage: 'en' })).toBeNull();
     expect(await prepareConsent({ ...source, programmeId: newId(workRoute) })).toBeNull();
     expect(await prepareConsent({ ...source, occurrenceId: fixture.newOccurrenceId() })).toBeNull();
