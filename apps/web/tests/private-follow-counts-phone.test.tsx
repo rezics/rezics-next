@@ -366,7 +366,15 @@ test('invalid target context keeps outgoing zero, gives context guidance and dis
   expect(targetRegion().querySelector('details')).toBeNull();
   expect(calls).toHaveLength(1);
   expect(new URL(calls[0]!.url).pathname).toBe('/v1/followCounts/outgoing');
+  const field = targetRegion().querySelector<HTMLInputElement>('input[name="targetId"]')!;
+  field.value = target.targetId;
   await focusAndResize();
+  expect(field.value).toBe(target.targetId);
+  await act(async () => {
+    client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
+  });
+  expect(field.isConnected).toBe(false);
+  expect(host.querySelector<HTMLInputElement>('input[name="targetId"]')?.value ?? '').toBe('');
 });
 
 test('admission withdrawal retires private output and reload, including late responses; sign-out preserves both exact return links', async () => {

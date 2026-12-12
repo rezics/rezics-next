@@ -287,6 +287,7 @@ export function PrivateFollowCountsPage({
   };
   return (
     <PrivateFollowCountsPageView
+      key={lifetime.key}
       page={page}
       busy={busy}
       {...(query.isFetchedAfterMount && !query.isStale ? { targetCurrent } : {})}
