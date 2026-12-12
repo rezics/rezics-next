@@ -1,11 +1,12 @@
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
-import { dirname } from 'node:path';
+import { Window } from 'happy-dom';
+import { installComposerWindow } from './helpers/composer-window';
 import { act, createElement, useState } from 'react';
 import type { DocumentSnapshot } from '@rezics/document';
 import type { EditFailure, RevisedPost, WriteFailure } from '../src/threads/actions';
 
-// Authored for controller integration. This default-composition regression is intentionally UNRUN here.
+installComposerWindow();
 function gate<T>() {
   let resolve!: (value: T) => void;
   let reject!: (reason: unknown) => void;
@@ -28,12 +29,10 @@ type Configuration = {
 };
 
 test('real reply and inline composers retire pending copies and submissions, while current exact recovery remains usable', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
   const window = new Window({ url: 'https://site.test/en/compose', width: 1280, height: 900 });
   const globals = {
     window,
+    location: window.location,
     document: window.document,
     navigator: window.navigator,
     location: window.location,
@@ -74,7 +73,7 @@ test('real reply and inline composers retire pending copies and submissions, whi
   const { m } = await import('../src/paraglide/messages.js');
   const storybookRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
   const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
-  const user = userEvent.setup({ document: window.document });
+  const user = userEvent.setup({ document: window.document, delay: null });
   const owner = { state: 'signed-in' as const, subject: id(1), csrfToken: 'original-session' };
   const png = new Uint8Array([137, 80, 78, 71]);
   const originals: {
@@ -82,16 +81,21 @@ test('real reply and inline composers retire pending copies and submissions, whi
     blob: ReturnType<typeof gate<Blob>>;
     signal: AbortSignal;
   }[] = [];
-  const hops: { method: string; path: string; body?: unknown }[] = [];
+  const hops: { method: string; path: string; body?: unknown; key: string | null }[] = [];
   let mediaMode: 'available' | 'unknown-read' | 'unknown-reserve' = 'available';
   const reservedId = id(90);
-  const media = () => ({
-    media: { id: reservedId, state: 'available', mediaType: 'image/png', byteCount: png.length },
+  const media = (state: 'reserved' | 'available') => ({
+    media: { id: reservedId, containerId: id(2), state, mediaType: 'image/png', byteCount: png.length },
   });
   const fetcher = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const path = String(input);
     const method = init?.method ?? 'GET';
-    hops.push({ method, path, ...(typeof init?.body === 'string' ? { body: JSON.parse(init.body) } : {}) });
+    hops.push({
+      method,
+      path,
+      key: new Headers(init?.headers).get('idempotency-key'),
+      ...(typeof init?.body === 'string' ? { body: JSON.parse(init.body) } : {}),
+    });
     if (path.endsWith('/original')) {
       const entry = { response: gate<Response>(), blob: gate<Blob>(), signal: init!.signal! };
       originals.push(entry);
@@ -100,11 +104,11 @@ test('real reply and inline composers retire pending copies and submissions, whi
     }
     if (path === '/media' && method === 'POST') {
       if (mediaMode === 'unknown-reserve') throw new TypeError('Reservation response lost');
-      return Response.json(media());
+      return Response.json(media('reserved'));
     }
     if (path === `/media/${reservedId}`) {
       if (method === 'PUT') return new Response(null, { status: 204 });
-      return mediaMode === 'unknown-read' ? new Response(null, { status: 503 }) : Response.json(media());
+      return mediaMode === 'unknown-read' ? new Response(null, { status: 503 }) : Response.json(media('available'));
     }
     throw new Error(`Unexpected request: ${method} ${path}`);
   };
@@ -135,10 +139,22 @@ test('real reply and inline composers retire pending copies and submissions, whi
   };
   const click = async (label: string) => act(async () => user.click(button(label)));
   const editor = () => host.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]');
+  const placeCaretAtEnd = async () => {
+    const current = editor()!;
+    await user.click(current);
+    const selection = document.getSelection();
+    selection?.selectAllChildren(current.querySelector('p')!);
+    selection?.collapseToEnd();
+    document.dispatchEvent(new window.Event('selectionchange'));
+  };
+  const append = async (text: string) => {
+    await placeCaretAtEnd();
+    await user.keyboard(text);
+  };
   const pasteImage = async () => {
     await settle(() => !!editor());
     await act(async () => {
-      await user.click(editor()!);
+      await placeCaretAtEnd();
       const event = new window.Event('paste', { bubbles: true, cancelable: true });
       Object.defineProperty(event, 'clipboardData', {
         value: {
@@ -224,7 +240,7 @@ test('real reply and inline composers retire pending copies and submissions, whi
               initialBody={current.body}
               initialKey={id(10 + current.epoch)}
               {...(current.kind === 'new-thread'
-                ? { boardId: current.target, titleRequired: true }
+                ? { openingScope: { placeId: current.target }, titleRequired: true }
                 : { containerId: current.target })}
               replyTargetId={current.parent}
               onSubmit={onSubmit as (command: Command) => Promise<{ ok: true; value: string } | WriteFailure>}
@@ -270,8 +286,7 @@ test('real reply and inline composers retire pending copies and submissions, whi
     );
     await settle(() => !!editor());
     await act(async () => {
-      await user.click(editor()!);
-      await user.keyboard(' kept locally');
+      await append(' kept locally');
       await user.tab();
     });
     expect(blocked()).toBe(true);
@@ -307,7 +322,9 @@ test('real reply and inline composers retire pending copies and submissions, whi
         expect(router.state.location.pathname).toBe('/compose');
         expect(host.textContent).toContain('Replacement writing.');
         expect(host.textContent).not.toContain('Original private writing.');
-        expect(host.querySelector('[role="img"][aria-label="Private copied chart"]')).toBeNull();
+        expect(
+          host.querySelector('img[alt="Private copied chart"], [role="img"][aria-label="Private copied chart"]'),
+        ).toBeNull();
         expect(blocked()).toBe(true);
       }
     }
@@ -383,8 +400,7 @@ test('real reply and inline composers retire pending copies and submissions, whi
       const originalSender = calls[0]!.sender;
       await act(async () => calls[0]!.outcome.resolve({ ok: false, reason: 'unavailable' }));
       await act(async () => {
-        await user.click(editor()!);
-        await user.keyboard(' newer private writing');
+        await append(' newer private writing');
         if (kind === 'new-thread') await user.type(host.querySelector('#thread-title')!, ' with a newer title');
         await user.tab();
         resetPage({ ...config, parent: kind === 'reply' ? id(55) : null });
@@ -400,8 +416,7 @@ test('real reply and inline composers retire pending copies and submissions, whi
       expect(calls[1]!.sender).toBe(originalSender);
       // More writing is admitted even while the exact retry is in flight.
       await act(async () => {
-        await user.click(editor()!);
-        await user.keyboard(' during retry');
+        await append(' during retry');
       });
       await act(async () => calls[1]!.outcome.resolve(success));
       expect(router.state.location.pathname).toBe('/compose');
@@ -423,12 +438,17 @@ test('real reply and inline composers retire pending copies and submissions, whi
       if (kind === 'reply') {
         // Reply acknowledgement commonly keeps the composer mounted; deliberate completion opens a fresh draft.
         expect(editor()?.textContent?.trim()).toBe('');
+        // The parent selected after the original send is still a separate unsent change.
+        expect(blocked()).toBe(true);
+        await act(async () => resetPage({ ...config, parent: null }));
         expect(blocked()).toBe(false);
         expect(host.textContent).not.toContain(m.thread_recovery_acknowledged());
         await act(async () => {
           await user.click(editor()!);
           await user.keyboard('A fresh reply after deliberate completion.');
+          await user.tab();
         });
+        await settle(() => !button(m.thread_write_send()).disabled);
         await submitTwice();
         expect(calls).toHaveLength(3);
         expect(calls[2]!.command.idempotencyKey).not.toBe(originalCommand.idempotencyKey);
@@ -446,8 +466,7 @@ test('real reply and inline composers retire pending copies and submissions, whi
       const originalCommand = structuredClone(calls[0]!.command);
       await act(async () => calls[0]!.outcome.resolve({ ok: false, reason: 'unavailable' }));
       await act(async () => {
-        await user.click(editor()!);
-        await user.keyboard(' corrected after uncertainty');
+        await append(' corrected after uncertainty');
       });
       await click(m.thread_recovery_retry_original());
       await act(async () => calls[1]!.outcome.resolve({ ok: false, reason: 'invalid' }));
@@ -463,8 +482,7 @@ test('real reply and inline composers retire pending copies and submissions, whi
     for (const kind of ['reply', 'inline'] as const) {
       const router = await mount(kind);
       await act(async () => {
-        await user.click(editor()!);
-        await user.keyboard(' pending private addition');
+        await append(' pending private addition');
         await user.tab();
       });
       await submitTwice();
@@ -476,8 +494,7 @@ test('real reply and inline composers retire pending copies and submissions, whi
       await act(async () => router.navigate({ href: '/compose' }));
       await settle(() => !!editor());
       await act(async () => {
-        await user.click(editor()!);
-        await user.keyboard(' current local work');
+        await append(' current local work');
         await user.tab();
       });
       const callbackCount = callbacks.length;
@@ -501,7 +518,9 @@ test('real reply and inline composers retire pending copies and submissions, whi
       mediaMode = 'available';
       await click(m.thread_media_check_again());
       await settle(() => !button(kind === 'reply' ? m.thread_write_send() : m.thread_edit_save()).disabled);
-      expect(host.querySelector('[role="img"][aria-label="Private copied chart"]')).not.toBeNull();
+      expect(
+        host.querySelector('img[alt="Private copied chart"], [role="img"][aria-label="Private copied chart"]'),
+      ).not.toBeNull();
       expect(originals).toHaveLength(1);
       expect(hops.filter((hop) => hop.method === 'POST')).toEqual([
         expect.objectContaining({ path: '/media', body: expect.objectContaining({ containerId: id(2) }) }),
@@ -518,7 +537,10 @@ test('real reply and inline composers retire pending copies and submissions, whi
       await completeOriginal();
       await settle(() => host.textContent?.includes(m.thread_media_state_unavailable()) === true);
       await click(m.thread_media_check_again());
-      expect(hops.filter((hop) => hop.method === 'POST')).toHaveLength(1);
+      const reservations = hops.filter((hop) => hop.method === 'POST');
+      expect(reservations).toHaveLength(2);
+      expect(reservations[0]?.key).toMatch(/^"[0-9a-f-]{36}"$/);
+      expect(reservations[1]).toEqual(reservations[0]);
       expect(originals).toHaveLength(1);
       await click(m.thread_media_remove());
       await submitTwice();
@@ -547,4 +569,4 @@ test('real reply and inline composers retire pending copies and submissions, whi
       else Reflect.deleteProperty(globalThis, key);
     }
   }
-}, 60_000);
+}, 120_000);

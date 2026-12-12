@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { expect } from 'bun:test';
 import { m } from '../../src/paraglide/messages.js';
 import { expect as playExpect } from 'playwright/test';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
@@ -8,22 +8,15 @@ import {
   expectExactCreationRetry,
   loseCreationResponse,
 } from './catalogue-creation-fixture.ts';
+import { catalogueFixtureSuite } from './catalogue-creation-suite.ts';
 import { hydrate, readPublicStatements } from './catalogue-relations-fixture.ts';
-import { startCatalogueStoryArcFixture, type NativeStoryArcFixture } from './catalogue-story-arc-fixture.ts';
-
-setDefaultTimeout(900_000);
+import { startCatalogueStoryArcFixture } from './catalogue-story-arc-fixture.ts';
 
 const storyArcType = 'wd:Q2620972';
 const storyArcProperty = 'rezics:storyArc';
-let fixture: NativeStoryArcFixture;
+const suite = catalogueFixtureSuite('story-arc-initial-evidence', startCatalogueStoryArcFixture);
 
-beforeAll(async () => {
-  fixture = await startCatalogueStoryArcFixture();
-}, 300_000);
-
-afterAll(async () => fixture?.close(), 180_000);
-
-test('creates cited StoryArc evidence, repairs a native nested diagnostic, and resolves unknown delivery exactly', async () => {
+suite.test('creates cited StoryArc evidence, repairs a native nested diagnostic, and resolves unknown delivery exactly', async (fixture) => {
   const token = crypto.randomUUID().slice(0, 8);
   const label = `Native evidenced story arc ${token}`;
   const alternate = `旅の編 ${token}`;

@@ -199,7 +199,7 @@ test('mixed reading keeps occurrence positions and notes independent and returns
   const search = { cursor: 'cursor-exact-page', filters: { 'f.schema:genre': ['novel'] } };
   for (const layout of ['list', 'grid'] as const) {
     const html = await render(layout, search, exactPage);
-    expect(html).toContain('Filtered continued page · positions are local to this page.');
+    expect(html).toContain('Filtered continued page · positions apply to this page only.');
     expect(html).toContain(`data-collection-layout="${layout}"`);
     expect(html).toContain('Book');
     expect(html).toContain('Film');

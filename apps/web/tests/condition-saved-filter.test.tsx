@@ -66,6 +66,6 @@ test('unavailable references stay identified and removable; additions without re
     }),
   );
   expect(unavailable).toContain(m.condition_saved_filter_unavailable());
-  expect(unavailable).toMatch(/<select\b[^>]*disabled=""/);
+  expect(unavailable).toMatch(/<input\b[^>]*disabled=""/);
   expect(unavailable).toMatch(/<button\b(?=[^>]*disabled="")[^>]*>Add saved filter<\/button>/);
 });

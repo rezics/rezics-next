@@ -39,6 +39,7 @@ const value = {
   locale: 'en',
   reader: defaultReader,
   link: PlainLink,
+  relations: {},
   sections: new Map(),
   labels: { spoilerShow: 'Show', cover: { withheld: '', reveal: '', credit: '', via: '' } },
 } as unknown as OverviewValue;
@@ -81,7 +82,11 @@ test('an over-limit continuation keeps the last admitted window without advancin
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://rezics.test/' });
-  const restoreDomGlobals = installReactGlobals(window, {}, { preserveWritability: true });
+  const restoreDomGlobals = installReactGlobals(
+    window,
+    { scrollTo: window.scrollTo.bind(window) },
+    { preserveWritability: true },
+  );
   const [{ createRoot }, { QueryClient, QueryClientProvider }, routing] = await Promise.all([
     import('react-dom/client'),
     import('@tanstack/react-query'),

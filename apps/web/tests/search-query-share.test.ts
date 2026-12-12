@@ -129,6 +129,14 @@ test('unavailable preparation, malformed references and oversized links preserve
     selections: [],
   });
   expect(queryShareUrl('https://example.com', 'en', share)).toBeNull();
-  const oversized = { ...share, parameters: 'q=' + 'x'.repeat(8180) };
+  expect(share.action).toBe('unavailable');
+  const oversized = parseQueryShare({
+    action: 'allowed',
+    reason: 'ready',
+    document: { text: '', filter: null, languages: ['en'], sort: null },
+    parameters: 'q=' + 'x'.repeat(8180),
+    selections: [],
+  });
+  expect(oversized.action).toBe('allowed');
   expect(queryShareLink('https://example.com', 'en', oversized).reason).toBe('oversized');
 });

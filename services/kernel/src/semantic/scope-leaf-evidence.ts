@@ -2,7 +2,7 @@ import type { ScopeEvidenceReader } from './contract/index.ts';
 import { createHash } from 'node:crypto';
 import type { Release } from '@rezics/definitions';
 import type { Source } from '@rezics/definitions/bulk';
-import { AccessWorkUnavailableError, EMPTY_ACCESS_WORK } from '../access/work.ts';
+import { AccessWorkUnavailableError, EMPTY_ACCESS_WORK, addAccessWork } from '../access/work.ts';
 import { accessCheck } from '../request/access.ts';
 import { withRequestDeadline } from '../request/deadline.ts';
 import { readFences } from '../content/source-fences.ts';
@@ -41,6 +41,8 @@ export type {
 } from './kind-type-evidence.ts';
 
 export type LeafWork = Readonly<{
+  /** Optional signed-in inverse/grant probes billed to the caller's metadata allowance. */
+  authorityKeys?: number;
   keys: number;
   points: number;
   witnesses: number;
@@ -466,7 +468,47 @@ export async function readScopeLeafEvidence(
   request: LeafRequest,
   options: LeafOptions,
 ): Promise<LeafEvidence> {
-  return readLeafEvidence(pool, request, options);
+  const { budget } = request;
+  const authorityKeys = budget.authorityKeys;
+  if (authorityKeys === undefined || options.work || options.actor.kind !== 'account')
+    return readLeafEvidence(pool, request, options);
+  validateBudget(budget);
+  if (!Number.isSafeInteger(authorityKeys) || authorityKeys < 0) throw new RangeError('Invalid scope authority keys');
+  // Only inverse and grant keys have a separate unit. All other axes include
+  // the sibling's in-flight reservations before either may dispatch again.
+  function shared(keys: number, other: () => LeafWork): LeafWork {
+    return {
+      keys,
+      get points() {
+        return budget.points - other().points;
+      },
+      get witnesses() {
+        return budget.witnesses - other().witnesses;
+      },
+      get rows() {
+        return budget.rows - other().rows;
+      },
+      get bytes() {
+        return budget.bytes - other().bytes;
+      },
+      get emptySeeks() {
+        return budget.emptySeeks - other().emptySeeks;
+      },
+    };
+  }
+  let selection: LeafNativeWork;
+  const authority = new LeafNativeWork(
+    shared(authorityKeys, () => selection.usage()),
+    options.deadline,
+  );
+  selection = new LeafNativeWork(
+    shared(budget.keys, () => authority.usage()),
+    options.deadline,
+    authority.accounting,
+  );
+  const result = await readLeafEvidence(pool, request, options, selection);
+  const { keys, ...cost } = authority.usage();
+  return { ...result, usage: { ...addAccessWork(result.usage, { ...cost, keys: 0 }), authorityKeys: keys } };
 }
 
 /** A finite owner population buys Subject Access separately from raw statement keys. An account's
@@ -483,9 +525,15 @@ export async function readCataloguePointEvidence(
       throw new RangeError('Invalid catalogue point authorization budget');
   const authorization = new LeafNativeWork(authorizationBudget, options.deadline);
   let readinessReason: LeafReadinessReason | 'work-budget' | undefined;
-  const evidence = await readLeafEvidence(pool, request, options, authorization.accounting, (reason) => {
-    readinessReason = reason;
-  });
+  const evidence = await readLeafEvidence(
+    pool,
+    request,
+    options,
+    new LeafNativeWork(request.budget, options.deadline, authorization.accounting),
+    (reason) => {
+      readinessReason = reason;
+    },
+  );
   return { evidence, authorization: authorization.usage(), readinessReason };
 }
 
@@ -493,13 +541,13 @@ async function readLeafEvidence(
   pool: Pool,
   request: LeafRequest,
   options: LeafOptions,
-  authorization?: LeafNativeWork['accounting'],
+  work = new LeafNativeWork(request.budget, options.deadline),
   observeNotReady?: (reason: LeafReadinessReason | 'work-budget') => void,
 ): Promise<LeafEvidence> {
   validateBudget(request?.budget);
   validateRevalidation(request);
   validateProgress(request);
-  const work = new LeafNativeWork(request.budget, options.deadline, authorization);
+
   // Work admission has no receipt-producing native adapter in its owning module.
   // Refuse BEFORE IO rather than borrowing a request Actor or hiding owner IO.
   if (options.work) {
@@ -512,6 +560,7 @@ async function readLeafEvidence(
     ),
   );
   if (result.state === 'complete') return { ...result.value, usage: result.usage };
+  work.authorization.fail(result.state === 'failed' ? result.error : result.dependency);
   if (result.state === 'unavailable') throw new (AccessWorkUnavailableError())(result.dependency);
   if (result.error instanceof LeafBasisChanged) return { state: 'basis_changed', usage: result.usage };
   if (result.error instanceof LeafNotReady || result.error instanceof LeafReservationUnavailable) {

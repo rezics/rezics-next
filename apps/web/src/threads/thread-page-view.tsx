@@ -1064,6 +1064,11 @@ export function ThreadReadingPost({
   useLayoutEffect(() => lifetime.connect(), [lifetime]);
   const ticket = lifetime.connectionTicket;
   const intent = lifetime.intent;
+  // The Undo callback predates the delete read. Its deadline belongs to the currently mounted native entry.
+  const mountedPost = useRef(post);
+  useLayoutEffect(() => {
+    mountedPost.current = post;
+  }, [post]);
   const current = (owner = lifetime, ownerTicket = ticket) => owner.isCurrent(ownerTicket);
   const commandReady = (owner = lifetime, ownerTicket = ticket) => owner.isCommandReady(ownerTicket);
   const titleReadbackCurrent = titleReadback?.owner === lifetime;
@@ -1187,7 +1192,7 @@ export function ThreadReadingPost({
       !commandReady(owner, ownerTicket) ||
       command.episode !== expectedEpisode ||
       command.restorePending ||
-      !(command.locallyDeleted || hasRestoreEligibility(post) || command.restoreApplied)
+      !(command.locallyDeleted || hasRestoreEligibility(mountedPost.current) || command.restoreApplied)
     )
       return;
     command.restorePending = true;

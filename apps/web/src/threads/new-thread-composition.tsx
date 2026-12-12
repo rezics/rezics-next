@@ -238,10 +238,11 @@ function NewThreadEditor({
       .forEach((meta) => meta.setAttribute('content', title));
   }, [bound, origin.label]);
 
-  if (!initiallyAdmitted || !bound) return <p role="status">{m.thread_authoring_session_changed()}</p>;
+  if (!initiallyAdmitted || (!bound && !lifetime.retainsDraft()))
+    return <p role="status">{m.thread_authoring_session_changed()}</p>;
 
   const heading = review ? m.thread_review_write() : question ? m.thread_question_write() : m.thread_new_heading();
-  const place = origin.label ?? m.own_drafts_board_unavailable();
+  const place = bound ? (origin.label ?? m.own_drafts_board_unavailable()) : m.own_drafts_board_unavailable();
   const community = visibleDestination?.community;
   const realm = community?.state === 'available' ? community : null;
   const realmLink = realm ? (
@@ -263,7 +264,7 @@ function NewThreadEditor({
   ) : null;
   const subjectTitle = origin.presetSubjectTitle ?? m.subject_value_unlabelled();
   const admitted = current && canSubmitThread(origin.purpose, subjectId);
-  const options = (
+  const options = bound && (
     <div className="min-w-0 space-y-4" inert={!editable}>
       {review ? (
         <ReviewFields
@@ -329,15 +330,13 @@ function NewThreadEditor({
           className={`mx-auto w-full min-w-0 space-y-5 text-foreground wrap-anywhere ${hasRules ? 'max-w-6xl' : 'max-w-3xl'}`}
         >
           <header className="min-w-0 space-y-2">
-            {origin.returnTo ? <CompositionReturn href={origin.returnTo} meeting={!!meeting} /> : null}
+            {bound && origin.returnTo ? <CompositionReturn href={origin.returnTo} meeting={!!meeting} /> : null}
             <PageHeading>{heading}</PageHeading>
-            {!lifetime.csrfToken ? <p role="status">{m.rw_drafts_read_only()}</p> : null}
+            {!bound || !lifetime.csrfToken ? <p role="status">{m.rw_drafts_read_only()}</p> : null}
             <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-1 text-sm">
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                 <dt className="text-muted-foreground">{m.composition_destination_heading()}</dt>
-                <dd className="min-w-0 font-medium">
-                  {realm?.name === place ? realmLink : place}
-                </dd>
+                <dd className="min-w-0 font-medium">{realm?.name === place ? realmLink : place}</dd>
               </div>
               {realm && realm.name !== place ? (
                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
@@ -345,7 +344,7 @@ function NewThreadEditor({
                   <dd className="min-w-0 font-medium">{realmLink}</dd>
                 </div>
               ) : null}
-              {origin.subjectRoot ? (
+              {bound && origin.subjectRoot ? (
                 <div className="flex min-w-0 flex-wrap items-baseline gap-x-2" data-slot="discussion-root-subject">
                   <dt className={review ? 'sr-only' : 'text-muted-foreground'}>
                     {review ? m.thread_review_subject() : m.thread_discussion_subject()}
@@ -383,7 +382,9 @@ function NewThreadEditor({
                           <RelatedDiscussions
                             placeId={placeId}
                             title={title}
-                            subjectIds={primarySubject ? [primarySubject, ...discussionSubjectIds] : discussionSubjectIds}
+                            subjectIds={
+                              primarySubject ? [primarySubject, ...discussionSubjectIds] : discussionSubjectIds
+                            }
                             focusTitle={focusTitle}
                           />
                         )
@@ -391,14 +392,17 @@ function NewThreadEditor({
                   }
                   opening={{
                     options,
-                    context: [
-                      heading,
-                      place,
-                      origin.subjectRoot ? subjectTitle : null,
-                      ...discussionSubjects.map(({ title }) => title),
-                    ]
-                      .filter(Boolean)
-                      .join(' · '),
+                    retainedDraft: !bound,
+                    context: !bound
+                      ? heading
+                      : [
+                          heading,
+                          place,
+                          origin.subjectRoot ? subjectTitle : null,
+                          ...discussionSubjects.map(({ title }) => title),
+                        ]
+                          .filter(Boolean)
+                          .join(' · '),
                     recovery: publicationWritingScope(origin.publication, discussionSubjectIds),
                     admitted,
                     hasPollDraft: pollDraft !== null,
@@ -430,7 +434,9 @@ function NewThreadEditor({
                     if (!lifetime.isCurrent(ticket) || !originalContext)
                       return { ok: false as const, reason: 'unavailable' as const };
                     const draft =
-                      'visibility' in originalContext && originalContext.visibility === 'draft' ? originalContext : null;
+                      'visibility' in originalContext && originalContext.visibility === 'draft'
+                        ? originalContext
+                        : null;
                     if (Boolean(draft) !== accountDraft || (draft && (review || pollDraft !== null || draft.poll)))
                       return { ok: false as const, reason: 'unavailable' as const };
                     const result = await startThread({

@@ -503,7 +503,6 @@ function StreamState({
 
   const cursor = !stopped && !malformedPage && visiblePage?.ok ? relationCursor(visiblePage.body) : undefined;
   const items = decodedItems ?? [];
-  const continuationEnabled = owner.expectedReader === null || (currentSession && owner.matches(readingGeneration));
   const currentView = isView(view) ? view : 'relations';
   const base = value.subject
     ? subjectViewHref({ id: value.subject, label: value.subjectLabel ?? '' }, value.locale, currentView)
@@ -580,7 +579,9 @@ function StreamState({
       return;
     const generation = readingGeneration;
     // Keep the native restart path available when admission has changed but React has not committed yet.
-    if (!continuationEnabled || !owner.current(generation)) return;
+    // The first render precedes the layout effect that claims the private
+    // reading. Check the live mount and generation when the click arrives.
+    if (!currentSession || !owner.current(generation)) return;
     event.preventDefault();
     if (active.current || (error?.status === 429 && relationRetryBlocks(error.retryAt))) return;
     active.current = true;

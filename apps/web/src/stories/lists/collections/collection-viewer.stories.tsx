@@ -4,7 +4,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { CollectionReadMembers } from '../../../library/collection-reading';
 import type { CollectionViewerProjection } from '../../../library/collection-viewer/model';
 import { pickText } from '@rezics/composition';
-import { reviewBooks, reviewDate, reviewId, reviewMember } from '../../../kernel/fixtures/collection-showcase';
+import { reviewBooks, reviewCover, reviewDate, reviewId, reviewMember } from '../../../kernel/fixtures/collection-showcase';
 import definitions from '../../../kernel/recorded/definitions-release.json';
 import { CoverSources } from '../../../shell/cover-credit';
 import { CollectionHeader } from '../../../library/collection-header';
@@ -43,6 +43,7 @@ const projection: CollectionViewerProjection = {
     {
       rowKey: reviewId(occurrences[0].id),
       subjectId: occurrences[0].book.id,
+      actions: { state: 'current', allowed: [] },
       entry: {
         state: 'present',
         incarnationId: '00000000-0000-4000-8000-000000000301',
@@ -54,12 +55,14 @@ const projection: CollectionViewerProjection = {
     {
       rowKey: reviewId(occurrences[1].id),
       subjectId: occurrences[1].book.id,
+      actions: { state: 'current', allowed: [] },
       entry: { state: 'absent' },
       vote: { state: 'absent', questionId: QUESTION, questionRevision: 1 },
     },
     {
       rowKey: reviewId(occurrences[2].id),
       subjectId: occurrences[2].book.id,
+      actions: { state: 'unavailable', reason: 'admission' },
       entry: { state: 'unavailable', reason: 'scope' },
       vote: { state: 'unavailable', reason: 'question' },
     },
@@ -68,7 +71,7 @@ const projection: CollectionViewerProjection = {
 function Showcase({ layout }: { layout: 'grid' | 'list' }) {
   const locale = getLocale();
   const members = readingMembers(locale);
-  const cover = members[0]!.subject.cover;
+  const cover = reviewCover(occurrences[0].book);
   return (
     <main className="mx-auto max-w-6xl space-y-4 p-4">
       <CollectionHeader

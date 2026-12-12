@@ -30,6 +30,8 @@ import type { WorkerStats } from './outcome-worker.ts';
 import { createReleasedBookImport } from './released-imports.ts';
 import { assertNativeGenerationCoverage } from './native-generation.ts';
 import { createSubjectSourceKeyPages } from '../../../src/semantic/subject-source-key-pages.ts';
+import { readFreshness } from '../../../src/search/freshness.ts';
+import { subjectConsumer } from '../../../src/search/runner.ts';
 import { subjectGenerations, subjectIndexName } from '../../../src/search/indices.ts';
 import { subjectTarget } from '../../../src/semantic/subject.ts';
 import { searchProxy } from './outcome-proxy.ts';
@@ -658,6 +660,29 @@ function supervise(parent: OutcomeRpc) {
       }
     }
     empty(params);
+    if (method === 'subjectRepair') {
+      // Isolated fixture only. Ignore queue leases, attempts, and unrelated
+      // mixed-catalogue or generation publication work.
+      const result = await semantic!.fixtures.pool.query(
+        `SELECT b.bootstrap::text AS bootstrap,b.coverage_after AS home,
+           (semantic.public_filter_native_json(r.definition::jsonb) #>> '{data,capture,pageSize}')::integer AS "pageSize",
+           count(s.step)::integer AS steps,coalesce(max(s.verified_ordinal),0)::integer AS verified,
+           coalesce(max(s.ack_after),0)::integer AS ack
+         FROM search.public_filter_registration r
+         JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.bootstrap)=(r.partition_no,substring(r.consumer_bootstrap from 3)::uuid)
+         LEFT JOIN semantic.public_filter_repair_step s ON (s.partition_no,s.bootstrap)=(b.partition_no,b.bootstrap)
+         WHERE r.partition_no=0 AND r.physical_target LIKE $1 AND r.state='active'
+           AND b.publication_job IS NULL AND b.coverage_publication IS NULL
+         GROUP BY b.bootstrap,b.coverage_after,r.definition`,
+        [prefix + 'subjects-g%'],
+      );
+      return result.rows;
+    }
+    if (method === 'subjectIndexLag') {
+      const { active } = await subjectGenerations(createOpenSearch(proxy!.url), prefix);
+      if (active === null) return null;
+      return (await readFreshness(semantic!.fixtures.pool, subjectConsumer(prefix, active))).behind;
+    }
     if (method === 'nativeCoverage') return nativeCoverage!();
     if (method === 'requestRebuild') return workerRpc!.request('requestRebuild');
     if (method === 'loseActivationResponse') {
@@ -713,6 +738,8 @@ function supervise(parent: OutcomeRpc) {
           'restartWorker',
           'loseActivationResponse',
           'nativeCoverage',
+          'subjectIndexLag',
+          'subjectRepair',
           'subjectPublicationRoster',
           'inspect',
           'nativeVoter',

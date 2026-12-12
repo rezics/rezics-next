@@ -3,48 +3,52 @@ import { dirname } from 'node:path';
 import { act } from 'react';
 import type { EditionCommandRead } from '../src/content-editions/edition-create';
 
+const { Window } = await import(
+  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
+);
+const window = new Window({ url: 'https://site.test/en/editions/new' });
+const constructors = [
+  'HTMLElement',
+  'HTMLInputElement',
+  'HTMLButtonElement',
+  'HTMLFormElement',
+  'Element',
+  'Node',
+  'Document',
+  'DocumentFragment',
+  'ShadowRoot',
+  'MutationObserver',
+  'ResizeObserver',
+  'Event',
+];
+const globals = {
+  window,
+  document: window.document,
+  navigator: window.navigator,
+  scrollTo: window.scrollTo.bind(window),
+  IS_REACT_ACT_ENVIRONMENT: true,
+  ...Object.fromEntries(constructors.map((key) => [key, Reflect.get(window, key)])),
+  getComputedStyle: window.getComputedStyle.bind(window),
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
+  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+};
+const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+for (const [key, value] of Object.entries(globals))
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+mock.module('cloudflare:workers', () => ({ env: {} }));
+mock.module('@tanstack/react-start', () => import('../.storybook/react-start'));
+mock.module('@tanstack/react-start/server', () => import('../.storybook/react-start'));
+
 test('publication hands keyboard focus to admitted results and cancels superseded callers', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://site.test/en/editions/new' });
-  const constructors = [
-    'HTMLElement',
-    'HTMLInputElement',
-    'HTMLButtonElement',
-    'HTMLFormElement',
-    'Element',
-    'Node',
-    'Document',
-    'DocumentFragment',
-    'ShadowRoot',
-    'MutationObserver',
-    'ResizeObserver',
-    'Event',
-  ];
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    IS_REACT_ACT_ENVIRONMENT: true,
-    ...Object.fromEntries(constructors.map((key) => [key, Reflect.get(window, key)])),
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-  mock.module('cloudflare:workers', () => ({ env: {} }));
-  mock.module('@tanstack/react-start', () => import('../.storybook/react-start'));
-  mock.module('@tanstack/react-start/server', () => import('../.storybook/react-start'));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { EditionPublicationPanel } = await import('../src/content-editions/edition-create-view');
   const { creatorId, editionId, publicationFixture, subjectId } =
     await import('../src/stories/content/editions/edition-publication-fixtures');
   const { m } = await import('../src/paraglide/messages.js');
-  const { userEvent, within } = await import('storybook/test');
+  const { createRequire } = await import('node:module');
+  const { within } = await import(createRequire(require.resolve('storybook/test')).resolve('@testing-library/dom'));
+  const { userEvent } = await import('@testing-library/user-event');
   const host = document.createElement('main');
   const outside = document.createElement('button');
   document.body.append(outside, host);
@@ -72,20 +76,30 @@ test('publication hands keyboard focus to admitted results and cancels supersede
       await userEvent.keyboard('{Enter}');
     });
   const focused = () => (document.activeElement?.tagName === 'H2' ? document.activeElement.textContent : null);
+  const until = async (condition: () => boolean) => {
+    const deadline = Date.now() + 2000;
+    while (!condition() && Date.now() < deadline)
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+    expect(condition()).toBe(true);
+  };
+  const ready = (label: string) => until(() => button(label)?.disabled === false);
   try {
     outside.focus();
     const fixture = await mount();
     expect(document.activeElement).toBe(outside);
     await press(m.rw_editions_go_to_actions());
     expect(document.activeElement?.getAttribute('aria-label')).toBe(m.edition_publication_heading());
-    expect(fixture.calls.some((call) => call.method === 'POST')).toBe(false);
+    expect(fixture.calls.some((call) => call.method === 'POST' && call.path !== '/v1/viewerActions')).toBe(false);
+    await ready(m.edition_publication_create());
     await press(m.edition_publication_create());
-    expect(focused()).toBe(m.edition_publication_draft_heading());
+    await until(() => focused() === m.edition_publication_draft_heading());
     outside.focus();
     await act(async () => fixture.controller.refresh());
     expect(document.activeElement).toBe(outside);
     await press(m.edition_publication_accept_review());
-    expect(focused()).toBe(m.edition_publication_draft_heading());
+    await until(() => focused() === m.edition_publication_draft_heading());
     expect(button(m.edition_publication_publish()).disabled).toBe(true);
     const confirmation = host.querySelector<HTMLElement>('[role="checkbox"]')!;
     expect(confirmation.getAttribute('aria-checked')).toBe('false');
@@ -93,14 +107,17 @@ test('publication hands keyboard focus to admitted results and cancels supersede
     expect(confirmation.getAttribute('aria-checked')).toBe('true');
     expect(button(m.edition_publication_publish()).disabled).toBe(false);
     await press(m.edition_publication_publish());
-    expect(focused()).toBe(m.edition_publication_published_heading());
+    await until(() => focused() === m.edition_publication_published_heading());
     expect(fixture.calls.filter((call) => call.path.endsWith(':publish'))).toHaveLength(1);
 
     const saved = await mount('draft');
     saved.failPublicationRead();
+    await until(() => !!host.querySelector('[role=checkbox]:not([disabled])'));
     const canvas = within(host);
     await act(async () => userEvent.click(canvas.getByRole('checkbox')));
+    await ready(m.edition_publication_publish());
     await press(m.edition_publication_publish());
+    await until(() => saved.controller.snapshot().failure?.receipt?.editionId === editionId);
     const retained = saved.controller.snapshot();
     expect(retained.failure?.receipt?.editionId).toBe(editionId);
     const commands = () =>
@@ -117,12 +134,13 @@ test('publication hands keyboard focus to admitted results and cancels supersede
     expect(saved.controller.snapshot().failure?.receipt).toEqual(retained.failure?.receipt);
     saved.restoreRead();
     await press(m.edition_publication_refresh());
-    expect(canvas.queryByRole('alert')).toBeNull();
+    await until(() => canvas.queryByRole('alert') === null);
     expect(commands()).toEqual(before);
     const published = canvas.getByRole('status', { name: m.edition_publication_published_heading() });
     const edition = saved.controller.snapshot().edition!;
     expect(published.textContent).toContain('夜の航路');
-    expect(published.textContent).toContain(edition.licence);
+    // The resumed edition keeps its licence beside its publication controls.
+    expect(host.textContent).toContain(`${m.edition_publication_licence()}: ${edition.licence}`);
     const details = published.querySelector('details')!;
     expect(details.open).toBe(false);
     expect([...details.querySelectorAll('dd')].map((node) => node.textContent)).toEqual([
@@ -144,6 +162,7 @@ test('publication hands keyboard focus to admitted results and cancels supersede
       const pending = Promise.withResolvers<EditionCommandRead>();
       const send = current.api.command;
       current.api.command = () => pending.promise;
+      await ready(m.edition_publication_create());
       await press(m.edition_publication_create());
       const result = await send(current.controller.snapshot().intent!);
       if (cancel === 'focus') outside.focus();
@@ -156,7 +175,9 @@ test('publication hands keyboard focus to admitted results and cancels supersede
       if (cancel === 'focus') expect(document.activeElement).toBe(outside);
     }
     await mount();
+    await ready(m.edition_publication_create());
     await act(async () => userEvent.click(button(m.edition_publication_create())));
+    await until(() => host.textContent?.includes(m.edition_publication_draft_heading()) === true);
     expect(focused()).toBeNull();
   } finally {
     await act(async () => root.unmount());

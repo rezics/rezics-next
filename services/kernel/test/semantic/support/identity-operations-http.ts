@@ -1,8 +1,7 @@
 import { expect } from 'bun:test';
 import { randomUUID } from 'node:crypto';
-import { bundledDigest } from '@rezics/definitions/bundled';
 import type { HttpResponse } from '../../../../../specs/semantic-driver.ts';
-import { newId, routeOf } from '../../../src/route/route.ts';
+import { seedLegacyGroup } from './identity-epoch.ts';
 import { createSemanticDriver, type SemanticOutcomeDriver } from '../outcome-driver.ts';
 
 export const quotedKey = () => `"${randomUUID()}"`;
@@ -35,7 +34,6 @@ export const merge = (d: SemanticOutcomeDriver, subjects: string[], key = quoted
   d.request('acceptor', 'POST', '/v1/subjects:merge', { subjects }, { 'Idempotency-Key': key });
 
 export function admitted(answer: HttpResponse) {
-  // This is deliberately the first identity assertion, before any missing producer load.
   expect(answer.status, `native POST /v1/subjects:merge: ${JSON.stringify(answer.body)}`).toBe(202);
   expect(answer.body).toEqual({ operation: { id: expect.any(String) } });
   const { id } = answer.body.operation as { id: string };
@@ -105,45 +103,8 @@ export async function personalSnapshot(d: SemanticOutcomeDriver) {
   ).rows;
 }
 
-/** Same migrated native population as support/identity-epoch.ts, in the SHARED driver's DB.
- * This seeds historical data, never bootstrap readiness, an ACK or a successful adapter.
- */
-export async function seedGroup(d: SemanticOutcomeDriver, root: string, members: number) {
-  const route = routeOf(root)!;
-  const ids = Array.from({ length: members }, () => newId(route)).sort();
-  const tx = await d.fixtures.pool.connect();
-  try {
-    await tx.query('BEGIN');
-    await tx.query(
-      `INSERT INTO semantic.subject
-      (route,subject_id,type,recorded_transaction_id,current_facts,current_release)
-      SELECT $1,id,'schema:Book',$3,0,$4 FROM unnest($2::uuid[]) id`,
-      [route, ids, randomUUID(), bundledDigest],
-    );
-    await tx.query(
-      `INSERT INTO semantic.revision(route,subject_id,revision,kind,release,recorded_transaction_id)
-      SELECT $1,id,v.revision,v.kind,$3,$4 FROM unnest($2::uuid[]) id
-      CROSS JOIN (VALUES (1,'create'),(2,'merge')) v(revision,kind)`,
-      [route, ids, bundledDigest, randomUUID()],
-    );
-    await tx.query(
-      `INSERT INTO semantic.redirect(route,subject_id,sequence,target,recorded_transaction_id)
-      SELECT $1,id,1,$3,$4 FROM unnest($2::uuid[]) id`,
-      [route, ids, root, randomUUID()],
-    );
-    await tx.query(
-      `INSERT INTO semantic.merge_member(route,subject_id,member_id,phase,cursor)
-      SELECT $1,$3,id,'done','[]'::jsonb FROM unnest($2::uuid[]) id`,
-      [route, ids, root],
-    );
-    await tx.query('COMMIT');
-  } catch (error) {
-    await tx.query('ROLLBACK');
-    throw error;
-  } finally {
-    tx.release();
-  }
-  return ids;
+export function seedGroup(d: SemanticOutcomeDriver, root: string, members: number) {
+  return seedLegacyGroup({ admin: d.fixtures.pool }, root, members, 'schema:Book');
 }
 
 /** Revoke through native Accounts grant administration, using the driver's actual governor. */

@@ -4,11 +4,12 @@ import { fromPlainText } from '@rezics/document';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import sharp, { type Metadata } from 'sharp';
 import type { ImageFixture, Source, Container } from '../../../../../specs/content-media-driver.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
+import { bootstrapRelease } from '../../../src/semantic/definitions.ts';
 import { threadTarget } from '../../../src/content/commands.ts';
-import { newId, partitionOf, routeOf } from '../../../src/route/route.ts';
-import { readPartition } from '../../../src/partition/partition.ts';
-import { mediaParentBoard } from '../../../src/content/media-parent.ts';
+import { newId, partitionOf } from '../../../src/route/route.ts';
+import { encodeReceiptKey } from '../../../src/command/receipt-key.ts';
+import { testReceiptKeys } from '../../support/receipt-keys.ts';
+import { installRealmMember, provisionNativeDiscussionPlace } from './native-board-host.ts';
 import { createWriteRateLimiter } from '../../../src/access/write-rate.ts';
 import { createKernel } from '../../../src/http/kernel.ts';
 import { principalCommandIdentity } from '../../../src/command/command.ts';
@@ -73,7 +74,7 @@ export async function imageSource(kind: ImageFixture): Promise<Source> {
   };
 }
 
-/** Provision the real Realm board and its catalogue grants through Kernel HTTP. */
+/** Create real same-partition and remote media containers through one public Realm. */
 export async function provisionMediaContainers(
   system: ContentSystem,
   options: { namespace?: string } = {},
@@ -83,125 +84,11 @@ export async function provisionMediaContainers(
 }> {
   const author = system.actors.author;
   await bootstrapRelease(system.database.pool, bundledRelease);
-  async function command(path: string, body: Record<string, unknown>, method = 'POST', match?: string) {
-    const { response } = await system.transport.capture(
-      new Request(`https://content.test${path}`, {
-        method,
-        headers: {
-          authorization: `Bearer ${author.bearer}`,
-          'content-type': 'application/json',
-          'idempotency-key': JSON.stringify(crypto.randomUUID()),
-          ...(match ? { 'if-match': JSON.stringify(match) } : {}),
-        },
-        body: JSON.stringify(body),
-      }),
-    );
-    if (!response.ok)
-      throw new Error(`Media fixture ${method} ${path} failed (${response.status}): ${await response.text()}`);
-    return response.json();
-  }
-  const { realm } = await command('/v1/realms', {
-
-    title: 'Media fixture realm',
-    visibility: 'public',
-    contextId: GLOBAL_CONTEXT,
+  const { realmId } = await provisionNativeDiscussionPlace(system.kernel, system.database.pool, author, {
+    label: 'Media fixture',
   });
-  const { subject: scheme } = await command('/v1/subjects', {
-    type: 'skos:ConceptScheme',
-    labels: { en: 'Media fixture scheme' },
-  });
-  const { subject: concept } = await command('/v1/subjects', {
-    type: 'skos:Concept',
-    labels: { en: 'Media fixture concept' },
-    statements: {
-      'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
-    },
-  });
-  await command(`/v1/realms/${realm.realmId}/boardScheme`, { schemeId: scheme.id }, 'PUT', realm.headRevisionId);
-  const { board } = await command(`/v1/realms/${realm.realmId}/audiences`, {
-    conceptId: concept.id,
-    title: 'Media fixture board',
-    visibility: 'published',
-  });
+  await installRealmMember(system.database.pool, realmId, system.actors.other.actor.accountId);
   const posts = new Map<string, { id: string; revisionId: string }>();
-  async function threadFailureFacts(key: string): Promise<Record<string, unknown>> {
-    const target = threadTarget(system.routeKey, author.actor.accountId, key);
-    const facts: Record<string, unknown> = { key, boardId: board.id, threadId: target.id, threadRoute: target.route };
-    const observe = async (name: string, read: () => Promise<unknown>) => {
-      try {
-        facts[name] = await read();
-      } catch (error) {
-        facts[name] = { error: error instanceof Error ? error.name : 'unknown' };
-      }
-    };
-    // Failure-only observations never replace the original response or provide permission.
-    await observe(
-      'boardReadStatus',
-      async () =>
-        (
-          await system.transport.capture(
-            new Request(`https://content.test/v1/audiences/${encodeURIComponent(board.id)}`, {
-              headers: { authorization: `Bearer ${author.bearer}` },
-            }),
-          )
-        ).response.status,
-    );
-    const boardRoute = routeOf(board.id);
-    if (boardRoute !== null) {
-      const client = await system.database.pool.connect();
-      try {
-        await observe('boardPartition', async () => {
-          const current = await readPartition(client, partitionOf(boardRoute));
-          return current ? { writeState: current.writeState, epoch: current.epoch } : null;
-        });
-        await observe(
-          'boardRow',
-          async () =>
-            (
-              await client.query(
-                `SELECT visibility,purpose,realm_id FROM content.board WHERE route=$1 AND board_id=$2`,
-                [boardRoute, board.id],
-              )
-            ).rows[0] ?? null,
-        );
-        await observe('boardParent', async () => {
-          const current = await mediaParentBoard(client, board.id);
-          return {
-            kind: current.kind,
-            visibility: current.visibility,
-            availability: current.availability,
-            realmId: current.realm_id,
-            purpose: current.purpose,
-          };
-        });
-      } finally {
-        client.release();
-      }
-    }
-    await observe(
-      'threadExists',
-      async () =>
-        (
-          await system.database.pool.query('SELECT 1 FROM content.thread WHERE route=$1 AND thread_id=$2', [
-            target.route,
-            target.id,
-          ])
-        ).rows.length === 1,
-    );
-    const principal = principalCommandIdentity(author.actor).principal;
-    await observe(
-      'receiptExists',
-      async () =>
-        (
-          await system.database.pool.query(
-            `SELECT 1 FROM core.receipt WHERE partition_no=$1 AND principal_kind=$2 AND principal_id=$3
-       AND command_kind='content.thread.create' AND idempotency_key=$4`,
-            [partitionOf(target.route), principal.kind, principal.id, key],
-          )
-        ).rows.length === 1,
-    );
-    return facts;
-  }
   async function create(key: string): Promise<Container> {
     const { response } = await system.transport.capture(
       new Request('https://content.test/v1/threads', {
@@ -216,22 +103,13 @@ export async function provisionMediaContainers(
           body: fromPlainText('Media fixture post'),
           licence: 'MIT',
           subjectIds: [],
-          boardId: board.id,
+          placeId: realmId,
           visibility: 'published',
         }),
       }),
     );
-    if (response.status !== 201) {
-      const original = await response.text();
-      const points =
-        response.status === 404
-          ? await threadFailureFacts(key).catch((error: unknown) => ({
-              diagnosticError: error instanceof Error ? error.name : 'unknown',
-            }))
-          : null;
-      const facts = points === null ? '' : `; fixture points=${JSON.stringify(points)}`;
-      throw new Error(`Media fixture thread creation failed (${response.status}): ${original}${facts}`);
-    }
+    if (response.status !== 201)
+      throw new Error(`Media fixture thread creation failed (${response.status}): ${await response.text()}`);
     const { thread } = await response.json();
     posts.set(thread.id, { id: thread.firstPost.id, revisionId: thread.firstPost.revisionId });
     return { id: thread.id, route: thread.route, partition: partitionOf(thread.route) };
@@ -270,6 +148,7 @@ export async function mediaGrowthFixture(
     pool: db.pool,
     routeKey: system.routeKey,
     tokens: system.tokenKeys,
+    receiptKeys: testReceiptKeys(),
     clock,
     access: () => system.access,
     content: { cursorNow: () => clock().getTime() },
@@ -467,7 +346,12 @@ export async function mediaGrowthFixture(
           principal_kind: identity.principal.kind,
           principal_id: identity.principal.id,
           command_kind: 'content.media.reserve',
-          idempotency_key: `growth-distractor-${ordinal}`,
+          idempotency_key: encodeReceiptKey(
+            testReceiptKeys(),
+            'content.media.reserve',
+            identity.principal,
+            `growth-distractor-${ordinal}`,
+          ),
           request_digest:
             '\\x' +
             createHash('sha256')
@@ -553,9 +437,7 @@ export async function mediaGrowthFixture(
     },
     /** Fixed B, J=1, lineage, output widths and changed set; every write has a fresh key. */
     async operation(_database: GrowthDatabase, scale: number, repetition: number) {
-      const requestStart = requests.records.length;
-      const jobStart = jobs.records.length;
-      const key = `growth-${repetition}`;
+      const key = `growth-${scale}-${repetition}`;
       // Trusted command configuration ages this real reservation without caller
       // clock input or fixture lifecycle updates.
       configuredTime = '2030-01-01T00:00:00.000Z';
@@ -638,17 +520,22 @@ export async function mediaGrowthFixture(
         `SELECT idempotency_key FROM core.receipt
          WHERE partition_no=$1 AND principal_kind='account' AND principal_id=$2
            AND command_kind='content.post.create' AND idempotency_key=$3`,
-        [containers.remote.partition, system.actors.other.actor.accountId, `${key}-remote-reference`],
+        [
+          containers.remote.partition,
+          system.actors.other.actor.accountId,
+          encodeReceiptKey(
+            testReceiptKeys(),
+            'content.post.create',
+            principalCommandIdentity(system.actors.other.actor).principal,
+            `${key}-remote-reference`,
+          ),
+        ],
       );
       const links = await db.admin.query(
         'SELECT revision_id FROM content.revision WHERE route=$1 AND media_ids @> $2::uuid[]',
         [containers.remote.route, [staged.id]],
       );
       if (losing.rows.length || links.rows.length) throw new Error('Growth losing claim left durable reference state');
-      await Bun.write(
-        new URL(`../../../../../.temp/media-growth-sql-${scale}.json`, import.meta.url),
-        JSON.stringify({ requests: requests.records.slice(requestStart), jobs: jobs.records.slice(jobStart) }),
-      );
     },
     async collectChanged(_database: GrowthDatabase, scale: number) {
       const result = await collection.collectPartition(container.partition, scale);
@@ -748,7 +635,12 @@ export async function seedMediaCommandHistory(
               principal_kind: 'account',
               principal_id: principal,
               command_kind: kind,
-              idempotency_key: `growth-history-${ordinal}`,
+              idempotency_key: encodeReceiptKey(
+                testReceiptKeys(),
+                kind,
+                { kind: 'account', id: principal },
+                `growth-history-${ordinal}`,
+              ),
               request_digest: Buffer.alloc(32),
               response: {},
             },

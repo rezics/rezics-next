@@ -111,7 +111,7 @@ export interface Fixture {
   owner: Persona;
   other: Persona;
   moderator: Persona;
-  board: { id: string; route: number };
+  board: { id: string; route: number; placeId: string };
   privateBoard: { id: string; route: number };
   /** At least three distinct valid subject IDs, with no corresponding semantic rows. */
   subjectIds: string[];

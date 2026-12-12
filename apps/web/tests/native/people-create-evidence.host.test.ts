@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { expect } from 'bun:test';
 import { expect as playExpect } from 'playwright/test';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
 import {
@@ -8,24 +8,11 @@ import {
   loseCreationResponse,
   reviewAndCreate,
 } from './catalogue-creation-fixture.ts';
-import { startAuthStack } from './auth-stack.ts';
-import { startNativeWebStack } from './stack.ts';
+import { catalogueCreationSuite } from './catalogue-creation-suite.ts';
 
-setDefaultTimeout(900_000);
-let stack: Awaited<ReturnType<typeof startNativeWebStack>>;
-let auth: Awaited<ReturnType<typeof startAuthStack>>;
+const suite = catalogueCreationSuite('people-create-evidence');
 
-beforeAll(async () => {
-  stack = await startNativeWebStack();
-  auth = await startAuthStack(stack);
-}, 300_000);
-
-afterAll(async () => {
-  await auth?.stop();
-  await stack?.stop();
-}, 180_000);
-
-test('Person creation reviews grouped evidence, copies a reference, and retries unknown delivery with the same key', async () => {
+suite.test('Person creation reviews grouped evidence, copies a reference, and retries unknown delivery with the same key', async ({ stack, auth }) => {
   const { m } = await import('../../src/paraglide/messages.js');
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/people' });
   expect(journey.url).toBe(`${stack.web}/en/catalogue/people`);

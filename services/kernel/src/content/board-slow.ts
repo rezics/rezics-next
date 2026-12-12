@@ -308,11 +308,10 @@ async function reserveOnBoardHome(
            WHERE route=$1 AND board_id=$2 AND actor_key=$3`,
           [board.route, board.id, key, legacy.rows[0].posted_at],
         );
-        await client.query(`DELETE FROM content.publication_slow_actor WHERE route=$1 AND board_id=$2 AND actor_key=$3`, [
-          board.route,
-          board.id,
-          legacyKey,
-        ]);
+        await client.query(
+          `DELETE FROM content.publication_slow_actor WHERE route=$1 AND board_id=$2 AND actor_key=$3`,
+          [board.route, board.id, legacyKey],
+        );
       }
     }
     const actorResult = await client.query<{
@@ -335,14 +334,14 @@ async function reserveOnBoardHome(
     );
     const own = ownResult.rows[0] ? referenceFromRow(ownResult.rows[0]) : null;
     if (own) {
-      if (!sameDigest(own.requestDigest, digest))
+      if (own.state !== 'cancelled' && !sameDigest(own.requestDigest, digest))
         return { kind: 'blocked', error: new BoardSlowAdmissionUnavailableError() };
       if (own.state === 'complete' || own.state === 'pruning')
         return { kind: 'permit', reference: own, bodyAllowed: false };
       if (own.state === 'reserved' && own.securityEpisode !== mode.security_episode)
         return { kind: 'stale', reference: own };
       if (own.state === 'cancelled') {
-        // A canceled attempt is safe to re-arm at a new monotonic generation.
+        // A cancelled ticket proves rollback. The next generation may correct the body.
       } else if (own.state === 'reserved' || own.state === 'in_flight') {
         return { kind: 'permit', reference: own, bodyAllowed: true };
       } else {
@@ -404,7 +403,7 @@ async function reserveOnBoardHome(
          state='reserved',recovery_from_state=NULL,created_at=clock_timestamp(),
          updated_at=clock_timestamp(),completed_at=NULL
        WHERE content.publication_slow_permit.state='cancelled'
-         AND content.publication_slow_permit.request_digest=EXCLUDED.request_digest
+         AND content.publication_slow_permit.generation < EXCLUDED.generation
        RETURNING command_key`,
       permitValues(reference),
     );
@@ -467,8 +466,9 @@ async function activatePermit(pool: Pool, reference: PermitReference, deadline: 
     const modeEpisode = modeResult.rows[0]?.security_episode;
     const permitResult = await client.query<{ state: PermitState; security_episode: string }>(
       `SELECT state,security_episode::text FROM content.publication_slow_permit
-       WHERE route=$1 AND board_id=$2 AND actor_key=$3 AND command_key=$4 FOR UPDATE`,
-      [board.route, board.id, reference.actorKey, reference.commandKey],
+       WHERE route=$1 AND board_id=$2 AND actor_key=$3 AND command_key=$4
+         AND generation=$5::bigint AND request_digest=$6 FOR UPDATE`,
+      [board.route, board.id, reference.actorKey, reference.commandKey, reference.generation, reference.requestDigest],
     );
     const permit = permitResult.rows[0];
     if (!permit || permit.security_episode !== modeEpisode) return false;
@@ -674,7 +674,7 @@ async function resolvePermit(
       );
       const row = result.rows[0] ?? null;
       if (!row || row.generation !== reference.generation) {
-        if (row && row.generation > reference.generation) return row;
+        if (row && BigInt(row.generation) > BigInt(reference.generation)) return row;
         await client.query(
           `INSERT INTO content.publication_slow_ticket
             (route,command_key,generation,board_route,board_id,request_digest,command_kind,state)
@@ -1039,7 +1039,10 @@ export async function readBoardSlowMode(
   if (!Number.isFinite(nowMs)) throw new TypeError('Invalid board slow-mode read clock');
   const check =
     actor.kind === 'account'
-      ? await accessExplicitCheck(deps.access, actor, 'moderation:takedown', resource(placeId), { pool: deps.pool, deadline })
+      ? await accessExplicitCheck(deps.access, actor, 'moderation:takedown', resource(placeId), {
+          pool: deps.pool,
+          deadline,
+        })
       : null;
   return withConnection(deps.pool, async (connection) => {
     const client = deadlineClient(connection, deadline);

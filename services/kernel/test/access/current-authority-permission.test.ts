@@ -21,14 +21,11 @@ import { currentAuthorityOperands, startCurrentAuthorityWorker } from './support
 
 let native: NativeContentSystem | undefined;
 let worker: Awaited<ReturnType<typeof startCurrentAuthorityWorker>> | undefined;
-let relay: ReturnType<typeof Bun.serve> | undefined;
 afterEach(async () => {
   try {
     await worker?.close();
   } finally {
     worker = undefined;
-    relay?.stop(true);
-    relay = undefined;
     await native?.close();
     native = undefined;
   }
@@ -148,23 +145,12 @@ test('native parent and isolated worker retain current board sale authority and 
   );
   await value(call(author.bearer, `/v1/contentEditions/${edition.editionId}:publish`, 'POST', {}, '1'), 200);
 
-  const issuer = system.nativeAuth.verifier.issuer;
-  relay = Bun.serve({
-    hostname: '127.0.0.1',
-    port: 0,
-    fetch: (request) => system.nativeAuth.handler(new Request(`${issuer}${new URL(request.url).pathname}`, request)),
-  });
   worker = await startCurrentAuthorityWorker({
     databaseUrl: pool.options.connectionString!,
     authDatabaseUrl: system.database.authPool.options.connectionString!,
-    routeKey: Buffer.from(system.routeKey).toString('base64url'),
-    referenceKeys: {
-      current: system.tokenKeys.current,
-      keys: [...system.tokenKeys.keys].map(([id, key]) => [id, Buffer.from(key).toString('base64url')]),
-    },
-    issuer,
-    audience: system.nativeAuth.verifier.audience,
-    authRelay: `http://127.0.0.1:${relay.port}`,
+    auth: system.nativeAuth,
+    routeKey: system.routeKey,
+    referenceKeys: system.tokenKeys,
   });
   const child = worker;
   const parentAccess = realmAwareContentAccess(system.access);

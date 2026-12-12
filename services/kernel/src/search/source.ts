@@ -214,6 +214,7 @@ export interface SubjectSource {
     ids: readonly string[],
     deadline: number,
     bookPositions: BookSourcePositions,
+    subjectType?: 'schema:Book' | 'bf:Instance',
   ): Promise<ReadonlyMap<number, SubjectAnchorSnapshot>>;
   /** Complete native text and language fallback for simple catalogue pages. Null requests the full Source. */
   readCandidateTerms?(ids: readonly string[], deadline?: number): Promise<ReadonlyMap<number, SubjectSnapshot> | null>;

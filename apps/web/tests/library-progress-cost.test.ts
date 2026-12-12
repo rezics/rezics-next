@@ -88,7 +88,7 @@ test('reading progress stays within its bound as its pages and unit batches grow
             });
           }
           if (url.pathname === `/v1/progressSessions/${progressId}:record` && request.method === 'POST') {
-            expect(request.headers.get('idempotency-key')).toBe(idempotencyKey);
+            expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(idempotencyKey));
             const body = (await request.json()) as { revision?: number; add?: string[] };
             recordedAdd = body.add?.length ?? -1;
             expect(body.revision).toBe(1);

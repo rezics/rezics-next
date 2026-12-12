@@ -2317,7 +2317,8 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
         },
         detail: detail('follow_count.outgoing', 'follow:list'),
       },
-      async ({ actor, admission, job, set }) => {
+      async ({ actor, admission, job, request, set }) => {
+        if (new URL(request.url).searchParams.size) throw new ProblemError('invalid_request');
         const result = await admission.run('normal', job, () =>
           createFollowCountReads(config()).outgoing(actor, job.deadline),
         );
@@ -2347,7 +2348,8 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
         },
         detail: detail('follow_count.target', 'follow:list'),
       },
-      async ({ actor, params, admission, job, set }) => {
+      async ({ actor, params, admission, job, request, set }) => {
+        if (new URL(request.url).searchParams.size) throw new ProblemError('invalid_request');
         const result = await admission.run('normal', job, () =>
           createFollowCountReads(config()).target(actor, params, job.deadline),
         );

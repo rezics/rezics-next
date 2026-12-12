@@ -167,7 +167,9 @@ test('mounted literary visit re-reads bounded addresses and returns focus only t
     window.history.replaceState({}, '', `${editionAddress.pathname}${editionAddress.search}`);
     input = { ...editionInput, context, realm, view: 'overview' };
     await render();
-    expect(host.querySelector('[data-slot="literary-reader"] [data-type="bf:Instance"]')).not.toBeNull();
+    expect(host.querySelector('#literary-reader-title')?.textContent).toBe('Harbour, 2nd edition');
+    const shelf = host.querySelector<HTMLAnchorElement>('[data-slot="literary-reader"] footer a[href*="type="]')!;
+    expect(new URL(shelf.href).searchParams.get('type')).toBe('bf:Instance');
     expect(host.textContent).toContain('Harbour work');
 
     window.history.replaceState({}, '', `${returnTo.pathname}${returnTo.search}`);

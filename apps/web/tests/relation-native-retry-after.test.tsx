@@ -96,7 +96,7 @@ test('a rate-limited continuation keeps its window until a current owner retries
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
   const window = new Window({ url: 'https://rezics.test/' });
-  const restoreDomGlobals = installReactGlobals(window, {}, { preserveWritability: true });
+  const restoreDomGlobals = installReactGlobals(window, { scrollTo: () => undefined }, { preserveWritability: true });
   const held: { request: RelationGroupRequest; resolve(value: Section): void; reject(error: Error): void }[] = [];
   const start = await import('../.storybook/react-start');
   mock.module('@tanstack/react-start', () => start);

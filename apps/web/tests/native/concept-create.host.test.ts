@@ -1,10 +1,11 @@
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { expect } from 'bun:test';
 import type { Page } from 'playwright';
 import { candidateContext } from '../../src/subject/candidates.ts';
 import { subjectHref } from '../../src/subject/subject-href.ts';
 import {
+  creationJson,
   creationPosts,
   creationReadStatuses,
   expectExactCreationRetry,
@@ -13,31 +14,12 @@ import {
   reviewAndCreate,
   withCreationRevoked,
 } from './catalogue-creation-fixture.ts';
-import { startAuthStack } from './auth-stack.ts';
-import { startNativeWebStack } from './stack.ts';
+import { catalogueCreationSuite } from './catalogue-creation-suite.ts';
 
-setDefaultTimeout(900_000);
-let stack: Awaited<ReturnType<typeof startNativeWebStack>>;
-let auth: Awaited<ReturnType<typeof startAuthStack>>;
-
-beforeAll(async () => {
-  stack = await startNativeWebStack();
-  auth = await startAuthStack(stack);
-}, 300_000);
-
-afterAll(async () => {
-  await auth?.stop();
-  await stack?.stop();
-}, 180_000);
-
-async function json<T>(response: Response, action: string): Promise<T> {
-  const text = await response.text();
-  if (!response.ok) throw new Error(`${action} returned ${response.status}: ${text}`);
-  return (text ? JSON.parse(text) : {}) as T;
-}
+const suite = catalogueCreationSuite('concept-create');
 
 function candidateWrites() {
-  return stack.kernelRequests().filter((request) => {
+  return suite.stack.kernelRequests().filter((request) => {
     if (request.fixtureRequest || !request.body) return false;
     return request.method === 'POST' && request.url.includes('/candidates');
   });
@@ -54,7 +36,7 @@ async function confirmIdentity(page: Page, label: string) {
   await page.getByRole('button', { name: m.identity_intake_continue(), exact: true }).click();
 }
 
-test('eligible Concept create retries unknown delivery with the same key and recovers a known id', async () => {
+suite.test('eligible Concept create retries unknown delivery with the same key and recovers a known id', async ({ stack, auth }) => {
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/concept' });
   expect(journey.url).toBe(`${stack.web}/en/catalogue/concept`);
   const page = journey.context.pages().at(-1)!;
@@ -91,7 +73,7 @@ test('eligible Concept create retries unknown delivery with the same key and rec
   expect(await creationPosts(stack, recoveredLabel)).toHaveLength(1);
 });
 
-test('guest, unavailable observation, and revoked grant stay distinct from Concept creation', async () => {
+suite.test('guest, unavailable observation, and revoked grant stay distinct from Concept creation', async ({ stack, auth }) => {
   const guest = await (await auth.context('anonymous')).newPage();
   guest.setDefaultTimeout(30_000);
   await guest.goto(`${stack.web}/en/catalogue/concept`, { waitUntil: 'domcontentloaded' });
@@ -124,7 +106,7 @@ test('guest, unavailable observation, and revoked grant stay distinct from Conce
   });
 });
 
-test('an expired classification handoff still creates and never writes a classification', async () => {
+suite.test('an expired classification handoff still creates and never writes a classification', async ({ stack, auth }) => {
   const token = crypto.randomUUID();
   const journey = await auth.signIn('alice', {
     returnTo: `/en/catalogue/concept?classificationHandoff=${token}`,
@@ -146,9 +128,9 @@ test('an expired classification handoff still creates and never writes a classif
   expect(candidateWrites()).toHaveLength(0);
 });
 
-test('an acknowledged detour resumes by UUID and returns a fresh suggestion without a classification write', async () => {
+suite.test('an acknowledged detour resumes by UUID and returns a fresh suggestion without a classification write', async ({ stack, auth }) => {
   const sourceLabel = `Native classification source ${crypto.randomUUID().slice(0, 8)}`;
-  const source = await json<{ subject: { id: string } }>(
+  const source = await creationJson<{ subject: { id: string } }>(
     await stack.kernel(
       '/v1/subjects',
       {

@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, setDefaultTimeout, test } from 'bun:test';
+import { describe, expect } from 'bun:test';
+import { nativeSuite } from './native-suite.ts';
 import type { Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
 import { bundledDigest } from '@rezics/definitions/bundled';
@@ -7,8 +8,6 @@ import { m } from '../../src/paraglide/messages.js';
 import { startAuthStack, type AuthJourney, type NativeAuthStack } from './auth-stack.ts';
 import { startNativeWebStack, type NativeWebStack } from './stack.ts';
 import { createSubject, hydrate } from './catalogue-relations-fixture.ts';
-
-setDefaultTimeout(900_000);
 
 const writeRateOverrides = JSON.stringify({
   'new-account': { write: { maximum: 1000, seconds: 60 } },
@@ -22,7 +21,7 @@ let auth: NativeAuthStack;
 let alice: AuthJourney;
 let series: { id: string; type: string; label: string };
 
-beforeAll(async () => {
+const test = nativeSuite(import.meta.filename, { setupMs: 600_000, testMs: 900_000 }, async () => {
   stack = await startNativeWebStack({ writeRateOverrides });
   const active = await stack.kernel('/v1/definitions/active');
   expect(active.status).toBe(200);
@@ -35,12 +34,7 @@ beforeAll(async () => {
   );
   auth = await startAuthStack(stack);
   alice = await auth.signIn('alice');
-}, 600_000);
-
-afterAll(async () => {
-  await auth?.stop();
-  await stack?.stop();
-}, 180_000);
+});
 
 function subjectPosts(label: string) {
   return stack.kernelRequests().filter((request) => {

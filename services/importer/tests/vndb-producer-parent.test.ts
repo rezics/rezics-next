@@ -244,25 +244,15 @@ test('unknown parent send, later endpoint and tuple fence keep one sealed envelo
     const oneParent = {
       'vndb/producers_relations': [{ id: 'p1', pid: 'p2', relation: 'par' }],
     };
-    const first = await seedCrossMedia(
-      await planCrossMediaSeed(families(oneParent)),
-      join(directory, 'state.sqlite'),
-      port(commands, { omitParent: true }),
-      undefined,
-      vndbSeed,
-    );
+    const plan = await planCrossMediaSeed(families(oneParent));
+    const path = join(directory, 'state.sqlite');
+    const first = await seedCrossMedia(plan, path, port(commands, { omitParent: true }), undefined, vndbSeed);
     const parent = commands.filter(
       (command) => command.op === 'propose' && command.statement.property.id === 'wdt:P749',
     );
     expect(parent).toHaveLength(1);
     expect(first.unresolved.some((row) => row.reason === 'unknown_delivery')).toBe(true);
-    await seedCrossMedia(
-      await planCrossMediaSeed(families(oneParent)),
-      join(directory, 'state.sqlite'),
-      port(commands),
-      undefined,
-      vndbSeed,
-    );
+    await seedCrossMedia(await planCrossMediaSeed(families(oneParent)), path, port(commands), undefined, vndbSeed);
     const replayed = commands.filter(
       (command) => command.op === 'propose' && command.statement.property.id === 'wdt:P749',
     );
@@ -271,19 +261,15 @@ test('unknown parent send, later endpoint and tuple fence keep one sealed envelo
     const missing = await planCrossMediaSeed(
       families({
         'vndb/producers': [{ id: 'p1', name: 'Authored studio', type: 'co' }],
-        'vndb/producers_relations': [{ id: 'p1', pid: 'p2', relation: 'par' }],
+        ...oneParent,
       }),
     );
     expect(missing.gaps.some((gap) => gap.record.pid === 'p2')).toBe(true);
     expect(missing.edges.some((edge) => edge.table === 'producers_relations')).toBe(false);
-    const resolved = await planCrossMediaSeed(
-      families({
-        'vndb/producers_relations': [{ id: 'p1', pid: 'p2', relation: 'par' }],
-      }),
-    );
+    const resolved = await planCrossMediaSeed(families(oneParent));
     expect(resolved.edges.some((edge) => edge.holder === 'p1' && edge.target === 'p2')).toBe(true);
     const fenced = await seedCrossMedia(
-      await planCrossMediaSeed(families(oneParent)),
+      resolved,
       join(directory, 'fence.sqlite'),
       port([], { fence: 'p1' }),
       undefined,

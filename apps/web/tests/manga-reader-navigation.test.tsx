@@ -1,3 +1,4 @@
+import './support/ensure-document.ts';
 import { expect, mock, test } from 'bun:test';
 import { m } from '../src/paraglide/messages.js';
 import { mangaReaderAddress } from '../src/features/catalogue/manga-reader/navigation';

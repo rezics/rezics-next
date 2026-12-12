@@ -68,67 +68,64 @@ function leaves(response: HttpResponse, overview = false) {
   });
   return { plan, reads: object(response.body.reads) };
 }
-async function board(conceptId: string, kind: Kind, visibility: 'published' | 'protected' = 'published') {
-  const result = await write('/v1/audiences', {
-    conceptId,
-    title: `Native ${kind} board`,
-    purpose: kind === 'review' ? 'reviews' : 'discussion',
-    visibility,
-  });
-  expect(result.status, JSON.stringify(result.body)).toBe(201);
-  const id = text(object(result.body.board).id);
-  await fixture.grant('steward', ['thread:create', 'board:read'], id);
-  return id;
-}
-async function contribution(
-  boardId: string,
-  kind: Kind,
-  title: string,
-  visibility: 'published' | 'draft' = 'published',
-) {
-  const result = await write('/v1/threads', {
-    boardId,
+
+// A live review is unique per author, Subject and place. Keep the editor an independent reader.
+const existingReviewers = ['alice', 'bob', 'outsider', 'acceptor', 'steward'] as const;
+const reviewers = new Set<string>();
+async function contribution(kind: Kind, title: string, visibility: 'published' | 'protected' | 'draft' = 'published') {
+  const body = {
+    placeId: PAGE_GLOBAL_CONTEXT,
+    subjectId: subject,
     kind,
     title,
     body: fromPlainText(`${title} opening body`),
     licence: 'MIT',
-    subjectIds: [subject],
     visibility,
-  });
+  };
+  const author = kind === 'review' ? existingReviewers[reviewers.size] : 'steward';
+  let result: HttpResponse;
+  if (author) result = await write('/v1/threads', body, author);
+  else {
+    const reader = await fixture.setup.registerReader(`reviewer${reviewers.size}`);
+    result = await reader.request('POST', '/v1/threads', body, discoveryKey());
+  }
   expect(result.status, JSON.stringify(result.body)).toBe(201);
-  return object(result.body.thread);
+  const thread = object(result.body.thread);
+  expect(thread).toMatchObject({ placeId: PAGE_GLOBAL_CONTEXT, kind, subjectIds: [subject], visibility });
+  if (kind === 'review') {
+    const authorId = text(thread.authorId);
+    expect(reviewers.has(authorId)).toBe(false);
+    reviewers.add(authorId);
+  }
+  return thread;
 }
 
 beforeAll(async () => {
   fixture = await createReleasedDiscoveryFixture({ version: 1, search: 'native' });
-  await fixture.grant('steward', ['board:create'], PAGE_GLOBAL_CONTEXT);
   subject = (await fixture.createSubject('schema:Book', 'Composed native discussion and review')).id;
-  const concept = await fixture.createSubject('skos:Concept', 'Native community topic');
-  const changes: { kind: 'board' | 'post'; id: string }[] = [];
+  const takedowns: string[] = [];
   const initiallyVisible: Record<Kind, string[]> = { discussion: [], review: [] };
   for (const kind of kinds) {
-    const discussions = kind === 'discussion' ? await board(concept.id, kind) : undefined;
     const count = kind === 'review' ? LITERARY_REVIEW_PREVIEW_LIMIT + 1 : 7;
     for (let index = 0; index < count; index++) {
-      const boardId = discussions ?? (await board(concept.id, kind));
-      const thread = await contribution(boardId, kind, `Public ${kind} ${index}`);
+      const thread = await contribution(kind, `Public ${kind} ${index}`);
       expected[kind].push(text(thread.id));
     }
     initiallyVisible[kind].push(...expected[kind]);
-    for (const target of ['board', 'post'] as const) {
-      const boardId = await board(concept.id, kind);
+    for (const target of ['thread', 'post'] as const) {
       const title = `Concealed ${kind} ${target}`;
-      const thread = await contribution(boardId, kind, title);
-      initiallyVisible[kind].push(text(thread.id));
-      concealed.push(text(thread.id), title, `${title} opening body`);
-      changes.push({ kind: target, id: target === 'board' ? boardId : text(object(thread.firstPost).id) });
+      const thread = await contribution(kind, title);
+      const id = text(thread.id);
+      const postId = text(object(thread.firstPost).id);
+      initiallyVisible[kind].push(id);
+      concealed.push(id, postId, title, `${title} opening body`);
+      takedowns.push(target === 'thread' ? `/v1/threads/${id}:takeDown` : `/v1/posts/${postId}:takeDown`);
     }
-    const protectedBoard = await board(concept.id, kind, 'protected');
-    const protectedThread = await contribution(protectedBoard, kind, `Protected ${kind}`);
-    concealed.push(text(protectedThread.id), `Protected ${kind}`, `Protected ${kind} opening body`);
-    const draftBoard = await board(concept.id, kind);
-    const draft = await contribution(draftBoard, kind, `Draft ${kind}`, 'draft');
-    concealed.push(text(draft.id), `Draft ${kind}`, `Draft ${kind} opening body`);
+    for (const visibility of ['protected', 'draft'] as const) {
+      const title = `Concealed ${kind} ${visibility}`;
+      const thread = await contribution(kind, title, visibility);
+      concealed.push(text(thread.id), text(object(thread.firstPost).id), title, `${title} opening body`);
+    }
   }
   // Only actual owner responses witness the default worker's progress; no SQL/effect runner or replacement Source.
   const deadline = Date.now() + 30_000;
@@ -143,15 +140,12 @@ beforeAll(async () => {
     }
   }
   // Current point authority must conceal these immediately, independently of projection removal.
-  for (const change of changes) {
-    await fixture.grant('steward', ['moderation:takedown'], change.id);
-    const result = await write(`/v1/${change.kind === 'board' ? 'boards' : 'posts'}/${change.id}:takeDown`, {
-      reason: 'Native current-disclosure control',
-    });
+  await fixture.grant('steward', ['moderation:takedown', 'moderation:hide'], PAGE_GLOBAL_CONTEXT);
+  for (const path of takedowns) {
+    const result = await write(path, { reason: 'Native current-disclosure control' });
     expect(result.status, JSON.stringify(result.body)).toBe(200);
   }
   hidden = (await fixture.createSubject('schema:Book', 'Hidden community subject')).id;
-  await fixture.grant('steward', ['moderation:hide'], hidden);
   expect((await write(`/v1/subjects/${hidden}:hide`, { reason: 'Native subject concealment control' })).status).toBe(
     200,
   );

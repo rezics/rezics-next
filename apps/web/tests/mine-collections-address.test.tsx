@@ -125,7 +125,9 @@ test('saved-address recovery escapes bounded context and offers localized explic
     expect(html).toContain(`href="/fr/library/collections?layout=${layout}"`);
   }
   const html = renderToStaticMarkup(<Recovery address={admit({ cursor, layout: 'bad-layout' })} />);
-  expect(html).toContain('<select name="layout"');
+  expect(html).toContain('role="combobox"');
+  expect(html).toMatch(/<input[^>]+name="layout" value="rows"/);
+  expect(html).toContain('action="/fr/library/collections" method="get"');
   expect(html).toContain('bad-layout');
   expect(html).not.toContain('name="cursor"');
   expect(html).not.toContain(cursor);

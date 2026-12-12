@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import { resumeIdentityEpochJob } from '../../src/semantic/identity-epoch-coordinator.ts';
 import { runCommand } from '../../src/command/command.ts';
 import {
   readIdentityPrearmCustodyPage,
@@ -28,7 +29,6 @@ import { partitionOf, routeOf } from '../../src/route/route.ts';
 import {
   cutoverFixture,
   libraryCutoverInput,
-  nativeCutoverCoordinator,
   withoutOwner,
 } from './support/identity-epoch-cutover.ts';
 import { digest, release } from './support/identity-epoch.ts';
@@ -181,9 +181,7 @@ test('The exact native admitted prearm directory remains boundedly readable and 
       (await readIdentityPrearmCustodyPage(f.pool, { job, after: null, limit: 1, allowance: allowance() }, context()))
         .status,
     ).toBe('unavailable');
-    await (
-      await nativeCutoverCoordinator()
-    )(f.pool, job);
+    await resumeIdentityEpochJob(f.pool, job);
     expect((await identityEpochStore().readJob(f.pool, job))?.state).toBe('published');
     for (let step = 0; step < 100; step++) {
       await stepIdentityEpochAdmission(f.pool, job);
@@ -404,9 +402,7 @@ test('The native colocated empty seal is retained without treating an absent dir
         identityEpochStore().admit(tx, { ...input, binding }),
       )
     ).value;
-    await (
-      await nativeCutoverCoordinator()
-    )(f.pool, job);
+    await resumeIdentityEpochJob(f.pool, job);
     for (let step = 0; step < 10; step++) await stepIdentityEpochAdmission(f.pool, job);
     let after: IdentityFrontier | null = null,
       cut: IdentityPrearmCustodyCut | null = null;
@@ -462,9 +458,7 @@ test('Retained custody refuses omitted original input coverage before issuing it
         identityEpochStore().admit(tx, { ...input, binding }),
       )
     ).value;
-    await (
-      await nativeCutoverCoordinator()
-    )(f.pool, job);
+    await resumeIdentityEpochJob(f.pool, job);
     for (let step = 0; step < 10; step++) await stepIdentityEpochAdmission(f.pool, job);
     const request = { job, after: null, limit: 1, allowance: allowance() };
     expect((await readIdentityPrearmCustodyPage(f.pool, request, context())).status).toBe('progress');

@@ -59,7 +59,7 @@ test('personal library view and state change stay within their bounds as entries
           });
         }
         if (url.pathname === `/v1/libraryEntries/${subjectId}` && request.method === 'PUT') {
-          expect(request.headers.get('idempotency-key')).toBe(idempotencyKey);
+          expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(idempotencyKey));
           expect(await request.json()).toEqual({ state: 'paused', revision: 3 });
           return Response.json({
             libraryEntry: {
@@ -72,7 +72,7 @@ test('personal library view and state change stay within their bounds as entries
           });
         }
         if (url.pathname === `/v1/libraryEntries/${subjectId}` && request.method === 'DELETE') {
-          expect(request.headers.get('idempotency-key')).toBe(idempotencyKey);
+          expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(idempotencyKey));
           expect(url.searchParams.get('revision')).toBe('3');
           return new Response(null, { status: 204 });
         }

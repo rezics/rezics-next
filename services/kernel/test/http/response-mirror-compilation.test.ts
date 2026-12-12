@@ -1,7 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
-import { Elysia, setupTypebox, t } from 'elysia';
+import { Elysia, setupTypebox, t, type AnySchema } from 'elysia';
 import { createMirror } from 'exact-mirror';
-import type { StaticDecode } from 'typebox';
 
 const compiledMembers: unknown[] = [];
 setupTypebox({
@@ -31,7 +30,7 @@ const json = (path: string, body: unknown) =>
   });
 
 test('response mirrors preserve closed refs, formats and unknown-field normalization', async () => {
-  const node = t.Union([
+  const node: AnySchema = t.Union([
     t.String(),
     t.Number(),
     t.Object({ label: t.Union([t.String(), t.Number()]) }),
@@ -39,7 +38,8 @@ test('response mirrors preserve closed refs, formats and unknown-field normaliza
     t.Record(t.String(), t.Ref('Node')),
   ]);
   const response = t.Object({ id: t.String({ format: 'uuid' }), left: t.Ref('Node'), right: t.Ref('Node') });
-  type ResponseBody = StaticDecode<typeof response, { Node: typeof node }>;
+  type NodeValue = string | number | { label: string | number } | NodeValue[] | { [key: string]: NodeValue };
+  type ResponseBody = { id: string; left: NodeValue; right: NodeValue };
   let result: ResponseBody & { extra?: string } = {
     id: '0192f3a0-6c1e-7b2a-9d4e-000000000001',
     left: { title: ['harbour', 7] },

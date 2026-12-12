@@ -1,31 +1,11 @@
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { expect } from 'bun:test';
 import { m } from '../../src/paraglide/messages.js';
 import type { Page } from 'playwright';
-import { expect as playExpect } from 'playwright/test';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
-import {
-  addCitationPart,
-  creationPosts,
-  expectExactCreationRetry,
-  loseCreationResponse,
-  reviewAndCreate,
-} from './catalogue-creation-fixture.ts';
-import { startAuthStack } from './auth-stack.ts';
-import { startNativeWebStack } from './stack.ts';
+import { addCitationPart, retryCreationWithCopiedCitation } from './catalogue-creation-fixture.ts';
+import { catalogueCreationSuite } from './catalogue-creation-suite.ts';
 
-setDefaultTimeout(900_000);
-let stack: Awaited<ReturnType<typeof startNativeWebStack>>;
-let auth: Awaited<ReturnType<typeof startAuthStack>>;
-
-beforeAll(async () => {
-  stack = await startNativeWebStack();
-  auth = await startAuthStack(stack);
-}, 300_000);
-
-afterAll(async () => {
-  await auth?.stop();
-  await stack?.stop();
-}, 180_000);
+const suite = catalogueCreationSuite('screen-create-review');
 
 async function addFact(page: Page, label: string) {
   const facts = page.getByRole('group', { name: 'Optional initial facts' });
@@ -34,7 +14,7 @@ async function addFact(page: Page, label: string) {
   return facts.locator('section').filter({ has: page.getByRole('heading', { name: label, exact: true }) });
 }
 
-test('Screen creation reviews grouped evidence, copies a reference, and retries unknown delivery with the same key', async () => {
+suite.test('Screen creation reviews grouped evidence, copies a reference, and retries unknown delivery with the same key', async ({ stack, auth }) => {
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/screen' });
   expect(journey.url).toBe(`${stack.web}/en/catalogue/screen`);
   const page = journey.context.pages().at(-1)!;
@@ -56,31 +36,13 @@ test('Screen creation reviews grouped evidence, copies a reference, and retries 
     .getByRole('group', { name: 'Citations 1', exact: true })
     .getByRole('textbox', { name: 'URL' })
     .fill(`https://example.org/language-source/${token}`);
-  await urlRefs.getByRole('button', { name: /Reuse this reference/ }).click();
-  const panel = page.locator('[data-fact-reuse]');
-  await panel.waitFor({ state: 'visible' });
-  await panel.getByRole('checkbox', { name: /language/ }).check();
-  await panel.getByRole('button', { name: 'Copy onto selected drafts', exact: true }).click();
-  const copy = languageRow.getByRole('group', { name: 'Citations 2', exact: true });
-  await playExpect(copy.getByRole('textbox', { name: 'URL' })).toHaveValue(source);
 
-  await loseCreationResponse(page, label, () => reviewAndCreate(page, m.screen_profile_review_title()));
-  await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
-  await page.waitForURL((url) => url.pathname.includes('/subjects/'));
-
-  const created = await creationPosts(stack, label);
-  expectExactCreationRetry(created);
-  const body = JSON.parse(created[0]!.body!) as {
-    type: string;
-    statements: Record<string, { rank?: string; references: { parts: { property: { id: string } }[] }[] }[]>;
-  };
-  expect(body.type).toBe('schema:Movie');
-  expect(body.statements['schema:url']?.[0]?.rank ?? 'normal').toBe('normal');
-  expect(body.statements['schema:url']?.[0]?.references[0]?.parts.map((part) => part.property.id)).toEqual([
-    'schema:url',
-    'schema:inLanguage',
-  ]);
-  const references = body.statements['schema:inLanguage']?.[0]?.references;
-  expect(references).toHaveLength(2);
-  expect(references?.[1]).toEqual(body.statements['schema:url']?.[0]?.references[0]);
+  await retryCreationWithCopiedCitation(stack, page, {
+    urlRefs,
+    languageRow,
+    source,
+    label,
+    reviewTitle: m.screen_profile_review_title(),
+    expectedType: 'schema:Movie',
+  });
 });

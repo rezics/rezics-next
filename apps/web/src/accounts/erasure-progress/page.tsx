@@ -1,51 +1,36 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocation } from '@tanstack/react-router';
+import { readerSessionSource, sessionStateSnapshot, type ReaderSessionSource } from '../../reader/lifetime';
 import { sessionQuery, useSession } from '../../session/query';
 import { routedId } from '../resource-access/data';
 import { readAccountErasure } from './actions';
 import { ErasureProgressView } from './view';
 import { ErasureReader } from './reader';
 
-const serverSessionRead = () => undefined;
-
 export function AccountErasurePage({ accountId }: { accountId: string }) {
   const session = useSession();
   const client = useQueryClient();
   const location = useLocation();
-  const subscribe = useCallback(
-    (changed: () => void) =>
-      client.getQueryCache().subscribe((event) => {
-        if (event.query.queryKey.length === 1 && event.query.queryKey[0] === sessionQuery.queryKey[0]) changed();
-      }),
-    [client],
-  );
-  // Observe the existing query without another initial read. Errors can have no session data at all.
-  const sessionRead = useSyncExternalStore(
-    subscribe,
-    () => client.getQueryState(sessionQuery.queryKey),
-    serverSessionRead,
-  );
+  // Observe the managed session without starting a second discovery request.
+  const source = readerSessionSource(client);
+  const revision = useSyncExternalStore(source.subscribe, source.snapshot, source.serverSnapshot);
+  const sessionRead = sessionStateSnapshot(client);
   const reading = sessionRead?.fetchStatus !== undefined && sessionRead.fetchStatus !== 'idle';
-  const failed = sessionRead?.status === 'error';
+  const failed = sessionRead?.status === 'error' || sessionRead?.isInvalidated;
   const returnTo = location.publicHref;
   const viewerId = session.state === 'signed-in' && routedId(session.subject) ? session.subject : null;
-  const binding = sessionRead?.data;
+  const binding = source.read();
   const current =
-    !reading &&
-    !failed &&
-    sessionRead?.status === 'success' &&
-    routedId(accountId) &&
-    viewerId !== null &&
-    binding?.state === 'signed-in' &&
-    binding.subject === viewerId;
+    routedId(accountId) && viewerId !== null && binding?.state === 'signed-in' && binding.subject === viewerId;
   const unavailable = failed || session.state === 'unavailable' || (session.state === 'signed-in' && !current);
   return current ? (
     <BoundErasure
-      key={`${accountId}:${viewerId}:${sessionRead.dataUpdateCount}:${sessionRead.errorUpdateCount}`}
+      key={`${accountId}:${viewerId}:${revision}`}
       accountId={accountId}
       viewerId={viewerId}
-      binding={binding}
+      source={source}
+      revision={revision}
       returnTo={returnTo}
     />
   ) : (
@@ -76,38 +61,41 @@ export function AccountErasurePage({ accountId }: { accountId: string }) {
 function BoundErasure({
   accountId,
   viewerId,
-  binding,
+  source,
+  revision,
   returnTo,
 }: {
   accountId: string;
   viewerId: string;
-  binding: NonNullable<ReturnType<typeof useSession>>;
+  source: ReaderSessionSource;
+  revision: number;
   returnTo: string;
 }) {
-  const client = useQueryClient();
-  const active = useRef(false);
-  const [reader] = useState(
-    () =>
-      new ErasureReader(
-        { accountId, viewerId },
-        () => readAccountErasure({ data: { accountId, viewerId } }),
-        () => {
-          const read = client.getQueryState(sessionQuery.queryKey);
-          return active.current && read?.status === 'success' && read.fetchStatus === 'idle' && read.data === binding;
-        },
-      ),
-  );
+  // Distinct providers can have the same viewer and revision. Never reuse a reader across sources.
+  const { reader, lifetime } = useMemo(() => {
+    const lifetime = { mount: AbortSignal.abort() };
+    const reader = new ErasureReader(
+      { accountId, viewerId },
+      () => readAccountErasure({ data: { accountId, viewerId }, signal: lifetime.mount }),
+      () => !lifetime.mount.aborted && source.snapshot() === revision && source.read()?.subject === viewerId,
+    );
+    return { reader, lifetime };
+  }, [accountId, viewerId, source, revision]);
   useEffect(() => {
-    active.current = true;
+    const mount = new AbortController();
+    lifetime.mount = mount.signal;
     // Invalidate immediately, including a session loss and recovery batched into one React render.
-    const unsubscribe = client.getQueryCache().subscribe(() => reader.clearIfStale());
-    void reader.reload();
+    const unsubscribe = source.subscribe(() => reader.clearIfStale());
+    // Defer dispatch until a StrictMode effect reconnect has released its first mount.
+    queueMicrotask(() => {
+      if (!mount.signal.aborted) void reader.reload();
+    });
     return () => {
-      active.current = false;
+      mount.abort();
       unsubscribe();
       reader.clear();
     };
-  }, [client, reader]);
+  }, [source, reader, lifetime]);
   const page = useSyncExternalStore(reader.subscribe, reader.snapshot, reader.snapshot);
   return <ErasureProgressView page={page} returnTo={returnTo} reload={() => void reader.reload()} />;
 }

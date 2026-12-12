@@ -22,7 +22,7 @@ type WebsiteDiscovery = {
 export async function walkWebsiteIdentity(
   stack: { issuer: string; web: string; kernel?: string },
   account: { email: string; password: string },
-  bindings?: Record<string, string>,
+  bindings?: Record<string, string | undefined>,
 ): Promise<{ bearer: string; accountId: string }> {
   let stage = 'stack binding';
   try {

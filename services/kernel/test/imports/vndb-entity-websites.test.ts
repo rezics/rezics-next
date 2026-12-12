@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,9 +8,7 @@ import {
   seedCrossMedia,
 } from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { identitySupport } from './identity-fixture.ts';
-import { openApiObserver } from './api-observer.ts';
-import { openApiRuntime } from './api-runtime.ts';
+import { openCrossMediaRuntime, openTrustedEditor } from './cross-media-fixture.ts';
 
 const globalContext = GLOBAL_CONTEXT;
 
@@ -94,32 +91,10 @@ async function authoredDump(directory: string, staffSecond = 'https://example.or
 }
 
 test('production operator imports authored VNDB staff, producer and release websites through ordinary accept and current reads', async () => {
-  const previous = process.env.TMPDIR;
-  const runtime = await (async () => {
-    process.env.TMPDIR = tmpdir();
-    try {
-      return await openApiRuntime({ batchRecords: 8, maxFields: 64, maxRecordBytes: 65536 });
-    } finally {
-      if (previous === undefined) delete process.env.TMPDIR;
-      else process.env.TMPDIR = previous;
-    }
-  })();
+  const runtime = await openCrossMediaRuntime();
   const directory = await mkdtemp(join(tmpdir(), 'vndb-entity-websites-native-'));
   try {
-    const tier = await runtime.request(
-      `/v1/accounts/${runtime.identity.governance.accountId}:setRateTier`,
-      { key: randomUUID(), tier: 'trusted' },
-      identitySupport(runtime.identity).managementBearer,
-    );
-    expect(tier.status).toBe(200);
-    const editor = await openApiObserver(runtime);
-    const grant = await editor.http('/v1/grants', {
-      resource: { route: 0, id: globalContext },
-      subject: { kind: 'account', id: runtime.identity.governance.accountId },
-      actions: ['context:accept', 'context:adopt'],
-      valid: '(,)',
-    });
-    expect(grant.status).toBe(201);
+    const editor = await openTrustedEditor(runtime);
     const path = join(directory, 'importer.sqlite');
     const firstPlan = await planCrossMediaSeed(await authoredDump(directory));
     expect(firstPlan.entities.vndb.some((row) => row.key === 'p9')).toBe(false);

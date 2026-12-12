@@ -292,6 +292,6 @@ test('Literary corrections retain untouched evidence and exact per-field keys wh
   const proposals = fixture.calls.filter((call) => call.path.endsWith('/candidates') && call.method === 'POST');
   expect(proposals).toHaveLength(2);
   expect(proposals[0]!.body).toEqual({ statement: drafts[0]!.statement });
-  expect(proposals[1]!.key).toBe(drafts[1]!.command!.key);
+  expect(proposals[1]!.key).toBe(JSON.stringify(drafts[1]!.command!.key));
   expect(fixture.publicRead()).toEqual(baseline);
 });

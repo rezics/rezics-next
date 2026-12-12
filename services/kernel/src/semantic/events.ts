@@ -77,6 +77,7 @@ export const LINK_KEYS_CHANGED = 'com.rezics.semantic.links.keys-changed.v1' as 
 export const LINKS_VISIBILITY_CHANGED = 'com.rezics.semantic.links.visibility-changed.v1' as const;
 export const LINKS_PROJECTED = 'com.rezics.semantic.links.projected.v1' as const;
 export const RELATION_PUBLICATION_PROGRESS = 'com.rezics.semantic.relation-publication.progress.v1' as const;
+export const IDENTITY_PUBLIC_CAPTURE_PROGRESS = 'com.rezics.semantic.identity-public-capture.progress.v1' as const;
 export const IDENTITY_SCOPE_RETIREMENT = 'com.rezics.semantic.identity-scope.retirement.v1' as const;
 export const IDENTITY_SCOPE_NATIVE_ASSOCIATED = 'com.rezics.semantic.identity-scope.native-associated.v1' as const;
 export const IDENTITY_SCOPE_DIRECTORY_ENROLLED = 'com.rezics.semantic.identity-scope.directory-enrolled.v1' as const;
@@ -153,6 +154,19 @@ export const SEMANTIC_EVENTS = {
       after: Type.Integer({ minimum: 0, maximum: 4095 }),
       limit: Type.Integer({ minimum: 1, maximum: 200 }),
       unannouncedOnly: Type.Optional(Type.Literal(true)),
+    },
+    { additionalProperties: false },
+  ),
+  [IDENTITY_PUBLIC_CAPTURE_PROGRESS]: Type.Object(
+    {
+      captureId: UUID,
+      version: Type.String({ pattern: '^[1-9][0-9]*$' }),
+      phase: Type.Union([
+        Type.Literal('opened'),
+        Type.Literal('exported'),
+        Type.Literal('advanced'),
+        Type.Literal('completed'),
+      ]),
     },
     { additionalProperties: false },
   ),

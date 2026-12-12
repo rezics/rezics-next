@@ -175,7 +175,7 @@ export interface ReleasedDiscoveryFixture {
   readonly platform: Prerequisite;
   readonly setup: {
     openFeatures(groups: readonly ReleasedDiscoveryFeature[]): Promise<void>;
-    registerReader(name: string): Promise<void>;
+    registerReader(name: string): Promise<DiscoveryScopedTransport>;
     realmCreation(persona: DiscoveryAccountName): Promise<void>;
   };
   reviewedCatalogueOperator(persona: 'alice' | 'bob'): Promise<ReturnType<typeof createImportTransport>>;
@@ -224,6 +224,7 @@ export interface ReleasedDiscoveryFixture {
   catchUp(subjects: readonly CreatedSubject[]): Promise<void>;
   /** Run the installed owner-index workflow and native Everything capture for one named account. */
   prepareOwnerIndex(persona: DiscoveryAccountName): Promise<void>;
+  prepareCollectionSource(persona: DiscoveryAccountName, collectionId: string): Promise<void>;
   /** Existing native grant administration, for current-disclosure acceptance controls. */
   grant(persona: Persona, actions: string[], resourceId: string): Promise<void>;
   /** Grant ordinary action scopes to one of this fixture's authenticated owner accounts. */
@@ -283,6 +284,16 @@ export async function createReleasedDiscoveryFixture(
   const requireOpen = () => {
     if (closed) throw new Error('Released discovery fixture is closed');
   };
+  function accountTransport(account: Account): DiscoveryScopedTransport {
+    return Object.freeze({
+      accountId: account.accountId,
+      request: async (method, path, body, headers) => {
+        requireOpen();
+        await flushNativeClock();
+        return driver.fixtures.send(account, method, path, body, headers);
+      },
+    } satisfies DiscoveryScopedTransport);
+  }
   let frozenAt: number | undefined;
   // This same function remains callable by native cleanup after the public controls close.
   const kernelClock: KernelClock = () => new Date(frozenAt ?? systemClock().getTime());
@@ -484,7 +495,10 @@ export async function createReleasedDiscoveryFixture(
         );
         return rows[0];
       });
-      if (!source) return;
+      if (source) await prepareSource(accountId, source.collectionId);
+    };
+    const prepareSource = async (accountId: string, collectionId: string) => {
+      requireOpen();
       const work = await ownerIndexClient();
       // One admitted writer change can restart the raw capture from its actual beginning.
       for (let turn = 0; turn < 24; turn++) {
@@ -494,13 +508,13 @@ export async function createReleasedDiscoveryFixture(
             workflowID: `${CANONICAL_SOURCE_WORKFLOW}:released-discovery:${randomUUID()}`,
             queueName: 'workflows',
           },
-          { accounts: [accountId], collectionId: source.collectionId },
+          { accounts: [accountId], collectionId },
         );
         const state = await handle.getResult();
         if (state === 'ready') return;
-        if (state !== 'more') throw new Error(`Native fixture Everything preparation returned ${state}`);
+        if (state !== 'more') throw new Error(`Native fixture Source preparation returned ${state}`);
       }
-      throw new Error('Native fixture Everything preparation did not converge');
+      throw new Error('Native fixture Source preparation did not converge');
     };
     const prepareOwnerIndex: ReleasedDiscoveryFixture['prepareOwnerIndex'] = async (persona) => {
       requireOpen();
@@ -1049,7 +1063,7 @@ export async function createReleasedDiscoveryFixture(
         openFeatures: (groups) => driver.fixtures.openFeatures(groups),
         async registerReader(name) {
           requireOpen();
-          await driver.fixtures.person(name);
+          return accountTransport(await driver.fixtures.person(name));
         },
         async realmCreation(persona) {
           requireOpen();
@@ -1061,14 +1075,7 @@ export async function createReleasedDiscoveryFixture(
         requireOpen();
         if (persona !== 'alice' && persona !== 'bob') throw new Error('Scope variants require Alice or Bob');
         const account = await driver.fixtures.scopeVariant(personas[persona], scopes);
-        return Object.freeze({
-          accountId: account.accountId,
-          request: async (method, path, body, headers) => {
-            requireOpen();
-            await flushNativeClock();
-            return driver.fixtures.send(account, method, path, body, headers);
-          },
-        } satisfies DiscoveryScopedTransport);
+        return accountTransport(account);
       },
       async inspect(sql, values) {
         requireOpen();
@@ -1270,6 +1277,7 @@ export async function createReleasedDiscoveryFixture(
         }
       },
       prepareOwnerIndex,
+      prepareCollectionSource: (persona, collectionId) => prepareSource(personas[persona].accountId, collectionId),
       close: async (deadline) => {
         closeDeadline ??= deadline;
         closed = true;

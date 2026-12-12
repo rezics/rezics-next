@@ -376,7 +376,6 @@ function DynamicCollectionPageLifetime({
             revision={current.revision}
             title={current.title}
             description={current.description}
-            kindLabel={m.collection_presentation_dynamic()}
             visibility={current.visibility}
             readCurrent={readCurrent}
             onRead={(next) => {

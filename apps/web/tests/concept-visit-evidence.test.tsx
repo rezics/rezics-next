@@ -126,6 +126,7 @@ async function mounted(
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const { sessionQuery } = await import('../src/session/query');
   const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
   const { setLocale } = await import('../src/paraglide/runtime.js');
@@ -150,7 +151,7 @@ async function mounted(
       client,
       render: async (node) => {
         await act(async () => {
-          root.render(h(QueryClientProvider, { client }, node));
+          root.render(h(QueryClientProvider, { client }, h(PageVisitBinding, { children: node })));
         });
         await act(tick);
       },

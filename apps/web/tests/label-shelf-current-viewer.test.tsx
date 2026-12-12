@@ -124,6 +124,7 @@ test('The actual named-label Library renders private FULL assignments and remove
     if (assignmentOverride && url.searchParams.has('cursor'))
       return Response.json({ code: assignmentOverride.code }, { status: assignmentOverride.status });
     const sequence = ++serial;
+
     const response = Response.json({
       label: { id: label, name: name(subject), revision: 3 },
       assignments: [
@@ -162,7 +163,8 @@ test('The actual named-label Library renders private FULL assignments and remove
       );
     return response;
   }) as typeof fetch;
-  const { QueryClient, QueryClientProvider, notifyManager } = await import('@tanstack/react-query');
+  const { QueryClient, notifyManager } = await import('@tanstack/react-query');
+  const { LibraryQueryProvider } = await import('./helpers/library-query');
   const { createMemoryHistory, createRootRouteWithContext, createRouter, Outlet, RouterProvider } =
     await import('@tanstack/react-router');
   const { sessionQuery, exposureQuery } = await import('../src/session/query');
@@ -196,14 +198,17 @@ test('The actual named-label Library renders private FULL assignments and remove
   notifyManager.setScheduler((callback) => callback());
   const base = createRootRouteWithContext<{ queryClient: typeof client }>()({ component: Outlet });
   Route.update({ id: '/library/', path: '/library/', getParentRoute: () => base } as never);
+  const { parseSearch, stringifySearch } = await import('../src/router-search');
   const router = createRouter({
+    parseSearch,
+    stringifySearch,
     routeTree: base.addChildren([Route]),
     context: { queryClient: client },
     history: createMemoryHistory({ initialEntries: [address.replace('/en/', '/')] }),
   });
   const host = window.document.createElement('div') as unknown as HTMLDivElement;
   window.document.body.append(host);
-  const tree = () => createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router }));
+  const tree = () => createElement(LibraryQueryProvider, { client }, createElement(RouterProvider, { router }));
   let root: ReturnType<typeof hydrateRoot> | undefined;
   const input = {
     labelId,
@@ -428,6 +433,7 @@ test('The actual named-label Library renders private FULL assignments and remove
     await act(async () => {
       await navigate(display);
     });
+
     expect(serial).toBe(recoveredSerial);
     expect(fields()).toEqual(originalForms);
     expect(reading()).not.toBeNull(); // Display changes preserve the exact page observation.

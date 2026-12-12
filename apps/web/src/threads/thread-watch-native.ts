@@ -79,7 +79,7 @@ type NativeOptions = {
   headers: { authorization: string };
   fetch: { cache: 'no-store' };
 };
-type NativeResponse = Promise<{ status: number; data?: unknown; error?: unknown }>;
+type NativeResponse = Promise<{ status: number; data?: unknown; error?: unknown; response?: Response }>;
 type NativeWatch = {
   get(options: NativeOptions): NativeResponse;
   put(body: undefined, options: NativeOptions): NativeResponse;
@@ -117,6 +117,7 @@ export async function readNativeThreadWatch(
   if (!watch) return { kind: 'unavailable' };
   try {
     const result = await watch.get(auth);
+    if (!result.response) return { kind: 'unknown' };
     if (lost(result.status)) return { kind: 'access-lost' };
     if (result.status !== 200 || result.error) return { kind: result.status >= 400 ? 'unavailable' : 'unknown' };
     const body = result.data;
@@ -148,6 +149,8 @@ export async function setNativeThreadWatch(
   try {
     // Both commands are naturally idempotent; neither accepts a receipt key or revision.
     const result = watching ? await watch.put(undefined, auth) : await watch.delete(undefined, auth);
+    // The generated client also reports transport failures as 503, without an HTTP response.
+    if (!result.response) return { kind: 'unknown' };
     if (result.status === 204 && !result.error) return { kind: 'confirmed' };
     if (lost(result.status)) return { kind: 'refused', reason: 'access-lost' };
     if (result.status === 429 || result.status === 503) return { kind: 'refused', reason: 'unavailable' };

@@ -1,25 +1,20 @@
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { suspendAccount, reinstateAccount } from '../support/native-suspension-driver.ts';
 import { AuthenticationError } from '../../src/request/access.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { createHash } from 'node:crypto';
 import { fromPlainText } from '@rezics/document';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { bootstrapGovernance, PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { createGrantCommands, GrantDeniedError } from '../../src/access/grant-commands.ts';
 import { installResourceRoleCatalogue, resourceRoleCatalogue } from '../../src/access/resource-roles.ts';
-import { resourceAuthorization } from '../../src/access/resource-authorization.ts';
 import { createRealm } from '../../src/community/realm.ts';
-import { setBoardScheme } from '../../src/community/board-scheme.ts';
-import { createSubject, subjectTarget } from '../../src/semantic/subject.ts';
-import { activeRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { setupSemantic } from '../../src/semantic/setup.ts';
-import { globalContextAnchor } from '../../src/semantic/context.ts';
-import { createBoard } from '../../src/content/board-create.ts';
 import { createPost, createThread } from '../../src/content/commands.ts';
 import { reserveMedia } from '../../src/content/media.ts';
 import { erasePost, eraseStandaloneMedia, takedown } from '../../src/content/moderation.ts';
 import { accessCheck, type Resource } from '../../src/request/access.ts';
-import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { newId, routeOf } from '../../src/route/route.ts';
 import { standingFixture } from './standing-fixture.ts';
 
 const routeKey = new Uint8Array(32).fill(83);
@@ -34,7 +29,6 @@ const extras = [
   'realm:restore',
   'realm:ban',
   'realm:publish',
-  'board:create',
   'report:create',
   'reaction:set',
   'moderation:hide',
@@ -52,30 +46,6 @@ let mediaId: string;
 
 function commandContext(idempotencyKey = crypto.randomUUID()) {
   return { idempotencyKey, deadline: Date.now() + 15_000, requestId: crypto.randomUUID() };
-}
-
-async function prepareSubject(item: unknown, key: string) {
-  const current = await activeRelease(fixture.pool);
-  if (!current) throw new Error('Bundled semantic release was not activated');
-  const target = subjectTarget(routeKey, owner.accountId, key);
-  const deadline = Date.now() + 15_000;
-  const authorization = resourceAuthorization({
-    access: fixture.access,
-    actor: owner,
-    action: 'subject:create',
-    anchor: globalContextAnchor,
-    context: { pool: fixture.pool, deadline, partition: partitionOf(target.route) },
-  });
-  return createSubject(fixture.pool, {
-    actor: owner,
-    target,
-    idempotencyKey: key,
-    digest: createHash('sha256').update(JSON.stringify(item)).digest(),
-    item,
-    release: current,
-    authorization,
-    deadline,
-  });
 }
 
 async function check(
@@ -106,7 +76,6 @@ beforeAll(async () => {
   const declaredTypes = new Map(catalogue.declaredTypes ?? []);
   for (const [action, type] of [
     ['realm:create', 'community.realm'],
-    ['board:create', 'content.board'],
     ['media:create', 'content.media'],
   ] as const)
     declaredTypes.set(action, [type]);
@@ -119,25 +88,6 @@ beforeAll(async () => {
   for (const granted of ['realm:create', 'context:read'])
     await fixture.grant(owner.accountId, granted, PLATFORM_RESOURCE);
 
-  const scheme = await prepareSubject(
-    { type: 'skos:ConceptScheme', labels: { en: 'Governance fixture' } },
-    crypto.randomUUID(),
-  );
-  const concept = await prepareSubject(
-    {
-      type: 'skos:Concept',
-      labels: { en: 'Governance board concept' },
-      statements: {
-        'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.subject.id } }],
-      },
-    },
-    crypto.randomUUID(),
-  );
-  for (const id of [scheme.subject.id, concept.subject.id]) {
-    const subject = { route: routeOf(id)!, id };
-    await fixture.grant(owner.accountId, 'subject:read', subject);
-  }
-
   const realm = await createRealm(
     { clock: () => new Date(), pool: fixture.pool, access: fixture.access, routeKey, deadlineNow: () => Date.now() },
     owner,
@@ -149,34 +99,24 @@ beforeAll(async () => {
     commandContext(),
   );
   realmResource = { route: routeOf(realm.value.realmId)!, id: realm.value.realmId };
-  await setBoardScheme(
-    { clock: () => new Date(), pool: fixture.pool, access: fixture.access, routeKey, deadlineNow: () => Date.now() },
-    owner,
-    { realmId: realm.value.realmId, schemeId: scheme.subject.id, expectedHead: realm.value.revisionId },
-    commandContext(),
+  const policyId = await readPublicationPolicy(
+    fixture.pool,
+    { placeId: realmResource.id, kind: 'discussion' },
+    Date.now() + 10000,
   );
-  const createdBoard = await createBoard(
-    { clock: () => new Date(), pool: fixture.pool, access: fixture.access },
-    owner,
-    {
-      realmId: realm.value.realmId,
-      conceptId: concept.subject.id,
-      title: 'Governance fixture board',
-      visibility: 'published',
-    },
-    commandContext(),
-  );
-  board = { route: routeOf(createdBoard.value.boardId)!, id: createdBoard.value.boardId };
+  if (!policyId) throw new Error('Governance Realm discussion policy missing');
+  board = { route: routeOf(policyId)!, id: policyId };
   const content = { clock: () => new Date(), pool: fixture.pool, access: fixture.access, routeKey };
   const thread = await createThread(
     content,
     owner,
     {
       title: 'Governance fixture thread',
-      body: fromPlainText('Thread created by the ordinary board owner.'),
+      body: fromPlainText('Thread created by the ordinary Realm owner.'),
       licence: 'MIT',
       subjectIds: [],
-      boardId: board.id,
+      placeId: realmResource.id,
+      kind: 'discussion',
       visibility: 'published',
     },
     commandContext(),

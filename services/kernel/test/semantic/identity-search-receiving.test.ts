@@ -5,6 +5,8 @@ import commandTime from '../../src/command/time.sql';
 import commandFence from '../../src/command/fence.sql';
 import commandNoEffect from '../../src/command/no-effect-fence.sql';
 import { installNativeHistory } from '../../src/composition/history.ts';
+import activeSourceFences from '../../src/content/read-active-source-fence-keys.sql';
+import { readActiveFencesInSnapshot, SourceFenceHomeUnavailableError } from '../../src/content/source-fences.ts';
 import readPartitionStatement from '../../src/partition/read.sql';
 import { readPartition } from '../../src/partition/partition.ts';
 import {
@@ -499,7 +501,17 @@ import changeInputs from '../../src/semantic/identity-epoch-store-select-input.s
 import changeOriginals from '../../src/semantic/identity-epoch-store-select-original.sql';
 import { stepIdentityEpochAdmission } from '../../src/semantic/identity-epoch-admission.ts';
 import { stepIdentityEpochMapping } from '../../src/semantic/identity-epoch-mapping.ts';
-import { createSearchIdentityEpochParticipant } from '../../src/search/identity-epoch-participant.ts';
+import { createSearchIdentityWriterPreparation } from '../../src/search/identity-search-writer-preparation.ts';
+import { createIdentitySourceSupportReader } from '../../src/semantic/identity-source-support.ts';
+import {
+  SEARCH_IDENTITY_WRITER_REQUEST,
+  SEARCH_IDENTITY_WRITER_ACCEPT,
+  SEARCH_IDENTITY_WRITER_DISPATCH,
+} from '../../src/semantic/contract/identity-epoch-ports.ts';
+import {
+  createSearchIdentityEpochParticipant,
+  searchIdentityReceivingComposition,
+} from '../../src/search/identity-epoch-participant.ts';
 import { createSubjectIndex, subjectIndexName } from '../../src/search/indices.ts';
 import { createOpenSearch } from '../../src/search/opensearch.ts';
 import { subjectListingSource } from '../../src/library/listing-counts.ts';
@@ -549,14 +561,54 @@ test('Search receiving uses exact native plan and held original provenance throu
       },
     );
     for (let i = 0; i < 128; i++) if ((await stepIdentityEpochAdmission(f.pool, job)).state === 'pending') break;
-    for (let i = 0; i < 128; i++) if ((await stepIdentityEpochMapping(f.pool, job)).state === 'complete') break;
-    const participant = createSearchIdentityEpochParticipant({ search, prefix, routeKey });
+    for (let i = 0; i < 128; i++) {
+      const mapping = await stepIdentityEpochMapping(f.pool, job);
+      if (mapping.state === 'complete') {
+        await identityEpochStore().reconcileStepReceipt(f.pool, mapping.receipt);
+        break;
+      }
+    }
+    const receiving = searchIdentityReceivingComposition({
+      pool: f.pool,
+      search,
+      prefix,
+      routeKey,
+      access: f.access,
+      clock: () => new Date(),
+      identitySourceSupportReaderFactory: createIdentitySourceSupportReader,
+      work: searchReceivingProductionDeclaration(),
+    });
+    const participant = createSearchIdentityEpochParticipant({ search, prefix, routeKey, receiving });
+    const prepare = createSearchIdentityWriterPreparation(receiving, process.env);
     let complete = false;
-    for (let i = 0; i < 128; i++)
-      if ((await participant(f.pool, job)).state === 'complete') {
+    for (let i = 0; i < 128; i++) {
+      const result = await withIdentitySourceConsumerMaintenance(
+        { pool: f.pool, env: process.env, independentSearchReceiver: true },
+        { deadline: Date.now() + 30_000 },
+        () => participant(f.pool, job),
+      );
+      if (result.state === 'complete') {
         complete = true;
         break;
       }
+      const next = result.frontier.after[3];
+      if (
+        next === SEARCH_IDENTITY_WRITER_REQUEST ||
+        next === SEARCH_IDENTITY_WRITER_ACCEPT ||
+        next === SEARCH_IDENTITY_WRITER_DISPATCH
+      ) {
+        let previous: string | undefined;
+        for (;;) {
+          const writer = await prepare(f.pool, result.receipt);
+          if (writer.state !== 'progress') {
+            expect(writer.state).toBe('prepared');
+            break;
+          }
+          if (writer.transactionId === previous) throw new Error('The native writer made no progress');
+          previous = writer.transactionId;
+        }
+      }
+    }
     expect(complete).toBe(true);
     const records = (
       await f.admin.query(
@@ -673,6 +725,50 @@ test('common SQL and the actual checkout debit both original ledgers outside a n
     expect(before.statements - after.statements).toBe(1);
     expect(before.bytes - after.bytes).toBe(32);
     expect(result.work.used).toEqual({ ...zero(), nativeRows: 2, nativePoints: 2, statements: 1, bytes: 32 });
+  });
+});
+
+test.each([true, false])('index provenance pays for the owner and fence together, active=%s', async (active) => {
+  const tuple = { route: 15, source: 'fixture', external_id: 'title', field_group: 'facts' as const };
+  const { pool, calls } = driver(undefined, (sql, values) => {
+    expect(sql).toBe(activeSourceFences.sql);
+    expect(values).toEqual([JSON.stringify([tuple])]);
+    return [{ ...tuple, ownerActive: active, takenDown: true }];
+  });
+  await funded(pool, async (context) => {
+    const declaration = receivingWorkDeclaration(searchReceivingProductionDeclaration());
+    const footprint = (tuples: unknown[]) => declaration.footprint(activeSourceFences.sql, [JSON.stringify(tuples)]);
+    expect(footprint([tuple])).toMatchObject({ nativeRows: 3, nativePoints: 2, statements: 1, emptySeeks: 2 });
+    expect(footprint(Array(8).fill(tuple))).toMatchObject({ nativeRows: 24, nativePoints: 16 });
+    expect(footprint(Array(9).fill(tuple))).toBeUndefined();
+    expect(footprint([{ ...tuple, route: 65536 }])).toBeUndefined();
+    expect(footprint([{ ...tuple, external_id: 'x'.repeat(1025) }])).toBeUndefined();
+    const attempt = withSearchReceivingWork(pool, context, declaration, [activeSourceFences.sql], async () => {
+      const client = await pool.connect();
+      try {
+        return await readActiveFencesInSnapshot(client, [tuple]);
+      } finally {
+        client.release();
+      }
+    });
+    const work = {
+      used: expect.objectContaining({
+        nativePoints: 3,
+        nativeRows: 3,
+        statements: 1,
+        bytes: footprint([tuple])!.bytes,
+      }),
+    };
+    if (active)
+      await expect(attempt).resolves.toMatchObject({
+        value: [{ ...tuple, takenDown: true, securityRevision: null }],
+        work,
+      });
+    else {
+      await expect(attempt).rejects.toBeInstanceOf(SourceFenceHomeUnavailableError);
+      await expect(attempt).rejects.toMatchObject({ work });
+    }
+    expect(calls).toEqual([activeSourceFences.sql]);
   });
 });
 
@@ -1091,7 +1187,7 @@ test('the installed receiving declaration covers Semantic Source support and pro
   for (const [sql, work] of [
     [sourceControl.sql, expectedCost(1, 1, 512)],
     [sourceMappingStep.sql, expectedCost(1, 1, 4096)],
-    [sourceDefinitionRead.sql, expectedCost(1, 1, 32768)],
+    [sourceDefinitionRead.sql, { ...expectedCost(4, 10, 32768), emptySeeks: 4 }],
     [projectionPage.sql, expectedCost(1, 1, 131072)],
     [permissionCheckStatements.time, expectedCost(1, 1, 512)],
     [permissionCheckStatements.formula, expectedCost(24, 16, 32768)],
