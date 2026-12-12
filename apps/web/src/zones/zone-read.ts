@@ -44,35 +44,38 @@ type ZoneRouteClient = {
   };
 };
 
-export type ZonePageOutcome =
-  | { kind: 'page'; page: ReceivedZonePage }
+// A restart changes which opening window may be used for return links, even across later 202 responses.
+type ZoneWindow = { cursorRestarted?: true };
+
+type ZoneReadStatus =
   | { kind: 'preparing'; cursor?: string; retryAfter: string }
   | { kind: 'unavailable'; retryAfter: string }
   | { kind: 'missing' }
   | { kind: 'error' };
 
-export type ZonePageRouteOutcome =
-  | {
-      kind: 'page';
-      page: ReceivedZonePage;
-      directory?:
-        | { kind: 'realms' }
-        | { kind: 'zones'; listing: { kind: 'ready'; page: ZoneDirectoryPage } | PageReadFailure };
-      common?: {
-        page: SubjectPageData;
-        overview: SubjectPageData;
-        view: View;
-        frame?: import('../features/pages/subject-frame-model').SubjectFrameData;
-        tabs?: readonly import('../features/pages/views').ViewTab[];
-        type?: { label?: string; ratio?: import('@rezics/ui/cover').CoverRatio };
-        relations?: Record<string, import('../subject/relations').RelationDefinition>;
-      };
-    }
-  | { kind: 'preparing'; cursor?: string; retryAfter: string }
-  | { kind: 'unavailable'; retryAfter: string }
-  | { kind: 'missing' }
-  | { kind: 'redirect'; id: string }
-  | { kind: 'error' };
+export type ZonePageOutcome = ZoneWindow & ({ kind: 'page'; page: ReceivedZonePage } | ZoneReadStatus);
+
+export type ZonePageRouteOutcome = ZoneWindow &
+  (
+    | {
+        kind: 'page';
+        page: ReceivedZonePage;
+        directory?:
+          | { kind: 'realms' }
+          | { kind: 'zones'; listing: { kind: 'ready'; page: ZoneDirectoryPage } | PageReadFailure };
+        common?: {
+          page: SubjectPageData;
+          overview: SubjectPageData;
+          view: View;
+          frame?: import('../features/pages/subject-frame-model').SubjectFrameData;
+          tabs?: readonly import('../features/pages/views').ViewTab[];
+          type?: { label?: string; ratio?: import('@rezics/ui/cover').CoverRatio };
+          relations?: Record<string, import('../subject/relations').RelationDefinition>;
+        };
+      }
+    | ZoneReadStatus
+    | { kind: 'redirect'; id: string }
+  );
 
 export type ZonePageInput = {
   id: string;
@@ -185,7 +188,7 @@ export async function readZonePage(
   const zone = (client as unknown as ZoneRouteClient).zones({ id });
   let cursor = options.cursor;
   let kernelSession = options.kernelSession;
-  let restarted = false;
+  let windowState: ZoneWindow = {};
   const follow = options.followContinuations !== false;
   const subjectTarget = 'subject' in request.target;
   for (let follows = 0; ;) {
@@ -205,7 +208,7 @@ export async function readZonePage(
       result = await zone.$readPage.post(request, call);
     } catch (error) {
       if (subjectTarget && isPlatformClosedError(error)) return { kind: 'missing' };
-      return { kind: 'error' };
+      return { kind: 'error', ...windowState };
     }
     kernelSession = nextKernelSession(result.response, kernelSession);
     if (result.status === 404 || result.status === 401) return { kind: 'missing' };
@@ -213,29 +216,36 @@ export async function readZonePage(
       return { kind: 'missing' };
     if (result.status === 200 && result.data) {
       const received = receiveZonePage(result.data);
-      if (!received || received.zone.id !== id) return { kind: 'error' };
+      if (!received || received.zone.id !== id) return { kind: 'error', ...windowState };
       if (
         request.selection &&
         (!('route' in request.target) ||
           received.template.scope !== 'route' ||
           received.template.key !== request.target.route)
       )
-        return { kind: 'error' };
+        return { kind: 'error', ...windowState };
       return {
         kind: 'page',
+        ...windowState,
         page: isolatePublicZonePage(received, options.session === true && options.authorization !== undefined),
       };
     }
-    if (result.status === 503) return { kind: 'unavailable', retryAfter: retryAfter(result.response) };
-    if (result.status === 409 && problemCode(result) === 'stale_cursor' && cursor !== undefined && !restarted) {
-      restarted = true;
+    if (result.status === 503) return { kind: 'unavailable', retryAfter: retryAfter(result.response), ...windowState };
+    if (
+      result.status === 409 &&
+      problemCode(result) === 'stale_cursor' &&
+      cursor !== undefined &&
+      !windowState.cursorRestarted
+    ) {
+      windowState = { cursorRestarted: true };
       cursor = undefined;
       continue;
     }
     if (result.status !== 202 || !result.data || !validCursor((result.data as ZonePageReadProgress).next))
-      return { kind: 'error' };
+      return { kind: 'error', ...windowState };
     cursor = (result.data as ZonePageReadProgress).next;
-    if (!follow || follows === 4) return { kind: 'preparing', cursor, retryAfter: retryAfter(result.response) };
+    if (!follow || follows === 4)
+      return { kind: 'preparing', cursor, retryAfter: retryAfter(result.response), ...windowState };
     follows++;
   }
 }
