@@ -216,7 +216,7 @@ export const ActualAdapterUnavailable: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await expect(await view.findByRole('alert')).toHaveTextContent(m.subject_purchase_unavailable());
-    await expect(view.queryByText(m.subject_purchase_empty())).toBeNull();
+    await expect(view.getByRole('button', { name: m.subject_purchase_retry() })).toBeEnabled();
     await expect(
       view.queryByRole('link', { name: m.subject_purchase_review_offer({ title: subjectOfferFixture.title }) }),
     ).toBeNull();

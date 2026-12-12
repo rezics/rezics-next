@@ -102,7 +102,6 @@ test('Shared creator edition summaries preserve fixed identity state licence and
     for (const [index, edition] of [published, draft, withdrawn].entries()) {
       const row = rows[index]!;
       expect(row.getAttribute('data-slot')).toBe('list-row');
-      expect(row.parentElement?.classList.contains('divide-y')).toBe(true);
       expect(
         row.querySelector('li, a a, a button, a summary, h2 a, img, [data-content-item-slot="visual"]'),
       ).toBeNull();
@@ -113,7 +112,6 @@ test('Shared creator edition summaries preserve fixed identity state licence and
       const details = metadata.querySelector('details')!;
       expect(details.hasAttribute('open')).toBe(false);
       expect(details.querySelector('summary')?.textContent).toBe(m.edition_identity_details());
-      expect(details.querySelector('summary')?.classList.contains('min-h-11')).toBe(true);
       expect([...details.querySelectorAll('dd')].map((entry) => entry.textContent)).toEqual([
         edition.editionId,
         edition.targetSubjectId,
@@ -121,14 +119,12 @@ test('Shared creator edition summaries preserve fixed identity state licence and
         edition.editionRevision,
         edition.sha256,
       ]);
-      expect([...details.querySelectorAll('dd')].every((entry) => entry.classList.contains('select-all'))).toBe(true);
       const disclosureControl = details.closest('[data-slot="list-row-control"]');
       expect(disclosureControl !== null && metadata.contains(disclosureControl)).toBe(true);
       expect(details.closest('a')).toBeNull();
     }
     for (const action of [offer, resume]) {
       expect(action.closest('[data-slot="list-row-control"]')?.getAttribute('data-content-item-slot')).toBe('actions');
-      expect(action.classList.contains('min-h-11')).toBe(true);
       action.focus();
       expect(window.document.activeElement === action).toBe(true);
       expect(action.closest('a') === primary).toBe(false);

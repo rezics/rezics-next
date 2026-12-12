@@ -102,8 +102,11 @@ export const SavedCards: Story = {
     await userEvent.click(start);
     await expect(await canvas.findByText(m.payment_methods_recovery_required())).toBeVisible();
     await expect(canvas.queryByRole('checkbox')).toBeNull();
-    await expect(canvas.getByRole('button', { name: m.payment_methods_check_setup() })).toBeEnabled();
     await expect(canvasElement).not.toHaveTextContent(setupId);
+    await userEvent.click(canvas.getByRole('button', { name: m.payment_methods_check_setup() }));
+    await expect(await canvas.findByText(m.payment_methods_saved())).toBeVisible();
+    await expect(canvas.queryByText(m.payment_methods_recovery_required())).toBeNull();
+    await waitFor(() => expect(canvas.getByRole('heading', { name: m.payment_methods_saved_title() })).toHaveFocus());
   },
 };
 

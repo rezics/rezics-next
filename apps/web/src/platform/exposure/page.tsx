@@ -142,42 +142,50 @@ function ExposureView({
         {!selected && change}
         {!current ? (
           <>
-            <div role="status" className="max-w-prose space-y-1 border-t pt-4">
-              <p className="font-medium">
-                {page.status === 'signed-out'
-                  ? m.exposure_signed_out()
-                  : page.status === 'denied'
-                    ? m.exposure_denied()
-                    : page.status === 'invalid-cursor'
-                      ? m.exposure_invalid_cursor()
-                      : m.exposure_unavailable()}
-              </p>
-              <p className="text-sm text-muted-foreground">{m.exposure_current_unavailable()}</p>
-            </div>
-            {discovery && (
+            <p role="status" className="max-w-prose border-t pt-4 font-medium">
+              {page.status === 'signed-out'
+                ? m.exposure_signed_out()
+                : page.status === 'denied'
+                  ? m.exposure_denied()
+                  : page.status === 'invalid-cursor'
+                    ? m.exposure_invalid_cursor()
+                    : m.exposure_unavailable()}
+            </p>
+            {discovery?.length ? (
               <>
                 <p className="text-sm text-muted-foreground">{m.exposure_partial_inventory()}</p>
-                {!discovery.length && <p>{m.exposure_no_visible_groups()}</p>}
-                <ul aria-labelledby="exposure-groups-heading" className="divide-y border-y">
+                <p id="exposure-unknown" className="text-sm font-medium">
+                  {m.exposure_unknown()}
+                </p>
+                <ul
+                  aria-labelledby="exposure-groups-heading"
+                  aria-describedby="exposure-unknown"
+                  className="divide-y border-y"
+                >
                   {discovery.map((group) => (
-                    <li key={group} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3">
-                      <span className="min-w-0 font-medium">{group}</span>
-                      <span className="text-sm text-muted-foreground">{m.exposure_unknown()}</span>
+                    <li key={group} className="py-3">
+                      {group}
                     </li>
                   ))}
                 </ul>
               </>
-            )}
+            ) : discovery ? (
+              <p>{m.exposure_no_visible_groups()}</p>
+            ) : null}
           </>
         ) : (
           <>
-            {!offered.length && (
+            {current.exposureGroups.length > 0 && !offered.length && (
               <p className="text-sm" role="status">
                 {m.exposure_actions_unavailable()}
               </p>
             )}
             {!current.exposureGroups.length && <p role="status">{m.exposure_no_visible_groups()}</p>}
-            <ul aria-labelledby="exposure-groups-heading" aria-busy={busy} className="min-w-0 divide-y border-y">
+            <ul
+              aria-labelledby="exposure-groups-heading"
+              aria-busy={busy}
+              className="min-w-0 divide-y border-y empty:hidden"
+            >
               {current.exposureGroups.map(({ group, open }) => {
                 const Icon = open ? Globe : LockKeyhole;
                 return (
@@ -216,23 +224,20 @@ function ExposureView({
                 );
               })}
             </ul>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="max-w-prose text-sm text-muted-foreground">{m.exposure_current_page()}</p>
-              {current.next && (
-                <Button
-                  className={controlClass}
-                  variant="outline"
-                  disabled={busy}
-                  onClick={() => {
-                    focusAfter.current = 'groups';
-                    onNextPage();
-                  }}
-                >
-                  {m.exposure_next_page()}
-                  <ArrowRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
-                </Button>
-              )}
-            </div>
+            {current.next && (
+              <Button
+                className={controlClass}
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  focusAfter.current = 'groups';
+                  onNextPage();
+                }}
+              >
+                {m.exposure_next_page()}
+                <ArrowRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+              </Button>
+            )}
           </>
         )}
       </div>
@@ -247,11 +252,6 @@ function ExposureView({
           </a>
           <p className="text-sm leading-relaxed text-muted-foreground">{m.exposure_grants_help()}</p>
         </footer>
-      )}
-      {!discovery && (
-        <p role="status" className="max-w-prose text-sm text-muted-foreground">
-          {m.exposure_discovery_unavailable()}
-        </p>
       )}
     </article>
   );

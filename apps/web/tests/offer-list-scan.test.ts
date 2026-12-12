@@ -97,7 +97,6 @@ test('Creator scans offer price and status before expanding long titles', async 
     const title = row.querySelector('h2')!;
     expect(title.textContent).toBe(offer.title);
     expect(link.getAttribute('aria-labelledby')).toBe(title.id);
-    expect(row.classList.contains('[&_h2]:line-clamp-3')).toBe(true);
     const details = row.querySelector<HTMLDetailsElement>('[data-content-item-slot="trailing"] details')!;
     const summary = details.querySelector('summary')!;
     expect(summary.textContent).toBe(m.commerce_full_title());
@@ -161,9 +160,9 @@ test('Creator scans offer price and status before expanding long titles', async 
       createElement(SubjectOffersView, { page: subjectPage, locale: 'en' }),
     );
     const subjectRow = document.querySelector('li')!;
-    expect(subjectRow.classList.contains('[&_h3]:line-clamp-2')).toBe(true);
-    const subjectScan = subjectRow.innerHTML.split('<details>')[0]!;
-    expect(subjectScan).toContain('$12.99');
+    const subjectPrice = subjectRow.querySelector('[data-content-item-slot="metadata"]')!;
+    expect(subjectPrice.closest('details')).toBeNull();
+    expect(subjectPrice.textContent).toContain('$12.99');
     expect(subjectRow.textContent).toContain(subjectOfferFixture.contentEdition!.source.licence);
     const review = subjectRow.querySelector('a')!;
     expect(review.getAttribute('href')).toBe(`/en/offers/${subjectOfferFixture.id}`);

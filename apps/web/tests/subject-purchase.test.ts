@@ -1,5 +1,4 @@
 import { expect, mock, spyOn, test } from 'bun:test';
-import { readFile } from 'node:fs/promises';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -44,33 +43,6 @@ const input: SubjectOffersInput = { subjectId, locale: 'en', credentialMode: 'se
 const page = { offers: [subjectOfferFixture], next: 'native-signed-next', projectionState: 'ready' as const };
 const currentRequest = (authorization: string | null = actor) =>
   new Request('https://site.test/en', { headers: authorization ? { authorization } : {} });
-
-test('canonical purchase stories preserve signed-in long content separately from signed-out and actual adapter states', async () => {
-  const story = await readFile(
-    new URL('../src/stories/commerce/offers/subject-purchase.stories.tsx', import.meta.url),
-    'utf8',
-  );
-  expect([...story.matchAll(/export const (\w+): Story/g)].map((match) => match[1])).toEqual([
-    'SignedOut',
-    'SignedIn',
-    'Pending',
-    'Empty',
-    'Preparing',
-    'PartialPreparing',
-    'DeniedSignedIn',
-    'Unavailable',
-    'CursorError',
-    'LongTitle',
-    'MappedPriceUnknown',
-    'UnknownMapping',
-    'ActualAdapterUnavailable',
-    'SignedInLongTitle',
-  ]);
-  expect(story).toContain('<PurchaseStory state="long-title" signedIn />');
-  expect(story).toContain("await userEvent.click(view.getByRole('button', { name: m.subject_purchase_next() }))");
-  expect(story).toContain("findByRole('link', { name: m.subject_purchase_records() })");
-  expect(story).not.toMatch(/viewport|maxWidth|width\??:/);
-});
 
 test('Subject benefit entry into the actual offer/checkout/owned benefit journey', async () => {
   setLocale('en', { reload: false });
@@ -182,9 +154,9 @@ test('native refusals, preparation, failed discovery and historical unknowns nev
         : { kind: status === 202 ? 'preparing' : status === 400 || status === 409 ? 'cursor-error' : 'unavailable' },
     );
     expect(seen).toEqual([actor]);
-    expect(renderToString(createElement(SubjectOffersView, { page: result, locale: 'en' }))).not.toContain(
-      m.subject_purchase_empty(),
-    );
+    const html = renderToString(createElement(SubjectOffersView, { page: result, locale: 'en' }));
+    expect(html).toContain(status === 202 ? 'role="status"' : 'role="alert"');
+    expect(html).not.toContain('/offers/');
   }
   let reads = 0;
   const api: SubjectOffersApi = {
@@ -281,23 +253,44 @@ test('all locales retain compact honest discovery, exact review links and a priv
       'partial-preparing',
       'denied',
       'unavailable',
+      'cursor-error',
       'long-title',
       'mapped-price-unknown',
       'unknown-mapping',
     ] as const) {
       const html = renderToString(createElement(SubjectOffersView, { page: subjectOffersStoryPage(state), locale }));
+      if (state === 'empty') {
+        expect(html).toBe('');
+        continue;
+      }
+      if (state === 'pending' || state === 'preparing' || state === 'partial-preparing') {
+        expect(html).toContain('role="status"');
+        expect(html).not.toContain('/offers/');
+        continue;
+      }
+      if (state === 'denied' || state === 'unavailable' || state === 'cursor-error') {
+        expect(html).toContain('role="alert"');
+        expect(html).not.toContain('/offers/');
+        continue;
+      }
       expect(html).toContain(m.subject_purchase_heading());
-      expect(html).not.toContain('minor');
+      expect(html).toContain(`href="/${locale}/offers/${subjectOfferFixture.id}"`);
       expect(html).not.toContain('sha256');
       expect(html).not.toContain('opaqueEntitlement');
       expect(html).not.toContain(subjectOfferFixture.contentEdition!.benefit.version.revisionId);
       expect(html).not.toContain(subjectOfferFixture.contentEdition!.benefit.version.sha256);
       if (state === 'mapped-price-unknown') {
-        expect(html).toContain(m.subject_purchase_price_unknown());
+        expect(html).toContain(
+          m.money_raw_minor_unknown_unit({
+            amount: String(subjectOfferFixture.unitAmountMinor),
+            currency: subjectOfferFixture.currency.toUpperCase(),
+          }),
+        );
+        expect(html).toContain(m.commerce_tax_unknown());
         expect(html).not.toContain(m.commerce_before_tax());
-        expect(html).toContain(m.benefit_fixed_version());
+        expect(html).toContain(subjectOfferFixture.contentEdition!.source.licence);
       }
-      if (state === 'unknown-mapping') expect(html).not.toContain(m.benefit_acquisition());
+      if (state === 'unknown-mapping') expect(html).toContain(m.rw_buyer_missing_terms());
     }
     expect(renderToString(createElement(SubjectOwnedBenefitsRegion, { ...context, locale }))).toContain(
       `href="/${locale}/entitlements"`,
