@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import type { QueryResult } from 'pg';
 import { InvalidHostedStructureError } from '../../src/content/hosted-chapters-model.ts';
 import {
   appendHostedLanguageNamespaceRows,
@@ -21,9 +22,11 @@ test('a same-route foreign manuscript cannot enter a binding or snapshot, even f
   const row = { occurrenceId, language: 'fr', title: 'Private title', firstVersion: '1', target };
   let queries = 0;
   const client: AccessClient = {
-    query: (async () => {
+    query: (async (sql: string, values: unknown[]): Promise<QueryResult<typeof row>> => {
       queries++;
-      return { rows: [row] };
+      expect(sql).toMatch(/^(SELECT|WITH) /);
+      expect(values.slice(0, 2)).toEqual([7, catalogueId]);
+      return { command: 'SELECT', rowCount: 1, oid: 0, fields: [], rows: [row] };
     }) as AccessClient['query'],
   };
   await expect(
