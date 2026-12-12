@@ -4,17 +4,19 @@ import { ContentItem } from '@rezics/ui/content-item';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, Shapes } from 'lucide-react';
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useContext, useEffect, useRef, useSyncExternalStore } from 'react';
 import { FeedRows } from '../../features/feed/feed-results';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
-import { browserObservation, useReaderVisit } from '../../reader/lifetime';
+import { browserObservation, browserSessionOwner, useReaderVisit } from '../../reader/lifetime';
 import { useSession } from '../../session/query';
 import { PageHeading } from '../../shell/page-heading';
+import { ReadingUpdateContext } from '../../shell/reading-continuity';
 import { Byline } from '../../threads/byline';
 import { discussionFilters } from '../../threads/discussion-filter-values';
 import { DiscussionFilters } from '../../threads/discussion-filters';
 import { DiscussionQuestionEntry } from '../../threads/discussion-question-entry';
+import { DiscussionReplySearch } from '../../threads/discussion-reply-search';
 import { DiscussionRowActions } from '../../threads/discussion-row-actions';
 import { ConversationKind } from '../../threads/conversation-presentation';
 import { StartDiscussion } from '../../threads/discussion-start';
@@ -38,6 +40,12 @@ export function RealmDiscussions(props: RealmList) {
 function RealmWindow({ realmId, search }: RealmList) {
   const client = useQueryClient();
   const session = useSession();
+  const updating = useContext(ReadingUpdateContext);
+  const owner = useSyncExternalStore(
+    browserSessionOwner.subscribe,
+    browserSessionOwner.getSnapshot,
+    browserSessionOwner.getServerSnapshot,
+  );
   const readers = browserObservation(client);
   const reader = useSyncExternalStore(readers.subscribe, readers.getSnapshot, readers.getServerSnapshot);
   const locale = getLocale();
@@ -97,13 +105,22 @@ function RealmWindow({ realmId, search }: RealmList) {
           : query.data;
   function resultCurrent() {
     const active = client.getQueryState(queryKey);
-    return current() && active?.data === query.data && active?.fetchStatus === 'idle' && !active.isInvalidated;
+    return (
+      current() &&
+      active?.status === 'success' &&
+      active.data === query.data &&
+      active.fetchStatus === 'idle' &&
+      !active.isInvalidated
+    );
   }
   const rowOrigin =
-    page.state === 'ready' && resultCurrent()
+    page.state === 'ready' && !updating && owner.client === client && resultCurrent()
       ? {
-          key: JSON.stringify([queryKey, location.publicHref, query.dataUpdatedAt]),
-          isCurrent: () => resultCurrent() && client.getQueryState(queryKey)?.dataUpdatedAt === query.dataUpdatedAt,
+          key: JSON.stringify([queryKey, location.publicHref, query.dataUpdatedAt, owner.revision]),
+          isCurrent: () =>
+            browserSessionOwner.getSnapshot() === owner &&
+            resultCurrent() &&
+            client.getQueryState(queryKey)?.dataUpdatedAt === query.dataUpdatedAt,
         }
       : undefined;
   const navigation = useDiscoveryNavigation(
@@ -223,6 +240,19 @@ function RealmWindow({ realmId, search }: RealmList) {
             value={filters}
             questionsEnabled={page.questions !== undefined}
             href={(next) => realmDiscussionsHref(locale, realmId, sort, undefined, next)}
+          />
+        ) : null}
+        {rowOrigin &&
+        (!viewer || session.csrfToken) &&
+        page.state === 'ready' &&
+        (page.pinnedThreads.length || page.threads.length) ? (
+          <DiscussionReplySearch
+            key={rowOrigin.key}
+            threads={[...page.pinnedThreads, ...page.threads].map(({ id, title }) => ({ id, title }))}
+            viewerId={viewer?.subject ?? null}
+            locale={locale}
+            placeReturn={returnHref}
+            isCurrent={rowOrigin.isCurrent}
           />
         ) : null}
       </header>
