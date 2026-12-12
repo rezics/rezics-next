@@ -18,7 +18,7 @@ import type { FactDraft } from './subject-facts';
 import type { PeopleRead } from './people-profile';
 import { peopleCreateFactsRead } from './people-create-model';
 
-const action = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const action = 'h-auto min-h-9 max-w-full whitespace-normal [overflow-wrap:anywhere] max-md:min-h-11';
 
 export type PeopleReuseState = {
   source: ReuseSource;
@@ -154,7 +154,7 @@ export function PeopleCreateFields({
               }}
               id={`people-fact-${property}`}
               disabled={disabled}
-              className="min-w-0 max-w-full"
+              className="min-w-0 max-w-full max-md:[&_[data-slot=input]]:min-h-11 max-md:[&_[data-slot=select-trigger]]:min-h-11 max-md:[&_[data-slot=button]]:min-h-11"
             >
               <legend className="min-w-0 max-w-full" lang={name.lang ?? undefined}>
                 <ContentItemHeading
