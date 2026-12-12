@@ -1,12 +1,8 @@
 import { suspendAccount } from '../support/native-suspension-driver.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { createHash, randomUUID } from 'node:crypto';
-import { createAuthService } from '@rezics/auth';
 import { fromPlainText, serializeDocument } from '@rezics/document';
-import { exportJWK, generateKeyPair } from 'jose';
-import { Pool, types } from 'pg';
-import { readAccount } from '../../src/access/account-data.ts';
-import { createAccess } from '../../src/access/index.ts';
+import { types } from 'pg';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { runCommand } from '../../src/command/command.ts';
 import readOwnCompletion from '../../src/command/read-own-completion.sql';
@@ -33,9 +29,9 @@ import {
   type Population,
 } from '../support/growth.ts';
 import { observeSql } from './support/sql-observer.ts';
-import { trustedAccessPorts } from '../support/trusted-access.ts';
+import { openContentHttpAuth } from './support/http-auth.ts';
 import { assertSetupResponse } from './support/setup-response.ts';
-import { dropTestDatabase } from '../support/drop-test-database.ts';
+import { closeDatabaseResources } from '../support/drop-test-database.ts';
 import { SUBJECT_THREAD_EVENT_FIELDS } from '../support/subject-thread-event.ts';
 
 const route = 0x6b21;
@@ -48,118 +44,29 @@ const actions = ['post:erase', 'post:read', 'thread:read', 'board:read', 'modera
 const body = Buffer.from(serializeDocument(fromPlainText('Authored sentinel')));
 let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
 let app: ReturnType<typeof createKernel>;
-let authPool: Pool;
+let auth: Awaited<ReturnType<typeof openContentHttpAuth>>;
 let observer: ReturnType<typeof observeSql>;
-const bearers = new Map<string, string>();
-const authDatabase = `author_delete_auth_${process.pid}`;
+let bearers: Map<string, string>;
 
 beforeAll(async () => {
   db = await openGrowthDatabase();
   observer = observeSql(db.pool);
-  const authUrl = new URL(db.url);
-  authUrl.pathname = `/${authDatabase}`;
-  await db.admin.query(`CREATE DATABASE ${authDatabase}`);
-  const { migrate } = await import(new URL('../../../auth/scripts/database.ts', import.meta.url).href);
-  migrate(authUrl.toString());
-  authPool = new Pool({ connectionString: authUrl.toString() });
-  const signing = {
-    ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)),
-    kid: 'author-delete',
-    alg: 'ES256',
-  };
-  const issuer = 'https://author-delete.auth.test';
-  const password = 'correct horse battery staple';
-  const approvals = new Set([author, other, moderator, suspended]);
-  const auth = await createAuthService({
-    database: authPool,
-    issuer,
-    audience: 'https://api.rezics.test',
-    secret: 'author-delete-test-only-secret-at-least-32-bytes',
-    signing: { activeKid: signing.kid, privateKeys: [signing] },
-    trustedAccess: trustedAccessPorts({
-      async readAccount(id) {
-        const account = await readAccount(db.admin, routeOf(id)!, id);
-        return (
-          account && {
-            accountId: id,
-            kind: account.kind,
-            state: account.state,
-            authnEpoch: Number(account.minimumAuthnEpoch),
-            automated: false,
-          }
-        );
-      },
-      async authorizeProvisioning(reference) {
-        if (!approvals.delete(reference)) throw new Error('No fixture provisioning approval');
-        return { accountId: reference };
-      },
-    }),
-  });
-  await auth.internal.registerClient({ clientId: 'web', firstParty: true, scopes: actions });
-  for (const id of [author, other, moderator, suspended]) {
-    await db.admin.query(
-      `INSERT INTO access.account(route,account_id,kind,state,transaction_id)
-      VALUES ($1,$2,'actor','pending',$2)`,
-      [routeOf(id), id],
-    );
-    await auth.internal.provisionPassword({ authorization: id, email: `${id}@example.test`, password });
-    await db.admin.query("UPDATE access.account SET state='active' WHERE route=$1 AND account_id=$2", [
-      routeOf(id),
-      id,
-    ]);
-    const signInRequest = new Request(`${issuer}/signin`, {
-      method: 'POST',
-      headers: {
-        origin: issuer,
-        'content-type': 'application/json',
-        'idempotency-key': JSON.stringify(randomUUID()),
-      },
-      body: JSON.stringify({ email: `${id}@example.test`, password, client_id: 'web', scope: actions }),
-    });
-    const signed = await assertSetupResponse(await auth.handler(signInRequest), signInRequest, 200);
-    expect(signed.status).toBe(200);
-    const cookie = signed.headers
-      .getSetCookie()
-      .map((value) => value.split(';')[0])
-      .join('; ');
-    const tokenRequest = new Request(`${issuer}/token`, {
-      method: 'POST',
-      headers: {
-        origin: issuer,
-        'content-type': 'application/json',
-        cookie,
-        'idempotency-key': JSON.stringify(randomUUID()),
-      },
-      body: '{}',
-    });
-    const issued = await assertSetupResponse(await auth.handler(tokenRequest), tokenRequest, 200);
-    expect(issued.status).toBe(200);
-    bearers.set(id, ((await issued.json()) as { access_token: string }).access_token);
-  }
+  auth = await openContentHttpAuth(db.admin, { web: actions }, 'https://author-delete.auth.test');
+  bearers = await auth.accounts([author, other, moderator, suspended]);
   app = createKernel({
     pool: db.pool,
     routeKey,
     receiptKeys: testReceiptKeys(),
     writeRate: createWriteRateLimiter({ secret: 'author-delete-test-only-rate-secret-at-least-32-bytes' }),
-    access: (config) =>
-      createAccess({
-        ...config,
-        auth: {
-          issuer,
-          audience: 'https://api.rezics.test',
-          jwksUrl: `${issuer}/.well-known/jwks.json`,
-          fetch: (url, init) => auth.handler(new Request(url, init)),
-        },
-      }),
+    access: auth.access,
   });
 });
 afterAll(async () => {
-  await observer?.close();
-  await authPool?.end();
-  if (db) {
-    await dropTestDatabase(db.admin, authDatabase);
-    await db.close();
-  }
+  await closeDatabaseResources(
+    () => observer?.close(),
+    () => auth?.close(),
+    () => db?.close(),
+  );
 });
 
 async function fixture(owner = author, count = 1, parent?: { board: string; thread: string; post: string }) {
