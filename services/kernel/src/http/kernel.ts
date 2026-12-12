@@ -193,6 +193,7 @@ import { launcherDistributionRoutes } from '../launcher/routes.ts';
 import { canLinkFootprintProgress } from '../library/footprint-progress-link.ts';
 import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
 import { templateRoutes } from '../templates/routes.ts';
+import { applicationDataRoutes } from '../application-data/routes.ts';
 import { footprintRoutes } from '../footprint/routes.ts';
 import { privateFileRoutes } from '../private-files/routes.ts';
 import type { SteamPlaytimeLookup } from '../footprint/steam.ts';
@@ -1361,6 +1362,12 @@ function mountKernel(dependencies: KernelDependencies, prepareJsonBodies: readon
     clock,
     routeKey: dependencies.routeKey,
   });
+  applicationDataRoutes(zones as unknown as ReturnType<typeof createApp>, {
+    pool: dependencies.pool,
+    clock,
+    tokens,
+    access: () => resolveAccess({ actions: actionCatalogue(zones), realmRoleReader }),
+  });
   footprintRoutes(zones as unknown as ReturnType<typeof createApp>, {
     pool: dependencies.pool,
     clock,
@@ -1478,6 +1485,7 @@ type ZoneComposition = Omit<ReturnType<typeof zoneRoutes>, '~Routes'> & {
 type KernelComposition = ZoneComposition &
   ReturnType<typeof launcherDistributionRoutes> &
   ReturnType<typeof templateRoutes> &
+  ReturnType<typeof applicationDataRoutes> &
   ReturnType<typeof footprintRoutes> &
   ReturnType<typeof privateFileRoutes> &
   ReturnType<typeof profileContributionSearchRoutes> &

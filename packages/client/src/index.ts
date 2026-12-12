@@ -1,4 +1,5 @@
 import type { LauncherRegistryRoutes } from './launcher-registry.ts';
+import type { ApplicationDataRoutes } from './application-data.ts';
 import { treaty, type Treaty } from '@elysia/eden';
 import type { Static } from 'typebox';
 import type { CommunityPollDirectoryRoutes } from './community-poll-directory.ts';
@@ -125,13 +126,26 @@ export {
   type PreferenceSpoilerLevel,
   type PreferenceSuitability,
 } from './preference-page.ts';
-export { isLauncherPreferences, type LauncherPreferences } from './kernel/access/launcher-preferences.ts';
 export {
-  LauncherPreferenceError,
-  readLauncherPreferences,
-  writeLauncherPreferences,
-  type LauncherPreferenceSnapshot,
-} from './launcher-preferences.ts';
+  applicationDataLimits,
+  isApplicationDataKey,
+  isApplicationDataValue,
+  isLauncherPreferences,
+  type ApplicationDataKey,
+  type ApplicationDataKind,
+  type ApplicationDataPage,
+  type ApplicationDataRecord,
+  type ApplicationDataValues,
+  type LauncherPreferences,
+} from './kernel/application-data/contract.ts';
+export {
+  ApplicationDataError,
+  clearApplicationData,
+  exportApplicationData,
+  listApplicationData,
+  readApplicationData,
+  writeApplicationData,
+} from './application-data.ts';
 export type {
   PersonalEntry,
   PersonalEntryAnnotationWrite,
@@ -372,7 +386,7 @@ type ClientApp = Elysia<
           feedItems: InstalledFeedRoutes;
           hostedCatalogues: InstalledHostedCatalogueRoutes;
           knowledge: KnowledgePortabilityRoutes<KnowledgeCollaborationRoutes>;
-          accounts: PrivateFileAccounts<KnowledgePortabilityAccounts<InstalledAccountRoutes>>;
+          accounts: PrivateFileAccounts<ApplicationDataRoutes<KnowledgePortabilityAccounts<InstalledAccountRoutes>>>;
           paymentMethods: InstalledBuyerPaymentMethodRoutes;
         }
       : KernelType['~Routes'][Prefix];

@@ -133,30 +133,32 @@ test('an author ships a separate game and loader to a second offline profile and
   }
 }, 90_000);
 
-test('a signed-in caller moves favorites across profiles through the native preferences endpoint with explicit conflict review', async () => {
+test('a signed-in caller moves favorites across profiles through the private application data endpoint with explicit conflict review', async () => {
   const root = await folder();
   const accountId = '019a1b2c-3d4e-7f00-8a00-000000000001';
   const key = 'b2fa71d8-da44-44bf-970d-a45fdcd01be8';
   const credential = 'fixture-credential';
-  const cloud = { version: 2, launcher: {} as object, allowedActions: { update: { allowed: true } } };
+  const cloud = { kind: 'settings', id: 'default', revision: 2, generation: 1, value: null as object | null };
   const bodies: unknown[] = [];
   const server = Bun.serve({
     hostname: '127.0.0.1',
     port: 0,
     async fetch(request) {
       if (
-        new URL(request.url).pathname !== '/v1/accounts/' + accountId + '/preferences' ||
+        new URL(request.url).pathname !== '/v1/accounts/' + accountId + '/application-data/launcher/settings/default' ||
         request.headers.get('authorization') !== 'Bearer ' + credential
       )
         return new Response(null, { status: 403 });
-      if (request.method === 'PATCH') {
-        const body = (await request.json()) as { launcher: object | null; expectedVersion: number };
-        if (body.expectedVersion !== cloud.version) return new Response(null, { status: 409 });
+      if (request.method === 'PUT') {
+        const body = (await request.json()) as { value: object | null; expectedRevision: number; generation: number };
+        if (body.expectedRevision !== cloud.revision || body.generation !== cloud.generation)
+          return new Response(null, { status: 409 });
         bodies.push(body);
-        cloud.version++;
-        cloud.launcher = body.launcher ?? {};
+        cloud.revision++;
+        cloud.value = body.value;
+        return Response.json(cloud);
       }
-      return Response.json(cloud);
+      return Response.json({ ...cloud, writable: true });
     },
   });
   try {
@@ -165,7 +167,7 @@ test('a signed-in caller moves favorites across profiles through the native pref
     const favorites = ['community.mod-tool'];
     await a('edit-extension', { action: 'favorites', ids: favorites });
     const review = await a('sync-preferences', { accountId, action: 'preview' }, credential);
-    cloud.version++;
+    cloud.revision++;
     await a(
       'sync-preferences',
       { accountId, action: 'push', revision: review.revision, key },
@@ -177,8 +179,9 @@ test('a signed-in caller moves favorites across profiles through the native pref
     await a('sync-preferences', { accountId, action: 'push', revision: next.revision, key }, credential);
     expect(bodies).toEqual([
       {
-        expectedVersion: 3,
-        launcher: { favoriteExtensions: favorites, overlay: { enabled: true, shortcut: 'ctrl-shift-space' } },
+        expectedRevision: 3,
+        generation: 1,
+        value: { favoriteExtensions: favorites, overlay: { enabled: true, shortcut: 'ctrl-shift-space' } },
       },
     ]);
     const pull = await b('sync-preferences', { accountId, action: 'preview' }, credential);
@@ -190,7 +193,7 @@ test('a signed-in caller moves favorites across profiles through the native pref
       { accountId, action: 'clear', revision: clean.revision, key: crypto.randomUUID() },
       credential,
     );
-    expect(cloud.launcher).toEqual({});
+    expect(cloud.value).toBeNull();
     expect((await b('read-portable-preferences')).favoriteExtensions).toEqual(favorites);
   } finally {
     server.stop(true);

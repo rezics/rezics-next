@@ -64,6 +64,7 @@ export function requiresExplicitExposureGrant(group: string): boolean {
     group === ACCOUNT_AUTHENTICATOR_GATE ||
     studioFeatureGates.has(group) ||
     group === PAYMENT_METHODS_GATE ||
+    group === 'application_data' ||
     group === 'economy' ||
     group === 'achievements' ||
     group === 'messaging' ||

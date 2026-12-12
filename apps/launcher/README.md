@@ -153,7 +153,9 @@ Both commands keep credentials in their own process memory.
 
 ### Native preference sync
 
-`sync-preferences request.json` takes an account credential on stdin. Begin with
+`sync-preferences request.json` takes an authorized Launcher credential on stdin. Preview and pull need
+`app_data:read`. Push and clear also need `app_data:write`. The command only touches the
+[Application Data settings record](../../services/kernel/src/application-data/README.md). Begin with
 `{"accountId":"<UUID>","action":"preview"}`. Add the returned `revision` for `pull-overlay` or
 `pull-favorites`. For `push` or `clear` also include a fresh UUID in `key`.
 [Scope, conflict and retry behavior](../../docs/launcher/cloud-sync.md)
