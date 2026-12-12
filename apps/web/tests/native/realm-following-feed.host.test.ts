@@ -363,6 +363,20 @@ nativeTest(
         .getByRole('link', { name: title, exact: true });
     const privateRows = '[data-feed-source="following"], [data-feed-source="continue"]';
     const descriptor = (page: Page) => page.evaluate(() => history.state?.rezicsHomeFeed);
+    const visitOlder = async (page: Page, home: URL) => {
+      const link = olderLink(page);
+      const destination = await link.getAttribute('href');
+      expect(destination).toStartWith(`/en/threads/${older.id}/`);
+      const href = new URL(destination!, home).href;
+      await link.click();
+      await browserExpect(page).toHaveURL(href);
+      // The production click uses the router. Reload that destination in place so physical Back
+      // crosses a real document boundary while retaining the original Home entry and its cursor.
+      const response = await page.reload({ waitUntil: 'domcontentloaded' });
+      expect(response?.status()).toBe(200);
+      await browserExpect(page).toHaveURL(href);
+      await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+    };
     const openOlder = async () => {
       const page = await context.newPage();
       page.setDefaultTimeout(30_000);
@@ -389,11 +403,7 @@ nativeTest(
       };
       expect(await descriptor(page)).toEqual(entry);
       await browserExpect(page).toHaveURL(home.href);
-      const destination = await olderLink(page).getAttribute('href');
-      expect(destination).toStartWith(`/en/threads/${older.id}/`);
-      await olderLink(page).click();
-      await browserExpect(page).toHaveURL(new URL(destination!, home).href);
-      await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+      await visitOlder(page, home);
       return { page, home, entry, reads };
     };
 
@@ -429,8 +439,7 @@ nativeTest(
     expect(await descriptor(page)).toEqual(entry);
 
     // Keep two older entries in separate tabs while the account changes in a third.
-    await olderLink(page).click();
-    await page.waitForURL((url) => url.pathname.startsWith(`/en/threads/${older.id}/`));
+    await visitOlder(page, home);
     const replacement = await openOlder();
     await account.locator('#account-menu-button').click();
     const [logout] = await Promise.all([
@@ -448,6 +457,9 @@ nativeTest(
       const response = await tab.goBack({ waitUntil: 'domcontentloaded' });
       expect(response?.status()).toBe(200);
       await browserExpect(tab).toHaveURL(home.href);
+      expect(
+        await tab.evaluate(() => (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming).type),
+      ).toBe('back_forward');
       await tab.waitForFunction(() => history.state?.rezicsHomeFeed?.input?.stream === 'home');
       expect((await descriptor(tab)).input).toEqual({ stream: 'home' });
       if (signedIn) {
