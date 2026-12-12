@@ -86,6 +86,7 @@ function ChapterField({ locale, workId, catalogueId, chapterId, disabled, onSele
       {invalid && <FieldError id={`${id}-error`}>{m.bd_guide_invalid({}, options)}</FieldError>}
       <div className="flex flex-wrap gap-2">
         <Button
+          className="ui-control-sm"
           type="button"
           size="sm"
           disabled={disabled || !target}
@@ -98,6 +99,7 @@ function ChapterField({ locale, workId, catalogueId, chapterId, disabled, onSele
           {m.bd_guide_apply({}, options)}
         </Button>
         <Button
+          className="ui-control-sm"
           type="button"
           size="sm"
           variant="outline"

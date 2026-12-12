@@ -61,7 +61,7 @@ const icons = {
   appearance: PaletteIcon,
   lifecycle: TriangleAlertIcon,
 };
-const outline = buttonVariants({ variant: 'outline', className: 'h-auto min-h-10 max-w-full whitespace-normal' });
+const outline = buttonVariants({ variant: 'outline', className: 'ui-control' });
 const idle = () => () => {};
 const inactive = () => false;
 
@@ -152,7 +152,7 @@ export function RealmManagement({
         activeOptions={{ exact: true }}
         aria-current={current ? 'page' : undefined}
         className={cn(
-          'flex min-h-10 min-w-0 items-center gap-3 rounded-lg px-2 py-2 text-sm font-medium wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11',
+          'flex min-h-10 min-w-0 items-center gap-3 rounded-lg px-2 py-2 text-sm font-medium wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring ui-touch-target',
           asReturn && 'w-fit gap-2 px-0 text-muted-foreground hover:text-foreground hover:underline',
           current && 'bg-sidebar-accent text-sidebar-accent-foreground',
           detail && 'gap-4 px-0 py-3 text-base',
@@ -204,7 +204,7 @@ export function RealmManagement({
     ['settings', 'appearance', 'lifecycle'],
   ];
   const insightLink =
-    'flex min-h-10 min-w-0 items-center gap-3 rounded-lg px-2 py-2 text-sm font-medium wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11';
+    'flex min-h-10 min-w-0 items-center gap-3 rounded-lg px-2 py-2 text-sm font-medium wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring ui-touch-target';
   const insights = (
     <ul className="grid gap-1">
       {manage && (
@@ -301,7 +301,7 @@ export function RealmManagement({
           </div>
           {restriction !== 'removed' && (
             <a
-              className={buttonVariants({ variant: 'ghost', className: 'h-auto min-h-10 whitespace-normal' })}
+              className={buttonVariants({ variant: 'ghost', className: 'ui-control' })}
               href={from ?? home}
               onClick={(event) => {
                 if (!authority.isCurrent()) {
@@ -377,7 +377,7 @@ export function RealmManagement({
                   : m.access_denied()}
           </p>
           {connected && !advice.checking && !restriction && (
-            <Button variant="outline" onClick={() => void router.invalidate()}>
+            <Button className="ui-control" variant="outline" onClick={() => void router.invalidate()}>
               {m.status_retry()}
             </Button>
           )}

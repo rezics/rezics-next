@@ -47,7 +47,7 @@ export function RealmLeaveRecovery({
           {!refused ? (
             <Button
               type="button"
-              className="h-auto min-h-7 max-w-full text-start whitespace-normal"
+              className="ui-control text-start"
               disabled={busy || !ready}
               onClick={onRetry}
             >
@@ -57,7 +57,7 @@ export function RealmLeaveRecovery({
           <Button
             type="button"
             variant={refused ? 'default' : 'outline'}
-            className="h-auto min-h-7 max-w-full text-start whitespace-normal"
+            className="ui-control text-start"
             disabled={busy}
             onClick={onCheck}
           >
@@ -67,7 +67,7 @@ export function RealmLeaveRecovery({
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-7 max-w-full text-start whitespace-normal"
+              className="ui-control text-start"
               onClick={() => setReviewAccess(true)}
             >
               {m.realm_leave_review_access()}

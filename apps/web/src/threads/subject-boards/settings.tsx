@@ -12,7 +12,7 @@ import { previewAppearance, type Entry, type Placement, type StylePatch } from '
 import { useRetainImage, type PreviewUploader } from './preview-scope';
 import { Preview } from './preview';
 
-export const actionSize = 'h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11';
+export const actionSize = 'ui-control-sm';
 
 export function useBoardUpload(upload: PreviewUploader) {
   const [busy, setBusy] = useState(false);

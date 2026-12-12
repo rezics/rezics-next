@@ -125,7 +125,7 @@ export function LayerTools({ draft, change }: Fields) {
             key={icon}
             type="button"
             size="icon-sm"
-            className="pointer-coarse:size-11"
+            className="ui-touch-target"
             title={names[icon]}
             aria-label={names[icon]}
             aria-pressed={current.icon === icon}
@@ -196,7 +196,7 @@ function Coordinates({ draft, marker, change }: MarkerFields) {
               <Button
                 type="button"
                 size="icon-sm"
-                className="pointer-coarse:size-11"
+                className="ui-touch-target"
                 title={move}
                 aria-label={move}
                 aria-pressed={draft.placement === index}
@@ -209,7 +209,7 @@ function Coordinates({ draft, marker, change }: MarkerFields) {
                 type="button"
                 size="icon-sm"
                 variant="ghost"
-                className="pointer-coarse:size-11"
+                className="ui-touch-target"
                 aria-label={m.subject_map_edit_delete_point({ number: index + 1 })}
                 onClick={() => {
                   const points = marker.points.filter((_, i) => i !== index);

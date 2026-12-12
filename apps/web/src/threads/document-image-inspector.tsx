@@ -84,7 +84,7 @@ export function DocumentImageInspector({
           stage ? (
             <Button type="button" variant="secondary" size="icon" className="absolute end-0 bottom-0 size-12" />
           ) : (
-            <Button type="button" variant="link" size="sm" className="h-auto min-h-6 whitespace-normal" />
+            <Button type="button" variant="link" size="sm" className="ui-control-sm" />
           )
         }
       >
@@ -110,6 +110,7 @@ export function DocumentImageInspector({
             <DialogClose
               render={
                 <Button
+                  className="ui-touch-target"
                   type="button"
                   variant="outline"
                   size="icon-sm"

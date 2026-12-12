@@ -31,7 +31,7 @@ export function CompositionRulesVersionNotice({
         type="button"
         variant="link"
         size="sm"
-        className="h-auto min-h-6 max-w-full whitespace-normal"
+        className="ui-control-sm"
         onClick={onInspect}
       >
         {m.composition_destination_inspect_rules()}

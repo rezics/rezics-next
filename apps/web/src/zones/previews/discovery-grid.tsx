@@ -56,6 +56,7 @@ export function DiscoveryGrid({
         >
           <div className="discovery-grid-controls" role="group" aria-label={`${label} pages`}>
             <Button
+              className="ui-touch-target"
               type="button"
               size="icon"
               variant="outline"
@@ -72,6 +73,7 @@ export function DiscoveryGrid({
               Page {page} of {pages}
             </span>
             <Button
+              className="ui-touch-target"
               type="button"
               size="icon"
               variant="outline"

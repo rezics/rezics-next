@@ -12,7 +12,7 @@ export function ProfileMessagingActions({ accountId }: { accountId: string }) {
   const className = buttonVariants({
     variant: 'outline',
     size: 'sm',
-    className: 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere',
+    className: 'ui-control-sm',
   });
   return (
     <>

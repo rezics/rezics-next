@@ -15,7 +15,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { browserObservation, useReaderVisit, useSession } from '../session';
 import { templateCapabilities, TemplateError, writeTemplate } from './api';
 
-export const actionClass = 'h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11';
+export const actionClass = 'ui-control';
 export const templateReads = ['creation-templates'] as const;
 
 type Visit = {
@@ -60,7 +60,7 @@ export function ReadFailure({ error, retry }: { error: unknown; retry: () => voi
   return (
     <div className="flex flex-wrap items-center gap-2 py-3" role="alert">
       {templateFailure(error)}
-      <Button variant="outline" type="button" size="sm" className={actionClass} onClick={retry}>
+      <Button variant="outline" type="button" size="sm" className="ui-control-sm" onClick={retry}>
         {m.board_directory_retry()}
       </Button>
     </div>

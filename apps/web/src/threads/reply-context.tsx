@@ -152,7 +152,7 @@ function ParentPreviewLink({ href, label, hint }: { href: string; label: string;
       rel="noopener noreferrer"
       title={hint}
       aria-description={hint}
-      className="inline-flex min-h-11 max-w-full items-center gap-1 rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-8"
+      className="inline-flex ui-control-sm max-w-full items-center gap-1 rounded-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       {label}
       <ExternalLinkIcon aria-hidden="true" className="size-4 shrink-0" />
@@ -227,7 +227,7 @@ export function ReplyContext({
           className={buttonVariants({
             variant: 'link',
             size: 'sm',
-            className: 'h-auto min-h-11 sm:min-h-8 max-w-full whitespace-normal',
+            className: 'ui-control-sm',
           })}
         >
           {m.thread_branch_parent_destination()}
@@ -255,7 +255,7 @@ function OffPageParent({ parentId, reader }: { parentId: string; reader: ReplyPa
         type="button"
         variant="ghost"
         size="sm"
-        className="h-auto min-h-11 sm:min-h-8 max-w-full shrink text-left leading-snug whitespace-normal [overflow-wrap:anywhere]"
+        className="ui-control-sm shrink text-left leading-snug"
         aria-expanded={open}
         aria-controls={regionId}
         onClick={() => reader.toggle(parentId)}
@@ -277,7 +277,7 @@ function OffPageParent({ parentId, reader }: { parentId: string; reader: ReplyPa
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-auto min-h-11 sm:min-h-8 max-w-full shrink text-left leading-snug whitespace-normal [overflow-wrap:anywhere]"
+                className="ui-control-sm shrink text-left leading-snug"
                 onClick={(event) => {
                   // Loading replaces Retry. Move only its own focus to the persistent disclosure.
                   const button = event.currentTarget;
@@ -319,6 +319,7 @@ function OffPageParent({ parentId, reader }: { parentId: string; reader: ReplyPa
 export function OpeningPostReply({ disabled, onReply }: { disabled: boolean; onReply: () => void }) {
   return (
     <Button
+      className="ui-touch-target"
       type="button"
       variant="ghost"
       size="icon-sm"

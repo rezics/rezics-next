@@ -13,7 +13,7 @@ import type {
   MyRealmsCurrentRow,
 } from './contract';
 
-const entryLinkClass = 'h-auto min-h-7 max-w-full whitespace-normal';
+const entryLinkClass = 'ui-control';
 
 function AdviceStatus({ action, advice }: { action: MyRealmsCurrentActionName; advice: MyRealmsCurrentAdvice }) {
   if (advice.state === 'available') return null;
@@ -136,7 +136,7 @@ export function MyRealmsCurrentRowView({
             variant="ghost"
             aria-expanded={Boolean(selected)}
             aria-controls={selected ? reviewId : undefined}
-            className="h-auto min-h-7 max-w-full whitespace-normal text-muted-foreground"
+            className="ui-control text-muted-foreground"
             onClick={(event) => {
               onLeaveSelect?.(event.currentTarget);
               controller.select(row);

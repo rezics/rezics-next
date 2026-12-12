@@ -46,7 +46,7 @@ function AdmittedSubjectGeographyEntry({
       data-slot="subject-geography-entry"
       to="/geography"
       search={{ subject: subjectId, ...(zone ? { zone } : {}) }}
-      className={buttonVariants({ variant: 'outline', size: 'sm', className: 'self-start' })}
+      className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm self-start' })}
       preload={false}
       onClick={(event) => {
         if (!isCurrent()) event.preventDefault();

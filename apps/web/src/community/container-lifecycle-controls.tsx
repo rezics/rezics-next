@@ -401,7 +401,7 @@ function LifecycleControlsView({
   return (
     <section
       aria-labelledby={`${id}-heading`}
-      className={`min-w-0 [overflow-wrap:anywhere] [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full ${recovery ? 'border-t pt-5' : ''}`}
+      className={`min-w-0 [overflow-wrap:anywhere] ${recovery ? 'border-t pt-5' : ''}`}
     >
       <ContentItemFrame as="div" data-slot="content-item-frame" className="w-full min-w-0 space-y-4">
         {recovery ? (
@@ -503,7 +503,7 @@ function LifecycleControlsView({
                 {state.intent?.action === 'remove' ? (
                   <a
                     href={containerLifecycleRecoveryHref(getLocale(), target)}
-                    className="inline-flex min-h-11 max-w-full items-center gap-2 font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+                    className="inline-flex ui-control max-w-full items-center gap-2 font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     {m.container_lifecycle_recovery_open()}
                     <ArrowRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
@@ -575,7 +575,7 @@ function LifecycleControlsView({
             ) : null}
             <div className="flex flex-wrap gap-2">
               <Button
-                className="whitespace-normal [overflow-wrap:anywhere]"
+                className="ui-control"
                 onClick={(event) => submitChange(event, 'retry')}
               >
                 {m.container_lifecycle_retry()}
@@ -586,7 +586,7 @@ function LifecycleControlsView({
         {reviewAvailable ? (
           <div className="flex flex-wrap gap-2">
             <Button
-              className="whitespace-normal [overflow-wrap:anywhere]"
+              className="ui-control"
               variant="outline"
               onClick={() => {
                 setConfirmation(null);
@@ -621,7 +621,7 @@ function LifecycleControlsView({
                 : actions.map((action) => (
                     <Button
                       key={action}
-                      className="whitespace-normal [overflow-wrap:anywhere]"
+                      className="ui-control"
                       ref={(element) => {
                         if (element) actionButtonRefs.current.set(action, element);
                         else actionButtonRefs.current.delete(action);
@@ -653,14 +653,14 @@ function LifecycleControlsView({
                 )}
                 <div className="flex flex-wrap gap-2">
                   <Button
-                    className="whitespace-normal [overflow-wrap:anywhere]"
+                    className="ui-control"
                     variant={confirmation === 'remove' ? 'destructive' : 'default'}
                     onClick={(event) => submitChange(event, confirmation)}
                   >
                     {m.container_lifecycle_confirm()}
                   </Button>
                   <Button
-                    className="whitespace-normal [overflow-wrap:anywhere]"
+                    className="ui-control"
                     ref={cancelButtonRef}
                     variant="outline"
                     onClick={(event) => {
@@ -694,7 +694,7 @@ function LifecycleControlsView({
         {confirmingRestore ? null : (
           <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
             <Button
-              className="whitespace-normal [overflow-wrap:anywhere]"
+              className="ui-control"
               variant="outline"
               disabled={state.busy}
               onClick={() => {

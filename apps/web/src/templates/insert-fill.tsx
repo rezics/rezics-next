@@ -42,7 +42,7 @@ function PreviewContent({ occurrence }: { occurrence: DocumentExtensionOccurrenc
   const previews = usePreviews(ids);
   if (!data) return occurrence.fallback;
   const retry = ids.some(previews.error) ? (
-    <Button type="button" size="sm" variant="outline" onClick={() => previews.retry()}>
+    <Button className="ui-control-sm" type="button" size="sm" variant="outline" onClick={() => previews.retry()}>
       {m.board_directory_retry()}
     </Button>
   ) : null;
@@ -101,7 +101,7 @@ function Field({
               if (value !== null) change(value);
             }}
           >
-            <SelectTrigger aria-label={label} className="max-w-full pointer-coarse:min-h-11">
+            <SelectTrigger aria-label={label} className="max-w-full">
               <SelectValue placeholder={m.tpl_gallery_choose()} />
             </SelectTrigger>
             <SelectContent>
@@ -115,7 +115,7 @@ function Field({
             </SelectContent>
           </Select>
           {!field.required && current ? (
-            <Button type="button" size="sm" variant="ghost" onClick={() => change('')}>
+            <Button className="ui-control-sm" type="button" size="sm" variant="ghost" onClick={() => change('')}>
               {m.library_remove()}
             </Button>
           ) : null}

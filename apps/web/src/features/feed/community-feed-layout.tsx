@@ -30,7 +30,7 @@ export function FeedInformationSidebar({ label, children }: { label?: string; ch
           target={preview ? '_blank' : undefined}
           rel={preview ? 'noopener' : undefined}
           referrerPolicy="no-referrer"
-          className="inline-flex min-h-7 max-w-full items-center rounded-sm underline-offset-4 hover:underline focus-visible:underline pointer-coarse:min-h-11"
+          className="ui-control-sm inline-flex items-center rounded-sm underline-offset-4 hover:underline focus-visible:underline"
         >
           {m.shell_privacy_contact()}
         </a>

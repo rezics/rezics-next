@@ -499,7 +499,7 @@ function HistoryDisclosure({
         type="button"
         variant="ghost"
         size="sm"
-        className="h-auto min-h-6 max-w-full text-start whitespace-normal [overflow-wrap:anywhere]"
+        className="ui-control-sm text-start"
         aria-expanded={open}
         aria-controls={regionId}
         onClick={toggle}
@@ -573,7 +573,7 @@ function HistoryDisclosure({
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-7 max-w-full text-start whitespace-normal [overflow-wrap:anywhere]"
+              className="ui-control text-start"
               onClick={restartHistory}
             >
               {m.revision_return_restart()}
@@ -588,7 +588,7 @@ function HistoryDisclosure({
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-7 max-w-full text-start whitespace-normal [overflow-wrap:anywhere]"
+              className="ui-control text-start"
               onClick={restartHistory}
             >
               {m.revision_return_restart()}
@@ -627,7 +627,7 @@ function HistoryDisclosure({
             type="button"
             variant="outline"
             size="sm"
-            className="h-auto min-h-6 max-w-full text-start whitespace-normal [overflow-wrap:anywhere]"
+            className="ui-control-sm text-start"
             disabled={loading}
             onKeyDown={(event) => {
               keyboardActivation.current =
@@ -671,7 +671,7 @@ function HistoryDisclosure({
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-7 max-w-full text-start whitespace-normal [overflow-wrap:anywhere]"
+            className="ui-control text-start"
             onClick={restartHistory}
           >
             {m.revision_return_restart()}

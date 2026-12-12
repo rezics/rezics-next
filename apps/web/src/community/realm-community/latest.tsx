@@ -72,7 +72,7 @@ export function RealmLatest({ realm, locale }: { realm: RealmHome; locale: strin
       )}
       {page && !page.complete ? (
         <a
-          className={buttonVariants({ variant: 'outline', className: 'pointer-coarse:min-h-11' })}
+          className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
           data-history-return-key="all-discussions"
           href={realmDiscussionsHref(locale, realm.id)}
         >

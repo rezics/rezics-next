@@ -169,7 +169,7 @@ function RealmReadingPreview({
                       navigation.path,
                       locale,
                     )}
-                    className="inline-flex min-h-9 items-center rounded-sm text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11"
+                    className="ui-touch-target inline-flex min-h-9 items-center rounded-sm text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                     onClick={guard}
                     onAuxClick={guard}
                     onContextMenu={guard}
@@ -856,7 +856,7 @@ function RealmHome({
                 <RealmPageLink
                   navigation={navigation}
                   to="about"
-                  className="inline-flex min-h-9 items-center text-sm font-medium pointer-coarse:min-h-11"
+                  className="ui-touch-target inline-flex min-h-9 items-center text-sm font-medium"
                 >
                   {m.realm_view_about()}
                 </RealmPageLink>

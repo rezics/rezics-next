@@ -99,6 +99,7 @@ export function ReviewRatingSelection(props: Props) {
                     m.discussion_provenance_details_rating_units({ units: String(vote.units) })}
                 </span>
                 <Button
+                  className="ui-control-sm"
                   variant="ghost"
                   size="sm"
                   type="button"
@@ -123,6 +124,7 @@ export function ReviewRatingSelection(props: Props) {
         </ul>
       ) : null}
       <Button
+        className="ui-control"
         variant="outline"
         type="button"
         disabled={props.disabled}
@@ -247,7 +249,7 @@ function CitationCheck({
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-auto whitespace-normal"
+                  className="ui-control"
                   onClick={() => onReplace(vote, result.question)}
                 >
                   {m.review_rating_replace()}
@@ -345,6 +347,7 @@ function QuestionSelection({
       ) : null}
       {current?.vote && question ? (
         <Button
+          className="ui-control"
           type="button"
           disabled={
             disabled ||
@@ -364,7 +367,7 @@ function QuestionSelection({
           variant="link"
           disabled={disabled}
           aria-disabled={!current}
-          className="h-auto min-h-10 max-w-full whitespace-normal wrap-anywhere"
+          className="ui-control"
           onClick={() => {
             if (!current) return;
             setRead(undefined);

@@ -79,6 +79,7 @@ export function CommunityPollFields({
   if (value === null) {
     return (
       <Button
+        className="ui-control"
         type="button"
         variant="outline"
         disabled={disabled}
@@ -143,6 +144,7 @@ export function CommunityPollFields({
                 </select>
                 {value.options.length > communityPollMinOptions ? (
                   <Button
+                    className="ui-control-sm"
                     type="button"
                     size="sm"
                     variant="ghost"
@@ -211,6 +213,7 @@ export function CommunityPollFields({
       ) : null}
       <div className="flex flex-wrap gap-2">
         <Button
+          className="ui-control-sm"
           type="button"
           size="sm"
           variant="outline"
@@ -220,6 +223,7 @@ export function CommunityPollFields({
           {m.thread_poll_add_option()}
         </Button>
         <Button
+          className="ui-control-sm"
           type="button"
           size="sm"
           variant="ghost"
@@ -248,7 +252,7 @@ export function CommunityPollFields({
             <AlertDialogAction
               type="button"
               variant="destructive"
-              className="h-auto min-h-9 whitespace-normal"
+              className="ui-control"
               disabled={disabled || !discard}
               onClick={() => {
                 setDiscard(null);

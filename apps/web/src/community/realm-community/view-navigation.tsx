@@ -109,7 +109,7 @@ function PageLinks({
       navigation={navigation}
       to={to}
       className={cn(
-        'inline-flex min-h-10 items-center gap-2 text-sm font-medium pointer-coarse:min-h-11',
+        'ui-touch-target inline-flex min-h-10 items-center gap-2 text-sm font-medium',
         list && 'w-full px-2 hover:bg-accent',
       )}
     >
@@ -149,7 +149,7 @@ export function RealmViewNavigation({ navigation }: { navigation: RealmPageNavig
             <Button
               type="button"
               variant="ghost"
-              className="h-auto min-h-10 max-w-full px-1 whitespace-normal text-muted-foreground pointer-coarse:min-h-11"
+              className="ui-control px-1 text-muted-foreground"
             >
               {otherGroup}
               <ChevronDownIcon aria-hidden />

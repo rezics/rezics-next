@@ -93,7 +93,7 @@ export default function SavedPreview({
                     <Button
                       variant="outline"
                       size="sm"
-                      className="h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11"
+                      className="ui-control-sm"
                       onClick={() => onEdit(id)}
                     >
                       {m.rwzonehandoff_edit({ name })}

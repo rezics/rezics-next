@@ -53,7 +53,7 @@ function sessionMatches(
 
 const destinationClass = buttonVariants({
   variant: 'ghost',
-  className: 'h-auto min-h-11 max-w-full whitespace-normal text-start',
+  className: 'ui-control text-start',
 });
 
 export function RealmSetupPage({

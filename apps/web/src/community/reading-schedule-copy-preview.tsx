@@ -39,13 +39,13 @@ export function ReadingAgendaPreview({ text, meetings, preview, current, clear }
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-10 max-w-full py-2 whitespace-normal pointer-coarse:min-h-11"
+          className="ui-control py-2"
           onClick={download}
         >
           {m.realm_reading_schedule_calendar()}
         </Button>
       )}
-      <Button type="button" variant="ghost" className="pointer-coarse:min-h-11" onClick={clear}>
+      <Button type="button" variant="ghost" className="ui-control" onClick={clear}>
         {m.realm_publication_clear()}
       </Button>
       {calendar && downloadFailed && (
@@ -140,7 +140,7 @@ function ReadingTextPreview({
           type="button"
           variant={notice ? 'outline' : 'default'}
           aria-describedby={notice ? id + '-notice' : undefined}
-          className="pointer-coarse:min-h-11"
+          className="ui-control"
           aria-busy={busy}
           disabled={busy}
           focusableWhenDisabled

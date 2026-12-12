@@ -24,7 +24,7 @@ import type { HistoryReturnTarget } from './revision-return/history-return';
 import { threadLocation } from './thread-href';
 
 const returnLink =
-  'inline-flex min-h-11 max-w-full items-center gap-2 rounded-sm text-sm underline underline-offset-4 wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'inline-flex ui-control max-w-full items-center gap-2 rounded-sm text-sm underline underline-offset-4 wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 /** Immutable document reading region; shadcn provides controls, but no revision/provenance reader. */
 export function ExactRevisionView({
@@ -123,7 +123,7 @@ export function ExactRevisionView({
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-11 max-w-full text-start whitespace-normal [overflow-wrap:anywhere]"
+              className="ui-control text-start"
               onClick={onRetry}
             >
               {m.exact_revision_retry()}
@@ -176,7 +176,7 @@ export function ExactRevisionView({
                 <Button
                   variant="ghost"
                   size="sm"
-                  className="group h-auto min-h-11 w-full justify-between text-start whitespace-normal [overflow-wrap:anywhere]"
+                  className="ui-control-sm group w-full justify-between text-start"
                 />
               }
             >

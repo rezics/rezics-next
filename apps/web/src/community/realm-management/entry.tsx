@@ -70,7 +70,7 @@ export function RealmManagementEntry({
         preload={false}
         params={{ id: realm.id }}
         search={{ ...(entry === 'overview' ? {} : { section: entry }), ...(from ? { from } : {}) }}
-        className="inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11"
+        className="ui-touch-target inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
         onClick={(event) => {
           if (lifetime && !lifetime.current()) {
             event.preventDefault();

@@ -58,7 +58,7 @@ function WatchPopover({ placeId, ...props }: ComponentProps<typeof RealmDiscussi
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-10 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11"
+            className="ui-control"
           />
         }
       >

@@ -143,7 +143,7 @@ function RealmSettingsForm({
       {editor.withheld ? (
         <div className="mt-3 space-y-2">
           <p className="text-sm">{m.subject_realm_settings_withheld()}</p>
-          <Button type="button" size="sm" variant="outline" onClick={() => onChange({ ...editor, withheld: false })}>
+          <Button className="ui-control-sm" type="button" size="sm" variant="outline" onClick={() => onChange({ ...editor, withheld: false })}>
             {m.subject_realm_settings_use_visible()}
           </Button>
         </div>
@@ -208,11 +208,11 @@ function RealmSettingsForm({
             </NativeSelect>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" size="sm" disabled={!dirty || pending || failure === 'conflict'}>
+            <Button className="ui-control-sm" type="submit" size="sm" disabled={!dirty || pending || failure === 'conflict'}>
               {m.subject_realm_settings_save()}
             </Button>
             {failure === 'conflict' && (
-              <Button type="button" size="sm" variant="outline" onClick={() => void onReload()}>
+              <Button className="ui-control-sm" type="button" size="sm" variant="outline" onClick={() => void onReload()}>
                 {m.subject_realm_settings_reload()}
               </Button>
             )}

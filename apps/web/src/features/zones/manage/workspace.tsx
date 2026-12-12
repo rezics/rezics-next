@@ -53,9 +53,9 @@ export type WorkspaceProps = {
 
 // Official control size, with wrapping for complete labels.
 const ownerControlClassName =
-  'h-auto min-h-7 min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] text-center pointer-coarse:min-h-11 pointer-coarse:min-w-11 max-md:min-h-11 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'ui-control min-w-0 text-center';
 const ownerFeedbackClassName =
-  'min-w-0 [overflow-wrap:anywhere] [&_[role=alert]_:is(a,button)]:inline-flex [&_[role=alert]_:is(a,button)]:h-auto [&_[role=alert]_:is(a,button)]:min-h-7 [&_[role=alert]_:is(a,button)]:max-w-full [&_[role=alert]_:is(a,button)]:items-center [&_[role=alert]_:is(a,button)]:whitespace-normal';
+  'min-w-0 [overflow-wrap:anywhere] [&_[role=alert]_:is(a,button)]:inline-flex [&_[role=alert]_:is(a,button)]:h-auto [&_[role=alert]_:is(a,button)]:max-w-full [&_[role=alert]_:is(a,button)]:items-center [&_[role=alert]_:is(a,button)]:whitespace-normal';
 
 function DeleteZone({
   zone,
@@ -87,7 +87,7 @@ function DeleteZone({
         render={
           <Button
             ref={trigger}
-            className={cn(ownerControlClassName, 'text-muted-foreground hover:text-destructive')}
+            className="ui-control-sm min-w-0 text-center text-muted-foreground hover:text-destructive"
             size="sm"
             variant="ghost"
             disabled={disabled}
@@ -312,7 +312,7 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
           <PageHeading className="min-w-0 flex-1 basis-44">{m.zones_owner_title({}, options)}</PageHeading>
           <ShellPathLink
             path="/my/zones/new"
-            className={cn(buttonVariants({ size: 'lg' }), ownerControlClassName)}
+            className={cn(buttonVariants({ size: 'lg' }), 'ui-control-lg min-w-0 text-center')}
             href={paths.create}
           >
             <Plus aria-hidden="true" />
@@ -521,7 +521,7 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
                   ) : (
                     <>
                       <a
-                        className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), ownerControlClassName)}
+                        className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'ui-control-sm min-w-0 text-center')}
                         href={zoneLinks.reader}
                       >
                         {m.zones_owner_open({}, options)}
@@ -529,7 +529,7 @@ function OwnerVisit({ locale, input, outcome, owner, onChange, onReload, duplica
                       {duplicateLayout && !zone.deletedAt ? (
                         <Button
                           type="button"
-                          className={ownerControlClassName}
+                          className="ui-control-sm min-w-0 text-center"
                           variant="ghost"
                           size="sm"
                           disabled={blocked}

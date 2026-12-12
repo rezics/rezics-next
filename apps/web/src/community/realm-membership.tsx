@@ -126,7 +126,7 @@ export function RealmMembership({
       <section aria-label={m.realm_membership_label()} data-slot="realm-membership" data-member-state="none">
         <AccountActionDialog
           returnTo={returnTo}
-          trigger={<Button className="pointer-coarse:min-h-11">{m.realm_join()}</Button>}
+          trigger={<Button className="ui-control">{m.realm_join()}</Button>}
         />
       </section>
     );
@@ -490,7 +490,7 @@ function NativeMembership({
         {attempt ? (
           <>
             <Button
-              className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+              className="ui-control text-start"
               disabled={
                 busyNow || !current() || !caller.isCurrent() || session !== 'signed-in' || !subject || !csrfToken
               }
@@ -500,7 +500,7 @@ function NativeMembership({
             </Button>
             <Button
               variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+              className="ui-control text-start"
               disabled={busyNow}
               onClick={discardAttempt}
             >
@@ -510,7 +510,7 @@ function NativeMembership({
         ) : signIn ? (
           <AccountActionDialog
             returnTo={returnTo}
-            trigger={<Button className="pointer-coarse:min-h-11">{m.realm_join()}</Button>}
+            trigger={<Button className="ui-control">{m.realm_join()}</Button>}
           />
         ) : joined ? (
           action === 'leave' ? (
@@ -520,7 +520,7 @@ function NativeMembership({
           )
         ) : action ? (
           <Button
-            className={compact ? 'pointer-coarse:min-h-11' : 'h-auto min-h-7 max-w-full whitespace-normal text-start'}
+            className={compact ? 'ui-control' : 'ui-control text-start'}
             disabled={
               session !== 'signed-in' || !subject || !csrfToken || !current() || (action === 'join' && !canJoin)
             }
@@ -532,7 +532,7 @@ function NativeMembership({
         {adviceRetry ? (
           <Button
             variant="outline"
-            className="h-auto min-h-7 max-w-full whitespace-normal text-start"
+            className="ui-control text-start"
             disabled={adviceRetryDisabled}
             onClick={() => void joinAdvice.refetch()}
           >

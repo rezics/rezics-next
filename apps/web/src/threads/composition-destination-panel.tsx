@@ -93,7 +93,7 @@ export function CompositionDestinationPanel({
               size="sm"
               aria-expanded={readerVisible}
               aria-controls={readerId}
-              className="h-auto min-h-10 max-w-full whitespace-normal wrap-anywhere"
+              className="ui-control-sm"
               onClick={inspectCurrent}
             >
               {m.composition_destination_inspect_rules()}

@@ -185,7 +185,7 @@ export function RealmCommunityPolls({
                 aria-current={filter === status ? 'page' : undefined}
                 className={cn(
                   buttonVariants({ variant: filter === status ? 'secondary' : 'ghost', size: 'sm' }),
-                  'pointer-coarse:min-h-11',
+                  'ui-control-sm',
                 )}
                 onClick={visit}
               >
@@ -194,6 +194,7 @@ export function RealmCommunityPolls({
             ))}
             {view.state === 'ready' ? (
               <Button
+                className="ui-control-sm"
                 type="button"
                 size="sm"
                 variant="outline"
@@ -260,7 +261,7 @@ export function RealmCommunityPolls({
           </p>
           {view.state === 'expired' ? (
             <a
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
+              className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ui-control-sm' })}
               href={href}
               onClick={(event) => visit(event, true)}
             >
@@ -268,6 +269,7 @@ export function RealmCommunityPolls({
             </a>
           ) : authorized && view.state === 'unavailable' ? (
             <Button
+              className="ui-control-sm"
               type="button"
               variant="outline"
               size="sm"
@@ -320,7 +322,7 @@ function PollRows({
             className="min-w-0 flex-1"
           />
           {filter ? (
-            <Button type="button" variant="outline" size="sm" onClick={() => setFilter('')}>
+            <Button className="ui-control-sm" type="button" variant="outline" size="sm" onClick={() => setFilter('')}>
               {m.board_discussion_reset()}
             </Button>
           ) : null}
@@ -344,7 +346,7 @@ function PollRows({
                     undefined,
                     pollDirectoryReturnHref(locale, realmId, search),
                   )}
-                  className="inline-flex min-h-8 items-center rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11"
+                  className="ui-touch-target inline-flex min-h-8 items-center rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                   onClick={(event) => {
                     if (!resultIsCurrent()) event.preventDefault();
                   }}

@@ -17,7 +17,7 @@ export type RealmMemberGuideSource = {
 };
 
 const linkClass =
-  'inline-flex min-h-9 min-w-0 max-w-full items-center rounded-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 pointer-coarse:min-h-11';
+  'ui-touch-target inline-flex min-h-9 min-w-0 max-w-full items-center rounded-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2';
 
 /** Membership is settled by the host. Each destination still owns its read or posting decision. */
 export function RealmMemberGuide({
@@ -42,7 +42,7 @@ export function RealmMemberGuide({
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-9 whitespace-normal pointer-coarse:min-h-11"
+          className="ui-control"
           disabled={check === 'checking'}
           onClick={async () => {
             if (pending.current || !current()) return;

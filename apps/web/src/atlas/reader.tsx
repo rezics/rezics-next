@@ -328,7 +328,7 @@ function EventDetails({ event, linked }: { event: AtlasEvent; linked: boolean })
       {event.note ? <p className="whitespace-pre-wrap">{event.note}</p> : null}
       {id &&
         (records.error(id) ? (
-          <Button type="button" size="sm" variant="outline" onClick={records.retry}>
+          <Button className="ui-control-sm" type="button" size="sm" variant="outline" onClick={records.retry}>
             {m.document_image_retry()}
           </Button>
         ) : (

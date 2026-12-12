@@ -62,7 +62,7 @@ export function RealmHomeActions({
         {m.board_start_thread()}
       </>
     );
-    const className = 'h-auto min-h-10 max-w-full whitespace-normal pointer-coarse:min-h-11';
+    const className = 'ui-control';
     if (session === 'signed-out' && viewer.state === 'anonymous' && actions.participate === 'sign-in') {
       return (
         <AccountActionDialog
@@ -94,7 +94,7 @@ export function RealmHomeActions({
 
   const directoryLinkClass = buttonVariants({
     variant: 'ghost',
-    className: 'h-auto min-h-10 max-w-full whitespace-normal pointer-coarse:min-h-11',
+    className: 'ui-control',
   });
 
   function controls({ following, entry }: FollowActionPresentation) {
@@ -155,7 +155,7 @@ export function RealmHomeActions({
         />
       ) : null}
       {session === 'unavailable' ? (
-        <Button type="button" variant="outline" onClick={() => window.location.reload()}>
+        <Button className="ui-control" type="button" variant="outline" onClick={() => window.location.reload()}>
           {m.shell_client_reload()}
         </Button>
       ) : null}
@@ -207,7 +207,7 @@ function RealmFollowNotifications({
             type="button"
             variant="outline"
             size="icon"
-            className="pointer-coarse:size-11"
+            className="ui-touch-target"
             aria-label={m.realm_follow_notifications()}
           >
             <BellIcon aria-hidden="true" />

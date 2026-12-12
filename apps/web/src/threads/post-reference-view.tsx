@@ -14,7 +14,7 @@ type CopyState = 'idle' | 'pending' | 'success' | 'denied' | 'unavailable';
 
 // One References visit at a time in each document, even when several published posts are mounted.
 const activeReferences = new WeakMap<Document, () => void>();
-const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]';
+const control = 'ui-control text-start';
 
 function webLocation(entry: PostReferenceEntry) {
   return entry.href.startsWith('/') ? entry.label : new URL(entry.href).hostname;

@@ -5,13 +5,13 @@ import { m } from '../paraglide/messages.js';
 import { RealmClaimDate } from './realm-claim-date';
 
 export const claimAction =
-  'h-auto min-h-11 min-w-11 max-w-full whitespace-normal text-start [overflow-wrap:anywhere] focus-visible:outline-2';
+  'ui-control text-start';
 
 export function ClaimReturn({ realmId, children }: { realmId?: string; children?: ReactNode }) {
   return (
     <a
       href={localizeHref(realmId ? `/realms/${encodeURIComponent(realmId)}` : '/realms')}
-      className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="inline-flex ui-control max-w-full items-center gap-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <ArrowLeft className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
       {children ?? (realmId ? m.realm_claim_status_back() : m.realms_heading())}
