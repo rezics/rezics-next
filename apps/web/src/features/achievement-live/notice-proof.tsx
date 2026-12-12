@@ -10,7 +10,7 @@ import { readAchievementNoticeProof } from './actions';
 import { AchievementReadError, useAchievementViewer, type AchievementViewer } from './viewer';
 
 const proofLink =
-  'inline-flex min-h-11 min-w-0 items-center gap-2 rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'inline-flex ui-control min-w-0 items-center gap-2 rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 export function ProofNavigation() {
   return (

@@ -54,7 +54,7 @@ test('an anime work, its seasons, episodes and releases are catalogue profiles',
       expect.arrayContaining(['wdt:P7937', 'schema:genre', 'schema:keywords', 'schema:datePublished']),
     );
     if (type !== 'schema:Movie') expect(types[type]!.facets).toContain('schema:numberOfEpisodes');
-    expect(types[type]!.facets.length).toBeLessThanOrEqual(16);
+    expect(types[type]!.facets.length).toBeLessThanOrEqual(17);
   }
   expect(types['schema:Episode']!.properties).toEqual(
     expect.arrayContaining(['schema:url', 'schema:name', 'schema:datePublished', 'schema:episodeNumber']),
@@ -62,7 +62,7 @@ test('an anime work, its seasons, episodes and releases are catalogue profiles',
   expect(types['schema:Episode']!.facets).toEqual(
     expect.arrayContaining(['schema:isPartOf', 'schema:datePublished', 'schema:duration']),
   );
-  expect(types['schema:Episode']!.facets.length).toBeLessThanOrEqual(16);
+  expect(types['schema:Episode']!.facets.length).toBeLessThanOrEqual(17);
   expect(properties['schema:episodeNumber']).toMatchObject({
     datatype: 'string',
     mappings: ['wd:P1545'],

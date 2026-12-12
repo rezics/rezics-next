@@ -235,7 +235,7 @@ export function WorkFranchiseReading(props: WorkFranchiseReadingProps) {
                       type="button"
                       variant="link"
                       size="sm"
-                      className="h-auto min-h-6 w-full max-w-full justify-start whitespace-normal"
+                      className="ui-control-sm w-full justify-start"
                       onClick={() => {
                         if (journey.current()) props.onContinue?.(continuation);
                       }}

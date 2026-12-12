@@ -17,7 +17,7 @@ test('book works and editions register their browse and reverse-lookup facets', 
       'schema:numberOfPages',
     ]),
   );
-  expect(types['bf:Instance']!.facets.length).toBeLessThanOrEqual(16);
+  expect(types['bf:Instance']!.facets.length).toBeLessThanOrEqual(17);
 });
 
 test('recipes register their browse and reverse-lookup facets', () => {

@@ -59,12 +59,14 @@ test('offline visual novel settings retain the Subject without attempting a publ
       pickPath: unexpected,
       readVisualNovelSettings: async () => ({
         name: 'Tidepool',
+        installSource: { platform: 'custom', platformId: '018943aa-abcd-4abc-9abc-0123456789ad', title: 'Harbour' },
         executable: 'Tidepool.exe',
         subjectId: 'existing-subject',
         revision: 'saved',
         metadata: null,
       }),
       updateVisualNovelSettings: unexpected,
+      searchInstallPlatforms: unexpected,
       searchVisualNovelSubjects: unexpected,
       cancelVisualNovelSubjectSearch: unexpected,
       readLinkedVisualNovelSubject,
@@ -87,6 +89,10 @@ test('offline visual novel settings retain the Subject without attempting a publ
     await click('Offline mode');
     expect(readLinkedVisualNovelSubject).not.toHaveBeenCalled();
     expect(text()).toContain('existing-subject');
+    expect(text()).toContain('Harbour');
+    await click('Clear platform');
+    expect(text()).toContain('Go online to choose a platform by name.');
+    expect(text()).not.toContain('Find platform');
     expect(text()).toContain('Save settings');
   }));
 

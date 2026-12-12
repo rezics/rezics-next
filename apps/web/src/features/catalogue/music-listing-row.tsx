@@ -92,7 +92,7 @@ export function MusicListingRow({
           type="button"
           data-slot={kind === 'album' ? 'album-track-inspect' : 'music-release-inspect'}
           variant={expanded ? 'secondary' : 'ghost'}
-          className="col-start-2 h-auto min-h-11 min-w-0 max-w-full justify-self-start whitespace-normal px-2 py-1.5 text-start text-sm [overflow-wrap:anywhere] sm:col-start-3 sm:min-h-9 sm:justify-self-end"
+          className="ui-control col-start-2 min-w-0 justify-self-start px-2 py-1.5 text-start text-sm sm:col-start-3 sm:justify-self-end"
           disabled={busy}
           aria-label={`${expanded ? m.candidate_close({}, o) : inspect}: ${title}`}
           aria-describedby={description}

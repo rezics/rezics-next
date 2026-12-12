@@ -15,7 +15,7 @@ import { MapCanvas } from '../threads/subject-boards/map-canvas';
 import { usePreviews } from '../threads/subject-boards/preview-scope';
 import { useAtlasSource } from './sources';
 import { SheetEvents, type ActiveSheet } from './studio-events';
-import { actionSize, ChoiceField, fieldStyle, RemoveItem, sheetOptions, WindowFields } from './studio-fields';
+import { ChoiceField, fieldStyle, RemoveItem, sheetOptions, WindowFields } from './studio-fields';
 import {
   availableTargets,
   changeOptional,
@@ -77,7 +77,7 @@ function TargetPicker({
                 <Button
                   key={value}
                   type="button"
-                  className={actionSize}
+                  className="ui-control-sm"
                   size="sm"
                   variant="secondary"
                   aria-pressed={value === target}
@@ -127,7 +127,7 @@ function MarkerRules({ definition, sheet, update, marker }: ActiveSheet & { mark
           type="button"
           size="sm"
           variant="ghost"
-          className={actionSize + ' justify-self-start'}
+          className="ui-control-sm justify-self-start"
           onClick={() => edit({ marker })}
         >
           {m.atlas_studio_reset_marker()}
@@ -203,7 +203,7 @@ function SheetDrawing(props: ActiveSheet) {
                 <p className="text-muted-foreground">{m.subject_map_no_layers()}</p>
               )}
               {markers.some((marker) => marker.subjectId && records.error(marker.subjectId)) ? (
-                <Button type="button" variant="outline" onClick={records.retry}>
+                <Button className="ui-control" type="button" variant="outline" onClick={records.retry}>
                   {m.board_directory_retry()}
                 </Button>
               ) : null}
@@ -220,7 +220,7 @@ function SheetDrawing(props: ActiveSheet) {
       ) : (
         <div className="flex flex-wrap items-center gap-3 rounded-xl bg-muted p-3">
           <p role="alert">{m.atlas_studio_missing_map()}</p>
-          <Button type="button" variant="outline" onClick={result.retry}>
+          <Button className="ui-control" type="button" variant="outline" onClick={result.retry}>
             {m.board_directory_retry()}
           </Button>
         </div>
@@ -259,7 +259,7 @@ export function SheetEditor(props: ActiveSheet) {
               type="button"
               size="icon"
               variant="ghost"
-              className="pointer-coarse:size-11"
+              className="ui-touch-target"
               title={label}
               aria-label={label}
               disabled={next === sheets}

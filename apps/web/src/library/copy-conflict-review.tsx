@@ -13,6 +13,9 @@ export function adoptCopyConflictDraft(
   incoming: CopyItem,
 ): { copy: CopyItem; draft: CopyDraft; kind: string } {
   const incomingDraft: CopyDraft = {
+    platformId: empty(incoming.platformId),
+    externalItemId: empty(incoming.externalItemId),
+    platformAccount: empty(incoming.platformAccount),
     status: incoming.status ?? '',
     location: empty(incoming.location),
     source: empty(incoming.source),
@@ -25,6 +28,17 @@ export function adoptCopyConflictDraft(
   const draft = { ...incomingDraft };
   for (const key of Object.keys(incomingDraft) as (keyof CopyDraft)[]) {
     if (local.draft[key] !== baseline.draft[key]) draft[key] = local.draft[key];
+  }
+  // Never attach local references to a concurrently selected platform, or the reverse.
+  if (
+    local.draft.platformId !== baseline.draft.platformId ||
+    (incomingDraft.platformId !== baseline.draft.platformId &&
+      (local.draft.externalItemId !== baseline.draft.externalItemId ||
+        local.draft.platformAccount !== baseline.draft.platformAccount))
+  ) {
+    draft.platformId = local.draft.platformId;
+    draft.externalItemId = local.draft.externalItemId;
+    draft.platformAccount = local.draft.platformAccount;
   }
   const kind = local.kind !== baseline.kind ? local.kind : (incoming.kind ?? '');
   return { copy: incoming, draft, kind };
@@ -55,7 +69,7 @@ export function CopyConflictReview({
       <Button
         type="button"
         variant="outline"
-        className="h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+        className="ui-control"
         disabled={disabled || review.state === 'loading'}
         onClick={onReview}
       >
@@ -78,6 +92,9 @@ export function CopyConflictReview({
               <dd lang={copy.statusLabelLanguage}>{copy.statusLabel ?? copy.status}</dd>
             </div>
             {[
+              [m.library_copy_platform(), copy.platformLabel ?? copy.platformId],
+              [m.library_copy_item_id(), copy.externalItemId],
+              [m.library_copy_platform_account(), copy.platformAccount],
               [m.library_copy_location(), copy.location],
               [m.library_copy_source(), copy.source],
               [m.library_copy_acquired(), copy.acquiredOn],
@@ -96,7 +113,7 @@ export function CopyConflictReview({
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+            className="ui-control"
             disabled={disabled}
             onClick={onAccept}
           >

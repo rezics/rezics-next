@@ -81,10 +81,10 @@ test('a game, its releases by platform and language and its add-ons are catalogu
     expect(type?.bases).toContain('schema:CreativeWork');
   }
   expect(game?.facets).toEqual(expect.arrayContaining(['wdt:P179', 'rezics:stylisticallyComparableTo']));
-  expect(game?.facets).toHaveLength(17);
+  expect(game?.facets).toHaveLength(18);
   expect(addOn?.properties).toContain('wdt:P8646');
   expect(addOn?.facets).toContain('wdt:P8646');
-  expect(addOn?.facets?.length).toBeLessThanOrEqual(16);
+  expect(addOn?.facets?.length).toBeLessThanOrEqual(17);
   expect(release?.properties).toEqual(
     expect.arrayContaining([
       'schema:exampleOfWork',

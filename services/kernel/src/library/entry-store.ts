@@ -89,6 +89,13 @@ function asCopy(row: CopyResult): Copy {
     subjectId: row.subjectId,
     ...(row.kind === undefined ? {} : { kind: row.kind }),
     status: row.status,
+    ...(row.platformId
+      ? {
+          platformId: row.platformId,
+          externalItemId: row.externalItemId,
+          platformAccount: row.platformAccount,
+        }
+      : {}),
     location: row.location,
     source: row.source,
     acquiredOn: row.acquiredOn,
@@ -261,6 +268,9 @@ export async function insertCopy(
     account_id: copy.accountId,
     subject_id: copy.subjectId,
     status: copy.status,
+    platform_id: copy.platformId ?? null,
+    external_item_id: copy.externalItemId ?? null,
+    platform_account: copy.platformAccount ?? null,
     location: copy.location,
     source: copy.source,
     acquired_on: copy.acquiredOn,
@@ -317,6 +327,9 @@ export async function updateCopy(
     copy_id: copyId,
     revision,
     status: changes.status,
+    platform_id: changes.platformId ?? null,
+    external_item_id: changes.externalItemId ?? null,
+    platform_account: changes.platformAccount ?? null,
     location: changes.location,
     source: changes.source,
     acquired_on: changes.acquiredOn,
@@ -362,6 +375,7 @@ export async function pageCopies(
   status: string | null = null,
   profileReadWork?: ProfileReadWork,
   location?: string | null,
+  platformId?: string,
 ): Promise<Copy[]> {
   assertLimit(page.limit);
   const parameters = {
@@ -371,7 +385,7 @@ export async function pageCopies(
     after_copy_id: page.after?.copyId ?? null,
     limit: Math.min(MAX_LIBRARY_PAGE_SIZE, page.limit),
   };
-  const plan = copyPageStatementPlan(parameters, subjectId, kind, status, location);
+  const plan = copyPageStatementPlan(parameters, subjectId, kind, status, location, platformId);
   const rows = await plan.run(queryClient(client));
   if (rows.some((row) => row.libraryProfilePin === null)) {
     await assertCopyProfileRead(client, accountId, profileReadWork);

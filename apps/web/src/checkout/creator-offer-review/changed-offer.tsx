@@ -210,7 +210,7 @@ export function ChangedOfferReview({
             {m.creator_inspect_missing_command()}
           </p>
         )}
-        <a href={restartHref} className={buttonVariants({ variant: 'outline' })}>
+        <a href={restartHref} className={buttonVariants({ variant: 'outline', className: 'ui-control' })}>
           {m.creator_offers_restart()}
         </a>
       </section>
@@ -234,7 +234,7 @@ export function ChangedOfferReview({
         ))}
       </ul>
       <details className="@container/comparison min-w-0">
-        <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+        <NativeDisclosureSummary className="ui-control cursor-pointer content-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           {m.creator_inspect_compare_heading()}
         </NativeDisclosureSummary>
         <div className="grid min-w-0 gap-6 py-4 @min-[32rem]/comparison:grid-cols-2">
@@ -253,7 +253,7 @@ export function ChangedOfferReview({
       <Button
         type="button"
         variant="outline"
-        className="h-auto min-h-11 max-w-full whitespace-normal text-start sm:min-h-9"
+        className="ui-control text-start"
         onClick={review}
       >
         {m.rwpriceproof_review({ revision: status.current.revision })}

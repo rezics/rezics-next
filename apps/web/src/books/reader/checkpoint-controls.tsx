@@ -28,7 +28,7 @@ export type HostedBookCheckpointControlsProps = {
   recoverCurrent?: () => void;
 };
 
-const control = 'h-auto min-h-11 max-w-full whitespace-normal text-start [overflow-wrap:anywhere] sm:min-h-8';
+const control = 'ui-control-sm text-start';
 
 /** Shared wrapping controls; recovery announces a result without taking focus from another task. */
 export function HostedBookCheckpointControls({
@@ -104,7 +104,7 @@ export function HostedBookCheckpointControls({
           <a
             href={resume.href}
             aria-describedby={`${resultId}-chapter`}
-            className={buttonVariants({ variant: chapter ? 'ghost' : 'outline', className: control })}
+            className={buttonVariants({ size: 'sm', variant: chapter ? 'ghost' : 'outline', className: control })}
             onClick={(event) => {
               if (!isCurrent()) event.preventDefault();
             }}
@@ -115,7 +115,7 @@ export function HostedBookCheckpointControls({
         {withheld && publicContentsHref ? (
           <a
             href={publicContentsHref}
-            className={buttonVariants({ variant: 'outline', className: control })}
+            className={buttonVariants({ size: 'sm', variant: 'outline', className: control })}
             onClick={(event) => {
               if (!isCurrent()) event.preventDefault();
             }}
@@ -124,7 +124,7 @@ export function HostedBookCheckpointControls({
           </a>
         ) : null}
         {save ? (
-          <Button variant="outline" className={`${control} gap-2`} disabled={blocked} onClick={activate(save)}>
+          <Button size="sm" variant="outline" className={`${control} gap-2`} disabled={blocked} onClick={activate(save)}>
             <MapPin aria-hidden="true" className="size-4 shrink-0" />
             {m.book_reader_checkpoint_save({}, options)}
           </Button>
@@ -146,6 +146,7 @@ export function HostedBookCheckpointControls({
               {clear ? (
                 <>
                   <Button
+                    size="sm"
                     variant="ghost"
                     className={`${control} text-muted-foreground`}
                     disabled={blocked}
@@ -163,6 +164,7 @@ export function HostedBookCheckpointControls({
         ) : null}
         {replay ? (
           <Button
+            size="sm"
             variant="outline"
             className={control}
             disabled={busy}
@@ -176,6 +178,7 @@ export function HostedBookCheckpointControls({
         ) : null}
         {retry ? (
           <Button
+            size="sm"
             variant="outline"
             className={control}
             disabled={busy}
@@ -186,7 +189,7 @@ export function HostedBookCheckpointControls({
           </Button>
         ) : null}
         {recoverCurrent ? (
-          <Button variant="outline" className={control} disabled={busy} onClick={activate(recoverCurrent)}>
+          <Button size="sm" variant="outline" className={control} disabled={busy} onClick={activate(recoverCurrent)}>
             {m.book_reader_checkpoint_recover_current({}, options)}
           </Button>
         ) : null}

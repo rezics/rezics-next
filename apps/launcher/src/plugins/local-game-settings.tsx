@@ -10,7 +10,7 @@ import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@re
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { useId, useState, type FormEvent } from 'react';
 import { Failure, useAction } from '../renderer/actions';
-import { InstanceNameField, PathField } from '../renderer/instance-fields';
+import { InstallSourceField, InstanceNameField, InstanceSubjectField, PathField } from '../renderer/instance-fields';
 import type { DesktopApi, Picker } from '../shared/desktop';
 
 type Draft = {
@@ -39,7 +39,10 @@ export function LocalGameForm({
   reload,
   refresh,
 }: {
-  api: Pick<DesktopApi, 'pickPath' | 'updateLocalGameSettings' | 'previewProviderSave' | 'applyProviderSave'>;
+  api: Pick<
+    DesktopApi,
+    'pickPath' | 'updateLocalGameSettings' | 'previewProviderSave' | 'applyProviderSave' | 'searchInstallPlatforms'
+  >;
   instanceId: string;
   settings: LocalGameSettings;
   running: boolean;
@@ -162,6 +165,18 @@ export function LocalGameForm({
           />
           {!name.trim() && <FieldError>Enter a game name.</FieldError>}
         </div>
+        <InstallSourceField
+          search={api.searchInstallPlatforms}
+          value={patch.installSource === undefined ? original.installSource : patch.installSource}
+          change={(installSource) => update({ installSource })}
+          disabled={locked}
+        />
+        <InstanceSubjectField
+          id={id + '-subject'}
+          value={(patch.subjectId === undefined ? original.subjectId : patch.subjectId) ?? ''}
+          change={(value) => update({ subjectId: value || null })}
+          disabled={locked}
+        />
         <div className="grid min-w-0 gap-2">
           <PathField
             name="Game executable"
@@ -211,8 +226,7 @@ export function LocalGameForm({
             <section aria-label="Detected saves" className="grid min-w-0 gap-2 border-l-2 pl-3 text-sm wrap-anywhere">
               <p>
                 <strong>{suggestion.engine}</strong> · {suggestion.fileCount}{' '}
-                {suggestion.fileCount === 1 ? 'file' : 'files'} in{' '}
-                <bdi>{suggestion.selection.directory}</bdi>
+                {suggestion.fileCount === 1 ? 'file' : 'files'} in <bdi>{suggestion.selection.directory}</bdi>
               </p>
               <p className="muted">Matched {suggestion.evidence.join(' · ')}</p>
               {reviewed && (
@@ -228,8 +242,8 @@ export function LocalGameForm({
                     executable. Changing this setting does not move your progress.
                   </p>
                   <p className="muted">
-                    Only use a folder dedicated to this game. Nothing is uploaded. Clear this choice before restoring
-                    a default-folder backup.
+                    Only use a folder dedicated to this game. Nothing is uploaded. Clear this choice before restoring a
+                    default-folder backup.
                   </p>
                 </>
               )}

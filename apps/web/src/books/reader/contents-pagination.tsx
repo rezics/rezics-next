@@ -21,7 +21,7 @@ const publicationLabels = {
   retry: m.book_reader_retry,
   more: m.book_reader_catalogues_more,
 };
-const control = 'h-auto min-h-11 max-w-full whitespace-normal text-start [overflow-wrap:anywhere] sm:min-h-8';
+const control = 'ui-control-sm text-start';
 
 export function ContentsPagination({
   actions,

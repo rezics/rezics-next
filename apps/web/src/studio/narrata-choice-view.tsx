@@ -221,7 +221,7 @@ export function NarrataChoiceEditor({ body, context, disabled, locale, port, isC
   return (
     <>
       <div className="studio-action-row">
-        <Button ref={trigger} type="button" variant="outline" onClick={() => toggle(true)} disabled={disabled}>
+        <Button className="ui-control" ref={trigger} type="button" variant="outline" onClick={() => toggle(true)} disabled={disabled}>
           {copy.title}
         </Button>
         {notice ? <p role="status">{notice}</p> : null}
@@ -239,6 +239,7 @@ export function NarrataChoiceEditor({ body, context, disabled, locale, port, isC
           <div className="studio-stack">
             <p role="alert">{loadError}</p>
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               onClick={() => {
@@ -259,7 +260,7 @@ export function NarrataChoiceEditor({ body, context, disabled, locale, port, isC
                     <span className="min-w-0 wrap-anywhere">
                       {choice.options.map((option) => option.label).join(' / ')}
                     </span>
-                    <Button type="button" variant="outline" onClick={() => start(choice)} disabled={disabled}>
+                    <Button className="ui-control-sm" size="sm" type="button" variant="outline" onClick={() => start(choice)} disabled={disabled}>
                       {markers.get(choice.markerId) === choice.id ? copy.editChoice : copy.placeChoice}
                     </Button>
                   </li>
@@ -268,7 +269,7 @@ export function NarrataChoiceEditor({ body, context, disabled, locale, port, isC
             ) : (
               <p>{copy.empty}</p>
             )}
-            <Button type="button" onClick={() => start()} disabled={disabled || !source.destinations.length}>
+            <Button className="ui-control" type="button" onClick={() => start()} disabled={disabled || !source.destinations.length}>
               {copy.addChoice}
             </Button>
           </div>
@@ -355,6 +356,7 @@ export function NarrataChoiceEditor({ body, context, disabled, locale, port, isC
                     </details>
                     {form.options.length > 1 ? (
                       <Button
+                        className="ui-control-sm"
                         type="button"
                         size="sm"
                         variant="ghost"
@@ -369,14 +371,14 @@ export function NarrataChoiceEditor({ body, context, disabled, locale, port, isC
               <Button
                 type="button"
                 variant="outline"
-                className="justify-self-start"
+                className="ui-control justify-self-start"
                 onClick={() => change({ ...form, options: [...form.options, optionFields()] })}
               >
                 {copy.addOption}
               </Button>
             </fieldset>
             <div className="studio-action-row">
-              <Button type="submit" disabled={saving || disabled}>
+              <Button className="ui-control" type="submit" disabled={saving || disabled}>
                 {saving ? copy.saving : retry.current ? copy.retry : copy.save}
               </Button>
             </div>

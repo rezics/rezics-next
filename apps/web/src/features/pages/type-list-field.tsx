@@ -25,6 +25,7 @@ const TypeListValue: CustomField<string>['render'] = ({ field, name, value, onCh
       <div className="flex flex-wrap gap-1">
         {shortcuts.map((shortcut) => (
           <Button
+            className="ui-control-sm"
             key={shortcut.value}
             type="button"
             size="sm"
@@ -47,6 +48,7 @@ export function typeListItems(locale: string) {
     type: 'custom',
     label: m.curation_type({}, options),
     shortcuts: [
+      { value: 'schema:VideoGame', label: m.discover_games({}, options) },
       { value: 'schema:Book', label: m.bd_list_book({}, options) },
       { value: 'bf:Instance', label: m.bd_list_edition({}, options) },
     ],

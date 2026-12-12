@@ -13,6 +13,7 @@ export type CopiesStoryMode =
   | 'refusal'
   | 'stale-delete'
   | 'denied-detail'
+  | 'platforms'
   | 'exact-copy';
 let mode: CopiesStoryMode = 'many';
 let exactCopyRead: { accountId: string; id: string; status: number } | undefined;
@@ -55,7 +56,88 @@ const many = [
   })),
 ];
 
+export const holdingPlatforms = [
+  { id: '0192f3a0-6c1e-7b2a-9d4e-000000000820', name: 'Juniper Arcade' },
+  { id: '0192f3a0-6c1e-7b2a-9d4e-000000000821', name: 'Lantern Quay' },
+] as const;
+const game = { id: '0192f3a0-6c1e-7b2a-9d4e-000000000822', type: 'schema:VideoGame', label: 'Signals at Dusk' };
+const book = { id: '0192f3a0-6c1e-7b2a-9d4e-000000000823', type: 'schema:Book', label: 'A Field Guide to Tides' };
+function holding(
+  serial: number,
+  subject: typeof game,
+  kind: 'physical' | 'digital',
+  platform: (typeof holdingPlatforms)[number],
+  externalItemId: string,
+  platformAccount: string,
+  status = 'owned',
+) {
+  return {
+    id: '0192f3a0-6c1e-7b2a-9d4e-' + String(serial).padStart(12, '0'),
+    revision: 1,
+    status,
+    kind,
+    subjectId: subject.id,
+    subject: { ...subject, types: [subject.type], cover: null },
+    platformId: platform.id,
+    platformLabel: platform.name,
+    externalItemId,
+    platformAccount,
+    location: kind === 'physical' ? 'Window shelf' : null,
+    source: null,
+    acquiredOn: null,
+    disposedOn: null,
+    note: null,
+  };
+}
+export const platformCopies = [
+  holding(824, game, 'digital', holdingPlatforms[0], 'JA-1082', 'Weekend player'),
+  holding(825, book, 'physical', holdingPlatforms[0], 'JA-2231', 'Reading club'),
+  holding(826, game, 'digital', holdingPlatforms[1], 'LQ-4082', 'Family library'),
+  holding(827, book, 'digital', holdingPlatforms[1], 'LQ-9365', 'Family library', 'ordered'),
+] as const;
+
+function platformInventory(request: Request) {
+  const query = new URL(request.url).searchParams;
+  const owner = storyAccountId() === storyViewerId;
+  const copies = owner
+    ? platformCopies.filter(
+        (copy) =>
+          (['platformId', 'subjectId', 'kind', 'status', 'location'] as const).every(
+            (key) => !query.has(key) || query.get(key) === copy[key],
+          ) &&
+          (query.get('locationState') !== 'unassigned' || copy.location === null),
+      )
+    : [];
+  const facet = (ids: string[]) => ({
+    state: 'available',
+    choices: owner
+      ? ids.map((id) => ({
+          id,
+          label: id[0]!.toUpperCase() + id.slice(1),
+          labelLanguage: 'en',
+          meaning: 'available',
+        }))
+      : [],
+  });
+  return {
+    status: 200,
+    copies,
+    next: null,
+    filterOptions: { kinds: facet(['physical', 'digital']), statuses: facet(['ordered', 'owned']) },
+  };
+}
+
 export const routes: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: /^\/v1\/subjects\/[^/]+$/,
+    story: ({ request }) => {
+      if (mode !== 'platforms') return;
+      const platform = holdingPlatforms.find(({ id }) => new URL(request.url).pathname.endsWith('/' + id));
+      if (!platform) return;
+      return { status: 200, subject: { id: platform.id, type: 'rezics:Platform', labels: { en: platform.name } } };
+    },
+  },
   {
     method: 'DELETE',
     path: /^\/v1\/copies\/[^/]+$/,
@@ -67,7 +149,8 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: '/v1/copies',
-    story: () => {
+    story: ({ request }) => {
+      if (mode === 'platforms') return platformInventory(request);
       if (mode === 'exact-copy') return { status: 200, copies: exactStoryCopies(), next: null };
       if (mode === 'unavailable')
         return { status: 503, type: 'https://rezics.com/problems/unavailable', code: 'unavailable' };
@@ -100,6 +183,10 @@ export const routes: FakeRoute[] = [
     story: ({ request }) => {
       if (mode === 'denied-detail') return { status: 403, code: 'forbidden' };
       const id = new URL(request.url).pathname.split('/').at(-1);
+      if (mode === 'platforms') {
+        const copy = storyAccountId() === storyViewerId ? platformCopies.find((copy) => copy.id === id) : undefined;
+        return copy ? { status: 200, copy } : { status: 404, code: 'not_found' };
+      }
       const copy = (mode === 'exact-copy' ? exactStoryCopies() : many).find((copy) => copy.id === id);
       const result = copy ? { status: 200, copy } : { status: 404, code: 'not_found' };
       if (mode === 'exact-copy' && id) exactCopyRead = { accountId: storyAccountId(), id, status: result.status };

@@ -12,7 +12,7 @@ import {
 import './chapter-find.css';
 
 const activeMatch = 'data-chapter-find-current';
-const control = 'h-auto min-h-11 max-w-full whitespace-normal text-start sm:min-h-8';
+const control = 'ui-control-sm text-start';
 type FindIndex = { body: HTMLElement; text: ReturnType<typeof readChapterFindText> };
 
 export function ChapterFind({
@@ -104,11 +104,12 @@ export function ChapterFind({
   return (
     <div className={open ? 'min-w-0 basis-full pb-2' : 'min-w-0'} data-book-reader-tools>
       <Button
+        size="sm"
         ref={opener}
         type="button"
         variant="ghost"
         title={m.reader_find_open({}, options)}
-        className={`${control} min-w-11 gap-2 px-2 sm:min-w-8`}
+        className={`${control} min-w-8 gap-2 px-2`}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => (open ? close() : setOpen(true))}
@@ -146,7 +147,7 @@ export function ChapterFind({
               autoComplete="off"
               maxLength={160}
               value={query}
-              className="h-11 min-w-0 flex-1 basis-36 sm:h-8"
+              className="min-w-0 flex-1 basis-36 sm:h-8"
               onChange={(event) => {
                 setQuery(event.target.value);
                 setSelected(null);
@@ -155,8 +156,8 @@ export function ChapterFind({
             <Button
               type="button"
               variant="ghost"
-              size="icon"
-              className="size-11 sm:size-8"
+              size="icon-sm"
+              className="ui-touch-target"
               aria-label={m.reader_find_close({}, options)}
               onClick={close}
             >
@@ -165,6 +166,7 @@ export function ChapterFind({
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Button
+              size="sm"
               type="button"
               variant="outline"
               className={control}
@@ -174,6 +176,7 @@ export function ChapterFind({
               {m.reader_find_previous({}, options)}
             </Button>
             <Button
+              size="sm"
               type="button"
               variant="outline"
               className={control}

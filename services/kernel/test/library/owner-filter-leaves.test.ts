@@ -106,6 +106,12 @@ test('label presence needs no profile while retained session and holding use the
     status: status.id,
     pin,
   };
+  const steam = '00000000-0000-7000-8000-112200000004';
+  const gog = '00000000-0000-7000-8000-112200000005';
+  const filter = { holding: { profileId: pin.profileId, kind: kind.id, status: status.id, platformId: steam } };
+  expect(matchOwnerFilterSupport(filter, copy, releases)).toBe(false);
+  expect(matchOwnerFilterSupport(filter, { ...copy, platformId: gog }, releases)).toBe(false);
+  expect(matchOwnerFilterSupport(filter, { ...copy, platformId: steam }, releases)).toBe(true);
   expect(matchOwnerFilterSupport({ presence: true }, copy, releases)).toBe(true);
   expect(matchOwnerFilterSupport({ holding: { profileId: pin.profileId } }, copy, releases)).toBe(true);
   expect(

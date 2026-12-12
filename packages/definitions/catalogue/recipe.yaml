@@ -21,6 +21,7 @@ classes:
     exact_mappings:
       - wd:Q219239
     slots:
+      - distributedOn
       - author
       - abstract
       - datePublished
@@ -61,7 +62,7 @@ classes:
             - id: digital
               statuses: [{ id: owned }]
         importSources: []
-      facets: author keywords datePublished cookTime recipeYield suitableForDiet
+      facets: author keywords datePublished cookTime recipeYield suitableForDiet distributedOn
       cover_ratio: 5:7
       schema_org_type: https://schema.org/Recipe
 slots:

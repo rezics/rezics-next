@@ -13,9 +13,9 @@ export type VisualNovelPluginOptions = {
 };
 
 export function visualNovelSettingsRevision(instance: LocalInstance) {
-  const { id, name, executable, workingDirectory, saveDirectory, renpySaveName, subjectId } = instance;
+  const { id, name, executable, workingDirectory, saveDirectory, renpySaveName, subjectId, installSource } = instance;
   return createHash('sha256')
-    .update(JSON.stringify([id, name, executable, workingDirectory, saveDirectory, renpySaveName, subjectId]))
+    .update(JSON.stringify([id, name, executable, workingDirectory, saveDirectory, renpySaveName, subjectId, installSource]))
     .digest('hex');
 }
 
@@ -32,7 +32,7 @@ export function createVisualNovelPlugin({ instances, endpoint, website, locale, 
     edit: instances.editVisualNovel.bind(instances),
     async settings(id: string): Promise<VisualNovelSettings> {
       const instance = await instances.visualNovel(id);
-      const { name, executable, workingDirectory, saveDirectory, renpySaveName, subjectId } = instance;
+      const { name, executable, workingDirectory, saveDirectory, renpySaveName, subjectId, installSource } = instance;
       return {
         name,
         executable,
@@ -40,6 +40,7 @@ export function createVisualNovelPlugin({ instances, endpoint, website, locale, 
         ...(saveDirectory && { saveDirectory }),
         ...(renpySaveName && { renpySaveName }),
         ...(subjectId && { subjectId }),
+        ...(installSource && { installSource }),
         revision: visualNovelSettingsRevision(instance),
         metadata: await instances.inspectVisualNovelAt(executable, workingDirectory, renpySaveName).catch(() => null),
       };

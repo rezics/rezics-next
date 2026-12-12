@@ -1,5 +1,5 @@
 import type { SubjectRead } from '@rezics/client';
-import { gameDestinationProperties, gameDestinationUrl, type Release } from '@rezics/definitions/contract';
+import { gameDestinationProperties, catalogueDestinationUrl, type Release } from '@rezics/definitions/contract';
 import { selectedStatements } from '../release-fidelity/model';
 import type { GameStatement } from './model';
 
@@ -45,7 +45,7 @@ function sources(statement: GameStatement) {
     for (const part of reference.parts) {
       if (part?.property?.id !== 'schema:url' || part.property.data_type !== 'url' || part.value?.type !== 'value')
         continue;
-      const source = gameDestinationUrl(part.value.content);
+      const source = catalogueDestinationUrl(part.value.content);
       if (source) addresses.set(source.href, source);
     }
   }
@@ -79,7 +79,7 @@ export function gameExternalReading(subject: Subject, fields: readonly string[])
   const version = subject.type === gameReleaseType ? facts(versionProperty, 'string')[0]?.value.trim() : undefined;
   const links = gameDestinationProperties.flatMap((property) =>
     facts(property, 'url').flatMap(({ statement, value }) => {
-      const url = gameDestinationUrl(value);
+      const url = catalogueDestinationUrl(value);
       if (!url) return [];
       const citations = sources(statement).filter((source) => source.href !== url.href);
       return [{ property, id: statement.id, url, sources: citations }];

@@ -120,7 +120,7 @@ export function SubjectArtworkEditor({
       ) : (
         <div role="status">
           {m.editor_media_image_unavailable({}, options)}
-          <Button type="button" variant="ghost" onClick={() => setRetry((n) => n + 1)}>
+          <Button className="ui-control" type="button" variant="ghost" onClick={() => setRetry((n) => n + 1)}>
             {m.board_community_retry({}, options)}
           </Button>
         </div>
@@ -155,7 +155,7 @@ export function SubjectArtworkEditor({
             <Button
               type="button"
               variant="outline"
-              className="justify-self-start"
+              className="ui-control justify-self-start"
               onClick={() => change(patch(draft, clear))}
             >
               {m.editor_preferences_reset({}, options)}

@@ -62,7 +62,7 @@ function CollectionPicker({ locale, workId, collectionId, disabled, onSelect }: 
 
   function browse(label: string, address: PublicCollectionDirectoryAddress, trail?: Trail) {
     return (
-      <Button type="button" variant="outline" size="sm" onClick={() => void load(address, trail)}>
+      <Button className="ui-control-sm" type="button" variant="outline" size="sm" onClick={() => void load(address, trail)}>
         {label}
       </Button>
     );
@@ -97,7 +97,7 @@ function CollectionPicker({ locale, workId, collectionId, disabled, onSelect }: 
                   <Button
                     type="button"
                     variant="ghost"
-                    className="h-auto w-full flex-wrap justify-between whitespace-normal text-start"
+                    className="ui-control w-full flex-wrap justify-between text-start"
                     disabled={disabled || selected}
                     onClick={() => {
                       if (disabled || selected || signal.aborted) return;
@@ -147,7 +147,7 @@ function CollectionPicker({ locale, workId, collectionId, disabled, onSelect }: 
           type="button"
           variant="outline"
           size="sm"
-          className="h-auto min-h-8 max-w-full whitespace-normal"
+          className="ui-control-sm"
           disabled={disabled}
           aria-expanded={!!page}
           onClick={() => (page ? close() : void load(books))}
@@ -159,7 +159,7 @@ function CollectionPicker({ locale, workId, collectionId, disabled, onSelect }: 
             type="button"
             variant={filtered ? 'default' : 'outline'}
             size="sm"
-            className="h-auto min-h-8 max-w-full whitespace-normal"
+            className="ui-control-sm"
             aria-pressed={filtered}
             onClick={() => void load(filtered ? books : scoped.address)}
           >

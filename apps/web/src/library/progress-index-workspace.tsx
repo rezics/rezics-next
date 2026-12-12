@@ -32,7 +32,7 @@ export function ProgressIndexWorkspace({
 }) {
   const locale = getLocale();
   const path =
-    'inline-flex min-h-11 max-w-full items-center text-sm font-medium text-primary underline-offset-4 hover:underline';
+    'ui-control inline-flex items-center text-sm font-medium text-primary underline-offset-4 hover:underline';
   return (
     <article
       className="@container/progress mx-auto min-w-0 max-w-6xl space-y-4 text-foreground [overflow-wrap:anywhere]"

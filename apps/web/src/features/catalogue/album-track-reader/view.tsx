@@ -13,8 +13,8 @@ import { useSubjectCommunityReading } from '../../pages/subject-community-lifeti
 import { albumUuid } from '../contract/album';
 import type { AlbumTrackAddress, AlbumTrackRead, AlbumTrackTransport } from './model';
 
-const action = 'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]';
-const link = cn(buttonVariants({ variant: 'link' }), action, 'min-h-11 underline sm:min-h-9');
+const action = 'ui-control justify-start text-start';
+const link = cn(buttonVariants({ variant: 'link' }), action, 'underline');
 type Ready = Extract<AlbumTrackRead, { ok: true }>;
 type Failure = Extract<AlbumTrackRead, { ok: false }>;
 type Props = {

@@ -61,7 +61,7 @@ export const SavedListSource = {
     await userEvent.keyboard('{Enter}');
     const composition = await canvas.findByRole('group', { name: m.zone_editor_compose() });
     const filter = await waitFor(() => {
-      const field = composition.querySelector<HTMLTextAreaElement>('textarea[name="filter"]:focus');
+      const field = composition.querySelector<HTMLElement>('[data-list-filter] summary:focus');
       if (!field) throw new Error('The selected list filter did not receive focus.');
       return field;
     });
@@ -70,6 +70,76 @@ export const SavedListSource = {
     await userEvent.click(pages.getByRole('button', { name: m.rwzonehandoff_review() }));
     await userEvent.click(area.getByRole('button', { name: m.rwzonehandoff_return() }));
     expect(filter).toHaveFocus();
+  },
+};
+
+export const BookFormCondition = {
+  ...FieldNotes,
+  globals: { locale: 'en' },
+  name: 'Narrow Books to a literary form and reopen the saved list',
+  beforeEach: () => {
+    const original = globalThis.fetch;
+    const concept = {
+      id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5ef1',
+      type: 'skos:Concept',
+      labels: { en: 'Light Novel' },
+    };
+    globalThis.fetch = (async (input, init) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+      if (url.pathname !== '/api/search/suggestions') return original(input, init);
+      if (
+        !url.searchParams.has('release') ||
+        url.searchParams.get('filter') !== JSON.stringify({ type: { in: [concept.type] } })
+      )
+        return new Response(null, { status: 400 });
+      if (url.searchParams.get('id') === concept.id)
+        return Response.json({ ...concept, state: 'ready', typeLabels: { en: 'Concept' } });
+      return Response.json({
+        as_of: '2026-11-04T00:00:00.000Z',
+        types: { [concept.type]: { en: 'Concept' } },
+        subjects: [
+          { ...concept, summary: null },
+          {
+            id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5ef2',
+            type: 'schema:Book',
+            labels: { en: 'Light Novel Guide' },
+            summary: null,
+          },
+        ],
+      });
+    }) as typeof fetch;
+    return () => {
+      globalThis.fetch = original;
+    };
+  },
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    const preview = await canvas.findByRole('button', { name: m.zone_editor_preview() });
+    const save = canvas.getByRole('button', { name: m.zone_editor_save() });
+    const editList = async () => {
+      await userEvent.click(preview);
+      await userEvent.click(await canvas.findByText(m.rwzonehandoff_sources()));
+      await userEvent.click(canvas.getByRole('button', { name: m.rwzonehandoff_edit({ name: 'Books' }) }));
+      await waitFor(() => expect(canvasElement.querySelector('[data-list-filter] summary:focus')).toBeTruthy());
+      await userEvent.keyboard('{Enter}');
+      return canvas.findByRole('combobox', { name: m.condition_add_statement() });
+    };
+    await userEvent.selectOptions(await editList(), 'wdt:P7937');
+    await userEvent.type(await canvas.findByRole('combobox', { name: /form of creative work/i }), 'Light');
+    const result = await body.findByRole('option', { name: /Light Novel/ });
+    expect(body.queryByRole('option', { name: /Light Novel Guide/ })).toBeNull();
+    expect(save).toBeDisabled();
+    await userEvent.click(result);
+    await canvas.findByText('Light Novel');
+    expect(preview).toBeDisabled();
+    await userEvent.click(save);
+    await canvas.findByText(m.zone_editor_saved());
+    await userEvent.click(canvas.getByRole('button', { name: m.zone_editor_refresh() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.zone_editor_reload() }));
+    await editList();
+    expect(await canvas.findByText('Light Novel')).toBeVisible();
+    expect(save).toBeDisabled();
   },
 };
 

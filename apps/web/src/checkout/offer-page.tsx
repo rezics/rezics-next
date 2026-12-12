@@ -11,7 +11,7 @@ import { CoverSources } from '../shell/cover-credit';
 import { SubjectCover } from './subject-cover';
 import { BenefitDetails } from './benefit-details';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
-import { isMoneyUnit } from './money-schema';
+import { hasPurchaseTerms } from './benefit';
 import { formatMinorAmount } from './money';
 import { createOfferRequest, type AcquisitionProblem } from './offer-recovery';
 import { OfferPurchaseWorkspace } from './offer-purchase-workspace';
@@ -71,8 +71,7 @@ function OfferPurchase({
   }, [phase, origin]);
   const price =
     formatMinorAmount(getLocale(), offer.currency, offer.unitAmountMinor, offer.moneyUnit, 'summary') ?? offer.price;
-  const termsKnown =
-    isMoneyUnit(offer.moneyUnit) && offer.taxBehavior === 'exclusive' && offer.benefit?.kind === 'mapped';
+  const termsKnown = hasPurchaseTerms(offer.moneyUnit, offer.taxBehavior, offer.benefit);
   const canStart =
     authority.admitted &&
     (authority.state === 'signed-out' ||
@@ -216,7 +215,7 @@ function OfferPurchase({
             )}
             {currentExisting ? (
               <Button
-                className="h-auto min-h-11 w-full py-2 text-center whitespace-normal"
+                className="ui-control w-full text-center"
                 nativeButton={false}
                 render={
                   <a
@@ -238,7 +237,7 @@ function OfferPurchase({
             ) : phase === 'terms-changed' ? (
               <Button
                 type="button"
-                className="h-auto min-h-11 w-full py-2 text-center whitespace-normal"
+                className="ui-control w-full text-center"
                 onClick={() => {
                   if (origin.isCurrent()) window.location.reload();
                 }}
@@ -248,7 +247,7 @@ function OfferPurchase({
             ) : phase === 'retry' ? (
               <Button
                 type="button"
-                className="h-auto min-h-11 w-full py-2 text-center whitespace-normal"
+                className="ui-control w-full text-center"
                 disabled={!canStart || !termsKnown}
                 onClick={(event) => void start(event?.detail === 0)}
               >
@@ -258,7 +257,7 @@ function OfferPurchase({
               <Button
                 type="button"
                 variant={buyDisabled ? 'outline' : 'default'}
-                className="h-auto min-h-11 w-full py-2 text-center whitespace-normal"
+                className="ui-control w-full text-center"
                 disabled={buyDisabled}
                 onClick={(event) => void start(event?.detail === 0)}
               >

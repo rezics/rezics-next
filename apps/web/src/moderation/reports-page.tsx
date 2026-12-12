@@ -247,7 +247,7 @@ function ReportsView({
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal break-words"
+              className="ui-control"
               onClick={() => select(DEFAULT_REPORT_SELECTION)}
             >
               {m.moderation_filter_reset()}

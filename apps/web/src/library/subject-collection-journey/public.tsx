@@ -16,7 +16,7 @@ import {
   type SubjectCollectionVisit,
 } from './model';
 
-const controlClass = 'h-auto min-h-7 min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const controlClass = 'ui-control min-w-0';
 
 export type PublicCollectionsRead = {
   collections: PublicCollectionRow[] | null;

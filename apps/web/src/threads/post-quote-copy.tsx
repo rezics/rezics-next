@@ -126,7 +126,7 @@ function QuoteAction({ postId, revisionId, frame, isCurrent, onQuoteReply }: Pro
         type="button"
         variant="outline"
         size="sm"
-        className="h-auto max-w-full whitespace-normal"
+        className="ui-control-sm"
         disabled={state === 'pending'}
         onMouseDown={(event) => event.preventDefault()}
         onClick={() => void copy()}
@@ -138,7 +138,7 @@ function QuoteAction({ postId, revisionId, frame, isCurrent, onQuoteReply }: Pro
           type="button"
           variant="outline"
           size="sm"
-          className="h-auto max-w-full whitespace-normal"
+          className="ui-control-sm"
           onMouseDown={(event) => event.preventDefault()}
           onClick={quoteInReply}
         >
@@ -157,7 +157,7 @@ function QuoteAction({ postId, revisionId, frame, isCurrent, onQuoteReply }: Pro
             type="button"
             size="sm"
             variant="outline"
-            className="h-auto max-w-full justify-self-start whitespace-normal"
+            className="ui-control-sm justify-self-start"
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => {
               const input = field.current;

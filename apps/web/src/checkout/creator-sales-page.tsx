@@ -65,11 +65,11 @@ export function CreatorSalesPage({
         <PageHeading id="creator-sales-heading">{m.creator_sales_heading()}</PageHeading>
         {page.kind === 'ready' &&
           (refresh ? (
-            <Button variant="outline" disabled={refreshing} onClick={refresh}>
+            <Button className="ui-control" variant="outline" disabled={refreshing} onClick={refresh}>
               {refreshing ? m.creator_review_refreshing_action() : m.statements_refresh()}
             </Button>
           ) : (
-            <a className={buttonVariants({ variant: 'outline' })} href={href}>
+            <a className={buttonVariants({ variant: 'outline', className: 'ui-control' })} href={href}>
               {m.statements_refresh()}
             </a>
           ))}
@@ -97,13 +97,13 @@ export function CreatorSalesPage({
       <div className="space-y-3" role={page.kind === 'loading' ? 'status' : 'alert'}>
         <p>{notice}</p>
         {page.kind !== 'loading' && windows?.staged && page.kind !== 'stale' ? (
-          <Button variant="outline" onClick={windows.retry}>
+          <Button className="ui-control" variant="outline" onClick={windows.retry}>
             {m.creator_sales_retry()}
           </Button>
         ) : (
           page.kind !== 'loading' && (
             <a
-              className={buttonVariants({ variant: 'outline' })}
+              className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
               href={page.kind === 'stale' || page.kind === 'error' ? creatorSalesHref(locale) : href}
               onClick={paging(
                 page.kind === 'stale' || page.kind === 'error' ? 'restart' : 'next',
@@ -140,7 +140,7 @@ export function CreatorSalesPage({
           <nav aria-label={m.creator_sales_pagination()} className="flex flex-wrap gap-3">
             {previous && (
               <a
-                className={buttonVariants({ variant: 'outline' })}
+                className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
                 href={creatorSalesHref(locale, previous.cursor)}
                 onClick={paging('previous', previous.cursor)}
               >
@@ -149,7 +149,7 @@ export function CreatorSalesPage({
             )}
             {cursor && (!previous || previous.cursor !== undefined) && (
               <a
-                className={buttonVariants({ variant: 'outline' })}
+                className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
                 href={creatorSalesHref(locale)}
                 onClick={paging('restart', undefined)}
               >
@@ -158,7 +158,7 @@ export function CreatorSalesPage({
             )}
             {page.next && (
               <a
-                className={buttonVariants({ variant: 'outline' })}
+                className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
                 href={creatorSalesHref(locale, page.next)}
                 onClick={paging('next', page.next)}
               >

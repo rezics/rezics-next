@@ -127,11 +127,12 @@ function WordTargetForm({ preference, labels }: WordTargetSettingsProps) {
             setIssue(null);
           }}
         />
-        <Button type="submit" size="sm" variant="outline">
+        <Button className="ui-control-sm" type="submit" size="sm" variant="outline">
           {labels.save}
         </Button>
         {preference.target !== null ? (
           <Button
+            className="ui-control-sm"
             type="button"
             size="sm"
             variant="ghost"

@@ -57,7 +57,7 @@ export function ReceivedAssignmentObservation({
             type="button"
             variant="outline"
             size="sm"
-            className="h-auto min-h-6 whitespace-normal break-words"
+            className="ui-control-sm"
             aria-describedby={titleId}
             aria-pressed={replacing}
             onClick={() => {
@@ -71,7 +71,7 @@ export function ReceivedAssignmentObservation({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-auto min-h-6 whitespace-normal break-words"
+            className="ui-control-sm"
             aria-describedby={titleId}
             onClick={() => {
               if (isCurrent()) remove();
@@ -130,7 +130,7 @@ export function ReceivedAssignmentObservation({
               href={workHref}
               className={buttonVariants({
                 variant: 'outline',
-                className: 'h-auto min-h-7 max-w-full whitespace-normal break-words',
+                className: 'ui-control',
               })}
               aria-describedby={titleId}
               data-received-work-destination=""

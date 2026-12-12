@@ -64,6 +64,7 @@ export {
   parseCreate,
   parseUpdate,
   parseCopyRestore,
+  mergeCopyPlatform,
   subjectId as copySubjectId,
   copyLocationValue,
   vocabularyValue as copyVocabularyValue,

@@ -22,9 +22,9 @@ import {
 } from './publication-editor-guidance';
 import { publicationTarget, type PublicationProfile } from './publication-editor';
 
-const actionClassName = 'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere] text-center';
+const actionClassName = 'ui-control text-center';
 const selectClassName =
-  'min-h-11 w-full min-w-0 max-w-full whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:min-w-0';
+  'w-full min-w-0 max-w-full whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:min-w-0';
 const labelClassName = 'min-w-0 max-w-full flex-wrap [overflow-wrap:anywhere]';
 const linkClassName = 'inline-flex max-w-full items-center underline [overflow-wrap:anywhere]';
 

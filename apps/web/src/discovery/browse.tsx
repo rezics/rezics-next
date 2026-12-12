@@ -71,7 +71,7 @@ function Group({ heading, items }: { heading: string; items: Destination[] }) {
               <a
                 href={all.href}
                 onClick={open}
-                className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                className="inline-flex ui-touch-target min-h-9 items-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
               >
                 {all.label}
               </a>

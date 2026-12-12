@@ -165,7 +165,7 @@ export function CollectionEditionLinkPaste({
           }}
         />
       </label>
-      <Button type="button" onClick={() => void preview()} disabled={!canStart || pending || (!!active && !finished)}>
+      <Button className="ui-control" type="button" onClick={() => void preview()} disabled={!canStart || pending || (!!active && !finished)}>
         {m.library_collection_paste_preview()}
       </Button>
       {review && (
@@ -215,6 +215,7 @@ export function CollectionEditionLinkPaste({
           </ol>
           {!finished ? (
             <Button
+              className="ui-control"
               type="button"
               disabled={pending || (!active && (!canStart || selected.size === 0))}
               onClick={() => void add()}
@@ -226,7 +227,7 @@ export function CollectionEditionLinkPaste({
       )}
       {active?.command && !pending ? <p role="status">{m.library_collection_add_retry_action()}</p> : null}
       {active?.failed || error ? <p role="alert">{active?.failed ?? error}</p> : null}
-      <Button type="button" variant="outline" disabled={pending || !!active?.command} onClick={onBack}>
+      <Button className="ui-control" type="button" variant="outline" disabled={pending || !!active?.command} onClick={onBack}>
         {m.library_collection_cancel()}
       </Button>
     </section>

@@ -103,7 +103,7 @@ export function ThreadActivity({
           type="button"
           variant="outline"
           size="sm"
-          className="h-auto min-h-9 max-w-full whitespace-normal pointer-coarse:min-h-11"
+          className="ui-control-sm"
           aria-busy={pending}
           disabled={!current || pending}
           onClick={() => void retry()}

@@ -65,7 +65,7 @@ export function ReceivedAssignmentReader({
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-7 max-w-full whitespace-normal break-words"
+          className="ui-control"
           onClick={() => {
             if (isCurrent()) close();
           }}
@@ -88,7 +88,7 @@ export function ReceivedAssignmentReader({
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-7 whitespace-normal"
+            className="ui-control"
             onClick={() => {
               if (isCurrent()) cancelReplacement();
             }}

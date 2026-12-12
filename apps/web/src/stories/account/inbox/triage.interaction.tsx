@@ -14,10 +14,13 @@ function rowIds(list: HTMLElement) {
   return [...list.querySelectorAll<HTMLElement>('[data-notice-id]')].map((row) => row.dataset.noticeId);
 }
 
-function expectPhoneControl(control: HTMLElement, canvasElement: HTMLElement) {
+function expectControlTarget(control: HTMLElement, canvasElement: HTMLElement, minimum = 36) {
   const bounds = control.getBoundingClientRect();
   const viewportWidth = canvasElement.ownerDocument.documentElement.clientWidth;
-  expect(bounds.height).toBeGreaterThanOrEqual(44);
+  const touch = canvasElement.ownerDocument.defaultView!.matchMedia('(width < 768px), (pointer: coarse)').matches;
+  const target = touch ? 44 : minimum;
+  expect(bounds.height).toBeGreaterThanOrEqual(target);
+  expect(bounds.width).toBeGreaterThanOrEqual(target);
   expect(bounds.left).toBeGreaterThanOrEqual(0);
   expect(bounds.right).toBeLessThanOrEqual(viewportWidth);
 }
@@ -35,13 +38,14 @@ export const triageJourney: Story = {
 
     const all = main.getByRole('button', { name: m.inbox_triage_filter_all() });
     const unread = main.getByRole('button', { name: m.inbox_triage_filter_unread() });
-    expectPhoneControl(all, canvasElement);
-    expectPhoneControl(unread, canvasElement);
+    expectControlTarget(all, canvasElement);
+    expectControlTarget(unread, canvasElement);
+    expectControlTarget(main.getByRole('button', { name: m.inbox_kind_mention() }), canvasElement);
     await userEvent.click(unread);
     await main.findByText(m.inbox_triage_no_unread_loaded());
     await main.findByText(m.inbox_triage_older_pages());
     const loadMore = main.getByRole('button', { name: m.inbox_load_more() });
-    expectPhoneControl(loadMore, canvasElement);
+    expectControlTarget(loadMore, canvasElement);
     await expect(inboxTriageStory.pageReads).toBe(1);
     await expect(inboxTriageStory.writes).toHaveLength(0);
 
@@ -57,7 +61,7 @@ export const triageJourney: Story = {
     await expect(inboxTriageStory.writes).toHaveLength(0);
 
     const mark = main.getByRole('button', { name: m.inbox_triage_mark() });
-    expectPhoneControl(mark, canvasElement);
+    expectControlTarget(mark, canvasElement, 44);
     // Two same-turn activations must still dispatch only one marker command.
     mark.click();
     mark.click();
@@ -71,7 +75,7 @@ export const triageJourney: Story = {
     await expect(main.queryByRole('button', { name: m.inbox_triage_mark() })).toBeNull();
 
     const access = within(status).getByRole('button', { name: m.inbox_check_access() });
-    expectPhoneControl(access, canvasElement);
+    expectControlTarget(access, canvasElement);
     inboxTriageStory.denyNextRead = true;
     const readsBeforeAccess = inboxTriageStory.pageReads;
     await userEvent.click(access);
@@ -83,13 +87,13 @@ export const triageJourney: Story = {
     await expect(main.queryByRole('button', { name: m.inbox_triage_mark() })).toBeNull();
 
     const restart = main.getByRole('button', { name: m.inbox_start_first_page() });
-    expectPhoneControl(restart, canvasElement);
+    expectControlTarget(restart, canvasElement);
     await userEvent.click(restart);
     await userEvent.click(await main.findByRole('button', { name: m.inbox_triage_filter_all() }));
     await main.findByRole('list', { name: m.inbox_heading() });
     await expect(inboxTriageStory.writes).toEqual([original]);
     const retry = within(status).getByRole('button', { name: m.inbox_retry() });
-    expectPhoneControl(retry, canvasElement);
+    expectControlTarget(retry, canvasElement, 44);
     await userEvent.click(retry);
     await main.findByText(m.inbox_triage_marked());
     await expect(inboxTriageStory.writes).toEqual([original, original]);

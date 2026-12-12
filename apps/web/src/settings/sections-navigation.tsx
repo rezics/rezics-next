@@ -129,7 +129,7 @@ export function SettingsReviewLinks({
           href={`#${id}`}
           aria-describedby={labelId}
           onClick={(event) => onSelect(id, event)}
-          className="inline-flex min-h-11 min-w-0 items-center rounded-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+          className="inline-flex ui-control min-w-0 items-center rounded-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
         >
           {id === 'display' ? m.settings_shelf_heading() : label}
         </a>
@@ -189,7 +189,7 @@ export function SectionsNavigation({
                           finder.reset();
                       }}
                       className={cn(
-                        'flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg px-2 py-2 text-start text-sm wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring',
+                        'ui-touch-target flex min-h-10 min-w-0 items-center gap-2.5 rounded-md px-2 py-2 text-start text-sm wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring',
                         'aria-[current=location]:bg-primary/10 aria-[current=location]:font-semibold aria-[current=location]:text-primary',
                       )}
                     >

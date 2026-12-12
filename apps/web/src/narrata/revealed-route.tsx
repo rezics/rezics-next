@@ -50,7 +50,7 @@ export default function RevealedRoute({
     return (
       <div className="grid justify-items-start gap-2" role="alert">
         <p>{copy.mapUnavailable}</p>
-        <Button type="button" variant="outline" onClick={() => setAttempt((value) => value + 1)}>
+        <Button className="ui-control" type="button" variant="outline" onClick={() => setAttempt((value) => value + 1)}>
           {copy.messages.retry}
         </Button>
       </div>

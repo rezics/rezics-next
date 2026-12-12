@@ -1,4 +1,5 @@
 types:
+  rezics:Platform: '플랫폼'
   wd:Q2095: 식품
   wd:Q2620972: '이야기 편'
   schema:Person: '사람'
@@ -11,6 +12,12 @@ types:
   schema:Country: '국가'
   schema:Event: '행사'
 properties:
+  rezics:operatedBy: '운영사'
+  rezics:clientOf: '연결 플랫폼'
+  rezics:distributedOn: '유통 플랫폼'
+  rezics:market: '판매 지역'
+  rezics:platformItemId: '플랫폼 상품 ID'
+  rezics:purchaseUrl: '구매 링크'
   wdt:P6942: '애니메이터'
   schema:editor: '편집자'
   schema:lyricist: '작사가'
@@ -92,6 +99,9 @@ properties:
   schema:startDate: '시작일'
   schema:endDate: '종료일'
 inverseProperties:
+  rezics:operatedBy: '운영하는 플랫폼'
+  rezics:clientOf: '클라이언트 앱'
+  rezics:distributedOn: '유통 항목'
   wdt:P6942: '애니메이션 크레딧'
   schema:editor: '편집 크레딧'
   schema:lyricist: '작사 크레딧'
@@ -121,6 +131,12 @@ inverseProperties:
   rezics:releaseGroup: '이 릴리스 그룹의 파일'
   schema:containedInPlace: '포함하는 장소'
 propertyDescriptions:
+  rezics:operatedBy: '이 플랫폼을 운영하는 조직입니다.'
+  rezics:clientOf: '이 앱이 연결되는 서비스입니다.'
+  rezics:distributedOn: '이 작품이나 판본을 제공하는 플랫폼입니다.'
+  rezics:market: '이 상품을 판매하는 국가나 지역입니다.'
+  rezics:platformItemId: '이 플랫폼에서 공개하는 상품 식별자입니다.'
+  rezics:purchaseUrl: '이 상품의 판매 페이지 링크입니다.'
   rezics:stylisticallyComparableTo: '이 작품의 작풍, 구조, 게임 방식, 분위기 또는 경험을 설명할 때 비교 대상으로 삼는 책이나 비디오 게임 작품입니다. 비교에는 방향이 있으며 영향이나 파생 관계를 뜻하지 않습니다. 장르와 키워드 분류는 별개입니다.'
   rezics:penNameOf: '이 필명 또는 공동 명의를 사용하는 사람이나 조직.'
   wdt:P186: '재료나 구성 요소로 쓰이는 식품 또는 완성된 조리법입니다. 수량과 목록 순서를 한정자로 덧붙일 수 있습니다.'
@@ -199,6 +215,7 @@ propertyDescriptions:
   schema:startDate: '대상의 기간이 시작된다고 출처에 기록된 시점이며, 출처의 정밀도와 달력을 유지합니다.'
   schema:endDate: '대상의 기간이 끝난다고 출처에 기록된 시점이며, 출처의 정밀도와 달력을 유지합니다.'
 typeDescriptions:
+  rezics:Platform: '작품이나 소프트웨어를 구할 수 있는 서비스입니다. 운영사와 클라이언트 앱은 별도 항목으로 다룹니다.'
   wd:Q2095: '밀가루 같은 식품이나 먹을 수 있는 물질입니다. 조리법은 이를 준비하는 방법을 설명합니다.'
   wd:Q2620972: '작품의 에피소드나 장을 순서대로 묶은 이름 있는 이야기 구간입니다. 첫 부분과 마지막 부분의 번호로 범위를 나타냅니다.'
   schema:Person: '저자처럼 목록에서 식별하는 실제 인물입니다. 허구의 캐릭터와 구별합니다.'
@@ -210,3 +227,14 @@ typeDescriptions:
   schema:City: '지리 목록에서 고유한 이름과 식별 정보를 갖는 도시입니다.'
   schema:Country: '행정 구역으로 나타낸 이름 있는 국가입니다.'
   schema:Event: '고유한 정체성을 가진 시간 범위가 정해진 사건으로, 장소 및 참여자와 구별됩니다.'
+libraryProfiles:
+  catalogue.copies:
+    copyKinds:
+      physical: '실물'
+      digital: '디지털'
+    copyStatuses:
+      physical:
+        owned: '소장'
+        disposed: '처분함'
+      digital:
+        owned: '소장'

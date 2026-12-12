@@ -406,7 +406,7 @@ export function CollectionFilters({
             );
           })}
         <div className="sticky bottom-0 flex flex-wrap items-center gap-2 bg-popover py-3">
-          <Button type="submit">{m.collection_filter_apply()}</Button>
+          <Button className="ui-control" type="submit">{m.collection_filter_apply()}</Button>
           <a
             className={buttonVariants({ variant: 'outline' })}
             href={clearAddress}
@@ -446,7 +446,7 @@ export function CollectionFilters({
               aria-expanded={open}
               aria-controls={open ? surfaceId : undefined}
               variant="outline"
-              className="h-auto min-h-9 max-w-full flex-wrap whitespace-normal"
+              className="ui-control flex-wrap"
               onClick={() => changeOpen(true)}
             >
               <SlidersHorizontalIcon aria-hidden="true" />
@@ -493,7 +493,7 @@ export function CollectionFilters({
               className={buttonVariants({
                 variant: 'secondary',
                 size: 'sm',
-                className: 'h-auto min-h-9 min-w-0 max-w-full py-1 whitespace-normal [overflow-wrap:anywhere]',
+                className: 'ui-control-sm min-w-0 py-1',
               })}
               onClick={(event) => {
                 if (

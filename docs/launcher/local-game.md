@@ -15,7 +15,7 @@ as `local`. Visual novels and [Minecraft Java](minecraft.md) have their own sett
 3. Check the save location before playing. By default Launcher looks for `saves` inside the working
    folder. Select an existing custom folder when the game saves elsewhere. A missing save folder
    leaves play available. Games often create it on the first save.
-4. Choose **Save settings**. An edit keeps the installation ID, Subject link, collection references and
+4. Choose **Save settings**. Moving a game keeps the installation ID, Subject link, collection references and
    backup history. Renaming the entry changes its display name. The next launch uses the updated
    settings and the same session and Overlay controls.
 
@@ -25,6 +25,13 @@ Launcher data and filesystem root. Clear the override to return to the default. 
 match a backup's location type. To restore a default-location backup after choosing a custom folder,
 clear the override first. To restore a custom-location backup, choose its intended custom folder.
 Check the destination in the restore preview before continuing.
+
+## Associate an installation
+
+In **Settings**, choose **Installed from** for this installation and optionally paste the game's REZICS
+Subject ID. Clear the field to unlink the game. These changes preserve the installation ID, saves and
+manual collection memberships. [Saved searches](library.md#installation-and-ownership) and linked
+matches update from the new values. Ownership on any store is independent of these local settings.
 
 ## Review a suggested save folder
 

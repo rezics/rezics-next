@@ -188,7 +188,7 @@ function LibraryStateSelect({
                   'bg-primary text-primary-foreground hover:bg-primary/85 data-placeholder:text-primary-foreground dark:hover:bg-primary/85',
                   readAction ? 'data-[size=default]:h-auto' : 'data-[size=default]:h-11',
                 )
-              : 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]'
+              : 'max-w-full whitespace-normal wrap-anywhere data-[size=default]:h-auto data-[size=default]:min-h-9'
           }
         >
           {busy && !readAction ? <Loader2Icon aria-hidden className="animate-spin motion-reduce:animate-none" /> : null}
@@ -281,7 +281,7 @@ function ConflictReview({
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-7 mt-3 max-w-full whitespace-normal"
+          className="ui-control mt-3"
           onClick={onReview}
         >
           {m.library_entry_review_conflict_review()}
@@ -537,7 +537,7 @@ export function SubjectEntryStateReview({
             <Button
               type="button"
               variant="default"
-              className="h-auto min-h-7 max-w-full whitespace-normal"
+              className="ui-control"
               disabled={
                 disabled || busy || uncertain || saving || !lifetime.current('library_entry.get', 'library_entry.put')
               }
@@ -551,7 +551,7 @@ export function SubjectEntryStateReview({
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal"
+              className="ui-control"
               disabled={disabled || busy || uncertain || saving}
               onClick={editChoice}
             >
@@ -560,7 +560,7 @@ export function SubjectEntryStateReview({
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal"
+              className="ui-control"
               disabled={saving}
               onClick={discardChoice}
             >
@@ -596,7 +596,7 @@ export function SubjectEntryStateReview({
               <Button
                 type="button"
                 variant="default"
-                className="h-auto min-h-7 max-w-full whitespace-normal"
+                className="ui-control"
                 disabled={disabled || busy || uncertain || saving}
                 onClick={() => {
                   if (
@@ -614,7 +614,7 @@ export function SubjectEntryStateReview({
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto min-h-7 max-w-full whitespace-normal"
+                className="ui-control"
                 disabled={saving}
                 onClick={discardChoice}
               >
@@ -626,7 +626,7 @@ export function SubjectEntryStateReview({
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal"
+              className="ui-control"
               disabled={disabled || busy || saving}
               onClick={keepCurrent}
             >

@@ -305,6 +305,7 @@ function CreatorRead({
         <div role="alert" className="mb-6 space-y-3 rounded-xl border bg-card p-5 text-card-foreground">
           <p>{m.creator_unavailable()}</p>
           <Button
+            className="ui-control"
             variant="outline"
 
             disabled={query.isFetching}

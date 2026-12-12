@@ -1,4 +1,5 @@
 types:
+  rezics:Platform: '平台'
   wd:Q2095: 食物
   wd:Q2620972: '故事篇章'
   schema:Person: 人物
@@ -11,6 +12,12 @@ types:
   schema:Country: '國家'
   schema:Event: '活動'
 properties:
+  rezics:operatedBy: '營運者'
+  rezics:clientOf: '連接平台'
+  rezics:distributedOn: '上架平台'
+  rezics:market: '銷售地區'
+  rezics:platformItemId: '平台商品編號'
+  rezics:purchaseUrl: '購買連結'
   wdt:P6942: '動畫師'
   schema:editor: '編輯'
   schema:lyricist: '作詞者'
@@ -92,6 +99,9 @@ properties:
   schema:startDate: '開始日期'
   schema:endDate: '結束日期'
 inverseProperties:
+  rezics:operatedBy: '營運的平台'
+  rezics:clientOf: '用戶端應用程式'
+  rezics:distributedOn: '上架項目'
   wdt:P6942: '動畫參與作品'
   schema:editor: '編輯參與作品'
   schema:lyricist: '作詞參與作品'
@@ -121,6 +131,12 @@ inverseProperties:
   rezics:releaseGroup: '此發佈組的檔案'
   schema:containedInPlace: '包含地點'
 propertyDescriptions:
+  rezics:operatedBy: '負責營運此平台的組織。'
+  rezics:clientOf: '此用戶端應用程式連接的服務。'
+  rezics:distributedOn: '提供這部作品、版本或發行版的平台。'
+  rezics:market: '此商品上架的國家或地區。'
+  rezics:platformItemId: '此平台為商品編定的公開識別碼。'
+  rezics:purchaseUrl: '前往此商品頁面的連結。'
   rezics:stylisticallyComparableTo: '用於描述本作品風格、結構、玩法、基調或體驗的書籍或遊戲作品。比較由本作品指向參照作品，不表示受到影響或存在衍生關係。類型與關鍵字分類獨立於此比較。'
   rezics:penNameOf: '使用此筆名或共同名義的個人或組織。'
   wdt:P186: '作為材料或組成部分的食物或已完成的食譜，可用限定詞補充用量和清單順序。'
@@ -199,6 +215,7 @@ propertyDescriptions:
   schema:startDate: '來源所述對象時間範圍的起點，保留來源的精度與曆法。'
   schema:endDate: '來源所述對象時間範圍的終點，保留來源的精度與曆法。'
 typeDescriptions:
+  rezics:Platform: '提供作品或軟體的服務。營運者與用戶端應用程式各有獨立條目。'
   wd:Q2095: '可供食用的食品或物質，例如麵粉；食譜則說明食物的製作方式。'
   wd:Q2620972: '作品內具有名稱且依序排列的一段集數或章節，以起訖編號界定範圍。'
   schema:Person: '目錄中可識別的真實人物，例如作者；與虛構角色分開記錄。'
@@ -210,3 +227,14 @@ typeDescriptions:
   schema:City: '在地理目錄中有獨立名稱和識別碼的城市。'
   schema:Country: '以行政區表示的具名國家。'
   schema:Event: '具有自身身分與時間範圍的事件，與地點及參與者分別識別。'
+libraryProfiles:
+  catalogue.copies:
+    copyKinds:
+      physical: '實體'
+      digital: '數位'
+    copyStatuses:
+      physical:
+        owned: '擁有'
+        disposed: '已處置'
+      digital:
+        owned: '擁有'

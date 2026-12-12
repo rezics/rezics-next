@@ -7,6 +7,7 @@ import { m } from '../../paraglide/messages.js';
 import { candidateContext } from './visit-host-port';
 import { KnowledgeDiscoverySlot } from '../../knowledge/discovery-panel';
 import { graphPublicSourceReturnHref } from './graph-browser/public-visit';
+import { GameStoreContext, purchaseChannels, type PurchaseChannel } from '../../subject/purchase-channel';
 import { subjectHref } from '../../subject/subject-href';
 import { subjectVisitReturn } from './subject-visit-navigation';
 import { catalogueEntries } from '../catalogue/catalogue-entry';
@@ -22,7 +23,12 @@ import type { ClassificationAssessmentSession } from './subject-classification-a
 import type { Statistic } from './subject-ratings';
 
 /** Only fields from the successful public subject read; no Library state or private commerce DTO. */
-export type SubjectPurchaseContext = Readonly<{ subjectId: string; subjectType: string; locale: string }>;
+export type SubjectPurchaseContext = Readonly<{
+  subjectId: string;
+  subjectType: string;
+  locale: string;
+  channels?: readonly PurchaseChannel[];
+}>;
 export type SubjectPurchaseRegions = Readonly<{
   publicRegion?: ComponentType<SubjectPurchaseContext>;
   /** Mounted only after hydration and signed-in session preparation; the owner prepares its own native reads. */
@@ -54,6 +60,7 @@ export function SubjectPurchaseSlot({
   region?: 'both' | 'public' | 'private';
 }) {
   const { subjectPurchase } = useFeatureSlots();
+  const game = useContext(GameStoreContext);
   const hydrated = useSyncExternalStore(
     subscribe,
     () => true,
@@ -63,10 +70,12 @@ export function SubjectPurchaseSlot({
   const PublicRegion = region === 'private' ? undefined : subjectPurchase.publicRegion;
   const privateRegion = region === 'public' ? undefined : subjectPurchase.privateRegion;
   if (!PublicRegion && !privateRegion) return null;
+  const channels = purchaseChannels(context.channels, game?.subjectId === context.subjectId ? game.stores : []);
   const publicContext = Object.freeze({
     subjectId: context.subjectId,
     subjectType: context.subjectType,
     locale: context.locale,
+    ...(channels.length ? { channels } : {}),
   });
   return (
     <PurchaseContext.Provider value={publicContext}>
@@ -83,7 +92,7 @@ function CompanionLink({ href, label, describedBy }: { href: string; label: stri
     <a
       className={cn(
         buttonVariants({ variant: 'outline', size: 'sm' }),
-        'hitbox-y-[7px] h-auto min-h-8 min-w-0 max-w-full whitespace-normal wrap-anywhere',
+        'ui-control-sm min-w-0',
       )}
       href={href}
       {...(describedBy ? { 'aria-describedby': describedBy } : {})}
@@ -265,7 +274,7 @@ export function OrganizationHistorySlot({
   return (
     <section data-slot="organization-history" className="min-w-0 space-y-2">
       <p className="text-sm font-medium">{m.producer_history_title({}, o)}</p>
-      <a className={buttonVariants({ variant: 'outline', size: 'sm' })} href={entry.href}>
+      <a className={buttonVariants({ className: 'ui-control-sm', variant: 'outline', size: 'sm' })} href={entry.href}>
         {entry.label}
       </a>
     </section>
@@ -299,7 +308,7 @@ export function ReleaseFidelitySlot({
   if (!entry) return null;
   return (
     <section data-slot="release-fidelity-entry" className="min-w-0 space-y-2">
-      <a className={buttonVariants({ variant: 'outline', size: 'sm' })} href={entry.href}>
+      <a className={buttonVariants({ className: 'ui-control-sm', variant: 'outline', size: 'sm' })} href={entry.href}>
         {entry.label}
       </a>
     </section>
@@ -322,7 +331,7 @@ export function CatalogueFileSlot({
   if (!entry) return null;
   return (
     <section data-slot="catalogue-file-entry" className="min-w-0 space-y-2">
-      <a className={buttonVariants({ variant: 'outline', size: 'sm' })} href={entry.href}>
+      <a className={buttonVariants({ className: 'ui-control-sm', variant: 'outline', size: 'sm' })} href={entry.href}>
         {entry.label}
       </a>
     </section>

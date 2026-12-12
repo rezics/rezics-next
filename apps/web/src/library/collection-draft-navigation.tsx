@@ -186,11 +186,11 @@ export function useCollectionDraftNavigation(options: CollectionDraftNavigationO
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel ref={stayButton} onClick={() => choose(false)}>
+              <AlertDialogCancel className="ui-control" ref={stayButton} onClick={() => choose(false)}>
                 {m.library_collection_draft_navigation_stay()}
               </AlertDialogCancel>
               {!options.locked || options.creation ? (
-                <AlertDialogAction onClick={() => choose(true)}>
+                <AlertDialogAction className="ui-control" onClick={() => choose(true)}>
                   {m.library_collection_draft_navigation_leave()}
                 </AlertDialogAction>
               ) : null}

@@ -112,7 +112,7 @@ export function CreatorStatementPage({
         preload={false}
         to="/creator/statements"
         search={from ? { cursor: from } : {}}
-        className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring sm:min-h-9"
+        className="inline-flex ui-control items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
       >
         {m.statements_back()}
       </Link>
@@ -128,7 +128,7 @@ export function CreatorStatementPage({
           )}
         </div>
         {page.kind === 'ready' && (
-          <a className={buttonVariants({ variant: 'outline' })} href={href}>
+          <a className={buttonVariants({ variant: 'outline', className: 'ui-control' })} href={href}>
             {m.statements_refresh()}
           </a>
         )}
@@ -142,14 +142,14 @@ export function CreatorStatementPage({
         <>
           <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium">
             <a
-              className="inline-flex min-h-10 items-center underline underline-offset-4"
+              className="inline-flex ui-control items-center underline underline-offset-4"
               href="#statement-payment"
               target="_self"
             >
               {m.statements_payment_heading()}
             </a>
             <a
-              className="inline-flex min-h-10 items-center underline underline-offset-4"
+              className="inline-flex ui-control items-center underline underline-offset-4"
               href="#statement-lines"
               target="_self"
             >
@@ -396,7 +396,7 @@ function StatementLinePagination({
           data-statement-router-link=""
           className={buttonVariants({
             variant: 'outline',
-            className: 'h-auto min-h-7 max-w-full whitespace-normal break-words',
+            className: 'ui-control',
           })}
           preload={false}
           to="/creator/statements/$id"
@@ -412,7 +412,7 @@ function StatementLinePagination({
           data-statement-router-link=""
           className={buttonVariants({
             variant: 'outline',
-            className: 'h-auto min-h-7 max-w-full whitespace-normal break-words',
+            className: 'ui-control',
           })}
           preload={false}
           to="/creator/statements/$id"
@@ -428,7 +428,7 @@ function StatementLinePagination({
           data-statement-router-link=""
           className={buttonVariants({
             variant: 'outline',
-            className: 'h-auto min-h-7 max-w-full whitespace-normal break-words',
+            className: 'ui-control',
           })}
           preload={false}
           to="/creator/statements/$id"

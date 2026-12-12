@@ -84,7 +84,7 @@ function TitleLocator({ category, locale, items, current }: LocatorProps) {
           aria-label={m.rwcatlocate_find()}
           placeholder={m.rwcatlocate_find()}
           aria-describedby={status}
-          className="h-11 scroll-my-28 ps-9 sm:h-9"
+          className="scroll-my-28 ps-9"
           value={query}
           onChange={(event) => edit(current() ? event.currentTarget.value : '')}
           onKeyDown={(event) => {
@@ -122,7 +122,7 @@ function TitleLocator({ category, locale, items, current }: LocatorProps) {
           <Button
             type="button"
             variant="link"
-            className="h-auto min-h-11 min-w-0 flex-1 justify-start px-2 text-start whitespace-normal"
+            className="ui-control min-w-0 flex-1 justify-start px-2 text-start"
             aria-label={m.rwcatlocate_jump({ title: match.title })}
             onClick={jump}
           >
@@ -135,7 +135,7 @@ function TitleLocator({ category, locale, items, current }: LocatorProps) {
                 type="button"
                 size="icon"
                 variant="ghost"
-                className="size-11"
+                className="ui-touch-target"
                 aria-label={m.reader_find_previous()}
                 onClick={() => move(-1)}
               >
@@ -145,7 +145,7 @@ function TitleLocator({ category, locale, items, current }: LocatorProps) {
                 type="button"
                 size="icon"
                 variant="ghost"
-                className="size-11"
+                className="ui-touch-target"
                 aria-label={m.reader_find_next()}
                 onClick={() => move(1)}
               >

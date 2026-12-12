@@ -28,7 +28,7 @@ export function CreatorSalesAddress({ locale, cursor }: { locale: string; cursor
             defaultValue={cursor ?? ''}
           />
         </Field>
-        <Button type="submit">{m.creator_sales_address_correct()}</Button>
+        <Button className="ui-control" type="submit">{m.creator_sales_address_correct()}</Button>
       </form>
       <a className="text-sm underline" href={href}>
         {m.creator_sales_restart()}

@@ -55,7 +55,7 @@ beforeAll(async () => {
   browser = await chromium.launch();
 }, 180_000);
 
-test('Recent enlarges coarse targets and the phone GET field is usable before hydration', async () => {
+test('Recent and the native GET field keep phone-sized targets before hydration with either pointer', async () => {
   const markup = renderToStaticMarkup(
     <>
       <HeaderSearchView id="native" locale="en" state={initialHeaderSearchState()} nativeEntry region={null} />
@@ -98,20 +98,16 @@ test('Recent enlarges coarse targets and the phone GET field is usable before hy
       expect(await trigger.isVisible()).toBe(false);
       const plain = panel.getByRole('button', { name: 'Kokoro', exact: true });
       const height = await plain.evaluate((node) => node.getBoundingClientRect().height);
-      if (hasTouch) {
-        expect(height).toBeGreaterThanOrEqual(44);
-        const scoped = panel.getByRole('link', { name: 'Scoped Library' });
-        expect(await scoped.evaluate((node) => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(56);
-        const removals = panel.locator('li button[aria-label]');
-        expect(await removals.count()).toBe(2);
-        for (const action of await removals.all()) {
-          const bounds = await action.boundingBox();
-          expect(bounds!.height).toBeGreaterThanOrEqual(44);
-          expect(bounds!.width).toBeGreaterThanOrEqual(44);
-        }
-      } else {
-        expect(height).toBeGreaterThanOrEqual(24);
-        expect(height).toBeLessThan(44);
+      expect(height).toBeGreaterThanOrEqual(44);
+      expect((await panel.getByRole('combobox').boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      const scoped = panel.getByRole('link', { name: 'Scoped Library' });
+      expect(await scoped.evaluate((node) => node.getBoundingClientRect().height)).toBeGreaterThanOrEqual(56);
+      const removals = panel.locator('li button[aria-label]');
+      expect(await removals.count()).toBe(2);
+      for (const action of await removals.all()) {
+        const bounds = await action.boundingBox();
+        expect(bounds!.height).toBeGreaterThanOrEqual(44);
+        expect(bounds!.width).toBeGreaterThanOrEqual(44);
       }
     } finally {
       await page.close();
@@ -158,9 +154,9 @@ test('Header search stays centered and forms one coherent surface across desktop
         await page.setViewportSize({ width, height: 900 });
         const bounds = await owner.evaluate((element) => {
           const field = element.getBoundingClientRect();
-          const track = element.parentElement!;
-          const left = track.previousElementSibling!.getBoundingClientRect();
-          const right = track.nextElementSibling!.getBoundingClientRect();
+          const header = element.closest('[data-shell-header]')!;
+          const left = header.querySelector('[data-shell-header-leading]')!.getBoundingClientRect();
+          const right = header.querySelector('[data-shell-header-actions]')!.getBoundingClientRect();
           return {
             center: (field.left + field.right) / 2,
             left: field.left,
@@ -174,10 +170,16 @@ test('Header search stays centered and forms one coherent surface across desktop
         expect(bounds.right).toBeLessThan(bounds.rightStart);
       }
       await page.setViewportSize({ width: 1280, height: 900 });
+      const header = page.locator('[data-shell-header]');
+      const closedHeader = await header.boundingBox();
+      const closedField = await input.boundingBox();
+      expect((await owner.locator('[data-search-composer]').boundingBox())!.height).toBe(36);
       await input.focus();
       await page.keyboard.press('Tab');
       await page.keyboard.press('Shift+Tab');
       expect(await input.evaluate((element) => element === document.activeElement)).toBe(true);
+      expect(await header.boundingBox()).toEqual(closedHeader);
+      expect(await input.boundingBox()).toEqual(closedField);
       const paint = await input.evaluate((element) => {
         const composer = element.closest('[data-search-composer]')!;
         const panel = element.closest('form')!;
@@ -189,14 +191,18 @@ test('Header search stays centered and forms one coherent surface across desktop
         const fieldStyle = getComputedStyle(field);
         return {
           composer: background(composer),
-          panel: background(panel),
-          shadow: getComputedStyle(composer).boxShadow,
+          details: background(composer.querySelector('[data-search-details]')!),
+          shadow: getComputedStyle(panel).boxShadow,
+          border: getComputedStyle(composer).borderTopWidth,
+          formBorder: getComputedStyle(panel).borderTopWidth,
           inputOutline: getComputedStyle(element).outlineStyle,
           fieldOutline: fieldStyle.outlineStyle,
           fieldShadow: fieldStyle.boxShadow,
         };
       });
-      expect(paint.composer).toBe(paint.panel);
+      expect(paint.composer).toBe(paint.details);
+      expect(paint.border).toBe('1px');
+      expect(paint.formBorder).toBe('0px');
       expect(paint.shadow).toBe('none');
       expect(paint.inputOutline).toBe('none');
       expect(paint.fieldOutline).toBe('none');

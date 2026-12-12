@@ -5,6 +5,30 @@ the selection for this account. **Browse without saving** starts with an empty t
 works without application data permission. Leaving the panel discards unsaved changes and page results.
 The [local game library](library.md) remains available offline.
 
+## Games I own
+
+Choose **Browse without saving** or load your saved sources. In **Games I own**, search for Steam,
+then choose **Owned on Steam**. Search for another platform to read that inventory instead. The list uses
+your private Library records even when no game is installed. It includes games, visual novels, game
+releases and add-ons. Public availability on a store and local installations never create ownership.
+
+Use **Installed only** to keep games linked to any installation on this device. Leave **Any source**
+selected to include standalone and unknown installations. Choose **Steam** to keep only local Steam
+installations. For example, a game owned on Steam with only a GOG installation appears under **Any source**
+and **GOG**. The join uses the game Subject ID. The title and Steam AppID alone cannot create a match.
+The same installation filters apply to shelves and Collections. Named [custom installation
+sources](library.md#installation-and-ownership) are also selectable by their local display names.
+The host never adds an installation source to a Library or ownership query.
+
+This view requires a named device with **List private Library copies and their details** and **Read game
+Subjects**. Approve those permissions when connecting or changing device access. Searching uses the public
+catalogue restricted to platform Subjects. Only a selection from the current search can request a private
+page. The host requests `GET /v1/copies` with the selected `platformId`, `status=owned` and up to 24 rows.
+It checks the returned platform and status on each copy and displays each game Subject once per page.
+If it cannot classify a copy, a warning marks the page incomplete. A sparse page can still have a next
+page. Copy notes, platform accounts, external IDs and native cursors stay out of the renderer. The platform
+selection and results expire with the review and never enter the saved source profile.
+
 ## Choose and read sources
 
 1. Add **Video games** or **Visual novels**, or choose **Browse my Collections**. The picker lists your

@@ -99,7 +99,8 @@ function InboxEntryPhoneStory() {
 
 function expectPhoneTarget(target: HTMLElement) {
   const rect = target.getBoundingClientRect();
-  expect(rect.height).toBeGreaterThanOrEqual(44);
+  const touch = target.ownerDocument.defaultView!.matchMedia('(width < 768px), (pointer: coarse)').matches;
+  expect(rect.height).toBeGreaterThanOrEqual(touch ? 44 : 36);
   expect(rect.left).toBeGreaterThanOrEqual(0);
   expect(rect.right).toBeLessThanOrEqual(target.ownerDocument.documentElement.clientWidth);
   expect(getComputedStyle(target).whiteSpace).toBe('normal');
@@ -121,7 +122,6 @@ export const signedOutAndSessionRecovery: Story = {
     await expect(signIn).toHaveAttribute('href', `/auth/sign-in?return_to=${encodeURIComponent(safeReturn)}`);
     const signInBounds = expectPhoneTarget(signIn);
     expect(signInBounds.top - heading.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(24);
-    await expect(signIn).toHaveClass('focus-visible:ring-2');
     signIn.focus();
     await expect(signIn).toHaveFocus();
     await expect(main.queryByRole('list', { name: m.inbox_heading() })).toBeNull();
@@ -138,7 +138,6 @@ export const signedOutAndSessionRecovery: Story = {
     const messageLineHeight = Number.parseFloat(messageStyle.lineHeight) || 20;
     expect(unavailable.getBoundingClientRect().height).toBeGreaterThan(messageLineHeight);
     expect(retryBounds.top - unavailable.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(16);
-    expect(retry).toHaveClass('focus-visible:ring-3');
     retry.focus();
     await expect(retry).toHaveFocus();
     await expect(main.queryByRole('list', { name: m.inbox_heading() })).toBeNull();

@@ -21,7 +21,7 @@ type Props = Pick<ComponentProps<typeof AlertDialogContent>, 'finalFocus'> & {
   children?: ReactNode;
 };
 
-const actionClass = 'h-auto min-h-11 min-w-0 w-full max-w-full whitespace-normal wrap-anywhere sm:w-auto';
+const actionClass = 'ui-control min-w-0 w-full sm:w-auto';
 
 /** The account workflow supplies the current decision, facts, and permitted action. */
 export function AccountConfirmationDialog({

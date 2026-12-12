@@ -169,6 +169,7 @@ export function HomeReactionRecovery({
             </a>
           ) : null}
           <Button
+            className="ui-control-sm"
             type="button"
             variant="outline"
             size="sm"
@@ -181,6 +182,7 @@ export function HomeReactionRecovery({
             {m.editorial_retry({}, options)}
           </Button>
           <Button
+            className="ui-control-sm"
             type="button"
             variant="ghost"
             size="sm"

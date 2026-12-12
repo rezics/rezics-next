@@ -1,9 +1,14 @@
+import { InstallationFilters, matchesInstallation, type InstallationFilter } from './installation-filter';
+import { PlatformPicker } from './platform-picker';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   typedShelves,
+  type OwnedPage,
+  type PlatformChoice,
   type SourceChoice,
+  type SourceResults,
   type SourceDirectory,
   type SourcePage,
   type SourceProblem,
@@ -42,50 +47,61 @@ function SourceName({ choice }: { choice: SourceChoice }) {
 }
 
 type MatchesProps = Pick<CloudProps, 'instances' | 'openGame'> & {
-  page: SourcePage;
+  page: SourceResults;
+  title: string;
+  owned?: boolean;
   next(): void;
   pending: boolean;
-  installed: boolean;
-  setInstalled(value: boolean): void;
+  installed: InstallationFilter;
+  setInstalled(value: InstallationFilter): void;
 };
 
-function Matches({ instances, openGame, page, pending, next, installed, setInstalled }: MatchesProps) {
+function Matches({
+  instances,
+  openGame,
+  page,
+  title,
+  owned,
+  pending,
+  next,
+  installed,
+  setInstalled,
+}: MatchesProps) {
   const bySubject = useMemo(() => {
     const index = new Map<string, CloudProps['instances'][number][]>();
     for (const instance of instances) {
-      if (!instance.subjectId) continue;
+      if (!instance.subjectId || !matchesInstallation(instance, installed)) continue;
       const id = instance.subjectId.toLowerCase();
       const copies = index.get(id);
       if (copies) copies.push(instance);
       else index.set(id, [instance]);
     }
     return index;
-  }, [instances]);
+  }, [instances, installed]);
   const entries = page.entries.map(({ subjectId, title }, index) => ({
     subjectId,
     title,
     index,
     matches: bySubject.get(subjectId.toLowerCase()) ?? [],
   }));
-  const visible = installed ? entries.filter(({ matches }) => matches.length) : entries;
+  const visible = installed !== 'all' ? entries.filter(({ matches }) => matches.length) : entries;
   return (
-    <section aria-label={page.choice.title} className="grid min-w-0 gap-2 border-l-2 border-border pl-3">
+    <section aria-label={title} className="grid min-w-0 gap-2 border-l-2 border-border pl-3">
       <div className="section-heading">
         <span className="muted" role="status">
           {visible.length} of {entries.length} entries on this page
         </span>
-        <Button
-          size="sm"
-          variant={installed ? 'secondary' : 'outline'}
-          aria-pressed={installed}
-          onClick={() => setInstalled(!installed)}
-        >
-          Installed only
-        </Button>
+        <InstallationFilters instances={instances} value={installed} change={setInstalled} />
       </div>
-      {page.metadataUnavailable && <p className="muted">Titles are temporarily unavailable. Showing Subject IDs.</p>}
+      {page.metadataUnavailable && (
+        <p className="muted">
+          {owned
+            ? 'Some copies could not be classified as games. This page may be incomplete.'
+            : 'Titles are temporarily unavailable. Showing Subject IDs.'}
+        </p>
+      )}
       {!visible.length && (
-        <p>{installed ? 'No linked installations on this page.' : 'No visible entries on this page.'}</p>
+        <p>{installed !== 'all' ? 'No linked installations on this page.' : 'No visible entries on this page.'}</p>
       )}
       <ul className="rows">
         {visible.map(({ subjectId, title, index, matches }) => (
@@ -94,6 +110,7 @@ function Matches({ instances, openGame, page, pending, next, installed, setInsta
               <strong className="wrap-anywhere">
                 <bdi>{title ?? 'Subject ' + subjectId}</bdi>
               </strong>
+              {owned && title && <span className="muted select-all wrap-anywhere">Subject {subjectId}</span>}
               {!matches.length && <span className="muted">No linked installation</span>}
             </div>
             <div className="actions">
@@ -121,11 +138,13 @@ function Matches({ instances, openGame, page, pending, next, installed, setInsta
   );
 }
 
-export function CloudPanel({ api, accountId, instances, openGame, refresh }: CloudProps) {
+function Sources({ api, accountId, instances, openGame, refresh }: CloudProps) {
   const { run, pending, error } = useAction();
   const [review, setReview] = useState<SourceReview>();
+  const [platforms, setPlatforms] = useState<PlatformChoice[]>();
+  const [owned, setOwned] = useState<{ platform: PlatformChoice; result: OwnedPage }>();
   const [directory, setDirectory] = useState<SourceDirectory>();
-  const [installed, setInstalled] = useState(false);
+  const [installed, setInstalled] = useState<InstallationFilter>('all');
   const [page, setPage] = useState<SourcePage>();
   const [receipt, setReceipt] = useState<'saved' | 'queued'>();
   const active = useRef<string | undefined>(undefined);
@@ -141,6 +160,8 @@ export function CloudPanel({ api, accountId, instances, openGame, refresh }: Clo
     const session = active.current;
     void run(async () => {
       setPage(undefined);
+      setPlatforms(undefined);
+      setOwned(undefined);
       const value = await load();
       if (active.current === session) setReview(value);
     });
@@ -179,11 +200,34 @@ export function CloudPanel({ api, accountId, instances, openGame, refresh }: Clo
     select(order);
   }
 
+  function searchPlatforms(term: string) {
+    if (!review) return;
+    void run(async () => {
+      setPage(undefined);
+      setOwned(undefined);
+      setPlatforms(undefined);
+      setPlatforms(await api.searchLibraryPlatforms(review.handle, term.trim()));
+    });
+  }
+
+  function readOwned(platform: PlatformChoice, next?: string) {
+    if (!review) return;
+    void run(async () => {
+      setPage(undefined);
+      setOwned(undefined);
+      setDirectory(undefined);
+      if (owned?.platform.id !== platform.id) setInstalled('all');
+      const result = await api.readOwnedGames(review.handle, platform.id, next);
+      setOwned({ platform, result });
+    });
+  }
+
   function read(id: string, next?: string) {
     if (!review) return;
     void run(async () => {
       setPage(undefined);
-      if (page?.choice.source.id !== id) setInstalled(false);
+      setOwned(undefined);
+      if (page?.choice.source.id !== id) setInstalled('all');
       setDirectory(undefined);
       const result = await api.readLibrarySource(review.handle, id, next);
       setReview({ ...review, selected: selected.map((choice) => (choice.source.id === id ? result.choice : choice)) });
@@ -220,8 +264,7 @@ export function CloudPanel({ api, accountId, instances, openGame, refresh }: Clo
       <div className="grid gap-1">
         <h2 id="library-sources">Library sources</h2>
         <p className="muted">
-          Combine shelves and Collections in your own order. Open a source to read its entries and find linked games on
-          this device.
+          Browse games you own on a platform, or combine shelves and Collections to find linked games on this device.
         </p>
       </div>
       <div className="actions">
@@ -242,6 +285,51 @@ export function CloudPanel({ api, accountId, instances, openGame, refresh }: Clo
       {pending && <Pending>Updating Library sources…</Pending>}
       {review && (
         <>
+          <section className="grid min-w-0 gap-2" aria-label="Games I own">
+            <h3>Games I own</h3>
+            <p className="muted">
+              Search for a platform to see games marked Owned in your private Library, including games you haven’t installed.
+            </p>
+            <PlatformPicker
+              disabled={pending}
+              results={platforms}
+              search={searchPlatforms}
+              clear={() => {
+                setPlatforms(undefined);
+                setOwned(undefined);
+              }}
+              choose={readOwned}
+              action={(platform) => (owned?.platform.id === platform.id ? 'First page' : 'Owned on ' + platform.title)}
+            />
+            {owned && (
+              <>
+                <h4>Owned on <bdi>{owned.platform.title}</bdi></h4>
+                {owned.result.status === 'ready' ? (
+                  <Matches
+                    title={'Owned on ' + owned.platform.title}
+                    owned
+                    instances={instances}
+                    openGame={openGame}
+                    page={owned.result.page}
+                    pending={pending}
+                    installed={installed}
+                    setInstalled={setInstalled}
+                    next={() => {
+                      if (owned.result.status === 'ready') readOwned(owned.platform, owned.result.page.next ?? undefined);
+                    }}
+                  />
+                ) : (
+                  <Failure
+                    error={
+                      owned.result.status === 'denied'
+                        ? 'Allow this device to list private Library copies and read game Subjects.'
+                        : problems[owned.result.status]
+                    }
+                  />
+                )}
+              </>
+            )}
+          </section>
           {!receipt && (
             <div className="grid gap-2">
               <div className="actions">
@@ -341,6 +429,7 @@ export function CloudPanel({ api, accountId, instances, openGame, refresh }: Clo
                   <Failure error={choice.problem && problems[choice.problem]} />
                   {current && page && (
                     <Matches
+                      title={page.choice.title}
                       instances={instances}
                       openGame={openGame}
                       page={page}
@@ -389,4 +478,8 @@ export function CloudPanel({ api, accountId, instances, openGame, refresh }: Clo
       )}
     </section>
   );
+}
+
+export function CloudPanel(props: CloudProps) {
+  return <Sources key={props.accountId} {...props} />;
 }

@@ -11,6 +11,9 @@ import {
 } from 'react';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { choiceGroupClass, choiceItemClass, choiceToggleClass } from '@rezics/ui/choice-controls';
+import { Toggle } from '@rezics/ui/shadcn/toggle';
+import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { ListRow, ListRowControl, ListRowLink } from '@rezics/ui/list-row';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
@@ -373,13 +376,13 @@ export function InboxRows({
                 {chosenAction || conversationMute || reason || current || (noticeDetailHref && hasComposedDisclosure) ? (
                   <ListRowControl
                     data-content-item-slot="actions"
-                    className="col-span-2 flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1 text-sm sm:col-span-1 sm:col-start-2"
+                    className="col-span-2 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm sm:col-span-1 sm:col-start-2"
                   >
                     {chosenAction}
                     {noticeDetailHref && hasComposedDisclosure ? (
                       <a
                         data-inbox-notice-detail=""
-                        className="inline-flex min-h-11 max-w-full items-center rounded-sm underline underline-offset-4 wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring"
+                        className="inline-flex min-h-11 min-w-11 max-w-full items-center rounded-sm underline underline-offset-4 wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring"
                         href={noticeDetailHref(item.id)}
                       >
                         {m.inbox_notice_detail_heading()}
@@ -390,7 +393,8 @@ export function InboxRows({
                         <Button
                           type="button"
                           variant="ghost"
-                          className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+                          size="sm"
+                          className="ui-control-sm"
                           disabled={triage.busy}
                           onClick={() => triage.jump(nextUnread.id)}
                         >
@@ -446,7 +450,7 @@ export function InboxRows({
 export function InboxPreferencesLink() {
   return (
     <a
-      className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-sm text-sm font-medium wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+      className="ui-control inline-flex items-center gap-2 rounded-sm text-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-ring"
       href={`/${getLocale()}/settings#notifications`}
     >
       <Settings2 className="size-4 shrink-0" aria-hidden />
@@ -1483,7 +1487,7 @@ export function ViewerInboxPage({
         {cursor !== undefined ? (
           <Button
             variant="outline"
-            className="h-auto min-h-11 max-w-full whitespace-normal"
+            className="ui-control"
             onClick={() => startAtFirstPage()}
             disabled={pageQueryFetching(pageIntent) || checkingAccess || waiting}
           >
@@ -1501,7 +1505,7 @@ export function ViewerInboxPage({
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+            className="ui-control"
             onClick={findUnconfirmedNotice}
           >
             {m.rwnoticeseen_find()}
@@ -1528,7 +1532,7 @@ export function ViewerInboxPage({
           {noticeFailure ? (
             <Button
               variant="outline"
-              className="h-auto min-h-11 max-w-full whitespace-normal"
+              className="h-auto min-h-11 min-w-11 max-w-full whitespace-normal wrap-anywhere"
               disabled={
                 noticeWaiting ||
                 noticeMarking.current ||
@@ -1557,7 +1561,7 @@ export function ViewerInboxPage({
           {(!failed || recoveringPageObservation) && !pageSignedOut ? (
             <Button
               variant="outline"
-              className="h-auto min-h-11 max-w-full whitespace-normal"
+              className="ui-control"
               disabled={observationWaiting || pageQueryFetching(pageIntent) || checkingAccess || !episodeOwnerCurrent()}
               onClick={retryPage}
             >
@@ -1585,7 +1589,7 @@ export function ViewerInboxPage({
           <div className="flex flex-wrap items-start gap-3">
             <Button
               variant="outline"
-              className="h-auto min-h-11 max-w-full whitespace-normal"
+              className="ui-control"
               disabled={
                 pageWaitActive(pageIntent) ||
                 checkingAccess ||
@@ -1601,7 +1605,7 @@ export function ViewerInboxPage({
               <fieldset aria-labelledby={`${boundaryId}-range`} className="min-w-0 max-w-full">
                 <Button
                   variant="outline"
-                  className="h-auto min-h-11 max-w-full whitespace-normal"
+                  className="h-auto min-h-11 min-w-11 max-w-full whitespace-normal wrap-anywhere"
                   disabled={
                     seenWaiting ||
                     noticeAttempt.current !== null ||
@@ -1655,7 +1659,7 @@ export function ViewerInboxPage({
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-11 max-w-full whitespace-normal"
+            className="ui-control"
             disabled={pageQueryFetching(pageIntent) || checkingAccess || waiting || !episodeOwnerCurrent()}
             onClick={() => startAtFirstPage(true)}
           >
@@ -1673,7 +1677,7 @@ export function ViewerInboxPage({
             {!seenFailure ? (
               <Button
                 variant="outline"
-                className="h-auto min-h-11 max-w-full whitespace-normal"
+                className="ui-control"
                 disabled={checkingAccess || waiting}
                 onClick={() => void checkAccess()}
               >
@@ -1686,60 +1690,56 @@ export function ViewerInboxPage({
         <>
           {readable || pageQuery.isPending ? (
             <section aria-label={m.inbox_triage_scope()} className="mt-4 min-w-0">
-              <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div
-                      role="group"
-                      aria-label={m.inbox_triage_filter_group()}
-                      className="inline-flex max-w-full flex-wrap gap-1 rounded-lg bg-muted p-1"
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <ToggleGroup
+                    aria-label={m.inbox_triage_filter_group()}
+                    variant="outline"
+                    spacing={0}
+                    className={choiceGroupClass}
+                    value={[appliedSelection]}
+                    onValueChange={([next]) => {
+                      if (next === 'all' || next === 'unread') chooseFilters(next, appliedKind);
+                    }}
+                  >
+                    <ToggleGroupItem
+                      value="all"
+                      aria-label={m.inbox_triage_filter_all()}
+                      aria-disabled={pageQuery.isFetching}
+                      className={`${choiceItemClass} min-w-15`}
                     >
-                      <Button
-                        type="button"
-                        variant="outline"
-                        aria-label={m.inbox_triage_filter_all()}
-                        aria-pressed={appliedSelection === 'all'}
-                        aria-disabled={pageQuery.isFetching}
-                        className="h-auto min-h-11 min-w-0 max-w-full whitespace-normal border-transparent bg-transparent text-muted-foreground shadow-none aria-pressed:border-border aria-pressed:bg-background aria-pressed:font-semibold aria-pressed:text-foreground"
-                        onClick={() => chooseFilters('all', appliedKind)}
-                      >
-                        {m.rw_messages_all()}
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        aria-label={m.inbox_triage_filter_unread()}
-                        aria-pressed={appliedSelection === 'unread'}
-                        aria-disabled={pageQuery.isFetching}
-                        className="h-auto min-h-11 min-w-0 max-w-full whitespace-normal border-transparent bg-transparent text-muted-foreground shadow-none aria-pressed:border-border aria-pressed:bg-background aria-pressed:font-semibold aria-pressed:text-foreground"
-                        onClick={() => chooseFilters('unread', appliedKind)}
-                      >
-                        {m.rw_messages_unread()}
-                      </Button>
-                    </div>
+                      {m.rw_messages_all()}
+                    </ToggleGroupItem>
+                    <ToggleGroupItem
+                      value="unread"
+                      aria-label={m.inbox_triage_filter_unread()}
+                      aria-disabled={pageQuery.isFetching}
+                      className={`${choiceItemClass} min-w-20`}
+                    >
+                      {m.rw_messages_unread()}
+                    </ToggleGroupItem>
+                  </ToggleGroup>
+                  <Toggle
+                    variant="outline"
+                    pressed={appliedKind === 'mention'}
+                    aria-disabled={pageQuery.isFetching}
+                    className={choiceToggleClass}
+                    onPressedChange={(pressed) => chooseFilters(appliedSelection, pressed ? 'mention' : undefined)}
+                  >
+                    {m.inbox_kind_mention()}
+                  </Toggle>
+                  {triagePage && hasUnread ? (
                     <Button
                       type="button"
-                      variant="outline"
-                      aria-pressed={appliedKind === 'mention'}
-                      aria-disabled={pageQuery.isFetching}
-                      className="h-auto min-h-11 min-w-0 max-w-full whitespace-normal aria-pressed:border-primary aria-pressed:font-semibold"
-                      onClick={() => chooseFilters(appliedSelection, appliedKind === 'mention' ? undefined : 'mention')}
+                      variant="ghost"
+                      className="ui-control"
+                      disabled={pageQuery.isFetching}
+                      onClick={() => jumpUnread()}
                     >
-                      {m.inbox_kind_mention()}
+                      <ArrowDown aria-hidden="true" />
+                      {m.rwtriage_first()}
                     </Button>
-                    {triagePage && hasUnread ? (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
-                        disabled={pageQuery.isFetching}
-                        onClick={() => jumpUnread()}
-                      >
-                        <ArrowDown aria-hidden="true" />
-                        {m.rwtriage_first()}
-                      </Button>
-                    ) : null}
-                  </div>
+                  ) : null}
                 </div>
                 <div className="flex min-w-0 flex-wrap items-center gap-2 sm:justify-end">
                   {admittedMarkSeen && !seenFailure && admittedMarkSeen.through !== markedThrough.current ? (
@@ -1747,7 +1747,7 @@ export function ViewerInboxPage({
                       <Button
                         type="button"
                         variant="outline"
-                        className="h-auto min-h-11 max-w-full whitespace-normal"
+                        className="h-auto min-h-11 min-w-11 max-w-full whitespace-normal wrap-anywhere"
                         disabled={
                           markingPending ||
                           noticeAttempt.current !== null ||
@@ -1785,7 +1785,7 @@ export function ViewerInboxPage({
                         <Button
                           type="button"
                           variant="outline"
-                          className="h-auto min-h-11 max-w-full whitespace-normal"
+                          className="ui-control"
                           aria-busy={continuing && received.direction === 'previous'}
                           aria-disabled={
                             continuing ||
@@ -1803,7 +1803,7 @@ export function ViewerInboxPage({
                         <Button
                           type="button"
                           variant="outline"
-                          className="h-auto min-h-11 max-w-full whitespace-normal"
+                          className="ui-control"
                           onClick={() => startAtFirstPage()}
                           disabled={pageQueryFetching(pageIntent) || checkingAccess || waiting}
                         >
@@ -1910,7 +1910,7 @@ export function ViewerInboxPage({
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-auto min-h-11 max-w-full whitespace-normal"
+                  className="ui-control"
                   aria-controls={boundaryId}
                   aria-describedby={failed ? `${boundaryId}-failure` : undefined}
                   aria-busy={continuing}

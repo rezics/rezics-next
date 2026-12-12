@@ -30,8 +30,15 @@ const relatedRecordFacets: Record<string, string[]> = {
     'wdt:P437',
     'schema:recordLabel',
     'schema:inLanguage',
+    'rezics:distributedOn',
   ],
-  'schema:MusicRecording': ['schema:byArtist', 'schema:datePublished', 'schema:duration', 'schema:inLanguage'],
+  'schema:MusicRecording': [
+    'schema:byArtist',
+    'schema:datePublished',
+    'schema:duration',
+    'schema:inLanguage',
+    'rezics:distributedOn',
+  ],
 };
 
 // A release, edition or episode points at its work with one of these properties.
@@ -55,8 +62,10 @@ test('every launch work type registers its credits, characters, series, genres a
       return type.properties.includes(property) && !type.facets.includes(property);
     });
     if (missing.length === 0) continue;
-    // Game retained its sixteen browse facets when the comparative Work facet was added.
-    const browseFacets = type.facets.filter((facet) => facet !== 'rezics:stylisticallyComparableTo');
+    // Retain all sixteen original browse facets alongside comparisons and distribution.
+    const browseFacets = type.facets.filter(
+      (facet) => facet !== 'rezics:stylisticallyComparableTo' && facet !== 'rezics:distributedOn',
+    );
     if (browseFacets.length !== 16) omissions.push(`${key} (${type.facets.length}): ${missing.join(', ')}`);
   }
   expect(omissions).toEqual([]);

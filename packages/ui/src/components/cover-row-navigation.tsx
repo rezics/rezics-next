@@ -74,7 +74,7 @@ export function CoverRowControls({
         aria-label={previous}
         disabled={!available.previous}
         focusableWhenDisabled
-        className="aria-disabled:cursor-default aria-disabled:opacity-50 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+        className="aria-disabled:cursor-default aria-disabled:opacity-50 ui-touch-target"
         onClick={() => {
           if (rowRef.current) scrollToAdjacentCover(rowRef.current, -1);
         }}
@@ -89,7 +89,7 @@ export function CoverRowControls({
         aria-label={next}
         disabled={!available.next}
         focusableWhenDisabled
-        className="aria-disabled:cursor-default aria-disabled:opacity-50 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+        className="aria-disabled:cursor-default aria-disabled:opacity-50 ui-touch-target"
         onClick={() => {
           if (rowRef.current) scrollToAdjacentCover(rowRef.current, 1);
         }}

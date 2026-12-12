@@ -332,7 +332,7 @@ function CorrectionRoute(): ReactElement {
           <p>{property ? m.correction_intro() : m.facts_intro()}</p>
         </SubjectEditHeading>
         <a
-          className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+          className="inline-flex ui-control items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
           href={websiteSignInHref(`${href}/edit${resume}`)}
         >
           {m.account_sign_in()}
@@ -352,7 +352,7 @@ function CorrectionRoute(): ReactElement {
       <div className="space-y-3 p-6">
         {publicVisitReturn}
         <EditorFailure reason="unavailable" locale={locale} />
-        <Button type="button" variant="outline" onClick={() => candidateWork.live() && void query.refetch()}>
+        <Button className="ui-control" type="button" variant="outline" onClick={() => candidateWork.live() && void query.refetch()}>
           {m.correction_reload()}
         </Button>
       </div>
@@ -441,7 +441,7 @@ function CorrectionRoute(): ReactElement {
       {correctionReturnLink}
       {returnTo === 'sources' && (
         <a
-          className="inline-flex min-h-11 items-center px-4 pt-4 text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring sm:px-6"
+          className="inline-flex ui-control items-center px-4 pt-4 text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring sm:px-6"
           href={`/${locale}/subjects/${id}/${encodeURIComponent(slug)}/sources#subject-sources-heading`}
         >
           {m.subject_sources()}

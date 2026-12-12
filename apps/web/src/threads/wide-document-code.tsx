@@ -54,7 +54,7 @@ export function WideDocumentCode({
           <Button
             type="button"
             variant="outline"
-            className="max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
+            className="ui-control text-start"
             aria-pressed={wrap}
             onClick={() => setWrap((current) => !current)}
           >
@@ -63,7 +63,7 @@ export function WideDocumentCode({
           <Button
             type="button"
             variant="outline"
-            className="max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
+            className="ui-control text-start"
             onClick={(event) =>
               onInspect(
                 {
@@ -84,7 +84,7 @@ export function WideDocumentCode({
           <Button
             type="button"
             variant="outline"
-            className="max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
+            className="ui-control text-start"
             disabled={!copyAvailable}
             onClick={(event) => onCopy(descriptor, event.currentTarget)}
           >

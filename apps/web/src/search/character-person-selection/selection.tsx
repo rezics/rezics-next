@@ -190,7 +190,7 @@ function Operand({
                   type="button"
                   variant="link"
                   size="sm"
-                  className="h-auto min-h-6 shrink-0 whitespace-normal"
+                  className="ui-touch-target h-auto min-h-8 shrink-0 whitespace-normal"
                   onClick={() => onRemove(index)}
                 >
                   {m.refinement_remove({ value: selected?.label ?? label }, opts)}
@@ -232,7 +232,7 @@ function Operand({
           type="button"
           variant="link"
           size="sm"
-          className="h-auto min-h-6 whitespace-normal"
+          className="ui-touch-target h-auto min-h-8 whitespace-normal"
           onClick={() => {
             if (!reader.current()) return;
             if (error instanceof ConditionEntityLookupError && error.failure === 'restart') retryMetadata();
@@ -308,7 +308,7 @@ export function CharacterPersonSelectionFields({
           <Button
             variant="link"
             size="sm"
-            className="h-auto min-h-6 whitespace-normal"
+            className="ui-touch-target h-auto min-h-8 whitespace-normal"
             type="button"
             onClick={retryMetadata}
           >

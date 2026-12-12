@@ -92,14 +92,14 @@ export function AcceptedAnswerCard({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <a
           href={href}
-          className="inline-flex min-h-9 items-center text-sm font-medium underline underline-offset-4 pointer-coarse:min-h-11"
+          className="ui-touch-target inline-flex min-h-9 items-center text-sm font-medium underline underline-offset-4"
         >
           {labels.open}
         </a>
         {onPage ? (
           <a
             href={`#post-${answer.postId}`}
-            className="inline-flex min-h-9 items-center text-sm font-medium text-primary underline-offset-4 hover:underline pointer-coarse:min-h-11"
+            className="ui-touch-target inline-flex min-h-9 items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
           >
             {m.rw_discussion_answer_jump()}
           </a>

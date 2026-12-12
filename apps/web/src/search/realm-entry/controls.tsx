@@ -8,7 +8,7 @@ import { locales } from '../../paraglide/runtime.js';
 import type { RealmEntryRow } from './contract';
 import type { RealmEntryCommands } from './commands';
 
-const control = 'relative z-10 h-auto min-h-7 max-w-full whitespace-normal';
+const control = 'ui-touch-target relative z-10 h-auto min-h-8 max-w-full whitespace-normal';
 export function RealmEntryControls({
   id,
   row,
@@ -72,13 +72,14 @@ export function RealmEntryControls({
     <div className="flex flex-wrap items-center gap-2" data-search-realm-actions={id}>
       {signIn ? (
         <a
-          className={cn(buttonVariants({ variant: 'outline' }), control)}
+          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), control)}
           href={`/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`}
         >
           {m.search_realm_sign_in({}, options)}
         </a>
       ) : follow?.state === 'current' ? (
         <Button
+          size="sm"
           className={control}
           variant="outline"
           type="button"
@@ -99,7 +100,7 @@ export function RealmEntryControls({
       ) : null}
       {href && row?.entry === 'allowed' ? (
         <a
-          className={cn(buttonVariants({ variant: 'outline' }), control)}
+          className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), control)}
           href={`${href}?view=about#${realmRulesAnchor}`}
           onClick={(event) => {
             if (commands && !commands.current()) event.preventDefault();

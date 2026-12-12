@@ -48,14 +48,25 @@ for (const name of [
 ])
   delete env[name];
 
+// A stalled ref lookup can hold the dev train between local landing and publication.
+const refLookupTimeoutMs = 15_000;
+
 function gitResult(cwd: string, args: string[]) {
-  const result = spawnSync('git', ['--no-replace-objects', ...args], {
-    cwd,
-    encoding: 'utf8',
-    env,
-    stdio: ['ignore', 'pipe', 'pipe'],
-    maxBuffer: 16 * 1024 * 1024,
-  });
+  const lookup = args[0] === 'ls-remote';
+  const run = () =>
+    spawnSync('git', ['--no-replace-objects', ...args], {
+      cwd,
+      encoding: 'utf8',
+      env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      maxBuffer: 16 * 1024 * 1024,
+      ...(lookup ? { timeout: refLookupTimeoutMs } : {}),
+    });
+  let result = run();
+  if (lookup && (result.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT') {
+    console.error('finish-worktree: Origin ref lookup timed out, retrying once');
+    result = run();
+  }
   if (result.error) throw result.error;
   return result;
 }

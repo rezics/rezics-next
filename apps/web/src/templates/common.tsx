@@ -6,7 +6,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { languageName } from '../subject/language';
 import { Preview } from '../threads/subject-boards/preview';
 import { usePreviews } from '../threads/subject-boards/preview-scope';
-import { actionClass, useTemplateVisit, useTemplateWrite } from './visit';
+import { useTemplateVisit, useTemplateWrite } from './visit';
 
 export const kindNames = (): Record<TemplateKind, string> => ({
   board: m.board_preview_board(),
@@ -22,7 +22,7 @@ export function SubjectName({ id, href }: { id: string; href?: string }) {
   const batch = usePreviews([id]);
   const content = <Preview entry={{ subjectId: id }} placement="table" record={batch.get(id)} />;
   return batch.error(id) ? (
-    <Button type="button" size="sm" variant="ghost" onClick={() => batch.retry()}>
+    <Button className="ui-control-sm" type="button" size="sm" variant="ghost" onClick={() => batch.retry()}>
       {m.board_directory_retry()}
     </Button>
   ) : href ? (
@@ -74,7 +74,7 @@ export function Favorite({ card }: { card: TemplateCard }) {
         type="button"
         variant="ghost"
         size="sm"
-        className={actionClass}
+        className="ui-control-sm"
         disabled={command.busy}
         aria-pressed={card.saved}
         title={label}

@@ -142,7 +142,7 @@ function LinkOptions({ question, answer, isCurrent, locale }: Links & { locale: 
         type="button"
         variant="outline"
         size="sm"
-        className="h-auto min-h-9 max-w-full whitespace-normal pointer-coarse:min-h-11"
+        className="ui-control-sm"
         disabled={result === 'pending'}
         onClick={() => void copy(value)}
       >

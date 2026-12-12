@@ -240,14 +240,14 @@ function ContributionVisit({
                 <a
                   href={conversation}
                   aria-label={m.profile_contribution_open_thread({ title }, options)}
-                  className={`${feedCardLinkClassName} min-h-11 underline sm:min-h-6`}
+                  className={`${feedCardLinkClassName} ui-touch-target underline min-h-6`}
                 >
                   {m.board_feed_open_thread({}, options)}
                 </a>
               </span>
             ) : null}
             {kind === 'reply' && exact ? (
-              <a href={exact} className={`${feedCardLinkClassName} min-h-11 underline sm:min-h-6`}>
+              <a href={exact} className={`${feedCardLinkClassName} ui-touch-target underline min-h-6`}>
                 {m.rwprofilereply_revision({}, options)}
               </a>
             ) : null}
@@ -319,7 +319,7 @@ function ContributionVisit({
             ) : null
           ) : null}
           {kind !== 'reply' && exact ? (
-            <a href={exact} className={`${feedCardLinkClassName} min-h-11 underline sm:min-h-6`}>
+            <a href={exact} className={`${feedCardLinkClassName} ui-touch-target underline min-h-6`}>
               {m.exact_revision_heading({}, options)}
             </a>
           ) : null}

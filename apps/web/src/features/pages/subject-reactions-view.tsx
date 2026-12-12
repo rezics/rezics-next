@@ -14,7 +14,7 @@ import type { SubjectReactions } from './subject-reactions';
 import { FollowTargetControl } from '../../library/follow-target-control';
 
 const actionRowClass =
-  'flex min-w-0 w-full flex-wrap gap-2 [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:wrap-anywhere [&_button]:h-auto [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:wrap-anywhere';
+  'flex min-w-0 w-full flex-wrap gap-2 [&_a]:h-auto [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:wrap-anywhere [&_button]:wrap-anywhere';
 
 export function SubjectMoreActions({
   id,
@@ -158,7 +158,7 @@ export function SubjectHeaderActions({
               type="button"
               variant="link"
               size="sm"
-              className="h-auto min-h-6 whitespace-normal"
+              className="ui-control-sm"
               disabled={reactionRecovery.pending}
               onClick={reactionRecovery.retry}
             >

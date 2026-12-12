@@ -213,7 +213,7 @@ export function CurrentViewerOwnVotesPage({
 }
 
 const windowLink =
-  'inline-flex min-h-11 max-w-full items-center text-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2';
+  'inline-flex ui-touch-target min-h-9 max-w-full items-center text-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2';
 
 /** The page state and interaction owner. Stories inject the same command/readback boundary. */
 export function OwnVotesWorkspace({
@@ -585,7 +585,7 @@ export function OwnVotesWorkspace({
         >
           <p>{message}</p>
           {visibleState === 'unavailable' ? (
-            <Button onClick={() => void onRefresh()}>{m.library_my_ratings_retry_page()}</Button>
+            <Button className="ui-control" onClick={() => void onRefresh()}>{m.library_my_ratings_retry_page()}</Button>
           ) : null}
           {visibleState === 'invalid-cursor' && firstAvailable ? (
             <Link
@@ -667,7 +667,7 @@ export function OwnVotesWorkspace({
             </p>
           ) : null}
           {feedback?.kind === 'rejected' ? (
-            <Button variant="outline" onClick={() => void onRefresh()}>
+            <Button className="ui-control" variant="outline" onClick={() => void onRefresh()}>
               {m.library_my_ratings_retry_page()}
             </Button>
           ) : null}

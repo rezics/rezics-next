@@ -34,6 +34,29 @@ async function fixture() {
   return { launcher, store: new Instances(dataDir), dataDir, root, game, executable, instance, settings };
 }
 
+test('correcting the source and Subject keeps this installation and drops obsolete Steam metadata', async () => {
+  const { launcher, store, instance, settings } = await fixture();
+  const { id, subjectId } = instance;
+  const before = await settings();
+  const steam = { platform: 'steam', steamAppId: '456' } as const;
+  await launcher.updateLocalGameSettings(id, { installSource: steam, subjectId: null }, before.revision);
+  expect(await store.list()).toEqual([{ id, kind: 'local', name: instance.name, installSource: steam }]);
+  await expect(launcher.updateLocalGameSettings(id, { installSource: null }, before.revision)).rejects.toThrow('changed');
+  await launcher.updateLocalGameSettings(
+    id,
+    { installSource: { platform: 'gog' }, subjectId: subjectId! },
+    (await settings()).revision,
+  );
+  expect(await store.list()).toEqual([{ ...instance, installSource: { platform: 'gog' } }]);
+  expect(await settings()).toMatchObject({ installSource: { platform: 'gog' }, subjectId });
+  const custom = { platform: 'custom', platformId: '018943aa-abcd-4abc-9abc-0123456789ad', title: 'Harbour' } as const;
+  await launcher.updateLocalGameSettings(id, { installSource: custom }, (await settings()).revision);
+  expect(await store.list()).toEqual([{ ...instance, installSource: custom }]);
+  expect(await settings()).toMatchObject({ installSource: custom, subjectId });
+  await launcher.updateLocalGameSettings(id, { installSource: null }, (await settings()).revision);
+  expect(await store.list()).toEqual([instance]);
+});
+
 test('rename keeps the Subject, backup and unrelated stored fields and rejects a stale draft', async () => {
   const { launcher, store, instance, game, settings } = await fixture();
   const { id } = instance;
@@ -162,7 +185,15 @@ test('invalid edits fail as a unit, including bad argument arrays, unsafe folder
     { launchArguments: ['a'.repeat(1025)] },
     { launchArguments: Array(65).fill('a') },
     { launchArguments: Array(9).fill('a'.repeat(1024)) },
-    { subjectId: null },
+    { subjectId: 'bad' },
+    { installSource: { platform: 'steam', steamAppId: 'token' } },
+    { installSource: { platform: 'steam', key: 'private' } },
+    { installSource: { platform: 'gog', steamAppId: '1' } },
+    { installSource: { platform: 'constructor' } },
+    { installSource: { platform: 'custom', platformId: 'invalid', title: 'Harbour' } },
+    { installSource: { platform: 'custom', platformId: '018943aa-abcd-4abc-9abc-0123456789ad', title: ' ' } },
+    { installSource: { platform: 'custom', platformId: '018943aa-abcd-4abc-9abc-0123456789ad', title: 'a'.repeat(161) } },
+    { installSource: { platform: 'custom', platformId: '018943aa-abcd-4abc-9abc-0123456789ad', title: 'Local', token: 'private' } },
     { openSource: {} },
     { shell: true },
   ];

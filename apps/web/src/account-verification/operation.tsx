@@ -20,7 +20,7 @@ import { readAttempt, saveAttempt, clearAttempt } from './attempt';
 import type { Operation, OperationResult } from './transport';
 import { verificationCommandTimeout, withVerificationDeadline } from './deadline';
 
-export const verificationButtonClass = 'h-auto min-h-11 max-w-full py-2 whitespace-normal wrap-anywhere';
+export const verificationButtonClass = 'ui-control';
 
 type DecisionDraft = { dirty: () => boolean; leave: () => void };
 const DecisionsContext = createContext<{
@@ -394,14 +394,14 @@ export function OperationForm({
         >
           <SelectTrigger
             id={`${id}-action`}
-            className="min-h-11 w-full min-w-0 whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none"
+            className="max-w-full whitespace-normal w-full min-w-0 data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none"
           >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
             <SelectGroup>
               {actions.map((value) => (
-                <SelectItem key={value} value={value} className="min-h-11">
+                <SelectItem key={value} value={value}>
                   {actionLabel(value)}
                 </SelectItem>
               ))}

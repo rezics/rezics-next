@@ -7,7 +7,7 @@ import { PageHeading } from '../shell/page-heading';
 import type { LabelsAddressIssue } from './labels-address';
 import { LabelDirectoryWorkspace } from './label-directory-workspace';
 
-const actionClass = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere';
+const actionClass = 'ui-control';
 
 export function LabelsAddressRecovery({
   issue,
@@ -49,7 +49,6 @@ export function LabelsAddressRecovery({
                 name={prefixIssue ? 'q' : 'cursor'}
                 defaultValue={(prefixIssue ? rawQuery : rawCursor) ?? ''}
                 aria-describedby="labels-address-issue"
-                className="min-h-11"
               />
             </Field>
             <Button type="submit" className={actionClass}>

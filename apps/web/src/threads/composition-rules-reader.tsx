@@ -54,7 +54,7 @@ export function CompositionRulesReader({
       type="button"
       variant="outline"
       size="sm"
-      className="h-auto min-h-10 max-w-full whitespace-normal wrap-anywhere"
+      className="ui-control-sm"
       onClick={onClose}
     >
       {m.composition_rules_reader_close()}
@@ -89,7 +89,7 @@ export function CompositionRulesReader({
             size="sm"
             aria-expanded={showOutline}
             aria-controls={outlineId}
-            className="h-auto min-h-10 max-w-full whitespace-normal wrap-anywhere"
+            className="ui-control-sm"
             onClick={() => setShowOutline(!showOutline)}
           >
             <span aria-hidden="true">{showOutline ? '▾' : '▸'}</span>
@@ -108,7 +108,7 @@ export function CompositionRulesReader({
                     variant="link"
                     size="sm"
                     data-outline-index={entry.index}
-                    className="h-auto min-h-9 max-w-full whitespace-normal text-start wrap-anywhere"
+                    className="ui-control-sm text-start"
                     onClick={() => navigateToHeading(entry.index)}
                   >
                     {entry.label}

@@ -85,6 +85,7 @@ export function AnnotationEditor({
             </p>
           ) : null}
           <Button
+            className="ui-control"
             type="button"
             variant="outline"
             disabled={disabled || draft.note === ''}
@@ -124,6 +125,7 @@ export function AnnotationEditor({
           ) : null}
           {draft.priority === '' ? <p className="text-sm">{m.library_rich_entry_unranked()}</p> : null}
           <Button
+            className="ui-control"
             type="button"
             variant="outline"
             disabled={disabled || draft.priority === ''}
@@ -142,7 +144,7 @@ export function AnnotationEditor({
           ref={refs.review}
           type="submit"
           variant="default"
-          className="w-full sm:w-auto"
+          className="ui-control w-full sm:w-auto"
           disabled={disabled || reviewDisabled}
         >
           {m.library_annotation_review()}
@@ -150,7 +152,7 @@ export function AnnotationEditor({
         <Button
           type="button"
           variant="outline"
-          className="w-full sm:w-auto"
+          className="ui-control w-full sm:w-auto"
           disabled={disabled}
           aria-disabled={!canDiscard}
           onClick={(event) => {

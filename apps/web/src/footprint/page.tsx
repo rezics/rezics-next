@@ -240,10 +240,10 @@ function RecordForm({
       </div>
       {invalid && <p role="alert">{m.footprint_invalid()}</p>}
       <div className="flex gap-2">
-        <Button type="submit" disabled={busy}>
+        <Button className="ui-control" type="submit" disabled={busy}>
           {m.footprint_save()}
         </Button>
-        <Button type="button" variant="outline" disabled={busy} onClick={onClose}>
+        <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={onClose}>
           {m.footprint_cancel()}
         </Button>
       </div>
@@ -282,7 +282,7 @@ function ProviderForm({
   }
   return (
     <details className="space-y-3">
-      <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium">
+      <NativeDisclosureSummary className="ui-control cursor-pointer content-center font-medium">
         {m.footprint_add_provider()}
       </NativeDisclosureSummary>
       <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
@@ -319,7 +319,7 @@ function ProviderForm({
           {m.footprint_seconds()}
           <Input type="number" name="seconds" min="0" max="31557600000" step="1" required disabled={busy} />
         </label>
-        <Button type="submit" className="justify-self-start" disabled={busy}>
+        <Button type="submit" className="ui-control justify-self-start" disabled={busy}>
           {m.footprint_save()}
         </Button>
       </form>
@@ -363,7 +363,7 @@ function SteamLookup({
   }
   return (
     <details className="space-y-3">
-      <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium">
+      <NativeDisclosureSummary className="ui-control cursor-pointer content-center font-medium">
         {m.footprint_lookup_steam()}
       </NativeDisclosureSummary>
       <form
@@ -385,7 +385,7 @@ function SteamLookup({
           Steam App ID
           <Input name="appId" inputMode="numeric" pattern="[1-9][0-9]{0,9}" required disabled={pending || disabled} />
         </label>
-        <Button type="submit" variant="outline" className="justify-self-start" disabled={pending || disabled}>
+        <Button type="submit" variant="outline" className="ui-control justify-self-start" disabled={pending || disabled}>
           {m.footprint_lookup_steam()}
         </Button>
       </form>
@@ -394,6 +394,7 @@ function SteamLookup({
         <div className="flex items-center gap-3" role="status">
           <span>{duration(value.durationSeconds)}</span>
           <Button
+            className="ui-control"
             type="button"
             disabled={disabled || pending}
             onClick={() => {
@@ -419,7 +420,7 @@ function DeleteRecord({ busy, onDelete }: { busy: boolean; onDelete: () => void 
         type="button"
         variant="ghost"
         size="sm"
-        className="min-h-11 sm:min-h-9"
+        className="ui-control-sm"
         disabled={busy}
         aria-expanded={confirm}
         onClick={() => setConfirm(!confirm)}
@@ -430,6 +431,7 @@ function DeleteRecord({ busy, onDelete }: { busy: boolean; onDelete: () => void 
         <div className="flex basis-full flex-wrap items-center gap-2 text-sm">
           <p role="status">{m.footprint_confirm()}</p>
           <Button
+            className="ui-control"
             type="button"
             variant="outline"
             disabled={busy}
@@ -441,6 +443,7 @@ function DeleteRecord({ busy, onDelete }: { busy: boolean; onDelete: () => void 
             {m.footprint_cancel()}
           </Button>
           <Button
+            className="ui-control"
             type="button"
             variant="destructive"
             disabled={busy}
@@ -663,7 +666,7 @@ export function FootprintPage({
           <Button
             ref={add}
             type="button"
-            className="min-h-11"
+            className="ui-control"
             disabled={busy}
             onClick={(event) => {
               opener.current = event.currentTarget;
@@ -698,6 +701,7 @@ export function FootprintPage({
           </span>
           {failure === 'refresh' && (
             <Button
+              className="ui-control"
               type="button"
               onClick={() =>
                 void reload().then(
@@ -710,7 +714,7 @@ export function FootprintPage({
             </Button>
           )}
           {failure === 'retryable' && intent && (
-            <Button type="button" onClick={() => void apply(intent.command, intent.key)}>
+            <Button className="ui-control" type="button" onClick={() => void apply(intent.command, intent.key)}>
               {m.footprint_retry()}
             </Button>
           )}
@@ -730,7 +734,7 @@ export function FootprintPage({
               );
             })}
             {address.targetId && (
-              <a className="inline-flex min-h-11 items-center underline underline-offset-4" href="#footprint-providers">
+              <a className="ui-control inline-flex items-center underline underline-offset-4" href="#footprint-providers">
                 {m.footprint_provider_totals()}
               </a>
             )}
@@ -758,7 +762,7 @@ export function FootprintPage({
             )}
             <Button
               variant="link"
-              className="min-h-11 px-0"
+              className="ui-control px-0"
               disabled={browsingDisabled}
               onClick={() => void navigate({})}
             >
@@ -767,7 +771,7 @@ export function FootprintPage({
           </div>
         )}
         <details className="space-y-3">
-          <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center rounded-sm text-sm font-medium">
+          <NativeDisclosureSummary className="ui-control cursor-pointer content-center rounded-sm text-sm font-medium">
             {m.footprint_filters()}
           </NativeDisclosureSummary>
           <form className="space-y-4" onSubmit={search}>
@@ -782,7 +786,7 @@ export function FootprintPage({
                 <Input type="date" name="beforeDay" defaultValue={address.beforeDay} disabled={browsingDisabled} />
               </label>
             </div>
-            <Button type="submit" variant="outline" disabled={browsingDisabled}>
+            <Button className="ui-control" type="submit" variant="outline" disabled={browsingDisabled}>
               {m.footprint_filter()}
             </Button>
           </form>
@@ -825,7 +829,7 @@ export function FootprintPage({
           <div role="status" className="flex flex-wrap items-center gap-x-3 text-sm">
             <span id={messageId}>{corrected ? m.rwfootlocate_saved() : m.rwfootlocate_missing()}</span>
             {corrected && (
-              <Button type="button" variant="link" className="min-h-11 px-0" onClick={locateCorrection}>
+              <Button type="button" variant="link" className="ui-control px-0" onClick={locateCorrection}>
                 {m.rwfootlocate_show()}
               </Button>
             )}
@@ -917,7 +921,7 @@ export function FootprintPage({
                           type="button"
                           variant="ghost"
                           size="sm"
-                          className="min-h-11 sm:min-h-9"
+                          className="ui-control-sm"
                           disabled={browsingDisabled}
                           onClick={(event) => {
                             opener.current = event.currentTarget;
@@ -943,6 +947,7 @@ export function FootprintPage({
         <div className="flex flex-wrap gap-2 empty:hidden">
           {address.cursor && (
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               disabled={browsingDisabled}
@@ -953,6 +958,7 @@ export function FootprintPage({
           )}
           {data.page.next && (
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               disabled={browsingDisabled}
@@ -998,6 +1004,7 @@ export function FootprintPage({
           )}
           {address.providerCursor && (
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               disabled={browsingDisabled}
@@ -1008,6 +1015,7 @@ export function FootprintPage({
           )}
           {data.providers?.next && (
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               disabled={browsingDisabled}

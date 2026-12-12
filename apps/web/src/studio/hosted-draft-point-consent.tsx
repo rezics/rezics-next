@@ -102,7 +102,7 @@ export function HostedDraftPointConsent({
   return (
     <section className="studio-workspace studio-stack mx-auto w-full max-w-4xl px-4 py-8 wrap-anywhere">
       <div className="studio-action-row">
-        <Button ref={back} type="button" variant="outline" onClick={() => requestNavigation(onBack)}>
+        <Button className="ui-control" ref={back} type="button" variant="outline" onClick={() => requestNavigation(onBack)}>
           {m.studio_point_back_draft({}, options)}
         </Button>
       </div>

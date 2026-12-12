@@ -57,7 +57,7 @@ export function ImportReviewJump({
             placeholder={m.rwimportjump_find()}
             aria-controls={listId}
             aria-describedby={needle ? id : undefined}
-            className="min-h-11 ps-9"
+            className="ps-9"
             value={query}
             onChange={(event) => setQuery(event.currentTarget.value)}
             onKeyDown={(event) => {
@@ -79,7 +79,7 @@ export function ImportReviewJump({
             variant="link"
             aria-controls={listId}
             disabled={busy}
-            className="h-auto min-h-11 max-w-full px-0 text-start whitespace-normal wrap-anywhere"
+            className="ui-control px-0 text-start"
             onClick={() => jump(first)}
           >
             <ArrowDownIcon aria-hidden />
@@ -95,9 +95,10 @@ export function ImportReviewJump({
           {matches.map((index) => (
             <li key={index}>
               <Button
+                size="sm"
                 variant="ghost"
                 type="button"
-                className="h-auto min-h-11 w-full min-w-0 items-baseline justify-start gap-3 rounded-none px-3 py-2 text-start whitespace-normal focus-visible:-outline-offset-2"
+                className="ui-control-sm w-full min-w-0 items-baseline justify-start gap-3 rounded-none px-3 py-2 text-start focus-visible:-outline-offset-2"
                 onClick={() => jump(index)}
                 disabled={busy}
               >

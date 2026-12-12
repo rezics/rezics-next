@@ -48,7 +48,7 @@ export function IndependentMeasuresReview({
         {onConfirm ? (
           <Button
             type="button"
-            className="h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+            className="ui-control"
             disabled={busy}
             onClick={onConfirm}
           >
@@ -59,7 +59,7 @@ export function IndependentMeasuresReview({
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+            className="ui-control"
             disabled={busy}
             onClick={onCancel}
           >

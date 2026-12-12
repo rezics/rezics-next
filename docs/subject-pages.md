@@ -121,7 +121,7 @@ source provenance, distinct from editorial acceptance. Relation pages that retur
 loaded page only; they never imply a complete tracklist or episode list.
 
 Type3 maps to MusicAlbum with no work/release/track split. The ordinary album contents reader consumes only admitted canonical containment streams; it does not publish tracks or recordings. MusicAlbum, MusicRelease and MusicRecording
-have no Library profile, so Library states, copies and progress stay unpublished. An album overview offers admitted inverse `schema:releaseOf` editions as destinations. Decision: the edition page
+support private physical and digital Copies on the selected identity. Listening progress and entry states remain unavailable. An album overview offers admitted inverse `schema:releaseOf` editions as destinations. Decision: the edition page
 defaults to the admitted `schema:track` window; listing-occurrence Concepts distinguish repeated recording slots and
 medium identity stays unpublished. An ordinary Subject Recording destination
 is available when its distinct type and fields are admitted by that subject's pinned immutable definition release. Type6 maps pinned movie platforms to
@@ -167,6 +167,22 @@ and 16 parts per reference. This retained-page budget does not claim a native qu
 does not enumerate unrelated subjects, hydrate members or read historical membership versions.
 
 Admitted public containment is independently readable through the [album contents owner](../apps/web/src/features/catalogue/album-track-reader/README.md).
+
+## Browse a distribution platform
+
+An ordinary `rezics:Platform` Overview uses the current Subject read and its matching released catalogue
+metadata. The native page projection includes the platform’s operator property and incoming listing and client
+relations. The Overview links a publicly readable operator through the selected Context. It omits withheld
+operators and skips the platform section when the release pin differs.
+
+**Browse catalogue listings** opens Search with `rezics:distributedOn` set to this platform’s Subject ID.
+**Client apps** uses `rezics:clientOf`. Each link opens an independent catalogue search with its own pagination,
+empty results and recovery. A listing describes availability and makes no ownership claim.
+
+After hydration, the signed-in viewer with `copy.list` access can open My copies for this `platformId`, either
+across all statuses or with `status=owned`. The Overview reads no copies, account labels or inventory counts.
+The current session and operation admission control these links across account changes. Library authorizes
+the destination independently.
 
 ## Read a game work and its editions
 
@@ -431,7 +447,7 @@ The ordinary Subject Recording overview reads only the current disclosed identit
 performer, composition and release associations admitted by that subject's pinned immutable definition release.
 Recording, musical work, album and release remain distinct identities. Each association preserves its declared
 direction, role/time qualifiers and exact target; unsupported vocabulary keeps the existing Facts and correction path.
-A Recording has no Library profile until Commerce publishes one.
+A Recording supports a private Copy, including its platform, independently of a Copy of an album or release.
 
 Decision: A Recording overview preserves each property's declared direction and exact target identity, and carries its
 exact statement focus in the current Subject address with at most one validated nested `via` return intent.

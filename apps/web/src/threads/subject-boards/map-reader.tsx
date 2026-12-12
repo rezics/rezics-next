@@ -26,7 +26,7 @@ import { Preview } from './preview';
 import { usePreviews } from './preview-scope';
 
 type Props = { map: SubjectMap; source?: MapSource | undefined; immutable?: boolean; editing?: boolean };
-const action = 'h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11';
+const action = 'ui-control-sm';
 
 export function MapReader(props: Props) {
   const { identity } = useAtlasSession();
@@ -194,6 +194,7 @@ export function MapExplorer({
           <CopyDiscussionLink copyOnly href={markerHref(source, map.markers.indexOf(selected) + 1, getLocale())} />
         ) : null}
         <Button
+          className="ui-touch-target"
           type="button"
           variant="ghost"
           size="icon-sm"
@@ -291,7 +292,7 @@ export function MapExplorer({
         </div>
       ) : null}
       {ids.some(records.error) ? (
-        <Button type="button" size="sm" variant="outline" onClick={() => records.retry()}>
+        <Button className="ui-control-sm" type="button" size="sm" variant="outline" onClick={() => records.retry()}>
           {m.document_image_retry()}
         </Button>
       ) : null}
@@ -309,7 +310,7 @@ export function MapExplorer({
               type="button"
               size="sm"
               variant={selected === marker ? 'secondary' : 'ghost'}
-              className="h-auto min-h-11 w-full justify-start gap-2 rounded-lg px-2 text-start whitespace-normal"
+              className="ui-control-sm w-full justify-start gap-2 rounded-lg px-2 text-start"
               aria-pressed={selected === marker}
               onClick={() => select(marker.key)}
             >
@@ -329,7 +330,7 @@ export function MapExplorer({
         {!results.length ? (
           <div role="status" className="flex flex-wrap items-center gap-2 py-2">
             {layers.size ? m.subject_map_empty() : m.subject_map_no_layers()}
-            <Button type="button" size="sm" variant="outline" onClick={reset}>
+            <Button className="ui-control-sm" type="button" size="sm" variant="outline" onClick={reset}>
               {m.board_discussion_reset()}
             </Button>
           </div>

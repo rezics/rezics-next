@@ -71,10 +71,11 @@ export function BookCatalogueSubjects({
       ) : null}
       {changed || saving ? (
         <div className="studio-action-row">
-          <Button type="button" variant="outline" disabled={disabled || saving} onClick={() => void submit()}>
+          <Button className="ui-control" type="button" variant="outline" disabled={disabled || saving} onClick={() => void submit()}>
             {saving ? m.studio_workspace_saving({}, options) : m.studio_book_catalogue_subjects_save({}, options)}
           </Button>
           <Button
+            className="ui-control"
             type="button"
             variant="ghost"
             disabled={disabled || saving}

@@ -205,7 +205,7 @@ export function QueryPublicationView({
             />
             <span>{m.library_query_publication_confirm()}</span>
           </label>
-          <Button disabled={!loaded || !confirmed || busy || !canBegin()} onClick={begin}>
+          <Button className="ui-control" disabled={!loaded || !confirmed || busy || !canBegin()} onClick={begin}>
             {m.library_query_publication_publish()}
           </Button>
         </>
@@ -225,7 +225,7 @@ export function QueryPublicationView({
               </a>
             </div>
           ) : (
-            <Button disabled={busy || !isCurrent() || refused} onClick={() => void run(attempt)}>
+            <Button className="ui-control" disabled={busy || !isCurrent() || refused} onClick={() => void run(attempt)}>
               {attempt.id ? m.library_query_publication_status() : m.library_publication_retry()}
             </Button>
           )}

@@ -278,7 +278,7 @@ function BranchRows(
                     hostedSubjectChapterHref(subjectId, catalogue, row, cursor, locale, workReturn),
                     { subjectId, cursor: props.catalogueCursor },
                   )}
-                  className="flex min-h-11 min-w-0 items-center rounded px-2 py-2 text-sm [overflow-wrap:anywhere] hover:underline focus-visible:ring-2 focus-visible:ring-ring sm:min-h-8"
+                  className="ui-control-sm flex min-w-0 items-center rounded px-2 py-2 text-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <bdi className="min-w-0">{row.title}</bdi>
                 </a>

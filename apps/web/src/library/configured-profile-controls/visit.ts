@@ -22,6 +22,7 @@ import type { ManualProgressMeasure } from '../profiles';
 import type { ProgressInputRules } from '../progress-profile';
 
 export type VisitEntry =
+  | { meaning: 'unsupported' }
   | { meaning: 'absent' }
   | {
       meaning: 'current' | 'historical';
@@ -273,28 +274,40 @@ export async function loadConfiguredLibraryVisit(
     };
   }
 
+  const choices = release ? libraryChoices(release, input.type) : undefined;
+  // A copy-only profile must not depend on access to entry state or progress.
+  const copiesOnly = !!choices?.copyKinds.length && !choices.states.length && !choices.progress.length;
+  if (copiesOnly && input.scope === 'progress')
+    return { state: 'unsupported', identity: capabilities.identity, work: workFor({ viewer }), viewer, csrfToken };
   try {
     const [entryResult, copiesPage, sessionsPage] = await Promise.all([
-      readEntry(observed, subjectId, authorization),
+      copiesOnly ? null : readEntry(observed, subjectId, authorization),
       input.scope === 'progress'
         ? null
         : loadCopiesPage(observed, request, sessionEnv, {
             subjectId,
             ...(input.copyCursor ? { cursor: input.copyCursor } : {}),
           }),
-      input.scope === 'copies'
+      copiesOnly || input.scope === 'copies'
         ? { sessions: [], next: null }
         : readSessions(observed, subjectId, authorization, input.sessionCursor),
     ]);
-    if (entryResult.status === 'refused') return { state: 'refused', work: workFor({ viewer }) };
-    const choices = release ? libraryChoices(release, input.type) : undefined;
-    const entry = presentEntry(
-      release!,
-      input.type,
-      input.locale,
-      choices,
-      entryResult.status === 'ok' ? entryResult.entry : null,
-    );
+    if (
+      entryResult?.status === 'refused' ||
+      copiesPage?.inventoryState === 'forbidden' ||
+      copiesPage?.signedIn === false
+    )
+      return { state: 'refused', work: workFor({ viewer }) };
+    if (copiesPage?.inventoryState === 'unavailable') return { state: 'unavailable', work: workFor({ viewer }) };
+    const entry: VisitEntry = entryResult
+      ? presentEntry(
+          release!,
+          input.type,
+          input.locale,
+          choices,
+          entryResult.status === 'ok' ? entryResult.entry : null,
+        )
+      : { meaning: 'unsupported' };
     const progress =
       input.scope === 'copies'
         ? { meaning: 'unsupported' as const }
@@ -319,7 +332,7 @@ export async function loadConfiguredLibraryVisit(
       copiesNext: copies.next,
       sessionsNext: sessionsPage.next,
     };
-    const pageRows = copies.items.length + sessionsPage.sessions.length + (entry.meaning === 'absent' ? 0 : 1);
+    const pageRows = copies.items.length + sessionsPage.sessions.length + (entryResult?.status === 'ok' ? 1 : 0);
     return {
       state: 'ready',
       identity: capabilities.identity,

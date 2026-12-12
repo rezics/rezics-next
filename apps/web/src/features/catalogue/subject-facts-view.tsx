@@ -78,7 +78,7 @@ import {
 export { ExactReview };
 export { SelectedFacts };
 
-const factActionClassName = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere';
+const factActionClassName = 'ui-control';
 
 type ReviewAddress = {
   property: string;
@@ -334,10 +334,10 @@ function FactDiscard({
         >
           <p>{m.candidate_confirm_title({ action: m.album_remove_draft({ field: label }, o) }, o)}</p>
           <div className="flex flex-wrap gap-2">
-            <Button ref={cancel} type="button" variant="outline" disabled={busy} onClick={cancelDiscard}>
+            <Button className="ui-control" ref={cancel} type="button" variant="outline" disabled={busy} onClick={cancelDiscard}>
               {m.candidate_cancel({}, o)}
             </Button>
-            <Button type="button" variant="destructive" disabled={busy || locked || !!draft.command} onClick={discard}>
+            <Button className="ui-control" type="button" variant="destructive" disabled={busy || locked || !!draft.command} onClick={discard}>
               {m.album_remove_draft({ field: label }, o)}
             </Button>
           </div>
@@ -652,7 +652,7 @@ function FactField({
             {summaryId && !reviewPath && !draft.result?.ok && factChanged(draft) && (
               <a
                 href={`#${summaryId}`}
-                className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+                className="inline-flex ui-touch-target min-h-9 items-center text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
               >
                 {m.facts_review_title({}, o)}
               </a>
@@ -671,7 +671,7 @@ function FactField({
                         className={buttonVariants({
                           variant: 'outline',
                           className:
-                            'h-auto min-h-7 max-md:min-h-11 pointer-coarse:min-h-11 max-w-full whitespace-normal break-words',
+                            'ui-control',
                         })}
                         onClick={(event) => {
                           if (
@@ -1164,7 +1164,7 @@ function SubjectFactsLive({
   if (!visible || !workspace.active()) return null;
   return (
     <article
-      className="mx-auto w-full min-w-0 max-w-4xl space-y-6 p-4 sm:p-6 [overflow-wrap:anywhere] [&_[data-slot=input]]:min-h-11 [&_[data-slot=select-trigger]]:min-h-11"
+      className="mx-auto w-full min-w-0 max-w-4xl space-y-6 p-4 sm:p-6 [overflow-wrap:anywhere]"
       aria-busy={busy}
     >
       {!embedded && (
@@ -1258,16 +1258,16 @@ function SubjectFactsLive({
                   label={label}
                   locale={locale}
                   publicHref={profile?.publicHref}
-                  className={buttonVariants({ variant: 'outline' })}
+                  className={buttonVariants({ className: 'ui-control', variant: 'outline' })}
                 />
-                <a className={buttonVariants({ variant: 'outline' })} href={`${href}/relation-edit`}>
+                <a className={buttonVariants({ className: 'ui-control', variant: 'outline' })} href={`${href}/relation-edit`}>
                   {m.relation_title({}, o)}
                 </a>
                 {current.release.types[subject!.type]?.properties.some(
                   (id) => current.release.properties[id]?.datatype === 'document',
                 ) && <AuthoredFieldEntry id={subject!.id} title={label} locale={locale} />}
                 {embedded && (
-                  <a className={buttonVariants({ variant: 'ghost' })} href={href}>
+                  <a className={buttonVariants({ className: 'ui-control', variant: 'ghost' })} href={href}>
                     {m.candidate_view_public({}, o)}
                   </a>
                 )}
@@ -1302,7 +1302,7 @@ function SubjectFactsLive({
                     <a
                       key={group}
                       href={`#${sectionId}-${group}`}
-                      className="inline-flex min-h-11 items-center text-sm font-medium underline decoration-border underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring"
+                      className="inline-flex ui-touch-target min-h-9 items-center text-sm font-medium underline decoration-border underline-offset-4 hover:decoration-current focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       {groupLabels[group]}
                     </a>

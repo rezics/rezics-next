@@ -411,7 +411,9 @@ required behavior and inventories native code; requirements below do not establi
 observations and shared source-scoped concurrent identity currentness supersede their older per-page proof/replay,
 whole-selected-slot, universal-key-budget and identity-basis protocols. Shared owners revise their ABIs; Library
 adds no alternate mode or budget. The saved dynamic rule editor is adopted by the
-[Collection editor](../../../../docs/collection-presentation.md); holding-derived game-platform filters remain deferred.
+[Collection editor](../../../../docs/collection-presentation.md). [Platform references on Copies](#platform-references-on-copies)
+support the private `owner.holding.platformId` predicate. Runtime compatibility in `schema:gamePlatform` remains
+a separate catalogue fact.
 
 Native curated Collections store ordered occurrences, including repeated subjects, notes and order. Entries, copies,
 progress sessions/units/history, follows and published logs have production commands/readers. The public subject
@@ -3321,22 +3323,24 @@ continues to use its exact retained vocabulary pins and current source admission
 ### Copy inventory by native kind and status
 
 `GET /v1/copies` accepts optional exact `kind` and `status` identifiers. Either predicate may be used alone or with
-the other predicate; every tuple is supported both with and without exact `subjectId`. The page predicates reach
-their leading owner/predicate/order indexes before keyset lookahead and `LIMIT`. An omitted operand preserves the
+the other predicate. Every tuple is supported with or without exact `subjectId`. In the absence of shelf and
+platform selectors, the page predicates reach their leading owner/predicate/order indexes before keyset lookahead
+and `LIMIT`. An omitted operand preserves the
 existing population. Non-string, malformed or unknown query operands are refused as invalid requests; a well-formed
 unknown identifier is an exact query with an empty result. No filter infers a write or changes a copy.
 
-The cursor binds account ID and authentication lifetime, client/requesting actor, route, exact Subject/kind/status
-tuple, fixed `(created_at, copy_id)` ascending order and the native partition epoch. Timestamp and Copy ID remain a
-deterministic tie-breaker. A changed native basis is stale; a cursor from another account or predicate is invalid.
+The cursor binds account ID and authentication lifetime, client/requesting actor, route, exact Subject, kind, status,
+platform and shelf selectors, fixed `(created_at, copy_id)` ascending order and the native partition epoch.
+Timestamp and Copy ID remain a deterministic tie-breaker. A changed native basis is stale; a cursor from another account or predicate is invalid.
 Edits keep current-keyset behavior: a page is read from the current rows, not a hidden snapshot or a page-refill loop.
 
 Physical shelf filtering uses the Copy's saved location text. `location` matches the exact stored text, including
 case and whitespace. `locationState=unassigned` selects SQL NULL. An empty saved location remains distinct from
 unassigned, and supplying both selector forms is invalid. The private response uses `private, no-store`.
 
-Either shelf selector uses the live owner/location index before paging. When combined with Subject, kind or status,
-the other predicates are evaluated over at most one indexed location window. Such a page may be empty and still
+Without a platform filter either shelf selector uses the live owner/location index before paging.
+A [platform filter](#platform-references-on-copies) takes precedence as the index for the raw window.
+Additional Subject, kind and status predicates are evaluated over at most one indexed window. Such a page may be empty and still
 have a continuation from its last inspected key. The same exact criteria and location mode are required to resume
 it. Readback compares the retained frontier even when the visible rows are unchanged. Omitted location preserves
 the existing indexed combinations and cursor binding.
@@ -4453,3 +4457,19 @@ hydration and shelf identity/type reads; Semantic owns their SQL, projections, d
 Library composes those declarations into its existing reservations and charges reached work to the original caller
 frame. A declaration funds no work and grants no authority. Production composition installs one instance and passes it
 through presentation, canonical repair, Follow activity and shelf maintenance.
+
+## Platform references on Copies
+
+`POST /v1/copies` and revisioned `PATCH /v1/copies/:copyId` accept optional nullable `platformId`,
+`externalItemId` and `platformAccount`. Before the owner transaction, two current readable Subject observations
+must agree on the platform identity and exact `rezics:Platform` type. Store the terminal ID. A refusal aborts a
+fresh command without invalidating an authorized exact receipt. Each reference string is a trimmed, nonempty
+single line up to 200 Unicode characters. Both require a platform. A change of platform clears omitted references.
+Ordinary metadata patches preserve all omitted values. No field is a credential or an authorization source.
+
+The owner row and its revision, retained deletion episode, exact Undo, account purge and private archive cover
+these fields together. Events contain only the existing copy ID. The filter engine reads only the platform UUID
+beside existing accepted meaning. The private list accepts `platformId` and binds it in the cursor. Its live owner
+and platform index supplies one raw window in created-at and copy-ID order. Additional location, Subject, kind
+and status criteria apply to that window. Follow `next` even after an empty window. FULL reads request labels
+for at most 100 distinct platform IDs in one reader-authorized summary batch before the final owner recheck.

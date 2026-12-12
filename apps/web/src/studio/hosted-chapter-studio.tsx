@@ -120,7 +120,7 @@ function HostedChapterStudioVisit({
   return (
     <div className="mx-auto w-full max-w-screen-2xl space-y-4 px-4 py-6">
       <div className="studio-action-row">
-        <Button ref={back} type="button" variant="outline" onClick={() => departure.requestNavigation(onBack)}>
+        <Button className="ui-control" ref={back} type="button" variant="outline" onClick={() => departure.requestNavigation(onBack)}>
           {m.studio_point_back_draft({}, options)}
         </Button>
       </div>
@@ -129,6 +129,7 @@ function HostedChapterStudioVisit({
         <div className="studio-stack" role="alert">
           <p>{read.error.message}</p>
           <Button
+            className="ui-control"
             type="button"
             variant="outline"
             onClick={() => {

@@ -177,7 +177,7 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
             }}
           />
         </Field>
-        <Button type="submit" variant="outline" disabled={result.state === 'pending'}>
+        <Button className="ui-control" type="submit" variant="outline" disabled={result.state === 'pending'}>
           {m.nav_search({}, options)}
         </Button>
       </form>
@@ -187,7 +187,7 @@ export function BookIsbnIntake({ locale, read }: { locale: Locale; read: ReadBoo
       {contribution && result.state === 'unknown' && (
         <a
           ref={contribute}
-          className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-7 max-w-full whitespace-normal' })}
+          className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
           href={contribution.href}
           onClick={(event) => remember(event, { isbn: result.isbn, action: 'contribute' })}
         >

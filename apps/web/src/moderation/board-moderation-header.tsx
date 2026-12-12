@@ -45,7 +45,7 @@ export function ModerationTaskNavigation({ destinations }: { destinations: Moder
                 className={buttonVariants({
                   variant: current ? 'secondary' : 'ghost',
                   className:
-                    'h-auto min-h-11 w-full min-w-0 justify-start gap-3 px-3 text-start whitespace-normal wrap-anywhere aria-[current=page]:font-semibold',
+                    'ui-control w-full min-w-0 justify-start gap-3 px-3 text-start aria-[current=page]:font-semibold',
                 })}
                 onClick={(event) => onNavigate?.(event, href)}
               >
@@ -65,7 +65,7 @@ export function BoardReturn({ boardId, onNavigate }: { boardId: string; onNaviga
     boardId === PAGE_GLOBAL_CONTEXT ? '/discussions' : `/realms/${encodeURIComponent(boardId)}`,
   );
   return (
-    <a className={`${moderationLink} min-h-11`} href={href} onClick={(event) => onNavigate?.(event, href)}>
+    <a className={moderationLink} href={href} onClick={(event) => onNavigate?.(event, href)}>
       <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
       {m.moderation_queue_back()}
     </a>

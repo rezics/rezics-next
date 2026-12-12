@@ -130,7 +130,7 @@ export function ClassificationEditor({
   }
 
   return (
-    <div className="min-w-0 space-y-3 [&_button:not([role=checkbox])]:h-auto [&_button:not([role=checkbox])]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal sm:[&_button:not([role=checkbox])]:min-h-9">
+    <div className="min-w-0 space-y-3">
       {commands.departure?.(dirty, busy || feedback === 'uncertain', current, () => {
         abort.current.abort();
         commands.retire?.();
@@ -178,11 +178,12 @@ export function ClassificationEditor({
             {m.subject_classification_assessment_lie({}, options)}
           </label>
           <div className="flex flex-wrap gap-2">
-            <Button disabled={!dirty} onClick={() => void send('PUT')}>
+            <Button className="ui-control" disabled={!dirty} onClick={() => void send('PUT')}>
               {m.subject_classification_assessment_change({}, options)}
             </Button>
             {dirty ? (
               <Button
+                className="ui-control"
                 variant="outline"
                 onClick={() => {
                   if (current()) {
@@ -198,7 +199,7 @@ export function ClassificationEditor({
         </fieldset>
       ) : null}
       {clearAllowed && !locked ? (
-        <Button variant="outline" onClick={() => current() && setConfirm(true)}>
+        <Button className="ui-control" variant="outline" onClick={() => current() && setConfirm(true)}>
           {m.subject_classification_assessment_withdraw({}, options)}
         </Button>
       ) : null}
@@ -208,10 +209,10 @@ export function ClassificationEditor({
           aria-label={m.subject_classification_assessment_withdraw({}, options)}
           className="flex flex-wrap items-center gap-2"
         >
-          <Button variant="destructive" onClick={() => void send('DELETE')}>
+          <Button className="ui-control" variant="destructive" onClick={() => void send('DELETE')}>
             {m.library_my_ratings_confirm_clear({}, options)}
           </Button>
-          <Button variant="outline" onClick={() => current() && setConfirm(false)}>
+          <Button className="ui-control" variant="outline" onClick={() => current() && setConfirm(false)}>
             {m.library_my_ratings_cancel({}, options)}
           </Button>
         </div>
@@ -231,11 +232,11 @@ export function ClassificationEditor({
       ) : null}
       {feedback === 'uncertain' ? (
         <div className="flex flex-wrap items-center gap-2">
-          <Button disabled={busy} onClick={() => void send(original.current!.method, true)}>
+          <Button className="ui-control" disabled={busy} onClick={() => void send(original.current!.method, true)}>
             {m.subject_classification_assessment_retry({}, options)}
           </Button>
           {original.current?.readback ? (
-            <Button disabled={busy} onClick={() => void inspectCurrent()}>
+            <Button className="ui-control" disabled={busy} onClick={() => void inspectCurrent()}>
               {m.own_classifications_readback({}, options)}
             </Button>
           ) : null}
@@ -256,7 +257,7 @@ export function ClassificationEditor({
         </div>
       ) : null}
       {feedback && feedback !== 'uncertain' ? (
-        <Button onClick={() => current() && void refresh()}>{m.own_classifications_refresh({}, options)}</Button>
+        <Button className="ui-control" onClick={() => current() && void refresh()}>{m.own_classifications_refresh({}, options)}</Button>
       ) : null}
       {!setAllowed && !clearAllowed && row.actions.state === 'editable' ? (
         <p>{m.own_classifications_read_only({}, options)}</p>

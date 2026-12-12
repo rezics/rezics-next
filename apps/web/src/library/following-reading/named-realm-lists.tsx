@@ -13,7 +13,7 @@ import {
   type NamedResult,
 } from './named-lists';
 
-const control = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9';
+const control = 'ui-control';
 const slots = [1, 2, 3, 4, 5, 6, 7, 8];
 
 type Review = { intent: NamedIntent; names: string[]; prior: string | undefined };

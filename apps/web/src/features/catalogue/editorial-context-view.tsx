@@ -28,7 +28,7 @@ import { admits, lifecycleOperation } from '../contexts/model';
 import type { Actions, Result } from '../contexts/model';
 import { CapturedSettings, ContextLabelRows, SettingsPicker, SettingsReview } from './context-settings-view';
 
-const actionControlClass = 'h-auto min-h-11 min-w-11 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]';
+const actionControlClass = 'ui-control';
 
 /** Private, short-lived reading. Only native lifecycle metadata can supply a tombstone. */
 export const EditorialContextWorkspace = catalogueEditor(EditorialContextWorkspaceLive);

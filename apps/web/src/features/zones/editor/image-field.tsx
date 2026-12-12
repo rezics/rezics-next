@@ -109,12 +109,13 @@ export function ZoneImageField({
       )}
       <div className="flex flex-wrap gap-2">
         {retry && (
-          <Button type="button" variant="outline" size="sm" disabled={disabled} onClick={() => void upload(retry)}>
+          <Button className="ui-control-sm" type="button" variant="outline" size="sm" disabled={disabled} onClick={() => void upload(retry)}>
             {m.zone_editor_retry()}
           </Button>
         )}
         {value && (
           <Button
+            className="ui-control-sm"
             type="button"
             variant="ghost"
             size="sm"

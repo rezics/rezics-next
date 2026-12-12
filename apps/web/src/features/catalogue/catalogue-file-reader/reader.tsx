@@ -51,12 +51,12 @@ import { useCatalogueFileReading } from './reading/current';
 
 const readerLinkClass = cn(
   buttonVariants({ variant: 'link' }),
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
+  'ui-control justify-start text-start',
   'underline',
 );
 const readerControlClass = cn(
   buttonVariants({ variant: 'outline' }),
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
+  'ui-control justify-start text-start',
 );
 
 type Statement = SubjectRead['subject']['statements'][string][number];

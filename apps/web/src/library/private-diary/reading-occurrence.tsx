@@ -124,12 +124,13 @@ export function ReadingDay({
               const target = `${prefix}-review-${index}`;
               return (
                 <Button
+                  size="sm"
                   key={`${index}:${row.id}`}
                   id={`${prefix}-choice-${index}`}
                   aria-controls={target}
                   type="button"
                   variant="ghost"
-                  className="h-auto min-h-11 w-full scroll-mt-28 justify-start gap-3 px-1 py-2 text-start whitespace-normal"
+                  className="ui-control-sm w-full scroll-mt-28 justify-start gap-3 px-1 py-2 text-start"
                   onClick={(event) => {
                     const review = event.currentTarget.ownerDocument.getElementById(target);
                     const summary = review?.querySelector('summary');
@@ -240,7 +241,7 @@ function ReadingOccurrence({
       <Button
         type="button"
         variant="link"
-        className="h-auto min-h-11 max-w-full px-0 whitespace-normal"
+        className="ui-control px-0"
         onClick={(event) => {
           const choice = event.currentTarget.ownerDocument.getElementById(choiceId);
           const menu = choice?.closest('details');
@@ -345,7 +346,7 @@ function ReadingOccurrence({
             <Link
               className={buttonVariants({
                 variant: 'outline',
-                className: 'h-auto min-h-11 max-w-full scroll-mt-28 whitespace-normal',
+                className: 'ui-control scroll-mt-28',
               })}
               id={occurrenceId}
               aria-describedby={choiceId}

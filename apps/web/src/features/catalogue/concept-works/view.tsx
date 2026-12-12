@@ -45,8 +45,7 @@ type Props = {
 };
 
 const loading: DiscoveryState = { status: 'loading' };
-const worksActionClass =
-  'h-auto min-h-11 min-w-11 max-w-full justify-start whitespace-normal py-2 text-start [overflow-wrap:anywhere]';
+const worksActionClass = 'ui-control justify-start text-start';
 
 function requestCondition(value: string | undefined): FilterDocument | undefined {
   if (!value) return;
@@ -412,7 +411,7 @@ function ConceptWorksVisit({
           <a
             className={cn(
               buttonVariants({ variant: 'outline' }),
-              'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
+              'ui-control justify-start text-start',
             )}
             href={`${catalogueEntries.facts({ id: read.public.subject.id, label: title, locale }).href}${route.returnTo ? `?${new URLSearchParams({ returnTo: route.returnTo })}` : ''}`}
           >

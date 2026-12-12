@@ -171,7 +171,7 @@ function ChapterDraftVersions({
       {error !== undefined ? (
         <div role="alert">
           <p>{error || m.studio_workspace_failure_unavailable({}, options)}</p>
-          <Button type="button" variant="outline" onClick={() => open({ ...request })}>
+          <Button className="ui-control" type="button" variant="outline" onClick={() => open({ ...request })}>
             {m.studio_workspace_retry({}, options)}
           </Button>
         </div>
@@ -196,6 +196,7 @@ function ChapterDraftVersions({
                 current={controller.current}
               />
               <Button
+                className="ui-control"
                 type="button"
                 variant="outline"
                 onClick={() => {
@@ -208,6 +209,7 @@ function ChapterDraftVersions({
             </>
           ) : null}
           <Button
+            className="ui-control"
             type="button"
             variant="outline"
             onClick={() => open({ documentId: inspection.source.documentId, cursor: null })}
@@ -246,6 +248,8 @@ function ChapterDraftVersions({
               </div>
               <div className="studio-action-row">
                 <Button
+                  className="ui-control-sm"
+                  size="sm"
                   type="button"
                   variant="outline"
                   onClick={() => open({ ...request, target: { catalogueId, documentId: id, revisionId, sha256 } })}
@@ -253,7 +257,7 @@ function ChapterDraftVersions({
                   {m.studio_book_use_saved_version({}, options)}
                 </Button>
                 {!documentId ? (
-                  <Button type="button" variant="outline" onClick={() => open({ documentId: id, cursor: null })}>
+                  <Button className="ui-control-sm" size="sm" type="button" variant="outline" onClick={() => open({ documentId: id, cursor: null })}>
                     {m.studio_workspace_versions({}, options)}
                   </Button>
                 ) : null}
@@ -264,12 +268,12 @@ function ChapterDraftVersions({
       )}
       <div className="studio-action-row">
         {documentId || request.cursor || target ? (
-          <Button type="button" variant="outline" onClick={() => open({ cursor: null })}>
+          <Button className="ui-control" type="button" variant="outline" onClick={() => open({ cursor: null })}>
             {chapters}
           </Button>
         ) : null}
         {page?.nextCursor ? (
-          <Button type="button" variant="outline" onClick={() => open({ ...request, cursor: page.nextCursor })}>
+          <Button className="ui-control" type="button" variant="outline" onClick={() => open({ ...request, cursor: page.nextCursor })}>
             {documentId ? m.studio_revision_next({}, options) : m.studio_workspace_next({}, options)}
           </Button>
         ) : null}
@@ -402,7 +406,7 @@ function DraftLanguageInspection({
     return (
       <div role="alert">
         <p>{result.error.message}</p>
-        <Button type="button" variant="outline" onClick={() => load({ ...query })}>
+        <Button className="ui-control" type="button" variant="outline" onClick={() => load({ ...query })}>
           {m.book_reader_language_retry({}, options)}
         </Button>
       </div>
@@ -429,8 +433,9 @@ function DraftLanguageInspection({
         {data.items.map((item) => (
           <div className="studio-stack wrap-anywhere" key={item.language}>
             <Button
+              size="sm"
               type="button"
-              className="h-auto whitespace-normal"
+              className="ui-control-sm"
               variant="outline"
               onClick={() => onLanguage(item)}
             >
@@ -445,12 +450,12 @@ function DraftLanguageInspection({
         ))}
         <div className="studio-action-row">
           {query.cursor ? (
-            <Button type="button" variant="outline" onClick={() => load({ cursor: null })}>
+            <Button className="ui-control" type="button" variant="outline" onClick={() => load({ cursor: null })}>
               {m.book_reader_language_first({}, options)}
             </Button>
           ) : null}
           {data.nextCursor ? (
-            <Button type="button" variant="outline" onClick={() => load({ cursor: data.nextCursor })}>
+            <Button className="ui-control" type="button" variant="outline" onClick={() => load({ cursor: data.nextCursor })}>
               {m.book_reader_language_more({}, options)}
             </Button>
           ) : null}
@@ -492,7 +497,7 @@ function DraftLanguageInspection({
       )}
       <LanguageChangeSummary change={review.change} />
       {remove && !matched ? null : (
-        <Button type="button" variant="destructive" onClick={() => onConfirm(review)}>
+        <Button className="ui-control" type="button" variant="destructive" onClick={() => onConfirm(review)}>
           {remove ? chapterLanguageRemovalCopy[locale].confirm : m.arc_webt_language_confirm({}, options)}
         </Button>
       )}
@@ -823,6 +828,7 @@ export function BookChapterLanguageAssociation({
     <div className="studio-stack">
       <p role="status">{m.studio_source_consent_unavailable({}, options)}</p>
       <Button
+        className="ui-control"
         type="button"
         variant="outline"
         disabled={permissionDisabled}
@@ -845,6 +851,7 @@ export function BookChapterLanguageAssociation({
             {m.container_lifecycle_leave_pending({}, options)}
           </p>
           <Button
+            className="ui-control"
             type="button"
             variant="outline"
             aria-describedby={`${id}-discard-retry`}
@@ -900,6 +907,7 @@ export function BookChapterLanguageAssociation({
           {attachedPost ? permission : null}
           {pinned && choice !== 'browse' ? (
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               disabled={consentBusy}
@@ -917,6 +925,7 @@ export function BookChapterLanguageAssociation({
         <div className="studio-action-row">
           {originalBook ? (
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               aria-expanded={choice === 'browse'}
@@ -935,7 +944,7 @@ export function BookChapterLanguageAssociation({
             <Button
               type="button"
               variant="outline"
-              className="h-auto whitespace-normal wrap-anywhere"
+              className="ui-control"
               disabled={!allowed || changed || !!review}
               onClick={() => choose(availablePost.exact)}
             >
@@ -982,6 +991,7 @@ export function BookChapterLanguageAssociation({
       {!attachedPost ? permission : null}
       {!reviewing && !pending && (source || retainedPost) ? (
         <Button
+          className="ui-control"
           type="button"
           variant="outline"
           disabled={!allowed || changed || !!review}
@@ -1018,6 +1028,7 @@ export function BookChapterLanguageAssociation({
             </FieldDescription>
             {canonical && canonical !== language ? (
               <Button
+                className="ui-control"
                 type="button"
                 variant="outline"
                 disabled={!allowed || changed || choice === 'browse'}
@@ -1050,7 +1061,7 @@ export function BookChapterLanguageAssociation({
             <Button
               type="button"
               variant={makeDefault ? 'secondary' : 'outline'}
-              className="h-auto min-h-7 whitespace-normal"
+              className="ui-control"
               aria-pressed={makeDefault}
               disabled={!allowed || changed || !canonicalDefault || canonical !== language}
               onClick={() => {
@@ -1071,6 +1082,7 @@ export function BookChapterLanguageAssociation({
           <p role="status">{m.studio_book_language_uncertain({}, options)}</p>
           <LanguageChangeSummary change={pending} />
           <Button
+            className="ui-control"
             type="button"
             variant="outline"
             disabled={!active}
@@ -1085,10 +1097,11 @@ export function BookChapterLanguageAssociation({
       ) : null}
       {!reviewing && !pending ? (
         <div className="studio-action-row">
-          <Button ref={reviewButton} type="submit" disabled={!valid}>
+          <Button className="ui-control" ref={reviewButton} type="submit" disabled={!valid}>
             {busy ? m.studio_book_language_sending({}, options) : m.studio_draft_point_review({}, options)}
           </Button>
           <Button
+            className="ui-control"
             ref={removeButton}
             type="button"
             variant="outline"
@@ -1097,7 +1110,7 @@ export function BookChapterLanguageAssociation({
           >
             {removalCopy.review}
           </Button>
-          <Button type="button" variant="outline" disabled={busy || unresolved || consentBusy} onClick={onCancel}>
+          <Button className="ui-control" type="button" variant="outline" disabled={busy || unresolved || consentBusy} onClick={onCancel}>
             {m.action_cancel({}, options)}
           </Button>
         </div>
@@ -1115,7 +1128,7 @@ export function BookChapterLanguageAssociation({
             review={reviewing}
             onConfirm={confirm}
           />
-          <Button type="button" variant="outline" onClick={cancelReview}>
+          <Button className="ui-control" type="button" variant="outline" onClick={cancelReview}>
             {reviewing.change.kind === 'remove-language' ? removalCopy.keep : m.studio_workspace_keep_editing({}, options)}
           </Button>
         </section>

@@ -74,6 +74,7 @@ export function ConceptWeightRange({
               {bound === 'gte' ? m.refinement_lower({}, options) : m.refinement_upper({}, options)}
             </FieldLabel>
             <Input
+              className="ui-touch-target"
               id={`${id}-${bound}`}
               name={bound}
               type="text"
@@ -88,7 +89,7 @@ export function ConceptWeightRange({
             name="unit"
             defaultValue={(range?.unit ?? definition.units[0]) === '' ? null : (range?.unit ?? definition.units[0])}
           >
-            <SelectTrigger id={`${id}-unit`} className="h-auto min-h-11 w-full min-w-0 max-w-full">
+            <SelectTrigger id={`${id}-unit`} className="ui-touch-target h-auto min-h-9 w-full min-w-0 max-w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -103,7 +104,7 @@ export function ConceptWeightRange({
           </Select>
         </Field>
       </div>
-      <Button type="submit" variant="outline" className="h-auto min-h-11 min-w-11 max-w-full whitespace-normal py-2">
+      <Button type="submit" variant="outline" className="ui-touch-target h-auto min-h-9 max-w-full whitespace-normal">
         {m.search_apply({}, options)}
       </Button>
     </form>

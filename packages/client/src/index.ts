@@ -376,6 +376,7 @@ type ClientApp = Elysia<
     [Prefix in keyof KernelType['~Routes']]: Prefix extends 'v1'
       ? Omit<
           Routes,
+          | 'copies'
           | 'launcher'
           | 'subjects'
           | 'zones'
@@ -387,6 +388,7 @@ type ClientApp = Elysia<
           | 'paymentMethods'
           | 'realms'
         > & {
+          copies: import('./copy-contracts.ts').CopyRoutes<Routes['copies']>;
           launcher: LauncherRegistryRoutes<Routes['launcher']>;
           subjects: SubjectRoutes;
           realms: InstalledRealmRoutes;
@@ -456,6 +458,7 @@ export type SourceClassificationClearResult = MethodResult<ClassificationMethod<
 export type KernelClient = GeneratedKernelClient;
 export { COPY_CONDITION_VALUES } from './copy-contracts.ts';
 export type {
+  CopyPlatformFields,
   CopyConditionChoice,
   CopyConditionDisplay,
   CopyConditionEditing,

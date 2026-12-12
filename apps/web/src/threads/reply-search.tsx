@@ -18,7 +18,7 @@ type Props = {
 };
 
 const first: ReplyPosition = { cursor: null, previous: [] };
-const control = 'h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11';
+const control = 'ui-control';
 
 /** One explicitly requested page. The parent keys the disclosure by conversation and reader visit. */
 export function ReplySearch({ thread, viewerId, locale, isCurrent, placeReturn, pollReturn, subjectReturn }: Props) {
@@ -143,7 +143,6 @@ export function ReplySearch({ thread, viewerId, locale, isCurrent, placeReturn, 
                 autoCorrect="off"
                 autoCapitalize="none"
                 spellCheck={false}
-                className="pointer-coarse:min-h-11"
                 maxLength={256}
                 aria-invalid={invalid}
                 aria-describedby={id + '-scope ' + id + '-status'}

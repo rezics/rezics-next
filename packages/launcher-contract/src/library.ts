@@ -1,3 +1,4 @@
+import type { InstallPlatform } from './install-source.ts';
 import type { VisualNovelJournalStatus } from './visual-novel-journal.ts';
 import type { Instance, MinecraftLoader } from './index.ts';
 
@@ -7,6 +8,7 @@ export const libraryLimits = {
   bytes: 4 * 1024 * 1024,
   title: 80,
   query: 160,
+  installPlatforms: 64,
   batch: 500,
 } as const;
 
@@ -15,6 +17,7 @@ export type LibraryFilter = {
   kinds?: Instance['kind'][] | undefined;
   loaders?: MinecraftLoader[] | undefined;
   setup?: ('installed' | 'unprepared')[] | undefined;
+  installPlatforms?: InstallPlatform[] | undefined;
   history?: ('played' | 'unplayed')[] | undefined;
   reading?: VisualNovelJournalStatus[] | undefined;
   favorite?: boolean | undefined;

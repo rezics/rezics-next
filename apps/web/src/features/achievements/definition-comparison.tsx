@@ -155,7 +155,7 @@ export function AchievementDefinitionComparison({
             onChange={(event) => change('toVersion', event.target.value)}
           />
         </label>
-        <Button className="col-span-full w-fit" disabled={state.kind === 'loading'} type="submit" variant="outline">
+        <Button className="ui-control col-span-full w-fit" disabled={state.kind === 'loading'} type="submit" variant="outline">
           Compare
         </Button>
       </form>

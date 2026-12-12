@@ -29,10 +29,10 @@ const operations = [
   'progress_session.changes',
 ] as const;
 
-const quiet = `shrink-0`;
+const quiet = 'ui-control shrink-0';
 const linkClass = buttonVariants({
   variant: 'link',
-  className: 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]',
+  className: 'ui-control',
 });
 
 function ConfiguredRetry({ message, disabled, onRetry }: { message: string; disabled?: boolean; onRetry: () => void }) {
@@ -181,7 +181,7 @@ function VisitBody({
       <div className="min-w-0 space-y-2">
         <h2 className="text-lg font-medium">{m.library_configured_heading()}</h2>
         {visit.identity && <p className="text-sm text-muted-foreground">{identityLabel(visit.identity)}</p>}
-        {visit.entry.meaning === 'absent' ? (
+        {visit.entry.meaning === 'unsupported' ? null : visit.entry.meaning === 'absent' ? (
           <p className="text-sm text-muted-foreground">{m.library_configured_absent_state()}</p>
         ) : visit.entry.meaning === 'historical' ? (
           <p className="text-sm text-muted-foreground">
@@ -215,7 +215,7 @@ function VisitBody({
           onRemoved={onRemoved}
         />
       ) : null}
-      {progressListAdmitted && (
+      {progressListAdmitted && (visit.entry.meaning !== 'unsupported' || visit.progress.meaning !== 'unsupported') && (
         <ConfiguredProgressPanel
           subjectId={subject.id}
           type={subject.type}

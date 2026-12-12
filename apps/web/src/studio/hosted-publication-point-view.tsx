@@ -55,7 +55,7 @@ function Window({
         <div className="studio-stack" role="alert">
           <p>{m.studio_draft_point_read_failed({}, options)}</p>
           <div className="studio-action-row">
-            <Button type="button" variant="outline" onClick={() => void window.load()}>
+            <Button className="ui-control" type="button" variant="outline" onClick={() => void window.load()}>
               {m.studio_draft_point_retry_read({}, options)}
             </Button>
           </div>
@@ -84,6 +84,8 @@ function Window({
                   <div className="studio-action-row">
                     {!publicSnapshot ? (
                       <Button
+                        className="ui-control-sm"
+                        size="sm"
                         type="button"
                         variant="outline"
                         disabled={locked}
@@ -99,6 +101,8 @@ function Window({
                         {item.kind === 'part' ? (
                           <>
                             <Button
+                              className="ui-control-sm"
+                              size="sm"
                               type="button"
                               variant="outline"
                               disabled={locked}
@@ -109,6 +113,8 @@ function Window({
                             {command.kind === 'active' &&
                             command.ancestors.some((a) => a.draft.item.occurrenceId === item.occurrenceId) ? (
                               <Button
+                                className="ui-control-sm"
+                                size="sm"
                                 type="button"
                                 variant="outline"
                                 disabled={locked}
@@ -120,6 +126,8 @@ function Window({
                           </>
                         ) : (
                           <Button
+                            className="ui-control-sm"
+                            size="sm"
                             type="button"
                             variant="outline"
                             disabled={locked}
@@ -130,6 +138,8 @@ function Window({
                           </Button>
                         )}
                         <Button
+                          className="ui-control-sm"
+                          size="sm"
                           type="button"
                           variant="outline"
                           disabled={locked}
@@ -146,12 +156,12 @@ function Window({
           </ol>
           <div className="studio-action-row">
             {state.page.nextCursor !== null ? (
-              <Button type="button" variant="outline" disabled={locked} onClick={() => void window.next()}>
+              <Button className="ui-control" type="button" variant="outline" disabled={locked} onClick={() => void window.next()}>
                 {m.studio_draft_point_next({}, options)}
               </Button>
             ) : null}
             {state.cursor !== null ? (
-              <Button type="button" variant="outline" disabled={locked} onClick={() => void window.load(null)}>
+              <Button className="ui-control" type="button" variant="outline" disabled={locked} onClick={() => void window.load(null)}>
                 {m.studio_draft_point_restart({}, options)}
               </Button>
             ) : null}
@@ -206,6 +216,7 @@ export function HostedPublicationPointView({
         <div className="studio-action-row">
           {onBack ? (
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               disabled={phase === 'submitting' || phase === 'uncertain'}
@@ -240,6 +251,7 @@ export function HostedPublicationPointView({
           <h2>{m.studio_draft_point_operation({}, options)}</h2>
           <div className="studio-action-row">
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               aria-pressed={state.operation === 'publish'}
@@ -249,6 +261,7 @@ export function HostedPublicationPointView({
               {m.studio_point_add_public({}, options)}
             </Button>
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               aria-pressed={state.operation === 'replace'}
@@ -319,6 +332,8 @@ export function HostedPublicationPointView({
                   ) : null}
                   <div className="studio-action-row">
                     <Button
+                      className="ui-control-sm"
+                      size="sm"
                       type="button"
                       variant="outline"
                       disabled={locked}
@@ -330,6 +345,8 @@ export function HostedPublicationPointView({
                     {a.include ? (
                       <>
                         <Button
+                          className="ui-control-sm"
+                          size="sm"
                           type="button"
                           variant="outline"
                           disabled={locked}
@@ -338,6 +355,8 @@ export function HostedPublicationPointView({
                           {m.studio_draft_point_use_parent({ title: a.draft.item.title }, options)}
                         </Button>
                         <Button
+                          className="ui-control-sm"
+                          size="sm"
                           type="button"
                           variant="outline"
                           disabled={locked}
@@ -371,10 +390,11 @@ export function HostedPublicationPointView({
               )}
             </p>
             <div className="studio-action-row">
-              <Button type="button" variant="outline" disabled={locked} onClick={visit.root}>
+              <Button className="ui-control" type="button" variant="outline" disabled={locked} onClick={visit.root}>
                 {m.studio_draft_point_root({}, options)}
               </Button>
               <Button
+                className="ui-control"
                 type="button"
                 variant="outline"
                 disabled={locked}
@@ -383,7 +403,7 @@ export function HostedPublicationPointView({
               >
                 {m.studio_point_place_chapter({}, options)}
               </Button>
-              <Button type="button" variant="outline" disabled={locked} onClick={visit.end}>
+              <Button className="ui-control" type="button" variant="outline" disabled={locked} onClick={visit.end}>
                 {m.studio_draft_point_end({}, options)}
               </Button>
             </div>
@@ -394,6 +414,7 @@ export function HostedPublicationPointView({
             <h2>{m.studio_draft_point_version({}, options)}</h2>
             <div className="studio-action-row">
               <Button
+                className="ui-control"
                 type="button"
                 variant="outline"
                 disabled={locked || state.chapter.observation !== state.observation}
@@ -482,27 +503,27 @@ export function HostedPublicationPointView({
           ) : null}
           <div className="studio-action-row">
             {!locked ? (
-              <Button type="button" disabled={!publicationPointReady(state)} onClick={visit.review}>
+              <Button className="ui-control" type="button" disabled={!publicationPointReady(state)} onClick={visit.review}>
                 {m.studio_draft_point_review({}, options)}
               </Button>
             ) : null}
             {phase === 'review' || phase === 'uncertain' ? (
-              <Button type="button" disabled={permissionPending} onClick={() => void visit.submit()}>
+              <Button className="ui-control" type="button" disabled={permissionPending} onClick={() => void visit.submit()}>
                 {phase === 'uncertain' ? m.studio_draft_point_replay({}, options) : m.studio_point_confirm({}, options)}
               </Button>
             ) : null}
             {phase === 'review' ? (
-              <Button type="button" variant="outline" disabled={permissionPending} onClick={visit.cancelReview}>
+              <Button className="ui-control" type="button" variant="outline" disabled={permissionPending} onClick={visit.cancelReview}>
                 {m.studio_draft_point_edit({}, options)}
               </Button>
             ) : null}
             {phase === 'stale' || !locked ? (
-              <Button type="button" variant="outline" onClick={() => void visit.refresh()}>
+              <Button className="ui-control" type="button" variant="outline" onClick={() => void visit.refresh()}>
                 {m.studio_point_refresh({}, options)}
               </Button>
             ) : null}
             {acknowledged ? (
-              <Button type="button" variant="outline" onClick={() => void visit.readback()}>
+              <Button className="ui-control" type="button" variant="outline" onClick={() => void visit.readback()}>
                 {m.studio_draft_point_retry_read({}, options)}
               </Button>
             ) : null}

@@ -44,7 +44,7 @@ type Props = {
   returnTo?: string;
 };
 const linkClassName =
-  'inline-flex min-h-11 max-w-full items-center underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'inline-flex ui-touch-target min-h-9 max-w-full items-center underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 function CitationPart({
   part,
@@ -124,7 +124,7 @@ export function SubjectSourcesPage({
         {onRetry && !['loading', 'missing', 'unsupported'].includes(result.kind) && (
           <Button
             variant="outline"
-            className="h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+            className="ui-control"
             disabled={busy}
             onClick={onRetry}
           >
@@ -326,7 +326,7 @@ export function SubjectSourcesPage({
                   <Button
                     type="button"
                     variant="link"
-                    className="h-auto min-h-11 max-w-full px-0 text-start whitespace-normal wrap-anywhere"
+                    className="ui-control px-0 text-start"
                     aria-describedby={`${headingId}-source-field-${index}`}
                     onClick={() => {
                       setOrigin(field);
@@ -345,7 +345,7 @@ export function SubjectSourcesPage({
                   <Button
                     type="button"
                     variant="link"
-                    className="h-auto min-h-11 max-w-full px-0 text-start whitespace-normal wrap-anywhere md:pointer-fine:min-h-8"
+                    className="ui-control px-0 text-start"
                     aria-describedby={`${headingId}-source-field-${index}`}
                     onClick={(event) => returnToFieldIndex(event.currentTarget.ownerDocument, headingId, index)}
                   >
@@ -449,7 +449,7 @@ export function SubjectSourcesPage({
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-11 max-w-full flex-wrap justify-start gap-x-2 gap-y-0 text-start whitespace-normal wrap-anywhere"
+            className="ui-control flex-wrap justify-start gap-x-2 gap-y-0 text-start"
             onClick={(event) => {
               const id = `${headingId}-source-field-${originIndex}`;
               const target = event.currentTarget.ownerDocument.getElementById(id);

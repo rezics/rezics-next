@@ -19,7 +19,7 @@ import {
 } from './reference-reuse';
 import { factHolder, type FactDraft } from './subject-facts';
 
-const wrap = 'h-auto min-h-7 max-w-full whitespace-normal break-words';
+const wrap = 'ui-control';
 
 function refusalText(reason: ReuseRefusal, locale: string) {
   const o = { locale: locale as never };

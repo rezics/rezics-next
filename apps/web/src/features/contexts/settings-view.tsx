@@ -23,11 +23,10 @@ import {
   type SettingsSnapshot,
 } from './settings';
 
-const actionClassName =
-  'h-auto min-h-9 max-md:min-h-11 pointer-coarse:min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]';
-const formControlClass = 'min-h-11 min-w-0 max-w-full';
+const actionClassName = 'ui-control';
+const formControlClass = 'min-w-0 max-w-full';
 const languageControlClass =
-  'min-h-11 w-full whitespace-normal data-[size=default]:h-auto [&_[data-slot=select-value]]:line-clamp-none';
+  'w-full whitespace-normal data-[size=default]:h-auto [&_[data-slot=select-value]]:line-clamp-none';
 const summaryClassName =
   'min-h-11 min-w-11 max-w-full cursor-pointer content-center font-medium [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const options = (locale: string) => ({ locale: locale as never });

@@ -61,7 +61,7 @@ function CopyRealmLink({ href, current, label }: { href: string; current: () => 
       <Button
         type="button"
         variant="outline"
-        className="h-auto min-h-11 max-w-full py-2 whitespace-normal"
+        className="ui-control py-2"
         aria-busy={busy}
         aria-disabled={busy}
         onClick={() => void copy()}
@@ -76,7 +76,7 @@ function CopyRealmLink({ href, current, label }: { href: string; current: () => 
         <Input
           aria-label={label}
           aria-describedby={status}
-          className="min-h-11 basis-full"
+          className="basis-full"
           dir="ltr"
           readOnly
           spellCheck={false}

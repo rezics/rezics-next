@@ -184,7 +184,7 @@ function RealmWindow({ realmId, search }: RealmList) {
             onContextMenu={navigation.guard}
           >
             <a
-              className="inline-flex min-h-9 items-center gap-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:underline pointer-coarse:min-h-11"
+              className="ui-touch-target inline-flex min-h-9 items-center gap-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:underline"
               href={home}
               data-history-return-key="realm"
             >
@@ -195,7 +195,7 @@ function RealmWindow({ realmId, search }: RealmList) {
               <a
                 href={realmViewHref(home, 'categories')}
                 data-history-return-key="categories"
-                className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'pointer-coarse:min-h-11' })}
+                className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'ui-control-sm' })}
               >
                 <Shapes aria-hidden="true" />
                 {m.realm_view_categories()}
@@ -226,7 +226,7 @@ function RealmWindow({ realmId, search }: RealmList) {
                   data-discovery-focus="discussions"
                   onClick={page.state === 'ready' ? navigation.visit : undefined}
                   aria-current={sort === option ? 'page' : undefined}
-                  className={buttonVariants({ variant: sort === option ? 'secondary' : 'ghost' })}
+                  className={buttonVariants({ variant: sort === option ? 'secondary' : 'ghost', className: 'ui-control' })}
                 >
                   {sortLabels[option]}
                 </a>
@@ -262,7 +262,7 @@ function RealmWindow({ realmId, search }: RealmList) {
       {page.state === 'expired' ? (
         <div role="status" className="space-y-3">
           <p>{filtered ? m.board_discussion_search_restart_help() : m.realm_shelf_stale()}</p>
-          <a href={href()} className={buttonVariants({ variant: 'outline' })}>
+          <a href={href()} className={buttonVariants({ variant: 'outline', className: 'ui-control' })}>
             {m.board_directory_restart()}
           </a>
         </div>
@@ -271,11 +271,12 @@ function RealmWindow({ realmId, search }: RealmList) {
         <div className="flex flex-wrap items-center gap-3" role="status">
           <span>{m.realm_shelf_unavailable()}</span>
           {session.state === 'unavailable' ? (
-            <a href={returnHref} className={buttonVariants({ variant: 'outline' })}>
+            <a href={returnHref} className={buttonVariants({ variant: 'outline', className: 'ui-control' })}>
               {m.realm_shelf_retry()}
             </a>
           ) : (
             <Button
+              className="ui-control"
               variant="outline"
               disabled={query.isFetching}
               onClick={() => {
@@ -286,7 +287,7 @@ function RealmWindow({ realmId, search }: RealmList) {
             </Button>
           )}
           {filtered ? (
-            <a href={realmDiscussionsHref(locale, realmId, sort)} className={buttonVariants({ variant: 'outline' })}>
+            <a href={realmDiscussionsHref(locale, realmId, sort)} className={buttonVariants({ variant: 'outline', className: 'ui-control' })}>
               {m.board_discussion_reset()}
             </a>
           ) : null}
@@ -365,7 +366,7 @@ function RealmWindow({ realmId, search }: RealmList) {
                   data-discovery-focus="discussions"
                   className={buttonVariants({
                     variant: 'outline',
-                    className: 'h-auto min-h-11 max-w-full whitespace-normal',
+                    className: 'ui-control',
                   })}
                 >
                   <ArrowLeft aria-hidden="true" className="rtl:rotate-180" />
@@ -378,7 +379,7 @@ function RealmWindow({ realmId, search }: RealmList) {
                   onClick={trail.onPrevious}
                   data-history-return-key="previous"
                   data-discovery-focus="discussions"
-                  className={buttonVariants({ variant: 'outline', className: 'min-h-11' })}
+                  className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
                 >
                   <ArrowLeft aria-hidden="true" className="rtl:rotate-180" />
                   {m.board_directory_previous()}
@@ -390,7 +391,7 @@ function RealmWindow({ realmId, search }: RealmList) {
                   data-discovery-focus="discussions"
                   href={href(sort, trail.next)}
                   onClick={trail.onNext}
-                  className={buttonVariants({ variant: 'outline' })}
+                  className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
                 >
                   {filtered ? m.board_discussion_search_next() : m.threads_next_page()}
                 </a>

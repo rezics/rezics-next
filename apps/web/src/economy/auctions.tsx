@@ -257,7 +257,7 @@ export function AuctionView({
                       ]
                 }
               />
-              <Button size="sm" disabled={sending} onClick={() => void send(pending)}>
+              <Button className="ui-control-sm" size="sm" disabled={sending} onClick={() => void send(pending)}>
                 {sending ? m.economy_sending() : m.economy_retry()}
               </Button>
             </>
@@ -290,6 +290,7 @@ export function AuctionView({
             {showCancel && (
               <div>
                 <Button
+                  className="ui-control-sm"
                   size="sm"
                   variant="outline"
                   disabled={disabled}

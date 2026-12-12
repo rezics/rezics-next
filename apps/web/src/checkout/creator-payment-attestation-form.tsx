@@ -138,6 +138,7 @@ export function CreatorPaymentAttestationFormView({
           )}
           {attempt.correctionAvailable && !attempt.correctionEditing && (
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
 
@@ -153,6 +154,7 @@ export function CreatorPaymentAttestationFormView({
           )}
           {attempt.correctionEditing ? (
             <Button
+              className="ui-control"
               type="submit"
 
               disabled={!admitted || attempt.busy || !attempt.canSubmitCorrection(reference)}
@@ -162,6 +164,7 @@ export function CreatorPaymentAttestationFormView({
           ) : (
             (!locked || canRetry) && (
               <Button
+                className="ui-control"
                 type="submit"
 
                 disabled={!admitted || attempt.busy || (!locked && !validPaymentReference(reference))}
@@ -172,6 +175,7 @@ export function CreatorPaymentAttestationFormView({
           )}
           {result && !attempt.busy && (
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
 

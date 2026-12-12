@@ -39,7 +39,7 @@ export function PendingAccessIntent({ intent }: { intent: Change | OwnerTransfer
         }
       />
       <details className="min-w-0">
-        <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
+        <NativeDisclosureSummary className="ui-control cursor-pointer content-center py-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">
           {m.access_identity_details()}
         </NativeDisclosureSummary>
         <pre

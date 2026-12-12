@@ -85,7 +85,7 @@ function PageLinks({
   const previous = pending ? undefined : trail.previous;
   const restart = cursor && previous !== null;
   if (!restart && previous === undefined && !trail.next) return null;
-  const backClass = buttonVariants({ variant: 'ghost', className: 'h-auto min-h-11 max-w-full whitespace-normal' });
+  const backClass = buttonVariants({ variant: 'ghost', className: 'ui-control' });
   return (
     <nav aria-label={m.rw_discussion_pages()} className="mt-2 flex flex-wrap items-center gap-2 border-t pt-3">
       {restart ? (
@@ -115,7 +115,7 @@ function PageLinks({
         />
       ) : null}
       {trail.next && pending ? (
-        <Button disabled aria-busy="true" variant="outline" className="ms-auto h-auto min-h-11 whitespace-normal">
+        <Button disabled aria-busy="true" variant="outline" className="ui-control ms-auto">
           {m.threads_next_page()}
           <ArrowRightIcon aria-hidden="true" className="rtl:rotate-180" />
         </Button>
@@ -125,7 +125,7 @@ function PageLinks({
           onClick={navigate(trail.onNext)}
           className={buttonVariants({
             variant: 'outline',
-            className: 'ms-auto h-auto min-h-11 max-w-full whitespace-normal',
+            className: 'ui-control ms-auto',
           })}
         >
           {m.threads_next_page()}

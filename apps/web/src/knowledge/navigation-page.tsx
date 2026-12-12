@@ -653,8 +653,9 @@ function KnowledgeOutlineBranchRows({
                   }`}
                 >
                   <Button
+                    size="icon-lg"
                     variant="ghost"
-                    className="size-11 shrink-0 text-muted-foreground sm:size-10"
+                    className="ui-touch-target shrink-0 text-muted-foreground"
                     title={
                       expanded
                         ? m.knowledge_navigation_collapse({}, options)
@@ -678,7 +679,7 @@ function KnowledgeOutlineBranchRows({
                       to="/knowledge/notebooks/$notebookId/documents/$documentId"
                       params={{ notebookId: branch.frontier.request.notebookId, documentId: row.documentId }}
                       preload={false}
-                      className={`flex min-h-11 items-center rounded-sm py-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring ${embedded ? 'text-sm' : 'text-base'}`}
+                      className={`ui-control flex items-center rounded-sm py-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring ${embedded ? 'text-sm' : 'text-base'}`}
                       ref={
                         (
                           restored?.placementId
@@ -719,7 +720,7 @@ function KnowledgeOutlineBranchRows({
                         structureRevisionId: supplied.frontier.structureRevisionId,
                       }}
                       preload={false}
-                      className="inline-flex size-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring sm:size-10"
+                      className="ui-touch-target inline-flex size-10 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
                       title={m.knowledge_navigation_create_child({}, options)}
                       onClick={(event) => {
                         if (!reading.remember(parent, branch, supplied)) event.preventDefault();

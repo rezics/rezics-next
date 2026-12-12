@@ -628,7 +628,7 @@ function CandidateReviewLive({
   }, [candidate, work]);
 
   const jump = suggestions.length > 1 && undecided && !requiresReload && (
-    <Button type="button" variant="outline" disabled={locked} onClick={() => compare(undecided)}>
+    <Button className="ui-control" type="button" variant="outline" disabled={locked} onClick={() => compare(undecided)}>
       {candidate ? m.wikicandidate_next({}, options) : m.wikicandidate_first({}, options)}
     </Button>
   );
@@ -728,10 +728,10 @@ function CandidateReviewLive({
       )}
       {confirmation === 'adopt' && <p className="text-sm">{m.rwreviewoutcome_readback({}, options)}</p>}
       <div className="flex flex-wrap gap-2">
-        <Button type="button" disabled={busy || !!request.current} onClick={() => void confirm()}>
+        <Button className="ui-control" type="button" disabled={busy || !!request.current} onClick={() => void confirm()}>
           {action}
         </Button>
-        <Button type="button" variant="outline" disabled={busy || !!request.current} onClick={cancelConfirmation}>
+        <Button className="ui-control" type="button" variant="outline" disabled={busy || !!request.current} onClick={cancelConfirmation}>
           {m.candidate_cancel({}, options)}
         </Button>
       </div>
@@ -742,7 +742,7 @@ function CandidateReviewLive({
     <section
       id="candidate-review"
       aria-label={m.candidate_title({}, options)}
-      className="min-w-0 space-y-4 [overflow-wrap:anywhere] [&_button]:h-auto [&_button]:min-h-7 max-md:[&_button]:min-h-11 pointer-coarse:[&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:text-start [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:[overflow-wrap:anywhere] max-md:[&_a]:inline-flex max-md:[&_a]:items-center pointer-coarse:[&_a]:inline-flex pointer-coarse:[&_a]:items-center [&_a]:focus-visible:outline-2 [&_a]:focus-visible:outline-offset-2 [&_a]:focus-visible:outline-ring"
+      className="min-w-0 space-y-4 [overflow-wrap:anywhere] [&_button]:text-start [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:[overflow-wrap:anywhere] max-md:[&_a]:inline-flex max-md:[&_a]:items-center pointer-coarse:[&_a]:inline-flex pointer-coarse:[&_a]:items-center [&_a]:focus-visible:outline-2 [&_a]:focus-visible:outline-offset-2 [&_a]:focus-visible:outline-ring"
     >
       <div className="space-y-1">
         <ContentItemHeading level={2} className="text-xl font-semibold">
@@ -767,6 +767,7 @@ function CandidateReviewLive({
           <div role="status" className="space-y-2">
             <p>{m.candidate_actions_unavailable({}, options)}</p>
             <Button
+              className="ui-control"
               variant="outline"
 
               disabled={busy || !!request.current}
@@ -784,7 +785,7 @@ function CandidateReviewLive({
         )}
       </div>
       {!opened ? (
-        <Button ref={entryRef} variant="outline" onClick={() => void load()}>
+        <Button className="ui-control" ref={entryRef} variant="outline" onClick={() => void load()}>
           {m.candidate_entry({}, options)}
         </Button>
       ) : (
@@ -802,6 +803,7 @@ function CandidateReviewLive({
                       : m.candidate_unavailable({}, options)}
               </p>
               <Button
+                className="ui-control"
                 variant="outline"
 
                 disabled={busy}
@@ -818,7 +820,7 @@ function CandidateReviewLive({
                   ? m.candidate_action_denied({}, options)
                   : m.candidate_actions_unavailable({}, options)}
               </p>
-              <Button variant="outline" disabled={busy} onClick={() => void load()}>
+              <Button className="ui-control" variant="outline" disabled={busy} onClick={() => void load()}>
                 {m.candidate_reload({}, options)}
               </Button>
             </div>
@@ -855,7 +857,7 @@ function CandidateReviewLive({
                     {m.candidate_view_public({}, options)}
                   </a>
                 )}
-                <Button variant="outline" disabled={busy} onClick={() => void load()}>
+                <Button className="ui-control" variant="outline" disabled={busy} onClick={() => void load()}>
                   {m.candidate_reload({}, options)}
                 </Button>
               </div>
@@ -949,7 +951,7 @@ function CandidateReviewLive({
                                   ref={lifecycleCandidate === item.id ? lastReviewButton : undefined}
                                   aria-describedby={`${overviewId}-row-${index}`}
                                   variant="outline"
-                                  className="scroll-mt-28 justify-self-start"
+                                  className="ui-control scroll-mt-28 justify-self-start"
                                   disabled={locked || item.retracted !== null}
                                   onClick={() => compare(item)}
                                 >
@@ -971,6 +973,7 @@ function CandidateReviewLive({
                     )}
                     {current.page.next && (
                       <Button
+                        className="ui-control"
                         variant="outline"
 
                         disabled={locked || requiresReload}
@@ -1117,6 +1120,7 @@ function CandidateReviewLive({
                             publicRead?.subject.type === 'bf:Instance' &&
                             isRejectedEditionDate(candidate) && (
                               <Button
+                                className="ui-control"
                                 type="button"
                                 variant="outline"
                                 disabled={locked || requiresReload}
@@ -1129,6 +1133,7 @@ function CandidateReviewLive({
                             )}
                           {decisionOffered(candidate, 'accept') && (
                             <Button
+                              className="ui-control"
                               variant="outline"
                               disabled={decisionDisabled(acceptanceAvailability)}
                               onClick={(event) => openConfirmation('accept', event.currentTarget)}
@@ -1138,6 +1143,7 @@ function CandidateReviewLive({
                           )}
                           {decisionOffered(candidate, 'reject') && (
                             <Button
+                              className="ui-control"
                               variant="outline"
                               disabled={decisionDisabled(rejectionAvailability)}
                               onClick={(event) => openConfirmation('reject', event.currentTarget)}
@@ -1147,6 +1153,7 @@ function CandidateReviewLive({
                           )}
                           {jump}
                           <Button
+                            className="ui-control"
                             type="button"
                             variant="outline"
                             disabled={locked}
@@ -1317,7 +1324,7 @@ function CandidateReviewLive({
                         {actionAllowed('adopt') && (
                           <Button
                             variant="outline"
-                            className="self-start"
+                            className="ui-control self-start"
                             disabled={
                               locked ||
                               requiresReload ||
@@ -1375,6 +1382,7 @@ function CandidateReviewLive({
             </>
           )}
           <Button
+            className="ui-control"
             variant="outline"
 
             disabled={locked}

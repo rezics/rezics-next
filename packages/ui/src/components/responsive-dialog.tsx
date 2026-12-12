@@ -246,7 +246,7 @@ export function ResponsiveDialog({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="shrink-0"
+                className="ui-control-sm"
                 data-responsive-control-id="responsive-dialog-close"
               />
             }

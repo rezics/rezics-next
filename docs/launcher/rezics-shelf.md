@@ -47,7 +47,9 @@ checks the requested operation.
 
 Choose **Video games** or **Visual novels** and **Read shelf**. The connected account needs
 `library_entry:list` and `progress_session:list`. Results show up to 24 entries, most recent activity
-first. **Installed only** filters the current page locally. An empty page can still have a continuation.
+first. **Installed only** filters the current page locally. Choose **Any source** for all linked
+installations or select an installation source such as Steam. An empty page can still have a continuation.
+To browse owned games independently of installation, see [Games I own](library-sources.md#games-i-own).
 Choose **Open** beside a linked installation to visit that local game. Each installation sharing a
 Subject has its own button. **Request next page** keeps the account and uses its existing permission.
 **Request first page** starts over if the shelf or cursor changed.

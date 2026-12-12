@@ -824,7 +824,7 @@ function PrivateEntryReview({
         <Button
           type="button"
           variant="outline"
-          className="mt-2"
+          className="ui-control mt-2"
           disabled={query.isFetching}
           onClick={() => void query.refetch()}
         >
@@ -846,7 +846,7 @@ function PrivateEntryReview({
               onClose={() => setApplicationsOpen(false)}
             />
           ) : (
-            <Button type="button" variant="outline" onClick={() => setApplicationsOpen(true)}>
+            <Button className="ui-control" type="button" variant="outline" onClick={() => setApplicationsOpen(true)}>
               {m.collection_applications()}
             </Button>
           )

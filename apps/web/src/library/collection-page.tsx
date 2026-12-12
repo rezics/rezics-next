@@ -133,8 +133,7 @@ import { VisibilityField } from './collection-visibility-field';
 export { VisibilityField } from './collection-visibility-field';
 
 export { fieldClass } from './collection-editor';
-export const buttonClass = buttonVariants({ variant: 'outline' });
-const pageLinkClass = cn(buttonClass, 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9');
+export const buttonClass = buttonVariants({ variant: 'outline', className: 'ui-control' });
 
 function writeMessage(result: Extract<CollectionWriteResult, { ok: false }>): string {
   return result.reason === 'full'
@@ -1567,7 +1566,7 @@ function CollectionPageLifetime({
         <Button
           type="button"
           variant="outline"
-          className="my-3"
+          className="ui-control my-3"
           onClick={previewFilteredOccurrenceRemoval}
           disabled={
             pending ||
@@ -1657,6 +1656,7 @@ function CollectionPageLifetime({
                 <>
                   {addAdmitted ? (
                     <Button
+                      className="ui-control"
                       ref={addTrigger}
                       type="button"
                       disabled={!hydrated || pending || adding || !isCurrent('collection_member.create')}
@@ -1727,7 +1727,7 @@ function CollectionPageLifetime({
                     <Button
                       type="button"
                       variant="ghost"
-                      className="ms-auto h-auto min-h-11 wrap-anywhere sm:min-h-9"
+                      className="ui-control ms-auto"
                       aria-controls={pageLinksId}
                       onClick={() => {
                         pageLinks.current?.focus({ preventScroll: true });
@@ -1768,8 +1768,9 @@ function CollectionPageLifetime({
             </AlertDialogHeader>
             {deleteFailure ? <p role="alert">{deleteFailure}</p> : null}
             <AlertDialogFooter>
-              <AlertDialogCancel disabled={deleting}>{m.library_collection_cancel()}</AlertDialogCancel>
+              <AlertDialogCancel className="ui-control" disabled={deleting}>{m.library_collection_cancel()}</AlertDialogCancel>
               <AlertDialogAction
+                className="ui-control"
                 variant="destructive"
                 disabled={deleting || !deleteAdmitted}
                 aria-busy={deleting}
@@ -1797,6 +1798,8 @@ function CollectionPageLifetime({
             <p className="basis-full text-sm">{m.library_collection_undo_note()}</p>
             {visibleUndo.map((episode, index) => (
               <Button
+                className="ui-control-sm"
+                size="sm"
                 key={episode.deletionId}
                 variant="outline"
                 type="button"
@@ -1836,6 +1839,7 @@ function CollectionPageLifetime({
             {boundary.refusal ? <p>{boundary.refusal}</p> : null}
             {boundary.phase === 'unknown' ? (
               <Button
+                className="ui-control"
                 type="button"
                 variant="outline"
                 disabled={boundaryFenced || !boundaryAdmitted}
@@ -1850,6 +1854,7 @@ function CollectionPageLifetime({
                   <p>{m.library_collection_boundary_refresh_failed()}</p>
                 ) : null}
                 <Button
+                  className="ui-control"
                   type="button"
                   variant="outline"
                   disabled={boundaryFenced || boundary.reading}
@@ -1867,7 +1872,7 @@ function CollectionPageLifetime({
             {needsRead ? m.collection_save_basis_unavailable() : m.library_collection_conflict()}{' '}
             <Button
               variant="link"
-              className="h-auto min-h-7 px-0 whitespace-normal"
+              className="ui-control px-0"
               type="button"
               disabled={writing || (!needsRead && pending)}
               onClick={() => void reloadEditor()}
@@ -1988,7 +1993,7 @@ function CollectionPageLifetime({
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-auto min-h-7 max-w-full whitespace-normal"
+                    className="ui-control"
                     disabled={
                       pending ||
                       draftFrozen ||
@@ -2007,7 +2012,7 @@ function CollectionPageLifetime({
                     <Button
                       type="button"
                       variant="ghost"
-                      className="h-auto min-h-9 max-w-full whitespace-normal"
+                      className="ui-control"
                       disabled={pending || draftFrozen || transfer !== null}
                       onClick={() => {
                         if (!isCurrent() || inFlight.current || saveIntent.current !== null || transfer !== null)
@@ -2050,7 +2055,7 @@ function CollectionPageLifetime({
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
+                    className="ui-control text-start"
                     disabled={
                       pending ||
                       draftFrozen ||
@@ -2077,7 +2082,7 @@ function CollectionPageLifetime({
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
+                    className="ui-control text-start"
                     disabled={
                       pending ||
                       draftFrozen ||
@@ -2116,7 +2121,7 @@ function CollectionPageLifetime({
                       <Button
                         type="button"
                         variant="outline"
-                        className="max-w-full whitespace-normal break-words [overflow-wrap:anywhere]"
+                        className="ui-control"
                         disabled={
                           pending ||
                           conflict ||
@@ -2311,6 +2316,7 @@ function CollectionPageLifetime({
                             />
                           ) : (
                             <Button
+                              className="ui-control"
                               type="button"
                               variant="outline"
                               disabled={
@@ -2511,7 +2517,7 @@ function CollectionPageLifetime({
                 </h3>
                 <Button
                   id="collection-primary-save"
-                  className="h-auto min-h-7 max-w-full min-w-0 flex-1 scroll-mt-4 whitespace-normal sm:flex-none"
+                  className="ui-control min-w-0 flex-1 scroll-mt-4 sm:flex-none"
                   type="submit"
                   form="collection-edit-form"
                   disabled={!hydrated || pending || conflict || draftFrozen || transfer !== null}
@@ -2521,7 +2527,7 @@ function CollectionPageLifetime({
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-auto min-h-7 max-w-full whitespace-normal"
+                  className="ui-control"
                   disabled={pending || conflict || draftFrozen}
                   onClick={cancelEditing}
                 >
@@ -2556,13 +2562,13 @@ function CollectionPageLifetime({
             className="flex min-w-0 flex-wrap items-center gap-2 border-t border-border pt-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
             {laterMembersPage ? (
-              <a onClick={openPage} href={readingAddress(layout, undefined)} className={pageLinkClass}>
+              <a onClick={openPage} href={readingAddress(layout, undefined)} className={buttonClass}>
                 <ChevronsLeftIcon aria-hidden="true" />
                 {m.library_dynamic_page_reader_first_page()}
               </a>
             ) : null}
             {page.next ? (
-              <a onClick={openPage} href={readingAddress(layout, page.next)} className={pageLinkClass}>
+              <a onClick={openPage} href={readingAddress(layout, page.next)} className={buttonClass}>
                 {m.library_collection_more()}
                 <ArrowRightIcon aria-hidden="true" />
               </a>
@@ -2571,7 +2577,7 @@ function CollectionPageLifetime({
               <Button
                 type="button"
                 variant="ghost"
-                className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9"
+                className="ui-control"
                 onClick={() => {
                   const control = toolbar.current?.querySelector<HTMLElement>('button:not(:disabled)');
                   control?.focus({ preventScroll: true });

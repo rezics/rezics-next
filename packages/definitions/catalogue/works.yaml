@@ -15,7 +15,7 @@ imports:
 classes:
   LaunchWork:
     abstract: true
-    is_a: CreativeWork
+    is_a: DistributableWork
     slots:
       - representativeEdition
       - datePublished
@@ -32,11 +32,11 @@ classes:
       list_presentation:
         imageAspect: portrait
         keyFacts: [schema:datePublished, schema:genre]
-      facets: contributor partOfSeries genre keywords inLanguage
+      facets: contributor partOfSeries genre keywords inLanguage distributedOn
       cover_ratio: 5:7
       schema_org_type: https://schema.org/MusicAlbum
   MusicRelease:
-    is_a: CreativeWork
+    is_a: DistributableWork
     class_uri: schema:MusicRelease
     description: >-
       A specific published edition of a music album, with its catalogue number, format, date, label
@@ -62,11 +62,11 @@ classes:
       list_presentation:
         imageAspect: portrait
         keyFacts: [schema:datePublished, wdt:P437]
-      facets: releaseOf datePublished distributionFormat recordLabel inLanguage
+      facets: releaseOf datePublished distributionFormat recordLabel inLanguage distributedOn
       cover_ratio: 5:7
       schema_org_type: https://schema.org/MusicRelease
   MusicRecording:
-    is_a: CreativeWork
+    is_a: DistributableWork
     class_uri: schema:MusicRecording
     description: >-
       An identified recorded performance of a musical work, such as one song take. Distinct from the
@@ -85,7 +85,7 @@ classes:
       list_presentation:
         imageAspect: portrait
         keyFacts: [schema:duration, schema:datePublished]
-      facets: byArtist datePublished duration inLanguage
+      facets: byArtist datePublished duration inLanguage distributedOn
       cover_ratio: 5:7
       schema_org_type: https://schema.org/MusicRecording
 

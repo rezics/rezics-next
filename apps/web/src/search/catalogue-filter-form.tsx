@@ -50,7 +50,7 @@ export function CatalogueFilterTextField({
         placeholder={placeholder}
         maxLength={maxLength}
         pattern={pattern}
-        className="min-w-0"
+        className="ui-touch-target min-w-0"
       />
     </label>
   );
@@ -104,7 +104,7 @@ export function CatalogueFilterForm({
         return (
           <div key={field.name} className={cn(fieldClass, field.className)}>
             <label htmlFor={id}>{field.label}</label>
-            <NativeSelect id={id} name={field.name} defaultValue={field.value} className="w-full font-normal">
+            <NativeSelect id={id} name={field.name} defaultValue={field.value} className="w-full font-normal [&>select]:ui-touch-target">
               {field.options.map(({ value, label }) => (
                 <NativeSelectOption key={value} value={value}>
                   {label}
@@ -115,7 +115,7 @@ export function CatalogueFilterForm({
         );
       })}
       {children}
-      <Button type="submit" className={submitClassName}>
+      <Button type="submit" className={cn('ui-touch-target', submitClassName)}>
         {submitLabel}
       </Button>
       {hiddenFields?.map(([name, value], index) => (

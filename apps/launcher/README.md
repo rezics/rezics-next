@@ -130,7 +130,9 @@ the query and its `matches` array, which can be empty. A row error includes a me
 `2`. Every result includes the input index. Use the IDs from reviewed matches in `link-vn`.
 
 The Library query file takes `kind` as `visual-novels` or `video-games`, an optional `cursor`, and
-an optional `installedOnly` boolean. Kernel must expose Personal Library and Reading Progress for the caller.
+an optional `installedOnly` boolean. An optional `installPlatform` such as `steam`, `standalone` or `unknown`
+requires a linked installation from that source. Both filters run locally. Kernel must expose Personal
+Library and Reading Progress for the caller.
 `read-library-device` displays an issuer URL and a short code on standard error. Open that address in a browser,
 sign in, enter the code and verify the displayed account and permissions before deciding whether to approve.
 The account needs a platform grant for Launcher device authorization. The command keeps its short-lived credential
@@ -167,6 +169,8 @@ Omit `--device` to pass a separate authorized Launcher credential on standard in
 
 `import-local-game` takes a JSON object with `name`, an absolute `executable`, and optional absolute
 `workingDirectory` and `saveDirectory` paths. An optional `subjectId` links the instance to REZICS.
+Supply `"installSource": {"platform":"gog"}` to classify a local installation. Only Steam accepts an
+optional numeric string `steamAppId`. See [installation sources](../../packages/launcher-contract/src/install-source.ts).
 Use `import-vn` for visual novels.
 
 Use `list-installed` to select instances, `archive-local-games` to move them to Archived instances, and

@@ -143,7 +143,7 @@ export function RecoveryPresentationChoices({
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-7 w-fit max-w-full text-start [overflow-wrap:anywhere]"
+          className="ui-control w-fit text-start"
           disabled={disabled}
           onClick={() => setAttempt((value) => value + 1)}
         >

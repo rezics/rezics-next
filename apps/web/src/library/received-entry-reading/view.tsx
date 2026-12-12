@@ -63,7 +63,7 @@ export function ReceivedEntryReader({
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-7 max-w-full whitespace-normal break-words"
+          className="ui-control"
           data-received-entry-reading-close=""
           onClick={() => {
             if (isCurrent()) close();

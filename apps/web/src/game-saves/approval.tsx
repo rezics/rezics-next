@@ -12,7 +12,7 @@ export function approvalPage(request: Request, locale: Locale, stylesheet: strin
   const nonce = createNonce(request);
   const title = m.game_bridge_title({}, options);
   const button = (variant: 'default' | 'outline' | 'ghost') =>
-    buttonVariants({ variant, size: 'lg', className: 'min-h-11 h-auto w-full whitespace-normal py-2 text-center' });
+    buttonVariants({ variant, size: 'lg', className: 'ui-control-lg w-full text-center' });
   const html = renderToStaticMarkup(
     <html lang={locale}>
       <head>

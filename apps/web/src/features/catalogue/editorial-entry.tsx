@@ -152,7 +152,7 @@ export function EditorialEntry({
             <Button
               variant="outline"
               size="sm"
-              className="h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere max-md:min-h-11 pointer-coarse:min-h-11"
+              className="ui-control-sm"
             >
               {m.contribute_title({}, o)}
             </Button>

@@ -61,7 +61,7 @@ function SubjectPublicationUnavailable() {
     <section className="mx-auto max-w-2xl space-y-4 py-6">
       <h1 className="text-xl font-semibold">{review ? m.thread_review_write() : m.thread_question_write()}</h1>
       <p role="status">{review ? m.thread_review_unavailable() : m.board_start_unavailable()}</p>
-      <a href={href} className={buttonVariants({ variant: 'outline' })}>
+      <a href={href} className={buttonVariants({ variant: 'outline', className: 'ui-control' })}>
         {review ? m.library_subject_return_reader() : m.board_directory_discussion()}
       </a>
     </section>

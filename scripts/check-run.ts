@@ -21,6 +21,7 @@ import {
   writeSync,
 } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { readWebTestSelectionContext, webTestSelectionContextEnvironment } from '../apps/web/scripts/selection.ts';
 import {
   CheckRunUnavailable,
   EMPTY_DIRECTORY_DIGEST,
@@ -648,10 +649,36 @@ function relocateEnvironment(
   return relocated;
 }
 
+// Routed Web commands replace their selectors with one marker. Inspect the same
+// frozen selection as the placed runner, never a later glob or the driver's environment.
+function webPreparationInputs(argv: readonly string[], overlay: Readonly<Record<string, string>>) {
+  if (argv.at(-1) !== '--routed-selection') return argv;
+  const name = webTestSelectionContextEnvironment;
+  let encoded = overlay[name];
+  // The isolated runner puts its selection before the command in an env invocation.
+  if (argv[0] === 'env') {
+    for (const argument of argv.slice(1)) {
+      if (!/^[A-Za-z_][A-Za-z_0-9]*=/u.test(argument)) break;
+      if (argument.startsWith(name + '=')) encoded = argument.slice(name.length + 1);
+    }
+  }
+  try {
+    const selection = readWebTestSelectionContext({ [name]: encoded });
+    if (selection) {
+      if (selection.selectedFiles.length) return selection.selectedFiles;
+      return selection.normalizedArgv[0] === '--host' ? ['--host'] : [];
+    }
+  } catch {
+    // The parser error can include portions of the private selection.
+  }
+  throw new CheckRunUnavailable('check-run: routed Web preparation requires a valid frozen selection');
+}
+
 export function preparationCommands(
   workspace: string,
   cwd: string,
   argv: readonly string[],
+  overlay: Readonly<Record<string, string>> = {},
 ): NonNullable<RemoteCheck['prepare']> {
   const referencedDirectories = new Set<string>([cwd]);
   for (let index = 0; index < argv.length; index += 1) {
@@ -669,11 +696,12 @@ export function preparationCommands(
     directories.some((directory) => directory === path || directory.startsWith(`${path}/`)),
   );
   const commands: NonNullable<RemoteCheck['prepare']> = [];
-  const hostFiles = argv.filter((argument) => /\.host\.test\.[cm]?[jt]sx?$/u.test(argument));
+  const webInputs = packages.includes('apps/web') ? webPreparationInputs(argv, overlay) : [];
+  const hostFiles = webInputs.filter((argument) => /\.host\.test\.[cm]?[jt]sx?$/u.test(argument));
   const nativeWebHost =
     packages.includes('apps/web') &&
-    ([cwd, ...argv].some((argument) => /(?:^|\/)tests\/native(?:\/|$)/u.test(argument.replaceAll('\\', '/'))) ||
-      (argv.includes('--host') && hostFiles.length === 0));
+    ([cwd, ...webInputs].some((argument) => /(?:^|\/)tests\/native(?:\/|$)/u.test(argument.replaceAll('\\', '/'))) ||
+      (webInputs.includes('--host') && hostFiles.length === 0));
   for (const path of nativeWebHost ? ['services/kernel', ...packages] : packages) {
     const manifestPath = join(workspace, path, 'package.json');
     let stat;
@@ -2596,7 +2624,7 @@ async function prepareFinalRun(
   );
   try {
     const overlay = resolveEnvironmentFileSettings(originalEnvironment, candidateRoot, snapshot.workspace, cwd);
-    const preparation = preparationCommands(snapshot.workspace, cwd, frozenArgs);
+    const preparation = preparationCommands(snapshot.workspace, cwd, frozenArgs, overlay);
     repositoryBun(snapshot.workspace, candidateRoot);
     const sourceManifest = await buildCandidateSourceManifest(snapshot, returns);
     const hostConfigurationHash = await hashFile(hostsFile);
@@ -2729,7 +2757,7 @@ async function runCheckLegacy(
   let terminalConfirmed = false;
   try {
     const overlay = resolveEnvironmentFileSettings(originalEnvironment, candidateRoot, snapshot.workspace, cwd);
-    const preparation = preparationCommands(snapshot.workspace, cwd, frozenArgs);
+    const preparation = preparationCommands(snapshot.workspace, cwd, frozenArgs, overlay);
     const runtime = repositoryBun(snapshot.workspace, candidateRoot);
     const producerSourceHash = await hashFile(resolve(import.meta.path));
     const hostConfigurationHash = await hashFile(hostsFile);

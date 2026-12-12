@@ -32,6 +32,7 @@ export function CollectionMembersStatus({
             busy: recovery.retrying,
             actions: (
               <Button
+                className="ui-control"
                 type="button"
                 variant="outline"
                 disabled={recovery.disabled || recovery.retrying}

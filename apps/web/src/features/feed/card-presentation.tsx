@@ -358,7 +358,7 @@ export function FeedCardParentContext({
               type="button"
               variant="link"
               size="sm"
-              className="h-auto min-h-6 max-w-full whitespace-normal"
+              className="ui-control-sm"
               aria-expanded={excerptVisible}
               aria-controls={excerptVisible ? excerptId : undefined}
               disabled={!current()}

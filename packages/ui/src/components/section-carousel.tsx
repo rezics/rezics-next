@@ -142,7 +142,7 @@ export function SectionCarousel<T>({
               <a
                 href={href}
                 aria-label={labels.viewAll}
-                className={cn(buttonVariants({ variant: 'outline' }), 'min-h-11 h-full w-full text-2xl')}
+                className={cn(buttonVariants({ variant: 'outline' }), 'min-h-11 h-full w-full text-2xl whitespace-normal wrap-anywhere')}
               >
                 <span aria-hidden="true">…</span>
               </a>
@@ -151,12 +151,12 @@ export function SectionCarousel<T>({
         </CarouselContent>
         <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
           {(page.status === 'error' || page.status === 'paused') && (
-            <Button type="button" variant="outline" size="sm" onClick={() => void requestNext(true)}>
+            <Button type="button" variant="outline" size="sm" className="ui-control-sm" onClick={() => void requestNext(true)}>
               {page.status === 'error' ? labels.retry : labels.loadMore}
             </Button>
           )}
-          <CarouselPrevious className="static m-0" aria-label={labels.previous} />
-          <CarouselNext className="static m-0" aria-label={labels.next} />
+          <CarouselPrevious className="ui-touch-target static m-0" aria-label={labels.previous} />
+          <CarouselNext className="ui-touch-target static m-0" aria-label={labels.next} />
         </div>
       </Carousel>
     </ContentSection>

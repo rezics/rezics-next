@@ -53,7 +53,7 @@ export function UndoNotice({
             ref={controlRef}
             variant="outline"
             disabled={pending}
-            className="h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+            className="ui-control"
             onClick={() => void undo()}
           >
             {m.editor_undo()}

@@ -13,7 +13,7 @@ export function SubjectHistoryLink(address: Parameters<typeof subjectHistoryHref
       className={buttonVariants({
         variant: 'ghost',
         size: 'sm',
-        className: 'h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere max-md:min-h-11 pointer-coarse:min-h-11',
+        className: 'ui-control-sm',
       })}
     >
       <History aria-hidden="true" />

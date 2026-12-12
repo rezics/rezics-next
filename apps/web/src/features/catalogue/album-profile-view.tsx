@@ -43,7 +43,7 @@ import {
 import { SubjectTermsEntry } from './subject-terms-entry';
 import { AuthoringDepartureProvider, useAuthoringDeparture } from '../../threads/authoring-departure';
 
-const albumActionClass = 'h-auto min-h-7 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]';
+const albumActionClass = 'ui-control';
 
 export type AlbumEditors = {
   facts: FactsTransport;
@@ -483,7 +483,7 @@ function AlbumCorrectionWorkspaceLive({
             className="flex min-w-0 max-w-full flex-wrap items-start gap-3 [&>a]:h-auto [&>a]:min-h-7 [&>a]:max-w-full [&>a]:whitespace-normal [&>a]:break-words [&>a]:[overflow-wrap:anywhere]"
             aria-label={m.facts_other_editors({}, o)}
           >
-            <a className={buttonVariants({ variant: 'outline' })} href={href}>
+            <a className={buttonVariants({ className: 'ui-control', variant: 'outline' })} href={href}>
               {m.candidate_view_public({}, o)}
             </a>
             <SubjectTermsEntry id={subject!.id} label={title} locale={locale} />
@@ -500,7 +500,7 @@ function AlbumCorrectionWorkspaceLive({
                 key={name}
                 type="button"
                 variant="link"
-                className="h-auto min-h-10 max-w-full whitespace-normal px-0 py-1 text-start underline [overflow-wrap:anywhere]"
+                className="ui-control px-0 py-1 text-start underline"
                 onClick={() => {
                   if (!lifetime.active() || !visible) return;
                   ref.current?.focus();
@@ -767,11 +767,12 @@ function AlbumWithdrawnCommand({
         )}
       </div>
       {draft.result?.ok ? (
-        <Button type="button" variant="outline" disabled={disabled} onClick={onReview}>
+        <Button className="ui-control" type="button" variant="outline" disabled={disabled} onClick={onReview}>
           {m.correction_review({}, o)}
         </Button>
       ) : (
         <Button
+          className="ui-control"
           type="button"
           variant="outline"
           disabled={disabled || pending}
@@ -843,7 +844,7 @@ function AlbumDraftRemoval({
         ref={trigger}
         type="button"
         variant="outline"
-        className="h-auto min-h-7 max-w-full whitespace-normal break-words"
+        className="ui-control"
         disabled={disabled}
         hidden={confirming}
         onClick={() => {
@@ -866,10 +867,10 @@ function AlbumDraftRemoval({
         >
           <p>{m.candidate_confirm_title({ action }, o)}</p>
           <div className="flex flex-wrap gap-2">
-            <Button ref={cancel} type="button" variant="outline" disabled={disabled} onClick={cancelRemoval}>
+            <Button className="ui-control" ref={cancel} type="button" variant="outline" disabled={disabled} onClick={cancelRemoval}>
               {m.candidate_cancel({}, o)}
             </Button>
-            <Button type="button" variant="destructive" disabled={disabled} onClick={remove}>
+            <Button className="ui-control" type="button" variant="destructive" disabled={disabled} onClick={remove}>
               {action}
             </Button>
           </div>

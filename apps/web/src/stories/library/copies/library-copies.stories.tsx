@@ -3,6 +3,8 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
   exactCopyStoryFixture as exactCopy,
   exactCopyStoryRead,
+  holdingPlatforms,
+  platformCopies,
   setCopiesStoryMode,
   type CopiesStoryMode,
 } from '../../../kernel/fake/copies-page-stories';
@@ -103,6 +105,113 @@ export const OneCopy: Story = {
 
 const otherCopy = recording.copies[1]!;
 const otherViewer = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
+
+function preparePlatformInventory() {
+  setCopiesStoryMode('platforms');
+  const original = globalThis.fetch;
+  globalThis.fetch = (async (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input), globalThis.location.href);
+    if (
+      url.pathname !== '/api/search/suggestions' ||
+      url.searchParams.get('filter') !== JSON.stringify({ type: { in: ['rezics:Platform'] } })
+    )
+      return original(input, init);
+    const query = url.searchParams.get('q')?.toLowerCase() ?? '';
+    return Response.json({
+      subjects: holdingPlatforms
+        .filter(({ name }) => name.toLowerCase().includes(query))
+        .map(({ id, name }) => ({
+          id,
+          type: 'rezics:Platform',
+          labels: { en: name },
+          aliases: {},
+          descriptions: {},
+          summary: null,
+          facts: {},
+        })),
+      types: { 'rezics:Platform': { en: 'Platform' } },
+    });
+  }) as typeof fetch;
+  return () => {
+    globalThis.fetch = original;
+    setCopiesStoryMode('many');
+  };
+}
+
+function PlatformInventoryStory({ accountId }: { accountId: string }) {
+  return (
+    <PageStory
+      visitor="Signed In"
+      accountId={accountId}
+      credentialMode="session"
+      path={pagePaths['library-copies'] + '?platformId=' + holdingPlatforms[0].id + '&status=owned'}
+      prepareFixture={preparePlatformInventory}
+    />
+  );
+}
+
+export const PlatformInventory: Story = {
+  name: 'Owner, books and games across platforms',
+  render: () => <PlatformInventoryStory accountId={storyViewerId} />,
+  async play(context) {
+    await ready(context);
+    const canvas = within(context.canvasElement);
+    const [game, book, secondGame, order] = platformCopies;
+    const item = (copy: typeof game) => m.library_copy_item_id() + ' · ' + copy.externalItemId;
+    const form = () => within(canvas.getByRole('form', { name: m.library_copy_filters_active() }));
+    const first = (await canvas.findByText(item(game))).closest('li');
+    if (!first) throw new globalThis.Error('Missing game copy');
+    expect(first).toHaveTextContent(game.subject.label);
+    expect((await canvas.findByText(item(book))).closest('li')).toHaveTextContent(book.subject.label);
+    expect(canvas.queryByText(item(secondGame))).toBeNull();
+    expect(canvas.queryByText(game.platformAccount)).toBeNull();
+
+    await userEvent.click(within(first).getByRole('button', { pressed: false }));
+    await userEvent.click(canvas.getByRole('button', { name: m.library_copy_compare_open() }));
+    const review = within(canvas.getByRole('region', { name: m.library_copy_compare_heading() }));
+    expect(review.getByText(game.platformAccount)).toBeVisible();
+    expect(review.getByRole('link', { name: game.subject.label }).getAttribute('href')).not.toContain(game.platformId);
+    await userEvent.click(review.getByRole('button', { name: m.library_copy_compare_close() }));
+
+    await userEvent.click(form().getByRole('button', { name: m.collection_workbench_clear_selection() }));
+    await userEvent.click(form().getByRole('button', { name: m.library_copy_filter_apply() }));
+    expect(await canvas.findByText(item(secondGame))).toBeVisible();
+    expect(canvas.getByText(item(game))).toBeVisible();
+    expect(canvas.queryByText(item(order))).toBeNull();
+    expect(canvas.queryByText(game.platformAccount)).toBeNull();
+
+    const picker = form().getByRole('combobox', { name: m.library_copy_platform() });
+    await userEvent.type(picker, 'Lantern');
+    const option = await within(context.canvasElement.ownerDocument.body).findByRole('option', {
+      name: /Lantern Quay/,
+    });
+    await userEvent.click(option);
+    await userEvent.click(form().getByRole('button', { name: m.library_copy_filter_apply() }));
+    await waitFor(() => expect(canvas.queryByText(item(game))).toBeNull());
+    expect(await canvas.findByText(item(secondGame))).toBeVisible();
+    expect(canvas.queryByText(item(order))).toBeNull();
+    expect(canvas.queryByText(item(book))).toBeNull();
+
+    await userEvent.click(canvas.getByRole('link', { name: m.library_copy_filter_reset() }));
+    expect(await canvas.findByText(item(order))).toBeVisible();
+    for (const copy of platformCopies) expect(canvas.getByText(item(copy))).toBeVisible();
+  },
+};
+
+export const OtherViewerPlatformInventory: Story = {
+  name: 'Another account, same platform link',
+  render: () => <PlatformInventoryStory accountId={otherViewer} />,
+  async play(context) {
+    await ready(context);
+    const canvas = within(context.canvasElement);
+    expect(await canvas.findByText(m.library_copy_matching_empty())).toBeVisible();
+    for (const copy of platformCopies) {
+      expect(context.canvasElement).not.toHaveTextContent(copy.externalItemId);
+      expect(context.canvasElement).not.toHaveTextContent(copy.platformAccount);
+      expect(context.canvasElement).not.toHaveTextContent(copy.subject.label);
+    }
+  },
+};
 
 function prepareExactCopyFixture() {
   setCopiesStoryMode('exact-copy');

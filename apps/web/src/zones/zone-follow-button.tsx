@@ -17,7 +17,7 @@ export function ZoneFollowButton({
     <Button
       type="button"
       variant="ghost"
-      className="min-h-9 px-2"
+      className="ui-control px-2"
       disabled={disabled}
       title={label}
       aria-label={label}

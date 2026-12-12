@@ -10,7 +10,7 @@ import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { CopiesPage, type CopiesOrigin } from './copies-page';
 import { CopiesAddressRecovery } from './copies-address-recovery';
-import { copiesLocationSearch, matchesCopiesLocation, type CopiesQuery } from './copies-query';
+import { copiesLocationSearch, matchesInventory, type CopiesQuery } from './copies-query';
 import { useManagementCurrentOrigin } from './management-current-origin';
 import { useCopiesWindows } from './copies-windows/use-copies-windows';
 import {
@@ -42,10 +42,11 @@ function matches(value: CopiesCurrentRead | undefined, subject: string, address:
       (value.page.inventoryState !== 'forbidden' && value.page.selectedSubject.id === address.subjectId)) &&
     (value.page.kind ?? null) === address.kind &&
     (value.page.status ?? null) === address.status &&
+    value.page.platformId === address.platformId &&
     value.page.location === address.location &&
     value.page.locationState === address.locationState &&
     (value.page.requestedCursor ?? null) === address.cursor &&
-    value.page.copies.every((copy) => matchesCopiesLocation(copy.location, address)) &&
+    value.page.copies.every((copy) => matchesInventory(copy, address)) &&
     (!address.subjectId || value.page.copies.every((copy) => !copy.subject || copy.subject.id === address.subjectId))
   );
 }
@@ -250,7 +251,7 @@ function CurrentCopiesRead({
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+            className="ui-control"
             onClick={() => {
               if (origin.isCurrent()) void query.refetch();
             }}

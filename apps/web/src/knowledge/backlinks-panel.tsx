@@ -292,7 +292,7 @@ export function KnowledgeBacklinksPanel({
     moveTo(chooser.current ?? jump.current);
   }
   const back = (
-    <Button {...common} variant="ghost" onClick={returnToSources}>
+    <Button className="ui-control" {...common} variant="ghost" onClick={returnToSources}>
       {m.rwkbsource_return({}, options)}
     </Button>
   );
@@ -345,7 +345,7 @@ export function KnowledgeBacklinksPanel({
               <ul className="divide-y divide-border">
                 {notebooks.page.notebooks.map((row) => (
                   <li key={row.notebookId}>
-                    <Button {...common} variant="ghost" onClick={(event) => selectNotebook(row, event)}>
+                    <Button className="ui-control-sm" size="sm" {...common} variant="ghost" onClick={(event) => selectNotebook(row, event)}>
                       <bdi>{row.title}</bdi>
                     </Button>
                   </li>
@@ -365,26 +365,26 @@ export function KnowledgeBacklinksPanel({
           {notebooks.state === 'unavailable' && <p role="alert">{m.knowledge_navigation_unavailable({}, options)}</p>}
           <div className="flex flex-wrap gap-2">
             {notebooks.state === 'ready' && notebooks.page.next !== null && (
-              <Button {...common} onClick={(event) => void readNotebooks(notebooks.page.next, event)}>
+              <Button className="ui-control" {...common} onClick={(event) => void readNotebooks(notebooks.page.next, event)}>
                 {m.knowledge_navigation_more({}, options)}
               </Button>
             )}
             {notebooks.state === 'unavailable' && (
-              <Button {...common} onClick={(event) => void readNotebooks(notebooks.cursor, event)}>
+              <Button className="ui-control" {...common} onClick={(event) => void readNotebooks(notebooks.cursor, event)}>
                 {m.knowledge_navigation_retry({}, options)}
               </Button>
             )}
             {notebooks.state === 'changed' && (
-              <Button {...common} onClick={(event) => void readNotebooks(null, event)}>
+              <Button className="ui-control" {...common} onClick={(event) => void readNotebooks(null, event)}>
                 {m.knowledge_backlinks_restart({}, options)}
               </Button>
             )}
             {selection !== null && (
-              <Button {...common} onClick={(event) => selectNotebook(null, event)}>
+              <Button className="ui-control" {...common} onClick={(event) => selectNotebook(null, event)}>
                 {m.knowledge_backlinks_current_notebook({}, options)}
               </Button>
             )}
-            <Button {...common} onClick={dismissNotebooks}>
+            <Button className="ui-control" {...common} onClick={dismissNotebooks}>
               {m.editor_cancel({}, options)}
             </Button>
           </div>
@@ -425,13 +425,13 @@ export function KnowledgeBacklinksPanel({
                               <SelectTrigger
                                 id={relationshipId}
                                 ref={chooser}
-                                className="min-h-11 w-full min-w-0 scroll-mt-24 whitespace-normal text-start [overflow-wrap:anywhere] *:data-[slot=select-value]:line-clamp-none"
+                                className="w-full min-w-0 scroll-mt-24 whitespace-normal text-start [overflow-wrap:anywhere] *:data-[slot=select-value]:line-clamp-none"
                               >
                                 <SelectValue />
                               </SelectTrigger>
                               <SelectContent align="start">
                                 {choices.map(({ value, label }) => (
-                                  <SelectItem key={value} value={value} className="min-h-11 whitespace-normal">
+                                  <SelectItem key={value} value={value} className="whitespace-normal">
                                     {label}
                                   </SelectItem>
                                 ))}
@@ -588,18 +588,20 @@ export function KnowledgeBacklinksPanel({
                 <div className="flex flex-wrap gap-2">
                   {navigation.previous.length > 0 ? (
                     <Button
+                      className="ui-control"
                       {...common}
                       onClick={(event) => void read(previousKnowledgeHistoryPage(navigation), event)}
                     >
                       {m.knowledge_backlinks_previous({}, options)}
                     </Button>
                   ) : navigation.truncated ? (
-                    <Button {...common} onClick={(event) => void read(firstKnowledgeHistoryPage(), event)}>
+                    <Button className="ui-control" {...common} onClick={(event) => void read(firstKnowledgeHistoryPage(), event)}>
                       {m.knowledge_backlinks_restart({}, options)}
                     </Button>
                   ) : null}
                   {next !== null && (
                     <Button
+                      className="ui-control"
                       {...common}
                       onClick={(event) => void read(nextKnowledgeHistoryPage(navigation, next), event)}
                     >
@@ -615,7 +617,7 @@ export function KnowledgeBacklinksPanel({
             {view.state === 'unavailable' && (
               <>
                 <p role="alert">{m.knowledge_backlinks_unavailable({}, options)}</p>
-                <Button {...common} onClick={(event) => void read(view.navigation, event)}>
+                <Button className="ui-control" {...common} onClick={(event) => void read(view.navigation, event)}>
                   {m.knowledge_navigation_retry({}, options)}
                 </Button>
               </>

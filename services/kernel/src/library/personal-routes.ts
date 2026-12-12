@@ -276,8 +276,16 @@ function entryStateReviewSchema() {
     ),
   );
 }
+function copyPlatformFields() {
+  return {
+    platformId: t.Optional(t.Union([t.String({ format: 'uuid' }), t.Null()])),
+    externalItemId: t.Optional(t.Union([t.String({ maxLength: 200 }), t.Null()])),
+    platformAccount: t.Optional(t.Union([t.String({ maxLength: 200 }), t.Null()])),
+  };
+}
 function copyFields() {
   return memoizedValue(copyFields, () => ({
+    ...copyPlatformFields(),
     status: t.Optional(statusInput()),
     location: t.Optional(t.Union([t.String({ maxLength: 200 }), t.Null()])),
     source: t.Optional(t.Union([t.String({ maxLength: 200 }), t.Null()])),
@@ -331,6 +339,7 @@ function copySchema() {
       {
         id,
         subjectId: id,
+        ...copyPlatformFields(),
         kind: t.Optional(t.Union([libraryStoredVocabularySchema, t.Null()])),
         status: libraryStoredVocabularySchema,
         revision,
@@ -953,11 +962,19 @@ function shelfEntryView(entry: ShelfEntry) {
           },
   };
 }
-function copyView({ id, subjectId, kind, status, revision, location, source, acquiredOn, disposedOn, note }: Copy) {
+function copyView(copy: Copy) {
+  const { id, subjectId, kind, status, revision, location, source, acquiredOn, disposedOn, note } = copy;
   return {
     id,
     subjectId,
     ...(kind === undefined ? {} : { kind }),
+    ...(copy.platformId
+      ? {
+          platformId: copy.platformId,
+          externalItemId: copy.externalItemId ?? null,
+          platformAccount: copy.platformAccount ?? null,
+        }
+      : {}),
     status,
     revision,
     location,
@@ -1857,6 +1874,7 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
             subjectId: t.Optional(t.String({ format: 'uuid' })),
             kind: t.Optional(libraryVocabularyIdSchema),
             status: t.Optional(libraryVocabularyIdSchema),
+            platformId: t.Optional(t.String({ format: 'uuid' })),
             location: t.Optional(t.String({ maxLength: 200 })),
             locationState: t.Optional(t.Literal('unassigned')),
           },
@@ -1866,7 +1884,11 @@ export function personalLibraryRoutes(app: ReturnType<typeof definitionRoutes>, 
           200: t.Object(
             {
               copies: t.Array(
-                embedded(copySchema(), { ...subjectFields(), context: t.Optional(copyListContextSchema()) }),
+                embedded(copySchema(), {
+                  ...subjectFields(),
+                  platformLabel: t.Optional(t.String()),
+                  context: t.Optional(copyListContextSchema()),
+                }),
               ),
               next: nullable,
               filterOptions: copyInventorySchema(),

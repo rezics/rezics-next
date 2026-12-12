@@ -8,13 +8,13 @@ function Example(args: SelectionBarProps) {
   const selection = useSelection({ ids: ['One', 'Two', 'Three'] });
   return (
     <div>
-      <Button onClick={() => selection.enter()}>Select</Button>
+      <Button className="ui-control" onClick={() => selection.enter()}>Select</Button>
       {['One', 'Two', 'Three'].map((id) => (
         <div key={id}>
           <a href="#item" {...selection.bind(id)}>
             {id}
           </a>
-          <button aria-label={`Select ${id}`} onClick={() => selection.toggle(id)}>
+          <button className="ui-touch-target" aria-label={`Select ${id}`} onClick={() => selection.toggle(id)}>
             □
           </button>
           {selection.isSelected(id) && ' selected'}
@@ -24,7 +24,7 @@ function Example(args: SelectionBarProps) {
         <SelectionBar
           {...args}
           count={selection.selected.size}
-          actions={<Button onClick={selection.selectAll}>All</Button>}
+          actions={<Button className="ui-control" onClick={selection.selectAll}>All</Button>}
           onCancel={() => {
             selection.exit();
             args.onCancel();
@@ -105,7 +105,7 @@ export const CompactSelection: Story = {
 const reviewSelection = fn();
 
 export const PrimaryActionOnly: Story = {
-  args: { count: 2, primaryAction: <Button onClick={reviewSelection}>Review selection</Button> },
+  args: { count: 2, primaryAction: <Button className="ui-control" onClick={reviewSelection}>Review selection</Button> },
   render: (args) => <SelectionBar {...args} />,
   async play({ canvasElement }) {
     const bar = within(within(canvasElement).getByRole('region', { name: 'Shelf selection' }));

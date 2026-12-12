@@ -74,7 +74,7 @@ export function FollowingReadingRow({
           {controls}
           <Button
             data-following-inspect=""
-            className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9"
+            className="ui-control"
             variant={selected ? 'secondary' : 'ghost'}
             disabled={disabled}
             aria-disabled={suspended || undefined}

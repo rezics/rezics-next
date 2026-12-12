@@ -225,11 +225,12 @@ export function ProviderContextChoiceField({
             )}
           </div>
           {open ? (
-            <Button type="button" variant="ghost" onClick={cancel}>
+            <Button className="ui-control" type="button" variant="ghost" onClick={cancel}>
               {m.prq_cancel({}, o)}
             </Button>
           ) : (
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               data-choice-focus="change"
@@ -274,10 +275,11 @@ export function ProviderContextChoiceField({
                 }}
               />
             </Field>
-            <Button type="button" variant="outline" onClick={() => void search()}>
+            <Button className="ui-control" type="button" variant="outline" onClick={() => void search()}>
               {m.provider_scope_find({}, o)}
             </Button>
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               disabled={selected?.id === globalReviewContext}
@@ -288,7 +290,7 @@ export function ProviderContextChoiceField({
           </div>
           {!selected && <p className="text-sm text-muted-foreground">{m.provider_scope_help({}, o)}</p>}
           {!page && pages.length > 0 && phase !== 'loading' && (
-            <Button type="button" variant="outline" onClick={() => void search(pages)}>
+            <Button className="ui-control" type="button" variant="outline" onClick={() => void search(pages)}>
               {m.rwqueuechoice_resume({}, o)}
             </Button>
           )}
@@ -332,6 +334,7 @@ export function ProviderContextChoiceField({
                         <span className="text-sm font-medium">{m.setup_context_selected({}, o)}</span>
                       ) : (
                         <Button
+                          className="ui-control"
                           type="button"
                           variant="outline"
                           aria-label={m.rwqueuechoice_choose({ label: context.label }, o)}
@@ -349,7 +352,7 @@ export function ProviderContextChoiceField({
               </ul>
               <div className="flex flex-wrap justify-between gap-2">
                 {pages.length > 1 && (
-                  <Button type="button" variant="outline" onClick={() => void search(pages.slice(0, -1))}>
+                  <Button className="ui-control" type="button" variant="outline" onClick={() => void search(pages.slice(0, -1))}>
                     {m.rwqueuechoice_previous({}, o)}
                   </Button>
                 )}
@@ -357,7 +360,7 @@ export function ProviderContextChoiceField({
                   <Button
                     type="button"
                     variant="outline"
-                    className="ms-auto"
+                    className="ui-control ms-auto"
                     onClick={() => void search([...pages.slice(-4), page.next!])}
                   >
                     {m.setup_context_next({}, o)}

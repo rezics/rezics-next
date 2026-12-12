@@ -214,7 +214,7 @@ function ReviewFieldsVisit({
             type="button"
             variant="link"
             size="sm"
-            className="h-auto min-h-6 whitespace-normal"
+            className="ui-control-sm"
             aria-busy={refreshingVote}
             disabled={disabled || refreshingVote || !current() || !editable()}
             onClick={() => void refreshCurrentVote()}

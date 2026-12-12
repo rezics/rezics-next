@@ -33,7 +33,7 @@ export function WideDocumentTable({
         <Button
           type="button"
           variant="outline"
-          className="max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
+          className="ui-control text-start"
           onClick={(event) =>
             onInspect({ kind: 'table', descriptor, children, caption, language, direction }, event.currentTarget)
           }
@@ -125,7 +125,7 @@ export function TableInspectionView({
         <Button
           type="button"
           variant="outline"
-          className="max-w-full whitespace-normal text-start [overflow-wrap:anywhere]"
+          className="ui-control text-start"
           onClick={selectCells}
         >
           {m.editor_table_select_table({}, options)}

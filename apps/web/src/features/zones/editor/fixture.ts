@@ -1,4 +1,6 @@
 import { createKernelClient } from '@rezics/client';
+import recorded from '../../../kernel/recorded/definitions-release.json';
+import { conditionMetadata } from '../../../search/condition-editor-model';
 import type { Release } from '../../../subject/definitions';
 import { staticZoneHomeFake } from '../../../zones/static-fakes';
 import { collections, loadConfiguration, mutate, preview } from './api';
@@ -25,10 +27,9 @@ export function zoneEditorFixture() {
     mounts: [],
   };
   const release: Release = {
-    digest: 'fixture-release',
-    types: {},
-    properties: {},
-    filters: { 'books/fiction': { filter: { type: 'schema:Book' } } },
+    ...(recorded.release as Release),
+    digest: recorded.digest,
+    filters: { 'books/fiction': { filter: { type: { in: ['schema:Book'] } } } },
   };
   const calls: Pick<Request, 'url' | 'headers' | 'method' | 'json'>[] = [];
   const mode = {
@@ -253,7 +254,7 @@ export function zoneEditorFixture() {
     resource: { kind: 'ready', value: structuredClone(resource) },
     permissions: { configure: true, publish: true, available: true },
     options: {
-      scopes: { kind: 'ready', value: { release: release.digest!, ids: Object.keys(release.filters!) } },
+      scopes: { kind: 'ready', value: { metadata: conditionMetadata(release), ids: Object.keys(release.filters!) } },
       collections: {
         kind: 'ready',
         value: { items: [{ id: '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e88', title: 'Reading list' }], next: null },

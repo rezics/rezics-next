@@ -143,6 +143,7 @@
   "auth_device_code": "裝置代碼",
   "auth_device_code_hint": "請輸入要連線的裝置上顯示的代碼。",
   "auth_device_code_unusable": "這組代碼無效、已過期或已使用。請檢查裝置上顯示的代碼。",
+  "auth_device_copy_list": "查看個人資料庫中的私人藏品清單與詳細資料",
   "auth_device_collection_read": "讀取收藏集與其中的項目",
   "auth_device_denied": "已拒絕裝置登入。",
   "auth_device_footprint_read": "讀取你的足跡",

@@ -78,6 +78,7 @@ export function BookOutlineImport({
     <div className="studio-stack">
       <div>
         <Button
+          className="ui-control"
           ref={trigger}
           type="button"
           variant="outline"
@@ -165,15 +166,16 @@ export function BookOutlineImport({
               </fieldset>
             ) : null}
             <div className="studio-action-row">
-              <Button type="button" variant="outline" disabled={disabled || !text.trim()} onClick={preview}>
+              <Button className="ui-control" type="button" variant="outline" disabled={disabled || !text.trim()} onClick={preview}>
                 {m.studio_workspace_outline_import_preview({}, options)}
               </Button>
               {review && current ? (
-                <Button type="button" disabled={disabled || !selected.size} onClick={approve}>
+                <Button className="ui-control" type="button" disabled={disabled || !selected.size} onClick={approve}>
                   {m.studio_workspace_outline_import_apply({ count: selected.size }, options)}
                 </Button>
               ) : null}
               <Button
+                className="ui-control"
                 type="button"
                 variant="ghost"
                 onClick={() => {

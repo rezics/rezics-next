@@ -77,7 +77,7 @@ export function ImportReviewHeader({
   );
 }
 
-const actionClass = 'h-auto min-h-11 max-w-full shrink whitespace-normal [overflow-wrap:anywhere]';
+const actionClass = 'ui-control shrink';
 
 export function ImportPageNavigation({
   position,

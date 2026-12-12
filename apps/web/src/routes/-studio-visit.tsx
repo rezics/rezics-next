@@ -436,7 +436,7 @@ function StudioAccountVisit({
           {m.own_drafts_title({}, { locale })}
         </h2>
         <p role="alert">{loaded.message}</p>
-        <Button type="button" variant="outline" onClick={() => setAttempt((value) => value + 1)}>
+        <Button className="ui-control" type="button" variant="outline" onClick={() => setAttempt((value) => value + 1)}>
           {m.rw_studio_retry_drafts({}, { locale })}
         </Button>
       </section>
@@ -718,7 +718,7 @@ function BookStudioVisit({
   if (!opened) return <StudioPreparing />;
   const recovery = (
     <>
-      <Button type="button" variant="outline" onClick={() => setAttempt((value) => value + 1)}>
+      <Button className="ui-control" type="button" variant="outline" onClick={() => setAttempt((value) => value + 1)}>
         {m.studio_books_retry({}, { locale })}
       </Button>
       {error?.kind === 'unavailable' ? <BookPublicationTools owner={opened} locale={locale} bounded /> : null}

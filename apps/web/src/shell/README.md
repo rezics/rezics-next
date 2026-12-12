@@ -255,8 +255,15 @@ controls remain reachable on standalone phones with hidden bottom tabs. Session 
 visible beside the sign-in anchor.
 
 Below 1024px, the platform header gives identity and account controls the first row and search the full second
-row. Desktop uses flexible side columns around the search entrance. The [Zone header](#zone-navigation)
-has a separate layout.
+row. The single desktop row is at least 64px high including its divider. Search centers its 36px control in
+a 40px slot and keeps that centerline when suggestions open. The adjacent actions use the same 36px height
+with a 32px portrait inside the account trigger. Labels may wrap and grow the row. The [Zone header](#zone-navigation)
+reserves room for both its overflow button and the compact search trigger.
+
+Account, Create and Zone panels use [Menu rows](../../../../packages/ui/README.md#menu) for links, actions and
+disclosures. Help and status messages remain separate. Sidebar destinations keep their 40px minimum and 8px
+corners. Below 768px or with a coarse pointer, reserve at least 44px in both directions for each target.
+Escape returns focus to the opener. Following a link hands focus to its destination.
 
 The shell measures both header and phone navigation. `--shell-header-height` offsets heading and recovery anchors.
 The desktop rail sticks to the visible header and scrolls within the remaining viewport height. The phone bar

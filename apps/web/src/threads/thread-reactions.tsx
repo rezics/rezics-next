@@ -509,6 +509,7 @@ function ReactionCaller({
         <>
           <span role="status">{failed}</span>
           <Button
+            className="ui-control-sm"
             ref={retryButton}
             type="button"
             variant="outline"
@@ -520,6 +521,7 @@ function ReactionCaller({
           </Button>
           {allowDiscard ? (
             <Button
+              className="ui-control-sm"
               type="button"
               variant="ghost"
               size="sm"

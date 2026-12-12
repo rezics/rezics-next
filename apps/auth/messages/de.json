@@ -143,6 +143,7 @@
   "auth_device_code": "Gerätecode",
   "auth_device_code_hint": "Gib den Code ein, der auf dem Gerät angezeigt wird, das du verbinden möchtest.",
   "auth_device_code_unusable": "Dieser Code ist ungültig, abgelaufen oder wurde bereits verwendet. Prüfe den Code auf deinem Gerät.",
+  "auth_device_copy_list": "Private Exemplare in deiner Bibliothek und ihre Details auflisten",
   "auth_device_collection_read": "Sammlungen und ihre Einträge lesen",
   "auth_device_denied": "Geräteanmeldung abgelehnt.",
   "auth_device_footprint_read": "Deine Footprints lesen",

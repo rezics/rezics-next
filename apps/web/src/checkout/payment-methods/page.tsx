@@ -224,11 +224,11 @@ function PaymentMethodsWorkspace({
   const methods = list?.methods ?? [];
 
   return (
-    <article className="mx-auto w-full min-w-0 max-w-3xl space-y-6 pb-12 wrap-anywhere [&_button:not([role=checkbox])]:h-auto [&_button:not([role=checkbox])]:min-h-10 [&_button]:max-w-full [&_button]:whitespace-normal">
+    <article className="mx-auto w-full min-w-0 max-w-3xl space-y-6 pb-12 wrap-anywhere">
       <header className="space-y-2">
         <a
           href={`/${getLocale()}/settings#account`}
-          className="inline-flex min-h-9 items-center gap-2 text-sm text-muted-foreground hover:text-foreground hover:underline"
+          className="inline-flex ui-control items-center gap-2 text-sm text-muted-foreground hover:text-foreground hover:underline"
         >
           <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
           {m.payment_methods_back()}
@@ -241,6 +241,7 @@ function PaymentMethodsWorkspace({
           <AlertDescription className="space-y-2">
             <p>{m.payment_methods_list_unavailable()}</p>
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               onClick={() => {
@@ -269,7 +270,7 @@ function PaymentMethodsWorkspace({
             >
               {!showSetup && (
                 <CollapsibleTrigger
-                  render={<Button type="button" disabled={disabled} variant={adding ? 'outline' : 'default'} />}
+                  render={<Button className="ui-control" type="button" disabled={disabled} variant={adding ? 'outline' : 'default'} />}
                 >
                   {!adding && <Plus aria-hidden="true" />}
                   {adding ? m.payment_methods_cancel() : m.payment_methods_add_title()}
@@ -302,6 +303,7 @@ function PaymentMethodsWorkspace({
                           </p>
                         )}
                         <Button
+                          className="ui-control"
                           type="button"
                           variant="outline"
                           disabled={disabled}
@@ -325,6 +327,7 @@ function PaymentMethodsWorkspace({
                           <label htmlFor={consentId}>{m.payment_methods_consent()}</label>
                         </div>
                         <Button
+                          className="ui-control"
                           type="button"
                           disabled={disabled || !consent}
                           onClick={() => {
@@ -393,7 +396,7 @@ function MethodRow({
       <li className="flex flex-wrap items-center justify-between gap-3 py-3">
         <span>{m.payment_methods_removing()}</span>
         {remove ? (
-          <Button type="button" variant="outline" disabled={disabled} onClick={remove}>
+          <Button className="ui-control" type="button" variant="outline" disabled={disabled} onClick={remove}>
             {m.payment_methods_retry_removal()}
           </Button>
         ) : null}
@@ -421,6 +424,7 @@ function MethodRow({
           <AlertDialogTrigger
             render={
               <Button
+                className="ui-control"
                 type="button"
                 variant="outline"
                 disabled={disabled}
@@ -438,8 +442,9 @@ function MethodRow({
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel>{m.payment_methods_cancel()}</AlertDialogCancel>
+              <AlertDialogCancel className="ui-control">{m.payment_methods_cancel()}</AlertDialogCancel>
               <AlertDialogAction
+                className="ui-control"
                 variant="destructive"
                 disabled={disabled}
                 onClick={() => {

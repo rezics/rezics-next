@@ -55,8 +55,7 @@ export type CatalogueFileTransport = {
   review: (property: string, session?: string) => CandidateTransport;
 };
 
-const actionClass =
-  'h-auto min-h-9 pointer-coarse:min-h-11 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]';
+const actionClass = 'ui-control justify-start text-start';
 function relationSlot(row: FileRow, stream: FileStream): RelationSlot | undefined {
   if (!row.statement) return;
   const statement = relationDraft(row.statement);
@@ -340,7 +339,7 @@ function CatalogueFileProfileLive({
                       type="button"
                       size="sm"
                       variant="outline"
-                      className={actionClass}
+                      className="ui-control-sm justify-start text-start"
                       disabled={busy}
                       onClick={(event) => void load({}, event)}
                     >
@@ -480,7 +479,7 @@ function CatalogueFileProfileLive({
                                       type="button"
                                       size="sm"
                                       variant="outline"
-                                      className={actionClass}
+                                      className="ui-control-sm justify-start text-start"
                                       disabled={busy}
                                       aria-expanded={selected}
                                       onClick={(event) => {
@@ -499,7 +498,7 @@ function CatalogueFileProfileLive({
                                         type="button"
                                         variant="outline"
                                         size="sm"
-                                        className={actionClass}
+                                        className="ui-control-sm justify-start text-start"
                                         disabled={busy || !!draft}
                                         onClick={(event) => {
                                           if (running.current || draft || !slice.active() || !row.statement) return;

@@ -1,5 +1,6 @@
 import {
   bundledPluginManifests,
+  parseInstallSource,
   type BundledHostCommand,
   type BundledPluginId,
   type HostCommandDeclaration,
@@ -200,6 +201,7 @@ export async function runAutomation(
         ...('workingDirectory' in input && { workingDirectory: text(input.workingDirectory, 32_767) }),
         ...('saveDirectory' in input && { saveDirectory: text(input.saveDirectory, 32_767) }),
         ...('subjectId' in input && { subjectId: text(input.subjectId, 36) }),
+        ...('installSource' in input && { installSource: parseInstallSource(input.installSource) }),
       });
       return { value, installedChanged: true };
     }

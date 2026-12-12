@@ -359,7 +359,7 @@ function FollowControlState({
           <Menu
             title={menuTitle}
             trigger={
-              <Button variant="ghost" size="icon-sm" aria-label={menuTitle} disabled={disabled}>
+              <Button className="ui-touch-target" variant="ghost" size="icon-sm" aria-label={menuTitle} disabled={disabled}>
                 <EllipsisIcon aria-hidden="true" />
               </Button>
             }
@@ -367,6 +367,7 @@ function FollowControlState({
           />
         ) : (
           <Button
+            className="ui-control"
             type="button"
             variant="outline"
             disabled={disabled}
@@ -395,6 +396,7 @@ function FollowControlState({
         <>
           {onReview ? (
             <Button
+              className="ui-control"
               type="button"
               variant="ghost"
               disabled={reviewing}
@@ -411,6 +413,7 @@ function FollowControlState({
               </p>
               {canRemove ? (
                 <Button
+                  className="ui-control"
                   type="button"
                   variant="ghost"
                   aria-label={accessibleLabel(m.library_follow_conflict_recovery_remove({}, options))}
@@ -438,7 +441,7 @@ function FollowControlState({
         !(unavailableOnUnknownWrite && intent.current) &&
         current.state !== 'ready' &&
         current.state !== 'pending' ? (
-        <Button type="button" variant="ghost" disabled={pending} onClick={onRetry}>
+        <Button className="ui-control" type="button" variant="ghost" disabled={pending} onClick={onRetry}>
           {m.library_follow_retry({}, options)}
         </Button>
       ) : null}

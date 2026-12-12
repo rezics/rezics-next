@@ -11,7 +11,7 @@ import {
 } from './edit-conflict-inspection';
 
 export const conflictActionClassName =
-  'h-auto min-h-7 max-w-full shrink text-start leading-snug whitespace-normal [overflow-wrap:anywhere]';
+  'ui-control shrink text-start leading-snug';
 
 function kindLabel(kind: ConflictSectionKind): string {
   switch (kind) {

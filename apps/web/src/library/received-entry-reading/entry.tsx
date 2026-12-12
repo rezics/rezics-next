@@ -101,7 +101,7 @@ export function ReceivedEntryRecord({
               href={workHref}
               className={buttonVariants({
                 variant: 'outline',
-                className: 'h-auto min-h-7 whitespace-normal break-words',
+                className: 'ui-control',
               })}
               aria-label={m.library_entry_reading_open_work_named({ title: title!.text }, options)}
               data-received-entry-work-destination=""
@@ -120,7 +120,7 @@ export function ReceivedEntryRecord({
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-7 max-w-full whitespace-normal break-words"
+              className="ui-control"
               aria-label={m.library_entry_reading_open_progress_named({ title: title!.text }, options)}
               data-received-entry-progress-destination=""
               onClick={() => {

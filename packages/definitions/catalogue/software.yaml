@@ -12,21 +12,23 @@ imports:
   - gallery
 classes:
   SoftwareApplication:
-    is_a: Thing
+    is_a: DistributableSoftware
     class_uri: schema:SoftwareApplication
     description: An independently identified software application.
     exact_mappings:
       - wd:Q166142
     slots:
+      - clientOf
       - galleryImage
       - galleryVideo
       - softwareLicense
       - currentSoftwareRelease
     annotations:
+      facets: distributedOn clientOf
       cover_ratio: 5:7
       schema_org_type: https://schema.org/SoftwareApplication
   SoftwareRelease:
-    is_a: Thing
+    is_a: DistributableSoftware
     class_uri: rezics:SoftwareRelease
     description: An independently identified upstream release of an application.
     slots:
@@ -35,6 +37,7 @@ classes:
       - datePublished
       - softwareLicense
     annotations:
+      facets: distributedOn
       schema_org_type: https://schema.org/Thing
 slots:
   releaseOfSoftware:

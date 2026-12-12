@@ -56,6 +56,41 @@ still use the structural IRI check. Every stored schema still visits every patte
 sources use the current checker with the existing per-validation deduplication. Reader initialization
 retains no release, caller data or published authority. Publication and injected hosts are unchanged.
 
+## Platforms and distribution
+
+A `rezics:Platform` is a service with its own Subject page. Operators, client applications and works
+use three directed associations. The platform points to its operating organizations with
+`rezics:operatedBy`. An application can identify the platforms it connects to with `rezics:clientOf`.
+A work, edition, release or application points to each service listing it with `rezics:distributedOn`.
+`schema:gamePlatform` still means a runtime environment. A publisher credit, client, external URL,
+personal Copy or local installation cannot establish a public listing.
+
+Record the listing on its exact holder. Qualify it with the platform's public item ID
+(`rezics:platformItemId`), HTTPS product page (`rezics:purchaseUrl`), listing language
+(`schema:inLanguage`) and market (`rezics:market`, an administrative area) when known.
+Each qualifier can occur once per statement. The platform and optional market identify the relation slot.
+Separate versions and formats can have their own Edition or Release. Multiple selections may share
+one slot. Removing a superseded listing uses the normal Context selection. Unlisting has no effect
+on someone's holdings or files. A link can be absent, including on a free distribution.
+
+A public game index combines the VideoGame Type with an item filter on `rezics:distributedOn`.
+Choose the Platform Subject ID in the catalogue being edited. A Zone stores this condition on a
+TypeList within the released `game/all` scope. No platform name or deployment-specific ID ships
+in a saved Definitions filter. The same property, filter and inverse reader work for other media.
+The released `catalogue/*` scopes let a Zone include platforms, organizations, people, software,
+music, television seasons and episodes, and concepts. A topic glossary can narrow Concepts by scheme or broader concept.
+
+All bundled listing types accept [private Copies](../../docs/library-and-collections.md).
+The eleven types with tracking profiles retain their existing states, units and kinds. For
+anime releases, manga, series, music and software the shared `catalogue.copies` profile provides
+only physical and digital holdings. A Copy points to exactly the recorded Subject. Owning a series
+does not add its constituent volumes, and a work's release cannot inherit that work's holdings.
+
+The name REZICS confers no authority. The platform and its listings use ordinary Subjects. Only
+[Commerce](../../docs/commerce.md) supplies a native purchase action. An external store link
+remains external even when its label matches an internal service. A [Zone](../../docs/zones.md)
+can present a publisher's catalogue without owning the seller, offers or delivery.
+
 ## Semantic language selection
 
 The pure `@rezics/definitions/language` entry also exports `canonicalLanguageKey` and
@@ -182,7 +217,7 @@ all eight forward/inverse labels. Existing references, citation policy, Context 
 and adoption apply; no mandatory citation, Concept creation, focus bridge or qualifier is added.
 
 Decision: Comparative Works use the shared sourced Work-association lifecycle, while Concept
-classification remains independent. The current 17-facet cap preserves both `wdt:P179` and the
+classification remains independent. The current 18-facet cap preserves `wdt:P179`, distribution and the
 comparison facet on VideoGame Works; historical snapshots retain their original 16-facet data and bytes.
 
 Source inventory mappings may declare `inverse: true`: `term` names the
@@ -617,15 +652,10 @@ the report, only when actually asserted. Existing language, date, format and cre
 retain their actual scope, source precision and qualifiers; do not copy work facts
 onto releases. Source-record `schema:version` is never a cut/edition label.
 
-For first public release, this catalogue subject appears in its **work page's
-releases/editions view** and can be curated in Collections. AnimeRelease has **no
-library profile**; typed tracking stays on the anime work. The existing eleven
-profile contracts remain unchanged. There is no Book/game/movie fallback or runtime
-inference. A release-level profile is a later separately specified addition. Generic
-label/curation capability retains existing owner rules and invents no automatic
-state, session or holding. The capability manifest must explain inapplicable release
-typed-state cells explicitly while retaining catalogue, page, curated, mounted and
-TypeList coverage and the rest of the anime vertical.
+A publication appears in its work's releases/editions view and can be curated in Collections.
+An AnimeRelease accepts a personal Copy through `catalogue.copies`. Entry state and watching
+progress stay on the specific anime work, season or episode. A label, listing or curated
+membership alone never adds a Copy or starts a viewing session.
 
 Before subsequent release implementation, register the required native API/grain case:
 actual released type and labels in all eight locales, saved filters, Context defaults
@@ -821,7 +851,7 @@ Source conventions:
   release definition. That fourth kind is a code: an identifier such as a language
   tag. A `string` without a pattern, and every other datatype, is refused at the
   same pointer and code as any other unfilterable facet. A slot may appear only
-  once in the inheritance chain, and a current type may have at most 17 facets. Historical release bytes and pins
+  once in the inheritance chain, and a current type may have at most 18 facets. Historical release bytes and pins
   remain unchanged. The type
   itself is always a facet and is not listed in this annotation.
 - A type's `bases` list contains its `is_a` ancestors that declare `class_uri`,

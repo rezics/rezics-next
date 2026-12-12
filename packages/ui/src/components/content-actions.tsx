@@ -72,7 +72,7 @@ export function ContentActionTrigger(props: Omit<ComponentProps<typeof Button>, 
       type="button"
       size="icon-sm"
       variant="ghost"
-      className="rounded-sm bg-transparent shadow-none pointer-coarse:min-h-11 pointer-coarse:size-11"
+      className="ui-touch-target"
       {...props}
       data-slot="content-action-trigger"
     >
@@ -290,8 +290,9 @@ export function ContentActions(props: ContentActionsProps) {
                 </p>
               ) : null}
               <AlertDialogFooter>
-                <AlertDialogCancel disabled={deletePending}>{labels.cancel}</AlertDialogCancel>
+                <AlertDialogCancel className="ui-control" disabled={deletePending}>{labels.cancel}</AlertDialogCancel>
                 <AlertDialogAction
+                  className="ui-control"
                   aria-busy={deletePending}
                   disabled={deletePending}
                   onClick={confirmDelete}

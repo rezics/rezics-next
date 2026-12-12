@@ -7,7 +7,7 @@ import { PageHeading } from '../shell/page-heading';
 import { copiesSubjectId, type CopiesAddress } from './copies-query';
 import { submitExactCopyLocation } from './copy-inventory-filters';
 
-const controlWrap = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const controlWrap = 'ui-control';
 
 /** Read-only GET navigation: correction never submits or changes a copy command. */
 export function CopiesAddressRecovery({ address, current }: { address: CopiesAddress; current: () => boolean }) {
@@ -15,10 +15,11 @@ export function CopiesAddressRecovery({ address, current }: { address: CopiesAdd
   const subjectIssue = address.issue === 'subject';
   const kindIssue = address.issue === 'kind';
   const statusIssue = address.issue === 'status';
-  const locationIssue = address.issue === 'location';
+  const locationIssue = address.issue === 'location' || address.issue === 'platform';
   const filterIssue = kindIssue || statusIssue;
   const path = `/${address.locale}/library/copies`;
   const restart = new URLSearchParams();
+  if (address.issue !== 'platform' && address.platformId) restart.set('platformId', address.platformId);
   if (!subjectIssue && address.subjectId) restart.set('subjectId', address.subjectId);
   if (!kindIssue && address.kind) restart.set('kind', address.kind);
   if (!statusIssue && address.status) restart.set('status', address.status);
@@ -64,6 +65,7 @@ export function CopiesAddressRecovery({ address, current }: { address: CopiesAdd
           {!subjectIssue && address.subjectId ? (
             <input type="hidden" name="subjectId" value={address.subjectId} />
           ) : null}
+          {address.platformId ? <input type="hidden" name="platformId" value={address.platformId} /> : null}
           {!kindIssue && address.kind ? <input type="hidden" name="kind" value={address.kind} /> : null}
           {!statusIssue && address.status ? <input type="hidden" name="status" value={address.status} /> : null}
           {address.location !== undefined ? <input type="hidden" name="location" value={address.location} /> : null}

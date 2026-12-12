@@ -87,7 +87,7 @@ export function CommunityReaderStatus({
     <div className="mb-4 flex flex-wrap items-baseline gap-2 text-sm">
       <p role="status">{status === 'loading' ? m.realm_membership_loading() : m.realm_membership_unavailable()}</p>
       {status === 'unavailable' ? (
-        <Button type="button" variant="outline" size="sm" onClick={() => void refetch()}>
+        <Button className="ui-control-sm" type="button" variant="outline" size="sm" onClick={() => void refetch()}>
           {m.realm_membership_retry()}
         </Button>
       ) : null}

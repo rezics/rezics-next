@@ -21,7 +21,7 @@ export function CreatorOfferInspectionTrigger({
     <Button
       type="button"
       variant="outline"
-      className="h-auto min-h-10 max-w-full whitespace-normal text-start"
+      className="ui-control text-start"
       aria-label={m.creator_inspect_trigger_label({ title: offer.title, id: offer.id, revision: offer.revision })}
       aria-expanded={reading.selected(offer)}
       aria-controls={reading.inspectionId}
@@ -81,7 +81,7 @@ export function CreatorOfferInspection({
         <header className="min-w-0 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <p className="text-sm font-medium text-muted-foreground">{m.creator_inspect_heading()}</p>
-            <Button type="button" variant="outline" onClick={() => reading.close()}>
+            <Button className="ui-control" type="button" variant="outline" onClick={() => reading.close()}>
               {m.creator_inspect_close()}
             </Button>
           </div>
@@ -146,7 +146,7 @@ export function CreatorOfferInspection({
               {canManage && (
                 <Button
                   type="button"
-                  className="h-auto min-h-11 max-w-full whitespace-normal text-start sm:min-h-9"
+                  className="ui-control text-start"
                   onClick={reading.focusManagement}
                 >
                   {m.creator_inspect_go_management()}
@@ -157,7 +157,7 @@ export function CreatorOfferInspection({
                   href={publicHref}
                   className={buttonVariants({
                     variant: 'outline',
-                    className: 'h-auto min-h-11 whitespace-normal sm:min-h-9',
+                    className: 'ui-control',
                   })}
                 >
                   {m.creator_inspect_public_offer()}

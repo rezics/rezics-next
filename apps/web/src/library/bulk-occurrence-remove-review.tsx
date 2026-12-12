@@ -73,7 +73,7 @@ export function BulkOccurrenceRemoveJourneyControls({
   return (
     <section className="space-y-3" aria-live="polite" data-bulk-occurrence-remove-operation>
       {state.phase === 'review' ? (
-        <Button type="button" variant="outline" disabled={!canWrite || busy} onClick={onPreview}>
+        <Button className="ui-control" type="button" variant="outline" disabled={!canWrite || busy} onClick={onPreview}>
           {m.library_bulk_occurrence_remove_preview()}
         </Button>
       ) : null}
@@ -81,7 +81,7 @@ export function BulkOccurrenceRemoveJourneyControls({
       {state.phase === 'preview_uncertain' ? (
         <div className="space-y-2">
           <p role="status">{m.library_bulk_occurrence_remove_preview_uncertain()}</p>
-          <Button type="button" variant="outline" disabled={!canWrite || busy} onClick={onRetryPreview}>
+          <Button className="ui-control" type="button" variant="outline" disabled={!canWrite || busy} onClick={onRetryPreview}>
             {m.library_bulk_occurrence_remove_retry_preview()}
           </Button>
         </div>
@@ -89,7 +89,7 @@ export function BulkOccurrenceRemoveJourneyControls({
       {state.phase === 'previewed' ? (
         <div className="space-y-2">
           <p role="status">{m.library_bulk_occurrence_remove_preview_ready()}</p>
-          <Button type="button" variant="destructive" disabled={!canWrite || busy} onClick={onConfirm}>
+          <Button className="ui-control" type="button" variant="destructive" disabled={!canWrite || busy} onClick={onConfirm}>
             {m.library_bulk_occurrence_remove_confirm()}
           </Button>
         </div>
@@ -98,7 +98,7 @@ export function BulkOccurrenceRemoveJourneyControls({
       {state.phase === 'confirmation_uncertain' ? (
         <div className="space-y-2">
           <p role="status">{m.library_bulk_occurrence_remove_confirmation_uncertain()}</p>
-          <Button type="button" variant="outline" disabled={!canWrite || busy} onClick={onRetryConfirm}>
+          <Button className="ui-control" type="button" variant="outline" disabled={!canWrite || busy} onClick={onRetryConfirm}>
             {m.library_bulk_occurrence_remove_retry_confirmation()}
           </Button>
         </div>
@@ -107,7 +107,7 @@ export function BulkOccurrenceRemoveJourneyControls({
       {readFailure ? (
         <div className="space-y-2">
           <p role="status">{m.library_bulk_occurrence_remove_read_error()}</p>
-          <Button type="button" variant="outline" disabled={busy} onClick={onRead}>
+          <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={onRead}>
             {m.library_bulk_occurrence_remove_read_results()}
           </Button>
         </div>
@@ -118,7 +118,7 @@ export function BulkOccurrenceRemoveJourneyControls({
         </p>
       ) : null}
       {operation && !state.read && state.phase !== 'previewed' ? (
-        <Button type="button" variant="outline" disabled={busy} onClick={onRead}>
+        <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={onRead}>
           {m.library_bulk_occurrence_remove_read_results()}
         </Button>
       ) : null}
@@ -137,11 +137,11 @@ export function BulkOccurrenceRemoveJourneyControls({
           </ol>
           {outcomes.length === 0 ? <p>{m.library_bulk_recovery_empty()}</p> : null}
           {next ? (
-            <Button type="button" variant="outline" disabled={busy} onClick={() => onReadMore(next)}>
+            <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={() => onReadMore(next)}>
               {m.library_bulk_occurrence_remove_read_more()}
             </Button>
           ) : null}
-          <Button type="button" variant="outline" disabled={busy} onClick={onRead}>
+          <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={onRead}>
             {m.library_bulk_occurrence_remove_read_results()}
           </Button>
         </>

@@ -43,7 +43,7 @@ function InboxNotices({ viewer }: { viewer: AchievementViewer }) {
         renderProofLink={({ key, version, proofId, title }) => (
           <Link
             aria-label={`${title} · ${m.rwproofreturn_heading()}`}
-            className="inline-flex min-h-11 min-w-0 items-center font-medium text-primary underline underline-offset-4"
+            className="inline-flex ui-control min-w-0 items-center font-medium text-primary underline underline-offset-4"
             search={{ key, version: String(version), proofId }}
             to="/achievements"
             preload={false}
@@ -53,7 +53,7 @@ function InboxNotices({ viewer }: { viewer: AchievementViewer }) {
         )}
       />
       <a
-        className="inline-flex min-h-11 w-fit items-center text-sm font-medium text-primary underline underline-offset-4"
+        className="inline-flex ui-control w-fit items-center text-sm font-medium text-primary underline underline-offset-4"
         href={localizeHref('/achievements')}
       >
         {m.rwproofreturn_all()}

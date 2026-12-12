@@ -248,6 +248,7 @@ function EntryMenu({
       {...(triggerSlot !== undefined ? { triggerSlot } : {})}
       trigger={
         <Button
+          className="ui-touch-target"
           variant={trigger.variant}
           size={triggerSlot ? 'icon-xs' : 'icon-sm'}
           disabled={!controls.hydrated || controls.pending}
@@ -344,6 +345,7 @@ function ShelfSelectionBar({
       <div className="flex flex-wrap items-center gap-2" data-shelf-selection-launcher>
         {eligible ? (
           <Button
+            className="ui-control"
             variant="outline"
             disabled={!controls.hydrated || controls.selectionPending}
             onClick={controls.selectPage}
@@ -365,6 +367,7 @@ function ShelfSelectionBar({
           primaryAction={
             pageOnly ? (
               <Button
+                className="ui-control"
                 variant="outline"
                 disabled={controls.selectionPending || !controls.isCurrent()}
                 onClick={(event) => {
@@ -464,6 +467,7 @@ function BulkStatusReview({ controls }: { controls: Controls }) {
       {review.phase === 'previewing' ? <p role="status">{m.library_bulk_status_previewing()}</p> : null}
       {review.phase === 'preview-uncertain' ? (
         <Button
+          className="ui-control"
           variant="outline"
           disabled={controls.pending || !controls.bulkStatusWriteAdmitted}
           onClick={() => void controls.retryBulkStatusPreview()}
@@ -473,6 +477,7 @@ function BulkStatusReview({ controls }: { controls: Controls }) {
       ) : null}
       {review.operationId && (review.phase === 'ready' || review.phase === 'uncertain') ? (
         <Button
+          className="ui-control"
           disabled={controls.pending || !controls.bulkStatusWriteAdmitted}
           onClick={() => void controls.confirmSelectedState(review.state)}
         >
@@ -485,6 +490,7 @@ function BulkStatusReview({ controls }: { controls: Controls }) {
       {review.readError ? <p role="alert">{m.library_bulk_status_read_error()}</p> : null}
       {review.operationId ? (
         <Button
+          className="ui-control"
           variant="outline"
           disabled={controls.pending || !controls.bulkStatusReadAdmitted}
           onClick={() => void controls.recoverBulkStatus()}
@@ -984,6 +990,7 @@ function ShelfEntriesPage({
       ) : null}
       {shelfRows.canRetryRestore ? (
         <Button
+          className="ui-control-sm"
           type="button"
           variant="outline"
           size="sm"
@@ -1054,8 +1061,9 @@ function ShelfEntriesPage({
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-              <AlertDialogCancel disabled={shelfRows.pending}>{m.library_collection_cancel()}</AlertDialogCancel>
+              <AlertDialogCancel className="ui-control" disabled={shelfRows.pending}>{m.library_collection_cancel()}</AlertDialogCancel>
               <AlertDialogAction
+                className="ui-control"
                 variant="destructive"
                 disabled={shelfRows.pending}
                 onClick={() => void shelfRows.remove()}
@@ -1107,7 +1115,7 @@ function LabelAssignmentRemoveForm({
         type="submit"
         variant="outline"
         size="sm"
-        className="h-auto min-h-6 max-w-full whitespace-normal"
+        className="ui-control-sm"
         aria-label={m.library_label_shelf_remove()}
         aria-describedby={labelNameId}
       >
@@ -1189,7 +1197,7 @@ function LabelShelfTiles({
                           type="button"
                           variant="ghost"
                           size="icon-sm"
-                          className="shrink-0"
+                          className="ui-touch-target shrink-0"
                           aria-label={m.library_entry_actions({ title: title.text })}
                         >
                           <EllipsisIcon aria-hidden="true" />
@@ -1371,7 +1379,7 @@ function LabelShelfTiles({
                   type="button"
                   variant="ghost"
                   size="icon-sm"
-                  className="shrink-0"
+                  className="ui-touch-target shrink-0"
                   aria-label={m.library_entry_actions({ title: entryTitle.text })}
                 >
                   <EllipsisIcon aria-hidden="true" />
@@ -1406,13 +1414,13 @@ export function ShelfScoreUnavailable({ locale, view }: { locale: string; view: 
       <div className="flex max-w-full flex-wrap gap-2">
         <a
           href={shelfHref(locale, restart)}
-          className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-7 whitespace-normal' })}
+          className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
         >
           {m.library_entries_first_page()}
         </a>
         <a
           href={shelfHref(locale, { ...restart, ...dateOrder })}
-          className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-7 whitespace-normal' })}
+          className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
         >
           {m.library_score_date_order()}
         </a>

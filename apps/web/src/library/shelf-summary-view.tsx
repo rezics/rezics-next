@@ -11,7 +11,7 @@ import type { PersonalLibraryView } from './entries-read';
 import type { ShelfSummaryState } from './shelf-summary-observation';
 
 export type ShelfSummaryPresentation = { page: ShelfSummaryState; retry: () => unknown };
-const target = buttonVariants({ variant: 'outline', className: 'h-auto min-h-7 max-w-full whitespace-normal' });
+const target = buttonVariants({ variant: 'outline', className: 'ui-control' });
 const firstUseImports = libraryNavigation.filter(
   (destination) =>
     destination.kind === 'navigation' &&
@@ -100,7 +100,7 @@ export function ShelfStateFilter({
             key={state ?? 'all'}
             href={shelfHref(locale, { ...selection, ...(state ? { state } : {}) })}
             aria-current={active ? 'page' : undefined}
-            className="flex min-h-11 min-w-11 items-center gap-3 rounded-md px-3 py-2 text-sm hover:bg-muted focus-visible:outline-2 aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
+            className="ui-control-sm flex items-center gap-3 rounded-md px-3 py-2 text-sm hover:bg-muted focus-visible:outline-2 aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
           >
             <span className="min-w-0 flex-1 wrap-anywhere">{state ? labels[state] : m.library_state_all()}</span>
             {counts ? (
@@ -138,7 +138,7 @@ export function ShelfStateFilter({
           type="button"
           data-shelf-state-filter
           variant="outline"
-          className="h-auto min-h-11 max-w-full whitespace-normal"
+          className="ui-control"
         >
           {label}
           <ChevronDownIcon aria-hidden="true" />
@@ -170,7 +170,7 @@ export function ShelfSummaryNotice({ summary }: { summary: ShelfSummaryPresentat
     <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground" role="status">
       <p>{message}</p>
       {['unavailable', 'preparing', 'stale'].includes(page.state) ? (
-        <Button type="button" variant="outline" size="sm" onClick={() => void retry()}>
+        <Button className="ui-control-sm" type="button" variant="outline" size="sm" onClick={() => void retry()}>
           {m.library_summary_retry()}
         </Button>
       ) : null}
@@ -191,7 +191,7 @@ export function ShelfSummaryFirstUseLinks({
       {showGuidance ? <p>{m.library_summary_first_use_guidance({}, { locale: messageLocale })}</p> : null}
       <div className="flex flex-wrap justify-center gap-2">
         <a
-          className={buttonVariants({ className: 'min-h-11 max-w-full whitespace-normal' })}
+          className={buttonVariants({ className: 'ui-control' })}
           href={`/${locale}/search`}
         >
           {m.library_browse({}, { locale: messageLocale })}

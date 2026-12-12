@@ -263,7 +263,7 @@ function languageDisplayName(tag: string, locale: string) {
   }
 }
 
-const linkClass = cn(buttonVariants({ variant: 'link' }), 'h-auto min-h-7 justify-start p-0');
+const linkClass = cn(buttonVariants({ variant: 'link', size: 'sm' }), 'ui-touch-target h-auto min-h-8 justify-start p-0');
 type MessageOptions = { locale: (typeof locales)[number] };
 
 function messageOptions(locale: string): MessageOptions {
@@ -1155,7 +1155,7 @@ export function SearchPage({
               <a
                 className={cn(
                   buttonVariants({ variant: 'outline', size: 'sm' }),
-                  'h-auto min-h-6 max-w-full whitespace-normal',
+                  'ui-touch-target h-auto min-h-8 max-w-full whitespace-normal',
                 )}
                 aria-label={m.refinement_remove(
                   {
@@ -1460,7 +1460,7 @@ export function SearchPage({
                   setDraft((previous) => ({ ...previous, type: nextSelectValue || undefined }));
                 }}
               >
-                <SelectTrigger id={`${typeControlId}-${surface}`} className="w-full min-w-0">
+                <SelectTrigger id={`${typeControlId}-${surface}`} className="ui-touch-target w-full min-w-0">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1650,11 +1650,11 @@ export function SearchPage({
         aria-label={filterCopy.apply}
         className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-2 border-t border-border/60 bg-background/95 px-4 py-3 backdrop-blur lg:static lg:mx-0 lg:px-0"
       >
-        <Button type="submit" aria-describedby={`${applyDescriptionId}-${surface}`}>
+        <Button type="submit" className="ui-touch-target" aria-describedby={`${applyDescriptionId}-${surface}`}>
           {filterCopy.apply}
         </Button>
         {(editing || draft.attempted) && (
-          <Button type="button" variant="outline" onClick={revertDraft}>
+          <Button type="button" variant="outline" className="ui-touch-target" onClick={revertDraft}>
             {m.search_filter_revert_action({}, options)}
           </Button>
         )}
@@ -1693,7 +1693,7 @@ export function SearchPage({
         >
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-medium">{m.search_filters({}, options)}</h2>
-            <Button type="button" variant="ghost" hidden={!hydrated} onClick={closeFilters}>
+            <Button type="button" variant="ghost" className="ui-touch-target" hidden={!hydrated} onClick={closeFilters}>
               {m.search_close_filters({}, options)}
             </Button>
           </div>

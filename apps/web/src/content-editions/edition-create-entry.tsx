@@ -41,6 +41,7 @@ export function EditionCreateEntry({ identity }: { identity: EditionSourceIdenti
           </p>
           {(isError || data?.kind === 'unavailable') && (
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               disabled={fetchStatus !== 'idle'}

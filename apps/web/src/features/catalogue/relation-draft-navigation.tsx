@@ -21,7 +21,7 @@ export function RelationDraftNavigation({
           key={instance}
           type="button"
           variant="outline"
-          className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+          className="ui-control"
           aria-controls={`${prefix}-draft-${instance}`}
           onClick={(event) => event.currentTarget.ownerDocument.getElementById(`${prefix}-draft-${instance}`)?.focus()}
         >

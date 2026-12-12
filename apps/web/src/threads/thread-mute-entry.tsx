@@ -60,7 +60,7 @@ export function ThreadMuteEntry({ threadId, viewerId, isCurrent }: ThreadMutePro
   );
 }
 
-const actionClass = 'h-auto min-h-10 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11';
+const actionClass = 'ui-control-sm';
 
 function MuteControl({
   threadId,

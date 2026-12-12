@@ -176,7 +176,7 @@ function PageRows({ page, owner, current }: Props) {
             <Button
               type="button"
               variant="link"
-              className="h-auto min-h-11 max-w-full px-0 text-start whitespace-normal wrap-anywhere"
+              className="ui-control px-0 text-start"
               onClick={() => {
                 if (!current()) return;
                 selection.reset();

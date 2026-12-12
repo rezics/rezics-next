@@ -141,7 +141,7 @@ function KnowledgeImage({
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-7 max-w-full whitespace-normal"
+          className="ui-control"
           onClick={() => {
             setAttempt((value) => value + 1);
             setPhase('initial');

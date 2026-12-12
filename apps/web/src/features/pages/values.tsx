@@ -57,7 +57,7 @@ export function SpoilerGate({
           <Button
             variant="outline"
             size="sm"
-            className="whitespace-normal text-left focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4"
+            className="ui-control-sm text-left focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-4"
           />
         }
       >

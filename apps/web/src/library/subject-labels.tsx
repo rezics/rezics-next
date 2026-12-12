@@ -81,6 +81,7 @@ export function SubjectLabelMore({
     <div className="space-y-2">
       {failure ? <p role="alert">{labelReadMessage(failure) ?? m.library_subject_label_unavailable()}</p> : null}
       <Button
+        className="ui-control"
         type="button"
         variant="outline"
         disabled={busy}

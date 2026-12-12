@@ -140,7 +140,7 @@ function Comparison({ accountId, catalogueId, draftRevisionId, isCurrent, locale
             }}
           />
         </Field>
-        <Button type="submit" variant="outline" disabled={!valid || loading}>
+        <Button className="ui-control" type="submit" variant="outline" disabled={!valid || loading}>
           {copy.compare}
         </Button>
       </form>
@@ -149,7 +149,7 @@ function Comparison({ accountId, catalogueId, draftRevisionId, isCurrent, locale
       {review?.kind === 'unavailable' ? (
         <div className="studio-stack">
           <p role="alert">{m.studio_draft_point_read_failed({}, options)}</p>
-          <Button type="button" variant="outline" onClick={() => void load(review.input)}>
+          <Button className="ui-control" type="button" variant="outline" onClick={() => void load(review.input)}>
             {m.studio_draft_point_retry_read({}, options)}
           </Button>
         </div>
@@ -194,6 +194,7 @@ function Comparison({ accountId, catalogueId, draftRevisionId, isCurrent, locale
           )}
           {review.page.nextCursor !== null ? (
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               onClick={() => void load({ ...review.input, cursor: review.page.nextCursor })}

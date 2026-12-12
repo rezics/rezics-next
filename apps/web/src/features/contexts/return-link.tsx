@@ -22,7 +22,7 @@ export function ContextReturnLink({
   return (
     <ShellPathLink
       {...(back ? { href: back.href, onClick: back.onClick } : { path, href: `/${locale}${path}` })}
-      className="inline-flex min-h-11 min-w-11 max-w-full items-center gap-2 text-sm font-medium text-muted-foreground [overflow-wrap:anywhere] hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      className="inline-flex ui-touch-target min-h-9 max-w-full items-center gap-2 text-sm font-medium text-muted-foreground [overflow-wrap:anywhere] hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
       {back

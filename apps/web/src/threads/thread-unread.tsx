@@ -186,7 +186,7 @@ type ThreadTarget = {
   pollReturn: string | undefined;
   subjectReturn: string | undefined;
 };
-const action = 'h-auto min-h-10 w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11';
+const action = 'ui-control w-full';
 
 export function ThreadUnread({ postId, target }: { postId?: string; target?: ThreadTarget }) {
   const control = useContext(Context);
@@ -221,6 +221,7 @@ export function ThreadUnread({ postId, target }: { postId?: string; target?: Thr
         render={
           postId ? (
             <Button
+              className="ui-touch-target"
               type="button"
               variant="ghost"
               size="icon-sm"
@@ -228,7 +229,7 @@ export function ThreadUnread({ postId, target }: { postId?: string; target?: Thr
               title={m.thread_unread_mark()}
             />
           ) : (
-            <Button type="button" variant="ghost" size="sm" className="h-auto min-h-9 max-w-full whitespace-normal" />
+            <Button type="button" variant="ghost" size="sm" className="ui-control-sm" />
           )
         }
       >

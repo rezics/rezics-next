@@ -21,7 +21,7 @@ export function catalogueWebUrl(value: unknown): URL | undefined {
   }
 }
 
-export function gameDestinationUrl(value: unknown): URL | undefined {
+export function catalogueDestinationUrl(value: unknown): URL | undefined {
   if (typeof value !== 'string' || value.length > 1500 || !value.startsWith('https://')) return;
   return catalogueWebUrl(value);
 }

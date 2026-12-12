@@ -122,9 +122,9 @@ function destinationMenuEntries(entries: readonly LibraryNavigationEntry[]): Men
 function DestinationList({
   entries,
   collectionsCount,
-  showUnavailableId = true,
+  inMenu = true,
 }: {
-  showUnavailableId?: boolean;
+  inMenu?: boolean;
   entries: readonly LibraryNavigationEntry[];
   collectionsCount?: ReactNode;
 }) {
@@ -132,37 +132,55 @@ function DestinationList({
   if (!entries.length) return null;
   return (
     <ul data-library-destinations className="m-0 min-w-0 max-w-full list-none p-0">
-      {entries.map((entry) => (
-        <ListRow
-          key={entry.id}
-          data-library-destination={entry.id}
-          data-library-pin={entry.pin?.collectionId}
-          className="min-w-0 rounded-md p-0 before:inset-0 aria-[current=page]:bg-muted"
-          aria-current={entry.current && !entry.href ? 'page' : undefined}
-        >
-          <div
-            aria-hidden={entry.href ? true : undefined}
-            className={`flex min-h-11 min-w-0 items-center gap-2 rounded-md px-3 py-2 md:min-h-9 text-sm leading-5 ${entry.current ? 'bg-muted font-semibold' : ''} ${entry.href ? '' : 'text-muted-foreground'}`}
-          >
-            <div className="min-w-0 flex-1 space-y-1 whitespace-normal [overflow-wrap:anywhere]">
-              <span>{entry.label}</span>
-              {entry.id === 'collections' && collectionsCount ? <span id={countId}>{collectionsCount}</span> : null}
-              {!entry.href && showUnavailableId ? <span className="block text-xs font-normal">{entry.id}</span> : null}
-            </div>
-            {entry.current ? <CheckIcon aria-hidden="true" className="size-4 shrink-0" /> : null}
-          </div>
-          {entry.href ? (
-            <ListRowLink
+      {entries.map((entry) =>
+        inMenu && entry.href ? (
+          <li key={entry.id} data-library-destination={entry.id} data-library-pin={entry.pin?.collectionId}>
+            <a
               href={entry.href}
+              className="ui-menu-row aria-[current=page]:bg-muted"
               aria-current={entry.current ? 'page' : undefined}
+              aria-label={entry.label}
               aria-describedby={entry.id === 'collections' && collectionsCount ? countId : undefined}
-              className="inset-0 min-w-0 focus-visible:-outline-offset-2"
             >
-              {entry.label}
-            </ListRowLink>
-          ) : null}
-        </ListRow>
-      ))}
+              <span className="min-w-0 flex-1">
+                {entry.label}
+                {entry.id === 'collections' && collectionsCount ? <span id={countId}>{collectionsCount}</span> : null}
+              </span>
+              {entry.current ? <CheckIcon aria-hidden="true" /> : null}
+            </a>
+          </li>
+        ) : (
+          <ListRow
+            key={entry.id}
+            data-library-destination={entry.id}
+            data-library-pin={entry.pin?.collectionId}
+            className="min-w-0 rounded-md p-0 before:inset-0 aria-[current=page]:bg-muted"
+            aria-current={entry.current && !entry.href ? 'page' : undefined}
+          >
+            <div
+              aria-hidden={entry.href ? true : undefined}
+              className={`ui-touch-target flex min-h-10 min-w-0 items-center gap-2 rounded-md px-3 py-2 text-sm leading-5 ${entry.current ? 'bg-muted font-semibold' : ''} ${entry.href ? '' : 'text-muted-foreground'}`}
+            >
+              <div className="min-w-0 flex-1 space-y-1 whitespace-normal [overflow-wrap:anywhere]">
+                <span>{entry.label}</span>
+                {entry.id === 'collections' && collectionsCount ? <span id={countId}>{collectionsCount}</span> : null}
+                {!entry.href && inMenu ? <span className="block text-xs font-normal">{entry.id}</span> : null}
+              </div>
+              {entry.current ? <CheckIcon aria-hidden="true" className="size-4 shrink-0" /> : null}
+            </div>
+            {entry.href ? (
+              <ListRowLink
+                href={entry.href}
+                aria-current={entry.current ? 'page' : undefined}
+                aria-describedby={entry.id === 'collections' && collectionsCount ? countId : undefined}
+                className="inset-0 min-w-0 focus-visible:-outline-offset-2"
+              >
+                {entry.label}
+              </ListRowLink>
+            ) : null}
+          </ListRow>
+        ),
+      )}
     </ul>
   );
 }
@@ -240,14 +258,13 @@ function DestinationMenu({ children, current }: { children: ReactNode; current?:
   return (
     <Menu
       title={m.library_nav_selector()}
-      content={<div className="min-w-0 max-w-full">{children}</div>}
+      content={<div className="ui-menu-list min-w-0 max-w-full">{children}</div>}
       closeOnNavigation
       trigger={
         <Button
           aria-labelledby={`${titleId} ${purposeId}`}
           variant="outline"
-          size="sm"
-          className="min-h-11 max-w-full justify-between md:min-h-9 md:w-full"
+          className="ui-control justify-between md:w-full"
         >
           <span id={titleId} className="truncate">
             {current ?? m.library_more()}
@@ -269,7 +286,7 @@ function PinnedDestinations({ entries, inMenu }: { entries: readonly LibraryNavi
       <h3 className="px-3 py-1 text-xs font-semibold wrap-anywhere text-muted-foreground">
         {m.library_pin_pinned_section()}
       </h3>
-      <DestinationList entries={entries} showUnavailableId={inMenu} />
+      <DestinationList entries={entries} inMenu={inMenu} />
     </div>
   );
 }
@@ -322,7 +339,11 @@ export function LibraryNavigation({
     entry.current && typeof current === 'string' && currentHref ? { ...entry, href: currentHref } : entry,
   );
   const destinations = (
-    <DestinationList entries={selectedTool ? [...pages, selectedTool] : pages} collectionsCount={collectionsCount} />
+    <DestinationList
+      inMenu={selectorOnly}
+      entries={selectedTool ? [...pages, selectedTool] : pages}
+      collectionsCount={collectionsCount}
+    />
   );
   const shortcuts = <PinnedDestinations entries={pinned.slice(0, limit)} inMenu={selectorOnly} />;
   const additional = (

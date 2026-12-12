@@ -102,7 +102,7 @@ export function ComposerAttachmentRow({
           <Button
             type="button"
             variant="secondary"
-            className="h-auto min-h-7 whitespace-normal"
+            className="ui-control"
             onClick={() => {
               deliberate(actions.retry);
             }}
@@ -113,7 +113,7 @@ export function ComposerAttachmentRow({
         <Button
           type="button"
           variant="ghost"
-          className="h-auto min-h-7 whitespace-normal"
+          className="ui-control"
           onClick={() => deliberate(actions.dismiss)}
         >
           {m.editor_dismiss_upload()}
@@ -122,7 +122,7 @@ export function ComposerAttachmentRow({
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-7 whitespace-normal"
+            className="ui-control"
             onClick={() => {
               if (current()) input.current?.click();
             }}

@@ -18,7 +18,7 @@ imports:
   - classification
 classes:
   AnimeRelease:
-    is_a: CreativeWork
+    is_a: DistributableWork
     class_uri: rezics:AnimeRelease
     description: >-
       An independently identified publication or distributed embodiment of anime content,
@@ -53,7 +53,7 @@ classes:
       list_presentation:
         imageAspect: portrait
         keyFacts: [schema:datePublished, schema:director]
-      facets: exampleOfWork animeReleaseContains filmDistributor inLanguage datePublished distributionFormat publisher translator author illustrator director musicBy producer productionCompany screenwriter voiceActor
+      facets: exampleOfWork animeReleaseContains filmDistributor inLanguage datePublished distributionFormat publisher translator author illustrator director musicBy producer productionCompany screenwriter voiceActor distributedOn
       schema_org_type: https://schema.org/CreativeWork
   MediaObject:
     is_a: CreativeWork
@@ -142,7 +142,7 @@ classes:
             - id: digital
               statuses: [{ id: owned }]
         importSources: []
-      facets: workFormat genre keywords datePublished numberOfEpisodes author illustrator director musicBy producer productionCompany screenwriter developer voiceActor character partOfSeries
+      facets: workFormat genre keywords datePublished numberOfEpisodes author illustrator director musicBy producer productionCompany screenwriter developer voiceActor character partOfSeries distributedOn
       schema_org_type: https://schema.org/TVSeries
   Movie:
     is_a: LaunchWork
@@ -207,7 +207,7 @@ classes:
             - id: digital
               statuses: [{ id: owned }]
         importSources: []
-      facets: workFormat genre keywords datePublished author illustrator director musicBy producer productionCompany screenwriter developer voiceActor contributor character partOfSeries
+      facets: workFormat genre keywords datePublished author illustrator director musicBy producer productionCompany screenwriter developer voiceActor contributor character partOfSeries distributedOn
       schema_org_type: https://schema.org/Movie
   TVSeason:
     is_a: LaunchWork
@@ -272,7 +272,7 @@ classes:
             - id: digital
               statuses: [{ id: owned }]
         importSources: []
-      facets: workFormat genre keywords datePublished numberOfEpisodes author illustrator director musicBy producer productionCompany screenwriter developer voiceActor character partOfSeries
+      facets: workFormat genre keywords datePublished numberOfEpisodes author illustrator director musicBy producer productionCompany screenwriter developer voiceActor character partOfSeries distributedOn
       schema_org_type: https://schema.org/TVSeason
   Episode:
     is_a: LaunchWork
@@ -334,7 +334,7 @@ classes:
             - id: digital
               statuses: [{ id: owned }]
         importSources: []
-      facets: isPartOf datePublished duration director musicBy voiceActor contributor character partOfSeries genre keywords inLanguage author illustrator screenwriter producer
+      facets: isPartOf datePublished duration director musicBy voiceActor contributor character partOfSeries genre keywords inLanguage author illustrator screenwriter producer distributedOn
       schema_org_type: https://schema.org/Episode
 slots:
   animeReleaseContains:

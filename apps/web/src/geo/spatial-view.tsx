@@ -59,7 +59,7 @@ function SpatialAnnotationFilter({
         <Input
           id={inputId}
           aria-describedby={filter === 'discussion' ? inputId + '-help' : undefined}
-          className="h-10 font-mono text-sm"
+          className="font-mono text-sm"
           autoComplete="off"
           spellCheck={false}
           required
@@ -69,7 +69,7 @@ function SpatialAnnotationFilter({
           onChange={({ currentTarget }) => setValue(currentTarget.value.trim().toLowerCase())}
         />
       </div>
-      <Button type="submit" size="lg">
+      <Button className="ui-control-lg" type="submit" size="lg">
         {m.search_submit()}
       </Button>
       {filter === 'discussion' && (
@@ -137,7 +137,7 @@ export function SpatialAnnotationsView({
   const { cursor: continuation, ...filter } = search;
   const page = load.kind === 'ready' ? load.page : null;
   const canRestart = continuation && (page !== null || load.kind === 'unavailable');
-  const pageLink = buttonVariants({ variant: 'outline' });
+  const pageLink = buttonVariants({ variant: 'outline', className: 'ui-control' });
   const status =
     load.kind === 'loading'
       ? m.access_loading()
@@ -167,7 +167,7 @@ export function SpatialAnnotationsView({
         </p>
       )}
       {(load.kind === 'denied' || load.kind === 'unavailable') && (
-        <Button type="button" variant="outline" onClick={retry}>
+        <Button className="ui-control" type="button" variant="outline" onClick={retry}>
           {load.kind === 'denied' ? m.geography_check_access() : m.geography_retry()}
         </Button>
       )}

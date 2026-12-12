@@ -23,8 +23,7 @@ import {
   type CreditVisit,
 } from './model';
 
-const wrapTarget =
-  'h-auto min-h-7 max-md:min-h-11 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]';
+const wrapTarget = 'ui-control justify-start text-start';
 const wrapLink = cn(buttonVariants({ variant: 'link' }), wrapTarget, 'underline');
 
 /** Independent destinations keep the bounded original credit window mounted in its original tab. */

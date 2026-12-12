@@ -79,7 +79,7 @@ export type BookChapterTargetProps = ChapterPlacement &
   ({ target: BookChapterDestination; locale: Locale } | { reader: ChapterReader });
 
 const linkClass =
-  'inline-flex min-w-0 items-center rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11';
+  'ui-control inline-flex min-w-0 items-center rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring';
 
 function TargetLinks({
   workTitle,
@@ -292,7 +292,7 @@ function ChapterRow(props: ChapterRowProps) {
               ref={opener}
               href={href}
               data-book-target={props.targetKey}
-              className={linkClass + ' min-h-11 flex-col justify-center gap-0.5 text-primary'}
+              className={linkClass + ' flex-col justify-center gap-0.5 text-primary'}
             >
               <span className="text-xs font-medium">{m.book_reader_open_chapter({}, options)}</span>
               <bdi className="line-clamp-2 max-w-full">{title}</bdi>
@@ -300,7 +300,7 @@ function ChapterRow(props: ChapterRowProps) {
           ) : (
             <TargetLinks {...props} opener={opener} />
           )}
-          <DialogTrigger ref={trigger} render={<Button type="button" variant="outline" className="min-h-11" />}>
+          <DialogTrigger ref={trigger} render={<Button type="button" variant="outline" className="ui-control" />}>
             {m.authored_preview_step({}, options)}
             <span className="sr-only"> {props.onCover ? workTitle + ' — ' + title : title}</span>
           </DialogTrigger>
@@ -320,7 +320,7 @@ function ChapterRow(props: ChapterRowProps) {
               {withdrawn ? m.book_reader_changed({}, options) : <bdi>{workTitle}</bdi>}
             </DialogDescription>
           </div>
-          <DialogClose render={<Button type="button" variant="ghost" size="icon" className="size-11 shrink-0" />}>
+          <DialogClose render={<Button type="button" variant="ghost" size="icon" className="ui-touch-target shrink-0" />}>
             <X aria-hidden="true" />
             <span className="sr-only">{m.condition_preset_close({}, options)}</span>
           </DialogClose>
@@ -329,7 +329,7 @@ function ChapterRow(props: ChapterRowProps) {
         {sample === 'unavailable' && (
           <div>
             <p role="status">{m.book_reader_unavailable({}, options)}</p>
-            <Button type="button" variant="outline" onClick={preview}>
+            <Button className="ui-control" type="button" variant="outline" onClick={preview}>
               {m.book_reader_retry({}, options)}
             </Button>
           </div>
@@ -358,7 +358,7 @@ function ChapterRow(props: ChapterRowProps) {
         {page && (
           <a
             href={href}
-            className={linkClass + ' min-h-11 w-fit max-w-full text-sm font-medium underline'}
+            className={linkClass + ' w-fit max-w-full text-sm font-medium underline'}
             onClick={(event) => rememberBookOrigin(event, { opener: opener.current })}
           >
             {m.book_reader_open_chapter({}, options)}

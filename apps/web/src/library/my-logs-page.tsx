@@ -340,7 +340,7 @@ export function MyLogsPageView({
   const windowControlClass = buttonVariants({
     variant: 'outline',
     className:
-      'h-auto min-h-11 max-w-full whitespace-normal text-start wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+      'ui-control text-start focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
   });
   return (
     <article ref={listRoot} className="mx-auto min-w-0 max-w-4xl space-y-5 text-foreground [overflow-wrap:anywhere]">
@@ -353,7 +353,7 @@ export function MyLogsPageView({
             <Exposure operation="progress_session.list">
               <a
                 href={`/${locale}/library/progress`}
-                className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
+                className="ui-control inline-flex items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
                 onClick={(event) => {
                   if (origin?.isCurrent() === false) event.preventDefault();
                 }}
@@ -373,7 +373,7 @@ export function MyLogsPageView({
           <a
             href={newest.link}
             onClick={openNewest}
-            className="inline-flex min-h-11 max-w-full items-center whitespace-normal text-start text-primary underline underline-offset-4 focus-visible:outline-2"
+            className="ui-control inline-flex items-center text-start text-primary underline underline-offset-4 focus-visible:outline-2"
           >
             {m.library_my_logs_newest()}
           </a>
@@ -381,7 +381,7 @@ export function MyLogsPageView({
       ) : page.state === 'signed-out' ? (
         <a
           href={`/auth/sign-in?return_to=${encodeURIComponent(`/${getLocale()}/library/logs`)}`}
-          className="inline-flex min-h-11 max-w-full items-center whitespace-normal text-start text-primary underline underline-offset-4 focus-visible:outline-2"
+          className="ui-control inline-flex items-center text-start text-primary underline underline-offset-4 focus-visible:outline-2"
         >
           {m.library_my_logs_sign_in()}
         </a>
@@ -397,7 +397,7 @@ export function MyLogsPageView({
           {onRetry ? (
             <Button
               variant="outline"
-              className="h-auto min-h-11 max-w-full whitespace-normal text-start [overflow-wrap:anywhere] focus-visible:outline-2"
+              className="ui-control text-start focus-visible:outline-2"
               onClick={onRetry}
             >
               {m.library_my_logs_retry()}
@@ -457,7 +457,7 @@ export function MyLogsPageView({
                             title: title.text,
                             date: fullDateTime(log.publishedAt, getLocale()),
                           })}
-                          className="inline-flex min-h-11 max-w-full items-center whitespace-normal text-start text-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                          className="ui-control-sm inline-flex items-center text-start text-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                           onClick={(event) =>
                             logsDestinationClick(
                               event,

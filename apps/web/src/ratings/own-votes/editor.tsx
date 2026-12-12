@@ -132,7 +132,7 @@ export function OwnVoteEditor({
             {m.library_my_ratings_value()}
             <Input
               ref={field}
-              className="min-h-11 w-32 max-w-full text-lg tabular-nums"
+              className="w-32 max-w-full text-lg tabular-nums"
               type="number"
               inputMode="numeric"
               min={entry.question.scale.min}
@@ -147,14 +147,14 @@ export function OwnVoteEditor({
           </label>
           <div className="flex flex-wrap gap-2">
             <Button
-              className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+              className="ui-control"
               disabled={locked || busy || !validDraft}
               type="submit"
             >
               {m.library_my_ratings_save()}
             </Button>
             <Button
-              className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+              className="ui-control"
               variant="outline"
               disabled={locked || busy}
               type="button"
@@ -174,7 +174,7 @@ export function OwnVoteEditor({
           {editable ? (
             <Button
               ref={edit}
-              className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+              className="ui-control"
               disabled={locked || busy}
               onClick={onEdit}
             >
@@ -183,7 +183,7 @@ export function OwnVoteEditor({
           ) : null}
           {canClear ? (
             <Button
-              className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+              className="ui-control"
               variant="outline"
               disabled={locked || busy}
               onClick={() => setConfirmingClear(true)}
@@ -202,7 +202,7 @@ export function OwnVoteEditor({
         <div className="flex flex-wrap gap-2">
           {canRetry ? (
             <Button
-              className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+              className="ui-control"
               disabled={busy}
               onClick={onRetry}
             >
@@ -211,7 +211,7 @@ export function OwnVoteEditor({
           ) : null}
           {isAdmittedVoteAction(entry, entry.actions, 'GET') ? (
             <Button
-              className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+              className="ui-control"
               variant="outline"
               disabled={busy}
               onClick={onReview}
@@ -239,11 +239,11 @@ export function OwnVoteEditor({
             <AlertDialogDescription>{m.library_my_ratings_confirm_clear_text()}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere">
+            <AlertDialogCancel className="ui-control">
               {m.library_my_ratings_cancel()}
             </AlertDialogCancel>
             <AlertDialogAction
-              className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+              className="ui-control"
               onClick={(event) => {
                 event.preventDefault();
                 setConfirmingClear(false);

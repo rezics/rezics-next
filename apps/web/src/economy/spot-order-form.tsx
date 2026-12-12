@@ -178,11 +178,12 @@ export function SpotOrderForm({
         </p>
         <p className="text-sm text-muted-foreground">{m.economy_spot_execution_terms()}</p>
         <form className="flex flex-wrap gap-2" onSubmit={(event) => void confirm(event)}>
-          <Button size="sm" disabled={sending} type="submit">
+          <Button className="ui-control-sm" size="sm" disabled={sending} type="submit">
             {sending ? m.economy_sending() : retained ? m.economy_retry_order() : m.economy_place_order()}
           </Button>
           {!retained && (
             <Button
+              className="ui-control-sm"
               size="sm"
               variant="outline"
               type="button"
@@ -249,7 +250,7 @@ export function SpotOrderForm({
           {issue}
         </p>
       )}
-      <Button size="sm" disabled={amounts?.kind !== 'ok'} type="submit">
+      <Button className="ui-control-sm" size="sm" disabled={amounts?.kind !== 'ok'} type="submit">
         {m.economy_spot_review_order()}
       </Button>
       <CommandStatus status={status} />

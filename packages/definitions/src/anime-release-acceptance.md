@@ -35,7 +35,7 @@ Bangumi/VNDB source coverage, real publication identifiers or automatic import m
 The new suite is
 `services/kernel/test/semantic/anime-release-user-cases.test.ts`. Its two exact scenario names are:
 
-- `anime release is a distinct publicly readable catalogue subject with work and anthology relations and no library profile`
+- `anime release is a distinct publicly readable catalogue subject with work and anthology relations and private copies`
 - `release grain preserves independent work season episode identities and existing eleven tracking profiles`
 
 Both use version **1** of the actual
@@ -54,7 +54,7 @@ The first scenario binds these outcomes:
 1. `POST /v1/subjects` for `rezics:AnimeRelease` must return **201**, an actual created ID
    and the accepting bundled release. An absent type answering 422 fails that expectation;
    it never counts as delivery. The immutable HTTP definition has the approved IRI, bases,
-   no mappings/library reference, eight nonempty locale labels, standard relation declarations
+   no exact mappings, a `catalogue.copies` reference, eight nonempty locale labels, standard relation declarations
    and localized new property/inverse labels. Locales are de, en, es, fr, ja, ko, zh-Hans,
    zh-Hant. UI labels are independent of resource `schema:inLanguage` values.
 2. Real returned TVSeries and Movie IDs distinguish the single-work publications and anthology.
@@ -93,8 +93,8 @@ The second scenario binds the exact existing eleven accepting type/profile refer
 complete profile descriptors to the actual HTTP bundle. It reuses the existing
 `launchProfiles`, `libraryProfile`, `compiledProfile` and `legacyProfile` expectations from
 `packages/definitions/test/support/library-profiles.ts`, without changing that producer.
-The registry retains eleven launch profiles plus the existing legacy-fixed-v1 descriptor;
-AnimeRelease adds none. All existing states, units, copies and eight-locale labels remain intact.
+The registry includes eleven tracking profiles, the unattached legacy-fixed-v1 descriptor
+and the shared catalogue.copies descriptor. All existing states, units, copies and eight-locale labels remain intact.
 TVSeries, TVSeason, Episode and Movie keep anime.series, anime.season, anime.episode and
 anime.film respectively. Book Edition and software release keep book.edition and game.release.
 
@@ -103,15 +103,14 @@ An episode's `isPartOf` points to the actual season and `episodeNumber` remains 
 There is no invented Season-to-series edge through the Episode-only slot. Independent season,
 episode and film publications each point to their actual content subject. No release becomes
 an episode ordinal, parent container or source-record `schema:version`. The production
-`selectLibraryProfile` selector returns null for AnimeRelease in the actual released definition,
-with no ancestry/default Book, game, Movie or legacy fallback. This proves the released capability
-selection; it does not claim owner state/session/holding HTTP mutations were executed.
+`selectLibraryProfile` selector returns `catalogue.copies` for AnimeRelease. A private physical
+or digital Copy records ownership of that publication only. Entry states and progress remain
+unavailable for the publication. Selector assertions alone cannot establish HTTP behaviour.
 
 ## First-public consumer cells
 
 Catalogue, work releases/editions discovery and curated Collections are first-public obligations.
-They are not silently postponed by the absence of a release library profile. “Bound” below
-means assertions exist against current APIs, not that a failing bundle has delivered the outcome.
+“Bound” below means assertions exist against current APIs. Execution and qualification are separate.
 No helper, native JSON response or composition validation proves a served Web page.
 
 | Cell                         | Native binding or exact outstanding producer                                                                                                                                                                                                                                                                                                                                                                      |
@@ -119,15 +118,15 @@ No helper, native JSON response or composition validation proves a served Web pa
 | Catalogue subject/type       | Bound by the first scenario to bundled definitions, native 201 creation and public subject GET.                                                                                                                                                                                                                                                                                                                   |
 | Catalogue release query      | **NOT YET FROZEN — Search:** bind the actual current catalogue query request, released AnimeRelease saved filter, exact ID set and page/preparation envelope; include work-only filter exclusions, sparse results and current disclosure. No route/response is guessed here.                                                                                                                                      |
 | Curated Collection           | Bound by the first scenario to current Collection/member APIs for public, unlisted and private direct reads, notes and denied writes. Filtered curated discovery remains **NOT YET FROZEN — Search/Commerce:** actual common filtered-list request, exact release IDs, count-free initial wire and withheld-fact controls. Do not require unchecked counts or a rendered zero.                                    |
-| Everything without state     | **QUALIFIES:** a readable unprofiled AnimeRelease with a current own live label and live parent belongs in Everything. No profile lookup, entry, state, session, holding, pin or state siblings are required. Native label/Everything binding remains **NOT YET FROZEN — Commerce** until actual code and its native assertions exist.                                                                            |
-| Own typed state              | **N/A:** no release entry state, progress session or holding capability. Existing eleven work/edition/software profiles stay unchanged; work tracking must not move to publication IDs.                                                                                                                                                                                                                           |
+| Everything without state     | **QUALIFIES:** a readable AnimeRelease with a current own live label and live parent belongs in Everything. No profile lookup, entry, state, session, holding, pin or state siblings are required. Native label/Everything binding remains **NOT YET FROZEN — Commerce** until actual code and its native assertions exist.                                                                            |
+| Own typed state              | **N/A:** the publication only supports Copies. Existing entry and progress profiles stay on the tracked work.                                                                                                                                                                                                                           |
 | Mounted Zone                 | **NOT YET FROZEN — Semantic/Search:** use actual Zone creation/configuration/publication plus `POST /v1/zones/{id}:readPage`, current mounts and native Collection-source catch-up. Bind public/private/outsider disclosure, overlapping mounts, exact release IDs and the owner's 200 page or 202 preparation contract. Shared `fixture.sources` is still a prerequisite; link catch-up alone cannot prove this. |
 | Work releases/editions view  | Native links/relations bound above. Served work-page view is **NOT YET FROZEN — Web/Search:** actual page producer/current route, view binding and rendering of native release IDs, anthology separation, links and empty state. No guessed page route or UI callback.                                                                                                                                            |
 | Configured TypeList          | **NOT YET FROZEN — Definitions/Search/Web:** actual released anime saved release filter, eight-locale labels, reviewed Context defaults and inert Zone starter TypeList, validated presentation profile and served page. Preserve work-only all/films/series filters. No invented presentation format.                                                                                                            |
-| Negative library HTTP writes | **NOT YET FROZEN — Commerce/Accounts:** authorize the current personal_library and reading_progress gates with real account scopes, then assert unsupported_library_profile/no effect for release state/session/holding writes and successful work tracking. Fixture v1 currently opens collections only; platform_closed would not prove profile rejection. The released null selector is already bound above.   |
+| Negative library HTTP writes | **NOT YET FROZEN — Commerce/Accounts:** authorize the current personal_library and reading_progress gates with real account scopes, then assert unsupported_library_profile/no effect for release state and session writes, successful release Copy creation and successful work tracking. Fixture v1 currently opens collections only; platform_closed would not prove profile rejection. The released Copy capability is bound above.   |
 
-N/A applies to fresh release-typed state/session/holding operations, not to Everything with an own live
-label, catalogue, curation, mounts or public pages. Generic labels and Collection membership do not
+The exclusion applies only to entry state and viewing progress. Everything accepts eligible
+private labels and Copies. Generic labels and Collection membership do not
 require or supply a library profile or tracking state. Pending cells require
 producer-native request/response and disclosure evidence before their own scenarios freeze; they must
 not become permanent missing-driver failures or guessed API contracts.

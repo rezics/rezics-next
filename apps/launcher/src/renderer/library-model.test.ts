@@ -4,6 +4,7 @@ import {
   emptyLibrary,
   hasFilter,
   indexLibrary,
+  installationLabels,
   libraryWindow,
   predicate,
   railGroups,
@@ -116,4 +117,50 @@ test('overlapping collections keep all matches and initially expand only a bound
   expect(index.all[10]?.name).toBe('Port 10');
   expect(railGroups(index, 'kind', index.all, true).map((row) => row.title)).toEqual(['Local games']);
   expect(railGroups(index, 'alphabetical', index.all, true)[0]?.games).toEqual(index.all);
+});
+
+test('Installed includes every active source and saved source filters follow individual installations', () => {
+  const steam: Instance = { ...novel, installSource: { platform: 'steam', steamAppId: '12345' } };
+  const standalone: Instance = { ...second, installSource: { platform: 'standalone' } };
+  const items = [steam, standalone, game, minecraft];
+  const installed = predicate({ setup: ['installed'] }, new Set(), {});
+  expect(items.filter(installed)).toEqual([steam, standalone, game]);
+  expect(items.filter(predicate({ installPlatforms: ['unknown', 'standalone'] }, new Set(), {}))).toEqual([
+    standalone,
+    game,
+  ]);
+  expect(items.filter(predicate({ query: '12345' }, new Set(), {}))).toEqual([steam]);
+  const saved = (instances: Instance[]) =>
+    indexLibrary({
+      ...emptyLibrary,
+      instances,
+      collections: [
+        { id: 'dynamic', title: 'Steam', mode: 'dynamic', filter: { installPlatforms: ['steam'], linked: true } },
+      ],
+    }).groups.at(-1)?.games;
+  expect(saved(items)).toEqual([steam]);
+  expect(saved([standalone, { ...steam, installSource: { platform: 'gog' } }])).toEqual([]);
+});
+
+test('custom installation filters use stable IDs across duplicate names, renames and archival', () => {
+  const id = '018943aa-abcd-4abc-9abc-0123456789ad';
+  const other = '018943aa-abcd-4abc-9abc-0123456789ae';
+  const item = (instance: Instance, platformId: string, title = 'Harbour'): Instance => ({
+    ...instance,
+    installSource: { platform: 'custom', platformId, title },
+  });
+  const first = item(novel, id);
+  const duplicate = item(second, other);
+  const entries = [first, duplicate, game];
+  const labels = installationLabels(entries);
+  const key = `platform:${id}` as const;
+  expect(labels[key]).toContain(id);
+  expect(labels[`platform:${other}`]).toContain(other);
+  expect(entries.filter(predicate({ setup: ['installed'] }, new Set(), {}))).toEqual(entries);
+  expect(entries.filter(predicate({ query: 'harbour' }, new Set(), {}))).toEqual([first, duplicate]);
+  const filter = predicate({ installPlatforms: [key] }, new Set(), {});
+  expect(entries.filter(filter)).toEqual([first]);
+  expect(filter(item(novel, id, 'New name'))).toBe(true);
+  expect(filter(item(novel, other))).toBe(false);
+  expect(installationLabels([game], [key])[key]).toBe(id);
 });

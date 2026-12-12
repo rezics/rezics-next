@@ -3,6 +3,7 @@ import { PageStreamHeadingContext } from './view-heading';
 import { selectedStreamDocument } from './subject-streams';
 import './subject-page-render-binding';
 import { SubjectArtworkSession } from '../catalogue/subject-artwork/session';
+import { PlatformOverview } from './platform-overview';
 import { subjectCatalogueTagDefinitions } from './subject-catalogue-metadata/index';
 import { WorkNamesEntry } from '../catalogue/work-names/entry';
 import { GameProfileEntry, gameProfileEntry } from '../catalogue/game-profile-entry';
@@ -1799,6 +1800,25 @@ export function SubjectPage({
                         </SubjectCommunityVerificationContext.Provider>
                       </SubjectCommunityContext.Provider>
                     </SubjectCommunityRefreshContext.Provider>
+                  ) : overview &&
+                  read?.subject.type === gameReleaseType &&
+                  !page.account &&
+                  !read.account &&
+                  read.subject.context === factsContext &&
+                  releasedDefinitions &&
+                  page.catalogue?.digest ? (
+                    <GameReleaseLinks
+                      source={page}
+                      reader={page.requestedReader ?? null}
+                      realm={realm}
+                      spoiler={reader && reader !== defaultReader ? reader.spoilerLevel : undefined}
+                      subject={read.subject}
+                      locale={locale}
+                      digest={page.catalogue.digest}
+                      definitions={releasedDefinitions}
+                    >
+                      {overviewHeader}
+                    </GameReleaseLinks>
                   ) : (
                     overviewHeader
                   )}
@@ -1831,7 +1851,7 @@ export function SubjectPage({
                         className={buttonVariants({
                           variant: 'outline',
                           size: 'sm',
-                          className: 'h-auto min-h-9 max-w-full whitespace-normal pointer-coarse:min-h-11',
+                          className: 'ui-control-sm',
                         })}
                       >
                         {m.atlas_entry_subject()}
@@ -1905,6 +1925,19 @@ export function SubjectPage({
                       {mangaReading}
                     </>
                   )}
+                  {overview &&
+                  read?.subject.type === 'rezics:Platform' &&
+                  !page.account &&
+                  !read.account &&
+                  read.subject.context === factsContext ? (
+                    <PlatformOverview
+                      subject={read.subject}
+                      related={read.related}
+                      definitions={subjectCatalogueTagDefinitions(read.subject, page.catalogue)}
+                      locale={locale}
+                      link={ContextLink}
+                    />
+                  ) : null}
                   {overview && read && !page.account && recipeReading ? (
                     <PublicationOverlayView
                       reading={{ kind: 'recipe', fields: recipeReading.fields }}
@@ -1913,24 +1946,6 @@ export function SubjectPage({
                       locale={locale}
                       link={ContextLink}
                       {...(read.documents !== undefined ? { documents: read.documents } : {})}
-                    />
-                  ) : null}
-                  {overview &&
-                  read?.subject.type === gameReleaseType &&
-                  !page.account &&
-                  !read.account &&
-                  read.subject.context === factsContext &&
-                  releasedDefinitions &&
-                  page.catalogue?.digest ? (
-                    <GameReleaseLinks
-                      source={page}
-                      reader={page.requestedReader ?? null}
-                      realm={realm}
-                      spoiler={reader && reader !== defaultReader ? reader.spoilerLevel : undefined}
-                      subject={read.subject}
-                      locale={locale}
-                      digest={page.catalogue.digest}
-                      definitions={releasedDefinitions}
                     />
                   ) : null}
                   {overview && read && !page.account && releaseReading ? (

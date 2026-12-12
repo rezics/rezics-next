@@ -7,7 +7,6 @@ import { Plus } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { SubjectSelection } from '../templates/fields';
 import {
-  actionSize,
   ChoiceField,
   fieldStyle,
   NumberField,
@@ -63,7 +62,7 @@ export function SheetEvents({
         </h3>
         <Button
           type="button"
-          className={actionSize}
+          className="ui-control-sm"
           size="sm"
           variant="outline"
           disabled={events.length >= eventLimit}

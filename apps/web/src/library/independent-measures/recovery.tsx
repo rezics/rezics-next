@@ -2,8 +2,8 @@ import { m } from '../../paraglide/messages.js';
 import type { IndependentVisitKind } from './contract';
 import { Button } from '@rezics/ui/shadcn/button';
 
-export const independentActionClass = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
-export const independentPrimaryActionClass = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+export const independentActionClass = 'ui-control';
+export const independentPrimaryActionClass = 'ui-control';
 
 export function IndependentMeasuresRecovery({
   kind,

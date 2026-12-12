@@ -9,7 +9,7 @@ import { Fragment, type ComponentProps, type ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 
 const linkClass =
-  'inline-flex h-auto min-h-11 min-w-11 max-w-full items-center rounded-sm px-2 whitespace-normal [overflow-wrap:anywhere] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'ui-control-sm inline-flex items-center rounded-sm px-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 export type ConversationContextCrumb = {
   key: 'place' | 'board' | 'conversation';

@@ -154,7 +154,7 @@ function Resolution({
         return (
           <Button
             type="button"
-            className={action + ' w-full justify-start text-start'}
+            className="ui-control w-full justify-start text-start"
             variant={value === side ? 'secondary' : 'outline'}
             key={side}
             aria-pressed={value === side}

@@ -17,10 +17,9 @@ import {
   type TermPresence,
 } from './subject-terms-resolution';
 
-const actionClassName =
-  'h-auto min-h-7 max-md:min-h-11 pointer-coarse:min-h-11 max-w-full whitespace-normal break-words text-center';
+const actionClassName = 'ui-control text-center';
 const frameClassName = 'm-1 flex min-w-0 flex-col gap-4 p-3 sm:p-4';
-const selectClassName = 'max-md:min-h-11 pointer-coarse:min-h-11 w-full min-w-0 max-w-full';
+const selectClassName = 'w-full min-w-0 max-w-full';
 
 function readout(presence: TermPresence, language: string, absent: string, empty: string) {
   if (!presence.present) return <em className="text-muted-foreground">{absent}</em>;

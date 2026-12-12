@@ -84,7 +84,7 @@ export const zebra = { id: edition, label: 'Zebra story', type: 'bf:Instance' };
 export const newEdition = { id: newSubject, label: 'New edition', type: 'bf:Instance' };
 const editions = [zebra, newEdition];
 
-export async function chooseEdition(page: Page, item: typeof zebra, label = 'Edition') {
+export async function chooseEdition(page: Page, item: typeof zebra, label = 'Work or edition') {
   await page.getByRole('combobox', { name: label, exact: true }).fill(item.label);
   await page.getByRole('option').filter({ hasText: item.label }).click();
 }
@@ -459,7 +459,9 @@ const fake = Bun.serve({
       const copy = wire(current, full);
       return json({
         copy:
-          url.searchParams.get('presentation') === 'FULL' ? { ...copy, presentation: pointPresentation(current) } : copy,
+          url.searchParams.get('presentation') === 'FULL'
+            ? { ...copy, presentation: pointPresentation(current) }
+            : copy,
       });
     }
     if (request.method === 'PATCH') {

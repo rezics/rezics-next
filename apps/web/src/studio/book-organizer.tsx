@@ -68,7 +68,8 @@ export function BookOrganizer({
         <Button
           type="button"
           variant="ghost"
-          className="studio-navigation-row studio-navigation-add"
+          size="lg"
+          className="ui-control-lg studio-navigation-row studio-navigation-add"
           disabled={!editable}
           onClick={() => onOrganize({ kind: 'add' })}
         >
@@ -252,7 +253,8 @@ function TocEntry({
           <Button
             type="button"
             variant="ghost"
-            className="studio-navigation-row"
+            size="lg"
+            className="ui-control-lg studio-navigation-row"
             aria-current={active ? 'true' : undefined}
             disabled={Boolean(state.busy) || controller.hasUnresolvedCommand()}
             onClick={() => onOpen(post.postId)}
@@ -267,7 +269,14 @@ function TocEntry({
           </span>
         ) : (
           <CollapsibleTrigger
-            render={<Button type="button" variant="ghost" className="studio-navigation-row studio-navigation-part" />}
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="lg"
+                className="ui-control-lg studio-navigation-row studio-navigation-part"
+              />
+            }
           >
             <ChevronRight className="studio-navigation-chevron" aria-hidden="true" />
             <span>{placement.title}</span>
@@ -282,7 +291,7 @@ function TocEntry({
               type="button"
               variant="ghost"
               size="icon"
-              className="studio-navigation-actions"
+              className="ui-touch-target studio-navigation-actions"
               aria-label={m.studio_book_organize_title({ title: placement.title }, { locale })}
             >
               <MoreHorizontal aria-hidden="true" />

@@ -28,7 +28,7 @@ export function LayoutSelect<Layout extends string>({
         data-slot="layout-select"
         size="default"
         className={cn(
-          'min-w-0 max-w-full whitespace-normal data-[size=default]:h-auto data-[size=default]:min-h-9 *:data-[slot=select-value]:line-clamp-none',
+          'ui-control py-1 data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none',
           className,
         )}
       >
@@ -42,7 +42,7 @@ export function LayoutSelect<Layout extends string>({
               value={option.value}
               data-layout-option={option.value}
               className={cn(
-                'whitespace-normal [&>span:first-child]:min-w-0 [&>span:first-child]:wrap-anywhere',
+                'ui-touch-target [&>span:first-child]:whitespace-normal [&>span:first-child]:min-w-0 [&>span:first-child]:wrap-anywhere',
                 option.className,
               )}
             >

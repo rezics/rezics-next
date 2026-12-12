@@ -18,7 +18,7 @@ import { useSettingsOperation } from './adapters/shell';
 import { usePreferenceRetry } from './preference-failure-retry';
 import { useSettingsLiveness, type SettingsSessionOwner } from './settings-session-owner';
 
-const action = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere';
+const action = 'ui-control';
 
 function gameLabel(game: RegisteredGame) {
   return [game.name, game.origin, ...(game.retired ? [m.settings_game_save_retired()] : [])].join(' · ');
@@ -146,7 +146,7 @@ export function GameSaveSettings({
             >
               <SelectTrigger
                 id={id}
-                className="w-full min-w-0 max-w-full whitespace-normal data-[size=default]:h-auto data-[size=default]:min-h-11"
+                className="max-w-full whitespace-normal w-full min-w-0 data-[size=default]:h-auto"
               >
                 <SelectValue className="min-w-0 wrap-anywhere" placeholder={m.settings_game_save_placeholder()} />
               </SelectTrigger>

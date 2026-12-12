@@ -299,6 +299,7 @@ function FilteredAddLifetime({
             }}
           />
           <Button
+            className="ui-control"
             type="button"
             disabled={!destination || !previewAllowed()}
             onClick={(event) => review(event.currentTarget)}
@@ -338,6 +339,7 @@ function FilteredAddLifetime({
           ) : null}
           {state?.phase === 'previewed' ? (
             <Button
+              className="ui-control"
               type="button"
               disabled={!confirmAllowed() || busy || staleReview}
               onClick={() => void journey.confirm()}
@@ -347,6 +349,7 @@ function FilteredAddLifetime({
           ) : null}
           {['preparing', 'unavailable', 'preview_uncertain'].includes(state?.phase ?? '') ? (
             <Button
+              className="ui-control"
               type="button"
               disabled={!previewAllowed() || busy}
               onClick={() => void journey.preview(owner.credential()!)}
@@ -356,6 +359,7 @@ function FilteredAddLifetime({
           ) : null}
           {state?.phase === 'confirmation_uncertain' ? (
             <Button
+              className="ui-control"
               type="button"
               disabled={!confirmAllowed() || busy || staleReview}
               onClick={() => void journey.confirm()}
@@ -365,6 +369,7 @@ function FilteredAddLifetime({
           ) : null}
           {state?.operation ? (
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               disabled={!readAllowed() || busy}
@@ -388,6 +393,7 @@ function FilteredAddLifetime({
               </ul>
               {page.next ? (
                 <Button
+                  className="ui-control"
                   type="button"
                   variant="outline"
                   disabled={!readAllowed() || busy}
@@ -399,6 +405,7 @@ function FilteredAddLifetime({
             </>
           ) : null}
           <Button
+            className="ui-control"
             type="button"
             variant="outline"
             disabled={busy || uncertain || state?.phase === 'confirmed'}

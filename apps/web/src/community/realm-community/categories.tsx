@@ -98,7 +98,7 @@ export function RealmCategories(props: CategoryVisit) {
         {category ? (
           <div className="min-w-0">
             <a
-              className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline"
+              className="mt-3 inline-flex ui-control items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline"
               href={realmViewHref(returnTo.split(/[?#]/u, 1)[0]!, 'categories')}
               data-history-return-key="category-directory"
             >

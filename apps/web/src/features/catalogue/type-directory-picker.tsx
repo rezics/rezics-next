@@ -218,7 +218,7 @@ export function TypeDirectoryPicker({
             variant="outline"
             type="button"
             size="sm"
-            className="h-auto min-h-10 max-w-full whitespace-normal"
+            className="ui-control-sm"
             aria-label={expanded ? m.rw_catalogue_keep({}, options) : m.rw_catalogue_change({}, options)}
             aria-expanded={expanded}
             aria-controls={panelId}
@@ -247,6 +247,7 @@ export function TypeDirectoryPicker({
           </p>
           {selectionError === 'unavailable' && retryTypeId && (
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               disabled={disabled || selectionPending}
@@ -278,7 +279,7 @@ export function TypeDirectoryPicker({
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+                    className="ui-control"
                     disabled={disabled || selectionPending}
                     onClick={(event) => void readDescriptor(type.id, event.currentTarget)}
                   >
@@ -306,7 +307,7 @@ export function TypeDirectoryPicker({
             <Input
               id="create-type-query"
               ref={queryInput}
-              className="h-11 text-base sm:text-sm"
+              className="text-base sm:text-sm"
               value={query}
               maxLength={mode === 'prefix' ? 512 : 4_194_304}
               disabled={disabled}
@@ -337,7 +338,7 @@ export function TypeDirectoryPicker({
               }}
             >
               <SelectTrigger
-                className="min-h-11 w-full min-w-0 whitespace-normal wrap-anywhere data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none"
+                className="w-full min-w-0 whitespace-normal wrap-anywhere data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none"
                 id="create-type-search-mode"
               >
                 <SelectValue />
@@ -352,7 +353,7 @@ export function TypeDirectoryPicker({
           </div>
           <Button
             type="button"
-            className="h-auto min-h-11 max-w-full whitespace-normal"
+            className="ui-control"
             disabled={disabled}
             onClick={runSearch}
           >
@@ -377,7 +378,7 @@ export function TypeDirectoryPicker({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="h-auto min-h-10 max-w-full whitespace-normal"
+                  className="ui-control-sm"
                   disabled={disabled}
                   onClick={() => {
                     setQuery('');
@@ -394,6 +395,7 @@ export function TypeDirectoryPicker({
               <div role="alert" className="space-y-2">
                 <p>{m.catalogue_create_type_search_failed({}, options)}</p>
                 <Button
+                  className="ui-control"
                   type="button"
                   variant="outline"
                   disabled={disabled}
@@ -406,7 +408,7 @@ export function TypeDirectoryPicker({
             {searchState === 'stale' && (
               <div role="alert" className="space-y-2">
                 <p>{m.catalogue_create_type_search_changed({}, options)}</p>
-                <Button type="button" variant="outline" disabled={disabled} onClick={runSearch}>
+                <Button className="ui-control" type="button" variant="outline" disabled={disabled} onClick={runSearch}>
                   {m.catalogue_create_type_search_action({}, options)}
                 </Button>
               </div>
@@ -444,7 +446,7 @@ export function TypeDirectoryPicker({
                     <Button
                       type="button"
                       size="sm"
-                      className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+                      className="ui-control-sm"
                       variant="outline"
                       disabled={disabled || selectionPending}
                       aria-label={`${m.catalogue_create_type_select({}, options)} ${result.label || result.id}`}
@@ -458,9 +460,10 @@ export function TypeDirectoryPicker({
               </ul>
             )}
             {searchState === 'ready' && (continued || next) && (
-              <div className="flex flex-wrap gap-2 [&>button]:h-auto [&>button]:min-h-11 [&>button]:max-w-full [&>button]:whitespace-normal">
+              <div className="flex flex-wrap gap-2">
                 {continued && history[0] !== null && (
                   <Button
+                    className="ui-control"
                     type="button"
                     variant="outline"
                     disabled={disabled}
@@ -471,6 +474,7 @@ export function TypeDirectoryPicker({
                 )}
                 {history.length > 1 && (
                   <Button
+                    className="ui-control"
                     type="button"
                     variant="outline"
                     disabled={disabled}
@@ -481,6 +485,7 @@ export function TypeDirectoryPicker({
                 )}
                 {next && (
                   <Button
+                    className="ui-control"
                     type="button"
                     variant="outline"
                     disabled={disabled}

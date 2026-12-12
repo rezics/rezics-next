@@ -53,7 +53,7 @@ export function CurrentChapterComparison({
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-11 w-fit max-w-full flex-wrap justify-start gap-x-2 gap-y-0 px-3 py-2 text-start whitespace-normal"
+            className="ui-control w-fit flex-wrap justify-start gap-x-2 gap-y-0 px-3 py-2 text-start"
             disabled={busy}
             focusableWhenDisabled
             aria-busy={busy}

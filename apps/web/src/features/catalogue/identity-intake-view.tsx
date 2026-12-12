@@ -40,7 +40,7 @@ export function CreateAuthorityStatus({
   );
   const retry =
     onRetry && (pending || authority?.state === 'unknown' || authority?.state === 'refused') ? (
-      <Button type="button" variant="outline" onClick={onRetry}>
+      <Button className="ui-control" type="button" variant="outline" onClick={onRetry}>
         {m.identity_intake_authority_retry({}, options)}
       </Button>
     ) : null;
@@ -230,14 +230,15 @@ export function IdentityIntakePanel({
         <p role="alert">{m.identity_intake_invalid({}, options)}</p>
       ) : null}
 
-      <div className="flex min-w-0 flex-wrap gap-2 [&>button]:h-auto [&>button]:min-h-11 [&>button]:max-w-full [&>button]:whitespace-normal [&>button]:wrap-anywhere">
+      <div className="flex min-w-0 flex-wrap gap-2">
         {!retry ? (
-          <Button type="button" disabled={!validIntent || disabled || loading} onClick={() => void search()}>
+          <Button className="ui-control" type="button" disabled={!validIntent || disabled || loading} onClick={() => void search()}>
             {loading ? m.identity_intake_searching({}, options) : m.identity_intake_search({}, options)}
           </Button>
         ) : null}
         {retry ? (
           <Button
+            className="ui-control"
             type="button"
             variant="outline"
             disabled={disabled || loading}
@@ -335,7 +336,7 @@ export function IdentityIntakePanel({
                     )}
 
                     <a
-                      className={buttonVariants({ variant: 'outline' })}
+                      className={buttonVariants({ className: 'ui-control', variant: 'outline' })}
                       href={href}
                       aria-labelledby={`${candidateId} ${openActionId} ${newTabId}`}
                       target="_blank"
@@ -362,14 +363,15 @@ export function IdentityIntakePanel({
         {...(authorityPending ? { pending: true } : {})}
         {...(onRefreshAuthority ? { onRetry: onRefreshAuthority } : {})}
       />
-      <div className="flex min-w-0 flex-wrap gap-2 [&>button]:h-auto [&>button]:min-h-11 [&>button]:max-w-full [&>button]:whitespace-normal [&>button]:wrap-anywhere">
+      <div className="flex min-w-0 flex-wrap gap-2">
         {continueWithResults && intentKey ? (
-          <Button type="button" disabled={disabled || confirmed} onClick={() => onContinue(intentKey, false)}>
+          <Button className="ui-control" type="button" disabled={disabled || confirmed} onClick={() => onContinue(intentKey, false)}>
             {m.identity_intake_continue({}, options)}
           </Button>
         ) : null}
         {continueUnverified && intentKey ? (
           <Button
+            className="ui-control"
             type="button"
             variant="outline"
             disabled={disabled || confirmed}
@@ -384,7 +386,7 @@ export function IdentityIntakePanel({
           </p>
         ) : null}
         {currentState.phase !== 'idle' ? (
-          <Button type="button" variant="ghost" disabled={disabled} onClick={returnToTerms}>
+          <Button className="ui-control" type="button" variant="ghost" disabled={disabled} onClick={returnToTerms}>
             {m.identity_intake_return({}, options)}
           </Button>
         ) : null}
