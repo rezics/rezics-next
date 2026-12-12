@@ -1,3 +1,4 @@
+import { committedOpenApi } from '../support/committed-openapi.ts';
 import { expect, test } from 'bun:test';
 import { t } from 'elysia';
 import { Compile } from 'typebox/compile';
@@ -39,15 +40,15 @@ test('the portable preferences contract excludes device-specific data at both AP
   }
 });
 
-test('the public preferences contract advertises the same Launcher choices on read, change and reset', async () => {
-  const contract = await Bun.file(new URL('../../../../contracts/openapi.json', import.meta.url)).json();
-  const path = contract.paths['/v1/accounts/{accountId}/preferences'];
+test('the public preferences contract advertises the same Launcher choices on read, change and reset', () => {
+  const path = committedOpenApi().paths['/v1/accounts/{accountId}/preferences']!;
+  type Preferences = { required: string[]; properties: { launcher: unknown } };
   for (const operation of [path.get, path.patch]) {
-    const response = operation.responses['200'].content['application/json'].schema;
+    const response = operation?.responses?.['200']?.content?.['application/json']?.schema as Preferences;
     expect(response.required).toContain('launcher');
     expect(response.properties.launcher).toEqual(unwrapSchema(launcherPreferencesSchema));
   }
-  const body = path.patch.requestBody.content['application/json'].schema;
+  const body = path.patch?.requestBody?.content?.['application/json']?.schema as Preferences;
   expect(body.required).toEqual(['expectedVersion']);
   expect(body.properties.launcher).toEqual(unwrapSchema(t.Union([launcherPreferencesSchema, t.Null()])));
 });

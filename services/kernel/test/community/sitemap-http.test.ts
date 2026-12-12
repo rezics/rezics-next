@@ -168,9 +168,19 @@ test('mounted Realm sitemap uses anonymous disclosure even with a bearer', async
   const document = openApiDocument(kernel);
   const route = '/v1/sitemap/realms';
   const operation = document.paths[route]?.get;
-  expect(operation?.operationId).toBe('sitemap_realms.list');
-  expect(operation?.['x-exposure']).toBe('public');
-  expect(actionCatalogue(kernel).has(operation?.['x-action'] as string)).toBe(true);
+  expect(document.paths['/v1/sitemap/spaces']).toBeUndefined();
+  expect(operation).toMatchObject({
+    operationId: 'sitemap_realms.list',
+    'x-exposure': 'public',
+    'x-action': 'realm:read',
+  });
+  expect(operation?.parameters).toHaveLength(2);
+  for (const name of ['cursor', 'limit'])
+    expect(operation?.parameters).toContainEqual(expect.objectContaining({ name, in: 'query' }));
+  expect(operation?.responses?.['200']?.content?.['application/json']?.schema).toMatchObject({
+    properties: { items: { items: { required: expect.arrayContaining(['canonicalDestination']) } } },
+  });
+  expect(actionCatalogue(kernel).has('realm:read')).toBe(true);
   expect(kernel.routes.filter((entry) => entry.path === route)).toHaveLength(1);
   for (const limit of [1, 2, 1000]) {
     const expected = realms
