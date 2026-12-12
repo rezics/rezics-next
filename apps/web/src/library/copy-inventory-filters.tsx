@@ -96,14 +96,19 @@ function InventoryFilter({
           id={id}
           aria-labelledby={`${id}-label`}
           aria-describedby={description}
-          className="min-w-0 max-w-full w-full"
+          className="min-h-11 w-full min-w-0 max-w-full whitespace-normal data-[size=default]:h-auto [&_[data-slot=select-value]]:line-clamp-none"
         >
-          <SelectValue />
+          <SelectValue className="min-w-0 wrap-anywhere" />
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
           <SelectGroup>
             {inventoryOptions.map(({ value, label, ...itemProps }) => (
-              <SelectItem key={value ?? ''} value={value} {...itemProps}>
+              <SelectItem
+                key={value ?? ''}
+                value={value}
+                className="min-h-11 wrap-anywhere [&>:first-child]:min-w-0 [&>:first-child]:whitespace-normal"
+                {...itemProps}
+              >
                 {label}
               </SelectItem>
             ))}
@@ -184,7 +189,7 @@ export function CopyInventoryFilters({
             <NativeSelect
               id={modeId}
               value={mode}
-              className="w-full min-w-0"
+              className="w-full min-w-0 [&>select]:min-h-11"
               onChange={(event) => {
                 const next = event.currentTarget.value;
                 if (next === 'all' || next === 'exact' || next === 'unassigned') setMode(next);

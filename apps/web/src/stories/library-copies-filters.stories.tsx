@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { CopiesPage } from '../library/copies-page';
 import type { CopyInventoryOptions } from '../library/copy-inventory-filters';
 import { m } from '../paraglide/messages.js';
@@ -13,11 +13,13 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+const clothLabel = 'Édition reliée en toile avec illustrations et étui de protection';
 const presentationOptions: CopyInventoryOptions = {
   kinds: {
     state: 'available',
     choices: [
       { id: 'print', label: 'Papier ancien', labelLanguage: 'fr', meaning: 'available' },
+      { id: 'cloth', label: clothLabel, labelLanguage: 'fr', meaning: 'available' },
       { id: 'retired', label: 'retired', meaning: 'unsupported' },
       { id: 'unknown', label: 'unknown', meaning: 'unavailable' },
     ],
@@ -69,8 +71,10 @@ export const HistoricalChoices: Story = {
   render: () => <FilteredInventory />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    const kind = canvas.getByRole('combobox', { name: m.library_copy_kind() });
-    expect(kind).toHaveTextContent('Papier ancien');
+    const kind = await canvas.findByRole('combobox', { name: m.library_copy_kind() });
+    const form = canvas.getByRole<HTMLFormElement>('form', { name: m.library_copy_filters_active() });
+    expect(kind).toHaveTextContent(`Papier ancien — ${m.library_copy_filter_available()}`);
+    expect(kind).toHaveAccessibleDescription(m.library_copy_filter_history());
     await userEvent.click(kind);
     const choices = within(canvasElement.ownerDocument.body);
     expect(
@@ -78,21 +82,39 @@ export const HistoricalChoices: Story = {
     ).toBeVisible();
     expect(choices.getByRole('option', { name: `unknown — ${m.library_copy_filter_unavailable()}` })).toBeVisible();
     await userEvent.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(kind).toHaveFocus();
+      expect(kind).toHaveAttribute('aria-expanded', 'false');
+    });
+    expect(Object.fromEntries(new FormData(form))).toEqual({ kind: 'print', status: 'shelf' });
+
+    await userEvent.keyboard('{Enter}');
+    const cloth = await choices.findByRole('option', { name: `${clothLabel} — ${m.library_copy_filter_available()}` });
+    expect(cloth).toBeVisible();
+    expect(cloth.scrollWidth).toBeLessThanOrEqual(cloth.clientWidth);
+    await userEvent.click(cloth);
+    const selected = within(kind).getByText(`${clothLabel} — ${m.library_copy_filter_available()}`);
+    expect(selected).toBeVisible();
+    expect(selected.scrollWidth).toBeLessThanOrEqual(selected.clientWidth);
+    expect(selected.scrollHeight).toBeLessThanOrEqual(selected.clientHeight);
+    expect(Object.fromEntries(new FormData(form))).toEqual({ kind: 'cloth', status: 'shelf' });
     expect(canvas.getByText(m.library_copy_matching_empty())).toBeVisible();
   },
 };
 export const SelectedLabelMissing: Story = {
   render: () => <FilteredInventory missing />,
   async play({ canvasElement }) {
-    expect(within(canvasElement).getByRole('combobox', { name: m.library_copy_kind() })).toHaveTextContent('lost-kind');
+    const kind = await within(canvasElement).findByRole('combobox', { name: m.library_copy_kind() });
+    expect(kind).toHaveTextContent(`lost-kind — ${m.library_copy_filter_unavailable()}`);
   },
 };
 export const FilterOptionsUnavailable: Story = {
   render: () => <FilteredInventory unavailable />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
+    const status = await canvas.findByRole('combobox', { name: m.library_copy_status() });
     expect(canvas.getAllByText(m.library_copy_filter_options_unavailable())).toHaveLength(2);
-    expect(canvas.getByRole('combobox', { name: m.library_copy_status() })).toHaveTextContent('shelf');
+    expect(status).toHaveTextContent(`shelf — ${m.library_copy_filter_unavailable()}`);
     expect(canvas.getByText(m.library_copy_inventory_unavailable())).toBeVisible();
     expect(canvas.queryByText(m.library_copy_matching_empty())).toBeNull();
   },
@@ -101,7 +123,7 @@ export const EmptyInventory: Story = {
   render: () => <FilteredInventory empty />,
   async play({ canvasElement }) {
     const canvas = within(canvasElement);
-    const filters = canvas.getByText(m.library_shelf_filters());
+    const filters = await canvas.findByText(m.library_shelf_filters());
     expect(filters.closest('details')).not.toHaveAttribute('open');
     await userEvent.click(filters);
     expect(canvas.getAllByText(m.library_copy_filter_none())).toHaveLength(2);
