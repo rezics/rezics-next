@@ -405,6 +405,9 @@ async function spawnWorker(options: WorkerOptions): Promise<Worker> {
 }
 
 async function runWorker() {
+  // The spawned Bun worker does not inherit the parent's native test preload.
+  const { installNativeHistoryPreload } = await import('../../src/composition/preload.ts');
+  installNativeHistoryPreload();
   const pool = new Pool({ connectionString: process.env.DATABASE_URL!, max: 10 });
   let client: Awaited<ReturnType<typeof createWorkClient>> | undefined;
   const observer = observeSql(pool);
@@ -444,6 +447,8 @@ async function runWorker() {
     },
   };
   try {
+    const { composeLibraryDomain } = await import('../../src/composition/library.ts');
+    composeLibraryDomain({ pool });
     client = await createWorkClient(process.env.DATABASE_URL!, pool);
     const workClient = client;
     const clock = () => new Date();

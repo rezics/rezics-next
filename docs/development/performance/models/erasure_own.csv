@@ -1,0 +1,5 @@
+index,arm,started,submitted,terminal,verified,passed,failed_stage,fault,status,predicted,outputs,bytes,history,keys,cleanup,submit_ms,launch_ms,bound_to_done_ms,request_to_done_ms,fixture_ms,sha256
+1,individual,1,1,0,0,0,start-worker,missing,,68,,,,,,33.044,,,,47868.249,3aa871cf5d115f6f11bc10495db8f90d5401c537007d608a826db64dcadcee3b
+2,grouped,1,1,0,0,0,start-worker,missing,,9,,,,,,30.797,,,,45850.845,3aa871cf5d115f6f11bc10495db8f90d5401c537007d608a826db64dcadcee3b
+3,grouped,1,1,0,0,0,start-worker,missing,,9,,,,,,67.804,,,,48066.46,3aa871cf5d115f6f11bc10495db8f90d5401c537007d608a826db64dcadcee3b
+4,individual,1,1,0,0,0,start-worker,missing,,68,,,,,,25.525,,,,44834.982,3aa871cf5d115f6f11bc10495db8f90d5401c537007d608a826db64dcadcee3b

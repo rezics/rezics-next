@@ -85,7 +85,9 @@ def evidence(directory):
         complete += int(passed)
         results.append(dict(index=index+1, arm=arm, started=int(bool(run)), submitted=int("accepted" in parts),
                             terminal=int("done" in parts), verified=int("verified" in parts), passed=int(passed),
-                            failed_stage=failure.get("stage"), fault=failure.get("fault"), status=failure.get("status"),
+                            failed_stage=failure.get("stage"), fault=failure.get("fault"),
+                            status=failure.get("status") if failure.get("fault") in ("post", "revision", "setup")
+                            or failure.get("stage") in ("populate", "submit") else None,
                             predicted=expected[arm], outputs=cost.get("outputs"), bytes=cost.get("bytes"),
                             history=cost.get("history"), keys=cost.get("keys"), cleanup=cost.get("cleanup"),
                             submit_ms=span("ready","accepted"), launch_ms=span("accepted","serving"),

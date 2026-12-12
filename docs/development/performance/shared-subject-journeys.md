@@ -129,6 +129,19 @@ response was redacted after 25.67 / 21.69 ms. These are upper observations from
 serial requests. The latest private head and independent note still opened. Discovery,
 cross-account erasure, browser interaction and larger populations remain separate.
 
+The [next A observation](models/knowledge_active.csv), `mxkh35sv-49af3c8f`, kept
+all 196 positions and ran the Links relay on a separate pool. Its 2,579 statements
+were additional to 8,437 application and 1,036 Auth statements. Exactly the same
+12 Character requests failed at the initial projection wait. Issued p50/p95/p99
+were 26.00/1,910.58/1,922.35 ms. Of 184 correct, 183 met 250 ms. All 30
+concealments and 24 citation pairs passed. Citation cost another 32 submissions
+per request and 10.52–24.34 ms at the group medians. Exact denial followed the
+two withdrawals by 5.73/5.59 ms and the redacted citation by 34.47/38.14 ms.
+The observer installed the consumer without the production Context relation
+repair callback. Use the [worker composition](../../../services/kernel/src/semantic/work-module.ts)
+with that callback and the actual route key. Require an advanced checkpoint
+and the complete Character payload. A running relay cannot certify either.
+
 Run `python3 knowledge_visits.py ARTIFACTS --stages` from the models directory for
 stage counts. The default output includes growth comparisons, failed positions and
 private and public costs. Only the actual native exit and all slot proofs together

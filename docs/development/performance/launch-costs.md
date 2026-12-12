@@ -251,6 +251,16 @@ author's post. `5ab7fddb90ad6` uses that post's author for the revision.
 Retain the surviving post and its history as positive controls. No runtime
 saving or production permission change follows from these four attempts.
 
+On [the next four](models/erasure_own.csv), `mxkh35sv-49af3c8f`, both controls
+and both grouped runs populated the independent authors and acknowledged
+submission in 26–68 ms. None reached a serving worker or a verified removal.
+The fixture's generic three-digit match in the child exception is a source line,
+outside the HTTP operation. Only record HTTP status for an actual request.
+The [child entry](../../../services/kernel/test/content/author-erasure-native-operation-fixture.ts)
+now installs the native domain bindings before creating Content Access. Bun's
+parent test preload does not run in the standalone process. Measure again with
+the original operation, workflow, checkpoints, status and surviving author.
+
 The [operation view](../../../services/kernel/src/content/operations.ts)
 can show an empty pending state when the content binding survives removal
 of the native execution. An absent record alone cannot distinguish that case
