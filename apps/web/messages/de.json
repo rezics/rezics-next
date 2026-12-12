@@ -503,7 +503,7 @@
   "bd_collection_work": "Nur Collections mit diesem Werk",
   "bd_guide_apply": "Kapitel übernehmen",
   "bd_guide_clear": "Kapitelauswahl löschen",
-  "bd_guide_hint": "Bei der Veröffentlichung und bei jedem Aufruf prüfen wir, ob das aktuelle Kapitel zu diesem Werk gehört. Die verlinkte Version wird nicht gespeichert.",
+  "bd_guide_hint": "Bei jedem Aufruf prüfen wir, ob das aktuelle Kapitel zu diesem Werk gehört. Die verlinkte Version wird nicht gespeichert.",
   "bd_guide_invalid": "Füge den vollständigen Link oder Pfad zu einem Kapitel des gewählten Werks auf dieser Website ein.",
   "bd_guide_link": "Link oder Pfad aus der Leseansicht",
   "bd_guide_work": "Gib zuerst eine gültige Werk-ID ein.",

@@ -503,7 +503,7 @@
   "bd_collection_work": "仅显示包含此作品的合集",
   "bd_guide_apply": "使用此章节",
   "bd_guide_clear": "清除章节",
-  "bd_guide_hint": "发布时及每次查看时，系统都会确认当前章节属于此作品。链接中的版本不会保存。",
+  "bd_guide_hint": "每次查看时，系统都会确认当前章节属于此作品。链接中的版本不会保存。",
   "bd_guide_invalid": "请粘贴本站所选作品的完整章节链接或路径。",
   "bd_guide_link": "阅读器链接或路径",
   "bd_guide_work": "请先输入有效的作品 ID。",

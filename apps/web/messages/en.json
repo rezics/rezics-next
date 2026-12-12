@@ -503,7 +503,7 @@
   "bd_collection_work": "Only Collections containing this work",
   "bd_guide_apply": "Use chapter",
   "bd_guide_clear": "Clear chapter",
-  "bd_guide_hint": "At publication and on each visit, we check the current chapter against this Work. The linked revision is not saved.",
+  "bd_guide_hint": "On each visit, we check that the current chapter belongs to this work. The guide saves no revision from the link.",
   "bd_guide_invalid": "Paste a complete chapter link or path from this site for the selected Work.",
   "bd_guide_link": "Reader link or path",
   "bd_guide_work": "Enter a valid Work ID first.",

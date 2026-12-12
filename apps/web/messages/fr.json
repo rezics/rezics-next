@@ -503,7 +503,7 @@
   "bd_collection_work": "Uniquement les collections contenant cette œuvre",
   "bd_guide_apply": "Utiliser ce chapitre",
   "bd_guide_clear": "Retirer le chapitre",
-  "bd_guide_hint": "À la publication et à chaque visite, nous vérifions que le chapitre actuel appartient à cette œuvre. La version liée n’est pas enregistrée.",
+  "bd_guide_hint": "À chaque visite, nous vérifions que le chapitre actuel appartient à cette œuvre. La version liée n’est pas enregistrée.",
   "bd_guide_invalid": "Collez le lien ou le chemin complet d’un chapitre de l’œuvre sélectionnée sur ce site.",
   "bd_guide_link": "Lien ou chemin du lecteur",
   "bd_guide_work": "Saisissez d’abord un identifiant d’œuvre valide.",

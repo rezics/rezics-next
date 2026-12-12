@@ -5,7 +5,6 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { useId, useState } from 'react';
 import * as v from 'valibot';
 import {
-  bodySearch,
   exactChapter,
   hostedBookHref,
   hostedBookVisitSchema,
@@ -24,39 +23,32 @@ type ChapterProps = {
   onSelect: (target: { catalogueId: string; chapterId: string } | null) => void;
 };
 
-function chapterTarget(value: string, workId: string) {
+export function editorialChapterTarget(value: string, workId: string, origin: string) {
   if (value.length > 131072) return;
-  const origin = window.location.origin;
   const href = value.startsWith(origin + '/') ? value.slice(origin.length) : value;
   const path = /^\/([^/]+)\/books\/([^/]+)\/read(\?[^#]+)$/.exec(href);
-  if (!path?.[3]) return;
+  if (!path?.[3] || !v.is(hostedId, workId)) return;
+  const query = parseSearch(path[3]);
   const visit = v.safeParse(hostedBookVisitSchema, {
     locale: path[1],
     catalogueId: path[2],
-    search: parseSearch(path[3]),
+    search: query,
   });
   if (!visit.success) return;
   const { locale, catalogueId, search } = visit.output;
   const chapter = exactChapter(search);
-  if (!chapter || (search.subject && search.subject !== workId)) return;
+  if (!chapter || search.view !== 'chapter' || search.parent || search.cursor) return;
+  if (search.subject && search.subject !== workId) return;
   if ((search.catalogueReturn && !search.subject) || (search.catalogueCursor && !search.catalogueReturn)) return;
 
-  // Round-trip both reader orders so unknown, repeated or normalized operands cannot slip through.
-  const { release, occurrence, bodyLanguage, language, preferred, returnParent, returnCursor } = search;
-  const { subject, workReturn, catalogueReturn, catalogueCursor } = search;
-  const navigation = { returnParent, returnCursor, subject, workReturn, catalogueReturn, catalogueCursor };
-  const reader = hostedBookHref(catalogueId, locale, {
-    release,
-    occurrence,
-    bodyLanguage,
-    ...bodySearch(chapter.selection.body),
-    language,
-    preferred,
-    view: 'chapter',
-    ...navigation,
-  });
-  const exact = hostedBookHref(catalogueId, locale, { ...chapter.search, language, preferred, ...navigation });
-  if (href !== reader && href !== exact) return;
+  // Zone cards and the reader serialize in different orders. Keep the supplied order while
+  // rejecting repeated, unknown or rewritten fields, including discarded return addresses.
+  const canonical = new URLSearchParams();
+  for (const [key, item] of Object.entries(query)) {
+    if (typeof item !== 'string' || !Object.hasOwn(search, key) || search[key as keyof typeof search] !== item) return;
+    canonical.set(key, item);
+  }
+  if (path[3] !== '?' + canonical.toString()) return;
   const parsed = parseCanonicalChapterHref(hostedBookHref(catalogueId, locale, chapter.search));
   if (parsed) return { catalogueId: parsed.input.catalogueId, chapterId: parsed.selection.occurrenceId };
 }
@@ -70,7 +62,7 @@ function ChapterField({ locale, workId, catalogueId, chapterId, disabled, onSele
   const id = useId();
   const [link, setLink] = useState('');
   const validWork = v.is(hostedId, workId);
-  const target = validWork && link ? chapterTarget(link, workId) : undefined;
+  const target = validWork && link ? editorialChapterTarget(link, workId, window.location.origin) : undefined;
   const invalid = !!link && !target;
   const canClear = !!(catalogueId || chapterId);
 

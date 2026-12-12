@@ -503,7 +503,7 @@
   "bd_collection_work": "Solo colecciones que incluyan esta obra",
   "bd_guide_apply": "Usar capítulo",
   "bd_guide_clear": "Quitar capítulo",
-  "bd_guide_hint": "Al publicar y en cada visita, comprobamos que el capítulo actual pertenece a esta obra. No se guarda la versión del enlace.",
+  "bd_guide_hint": "En cada visita comprobamos que el capítulo actual pertenece a esta obra. No se guarda la versión del enlace.",
   "bd_guide_invalid": "Pega el enlace o la ruta completa de un capítulo de la obra seleccionada en este sitio.",
   "bd_guide_link": "Enlace o ruta del lector",
   "bd_guide_work": "Introduce primero un ID de obra válido.",
