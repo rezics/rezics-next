@@ -74,7 +74,7 @@ export const readExactLoanCurrent = createServerFn({ method: 'GET' })
   .validator((input: unknown) => input)
   .handler(async ({ data }): Promise<ExactLoanCurrentRead> => {
     setResponseHeader('cache-control', 'private, no-store');
-    const request = getRequest().clone();
+    const request = new Request(getRequest());
     const locale = requestLocale(request) ?? 'en';
     const id = loanAddressId(data && typeof data === 'object' && 'id' in data ? data.id : null) ?? null;
     if (!id || request.headers.has('authorization')) {

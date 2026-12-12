@@ -149,6 +149,7 @@ export const ExactCopyConcealed: Story = {
     expect(main.queryByText(exactCopy.note, { exact: true })).not.toBeInTheDocument();
     expect(main.queryByRole('group', { name: m.library_copy_location() })).not.toBeInTheDocument();
     expect(main.queryByRole('button', { name: m.library_copy_edit() })).not.toBeInTheDocument();
+    expect(main.queryByRole('button', { name: m.library_loans_inspect() })).not.toBeInTheDocument();
     expect(main.queryByRole('button', { name: m.library_copy_save() })).not.toBeInTheDocument();
     expect(main.queryByRole('button', { name: m.library_copy_delete() })).not.toBeInTheDocument();
     expect(main.getByRole('link', { name: m.library_copy_heading() })).toBeVisible();
