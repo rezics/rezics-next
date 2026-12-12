@@ -26,7 +26,7 @@ import { createHostedVersionDraftMoveNativeAdapter } from '../../src/content/hos
 import { RevisionPreconditionError } from '../../src/content/commands.ts';
 import type { HostedVersionDraftMoveStoredValue } from '../../src/content/hosted-version-draft-native-model.ts';
 import type { CommandTransaction } from '../../src/command/command.ts';
-import type { HostedChapterTarget } from '../../src/content/hosted-chapters-model.ts';
+import type { HostedPostTarget } from '../../src/content/hosted-chapters-model.ts';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 import { observeSql, type SqlObserver } from './support/sql-observer.ts';
 import readNode from '../../src/content/hosted-version-read-node.sql';
@@ -39,7 +39,7 @@ setDefaultTimeout(180_000);
 type StoredValue = HostedVersionDraftMoveStoredValue &
   Readonly<{
     title: string;
-    target: HostedChapterTarget | null;
+    target: HostedPostTarget | null;
   }>;
 
 type OccurrenceFact = Readonly<{

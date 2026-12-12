@@ -1,4 +1,6 @@
 import { InvalidHostedStructureError } from './hosted-chapters-model.ts';
+import { sameHostedTarget, validateHostedTarget } from './hosted-target.ts';
+import { assertHostedRepin } from './hosted-version-target.ts';
 import { HOSTED_DEPTH_LIMIT } from './hosted-chapters-limits.ts';
 import type { OrderedHostedPlacement, HostedChapterTarget } from './hosted-chapters-model.ts';
 import type { CommandTransaction } from '../command/command.ts';
@@ -60,15 +62,6 @@ function valueOf(placement: OrderedHostedPlacement): HostedVersionPublicationVal
       };
 }
 
-function sameTarget(left: HostedChapterTarget, right: HostedChapterTarget): boolean {
-  return (
-    left.threadId === right.threadId &&
-    left.postId === right.postId &&
-    left.revisionId === right.revisionId &&
-    left.sha256 === right.sha256
-  );
-}
-
 function chapterValue(
   value: HostedVersionPublicationValue,
 ):
@@ -126,7 +119,7 @@ function matchesSelectedPlacement(
     occurrence.value.title !== null &&
     occurrence.value.target !== null &&
     occurrence.value.title === placement.title &&
-    sameTarget(occurrence.value.target, placement.target)
+    sameHostedTarget(occurrence.value.target, placement.target)
   );
 }
 
@@ -297,10 +290,13 @@ export async function writeHostedVersionPublicationPoint(
     if (
       current.parentId !== publicChapter.parentId ||
       currentValue.title !== publicChapter.title ||
-      !sameTarget(currentValue.target, publicChapter.target)
+      !sameHostedTarget(currentValue.target, publicChapter.target)
     ) {
       throw new Error('Hosted publication replacement does not match its selected occurrence');
     }
+    if (publicChapter.occurrenceId !== draftChapter.occurrenceId)
+      throw new InvalidHostedStructureError('Invalid hosted chapter replacement');
+    assertHostedRepin(currentValue.target, draftChapter.target);
     const change: HostedVersionPublicationOccurrenceChange = {
       occurrenceId: publicChapter.occurrenceId,
       ...current,
@@ -603,6 +599,9 @@ export async function commitHostedVersionPublicationPoint(
   client: CommandTransaction,
   input: HostedVersionPublicationPointCommitInput,
 ): Promise<HostedVersionPublicationPointCommit> {
+  const selected = input.selection.kind === 'publishChapter' ? input.selection.chapter : input.selection.draftChapter;
+  if (selected.kind !== 'chapter') throw new InvalidHostedStructureError();
+  validateHostedTarget(selected.target, input.catalogueId);
   const snapshot = await exactPublicationSnapshot(client, input.catalogueId, input.selection);
   const write = createHostedVersionWrite<StoredPublicationValue>(client, snapshot);
   const port = nativePublicationPort(client, snapshot, input.selection, write);
