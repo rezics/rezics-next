@@ -261,6 +261,9 @@ export const ReaderReplacement: Story = {
     await destination(page, first);
     const source = loaded.source as Fixture;
     source.replaceReader();
+    const restart = await within(canvasElement).findByRole('link', { name: m.board_directory_restart() });
+    await expect(restart.getAttribute('href')).not.toContain('cursor=');
+    await expect(within(canvasElement).queryByRole('button', { name: m.rwreplies_with() })).toBeNull();
     await waitFor(() => {
       for (const thread of discussions) expect(within(canvasElement).queryByText(thread.title)).toBeNull();
     });

@@ -30,12 +30,16 @@ export function CreatorConversationsPage({ kind, cursor }: Props) {
     return () => window.removeEventListener('pageshow', resume);
   }, []);
   const reader = source.read();
-  if (reader?.state !== 'signed-in') {
+  const [openedFor, setOpenedFor] = useState(reader?.subject);
+  if (!openedFor && reader?.state === 'signed-in' && reader.subject) setOpenedFor(reader.subject);
+  // A cursor belongs to the original author. A new account starts from a fresh first page by choice.
+  if (reader?.state !== 'signed-in' || !reader.subject || (openedFor && reader.subject !== openedFor)) {
     return (
       <ConversationView
         owner={owner}
         kind={kind}
         result={!reader ? null : { kind: 'denied' }}
+        replaced={!!openedFor && reader?.state === 'signed-in' && reader.subject !== openedFor}
         busy={!reader}
         current={() => false}
       />

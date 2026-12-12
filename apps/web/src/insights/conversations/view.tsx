@@ -17,6 +17,7 @@ type Props = {
   result: Result | null;
   busy: boolean;
   current: () => boolean;
+  replaced?: boolean;
   onRead?: () => void;
 };
 
@@ -71,7 +72,7 @@ function conversationHref(page: Observation) {
   return path + '?' + search;
 }
 
-export function ConversationView({ result, kind, owner, current, busy, onRead }: Props) {
+export function ConversationView({ result, kind, owner, current, busy, replaced, onRead }: Props) {
   const page = result?.kind === 'ready' ? result : undefined;
   const { titleRef, remember } = useInsightReadFocus(busy, result);
   function read(event: MouseEvent<HTMLButtonElement>) {
@@ -150,11 +151,18 @@ export function ConversationView({ result, kind, owner, current, busy, onRead }:
             {result.kind === 'closed'
               ? m.platform_closed_message()
               : result.kind === 'denied'
-                ? m.rwcreatorreply_denied()
+                ? replaced
+                  ? m.rwcreatorreply_changed()
+                  : m.rwcreatorreply_denied()
                 : result.kind === 'expired'
                   ? m.realm_shelf_stale()
                   : m.rw_insights_unavailable()}
           </p>
+          {replaced && (
+            <Link to={path} search={{ kind }} reloadDocument className={outline}>
+              {m.board_directory_restart()}
+            </Link>
+          )}
           {result.kind === 'expired' && (
             <Link to={path} search={{ kind }} preload={false} className={outline}>
               {m.board_directory_restart()}

@@ -4,7 +4,7 @@ import { isPlatformClosedError, isPlatformClosedProblem } from '../../kernel/pla
 import { problemCode } from '../../kernel/problem-code';
 import { isLocale } from '../../paraglide/runtime.js';
 import { isPublicationScopeId } from '../../threads/publication-scope';
-import type { Activity, Conversation, Failure, Result, Selection } from './contract';
+import { conversationCursor, type Activity, type Conversation, type Failure, type Result, type Selection } from './contract';
 
 const limit = 20;
 const unavailable = { kind: 'unavailable' } as const;
@@ -27,7 +27,7 @@ const publicActivity = v.object({
 });
 
 function validCursor(value: unknown): value is string {
-  return typeof value === 'string' && value.length <= 4096 && !!value.trim() && !/\p{Cc}/u.test(value);
+  return v.is(conversationCursor, value);
 }
 
 function failure(status: number, problem: unknown, continuing: boolean): Failure {
