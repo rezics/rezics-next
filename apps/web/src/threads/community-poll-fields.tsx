@@ -1,8 +1,18 @@
 import { EntityPicker } from '@rezics/ui/entity-picker';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@rezics/ui/shadcn/alert-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
-import { useId, useRef } from 'react';
+import { useId, useRef, useState } from 'react';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -20,6 +30,18 @@ import { useThreadCreationVisit } from './thread-creation-lifetime';
 
 type DraftOption = CommunityPollDraft['options'][number];
 
+function hasChoice(option: DraftOption) {
+  return option.kind === 'text' ? option.label.trim() !== '' : option.subject !== null;
+}
+
+type DiscardRequest = {
+  draft: CommunityPollDraft;
+  visit: ReturnType<typeof useThreadCreationVisit>;
+  next: CommunityPollDraft | null;
+  action: string;
+  description: string;
+};
+
 export function CommunityPollFields({
   value,
   onChange,
@@ -32,9 +54,25 @@ export function CommunityPollFields({
   isEditable: () => boolean;
 }) {
   const field = useId();
-  const viewerId = useThreadCreationVisit().lifetime?.accountId;
+  const visit = useThreadCreationVisit();
+  const viewerId = visit.lifetime?.accountId;
+  const cancel = useRef<HTMLButtonElement>(null);
+  const [discard, setDiscard] = useState<DiscardRequest | null>(null);
+  if (
+    discard &&
+    (disabled ||
+      discard.draft !== value ||
+      discard.visit.lifetime !== visit.lifetime ||
+      discard.visit.ticket !== visit.ticket)
+  ) {
+    setDiscard(null);
+  }
   const nextKey = useRef(0);
-  const emptyChoice = (): DraftOption => ({ key: ++nextKey.current, kind: 'text', label: '' });
+  const emptyChoice = (): DraftOption => {
+    // A reconnected editor can already have keyed options.
+    nextKey.current = Math.max(nextKey.current, ...(value?.options.map((row) => row.key) ?? [])) + 1;
+    return { key: nextKey.current, kind: 'text', label: '' };
+  };
   const update = (next: CommunityPollDraft | null) => {
     if (!disabled && isEditable()) onChange(next);
   };
@@ -50,8 +88,14 @@ export function CommunityPollFields({
       </Button>
     );
   }
-  const updateOption = (option: DraftOption) => {
-    update({ ...value, options: value.options.map((row) => (row.key === option.key ? option : row)) });
+  const withOption = (option: DraftOption): CommunityPollDraft => ({
+    ...value,
+    options: value.options.map((row) => (row.key === option.key ? option : row)),
+  });
+  const requestChange = (next: CommunityPollDraft | null, populated: boolean, action: string, description: string) => {
+    if (disabled || !isEditable()) return;
+    if (populated) setDiscard({ draft: value, visit, next, action, description });
+    else update(next);
   };
   return (
     <fieldset className="min-w-0 space-y-4" disabled={disabled}>
@@ -77,13 +121,22 @@ export function CommunityPollFields({
                   id={`${optionField}-kind`}
                   className="rounded-md border border-input bg-background px-2 py-1 text-sm"
                   value={option.kind}
-                  onChange={(event) =>
-                    updateOption(
-                      event.currentTarget.value === 'text'
+                  onChange={(event) => {
+                    const kind = event.currentTarget.value;
+                    if (kind === option.kind) return;
+                    const replacement: DraftOption =
+                      kind === 'text'
                         ? { key: option.key, kind: 'text', label: '' }
-                        : { key: option.key, kind: 'subject', subject: null },
-                    )
-                  }
+                        : { key: option.key, kind: 'subject', subject: null };
+                    requestChange(
+                      withOption(replacement),
+                      hasChoice(option),
+                      m.thread_poll_change_kind({ number }),
+                      m.thread_poll_change_kind_warning({
+                        kind: kind === 'text' ? m.thread_poll_option_text() : m.thread_poll_option_subject(),
+                      }),
+                    );
+                  }}
                 >
                   <option value="text">{m.thread_poll_option_text()}</option>
                   <option value="subject">{m.thread_poll_option_subject()}</option>
@@ -94,7 +147,14 @@ export function CommunityPollFields({
                     size="sm"
                     variant="ghost"
                     aria-label={m.thread_poll_remove_option_named({ number })}
-                    onClick={() => update({ ...value, options: value.options.filter((row) => row.key !== option.key) })}
+                    onClick={() =>
+                      requestChange(
+                        { ...value, options: value.options.filter((row) => row.key !== option.key) },
+                        hasChoice(option),
+                        m.thread_poll_remove_option_named({ number }),
+                        m.thread_poll_discard_option_warning(),
+                      )
+                    }
                   >
                     {m.thread_poll_remove_option()}
                   </Button>
@@ -105,7 +165,7 @@ export function CommunityPollFields({
                   aria-label={m.thread_poll_option_label({ number })}
                   value={option.label}
                   maxLength={communityPollLabelLimit}
-                  onChange={(event) => updateOption({ ...option, label: event.currentTarget.value })}
+                  onChange={(event) => update(withOption({ ...option, label: event.currentTarget.value }))}
                 />
               ) : (
                 <EntityPicker
@@ -130,7 +190,7 @@ export function CommunityPollFields({
                   src={coverSrc}
                   value={option.subject ? [option.subject] : []}
                   disabled={disabled}
-                  onValueChange={([subject]) => updateOption({ ...option, subject: subject ?? null })}
+                  onValueChange={([subject]) => update(withOption({ ...option, subject: subject ?? null }))}
                 />
               )}
             </li>
@@ -159,10 +219,47 @@ export function CommunityPollFields({
         >
           {m.thread_poll_add_option()}
         </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={() => update(null)}>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={() =>
+            requestChange(
+              null,
+              Boolean(value.question.trim() || value.closesAt || value.options.some(hasChoice)),
+              m.thread_poll_remove(),
+              m.thread_poll_discard_warning(),
+            )
+          }
+        >
           {m.thread_poll_remove()}
         </Button>
       </div>
+      <AlertDialog open={discard !== null} onOpenChange={(open) => !open && setDiscard(null)}>
+        <AlertDialogContent initialFocus={cancel}>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{discard?.action}</AlertDialogTitle>
+            <AlertDialogDescription>{discard?.description}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel ref={cancel} type="button">
+              {m.action_cancel()}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              type="button"
+              variant="destructive"
+              className="h-auto min-h-9 whitespace-normal"
+              disabled={disabled || !discard}
+              onClick={() => {
+                setDiscard(null);
+                if (discard?.draft === value && discard.visit.isEditable()) update(discard.next);
+              }}
+            >
+              {discard?.action}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </fieldset>
   );
 }

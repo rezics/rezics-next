@@ -163,6 +163,52 @@ function choiceClass(active: boolean) {
   );
 }
 
+function BookFilterLimit({ context, node, locale }: { context: BookContext; node: string; locale: Locale }) {
+  const overview = useContext(OverviewContext);
+  const selected = new Set(context.visit.selection?.filters?.map((term) => term.node));
+  const options = { locale };
+  // The section plan includes only active tabs. Match BookList admission before naming a destination.
+  const targets: { id: string; title: string }[] = [];
+  for (const [id, slot] of overview?.sections ?? []) {
+    if (!selected.has(id) || !slot.ok) continue;
+    const list = context.nodes.get(id);
+    if (
+      list?.type !== 'TypeList' ||
+      !Array.isArray(list.props.types) ||
+      !list.props.types.includes('schema:Book') ||
+      !nativeTypeListPage(slot.read, slot.body, list.props)
+    )
+      continue;
+    const title = pageText(list.props.title, locale).text;
+    if (title.trim()) targets.push({ id, title });
+  }
+
+  // One jump per list cycles through the existing controls, including saved choices outside the shortcut window.
+  const index = targets.findIndex(({ id }) => id === node);
+  const next = targets[index + 1] ?? targets[0];
+  const link = cn(
+    buttonVariants({ variant: 'link', size: 'sm' }),
+    'h-auto min-h-11 min-w-0 max-w-full justify-start px-0 text-start whitespace-normal wrap-anywhere',
+  );
+  return (
+    <div className="flex min-w-0 flex-wrap items-baseline gap-x-4 text-sm">
+      <p id={'book-filter-limit-' + node} className="wrap-anywhere">
+        {m.bd_chips_limit({ limit: MAX_BOOK_FILTERS }, options)}
+      </p>
+      {next && next.id !== node && (
+        <a href={'#book-filters-' + next.id} className={link}>
+          {m.bd_chips_review({ title: next.title }, options)}
+        </a>
+      )}
+      {targets.length < selected.size && (
+        <a href="?" className={link}>
+          {m.book_filter_reset_view({}, options)}
+        </a>
+      )}
+    </div>
+  );
+}
+
 function BookFilters({ context, node, title }: { context: BookContext; node: string; title: string }) {
   const { visit, page } = context;
   const selected = visit.selection?.filters?.filter((term) => term.node === node) ?? [];
@@ -170,6 +216,7 @@ function BookFilters({ context, node, title }: { context: BookContext; node: str
   const options = { locale };
   const terms = page.classifications?.filter((term) => term.node === node) ?? [];
   if (!terms.length && !selected.length) return null;
+  const atLimit = visit.selection?.filters?.length === MAX_BOOK_FILTERS;
   return (
     <div
       id={'book-filters-' + node}
@@ -177,8 +224,10 @@ function BookFilters({ context, node, title }: { context: BookContext; node: str
       tabIndex={-1}
       role="group"
       aria-label={m.bd_scope_controls({ title }, options)}
+      aria-describedby={atLimit ? 'book-filter-limit-' + node : undefined}
       className="@container min-w-0 scroll-mt-24 border-y border-border py-2"
     >
+      {atLimit && <BookFilterLimit context={context} node={node} locale={locale} />}
       {(['schema:keywords', 'schema:genre'] as const).map((property) => {
         const group = terms.filter((term) => term.property === property);
         // A valid saved selection can fall outside the current shortcut window.
@@ -214,7 +263,7 @@ function BookFilters({ context, node, title }: { context: BookContext; node: str
               ))}
               {group.map((term) => {
                 const active = selected.some((filter) => matchesBookFilter(filter, term));
-                if (!active && visit.selection?.filters?.length === MAX_BOOK_FILTERS)
+                if (!active && atLimit)
                   return (
                     <span
                       key={term.scheme + term.concept}

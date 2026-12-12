@@ -1,10 +1,12 @@
-import { ReviewedChoices } from '../personal-list-import/presentation';
+import { useId } from 'react';
 import { ImportPageNavigation, ImportReviewHeader, useImportPageFocus } from '../personal-list-import/page-navigation';
-import { ImportEmpty } from '../personal-list-import/presentation';
+import { ImportEmpty, ReviewedChoices } from '../personal-list-import/presentation';
+import { ImportReviewJump } from '../personal-list-import/review-jump';
 import { m } from '../../paraglide/messages.js';
 import type { BangumiJourneySnapshot } from './controller';
 import type { BangumiImportPort, BangumiLabelPanelState } from './contract';
 import { ImportAction } from '../../features/import-review/controls';
+import { bangumiTitle } from './meaning';
 import { BangumiRowReview, type RowDraft } from './row';
 import type { BangumiVisit } from './visit';
 
@@ -40,6 +42,7 @@ export function BangumiReviewPage({
   onFirst: () => void;
   onConfirm: () => void;
 }) {
+  const reviewListId = useId();
   const pageStatus = useImportPageFocus(snap.pageRevision);
   const metadata = new Map(snap.meta.map((row) => [row.ordinal, row]));
   const reviewed = snap.meta.filter((row) => row.reviewToken).length;
@@ -56,7 +59,16 @@ export function BangumiReviewPage({
       />
       {snap.cancelled ? <p role="status">{m.library_bangumi_canceled()}</p> : null}
       {snap.page.length === 0 ? <ImportEmpty /> : null}
-      <ul className="space-y-6">
+      <ImportReviewJump
+        key={JSON.stringify([visit.identity, snap.uploadId, snap.pageRevision])}
+        listId={reviewListId}
+        busy={busy || navigationLocked || snap.cancelled}
+        rows={snap.page.map((row) => ({
+          title: bangumiTitle(row.evidence.source, m.library_bangumi_untitled()),
+          reviewed: !!metadata.get(row.ordinal)?.reviewToken,
+        }))}
+      />
+      <ul id={reviewListId} className="space-y-6">
         {snap.page.map((row) => {
           const meta = metadata.get(row.ordinal);
           return (

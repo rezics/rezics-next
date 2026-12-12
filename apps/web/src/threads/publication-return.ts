@@ -27,6 +27,7 @@ export function admittedPublicationReturn(value: unknown): string | undefined {
     if (url.searchParams.getAll(key).length !== 1) return undefined;
     if (key === 'sort' && discussionSort(item) === item) continue;
     if (key === 'query' && discussionQuery(item) === item) continue;
+    if (key === 'questionsOnly' && item === 'yes') continue;
     if (key === 'questionStatus' && boardQuestionStatus(item)) continue;
     if (key === 'cursor' && item.length > 0 && item.length <= 4096 && !/[\u0000-\u001f\u007f]/u.test(item)) continue;
     return undefined;

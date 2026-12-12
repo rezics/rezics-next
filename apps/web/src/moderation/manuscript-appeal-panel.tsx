@@ -14,6 +14,7 @@ export default function ManuscriptAppealPanel({
   documentId,
   readerOrigin,
   onUnresolvedChange,
+  onDetailChange,
   onClose,
 }: ManuscriptAppealsProps & { onClose: () => void }) {
   const cache = useQueryClient();
@@ -33,6 +34,12 @@ export default function ManuscriptAppealPanel({
   );
   const { page, generation, address, locked } = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   useLayoutEffect(() => visit.start(), [visit]);
+  const inspecting = page.state === 'selected';
+  useLayoutEffect(() => {
+    if (!inspecting || !onDetailChange) return;
+    onDetailChange(true);
+    return () => onDetailChange(false);
+  }, [inspecting, onDetailChange]);
   const heading = useRef<HTMLHeadingElement>(null);
   const returning = useRef<string | undefined>(undefined);
   const rowButton = useRef<HTMLButtonElement>(null);

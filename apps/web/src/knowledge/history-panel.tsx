@@ -52,6 +52,7 @@ export function KnowledgeHistoryPanel({
   isCurrent,
   onRetire,
   onRestore,
+  onTransfer,
   workingRevisionId,
 }: {
   address: KnowledgePrivateAddress;
@@ -67,6 +68,7 @@ export function KnowledgeHistoryPanel({
   isCurrent: () => boolean;
   onRetire: (state: 'retired' | 'denied' | 'signed-out') => void;
   onRestore?: ((revision: KnowledgeHistoryRevision) => boolean) | undefined;
+  onTransfer?: ((revision: Pick<KnowledgeHistoryRevision, 'revisionId' | 'title'>) => void) | undefined;
   workingRevisionId?: string;
 }) {
   const options = { locale: locale as never };
@@ -274,6 +276,23 @@ export function KnowledgeHistoryPanel({
     if (state === 'denied') return m.knowledge_private_denied({}, options);
     return m.knowledge_history_unavailable({}, options);
   };
+  function transferAction(revision: Pick<KnowledgeHistoryRevision, 'revisionId' | 'title'>, description: string) {
+    if (!onTransfer || comparisonOnly || conflictPair || pending) return null;
+    const ticket = sequence.current;
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        className={control}
+        aria-describedby={description}
+        onClick={() => {
+          if (current(ticket) && !busy.current) onTransfer(revision);
+        }}
+      >
+        {m.knowledge_transfer_select({}, options)}
+      </Button>
+    );
+  }
   const state = showComparison ? compareState : pageState;
   const historyDateFormatter = new Intl.DateTimeFormat(locale, {
     dateStyle: 'medium',
@@ -407,9 +426,13 @@ export function KnowledgeHistoryPanel({
                             {formatHistoryDate(row.createdAt)}
                           </time>
                         ) : null}
-                        <span className="block break-all font-mono text-xs text-muted-foreground">
+                        <span
+                          id={`${id}-${side}-revision`}
+                          className="block break-all font-mono text-xs text-muted-foreground"
+                        >
                           {revisionId || '—'}
                         </span>
+                        {revision && transferAction(revision, `${id}-${side}-revision`)}
                       </dd>
                     </div>
                   );
@@ -554,7 +577,9 @@ export function KnowledgeHistoryPanel({
                       >
                         {row.title}
                       </h3>
-                      <p className="break-all font-mono text-xs text-muted-foreground">{row.revisionId}</p>
+                      <p id={`${id}-revision-id-${row.revisionId}`} className="break-all font-mono text-xs text-muted-foreground">
+                        {row.revisionId}
+                      </p>
                       <time dateTime={row.createdAt} className="block text-sm tabular-nums text-muted-foreground">
                         {formatHistoryDate(row.createdAt)}
                       </time>
@@ -582,6 +607,8 @@ export function KnowledgeHistoryPanel({
                           </div>
                         </dl>
                       </KnowledgeDetails>
+                      {!showComparison &&
+                        transferAction(row, `${id}-revision-title-${row.revisionId} ${id}-revision-id-${row.revisionId}`)}
                       {!showComparison && backlinks?.admission === 'available' && (
                         <>
                           <Button

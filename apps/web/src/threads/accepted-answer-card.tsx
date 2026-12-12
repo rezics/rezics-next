@@ -2,7 +2,9 @@ import { useId, type ReactNode } from 'react';
 import { CircleCheckIcon } from 'lucide-react';
 import { ContentItemHeading } from '@rezics/ui/content-item';
 import { m } from '../paraglide/messages.js';
-import { exactRevisionHref } from './exact-revision-href';
+import { AcceptedAnswerLinks } from './accepted-answer-links';
+import type { ExactRevisionIdentity } from './exact-revision';
+import { exactRevisionHref, isExactRevisionCitation } from './exact-revision-href';
 import type { AcceptedAnswerPreview } from './thread-page';
 
 const english = {
@@ -57,15 +59,20 @@ export function AcceptedAnswerCard({
   locale,
   action,
   onPage,
+  opening,
+  isCurrent,
 }: {
   answer: AcceptedAnswerPreview;
   locale: string;
   action?: ReactNode;
   onPage?: boolean;
+  opening?: ExactRevisionIdentity | undefined;
+  isCurrent?: (() => boolean) | undefined;
 }) {
   const headingId = useId();
   const labels = copy[locale] ?? english;
   const href = exactRevisionHref(answer, locale);
+  const question = opening && opening.postId !== answer.postId ? exactRevisionHref(opening, locale) : undefined;
   return (
     <aside
       aria-labelledby={headingId}
@@ -99,6 +106,15 @@ export function AcceptedAnswerCard({
         ) : null}
         {action}
       </div>
+      {question && isCurrent?.() && isExactRevisionCitation(question, '') && isExactRevisionCitation(href, '') ? (
+        <AcceptedAnswerLinks
+          key={JSON.stringify([question, href])}
+          question={question}
+          answer={href}
+          locale={locale}
+          isCurrent={isCurrent}
+        />
+      ) : null}
     </aside>
   );
 }

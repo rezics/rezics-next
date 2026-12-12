@@ -572002,6 +572002,15 @@
           },
           {
             "in": "query",
+            "name": "questionsOnly",
+            "required": false,
+            "schema": {
+              "const": "yes",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "questionStatus",
             "required": false,
             "schema": {

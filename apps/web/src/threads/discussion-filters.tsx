@@ -1,4 +1,5 @@
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
@@ -25,7 +26,7 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale }: Pro
   const sort = listing.searchParams.get('sort');
   return (
     <form
-      key={JSON.stringify([clear, value.query, value.questionStatus])}
+      key={JSON.stringify([clear, value.query, value.questionsOnly, value.questionStatus])}
       role="search"
       aria-label={m.board_discussion_search_label({}, options)}
       method="get"
@@ -34,7 +35,12 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale }: Pro
       onSubmit={(event) => {
         event.preventDefault();
         const data = new FormData(event.currentTarget);
-        const next = discussionFilters({ query: data.get('query'), questionStatus: data.get('questionStatus') });
+        const questionsOnly = data.getAll('questionsOnly');
+        const next = discussionFilters({
+          query: data.get('query'),
+          questionsOnly: questionsOnly.length === 1 ? questionsOnly[0] : undefined,
+          questionStatus: data.get('questionStatus'),
+        });
         void navigate({ href: href(next), resetScroll: false });
       }}
     >
@@ -50,6 +56,17 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale }: Pro
           className="pointer-coarse:min-h-11"
         />
       </Field>
+      <Field orientation="horizontal" className="w-auto max-w-full gap-2 px-1">
+        <Checkbox
+          id={`${id}-questions`}
+          name="questionsOnly"
+          value="yes"
+          defaultChecked={value.questionsOnly === 'yes'}
+        />
+        <FieldLabel htmlFor={`${id}-questions`} className="min-h-9 cursor-pointer items-center pointer-coarse:min-h-11">
+          {m.board_discussion_questions_only({}, options)}
+        </FieldLabel>
+      </Field>
       {questionsEnabled && (
         <Field className="min-w-0 flex-[1_1_14rem] gap-1.5">
           <FieldLabel htmlFor={`${id}-status`}>{m.board_question_filter({}, options)}</FieldLabel>
@@ -59,7 +76,7 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale }: Pro
             className="w-full max-w-full pointer-coarse:[&_select]:min-h-11"
             defaultValue={value.questionStatus ?? ''}
           >
-            <NativeSelectOption value="">{m.board_discussion_all({}, options)}</NativeSelectOption>
+            <NativeSelectOption value="">{m.board_discussion_any_status({}, options)}</NativeSelectOption>
             <NativeSelectOption value="no-public-replies">{m.board_question_no_public_replies({}, options)}</NativeSelectOption>
             <NativeSelectOption value="unaccepted">{m.board_question_unaccepted({}, options)}</NativeSelectOption>
             <NativeSelectOption value="answered">{m.board_question_answered({}, options)}</NativeSelectOption>
@@ -70,7 +87,7 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale }: Pro
         <SearchIcon aria-hidden="true" />
         {m.search_submit({}, options)}
       </Button>
-      {(value.query || value.questionStatus) && (
+      {(value.query || value.questionsOnly === 'yes' || value.questionStatus) && (
         <a href={clear} className={buttonVariants({ variant: 'ghost', className: 'pointer-coarse:min-h-11' })}>
           {m.board_discussion_reset({}, options)}
         </a>

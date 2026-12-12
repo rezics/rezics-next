@@ -1,5 +1,5 @@
 import { expect, mock, test } from 'bun:test';
-import { selectBookPage } from '@rezics/composition';
+import { MAX_BOOK_FILTERS, parseBookSelection, selectBookPage } from '@rezics/composition';
 import { act } from 'react';
 import { createPortal } from 'react-dom';
 import { Window } from 'happy-dom';
@@ -161,6 +161,60 @@ test('an empty shortcut window keeps separate removal links for two saved tags',
     [second],
     [tag],
   ]);
+});
+
+test('at the page limit, unselected lists lead to admitted filters and exact removal keeps the other choices', () => {
+  const tabs = { shelf: 'works' };
+  const other = Array.from({ length: MAX_BOOK_FILTERS - 3 }, (_, i) => ({
+    ...tag,
+    node: 'other',
+    concept: concept.slice(0, -2) + String(50 + i),
+  }));
+  const second = { ...tag, scheme: genre.scheme };
+  const selection = parseBookSelection({ tabs, filters: [tag, second, genre, ...other] });
+  const current = { ...visit, selection, focus: 'browse' };
+  const group = {
+    type: 'BookTabs',
+    props: { id: 'shelf', title: 'Shelf', active: 'first', children: [list('first', 'First'), list('works', 'Books')] },
+  };
+  const configured = { ...page.document, content: [group, list('other', 'Other'), list('browse', 'Browse')] };
+  const empty = { status: 200, body: { subjects: [], next: null } };
+  const input = {
+    ...page,
+    document: selectBookPage(configured, selection),
+    classifications: [...page.classifications, { ...tag, node: 'browse', label: '旅行' }],
+    reads: { r0: empty, r1: empty, r2: empty },
+  };
+  const document = render(input, current);
+  const browse = document.getElementById('book-filters-browse')!;
+  const message = document.getElementById(browse.getAttribute('aria-describedby')!)!;
+  expect(message.textContent).toContain(String(MAX_BOOK_FILTERS));
+  expect(browse.querySelector('[aria-disabled="true"]')?.textContent).toBe('旅行');
+  expect(browse.querySelector('a')?.getAttribute('href')).toBe('#book-filters-works');
+  expect(document.querySelector('#book-filters-works a[href="#book-filters-other"]')).not.toBeNull();
+  expect(document.querySelector('#book-filters-other a[href="#book-filters-works"]')).not.toBeNull();
+  expect(document.querySelector('[data-zone-filters] a[href="?"]')).toBeNull();
+
+  const remove = document.querySelector('#book-filters-works a[aria-current="true"]')!;
+  const target = parseZoneVisit(remove.getAttribute('href')!)!;
+  expect(target).toEqual({
+    locale: visit.locale,
+    zoneId,
+    target: visit.target,
+    selection: parseBookSelection({ tabs, filters: [second, genre, ...other] }),
+    focus: 'works',
+  });
+  const next = render({ ...input, document: selectBookPage(configured, target.selection) }, target);
+  expect(next.querySelector('#book-filters-browse [aria-disabled]')).toBeNull();
+  expect(next.querySelector('#book-filters-browse a')?.textContent).toBe('旅行');
+
+  const denied = { status: 403, body: null };
+  const malformed = { status: 200, body: { subjects: [{ id: work }], next: null } };
+  const closed = render({ ...input, reads: { r0: denied, r1: malformed, r2: empty } }, current);
+  const recovery = closed.getElementById('book-filters-browse')!;
+  expect(recovery.querySelector('a')?.getAttribute('href')).toBe('?');
+  expect(recovery.querySelector('a[href^="#"]')).toBeNull();
+  for (const value of ['Books', 'Other', concept, scheme]) expect(recovery.textContent).not.toContain(value);
 });
 
 test('a denied slot cannot advertise terms, row destinations or navigation from an old window', () => {

@@ -10,6 +10,7 @@ import { KnowledgeReferenceBody } from './reference-view';
 import { admitReferenceManifest, referenceIssues, type KnowledgeReference } from './reference-model';
 import type { ReferenceInspector } from './reference-read';
 import { KnowledgeTransferCaller } from './transfer-caller';
+import type { PrivateTransferState } from './transfer-panel';
 import { useKnowledgeLifecycle } from './lifecycle-controller';
 import { KnowledgeLifecyclePanel } from './lifecycle-panel';
 import type { KnowledgeLifecycleOperations } from './lifecycle';
@@ -766,6 +767,26 @@ function PrivateKnowledgeEditor({
   const [pending, setPending] = useState(false);
   const commandInFlight = useRef(false);
   const [publicationBusy, setPublicationBusy] = useState(false);
+  const [transferState, setTransferState] = useState<PrivateTransferState>('unavailable');
+  const transferPending = transferState === 'command' || transferState === 'readback';
+  const transferLocked = transferState === 'busy' || transferPending;
+  const [transferSelection, setTransferSelection] = useState<
+    Pick<KnowledgeHistoryRevision, 'revisionId' | 'title'> | 'lost' | null
+  >(null);
+  useLayoutEffect(() => {
+    if (transferState === 'retired' && transferSelection && transferSelection !== 'lost') setTransferSelection('lost');
+  }, [transferState, transferSelection]);
+  const transferTarget = useRef<HTMLDivElement>(null);
+  const focusTransfer = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusTransfer.current) return;
+    focusTransfer.current = false;
+    const target = transferTarget.current;
+    if (!active.current || !target?.isConnected) return;
+    const tools = target.closest('details');
+    if (tools) tools.open = true;
+    target.focus();
+  }, [transferSelection]);
   const [retirementState, setRetirementState] = useState<'retired' | 'denied' | 'signed-out'>('retired');
   const [placementChoice, setPlacementChoice] = useState<KnowledgePlacementChoice>(
     childAddress ? 'existing-notebook' : 'new-notebook',
@@ -937,6 +958,7 @@ function PrivateKnowledgeEditor({
     readSequence.current += 1;
     setBinding(null);
     setHead(null);
+    setTransferSelection(null);
     setDraft(null);
     setEditorPending(false);
     setReviewHead(null);
@@ -1472,7 +1494,8 @@ function PrivateKnowledgeEditor({
 
   async function submitRevision(event?: FormEvent<HTMLFormElement>) {
     event?.preventDefault();
-    if (commandInFlight.current || publicationBusy || !active.current || revisionIntentRef.current) return;
+    if (commandInFlight.current || publicationBusy || transferLocked || !active.current || revisionIntentRef.current)
+      return;
     const intent = startRevisionIntent();
     if (!intent) return;
     setVersionRestored(false);
@@ -1604,10 +1627,13 @@ function PrivateKnowledgeEditor({
     revisionReceipt,
     unresolved,
     pending,
+    transferPending,
   ]);
+  const commandUnresolved =
+    unresolved || pending || lifecycle.unresolved || lifecycle.pending || transferPending;
   useAuthoringDeparture(
-    createDirty || resumeDirty || unresolved || pending || lifecycle.unresolved || lifecycle.pending,
-    unresolved || pending || lifecycle.unresolved || lifecycle.pending,
+    createDirty || resumeDirty || commandUnresolved,
+    commandUnresolved,
     departureSignature,
     discardDraft,
     retire,
@@ -1625,7 +1651,7 @@ function PrivateKnowledgeEditor({
     );
 
   const lifecycleBlocked =
-    resumeDirty || pending || !!revisionIntent || readBusy || requiresHeadReview || publicationBusy;
+    resumeDirty || pending || !!revisionIntent || readBusy || requiresHeadReview || publicationBusy || transferLocked;
   const lifecyclePanel = (
     <KnowledgeLifecyclePanel
       controller={lifecycle}
@@ -2062,7 +2088,35 @@ function PrivateKnowledgeEditor({
 
   const dirty = !sameDraft(draft, copyDraft(head));
   const revisionBusy = pending && revisionState === 'pending';
-  const formLocked = !!revisionIntent || revisionBusy || lifecycle.locked || access.revise !== 'available';
+  const formLocked =
+    !!revisionIntent || revisionBusy || lifecycle.locked || transferLocked || access.revise !== 'available';
+  const transferBlocked =
+    dirty ||
+    editorPending ||
+    pending ||
+    !!revisionIntent ||
+    readBusy ||
+    requiresHeadReview ||
+    publicationBusy ||
+    lifecycle.locked ||
+    (!!revisionReceipt && readbackState !== 'ready');
+  const transferSource = transferSelection === 'lost' ? null : (transferSelection ?? head);
+  function selectTransfer(revision: Pick<KnowledgeHistoryRevision, 'revisionId' | 'title'> | null) {
+    if (
+      !active.current ||
+      !head ||
+      transferLocked ||
+      transferBlocked ||
+      commandInFlight.current ||
+      readBusyRef.current ||
+      editorPendingRef.current ||
+      !sameDraft(draftRef.current, copyDraft(head))
+    )
+      return;
+    focusTransfer.current = true;
+    // Keep only the exact saved identity and label, never a second copy of the compared document.
+    setTransferSelection(revision && { revisionId: revision.revisionId, title: revision.title });
+  }
   const canSave =
     !formLocked &&
     !editorPending &&
@@ -2340,13 +2394,16 @@ function PrivateKnowledgeEditor({
             isCurrent={() => active.current}
             onRetire={retire}
             onRestore={canRestoreVersion && !access.collaborationRole ? restoreVersion : undefined}
+            onTransfer={
+              !access.collaborationRole && !transferBlocked && transferState === 'ready' ? selectTransfer : undefined
+            }
             workingRevisionId={head.revisionId}
           />
         )}
         {!access.collaborationRole && (
           <KnowledgeDetails
             label={m.knowledge_workspace_tools({}, options)}
-            locked={lifecycle.locked || publicationBusy}
+            locked={lifecycle.locked || publicationBusy || transferLocked}
           >
             <nav aria-label={m.knowledge_workspace_tools({}, options)} className="flex flex-wrap gap-x-6 gap-y-2 pb-2">
               <a href="#knowledge-revisions" className={linkClass}>
@@ -2362,7 +2419,7 @@ function PrivateKnowledgeEditor({
               admission={access.publication}
               {...(access.publicationPreview === undefined ? {} : { previewAdmission: access.publicationPreview })}
               locale={locale}
-              blocked={pending || !!revisionIntent || readBusy || lifecycle.locked}
+              blocked={pending || !!revisionIntent || readBusy || lifecycle.locked || transferLocked}
               operations={operations}
               onRetire={retire}
               onBusyChange={setPublicationBusy}
@@ -2377,28 +2434,54 @@ function PrivateKnowledgeEditor({
                 }
               }}
             />
-            <KnowledgeTransferCaller
-              source={{
-                representation: 'authoring',
-                accountId: access.viewer,
-                notebookId: head.notebookId,
-                documentId: head.documentId,
-                revisionId: head.revisionId,
-              }}
-              title={head.title}
-              locale={locale}
-              binding={binding}
-              lifetime={access.owner}
-              blocked={
-                dirty ||
-                pending ||
-                !!revisionIntent ||
-                readBusy ||
-                requiresHeadReview ||
-                publicationBusy ||
-                lifecycle.locked
-              }
-            />
+            <div
+              ref={transferTarget}
+              tabIndex={-1}
+              className="min-w-0 scroll-mt-6 space-y-3 focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              {transferSelection ? (
+                <div className="space-y-2 text-sm [overflow-wrap:anywhere]">
+                  {transferSelection === 'lost' ? (
+                    <p role="alert">{m.knowledge_unavailable({}, options)}</p>
+                  ) : (
+                    <>
+                      <p role="status">{m.knowledge_transfer_selected({}, options)}</p>
+                      {transferBlocked && (
+                        <p>
+                          {transferSelection.title} · <bdi dir="ltr">{transferSelection.revisionId}</bdi>
+                        </p>
+                      )}
+                    </>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={controlClass}
+                    disabled={transferLocked || transferBlocked}
+                    onClick={() => selectTransfer(null)}
+                  >
+                    {m.knowledge_transfer_current({}, options)}
+                  </Button>
+                </div>
+              ) : null}
+              {transferSource && (
+                <KnowledgeTransferCaller
+                  source={{
+                    representation: 'authoring',
+                    accountId: access.viewer,
+                    notebookId: head.notebookId,
+                    documentId: head.documentId,
+                    revisionId: transferSource.revisionId,
+                  }}
+                  title={transferSource.title}
+                  locale={locale}
+                  binding={binding}
+                  lifetime={access.owner}
+                  blocked={transferBlocked}
+                  onPrivateStateChange={setTransferState}
+                />
+              )}
+            </div>
             {lifecyclePanel}
           </KnowledgeDetails>
         )}

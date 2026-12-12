@@ -41,6 +41,7 @@ export type KnowledgeTransferSnapshot = Readonly<{
     | 'conflict'
     | 'readback'
     | 'copied'
+    | 'dismissed'
     | 'unavailable';
   navigationState: 'idle' | 'preparing' | 'ready' | 'changed' | 'unavailable';
   page: KnowledgeNavigationPage | null;
@@ -217,7 +218,9 @@ export class KnowledgeTransferVisit {
     await this.readDestination({ kind: 'owned' });
   }
   private locked() {
-    return ['pending', 'uncertain', 'readback', 'copied'].includes(this.value.copyState);
+    return (
+      !!this.value.receipt || ['pending', 'uncertain', 'readback', 'copied', 'dismissed'].includes(this.value.copyState)
+    );
   }
   async readDestination(request: KnowledgeNavigationRequest) {
     if (!this.current() || !this.binding || this.locked() || this.value.navigationState === 'preparing') return;
@@ -333,7 +336,7 @@ export class KnowledgeTransferVisit {
     // Copy refusal can come from the private destination; only source-only reads can withdraw public content.
     if (result.state === 'acknowledged') {
       this.intent = null;
-      this.publish({ receipt: result.receipt, copyState: 'readback' });
+      this.publish({ receipt: result.receipt, copyState: 'readback', reviewed: false });
       await this.readCopied();
     } else if (result.state === 'uncertain') this.publish({ copyState: 'uncertain' });
     else if (result.state === 'conflict') {
@@ -343,6 +346,18 @@ export class KnowledgeTransferVisit {
       this.intent = null;
       this.publish({ copyState: 'unavailable', reviewed: false });
     }
+  }
+  dismissReadback() {
+    if (
+      !this.current() ||
+      this.source.representation !== 'authoring' ||
+      !this.value.receipt ||
+      this.readingCopy ||
+      this.value.copyState !== 'unavailable'
+    )
+      return;
+    // The copy already exists. Releasing the receipt must never reopen the confirmed command.
+    this.publish({ receipt: null, copyState: 'dismissed', reviewed: false });
   }
   async readCopied() {
     const receipt = this.value.receipt;
