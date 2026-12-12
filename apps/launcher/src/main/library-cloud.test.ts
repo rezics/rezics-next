@@ -1,0 +1,230 @@
+import { expect, mock, test } from 'bun:test';
+import { createCloud } from './library-cloud';
+import type { CloudContext } from './cloud-context';
+import type { LibrarySource } from '../shared/library-cloud';
+
+const accountId = '018943aa-abcd-4abc-9abc-0123456789ab';
+const manual = '018943aa-abcd-4abc-9abc-0123456789ac';
+const dynamic = '018943aa-abcd-4abc-9abc-0123456789ad';
+const subjectId = '018943aa-abcd-4abc-9abc-0123456789ae';
+const token = 'synthetic.bearer';
+const key = { kind: 'sources', id: 'default' };
+const collection = (id: string): LibrarySource => ({ kind: 'collection', id });
+const shelf = { kind: 'shelf', id: 'visual-novels' } as const;
+const header = (id: string, title: string) => ({
+  id,
+  title,
+  curatorAccountId: accountId,
+  membershipKind: id === manual ? 'curated' : 'dynamic',
+});
+const directory = {
+  collections: [header(manual, 'Games'), header(dynamic, 'Recent')],
+  next: 'private-directory',
+  ownerManagement: 'owner',
+  ownerAccountId: accountId,
+};
+const response = (value: unknown, status = 200) => Response.json(value, { status });
+
+function fixture(sources: LibrarySource[], replies: (Response | Promise<Response>)[], waitFor = 1) {
+  const started = Promise.withResolvers<void>();
+  const boundary = new AbortController();
+  const session = { accountId, signal: boundary.signal };
+  const base = { ...key, value: { sources }, generation: 7, revision: 4 };
+  const sync = {
+    read: mock(async () => ({ ...base, writable: true })),
+    enqueue: mock(async (..._args: unknown[]) => {}),
+    flush: mock(async (..._args: unknown[]) => {}),
+  };
+  const requests: { url: URL; init: RequestInit }[] = [];
+  const fetcher = Object.assign(
+    async (input: Parameters<typeof fetch>[0], init: RequestInit = {}) => {
+      requests.push({ url: new URL(input instanceof Request ? input.url : String(input)), init });
+      if (requests.length === waitFor) started.resolve();
+      const reply = replies.shift();
+      if (!reply) throw new Error('Unexpected request');
+      return reply;
+    },
+    { preconnect: fetch.preconnect },
+  );
+  const authorize = mock(async (_scopes: readonly string[]) => ({ ...session, token }));
+  const context = {
+    catalogUrl: 'http://127.0.0.1:3310/v1',
+    locale: 'zh-TW',
+    currentAccount: () => session,
+    authorize,
+    sync,
+  } as unknown as CloudContext;
+  const { handlers: api, abandonRendererRequests } = createCloud(context, fetcher);
+  return { api, sync, requests, boundary, authorize, base, abandonRendererRequests, started: started.promise };
+}
+
+test('the picker reads only owner metadata, restricts selection and never enumerates unselected members', async () => {
+  const { api, sync, requests } = fixture(
+    [],
+    [
+      response(directory),
+      response({ ...directory, collections: [], next: null }),
+      response({ collection: header(dynamic, 'Renamed') }),
+      response({
+        members: [{ subjectId, kind: 'dynamic', subject: { id: subjectId, label: { value: '遊戲' } } }],
+        next: 'private-page',
+      }),
+      response({ collection: header(dynamic, 'Renamed') }),
+      response({ members: [], next: null }),
+    ],
+  );
+  const first = await api.openLibrarySources(accountId, false, crypto.randomUUID());
+  expect(sync.read).not.toHaveBeenCalled();
+  const picker = await api.listLibraryCollections(first.handle);
+  if (picker.status !== 'ready') throw new Error('Expected picker');
+  expect(picker.choices.map((item) => item.membership)).toEqual(['curated', 'dynamic']);
+  expect(picker.next).not.toBe('private-directory');
+  expect(Object.fromEntries(requests[0]!.url.searchParams)).toEqual({
+    curatorAccountId: accountId,
+    ownerManagement: 'true',
+    view: 'BASIC',
+    limit: '24',
+  });
+  await expect(api.readLibrarySource(first.handle, manual)).rejects.toThrow('Select');
+  await expect(api.selectLibrarySources(first.handle, [subjectId])).rejects.toThrow('Choose');
+  await expect(api.selectLibrarySources(first.handle, [dynamic, dynamic])).rejects.toThrow('different');
+  const review = await api.selectLibrarySources(first.handle, [dynamic, shelf.id]);
+  await api.listLibraryCollections(review.handle, picker.next!);
+  expect(requests[1]!.url.searchParams.get('cursor')).toBe('private-directory');
+  await expect(api.readLibrarySource(first.handle, dynamic)).rejects.toThrow('Reopen');
+  const page = await api.readLibrarySource(review.handle, dynamic);
+  expect(page.choice.title).toBe('Renamed');
+  expect(page.entries).toEqual([{ subjectId, title: '遊戲' }]);
+  expect(page.next).toBeTruthy();
+  expect(JSON.stringify(page)).not.toContain('private-page');
+  await expect(api.readLibrarySource(review.handle, shelf.id, page.next!)).rejects.toThrow('first page');
+  await api.readLibrarySource(review.handle, dynamic, page.next!);
+  await expect(api.readLibrarySource(review.handle, dynamic, page.next!)).rejects.toThrow('first page');
+  expect(requests.map(({ url }) => url.pathname)).toEqual([
+    '/v1/collections',
+    '/v1/collections',
+    ...Array(2)
+      .fill(['/v1/collections/' + dynamic, '/v1/collections/' + dynamic + '/members'])
+      .flat(),
+  ]);
+  expect(requests[5]!.url.searchParams.get('cursor')).toBe('private-page');
+  for (const { init } of requests) {
+    expect(init.redirect).toBe('error');
+    expect(init.cache).toBe('no-store');
+    expect(new Headers(init.headers).get('accept-language')).toBe('zh-TW, zh, zh-Hant, zh-Hans, en');
+    expect(new Headers(init.headers).get('authorization')).toBe('Bearer ' + token);
+  }
+});
+
+test('save uses only ordered IDs and the reviewed revision and generation, then retry belongs to the queue', async () => {
+  const { api, base, sync } = fixture(
+    [collection(manual), shelf],
+    [response({ collection: header(manual, 'Before') })],
+  );
+  const first = await api.openLibrarySources(accountId, true, crypto.randomUUID());
+  const reordered = await api.selectLibrarySources(first.handle, [shelf.id, manual]);
+  await expect(api.saveLibrarySources(first.handle)).rejects.toThrow('Reopen');
+  expect(sync.enqueue).not.toHaveBeenCalled();
+  sync.flush.mockRejectedValueOnce(new Error('lost receipt'));
+  expect(await api.saveLibrarySources(reordered.handle)).toBe('queued');
+  expect(sync.enqueue).toHaveBeenCalledWith(accountId, base, { sources: [shelf, collection(manual)] });
+  expect(sync.flush).toHaveBeenCalledWith(accountId, key);
+  await expect(api.saveLibrarySources(reordered.handle)).rejects.toThrow('Reopen');
+  expect(sync.enqueue).toHaveBeenCalledTimes(1);
+});
+
+test('clear only deletes the reviewed source profile, and a replacement session cannot submit a previous review', async () => {
+  const { api, sync, base, boundary } = fixture([shelf], []);
+  const first = await api.openLibrarySources(accountId, true, crypto.randomUUID());
+  const empty = await api.selectLibrarySources(first.handle, []);
+  expect(await api.saveLibrarySources(empty.handle)).toBe('saved');
+  expect(sync.enqueue).toHaveBeenCalledWith(accountId, base, null);
+  const next = await api.openLibrarySources(accountId, true, crypto.randomUUID());
+  const another = await api.selectLibrarySources(next.handle, ['video-games']);
+  boundary.abort();
+  await expect(api.saveLibrarySources(another.handle)).rejects.toThrow('Reopen');
+  expect(sync.enqueue).toHaveBeenCalledTimes(1);
+});
+
+for (const [status, expected] of [
+  [404, 'missing'],
+  [403, 'denied'],
+  [401, 'revoked'],
+  [202, 'preparing'],
+  [409, 'stale'],
+] as const) {
+  test(`a Collection member failure ${status} clears its data and leaves the typed shelf readable`, async () => {
+    const { api, requests } = fixture(
+      [collection(manual), shelf],
+      [
+        response({ collection: header(manual, 'Private') }),
+        response({ collection: header(manual, 'Private') }),
+        response({ detail: token }, status),
+        response({ libraryEntries: [{ subjectId }], next: null }),
+      ],
+    );
+    const { handle } = await api.openLibrarySources(accountId, true, crypto.randomUUID());
+    const failed = await api.readLibrarySource(handle, manual);
+    expect(failed.choice.problem).toBe(expected);
+    expect(failed.entries).toEqual([]);
+    expect(JSON.stringify(failed)).not.toContain(token);
+    expect(JSON.stringify(failed)).not.toContain('Private');
+    const success = await api.readLibrarySource(handle, shelf.id);
+    expect(success.entries).toEqual([{ subjectId, title: null }]);
+    expect(requests.at(-1)!.url.searchParams.get('type')).toBe('wd:Q689445');
+  });
+}
+
+test('leaving a review aborts an in-flight read and suppresses late rows', async () => {
+  const blocked = Promise.withResolvers<Response>();
+  const { api, requests, abandonRendererRequests, started } = fixture([shelf], [blocked.promise]);
+  const { handle } = await api.openLibrarySources(accountId, true, crypto.randomUUID());
+  const pending = api.readLibrarySource(handle, shelf.id);
+  await started;
+  abandonRendererRequests();
+  expect(requests[0]!.init.signal?.aborted).toBe(true);
+  blocked.resolve(response({ libraryEntries: [{ subjectId }], next: null }));
+  await expect(pending).rejects.toThrow('Reopen');
+});
+
+test('closing a pending profile review stops further metadata requests', async () => {
+  const blocked = Promise.withResolvers<Response>();
+  const sources = Array.from({ length: 5 }, () => collection(crypto.randomUUID()));
+  const { api, requests, started } = fixture(sources, Array(5).fill(blocked.promise), 4);
+  const request = crypto.randomUUID();
+  const pending = api.openLibrarySources(accountId, true, request);
+  await started;
+  await api.closeLibrarySources(request);
+  blocked.resolve(response({}, 404));
+  await expect(pending).rejects.toThrow('Could not load');
+  expect(requests.length).toBe(4);
+  expect(requests.every(({ init }) => init.signal?.aborted)).toBe(true);
+});
+
+test('a sparse curated page keeps repeated occurrences and strips notes and unrelated metadata', async () => {
+  const selected = header(manual, 'Library picks');
+  const { api, requests } = fixture(
+    [collection(manual)],
+    [
+      response({ collection: selected }),
+      response({ collection: selected }),
+      response({ code: 'semantic_not_ready' }, 503),
+      response({
+        members: [
+          { subjectId, note: 'Private', id: crypto.randomUUID() },
+          { subjectId, note: 'Also private', id: crypto.randomUUID() },
+        ],
+        next: 'opaque',
+      }),
+    ],
+  );
+  const { handle } = await api.openLibrarySources(accountId, true, crypto.randomUUID());
+  const result = await api.readLibrarySource(handle, manual);
+  expect(result.metadataUnavailable).toBe(true);
+  expect(result.entries).toEqual([
+    { subjectId, title: null },
+    { subjectId, title: null },
+  ]);
+  expect(result.next).toBeTruthy();
+  expect(requests.slice(2).map((item) => item.url.searchParams.get('view'))).toEqual(['FULL', 'BASIC']);
+});
