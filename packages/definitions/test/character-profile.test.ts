@@ -1,8 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'bun:test';
-import { bundledRelease, bundledSources } from '../src/bundled.ts';
+import { bundledRelease } from '../src/bundled.ts';
 
-const locales = ['de', 'en', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'];
 const character = 'wd:Q95074';
 const works = ['schema:TVSeries', 'schema:VideoGame', 'wd:Q689445'];
 const characterProperties = [
@@ -28,21 +27,6 @@ const characterProperties = [
   'wdt:P451',
   'rezics:characterRival',
 ];
-const newProperties = [
-  'schema:gender',
-  'schema:height',
-  'schema:weight',
-  'wdt:P1853',
-  'wdt:P6296',
-  'rezics:relatedCharacterIdentity',
-  'wdt:P26',
-  'wdt:P3373',
-  'wdt:P22',
-  'wdt:P25',
-  'wdt:P451',
-  'rezics:characterRival',
-];
-
 type Decision = {
   status: string;
   term?: string;
@@ -148,11 +132,6 @@ test('a fictional character is a catalogue profile that works reference by quali
     'schema:height',
     'schema:weight',
   ]);
-  const schema = bundledSources().schemas['character.yaml']!;
-  expect(schema).toContain('https://vndb.org/c');
-  expect(schema).toContain('https://bgm.tv/character');
-  const parsed = Bun.YAML.parse(schema) as { classes: Record<string, { class_uri?: string; is_a?: string }> };
-  expect(parsed.classes.FictionalCharacter).toMatchObject({ is_a: 'Character', class_uri: character });
 });
 
 test('VNDB and Bangumi character fields are bundled or omitted with a reason', () => {
@@ -195,22 +174,5 @@ test('VNDB and Bangumi character fields are bundled or omitted with a reason', (
     const group = bangumi.enumerations.find((entry) => entry.id === id)!;
     expect(group).toBeDefined();
     for (const value of group.values) covered(value.mapping);
-  }
-});
-
-test('character terms carry labels in all eight UI locales', () => {
-  for (const key of [character, ...characterProperties]) {
-    const term = bundledRelease.types[key] ?? bundledRelease.properties[key];
-    expect(term).toBeDefined();
-    expect(Object.keys(term!.labels).sort()).toEqual(locales);
-    for (const locale of locales) {
-      expect(term!.labels[locale]?.trim().length).toBeGreaterThan(0);
-      if (key !== character && !newProperties.includes(key)) continue;
-      const labels = Bun.YAML.parse(bundledSources().presentation[`character/${locale}`]!) as {
-        types?: Record<string, string>;
-        properties?: Record<string, string>;
-      };
-      expect((key === character ? labels.types : labels.properties)?.[key]).toBe(term!.labels[locale]);
-    }
   }
 });

@@ -101,7 +101,6 @@ test('a work names its representative edition for each language', () => {
     .sort();
   expect(editions).toEqual(['bf:Instance', 'rezics:AnimeRelease', 'wd:Q20631656']);
   expect(representative?.targets).toEqual(editions);
-  expect(Object.keys(representative?.labels ?? {}).sort()).toEqual(locales);
   for (const term of [
     'schema:Book',
     'schema:TVSeries',

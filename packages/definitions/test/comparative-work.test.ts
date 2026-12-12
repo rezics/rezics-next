@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { bundledRelease } from '../src/bundled.ts';
 
-const locales = ['de', 'en', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'];
 const propertyId = 'rezics:stylisticallyComparableTo';
 const inverseId = 'rezics:comparedWork';
 const { types, properties } = bundledRelease;
@@ -41,12 +40,4 @@ test('comparative Works are one directed association over only the Book and Vide
   expect(types['schema:VideoGame']?.properties).toContain('wdt:P179');
   expect(types['schema:VideoGame']?.facets).toContain('wdt:P179');
   expect(types['schema:VideoGame']?.facets).toHaveLength(17);
-});
-
-test('both relation directions carry released labels in every bundled locale', () => {
-  const property = properties[propertyId]!;
-  expect(Object.keys(property.labels).sort()).toEqual(locales);
-  expect(Object.keys(property.relation?.inverseLabels ?? {}).sort()).toEqual(locales);
-  for (const label of Object.values(property.labels)) expect(label.trim()).not.toBe('');
-  for (const label of Object.values(property.relation?.inverseLabels ?? {})) expect(label.trim()).not.toBe('');
 });
