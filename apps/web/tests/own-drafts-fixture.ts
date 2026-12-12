@@ -108,7 +108,9 @@ export async function mountOwnDrafts() {
       await act(async () => root.render(createElement(QueryClientProvider, { client }, element)));
     },
     async click(label: string) {
-      const button = [...window.document.querySelectorAll('button')].find((node) => node.textContent === label);
+      const button = [...window.document.querySelectorAll('button')].find(
+        (node) => node.getAttribute('aria-label') === label || node.textContent?.trim() === label,
+      );
       if (!button) throw new Error(`Missing own-drafts button: ${label}`);
       await act(async () => button.click());
     },
