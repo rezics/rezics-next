@@ -10,7 +10,6 @@ import { mappedEntitlement, fixedEditionTerms } from '../src/kernel/fake/entitle
 import { receiptStoryMoney } from '../src/kernel/fake/checkout';
 import paid from '../src/kernel/recorded/order-paid.json';
 
-// UNRUN: composed consumer regressions. Original acceptance, native and browser proof are deferred.
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -35,6 +34,8 @@ const globals = {
 const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
 for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+const { createRootRoute, createRouter, createMemoryHistory, RouterContextProvider } =
+  await import('@tanstack/react-router');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
 const { createRoot } = await import('react-dom/client');
 const { flushSync } = await import('react-dom');
@@ -86,6 +87,10 @@ function history(subject = 'A', cursor: string | null = null): BuyerOrdersCurren
           title: `Purchase ${subject}`,
           settlement: 'paid',
           offerRevision: 1,
+          currency: 'usd',
+          unitAmountMinor: 1200,
+          taxCode: 'txcd_10302000',
+          amountTaxMinor: null,
           moneyUnit: null,
           taxBehavior: null,
           contentEdition: null,
@@ -172,12 +177,18 @@ async function mount(render: () => ReactNode, token: string | null = 'csrf-A', e
   const host = document.createElement('main');
   document.body.append(host);
   const root = createRoot(host);
+  const router = createRouter({
+    routeTree: createRootRoute(),
+    history: createMemoryHistory({ initialEntries: [`/en/offers/${offer.id}`] }),
+  });
   const show = () =>
     act(() =>
       flushSync(() =>
         root.render(
           <StrictMode>
-            <QueryClientProvider client={client}>{render()}</QueryClientProvider>
+            <QueryClientProvider client={client}>
+              <RouterContextProvider router={router}>{render()}</RouterContextProvider>
+            </QueryClientProvider>
           </StrictMode>,
         ),
       ),
@@ -454,7 +465,9 @@ test('Receipt scoped episodes retain uncertain reconciliation and the fifteen re
     const next = timers.entries().next().value;
     if (!next) return;
     timers.delete(next[0]);
-    await act(async () => next[1]());
+    await act(async () => {
+      void next[1]();
+    });
     await tick();
   };
   const click = (label = m.order_reconcile_action()) => act(() => callbacks.get(label)!());
@@ -689,7 +702,7 @@ test('A successful subject and legacy exposure cannot grant a read before actual
     await tick();
     expect(authority.origin.isCurrent()).toBe(true);
     // A malformed successful session is unavailable, even if the native exposure cache still matches.
-    act(() => h.session('A', ''));
+    act(() => h.client.setQueryData(['session'], viewer('A', '')));
     h.show();
     await tick();
     expect(authority.state).toBe('unavailable');
