@@ -219,7 +219,14 @@ export const ProfileWorkspace: Story = {
     await expect(main.getByRole('textbox', { name: m.settings_profile_display_name() })).toBe(name);
     await selectSettingsCategory(canvasElement, m.settings_search_heading());
     await expect(name).not.toBeVisible();
+    const review = await main.findByRole('group', { name: m.rwunsavedprefs_review() });
+    await expect(within(review).getByRole('link', { name: m.settings_profile_heading() })).toHaveAttribute(
+      'href',
+      '#profile',
+    );
+    await expect(review.scrollWidth).toBeLessThanOrEqual(review.clientWidth + 1);
     await selectSettingsCategory(canvasElement, m.settings_profile_heading(), 'keyboard');
+    await expect(main.queryByRole('group', { name: m.rwunsavedprefs_review() })).toBeNull();
     await expect(name).toHaveValue('Mira Chen');
     await waitFor(() => expect(name).toHaveFocus());
     await expect(page.queryByRole('alertdialog')).toBeNull();
@@ -319,6 +326,12 @@ export const FocusedCategories: Story = {
         await selected('profile', m.settings_profile_heading());
         await expect(canvas.getByRole('textbox', { name: m.settings_profile_display_name() })).toBe(name);
         await expect(name).toHaveValue('Unfinished profile name');
+        const review = within(await canvas.findByRole('group', { name: m.rwunsavedprefs_review() }));
+        await expect(review.getByRole('link', { name: m.settings_reading_heading() })).toHaveAttribute(
+          'href',
+          '#reading',
+        );
+        await expect(review.getAllByRole('link')).toHaveLength(1);
         await expect(writes()).toEqual([original]);
         await expect(categoryRequests.filter(({ path }) => path.endsWith('/profile'))).toHaveLength(profileReads);
         await expect(within(document.body).queryByRole('alertdialog')).toBeNull();
@@ -547,14 +560,42 @@ export const OrganizationProfile: Story = {
   name: 'Organization owner',
   play: async (context) => {
     await pageReady(context);
-    const view = within(within(context.canvasElement).getByRole('main'));
+    const canvas = within(context.canvasElement);
+    const view = within(canvas.getByRole('main'));
+    const page = within(context.canvasElement.ownerDocument.body);
+    const activity = await view.findByRole('switch', { name: m.settings_public_speakers() });
+    await expect(context.canvasElement.querySelector('[data-settings-panel="profile"]')).toBeNull();
+    await expect(activity).not.toBeChecked();
+    await userEvent.click(activity);
+    await expect(activity).toBeChecked();
+    await selectSettingsCategory(context.canvasElement, m.settings_search_heading());
+    const review = await view.findByRole('group', { name: m.rwunsavedprefs_review() });
+    const back = within(review).getByRole('link', { name: m.settings_public_activity_heading() });
+    await expect(back).toHaveAttribute('href', '#public-activity');
+    await expect(within(review).getAllByRole('link')).toHaveLength(1);
+    const home = canvas.getByRole('link', { name: 'REZICS' });
+    home.focus();
+    await userEvent.keyboard('{Enter}');
+    const dialog = within(await page.findByRole('alertdialog', { name: m.rwunsavedprefs_activity_leave() }));
+    await waitFor(() => expect(dialog.getByRole('button', { name: m.settings_profile_stay() })).toHaveFocus());
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(home).toHaveFocus());
+    await expect(activity).not.toBeVisible();
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(activity).toHaveFocus());
+    await expect(activity).toBeChecked();
+    await expect(new URL(requestForStory().url).searchParams.get('profile')).toBe('organization');
+    await userEvent.click(activity);
+    await expect(activity).not.toBeChecked();
     await selectSettingsCategory(context.canvasElement, m.settings_profile_heading());
+    await expect(view.queryByRole('group', { name: m.rwunsavedprefs_review() })).toBeNull();
     await view.findByRole('heading', { level: 2, name: m.settings_profile_heading() });
     await selectSettingsCategory(context.canvasElement, m.settings_public_activity_heading());
     await view.findByRole('switch', { name: m.settings_public_speakers() });
     await selectSettingsCategory(context.canvasElement, m.settings_profile_heading());
   },
-  render: () => <PageStory visitor="Signed In" path="/settings?profile=organization" />,
+  render: () => <PageStory visitor="Signed In" path="/settings?profile=organization#public-activity" />,
 };
 
 export const OrganizationWithAvatarAndFiveLinks: Story = {

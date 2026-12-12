@@ -28,7 +28,7 @@ export function FollowingReadingRow({
   inspect: (trigger: HTMLButtonElement) => void;
   controls: ReactNode;
 }) {
-  const { follow, title, targetKind, kind, destination } = row;
+  const { follow, title, actionTitle, targetKind, kind, destination } = row;
   const collectionWithdrawn = destination?.kind === 'collection' && !canReadCollection;
   const href = suspended || collectionWithdrawn ? undefined : destination?.href;
   const admission = suspended
@@ -48,6 +48,7 @@ export function FollowingReadingRow({
       data-following-selected={selected || undefined}
       className={`px-1 sm:px-3 ${selected ? 'bg-muted/60' : ''}`}
       title={title.text}
+      {...(destination?.kind === 'realm_category' ? { primaryLinkLabel: actionTitle } : {})}
       {...(title.lang ? { titleLang: title.lang } : {})}
       {...(href ? { href } : {})}
       onClickCapture={(event) => {
@@ -82,7 +83,7 @@ export function FollowingReadingRow({
             aria-disabled={suspended || undefined}
             aria-expanded={selected}
             aria-controls={selected ? 'following-inspection' : undefined}
-            aria-label={m.following_reading_inspect_target({ title: title.text })}
+            aria-label={m.following_reading_inspect_target({ title: actionTitle })}
             onClick={(event) => inspect(event.currentTarget)}
           >
             {m.following_reading_inspect()}
@@ -93,7 +94,7 @@ export function FollowingReadingRow({
         href ? (
           <a
             href={href}
-            aria-label={m.following_reading_open({ title: title.text })}
+            aria-label={m.following_reading_open({ title: actionTitle })}
             className={buttonVariants({
               variant: 'outline',
               className: 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9',

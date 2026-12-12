@@ -33,7 +33,8 @@ export const Newest: Story = {
     const canvas = within(context.canvasElement);
     const list = within(await canvas.findByRole('region', { name: m.rw_discover_all() }));
     await expect(list.getAllByRole('listitem')).toHaveLength(newestRealmDiscussions.length);
-    await expect(canvas.getByRole('link', { name: m.character_person_characters() })).toHaveAttribute(
+    const navigation = within(canvas.getByRole('navigation', { name: m.realm_view_navigation() }));
+    await expect(navigation.getByRole('link', { name: m.realm_view_categories() })).toHaveAttribute(
       'href',
       `/${getLocale()}${home}?view=categories`,
     );

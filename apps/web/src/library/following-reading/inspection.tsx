@@ -127,7 +127,11 @@ export function FollowingInspection({
     <section
       id="following-inspection"
       role="dialog"
-      aria-labelledby="following-inspection-title"
+      aria-labelledby={
+        supplied?.kind === 'realm_category'
+          ? 'following-inspection-title following-inspection-kind'
+          : 'following-inspection-title'
+      }
       className="min-w-0 space-y-4 wrap-anywhere [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal sm:[&_button]:min-h-9"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
@@ -156,7 +160,9 @@ export function FollowingInspection({
               {title.text}
             </h2>
             <p className="flex flex-wrap gap-x-2 gap-y-1 text-sm text-muted-foreground">
-              <span className="font-medium">{targetKind}</span>
+              <span id="following-inspection-kind" className="font-medium">
+                {targetKind}
+              </span>
               {kind !== targetKind ? <span>{kind}</span> : null}
             </p>
           </div>
@@ -214,7 +220,7 @@ export function FollowingInspection({
           >
             {destination.kind === 'realm'
               ? m.following_reading_open_realm()
-              : m.following_reading_open({ title: ready?.title ?? title.text })}
+              : m.following_reading_open({ title: ready?.title ?? selection.row.actionTitle })}
           </a>
         ) : (!isRealm || ready) && !collectionWithdrawn ? (
           <p role="status" className="text-sm leading-relaxed">

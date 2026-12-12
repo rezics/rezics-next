@@ -3452,12 +3452,18 @@ partition bootstrap coverage is unchanged. The private target-count HTTP vocabul
 Collection and Realm; Zones add no public counts, recommendation or ranking projection.
 Zone follows do not enqueue activity backfill.
 
-A Realm Characters category has its own routed Follow identity. FULL exposes its current native label and
-`destination: {kind: "realm_category", realmId, category: "characters"}`. The Realm owner admits each
-observation, and Library compares the exact identity, Realm, category, revision and label before returning it.
-An unavailable category retains the private edge and its remove action. Category edges use the standard Follow
-activity inventory and inverse delivery. Their internal total is initialized on first delivery for fanout and
-erasure. The target follower-count APIs continue to admit Subject, Collection and Realm.
+Each [Realm category](../community/README.md#realm-home-publication-shelf) is a separate routed Follow target.
+The target ID comes from the exact shelf. Following one category leaves the other categories, Realm membership
+and individual Subject follows unchanged. A Realm without a Context has no category targets. Knowing a target ID
+does not grant access.
+
+FULL returns the current Realm title as the target label and `destination: {kind: "realm_category", realmId, category}`
+with the exact `characters`, `works` or `concepts` key. The Realm owner admits each observation, and Library
+compares the identity, Realm, category, revision and label before returning it. A rename preserves the edge
+and updates the label. An unavailable category retains the private edge and its remove action. Category
+edges use the standard Follow activity inventory and inverse delivery. Their internal total is initialized
+on first delivery for fanout and erasure. The target follower-count APIs continue to admit Subject, Collection
+and Realm.
 
 Focused deferred acceptance: native publish/follow/replay, selected-kind and mixed FULL pages with bounded
 cursors, current label changes, revoked/private/withheld/deleted concealment, unfollow after read loss,

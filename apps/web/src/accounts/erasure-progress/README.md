@@ -16,6 +16,10 @@ original barrier and native completion timestamp are preserved, never calculated
 observation may carry the actual cleanup completion timestamp while permitted retained material remains.
 False flags and an empty pending list never override pending state or prove completion.
 
+Keep the progress jump and explicit refresh together above the result. Show the deletion and routine
+cleanup times before the participant list so a long list cannot push the distinction out of reach.
+The jump moves focus locally. Only the refresh asks for a fresh observation.
+
 The view drops its old observation before every read, on failures and on viewer/session changes. Generation
 fencing ignores late responses. It has no background polling, local persistence, mutation or account analytics.
 Stories are explicitly illustrative consumer states, not recordings or native participant proof. Native source

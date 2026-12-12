@@ -94,6 +94,14 @@ Public and session readings, current admission, locale, Collection definition re
 scope the coordinates. A direct later cursor has no inferred predecessor; full document returns start without saved
 history.
 
+The admitted owner's results show the saved Collection revision when supplied, the first or continued results
+page and a return to Saved queries. Neither rule editing nor a successful members read is required for that return.
+The directory link preserves its own validated layout and cursor. Its fragment targets only the matching row
+on that page, falling back to the heading if the row is absent. Duplicate and untitled rows expose their exact
+Collection IDs on request. A failed staged move can return to the last admitted address in the same scope.
+An unavailable later page without that history offers the first page while retaining the original retry.
+The Subject visit keeps the existing bounded results address. Copied references never include the private visit.
+
 On return from the rule editor, a public loader may appear before the authenticated results replace it.
 If focus remains on the shell main region, the newly admitted owner view moves it to the results heading
 without scrolling. A focused control, a stale cursor restart or a pending pagination handoff keeps its own

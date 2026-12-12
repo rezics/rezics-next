@@ -50,6 +50,25 @@ function AccountDetails({ accountId }: { accountId: string }) {
 
 type IO = { read(signal: AbortSignal): Promise<Page>; change(intent: Intent, signal: AbortSignal): Promise<Outcome> };
 const actionLabel = (action: Action) => (action === 'suspend' ? m.lifecycle_suspend() : m.lifecycle_reinstate());
+const reviewButton = 'h-auto min-h-11 w-full max-w-full whitespace-normal wrap-anywhere sm:min-h-9 sm:w-fit';
+const focusTarget =
+  'scroll-mt-24 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring';
+
+function accountStatus(page: Extract<Page, { status: 'ready' }>) {
+  switch (page.currentState) {
+    case 'active':
+      return m.rwaccountstop_active();
+    case 'suspended':
+      return m.rwaccountstop_suspended();
+    case 'pending':
+      return m.rwaccountstop_pending();
+    case 'deleted':
+      return m.rwaccountstop_deleted();
+    default:
+      return m.lifecycle_state_unavailable();
+  }
+}
+
 function statusText(status: Page['status'] | Outcome['status']) {
   switch (status) {
     case 'denied':
@@ -120,6 +139,11 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
   const reasonId = `${id}-reason`;
   const reasonHelpId = `${id}-reason-help`;
   const titleId = `${id}-confirm-title`;
+  const statusId = `${id}-current`;
+  const status = useRef<HTMLDivElement>(null);
+  const reviewTitle = useRef<HTMLHeadingElement>(null);
+  const reasonField = useRef<HTMLTextAreaElement>(null);
+  const focusAfterReview = useRef<'review' | 'edit' | null>(null);
   const [page, setPage] = useState(initial);
   const currentPage = useRef(initial);
   const accountId = useRef(initial.status === 'ready' ? initial.account.id : null);
@@ -206,6 +230,21 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
   const selected = offered.includes(action) ? action : offered[0];
   const canChoose = !busy && !locked && selected !== undefined;
 
+  useLayoutEffect(() => {
+    const focus = focusAfterReview.current;
+    focusAfterReview.current = null;
+    if (!authorized || !focus) return;
+    if (focus === 'review') reviewTitle.current?.focus();
+    else if (canChoose && reasonField.current) reasonField.current.focus();
+    else status.current?.focus();
+  }, [authorized, canChoose, confirmation, locked]);
+
+  function backToDraft(review: Confirmation) {
+    if (!current() || inFlight.current || unresolved.current || currentConfirmation.current !== review) return;
+    focusAfterReview.current = 'edit';
+    replaceConfirmation(null);
+  }
+
   async function read() {
     if (!current() || inFlight.current) return;
     inFlight.current = true;
@@ -241,6 +280,7 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
     inFlight.current = true;
     unresolved.current = intent;
     lastRead.current = false;
+    if (!locked) focusAfterReview.current = 'review';
     setLocked(true);
     setBusy(true);
     let result: Outcome;
@@ -263,7 +303,7 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
       result = { status: 'uncertain', current: result.current ?? { status: 'unavailable' } };
     setOutcome(result);
     retryable.current = result.status === 'uncertain';
-    if (result.current) updatePage(result.current);
+    updatePage(result.current ?? { status: 'unavailable' });
     if (!ambiguous.current) {
       // An explicit native not_applied result or a pre-command refusal permits editing again.
       unresolved.current = null;
@@ -289,19 +329,13 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
         </header>
         <ContentSection>
           <ContentSectionHeader>
-            <ContentSectionTitle className="break-words [overflow-wrap:anywhere]">
-              {contextIdentity ? identityLabel(contextIdentity) : m.lifecycle_target()}
-            </ContentSectionTitle>
+            <ContentSectionTitle>{m.lifecycle_target()}</ContentSectionTitle>
           </ContentSectionHeader>
           <ContentSectionBody className="flex flex-col gap-4 sm:gap-5">
-            {contextIdentity?.displayName && contextIdentity.handle && (
-              <p className="break-words [overflow-wrap:anywhere]">@{contextIdentity.handle}</p>
-            )}
-            {accountId.current !== null && <AccountDetails accountId={accountId.current} />}
             <p role="status">
               {authorityLost(revoked) ? statusText(revoked.status) : m.thread_authoring_session_changed()}
             </p>
-            <Button className="w-full sm:w-fit" variant="outline" onClick={() => window.location.reload()}>
+            <Button className={reviewButton} variant="outline" onClick={() => window.location.reload()}>
               {m.settings_reload()}
             </Button>
           </ContentSectionBody>
@@ -327,32 +361,49 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
             <p className="break-words [overflow-wrap:anywhere]">@{contextIdentity.handle}</p>
           )}
           {accountId.current !== null && <AccountDetails accountId={accountId.current} />}
-          {page.status === 'ready' ? (
-            <>
-              <p>{m.lifecycle_state_unavailable()}</p>
-              <div className="flex flex-col gap-2 rounded-md bg-muted/40 p-3 sm:p-4">
-                <p className="text-sm font-semibold">{m.lifecycle_action()}</p>
-                {offered.length > 0 ? (
-                  <ul className="flex flex-wrap gap-2">
-                    {offered.map((item) => (
-                      <li key={item}>
-                        <Badge variant="outline" className="h-auto min-h-5 max-w-full whitespace-normal wrap-anywhere">
-                          {actionLabel(item)}
-                        </Badge>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p>{m.lifecycle_capability_unavailable()}</p>
-                )}
-              </div>
-            </>
-          ) : (
-            <p role="status">{statusText(page.status)}</p>
+          <div
+            ref={status}
+            id={statusId}
+            tabIndex={-1}
+            role="group"
+            aria-label={m.rwaccountstop_current()}
+            aria-describedby={`${statusId}-value`}
+            className={focusTarget}
+          >
+            <h2 className="text-sm font-medium text-muted-foreground">{m.rwaccountstop_current()}</h2>
+            <p id={`${statusId}-value`} role="status" aria-busy={busy} className="font-medium">
+              {page.status === 'ready' ? accountStatus(page) : statusText(page.status)}
+            </p>
+            <Button
+              className={`${reviewButton} mt-2`}
+              variant="outline"
+              disabled={busy}
+              onClick={() => void read()}
+            >
+              {m.lifecycle_read_current()}
+            </Button>
+          </div>
+          {page.status === 'ready' && (
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <p className="text-sm font-semibold">{m.lifecycle_action()}</p>
+              {offered.length > 0 ? (
+                <ul className="flex min-w-0 flex-wrap gap-2">
+                  {offered.map((item) => (
+                    <li key={item}>
+                      <Badge variant="outline" className="h-auto min-h-5 max-w-full whitespace-normal wrap-anywhere">
+                        {actionLabel(item)}
+                      </Badge>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p>{m.lifecycle_capability_unavailable()}</p>
+              )}
+            </div>
           )}
         </ContentSectionBody>
       </ContentSection>
-      {page.status === 'ready' && (
+      {page.status === 'ready' && !confirmation && (offered.length > 0 || reason !== '') && (
         <form
           className="min-w-0 border-t border-border pt-4"
           onSubmit={(event) => {
@@ -368,6 +419,9 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
               reason.length > 2000
             )
               return;
+            // Only an explicitly unapplied request can return to this form.
+            setOutcome(null);
+            focusAfterReview.current = 'review';
             replaceConfirmation({
               intent: parseIntent({
                 accountId: page.account.id,
@@ -380,13 +434,13 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
             });
           }}
         >
-          <fieldset disabled={!canChoose || confirmation !== null} className="flex flex-col gap-4 sm:gap-5">
+          <fieldset disabled={!canChoose} className="flex flex-col gap-4 sm:gap-5">
             <legend className="mb-3 font-semibold">{m.lifecycle_action()}</legend>
             <FieldGroup>
               <Field>
                 <FieldLabel htmlFor={actionId}>{m.lifecycle_action()}</FieldLabel>
                 <Select
-                  disabled={!canChoose || confirmation !== null}
+                  disabled={!canChoose}
                   items={
                     offered.length
                       ? offered.map((value) => ({ value, label: actionLabel(value) }))
@@ -413,6 +467,7 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
               <Field>
                 <FieldLabel htmlFor={reasonId}>{m.lifecycle_reason()}</FieldLabel>
                 <Textarea
+                  ref={reasonField}
                   id={reasonId}
                   className="min-h-28"
                   maxLength={2000}
@@ -423,16 +478,24 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
                 <FieldDescription id={reasonHelpId}>{m.lifecycle_reason_help()}</FieldDescription>
               </Field>
             </FieldGroup>
-            <Button className="w-full self-start sm:w-fit" type="submit">
+            <Button className={reviewButton} type="submit">
               {m.lifecycle_review()}
             </Button>
           </fieldset>
         </form>
       )}
       {confirmation && (
-        <section aria-labelledby={titleId} className="flex max-w-full flex-col gap-5 rounded-lg bg-muted/40 p-4 sm:p-6">
-          <h2 id={titleId} className="text-lg font-semibold sm:text-xl">
-            {m.lifecycle_confirmation()}
+        <section
+          aria-labelledby={titleId}
+          className="flex max-w-full flex-col gap-5 rounded-lg bg-muted/40 p-4 sm:p-6"
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape' || event.defaultPrevented || locked || busy) return;
+            event.preventDefault();
+            backToDraft(confirmation);
+          }}
+        >
+          <h2 ref={reviewTitle} id={titleId} tabIndex={-1} className={`${focusTarget} text-lg font-semibold sm:text-xl`}>
+            {locked ? m.rwaccountstop_request() : m.lifecycle_confirmation()}
           </h2>
           <dl className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-1 sm:grid-cols-[minmax(7rem,auto)_minmax(0,1fr)] sm:gap-y-3">
             <dt className="font-semibold">{m.lifecycle_target()}</dt>
@@ -456,27 +519,25 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
             {confirmation.intent.action === 'suspend' ? m.lifecycle_suspend_effect() : m.lifecycle_reinstate_effect()}
           </p>
           {!locked && (
-            <div className="flex flex-col gap-3 sm:flex-row">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
               <Button
-                className="w-full sm:w-fit"
+                className={reviewButton}
+                variant="outline"
+                disabled={busy}
+                onClick={() => backToDraft(confirmation)}
+              >
+                {m.lifecycle_cancel()}
+              </Button>
+              <Button
+                className={reviewButton}
                 disabled={busy || !offered.includes(confirmation.intent.action)}
                 onClick={() => void send(confirmation)}
               >
                 {m.lifecycle_confirm()}
               </Button>
-              <Button
-                className="w-full sm:w-fit"
-                variant="outline"
-                disabled={busy}
-                onClick={() => {
-                  if (!inFlight.current && currentConfirmation.current === confirmation) replaceConfirmation(null);
-                }}
-              >
-                {m.lifecycle_cancel()}
-              </Button>
             </div>
           )}
-          {locked && <p>{m.lifecycle_locked()}</p>}
+          {locked && !reconciled && <p>{m.lifecycle_locked()}</p>}
           <details>
             <NativeDisclosureSummary className="cursor-pointer py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
               {m.lifecycle_operation_details()}
@@ -497,30 +558,39 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
           </details>
         </section>
       )}
-      <div className="flex flex-col gap-4 sm:gap-5">
+      <div className="flex flex-col gap-4 empty:hidden sm:gap-5">
         {outcome && (
           <div role="status" aria-live="polite" className="flex flex-col gap-2">
             {!['recorded', 'uncertain', 'pending'].includes(outcome.status) && (
               <h2 className="font-semibold">{m.lifecycle_not_applied()}</h2>
             )}
             <p>{statusText(outcome.status)}</p>
+            {outcome.status === 'recorded' && outcome.effects?.state === 'pending' && <p>{m.lifecycle_pending()}</p>}
           </div>
         )}
-        <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:flex-wrap">
-          <Button className="w-full sm:w-fit" variant="outline" disabled={busy} onClick={() => void read()}>
-            {m.lifecycle_read_current()}
-          </Button>
-          {confirmation && outcome?.status === 'uncertain' && (
+        {outcome && <p className="text-sm text-muted-foreground">{m.rwaccountstop_check_help()}</p>}
+        {(confirmation || outcome || (!selected && reason !== '')) && (
+          <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:flex-wrap">
             <Button
-              className="w-full sm:w-fit"
-              variant="outline"
-              disabled={busy || !lastRead.current || !offered.includes(confirmation.intent.action)}
-              onClick={() => void send(confirmation)}
+              className={reviewButton}
+              variant="link"
+              aria-controls={statusId}
+              onClick={() => status.current?.focus()}
             >
-              {m.lifecycle_retry_same()}
+              {m.rwaccountstop_current()}
             </Button>
-          )}
-        </div>
+            {confirmation && outcome?.status === 'uncertain' && (
+              <Button
+                className={reviewButton}
+                variant="outline"
+                disabled={busy || !lastRead.current || !offered.includes(confirmation.intent.action)}
+                onClick={() => void send(confirmation)}
+              >
+                {m.lifecycle_retry_same()}
+              </Button>
+            )}
+          </div>
+        )}
       </div>
       <details>
         <NativeDisclosureSummary className="cursor-pointer py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
@@ -528,7 +598,7 @@ function LifecycleReview({ initial, io }: { initial: Page; io: IO }) {
         </NativeDisclosureSummary>
         <div className="mt-2 flex flex-col gap-3 text-sm text-muted-foreground">
           <p>{m.lifecycle_protocol_help()}</p>
-          <p>{m.lifecycle_availability_help()}</p>
+          {(page.status !== 'ready' || page.currentState === 'unavailable') && <p>{m.lifecycle_availability_help()}</p>}
         </div>
       </details>
     </article>

@@ -42,6 +42,8 @@ test('each progress navigation, retry and accessible reference belongs to its ow
       expect(region.getAttribute('tabindex')).toBe('-1');
       expect(article.querySelector('a')?.getAttribute('href')).toBe(`#${region.id}`);
       expect(article.querySelector('button')?.getAttribute('aria-controls')).toBe(region.id);
+      expect(article.querySelector('header button')?.getAttribute('aria-controls')).toBe(region.id);
+      expect(region.querySelector('button')).toBeNull();
       for (const node of article.querySelectorAll('[aria-labelledby], [aria-describedby], [aria-controls]'))
         for (const attribute of ['aria-labelledby', 'aria-describedby', 'aria-controls'])
           for (const id of node.getAttribute(attribute)?.split(' ') ?? [])

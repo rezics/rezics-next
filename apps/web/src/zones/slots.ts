@@ -7,6 +7,7 @@ import { zoneListHref, zoneMemberHref, zoneVisitHref, type ZoneVisit } from './v
 
 export type ZoneSlotProjection = {
   currentHref: string;
+  readableLists: ReadonlySet<string>;
   listHref: (node: string, cursor?: string) => string | undefined;
   memberHref: (subject: { id: string; label: string }) => string;
   canonicalHref: (subject: { id: string; label: string }) => string;
@@ -72,16 +73,17 @@ export function projectZoneSlots(page: ReceivedZonePage, visit: ZoneVisit): Zone
     reads[key] = result;
   }
   // Count authored nodes rather than unique reads: two sibling nodes can share one native read.
-  const listNodes = Object.values(plan.nodes).filter((key) => {
+  const listNodes = Object.entries(plan.nodes).filter(([, key]) => {
     const descriptor = plan.reads[key];
     return descriptor?.kind === 'search' || descriptor?.kind === 'members';
   });
+  const readableLists = new Set(listNodes.filter(([, key]) => reads[key]?.status === 200).map(([id]) => id));
   const route = visit.target.kind === 'route' ? visit.target.route : undefined;
   const singleListSource =
     route !== undefined &&
     (route !== '' || visit.cursor !== undefined) &&
     listNodes.length === 1 &&
-    reads[listNodes[0]!]?.status === 200 &&
+    readableLists.size === 1 &&
     page.zone.id === visit.zoneId &&
     page.zone.navigation.some((entry) => entry.route === route)
       ? zoneVisitHref(visit)
@@ -91,6 +93,7 @@ export function projectZoneSlots(page: ReceivedZonePage, visit: ZoneVisit): Zone
   const currentHref = zoneVisitHref(visit);
   return {
     currentHref,
+    readableLists,
     listHref: (node, cursor) => {
       if (visit.target.kind !== 'route') return undefined;
       // A routed TypeList is already open. A failed window retries the current route address.

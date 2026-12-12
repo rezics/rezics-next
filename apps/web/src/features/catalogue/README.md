@@ -19,6 +19,12 @@ Choose an entry by name to open it, follow its discussion, inspect sources or re
 reader can open proposals. The selection belongs to this visit and disappears on a reader change. Its title
 helps form a readable address. Each destination reads the Subject again and checks the current permissions.
 
+The picker uses Search's bounded Subject suggestions. The whole page must pass identity and summary checks
+before any option can lead to an entry. Equal titles keep separate IDs, type labels and recorded years.
+Editing retires the selected actions immediately. A failed lookup stays distinct from an empty list. Search
+REZICS opens the directory's localized overlay with just the typed query, including when the text exceeds the
+suggestion limit. Typing alone never saves a query or changes the address.
+
 The import queue reads one provider, status and resolved Context. It covers suggestions from that source.
 History records past events. An editor who wants to decide an outstanding proposal opens the current proposal
 reader for that entry. A decision and a change to the public selection are separate actions.

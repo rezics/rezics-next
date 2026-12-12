@@ -4,15 +4,55 @@ import { withComposedCommunity } from '../src/features/pages/subject-community';
 import { loadViewPages, subjectFrame } from '../src/features/pages/subject-frame-model';
 import { subjectTabs } from '../src/features/pages/views';
 import { createStoryRecordedKernelFetch } from '../src/kernel/fake';
-import { interfaceRealmHome, interfaceRealmId, interfaceWork } from '../src/kernel/fake/realm-home-interface';
+import {
+  interfaceCharacters,
+  interfaceConcepts,
+  interfaceRealmHome,
+  interfaceRealmId,
+  interfaceWork,
+  interfaceWorks,
+} from '../src/kernel/fake/realm-home-interface';
 import { communityCharacter } from '../src/kernel/fake/subject-community';
 import { classicBooks } from '../src/kernel/fixtures/classic-books';
 
-test('Readers Across Languages opens the supplied Characters in the same Realm and keeps the general shelf intact', async () => {
+test('Readers Across Languages opens each kind of adopted Subject in its Realm and keeps the general shelf intact', async () => {
   const client = createKernelClient('https://kernel.invalid', { fetch: createStoryRecordedKernelFetch() });
   const shelf = client.realms({ realmId: interfaceRealmId }).publicationShelf;
   const all = await shelf.get({ query: { languages: ['en'] } });
-  expect(all.data?.items.map((item) => item.summary.id)).toEqual([interfaceWork.id]);
+  const characters = interfaceCharacters().items;
+  const works = interfaceWorks().items;
+  const concepts = interfaceConcepts().items;
+  expect(works[0]?.summary.id).toBe(interfaceWork.id);
+  expect(works).toHaveLength(5);
+  expect(concepts).toHaveLength(2);
+  const mixed = works.flatMap((work, index) => [work, characters[index]!, ...(index < 2 ? [concepts[index]!] : [])]);
+  expect(all.data?.items.map((item) => item.summary.id)).toEqual(mixed.map((item) => item.summary.id));
+  expect(new Set(mixed.map((item) => item.publication.publicationId)).size).toBe(12);
+  expect(all.data?.category).toBeUndefined();
+  const categoryIds = new Set([interfaceCharacters().category.id]);
+  for (const key of ['works', 'concepts'] as const) {
+    const page = await shelf.get({ query: { category: key, languages: ['en'] } });
+    expect(page.data?.category?.key).toBe(key);
+    const expected = key === 'works' ? works : concepts;
+    expect(page.data?.items.map(({ publication }) => publication)).toEqual(expected.map((item) => item.publication));
+    if (!page.data?.category) throw new Error(`Missing category ${key}`);
+    categoryIds.add(page.data.category.id);
+    for (const { summary } of page.data.items) {
+      if (key === 'works') expect(summary.types).toContain('schema:CreativeWork');
+      else expect(summary.type).toBe('skos:Concept');
+    }
+    const { id } = page.data.items[0]!.summary;
+    const loaded = await loadViewPages(client, id, 'discussion', 'en', undefined, { realm: interfaceRealmId });
+    if (loaded.kind !== 'page') throw new Error(`Missing ${key} page for ${id}`);
+    const result = await withComposedCommunity(client, loaded);
+    if (result.kind !== 'page') throw new Error(`Missing ${key} discussion for ${id}`);
+    expect(result.page.community?.regions.discussion).toMatchObject({
+      state: 'ready',
+      context: { subjectId: id, place: { kind: 'realm', id: interfaceRealmId } },
+      entry: { action: 'sign-in' },
+    });
+  }
+  expect(categoryIds.size).toBe(3);
   const read = async (locale: string) => {
     const result = await shelf.get({ query: { category: 'characters', languages: [locale] } });
     if (!result.data) throw new Error(`Character shelf returned ${result.status}`);

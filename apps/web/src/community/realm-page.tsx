@@ -6,7 +6,7 @@ import { ArrowLeftIcon, CalendarCheckIcon, ChevronRightIcon } from 'lucide-react
 import { m } from '../paraglide/messages.js';
 import { RealmMembership } from './realm-membership';
 import { RealmHomeActions, type RealmFollowSession } from './realm-home-actions';
-import { RealmCharacters } from './realm-community/characters';
+import { RealmCategories } from './realm-community/categories';
 import { RealmDiscussionFeed } from './realm-community/feed';
 import { RealmDiscussionWatch } from './realm-community/publication-controls';
 import { CommunityFeedLayout, FeedInformationSidebar } from '../features/feed/community-feed-layout';
@@ -724,7 +724,7 @@ function RealmHome({
   const returnToShelf =
     suppliedBy === shelfVisit &&
     ((currentView === 'publications' && returnShelf === 'publications') ||
-      (currentView === 'categories' && returnShelf === 'characters'));
+      (currentView === 'categories' && returnShelf !== undefined && returnShelf !== 'publications'));
   const discussionControls = useMemo(
     () => ({
       key: JSON.stringify([lifetime?.scopeKey, localizedHref, shelfGeneration]),
@@ -919,7 +919,7 @@ function RealmHome({
           />
         ) : null}
         {hasCatalogue && showViews && currentView === 'categories' && !frozen ? (
-          <RealmCharacters
+          <RealmCategories
             key={`${page.realm.id}:${shelfGeneration}:${initialReturn}`}
             application={application}
             realm={page.realm}

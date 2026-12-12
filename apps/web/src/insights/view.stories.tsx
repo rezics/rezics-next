@@ -283,6 +283,7 @@ export const ExactOutline: Story = {
 /** Exercise the real search transition, reader owner and application shell with authorized native responses. */
 function reportRoute() {
   let requests = 0;
+  let withheld = false;
   let recheck: ReturnType<typeof Promise.withResolvers<void>> | undefined;
   let context: PageStoryContext | undefined;
   return {
@@ -306,6 +307,15 @@ function reportRoute() {
         if (!headers?.has('authorization')) return original(input, init);
         if (url.pathname === '/v1/realms/' + realm.id)
           return Response.json({ realm: { realmId: realm.id, title: realm.title, state: 'active' } });
+        if (url.pathname === '/v1/reports/' + id(5))
+          return Response.json({
+            report: { ...reports.find((row) => row.id === id(5)), reason: 'Off-topic promotion' },
+            inspection: {
+              currentTarget: { state: 'taken-down' },
+              reportedRevision: { state: 'unavailable' },
+              viewer: { canDismiss: false, canTakeDown: false },
+            },
+          });
         if (url.pathname !== '/v1/publication-places/' + realm.id + '/reports') return original(input, init);
         requests++;
         if (recheck) {
@@ -313,9 +323,10 @@ function reportRoute() {
           return Response.json({ code: 'forbidden' }, { status: 403 });
         }
         const pending = url.searchParams.get('status') === 'pending';
+        const visible = withheld ? reports.filter((row) => row.id !== id(5)) : reports;
         return Response.json({
-          reports: pending ? reports.filter((row) => !row.outcome).reverse() : reports,
-          next: null,
+          reports: pending ? visible.filter((row) => !row.outcome).reverse() : visible,
+          next: withheld && !pending ? 'earlier' : null,
         });
       }) as typeof fetch;
       globalThis.fetch = fetcher;
@@ -332,6 +343,9 @@ function reportRoute() {
       };
     },
     reads: () => requests,
+    withhold() {
+      withheld = true;
+    },
     hold() {
       recheck = Promise.withResolvers<void>();
     },
@@ -386,6 +400,47 @@ export const RoutedPeriodSwitch: Story = {
       localizeHref('/realms/' + realm.id + '/manage?section=moderation'),
     );
     await expect(source.reads()).toBe(reads);
+  },
+};
+
+export const RoutedCaseReturn: Story = {
+  ...routed,
+  play: async ({ canvasElement, loaded }) => {
+    const source = loaded.source as ReturnType<typeof reportRoute>;
+    const view = within(canvasElement);
+    const ranges = () => within(view.getByRole('group', { name: m.rw_insights_range() })).getAllByRole('button');
+    const dates = () => within(view.getByRole('toolbar', { name: m.rw_insights_daily() })).getAllByRole('button');
+    const action = () =>
+      view.getByRole('link', { name: (name) => name.includes(id(5)) && name.includes(m.rw_insights_filing()) });
+    await view.findByRole('toolbar', { name: m.rw_insights_daily() });
+    // This case was filed in the previous week and decided in the current one.
+    ranges()[1]!.focus();
+    await userEvent.keyboard('{Enter}');
+    dates()[4]!.focus();
+    await userEvent.keyboard('{Enter}');
+    const date = dates()[4]!.getAttribute('aria-label')!;
+    const inspect = async () => {
+      action().focus();
+      await userEvent.keyboard('{Enter}');
+      await expect(await view.findByRole('heading', { level: 1, name: (name) => name.includes(id(5)) })).toBeVisible();
+    };
+    const reads = source.reads();
+    await inspect();
+    source.back();
+    await waitFor(() => expect(action()).toHaveFocus());
+    await expect(source.reads()).toBe(reads + 2);
+    await expect(ranges()[1]).toHaveAttribute('aria-pressed', 'true');
+    await expect(dates()[4]).toHaveAttribute('aria-label', date);
+    await expect(dates()[4]).toHaveAttribute('aria-pressed', 'true');
+    await expect(dates()[4]).toHaveAttribute('tabindex', '0');
+    await expect(within(view.getByRole('article')).getAllByRole('listitem')).toHaveLength(1);
+    await inspect();
+    source.withhold();
+    source.back();
+    await expect(await view.findByText(m.rw_insights_partial_empty())).toBeVisible();
+    await expect(dates()[4]).toHaveAttribute('aria-pressed', 'true');
+    await expect(view.queryByRole('link', { name: (name) => name.includes(id(5)) })).toBeNull();
+    await expect(view.getByRole('heading', { level: 2, name: / · UTC$/ })).toHaveFocus();
   },
 };
 
