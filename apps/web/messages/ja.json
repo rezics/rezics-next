@@ -12110,6 +12110,7 @@
   "rwcontextselect_partial": "このコンテキストは閲覧できますが、状態の詳細を取得できません。",
   "rwcontextselect_review_help": "このコンテキストで同じ対象を開きます。値を承認する権限と選択する権限は個別に確認されます。",
   "rwcontextselect_status": "コンテキストの状態",
+  "rwcopyreceipt_loan_id": "貸し借り ID",
   "rwcreditorigin_return": "このクレジットに戻る",
   "rwcriteria_active_questions": "有効な質問",
   "rwcriteria_back_to_definition": "定義に戻る",

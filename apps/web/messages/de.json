@@ -12110,6 +12110,7 @@
   "rwcontextselect_partial": "Du kannst diesen Kontext lesen. Angaben zum Status sind derzeit nicht verfügbar.",
   "rwcontextselect_review_help": "Öffne denselben Eintrag in diesem Kontext. Die Rechte zum Annehmen und Auswählen von Werten werden getrennt geprüft.",
   "rwcontextselect_status": "Status des Kontexts",
+  "rwcopyreceipt_loan_id": "Ausleih-ID",
   "rwcreditorigin_return": "Zurück zu dieser Mitwirkung",
   "rwcriteria_active_questions": "Aktive Fragen",
   "rwcriteria_back_to_definition": "Zurück zur Definition",

@@ -12110,6 +12110,7 @@
   "rwcontextselect_partial": "You can read this Context, but its status details are unavailable.",
   "rwcontextselect_review_help": "Open the same subject in this Context. Permissions to accept or select values are checked separately.",
   "rwcontextselect_status": "Context status",
+  "rwcopyreceipt_loan_id": "Loan ID",
   "rwcreditorigin_return": "Return to this credit",
   "rwcriteria_active_questions": "Active questions",
   "rwcriteria_back_to_definition": "Back to definition",

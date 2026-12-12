@@ -12110,6 +12110,7 @@
   "rwcontextselect_partial": "Vous pouvez consulter ce contexte, mais les détails de son statut sont indisponibles.",
   "rwcontextselect_review_help": "Ouvrez la même fiche dans ce contexte. Les droits d’accepter et de sélectionner des valeurs sont vérifiés séparément.",
   "rwcontextselect_status": "Statut du contexte",
+  "rwcopyreceipt_loan_id": "ID du prêt",
   "rwcreditorigin_return": "Revenir à ce crédit",
   "rwcriteria_active_questions": "Questions actives",
   "rwcriteria_back_to_definition": "Revenir à la définition",
