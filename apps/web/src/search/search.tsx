@@ -304,8 +304,8 @@ function AdvancedScope({
           <SelectContent>
             <SelectGroup>
               <SelectItem value={null}>{m.header_search_global({}, options)}</SelectItem>
-              <SelectItem value="realm">Realm</SelectItem>
-              <SelectItem value="collection">Collection</SelectItem>
+              <SelectItem value="realm">{m.realm_resource_label({}, options)}</SelectItem>
+              <SelectItem value="collection">{m.library_following_kind_collection({}, options)}</SelectItem>
             </SelectGroup>
           </SelectContent>
         </Select>
@@ -338,10 +338,15 @@ function AdvancedScope({
           onClick={() => onChange({ kind: '', id: '' })}
           className="max-w-full whitespace-normal wrap-anywhere"
         >
-          {m.header_search_remove_scope({ scope: `${kind} ${id}` }, options)}
+          {m.header_search_remove_scope(
+            {
+              scope:
+                kind === 'realm' ? m.realm_resource_label({}, options) : m.library_following_kind_collection({}, options),
+            },
+            options,
+          )}
         </Button>
       )}
-      {kind && <p className="text-xs text-muted-foreground">{`${kind} ${id}`}</p>}
     </fieldset>
   );
 }
@@ -839,6 +844,10 @@ export function SearchPage({
       filter: committedState.resourceScope ? searchFilterWithScope(undefined, committedState.resourceScope) : undefined,
     });
   const activeFilterCount = constraints.length;
+  const filterTitle =
+    activeFilterCount > 0
+      ? `${m.search_filters({}, options)} (${number.format(activeFilterCount)})`
+      : m.search_filters({}, options);
   useEffect(() => setHydrated(true), []);
   const desktopPanel = useRef<HTMLDivElement>(null);
   const openFilters = useCallback(() => {
@@ -1095,22 +1104,18 @@ export function SearchPage({
     <div className="min-w-0 space-y-4" onClick={follow}>
       {!overlay && (
         <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0 space-y-1">
-            <p className="text-xs font-medium text-muted-foreground">{m.search_heading({}, options)}</p>
-            {query && (
-              <p className="text-base font-medium wrap-anywhere">
-                <bdi>{query}</bdi>
-              </p>
-            )}
-            <p className="text-sm text-muted-foreground wrap-anywhere">
-              {m.access_resource({}, options)}:{' '}
-              {currentScope ? (
-                <bdi>{`${currentScope.kind} ${currentScope.id}`}</bdi>
-              ) : (
-                m.header_search_global({}, options)
+          {(query || currentScope) && (
+            <div className="min-w-0 space-y-1">
+              {query && <bdi className="block font-medium wrap-anywhere">{query}</bdi>}
+              {currentScope && (
+                <p className="text-sm text-muted-foreground wrap-anywhere">
+                  {currentScope.kind === 'realm'
+                    ? m.search_context_scope_realm({ id: currentScope.id }, options)
+                    : m.search_context_scope_collection({ id: currentScope.id }, options)}
+                </p>
               )}
-            </p>
-          </div>
+            </div>
+          )}
           <Button
             id="search-filter-entry"
             type="button"
@@ -1121,7 +1126,7 @@ export function SearchPage({
             onClick={openFilters}
           >
             <SlidersHorizontalIcon aria-hidden="true" />
-            {m.search_filters({}, options)} ({number.format(activeFilterCount)})
+            {filterTitle}
           </Button>
         </div>
       )}
@@ -1289,14 +1294,7 @@ export function SearchPage({
       {committedState.ratingPopulation && (
         <input type="hidden" name={RATING_POPULATION_FIELD} value={committedState.ratingPopulation} />
       )}
-      <div className="space-y-1 rounded-lg bg-muted/40 p-3 lg:hidden">
-        <p className="text-xs font-medium text-muted-foreground">{m.search_heading({}, options)}</p>
-        {query && (
-          <p className="font-medium wrap-anywhere">
-            <bdi>{query}</bdi>
-          </p>
-        )}
-      </div>
+      {query && <bdi className="block font-medium wrap-anywhere lg:hidden">{query}</bdi>}
       {constraints.length > 0 && (
         <details className="min-w-0 border-t border-border pt-3 lg:hidden">
           <NativeDisclosureSummary className="cursor-pointer content-center font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
@@ -1316,7 +1314,9 @@ export function SearchPage({
         {!fixedResourceScope && <AdvancedScope scope={draftScope} locale={locale} onChange={changeScope} />}
         {fixedResourceScope && (
           <p className="text-sm text-muted-foreground wrap-anywhere">
-            {m.access_resource({}, options)}: <bdi>{`${fixedResourceScope.kind} ${fixedResourceScope.id}`}</bdi>
+            {fixedResourceScope.kind === 'realm'
+              ? m.search_context_scope_realm({ id: fixedResourceScope.id }, options)
+              : m.search_context_scope_collection({ id: fixedResourceScope.id }, options)}
           </p>
         )}
         {scopeChanged && (
@@ -1718,7 +1718,7 @@ export function SearchPage({
             if (!open) closeFilters();
           }}
           closeLabel={m.search_close_filters({}, options)}
-          title={`${m.search_filters({}, options)} (${number.format(activeFilterCount)})`}
+          title={filterTitle}
         >
           <form
             key={stateKey}

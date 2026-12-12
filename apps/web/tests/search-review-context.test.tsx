@@ -20,7 +20,7 @@ function page(): DiscoveryPage {
           kind: 'review',
           title: 'A published review',
           excerpt: 'A spoiler observation.',
-          author: { displayName: 'Reader', handle: null },
+          author: index ? { displayName: 'Reader', handle: null } : { displayName: '@reader', handle: 'reader' },
           source: { openingRevisionId: id, sourceVersion: 'native-version' },
           searchContext: {
             state: 'available',
@@ -69,6 +69,8 @@ test('the real Search receiver admits historical zero and target identity into m
   for (const id of ids) expect(html).toContain(`/en/subjects/${id}/same-title`);
   expect(html).toContain('schema:Movie');
   expect(html).toContain('>Book<');
+  expect(html.match(/@reader/g)).toHaveLength(1);
+  expect(html).toContain('Reader');
   expect(html).toContain('0 units');
   expect(html).toContain(questionId);
   expect(html).toContain('revision 3');
@@ -102,7 +104,7 @@ test('missing, erased and withheld citations stay distinct and never display a g
     expect(html).not.toContain('0 units');
     expect(html).not.toContain('Same title');
     expect(html).not.toContain(`/en/subjects/${ids[0]}`);
-    expect(html).not.toContain('Reader');
+    expect(html).not.toContain('@reader');
     expect(html).not.toContain(questionId);
   }
 });

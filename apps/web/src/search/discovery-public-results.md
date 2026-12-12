@@ -131,8 +131,8 @@ it when the private page lifetime is unavailable; public cards never receive vie
 acceptance remains deferred to integration.
 Realm rows consume the current public summary and reader-bound `realmEntries` from the aggregate. Public links use
 the supplied Realm identity and optional address. Avatar state controls the existing display fallback. Realm entry,
-membership advice and following retain their native source and current-reader checks. Leave admission
-and rules for the Realm action where a decision is made.
+membership advice and following retain their native source and current-reader checks. The title opens Home.
+The admitted entry action opens the rules in About. Membership decisions stay with the Realm.
 
 Allowed commands call the existing Library Realm follow writer with a final
 expected-reader/credential fence. They never join a Realm. The mounted Search lifetime shares the

@@ -66,7 +66,6 @@ export const JapaneseReleaseCriteria: Story = {
     <PatternStory path={releaseSearchHref(locale, parsed.form)}>
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-6">
         <h1 className="text-2xl font-semibold">{m.release_search_heading({}, { locale })}</h1>
-        <p className="text-muted-foreground">{m.release_search_intro({}, { locale })}</p>
         <ReleaseSearchFormView parsed={parsed} types={types} locale={locale} selections={selections} />
       </main>
     </PatternStory>

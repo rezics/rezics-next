@@ -148,7 +148,7 @@ export function SearchCoverage({
           : m.search_context_unavailable({}, options)}
     </p>
   );
-  const showStatus = !ratingHelp || freshness.state === 'catching-up';
+  const showStatus = freshness.state === 'catching-up';
   return (
     <div
       data-search-coverage
@@ -161,7 +161,7 @@ export function SearchCoverage({
         </NativeDisclosureSummary>
         <div className="mt-2 min-w-0 space-y-2 [overflow-wrap:anywhere]">
           {!showStatus && indexStatus}
-          <p>{m.search_context_query({ query: state.query }, options)}</p>
+          {state.query && <p>{m.search_context_query({ query: state.query }, options)}</p>}
           <p>{m.search_context_scope({ scope: scopeText }, options)}</p>
           <p>
             {m.search_context_languages(
@@ -189,7 +189,7 @@ export function SearchCoverage({
               ))}
             </p>
           )}
-          <ul className="min-w-0 break-words">
+          <ul className="min-w-0 break-words empty:hidden">
             {Object.entries(state.facets).map(([propertyId, values]) => (
               <li key={propertyId}>
                 {propertyName(propertyId)}:{' '}
@@ -226,9 +226,7 @@ export function SearchCoverage({
             />
           )}
           {invalidPredicate && <p>{m.search_context_predicate_unavailable({}, options)}</p>}
-          {(state.condition || state.filter) && <p>{m.search_context_predicates({}, options)}</p>}
-          <p>{m.search_context_limits({}, options)}</p>
-          <p>{m.search_context_refresh_help({}, options)}</p>
+          {state.cursor && <p>{m.search_context_refresh_help({}, options)}</p>}
           {ratingHelp && (
             <div>
               <h3 className="font-medium">{m.search_reader_rating_help_title({}, options)}</h3>
@@ -240,9 +238,6 @@ export function SearchCoverage({
               {m.search_context_technical_details({}, options)}
             </NativeDisclosureSummary>
             <div className="mt-2 min-w-0 space-y-2 [overflow-wrap:anywhere]">
-              <p>
-                <code className="break-all">{state.query}</code>
-              </p>
               {state.type && (
                 <p>
                   {m.search_context_catalogue_type({}, options)} <code className="break-all">{state.type}</code>
@@ -264,7 +259,7 @@ export function SearchCoverage({
                   options,
                 )}
               </p>
-              <ul className="min-w-0 space-y-1">
+              <ul className="min-w-0 space-y-1 empty:hidden">
                 {Object.entries(state.facets).map(([propertyId, values]) => (
                   <li key={propertyId}>
                     <code className="break-all">{propertyId}</code>:{' '}
@@ -288,7 +283,6 @@ export function SearchCoverage({
               {resourcePredicate && (
                 <PredicateDescription value={resourcePredicate} locale={locale} presentation={technicalPresentation} />
               )}
-              {invalidPredicate && <p>{m.search_context_predicate_unavailable({}, options)}</p>}
             </div>
           </details>
         </div>
