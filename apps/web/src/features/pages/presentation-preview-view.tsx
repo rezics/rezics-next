@@ -57,6 +57,7 @@ export function PublishedPresentationPage({
         <FeatureSlotsProvider>
           <PageHost>
             <PageData
+              appendCoverSources
               locale={locale}
               subject={page.subject}
               {...(page.account ? { account: page.account } : {})}

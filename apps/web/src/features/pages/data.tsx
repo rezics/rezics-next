@@ -1126,6 +1126,7 @@ export function PageData({
   gameLead,
   contentLanguage,
   artworkSource,
+  appendCoverSources,
   children,
 }: {
   locale: string;
@@ -1182,6 +1183,8 @@ export function PageData({
   detailsHref?: string | undefined;
   /** The authentic caller source retires non-cover image state even when metadata is identical. */
   artworkSource?: object;
+  /** Standalone templates may place a primary cover without a Sources slot. */
+  appendCoverSources?: boolean;
   children?: ReactNode;
 }) {
   const reader = preferences ?? defaultReader;
@@ -1311,6 +1314,14 @@ export function PageData({
     Object.entries(plan.reads).flatMap(([key, planned]) =>
       planned.kind === 'account' && reads[key]?.status === 200 ? [accountOf(reads[key].body)] : [],
     )[0];
+  // A linked subject or a list of recommendations cannot supply the page's own cover.
+  const placesPrimary = (type: 'Cover' | 'SubjectHeader' | 'Sources') =>
+    nodesOfType(composition.content, type).some(({ id }) => nodes.get(id)?.sources === sources);
+  const needsCoverSources =
+    appendCoverSources &&
+    sources?.credit &&
+    (placesPrimary('Cover') || (!profile && placesPrimary('SubjectHeader'))) &&
+    !placesPrimary('Sources');
   // About gathers the first Statements node's facts and the tags after the summary, when the page places a Summary.
   const firstStatements = primaryStatements;
   const firstSummary = nodesOfType(composition.content, 'Summary')[0];
@@ -1452,6 +1463,11 @@ export function PageData({
                 }}
               >
                 {children}
+                {needsCoverSources && (
+                  <div className="mt-8 min-w-0">
+                    <SubjectSources />
+                  </div>
+                )}
               </PageContext.Provider>
             </TypeListContext.Provider>
           </CharacterReadingBinding>

@@ -143,13 +143,19 @@ test('Composed and default Sources preserve artwork, citations, locale and keybo
   host.style.width = '320px';
   window.document.body.append(host);
   const root = createRoot(host);
-  const show = async (mode: 'composed' | 'default', locale: 'fr' | 'ja', supplied = body) => {
+  const show = async (
+    mode: 'composed' | 'default' | 'template' | 'paired' | 'text',
+    locale: 'fr' | 'ja',
+    supplied = body,
+  ) => {
     const document = {
       root: { props: {} },
-      content:
-        mode === 'composed'
+      content: [
+        ...(mode === 'template' || mode === 'paired' ? [{ type: 'Cover', props: { id: 'art' } }] : []),
+        ...(mode === 'composed' || mode === 'paired'
           ? [{ type: 'Sources', props: { id: 'source-evidence' } }]
-          : [{ type: 'Statements', props: { id: 'facts', properties: [] } }],
+          : [{ type: 'Statements', props: { id: 'facts', properties: [] } }]),
+      ],
     } satisfies CompositionDocument;
     const plan = planReads(platformRegistry, document, { subject });
     const reads = Object.fromEntries(Object.keys(plan.reads).map((key) => [key, { status: 200, body: supplied }]));
@@ -157,6 +163,7 @@ test('Composed and default Sources preserve artwork, citations, locale and keybo
     await act(async () => {
       root.render(
         <PageData
+          appendCoverSources={mode !== 'default'}
           locale={locale}
           subject={subject}
           subjectLabel="Lectures"
@@ -177,7 +184,7 @@ test('Composed and default Sources preserve artwork, citations, locale and keybo
             details: m.subject_details({}, options),
           }}
         >
-          {mode === 'composed' ? (
+          {mode !== 'default' ? (
             <CompositionRender
               document={document as never}
               definitions={pageDefinitions}
@@ -270,6 +277,19 @@ test('Composed and default Sources preserve artwork, citations, locale and keybo
       );
       expect(host.querySelectorAll('h3 a')).toHaveLength(size);
     }
+    for (const mode of ['template', 'paired'] as const) {
+      await show(mode, 'fr');
+      const art = host.querySelector('[data-slot="subject-cover"]')!;
+      expect(art.textContent).not.toContain(credit.rightsHolder);
+      const sections = host.querySelectorAll('[data-slot="subject-sources"]');
+      expect(sections).toHaveLength(1);
+      expect(sections[0]!.id).toBe(mode === 'paired' ? 'source-evidence' : 'subject-sources');
+      expect(sections[0]!.textContent).toContain(credit.rightsHolder);
+      expect(art.compareDocumentPosition(sections[0]!) & window.Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+    await show('text', 'fr');
+    expect(host.querySelector('[data-slot="subject-sources"]')).toBeNull();
+
     const unsafe = structuredClone(body);
     unsafe.summary.cover.credit.via.url = 'javascript:alert(1)';
     await show('default', 'fr', unsafe);
@@ -278,6 +298,8 @@ test('Composed and default Sources preserve artwork, citations, locale and keybo
 
     const unavailable = structuredClone(body);
     unavailable.summary.cover.variants = [];
+    await show('template', 'fr', unavailable);
+    expect(host.querySelector('[data-slot="subject-sources"]')).toBeNull();
     await show('composed', 'fr', unavailable);
     expect(host.textContent).not.toContain(credit.rightsHolder);
     expect(host.textContent).not.toContain(credit.via.name);

@@ -593,7 +593,10 @@ full reviews own reactions, reporting and continuation. Synopsis retains languag
 Context, names, tags and editorial tools stay in Details after primary reading. Sources remains visible below
 the tools. Collect the admitted image credit with the work's references there, preserving distinct licence
 scopes. The [image viewer](../../../../../docs/development/feature-design.md#image-credits) shows the same
-credit with the enlarged artwork. Keep action-specific warnings with their owning component.
+credit with the enlarged artwork. Standalone route templates, Zone pages and published previews that
+display the primary subject's cover append its sources once if the template omitted them. A list or a
+reference to another subject never supplies this footer. Keep action-specific warnings with their owning
+component.
 
 The [composition regression](../../../tests/subject-reading-composition.test.tsx) pins DOM reading order, one
 personal control, independent rating-source recovery and wrapping action rows; the [personal rating
