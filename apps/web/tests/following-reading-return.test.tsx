@@ -9,11 +9,13 @@ import {
 
 const zone = { ...follow('zone'), destination: { kind: 'zone' as const, zoneId: spaceId } };
 
-test.each(['subject', 'organization', 'zone', 'collection'] as const)(
+test.each(['subject', 'organization', 'zone', 'collection', 'realm_category'] as const)(
   'Back from a %s follows the same row through replacement of a filtered page',
   async (identity) => {
     const kind = identity === 'organization' ? 'subject' : identity;
     const selected = kind === 'zone' ? zone : follow(kind);
+    if (kind === 'realm_category')
+      selected.destination = { kind: 'realm_category', realmId, category: 'characters' };
     if (identity === 'organization') {
       selected.target = {
         id: spaceId,
@@ -38,7 +40,9 @@ test.each(['subject', 'organization', 'zone', 'collection'] as const)(
       const expected =
         kind === 'subject'
           ? subjectHref({ id: spaceId, label: identity === 'organization' ? '' : 'subject title' }, 'en').href
-          : `/en/${kind === 'zone' ? 'zones' : 'collections'}/${spaceId}`;
+          : kind === 'realm_category'
+            ? `/en/realms/${realmId}?node=characters#realm-characters-heading`
+            : `/en/${kind === 'zone' ? 'zones' : 'collections'}/${spaceId}`;
       expect(link.getAttribute('href')).toBe(expected);
       link.addEventListener('click', (event) => event.preventDefault(), { once: true });
       await h.settle(() => link.click());

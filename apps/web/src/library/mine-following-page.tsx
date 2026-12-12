@@ -713,7 +713,7 @@ function MineFollowingPageState({
     !addressRejected && !page.forbidden && active.length ? (
       <ul className="min-w-0 list-none divide-y divide-border" aria-label={m.library_following_heading()}>
         {active.map((row) => {
-          const { follow, title } = row;
+          const { follow, actionTitle } = row;
           return (
             <FollowingReadingRow
               key={follow.targetId || follow.idempotencyKey}
@@ -743,7 +743,7 @@ function MineFollowingPageState({
                       following
                       disabled={!!status}
                       idempotencyKey={follow.idempotencyKey}
-                      menuTitle={m.library_follow_more_actions({ title: title.text })}
+                      menuTitle={m.library_follow_more_actions({ title: actionTitle })}
                       {...(navigation ? { onRemovalUnsettledChange: navigation.removalChanged } : {})}
                       onReview={onReview ? () => onReview(follow.targetId) : undefined}
                       onRemoved={() => {
