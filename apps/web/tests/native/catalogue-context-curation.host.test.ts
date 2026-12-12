@@ -108,9 +108,11 @@ test('community Context review compares Global independently and replace inherit
   const before = stack.kernelRequests().length;
   await openReview(page, journey, `context=${journey.contextId}&property=schema:inLanguage`);
   await page.getByText(m.context_inherited(), { exact: true }).waitFor();
-  await page.getByText('Current public Global values', { exact: true }).waitFor();
+  await page
+    .getByRole('region', { name: m.context_global_values(), exact: true })
+    .getByText('Japanese', { exact: true })
+    .waitFor();
   await page.getByText('Community Context', { exact: true }).waitFor();
-  await page.locator('[data-context-comparison]').getByText('ja', { exact: true }).first().waitFor();
   const actionRead = (await liveRequests(before)).find(
     (request) => request.method === 'POST' && request.url.endsWith('/v1/viewerActions'),
   );

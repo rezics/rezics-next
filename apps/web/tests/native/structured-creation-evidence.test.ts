@@ -1,3 +1,5 @@
+import { m } from '../../src/paraglide/messages.js';
+import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { Locator, Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
@@ -18,7 +20,7 @@ afterAll(async () => fixture?.close(), 180_000);
 async function open(page: Page, route: string) {
   const response = await page.goto(`${fixture.stack.web}${route}`, { waitUntil: 'domcontentloaded' });
   expect(response?.status()).toBe(200);
-  await page.locator('form').waitFor({ state: 'visible' });
+  await page.locator('#create-type').waitFor({ state: 'visible' });
 }
 
 function posts(label: string) {
@@ -28,11 +30,17 @@ function posts(label: string) {
   });
 }
 
-async function addPart(group: Locator, property: string, label: RegExp, value: string) {
-  await group.getByLabel('Add part', { exact: true }).selectOption(property);
-  await group.getByRole('button', { name: 'Add', exact: true }).click();
-  const part = group.locator('div[data-statement-addition]').filter({ hasText: label }).last();
-  await part.getByRole('textbox').fill(value);
+async function addPart(group: Locator, label: string, value: string) {
+  await chooseBrowserSelect(group.getByLabel(m.correction_add_part(), { exact: true }), label);
+  await group.getByRole('button', { name: m.correction_add(), exact: true }).click();
+  await group.locator('div[data-statement-addition]').filter({ hasText: label }).getByRole('textbox').fill(value);
+}
+
+async function reviewAndCreate(page: Page, review: Locator) {
+  const submit = page.locator('#create-subject-submit');
+  await submit.click();
+  await playExpect(review).toBeVisible();
+  await submit.click();
 }
 
 async function readCreated(id: string) {
@@ -63,24 +71,19 @@ test('Literary and Screen creation retain grouped evidence, addressed repair, an
   const literaryPage = await fixture.alice.context.newPage();
   literaryPage.setDefaultTimeout(60_000);
   await open(literaryPage, '/en/catalogue/literary');
+  await chooseBrowserSelect(literaryPage.locator('#create-type'), 'book');
+  await literaryPage.locator('#create-language-0').fill('en');
   await literaryPage.locator('#create-label-0').fill(literaryLabel);
-  await literaryPage.locator('#create-type').selectOption('schema:Book');
-  await literaryPage.getByLabel('Property').selectOption('schema:wordCount');
-  await literaryPage.getByRole('button', { name: 'Add', exact: true }).click();
-  await literaryPage.getByLabel('Amount', { exact: true }).fill('+0');
-  await literaryPage.getByLabel('Unit', { exact: true }).selectOption('1');
-  const literaryRow = literaryPage.locator('section[id^="literary-fact-"]').first();
-  const literaryReferences = literaryRow.locator('section[id$="-references"]');
-  const literaryReference = literaryReferences.getByRole('group', { name: /References 1/ });
-  await literaryReference
-    .locator('div[data-statement-addition]')
-    .filter({ hasText: 'URL' })
-    .last()
-    .getByRole('textbox')
-    .fill(literaryUrl);
-  await addPart(literaryReference, 'wdt:P648', /Open Library ID/i, 'OL27548W');
-  await addPart(literaryReference, 'schema:inLanguage', /language/i, 'en');
-  await literaryPage.locator('form button[type="submit"]').click();
+  await chooseBrowserSelect(literaryPage.getByLabel(m.refinement_property(), { exact: true }), 'word count');
+  await literaryPage.getByRole('button', { name: m.correction_add(), exact: true }).click();
+  const literaryRow = literaryPage.getByRole('region', { name: 'word count', exact: true });
+  await literaryRow.getByLabel(m.correction_amount(), { exact: true }).fill('+0');
+  await chooseBrowserSelect(literaryRow.getByLabel(m.correction_unit(), { exact: true }), m.correction_unitless());
+  const literaryReference = literaryRow.getByRole('group', { name: 'Citations 1', exact: true });
+  await literaryReference.getByRole('textbox').fill(literaryUrl);
+  await addPart(literaryReference, 'Open Library ID', 'OL27548W');
+  await addPart(literaryReference, 'language', 'en');
+  await reviewAndCreate(literaryPage, literaryPage.locator('[data-literary-create-review]'));
   await literaryPage.waitForURL((url) => /^\/en\/subjects\/[0-9a-f-]+\//i.test(url.pathname));
   const literaryId = new URL(literaryPage.url()).pathname.match(/^\/en\/subjects\/([^/]+)/)?.[1];
   expect(literaryId).toBeTruthy();
@@ -108,86 +111,83 @@ test('Literary and Screen creation retain grouped evidence, addressed repair, an
   const screenPage = await fixture.alice.context.newPage();
   screenPage.setDefaultTimeout(60_000);
   await open(screenPage, '/en/catalogue/screen');
+  await chooseBrowserSelect(screenPage.locator('#create-type'), 'film');
+  await screenPage.locator('#create-language-0').fill('en');
   await screenPage.locator('#create-label-0').fill(screenLabel);
-  await screenPage.locator('#create-type').selectOption('schema:Movie');
-  await screenPage.getByLabel('Add fact').selectOption('schema:director');
-  await screenPage.getByRole('button', { name: 'Add', exact: true }).click();
+  await chooseBrowserSelect(screenPage.getByLabel(m.character_add_fact(), { exact: true }), 'director');
+  await screenPage.getByRole('button', { name: m.correction_add(), exact: true }).click();
   const director = screenPage.getByRole('combobox', { name: /director/i });
   await director.fill(fixture.person.label);
   await playExpect(screenPage.getByRole('option', { name: fixture.person.label })).toBeVisible({ timeout: 30_000 });
   await screenPage.getByRole('option', { name: fixture.person.label }).click();
-  const screenRow = screenPage
-    .locator('section[id^="screen-fact-"]')
-    .filter({ has: screenPage.getByRole('combobox', { name: /director/i }) })
-    .first();
-  const qualifiers = screenRow.locator('section[id$="-qualifiers"]');
-  await qualifiers.getByLabel('Add qualifier', { exact: true }).selectOption('schema:position');
-  await qualifiers.getByRole('button', { name: 'Add', exact: true }).click();
-  await qualifiers
-    .locator('div[data-statement-addition]')
-    .filter({ hasText: /position/i })
-    .last()
-    .getByRole('textbox')
-    .fill('1');
-  const screenReferences = screenRow.locator('section[id$="-references"]');
-  const firstReference = screenReferences.getByRole('group', { name: /References 1/ });
-  const firstUrl = 'https://example.org/removed-source';
-  await firstReference
-    .locator('div[data-statement-addition]')
-    .filter({ hasText: 'URL' })
-    .last()
-    .getByRole('textbox')
-    .fill(firstUrl);
-  await screenReferences.getByRole('button', { name: /Add reference/i }).click();
-  await screenReferences.getByRole('button', { name: /Add reference/i }).click();
-  const secondReference = screenReferences.getByRole('group', { name: /References 3/ });
+  const qualifiers = screenPage.locator('section[id$="-qualifiers"]');
+  await chooseBrowserSelect(qualifiers.getByLabel(m.correction_add_qualifier(), { exact: true }), 'position');
+  await qualifiers.getByRole('button', { name: m.correction_add(), exact: true }).click();
+  await qualifiers.getByRole('textbox').fill('1');
+  const screenReferences = screenPage.locator('section[id$="-references"]');
+  const firstReference = screenReferences.getByRole('group', { name: 'Citations 1', exact: true });
+  await firstReference.getByRole('textbox').fill('https://example.org/removed-source');
+  const addReference = screenReferences.getByRole('button', { name: m.correction_add_reference(), exact: true });
+  await addReference.click();
+  await addReference.click();
+  const lastReference = screenReferences.getByRole('group', { name: 'Citations 3', exact: true });
   const secondUrl = 'https://example.org/screen-source';
-  await addPart(secondReference, 'schema:url', /^URL$/i, secondUrl);
-  await addPart(secondReference, 'wdt:P648', /Open Library ID/i, 'OL27548W');
-  await addPart(secondReference, 'schema:inLanguage', /language/i, 'en');
+  await addPart(lastReference, 'URL', secondUrl);
+  await addPart(lastReference, 'Open Library ID', 'OL27548W');
+  await addPart(lastReference, 'language', 'en');
 
-  const errorPointer = '/statements/schema:director/0/references/2/parts/1/value/content';
+  // The blank middle citation is omitted from the submitted statement.
+  const errorPointer = '/statements/schema:director/0/references/1/parts/1/value/content';
   await fixture.stack.injectKernelFailureOnce({
     method: 'POST',
     path: '/v1/subjects',
     status: 422,
     body: JSON.stringify({ title: 'Invalid subject', status: 422, errors: [{ pointer: errorPointer }] }),
   });
-  await screenPage.locator('form button[type="submit"]').click();
-  const repair = screenPage.getByRole('link', { name: /Open Library ID/i }).last();
+  const review = screenPage.locator('[data-screen-create-review]');
+  await reviewAndCreate(screenPage, review);
+  const repair = screenPage.getByRole('alert').getByRole('link', { name: /Open Library ID/i });
   await playExpect(repair).toBeVisible();
   const targetId = decodeURIComponent((await repair.getAttribute('href'))!.slice(1));
-  await firstReference.getByRole('button', { name: 'Remove reference', exact: true }).click();
-  const confirm = screenPage.getByRole('group', { name: /remove reference/i }).last();
-  await confirm.getByRole('button', { name: /confirm/i }).click();
+  const remove = m.correction_remove_reference();
+  await firstReference.getByRole('button', { name: remove, exact: true }).click();
+  const confirm = firstReference.getByRole('group', { name: m.candidate_confirm_title({ action: remove }) });
+  await confirm.getByRole('button', { name: m.contribution_confirm(), exact: true }).click();
   await repair.click();
-  expect(await screenPage.evaluate(() => document.activeElement?.id)).toBe(targetId);
-  await screenPage.locator(`[id="${targetId}"]`).fill('OL91234W');
+  const repaired = screenReferences
+    .locator('div[data-statement-addition]')
+    .filter({ hasText: 'Open Library ID' })
+    .getByRole('textbox');
+  await playExpect(repaired).toHaveValue('OL27548W');
+  await playExpect(repaired).toHaveId(targetId);
+  await playExpect(repaired).toBeFocused();
+  await repaired.fill('OL91234W');
 
-  let droppedResponse: { status: number; body: string } | undefined;
+  let droppedStatus: number | undefined;
   const dropFirstCreateResponse = async (route: import('playwright').Route) => {
-    if (!droppedResponse && route.request().method() === 'POST') {
+    if (!droppedStatus && route.request().method() === 'POST' && route.request().postData()?.includes(token)) {
       const response = await route.fetch();
-      droppedResponse = { status: response.status(), body: await response.text() };
+      droppedStatus = response.status();
       await route.abort('failed');
       return;
     }
     await route.continue();
   };
   await screenPage.route('**/_serverFn/**', dropFirstCreateResponse);
-  const submit = screenPage.locator('form button[type="submit"]');
-  await submit.click();
-  await screenPage.getByRole('alert').waitFor({ state: 'visible' });
-  expect(await submit.innerText()).toMatch(/retry/i);
-  await submit.click();
+  await reviewAndCreate(screenPage, review);
+  await screenPage.getByRole('alert').filter({ hasText: m.catalogue_create_uncertain() }).waitFor();
+  await screenPage.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
   await screenPage.waitForURL((url) => /^\/en\/subjects\/[0-9a-f-]+\//i.test(url.pathname));
   await screenPage.unroute('**/_serverFn/**', dropFirstCreateResponse);
 
-  expect(droppedResponse?.status).toBe(200);
+  expect(droppedStatus).toBe(200);
   await fixture.stack.syncKernelRequests();
   const screenPosts = posts(screenLabel);
   expect(screenPosts).toHaveLength(3);
   expect(screenPosts[0]?.responseStatus).toBe(422);
+  const rejected = JSON.parse(screenPosts[0]!.body!).statements['schema:director'][0];
+  expect(rejected.references).toHaveLength(2);
+  expect(rejected.references[1].parts[1].value.content).toBe('OL27548W');
   expect(screenPosts[1]?.responseStatus).toBe(201);
   expect(screenPosts[1]?.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
   expect(screenPosts[2]?.idempotencyKey).toBe(screenPosts[1]?.idempotencyKey);
