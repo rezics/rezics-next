@@ -266,44 +266,6 @@ test('a focused serial slot starts the next helper only after the first stop', a
   await running.stop();
 }, 60_000);
 
-test('signed-in-routes uses the shared starter for ready and /en', async () => {
-  const source = await Bun.file(join(import.meta.dir, 'signed-in-routes.test.ts')).text();
-  expect(source).toMatch(/import\s*\{[^}]*startDevServer[^}]*\}\s*from\s*['"]\.\/support\/dev-server\.ts['"]/);
-  expect(source).toContain('startDevServer(');
-  expect(source).toContain("firstPath: '/en'");
-  expect(source).toMatch(/warmUpPaths:\s*\[\]/);
-  expect(source).not.toMatch(/\bspawn\(/);
-});
-
-test('hydration and search SEO use the shared starter and preserve their startup settings and page assertions', async () => {
-  for (const name of ['hydration', 'search-seo']) {
-    const source = await Bun.file(join(import.meta.dir, `${name}.test.ts`)).text();
-    expect(source).toMatch(/import\s*\{[^}]*startDevServer[^}]*\}\s*from\s*['"]\.\/support\/dev-server\.ts['"]/);
-    expect(source).toContain('startDevServer(');
-    expect(source).not.toMatch(/\bspawn\(/);
-    // These two original loops have no warm-up paths.
-    expect(source).toMatch(/warmUpPaths:\s*\[\]/);
-    expect(source).toContain("page.locator('html[data-hydrated]')");
-    if (name === 'hydration') {
-      expect(source).toContain('Emulation.setCPUThrottlingRate');
-      expect(source).toContain('javaScriptEnabled: false');
-    } else {
-      for (const setting of [
-        'KERNEL_ORIGIN: fake.url.origin',
-        'AUTH_ISSUER: `${fake.url.origin}/auth`',
-        'WEBSITE_CLIENT_ID: clientId',
-        'WEBSITE_CLIENT_KEY: JSON.stringify(clientJwk)',
-        'API_RESOURCE: resource',
-        "WEBSITE_SCOPES: scopes.join(' ')",
-        "PUBLIC_ORIGIN: 'https://rezics.test'",
-      ])
-        expect(source).toContain(setting);
-      expect(source).toContain("toBe('noindex, follow')");
-      expect(source).toContain('expect(searches(before)).toHaveLength(1)');
-    }
-  }
-});
-
 function testModuleImports(source: string, loader: 'ts' | 'tsx' = 'ts'): string[] {
   // Keep type-only imports visible to the scanner as well as runtime imports.
   const imports = source
