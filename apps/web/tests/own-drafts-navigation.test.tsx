@@ -19,6 +19,63 @@ function button(host: HTMLElement, label: string) {
   return found;
 }
 
+test('only admitted discussion openings link to Studio and preserve the current native page', async () => {
+  const cursor = 'older /?&+%';
+  const reader: OwnDraftReader = {
+    async list(request) {
+      if (!request.cursor) return page('First window', cursor);
+      return page('Older opening', null);
+    },
+    async resume() {
+      throw new Error('Navigation must not fetch a body');
+    },
+  };
+  const f = await mountOwnDrafts();
+  try {
+    await f.render({ identity, active: true, reader });
+    const link = () => f.host.querySelector<HTMLAnchorElement>('a[href*="/studio?"]');
+    expect(link()?.getAttribute('href')).toBe(`/en/studio?postId=${row().id}`);
+    expect(link()?.getAttribute('role')).toBeNull();
+    await f.click('Continue to older drafts');
+    const destination = new URL(link()!.getAttribute('href')!, 'https://site.test');
+    expect(destination.pathname).toBe('/en/studio');
+    expect([...destination.searchParams]).toEqual([
+      ['postId', row().id],
+      ['draftCursor', cursor],
+    ]);
+    expect(f.host.querySelector(`[id="${link()?.getAttribute('aria-describedby')}"]`)?.textContent).toBe(
+      'Older opening',
+    );
+  } finally {
+    await f.close();
+  }
+});
+
+for (const entry of [
+  row({ kind: 'review' }),
+  row({ documentKind: 'reply', firstPostId: row().threadId }),
+  row({ firstPostId: row().threadId }),
+]) {
+  test(`a ${entry.kind} ${entry.documentKind} can be inspected without a Studio handoff`, async () => {
+    const reader: OwnDraftReader = {
+      async list() {
+        return { ...page(null, null), drafts: [entry] };
+      },
+      async resume() {
+        throw new Error('No body request without selection');
+      },
+    };
+    const f = await mountOwnDrafts();
+    try {
+      await f.render({ identity, active: true, reader });
+      expect(button(f.host, m.own_drafts_inspect()).disabled).toBe(false);
+      expect(f.host.textContent).not.toContain(m.own_drafts_open_studio());
+    } finally {
+      await f.close();
+    }
+  });
+}
+
 test('continues through a terminal page, returns with fresh metadata, and deliberately starts over', async () => {
   const requests: (string | undefined)[] = [];
   const reader: OwnDraftReader = {
@@ -212,6 +269,7 @@ test('rapid activation admits one request; replacement retires a late cursor and
     expect(f.host.textContent).toContain('A first window');
     expect(f.host.textContent).toContain(m.own_drafts_loading());
     expect(button(f.host, m.own_drafts_inspect()).disabled).toBe(true);
+    expect(f.host.querySelector('a[href*="/studio?"]')).toBeNull();
     expect(button(f.host, m.own_drafts_continue())).toBe(continueButton);
     expect(continueButton.getAttribute('aria-disabled')).toBe('true');
     await f.render({ identity, active: true, reader: readerB });

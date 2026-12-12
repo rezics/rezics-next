@@ -165,29 +165,32 @@ test('Character classifications review the changed set, copy evidence, repair a 
       reviews.push({ property, session });
       return fixture.props.review(characterProfileId, property, session);
     };
-    await render(
-      h(
-        CatalogueCurrentReading,
-        { visible: true, ready: true, revision: 'current' },
-        h(CharacterClassifications, {
-          changedSetReview: true,
-          properties: [keywords, gender],
-          read,
-          locale: 'en',
-          search: async () => [
-            {
-              id: concept,
-              title: '出典で明示された分類',
-              types: ['skos:Concept'],
-              typeLabel: 'Concept',
-              cover: null,
-            },
-          ],
-          transport,
-          review,
-        }),
-      ),
-    );
+    const show = (current: FactsCurrent) =>
+      render(
+        h(
+          CatalogueCurrentReading,
+          { visible: true, ready: true, revision: 'current' },
+          h(CharacterClassifications, {
+            changedSetReview: true,
+            requireProfileAdvice: true,
+            properties: [keywords, gender],
+            read: current,
+            locale: 'en',
+            search: async () => [
+              {
+                id: concept,
+                title: '出典で明示された分類',
+                types: ['skos:Concept'],
+                typeLabel: 'Concept',
+                cover: null,
+              },
+            ],
+            transport,
+            review,
+          }),
+        ),
+      );
+    await show(read);
     const root = host;
     expect(root.textContent).toContain(concept);
     expect(root.textContent).toContain('出典で明示された分類');
@@ -217,6 +220,24 @@ test('Character classifications review the changed set, copy evidence, repair a 
     await enter(nested, `${evidence}/repaired`);
     await act(async () => button(root, m.facts_review()).click());
     expect(root.textContent).toContain(`${evidence}/repaired`);
+    expect(button(root, m.facts_submit()).disabled).toBe(true);
+    expect(root.textContent).toContain(m.correction_actions_unavailable());
+    const subject = {
+      state: 'available' as const,
+      actions: [{ action: 'subject:read', operations: ['subject.list_candidates'] }],
+    };
+    await show({ ...read, actions: { subject, context: { state: 'available', actions: [] } } });
+    expect(root.textContent).toContain(m.correction_denied());
+    expect(button(root, m.facts_submit()).disabled).toBe(true);
+    expect(commands).toHaveLength(0);
+    await show({
+      ...read,
+      actions: {
+        subject,
+        context: { state: 'available', actions: [{ action: 'statement:propose', operations: ['subject.propose'] }] },
+      },
+    });
+    expect(button(root, m.facts_submit()).disabled).toBe(false);
     await act(async () => button(root, m.facts_submit()).click());
     expect(commands).toHaveLength(2);
     expect(new Set(commands.map((command) => command.key)).size).toBe(2);

@@ -284,6 +284,12 @@ for (const purpose of ['discussion', 'reviews'] as const) {
       const title = host.querySelector<HTMLInputElement>('#thread-title')!;
       const editor = host.querySelector<HTMLElement>('.ProseMirror[contenteditable="true"]')!;
       const key = host.querySelector<HTMLInputElement>('input[name="idempotency_key"]')!;
+      const destination = host.querySelector('article > header');
+      expect(destination?.textContent).toContain('Reading board');
+      expect(destination?.querySelector(`a[href="/en/realms/${realmId}"]`)?.textContent).toBe('Atlas Readers');
+      expect(host.querySelector('[data-slot="composition-destination"]')?.textContent).toContain(
+        m.board_community_rules(),
+      );
       expect(title).not.toBeNull();
       expect(editor).not.toBeNull();
       const originalKey = key.value;

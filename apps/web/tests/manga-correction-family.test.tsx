@@ -1,3 +1,4 @@
+import { selectValue, selectTrigger } from './support/select';
 import { PageVisitBinding } from '../src/subject/page-visit-binding';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
@@ -324,7 +325,12 @@ test('Complete Manga correction groups and deliberate submission family retains 
     const otherPages = field(second, 'number of pages');
     await ui.click(button(pages, m.facts_edit_field()));
     expect(amount(pages, m.correction_amount()).value).toBe('+192');
-    expect(pages.querySelector<HTMLSelectElement>(`select[aria-label="${m.correction_unit()}"]`)!.value).toBe('1');
+    await ui.click(button(first, m.manga_publication()));
+    expect(document.activeElement).toBe(heading(first, 2, m.manga_publication()));
+    expect(amount(pages, m.correction_amount()).value).toBe('+192');
+    expect(selectValue(pages.querySelector(`[data-slot="select-trigger"][aria-label="${m.correction_unit()}"]`))).toBe(
+      '1',
+    );
     expect(amount(pages, m.correction_value()).value).toBe(mangaVolumeCitation);
     expect(pages.textContent).toContain(m.facts_unchanged());
     expect(button(first, m.facts_submit()).disabled).toBe(true);
@@ -386,7 +392,7 @@ test('Complete Manga correction groups and deliberate submission family retains 
       ['schema:numberOfPages', undefined, undefined],
     ]);
     const exact = first.querySelector('#candidate-review')!;
-    expect(exact.querySelector<HTMLSelectElement>('select')!.disabled).toBe(true);
+    expect(selectTrigger(exact).disabled).toBe(true);
     expect(exact.textContent).toContain('196');
     expect(exact.textContent).toContain(mangaVolumeCitation);
     expect(fixture.calls.filter((call) => call.method === 'GET')).toHaveLength(initialCalls.length + 2);

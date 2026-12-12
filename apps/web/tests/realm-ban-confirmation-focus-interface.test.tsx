@@ -113,9 +113,25 @@ test('review cancellation and successful unban retain a useful keyboard position
     await tick();
   });
 
+  const disclosure = host.querySelector('form')!.closest('details')!;
+  expect(disclosure.open).toBe(false);
+  expect(disclosure.querySelector('summary')?.textContent).toBe(m.realm_bans_ban());
+  disclosure.open = true;
+  const handle = disclosure.querySelector('input')!;
+  expect(handle.labels?.[0]?.textContent).toBe(m.realm_bans_account());
+  expect(button(m.realm_bans_target_lookup()).disabled).toBe(true);
   await editAccount('@river');
-  await click(m.realm_bans_target_lookup());
+  expect(button(m.realm_bans_target_lookup()).disabled).toBe(false);
+  await act(async () => {
+    const enter = new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    handle.dispatchEvent(enter);
+    expect(enter.defaultPrevented).toBe(true);
+    await tick();
+  });
+  expect(button(m.realm_bans_ban()).disabled).toBe(true);
   await click(m.realm_bans_target_select());
+  expect(document.activeElement).toBe(disclosure.querySelector('textarea'));
+  expect(writes).toBe(0);
   button(m.realm_bans_ban()).focus();
   await click(m.realm_bans_ban());
   expect(document.activeElement).toBe(button(m.realm_bans_ban()));

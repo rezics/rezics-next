@@ -421,7 +421,10 @@ export const largeDirectoryEditions: Edition[] = Array.from({ length: 240 }, (_,
     ...sample,
     id: `0193c901-0000-7000-8000-${String(number).padStart(12, '0')}`,
     name: {
-      en: `${sample.name.en} — ${number}`,
+      en:
+        index === 1
+          ? 'Second Playthrough — An Archive of Branching Stories and Alternate Endings'
+          : `${sample.name.en} — ${number}`,
       'zh-Hant': `${sample.name['zh-Hant']} · ${number}`,
       'zh-Hans': `${sample.name['zh-Hans']} · ${number}`,
     },

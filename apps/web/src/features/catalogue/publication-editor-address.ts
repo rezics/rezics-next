@@ -27,3 +27,11 @@ export function publicationEditorHref({
   const path = `/${locale}/catalogue/publication`;
   return query.size ? `${path}?${query}` : path;
 }
+
+/** Field help can return only to the exact work and optional ISBN from the editor's canonical link. */
+export function publicationEditorReturn(locale: string, value: string, params: URLSearchParams) {
+  const { work, isbn } = publicationEditorSearch(Object.fromEntries(params));
+  if (!work) return;
+  const canonical = publicationEditorHref({ locale, work, isbn });
+  return canonical === value ? canonical : undefined;
+}

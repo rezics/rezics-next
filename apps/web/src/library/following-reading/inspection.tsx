@@ -128,7 +128,7 @@ export function FollowingInspection({
       id="following-inspection"
       role="dialog"
       aria-labelledby="following-inspection-title"
-      className="min-w-0 space-y-5"
+      className="min-w-0 space-y-4 wrap-anywhere [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal sm:[&_button]:min-h-9"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.stopPropagation();
@@ -151,7 +151,7 @@ export function FollowingInspection({
               tabIndex={-1}
               id="following-inspection-title"
               lang={title.lang}
-              className="text-xl leading-snug font-semibold wrap-anywhere outline-offset-4 sm:text-2xl"
+              className="scroll-mt-[calc(var(--shell-header-height,4rem)+5rem)] text-xl leading-snug font-semibold wrap-anywhere outline-offset-4 sm:text-2xl"
             >
               {title.text}
             </h2>
@@ -201,7 +201,7 @@ export function FollowingInspection({
           <a
             className={buttonVariants({
               variant: 'default',
-              className: 'h-auto min-h-7 max-w-full whitespace-normal break-words',
+              className: 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9',
             })}
             href={destination.href}
             onClick={(event) => {
@@ -228,7 +228,7 @@ export function FollowingInspection({
           <a
             className={buttonVariants({
               variant: 'outline',
-              className: 'h-auto min-h-7 max-w-full whitespace-normal break-words',
+              className: 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9',
             })}
             href={actionHref}
             onClick={(event) => {

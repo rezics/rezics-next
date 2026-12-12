@@ -1,3 +1,4 @@
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ImportCleanupRecovery, ImportCleanupReceipts } from './cleanup';
 import { ImportDetails, ImportJourney, ImportReturn } from './presentation';
 import { useLocation, useRouter } from '@tanstack/react-router';
@@ -210,6 +211,7 @@ function VndbImportSession({
   }
 
   const locked = snap.busy || !!snap.retryCommand || snap.cleanupPending;
+  useLoadingFeedback(snap.busy);
   const showSourceRetry = snap.notice?.kind === 'unknown' && snap.notice.command.kind === 'source';
   const notice = noticeText(snap.notice);
   const hasRecovery =
@@ -223,7 +225,7 @@ function VndbImportSession({
       mainRef={main}
       stage={snap.stage}
       heading={<PageHeading>{m.library_vndb_title()}</PageHeading>}
-      journey={<ImportJourney stage={snap.stage} />}
+      journey={<ImportJourney stage={snap.stage} allowSourceChange={!locked && !snap.uploadId && !libraryReturn} />}
       {...(hasRecovery
         ? {
             recovery: (
@@ -301,7 +303,7 @@ function VndbImportSession({
               ) : null}
             </div>
           ) : null}
-          {snap.stage !== 'results' ? <ImportReturn /> : null}
+          {snap.stage !== 'results' ? <ImportReturn currentLibrary /> : null}
           <ImportDeparture
             title={m.library_vndb_leave_title()}
             description={locked ? m.library_vndb_leave_pending() : m.library_vndb_leave_help()}

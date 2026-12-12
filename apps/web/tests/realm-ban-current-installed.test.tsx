@@ -242,6 +242,7 @@ async function click(label: string) {
   });
 }
 async function edit(node: HTMLInputElement | HTMLTextAreaElement, value: string) {
+  node.closest('details')!.open = true;
   await act(async () => {
     const prototype =
       node.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
@@ -277,7 +278,8 @@ test('1/10/20 installed composition retains every row, exact retry/frontier and 
     await mount();
     expect(requests.length).toBe(1);
     expect(host.querySelectorAll('li').length).toBe(count);
-    expect(host.textContent).toContain('Native Realm · Native Space');
+    expect(host.querySelector('h2 + p')?.textContent).toBe('Native Realm');
+    expect(host.textContent).not.toContain('Native Space');
     expect(host.textContent).toContain('Disclosed river');
     expect(host.textContent).toContain('Disclosed moderator');
     expect(host.querySelector('a[href$="/@river"]')).not.toBeNull();

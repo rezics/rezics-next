@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { viewerExposureLifetime, viewerExposureQuery } from '../../kernel/viewer-exposure';
 import { m } from '../../paraglide/messages.js';
 import { getLocale, localizeHref } from '../../paraglide/runtime.js';
@@ -18,6 +18,7 @@ import type { ReporterHistoryEntry, ReporterHistoryPage as HistoryPage, Reporter
 import { reporterHistoryStatusHref } from './navigation';
 import type { ReporterHistoryFocus } from './focus';
 import { ModerationReference } from '../presentation';
+import { ReportTime, submittedReason } from '../report-submission';
 import { browserObservation, sessionQueryKey } from '../../reader/lifetime/index';
 
 const idleSubscribe = () => () => {};
@@ -179,7 +180,7 @@ function ReporterHistoryVisit({
 
 type Retry = () => void | Promise<void>;
 
-const historyControl = 'h-auto min-h-7 max-w-full whitespace-normal wrap-anywhere';
+const historyControl = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere';
 
 export function ReporterHistoryPage({
   result,
@@ -206,11 +207,11 @@ export function ReporterHistoryPage({
 }) {
   return (
     <section
-      className="mx-auto w-full max-w-4xl break-words px-4 py-6 sm:px-6 sm:py-10"
+      className="mx-auto w-full min-w-0 max-w-4xl wrap-anywhere py-4 sm:py-8"
       aria-labelledby="reporter-history-heading"
       aria-busy={result.state === 'loading'}
     >
-      <div className="space-y-7">
+      <div className="space-y-4">
         <header className="flex flex-wrap items-start justify-between gap-4 border-b pb-5">
           <div className="min-w-0 space-y-2">
             <h1
@@ -220,7 +221,7 @@ export function ReporterHistoryPage({
             >
               {m.reporter_history_heading()}
             </h1>
-            <p className="max-w-prose text-base leading-7 text-muted-foreground">{m.reporter_history_intro()}</p>
+            <p className="max-w-prose text-sm leading-6 text-muted-foreground">{m.reporter_history_intro()}</p>
           </div>
           {onRefresh && result.state === 'loaded' ? (
             <Button type="button" variant="outline" className={historyControl} onClick={() => void onRefresh()}>
@@ -229,7 +230,7 @@ export function ReporterHistoryPage({
           ) : null}
         </header>
         {result.state === 'loading' ? (
-          <p role="status" className="rounded-lg bg-muted/40 px-4 py-3 leading-7">
+          <p role="status" className="py-4 leading-7 text-muted-foreground">
             {m.reporter_history_loading()}
           </p>
         ) : null}
@@ -245,7 +246,7 @@ export function ReporterHistoryPage({
           />
         ) : null}
         {result.state === 'expired' ? (
-          <div role="alert" className="space-y-3 rounded-xl border bg-muted/20 p-4">
+          <div role="alert" className="space-y-3 border-s-2 border-border ps-4">
             <p className="leading-7">{m.reporter_history_expired()}</p>
             <Button type="button" variant="outline" className={historyControl} onClick={() => void onRestart()}>
               {m.reporter_history_restart()}
@@ -253,7 +254,7 @@ export function ReporterHistoryPage({
           </div>
         ) : null}
         {result.state === 'retired' ? (
-          <p role="status" className="rounded-lg bg-muted/40 px-4 py-3 leading-7">
+          <p role="status" className="py-4 leading-7 text-muted-foreground">
             {m.reporter_history_denied()}
           </p>
         ) : null}
@@ -264,7 +265,7 @@ export function ReporterHistoryPage({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-auto min-h-6 max-w-full whitespace-normal wrap-anywhere"
+                className={historyControl}
                 onClick={() => void onPrevious()}
               >
                 {m.library_collections_previous()}
@@ -275,7 +276,7 @@ export function ReporterHistoryPage({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-auto min-h-6 max-w-full whitespace-normal wrap-anywhere"
+                className={historyControl}
                 onClick={() => void onFirst()}
               >
                 {m.library_collections_first_page()}
@@ -299,34 +300,13 @@ export function ReporterHistoryPage({
 
 function HistoryFailure({ message, retry }: { message: string; retry: Retry }) {
   return (
-    <div role="alert" className="space-y-3 rounded-xl border bg-muted/20 p-4">
+    <div role="alert" className="space-y-3 border-s-2 border-border ps-4">
       <p className="leading-7">{message}</p>
       <Button type="button" variant="outline" className={historyControl} onClick={() => void retry()}>
         {m.reporter_history_retry()}
       </Button>
     </div>
   );
-}
-
-function timeLabel(value: string): string {
-  return new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
-}
-
-function reasonLabel(reason: string): string {
-  switch (reason) {
-    case 'off_topic':
-      return m.report_off_topic();
-    case 'inappropriate':
-      return m.report_inappropriate();
-    case 'spam':
-      return m.report_spam();
-    case 'illegal':
-      return m.report_illegal();
-    case 'other':
-      return m.report_other();
-    default:
-      return reason;
-  }
 }
 
 function outcomeLabel(entry: ReporterHistoryEntry): string {
@@ -351,19 +331,24 @@ function ReporterHistoryResults({
   const selectedUnavailable =
     page.state === 'ready' && query.reportId !== undefined && page.selectedReportId !== query.reportId;
   return (
-    <div className="space-y-6">
+    <div className="min-w-0 space-y-3">
       {page.state === 'ready' && page.entries.length > 0 ? (
-        <p role="status" className="text-sm leading-6 text-muted-foreground">
+        <p role="status" className="sr-only">
           {m.reporter_history_ready()}
         </p>
       ) : null}
+      {page.entries.length > 0 ? (
+        <p id="reporter-history-actions" className="text-sm leading-6 text-muted-foreground">
+          {m.reporter_history_actions_hint()}
+        </p>
+      ) : null}
       {page.state === 'preparing' ? (
-        <p role="status" className="rounded-lg bg-muted/40 px-4 py-3 leading-7">
+        <p role="status" className="py-4 leading-7 text-muted-foreground">
           {m.reporter_history_preparing()}
         </p>
       ) : null}
       {selectedUnavailable ? (
-        <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 leading-7">
+        <p role="alert" className="border-s-2 border-destructive ps-4 leading-7">
           {m.reporter_history_selected_unavailable()}
         </p>
       ) : null}
@@ -381,11 +366,11 @@ function ReporterHistoryResults({
           ))}
         </ol>
       ) : page.state === 'ready' && !selectedUnavailable && page.nextCursor === null ? (
-        <p role="status" className="rounded-lg bg-muted/40 px-4 py-3 leading-7">
+        <p role="status" className="py-4 leading-7 text-muted-foreground">
           {m.reporter_history_empty()}
         </p>
       ) : page.state === 'ready' && page.entries.length === 0 && !selectedUnavailable ? (
-        <p role="status" className="rounded-lg bg-muted/40 px-4 py-3 leading-7">
+        <p role="status" className="py-4 leading-7 text-muted-foreground">
           {m.reporter_history_sparse()}
         </p>
       ) : null}
@@ -395,7 +380,7 @@ function ReporterHistoryResults({
             type="button"
             variant="outline"
             size="sm"
-            className="h-auto min-h-6 max-w-full whitespace-normal wrap-anywhere"
+            className={historyControl}
             onClick={() => void onContinue()}
           >
             {m.reporter_history_continue()}
@@ -419,7 +404,6 @@ function HistoryEntry({
   onSelect: (reportId: string) => void | Promise<void>;
   onOpenStatus?: (reportId: string, cursor?: string) => Promise<void>;
 }) {
-  const actionHintId = useId();
   const summary = entry.targetSummary;
   const accountTarget = entry.target.kind === 'account';
   const targetHref = summary.state === 'available' ? (accountTarget ? localizeHref(summary.href) : summary.href) : null;
@@ -433,48 +417,53 @@ function HistoryEntry({
       title={targetLabel}
       {...(targetHref ? { href: targetHref } : {})}
       data-selected={selected || undefined}
-      className="data-[selected=true]:before:bg-primary/5 data-[selected=true]:before:opacity-100 data-[selected=true]:before:ring-1 data-[selected=true]:before:ring-primary/30"
-      state={
-        <Badge
-          variant={entry.outcome === 'actioned' ? 'default' : 'secondary'}
-          className="h-auto min-h-5 max-w-full whitespace-normal wrap-anywhere"
-        >
-          {outcomeLabel(entry)}
-        </Badge>
+      className="border-s-2 border-transparent ps-3 data-[selected=true]:border-primary"
+      context={
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <Badge
+            variant={entry.outcome === 'actioned' ? 'default' : 'secondary'}
+            className="h-auto min-h-5 max-w-full whitespace-normal wrap-anywhere"
+          >
+            {outcomeLabel(entry)}
+          </Badge>
+          <span className="min-w-0 wrap-anywhere">
+            <span className="sr-only">{m.moderation_reason_label()} </span>
+            {submittedReason(entry.reason)}
+          </span>
+        </div>
       }
       metadata={
-        <dl className="grid w-full gap-2 text-sm">
-          <div className="flex flex-wrap gap-x-2">
-            <dt className="font-medium text-muted-foreground">{m.moderation_reason_label()}</dt>
-            <dd className="text-foreground">{reasonLabel(entry.reason)}</dd>
-          </div>
+        <dl className="flex w-full flex-wrap gap-x-5 gap-y-1 text-sm">
           <div className="flex flex-wrap gap-x-2">
             <dt>{m.reporter_status_submitted()}</dt>
             <dd>
-              <time dateTime={entry.createdAt}>{timeLabel(entry.createdAt)}</time>
+              <ReportTime instant={entry.createdAt} />
             </dd>
           </div>
-          <div className="flex flex-wrap gap-x-2">
-            <dt>{entry.outcome === 'withdrawn' ? m.reporter_status_withdrawn() : m.reporter_status_reviewed()}</dt>
-            <dd>
-              {entry.resolvedAt ? (
-                <time dateTime={entry.resolvedAt}>{timeLabel(entry.resolvedAt)}</time>
-              ) : (
-                m.reporter_status_awaiting_review()
-              )}
-            </dd>
-          </div>
+          {entry.resolvedAt ? (
+            <div className="flex flex-wrap gap-x-2">
+              <dt>{entry.outcome === 'withdrawn' ? m.moderation_queue_resolved_at() : m.reporter_status_reviewed()}</dt>
+              <dd>
+                <ReportTime instant={entry.resolvedAt} />
+              </dd>
+            </div>
+          ) : null}
         </dl>
       }
       preview={<HistoryReference entry={entry} />}
       actions={
-        <div className="min-w-0 space-y-2" role="group" aria-label={targetLabel} aria-describedby={actionHintId}>
+        <div
+          className="min-w-0 space-y-2"
+          role="group"
+          aria-label={targetLabel}
+          aria-describedby="reporter-history-actions"
+        >
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <Button
               type="button"
               variant={selected ? 'secondary' : 'outline'}
               size="sm"
-              className="h-auto min-h-6 max-w-full whitespace-normal wrap-anywhere"
+              className={historyControl}
               data-report-id={entry.id}
               aria-pressed={selected}
               onClick={() => void onSelect(entry.id)}
@@ -486,9 +475,9 @@ function HistoryEntry({
                 href={statusHref}
                 data-reporter-status
                 className={buttonVariants({
-                  variant: 'outline',
+                  variant: 'default',
                   size: 'sm',
-                  className: 'h-auto min-h-6 max-w-full whitespace-normal wrap-anywhere',
+                  className: historyControl,
                 })}
                 onClick={(event) => {
                   if (
@@ -508,20 +497,11 @@ function HistoryEntry({
                 {m.reporter_status_view()}
               </a>
             ) : (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled
-                className="h-auto min-h-6 max-w-full whitespace-normal wrap-anywhere"
-              >
+              <Button type="button" variant="ghost" size="sm" disabled className={historyControl}>
                 {m.reporter_status_view()}
               </Button>
             )}
           </div>
-          <p id={actionHintId} className="max-w-prose text-sm leading-6 text-muted-foreground">
-            {m.reporter_history_actions_hint()}
-          </p>
         </div>
       }
     />
