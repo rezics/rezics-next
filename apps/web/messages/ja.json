@@ -12397,6 +12397,7 @@
   "rwinviteresult_joined": "グループに参加しました。",
   "rwinviteresult_uncertain": "変更を確認できませんでした。もう一度操作する前に状況を確認してください。",
   "rwinviteresult_withdrawn": "メッセージリクエストを取り消しました。",
+  "rwkbactions_return": "ドキュメントに戻る",
   "rwlifecyclepath_match": "この主張IDと一致する提案を探し、復元期限を確認してください。",
   "rwmessagefind_clear": "検索をクリア",
   "rwmessagefind_empty": "読み込み済みの会話に一致するものはありません。",

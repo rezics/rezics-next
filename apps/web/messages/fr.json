@@ -12397,6 +12397,7 @@
   "rwinviteresult_joined": "Vous avez rejoint le groupe.",
   "rwinviteresult_uncertain": "La modification n’a pas pu être confirmée. Vérifiez le statut avant toute nouvelle action.",
   "rwinviteresult_withdrawn": "Demande de message retirée.",
+  "rwkbactions_return": "Retour au document",
   "rwlifecyclepath_match": "Retrouvez la proposition portant cet identifiant d’énoncé et vérifiez la date limite de restauration.",
   "rwmessagefind_clear": "Effacer la recherche",
   "rwmessagefind_empty": "Aucun résultat parmi les conversations déjà chargées.",

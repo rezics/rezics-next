@@ -140,6 +140,61 @@ function fixture(
   };
 }
 
+test('document shortcuts move focus without reading revisions, projecting a publication or changing the draft', async () => {
+  const page = await harness();
+  const previews = mock(async () => previewOf(initialHead()));
+  const history = mock(async () => ({ state: 'unavailable' as const }));
+  const source = fixture(undefined, previews);
+  const read = mock(source.operations.read);
+  const revise = mock(source.operations.revise);
+  const operations = { ...source.operations, read, revise, history: { read: history, compare: history } };
+  try {
+    const view = await page.mount(address, operations, { ...access, history: 'available' });
+    const title = await view.findInput(m.knowledge_private_document_title({}, en));
+    const draft = 'What changes between the first quiet promise and the final decision at the station?';
+    await view.setInput(title, draft);
+    title.setSelectionRange(5, 12);
+    const editor = document.querySelector('[contenteditable="true"]');
+    const publication = document.querySelector('#knowledge-publication')!;
+    const tools = publication.closest('details')!;
+    const historyJump = view.button(m.knowledge_history_heading({}, en));
+    const publicationJump = view.button(m.knowledge_publication_heading({}, en));
+    expect(title.type).toBe('text');
+    expect(title.maxLength).toBe(512);
+    expect(historyJump.getAttribute('aria-controls')).toBe('knowledge-revisions');
+    expect(publicationJump.getAttribute('aria-controls')).toBe(publication.id);
+    expect(editor).not.toBeNull();
+    await view.activate(historyJump);
+    expect(title.closest('h1')?.querySelector('bdi')?.textContent).toBe(draft);
+    expect(document.activeElement).toBe(view.button(m.knowledge_history_open({}, en)));
+    expect(tools.open).toBe(false);
+    await view.activate(view.button(m.rwkbactions_return({}, en)));
+    expect(document.activeElement).toBe(title);
+    expect([title.selectionStart, title.selectionEnd]).toEqual([5, 12]);
+
+    await view.activate(publicationJump);
+    expect(tools.open).toBe(true);
+    expect(document.activeElement).toBe(publication.querySelector('h2'));
+    await view.click(view.button(m.rwkbactions_return({}, en)));
+    expect(document.activeElement).toBe(title);
+    expect(title.value).toBe(draft);
+    expect(tools.open).toBe(true);
+    await view.click(view.button(m.rw_knowledge_preview({}, en)));
+    await view.activate(publicationJump);
+    await view.activate(view.button(m.rwkbactions_return({}, en)));
+    expect(document.activeElement).toBe(document.querySelector('article h1'));
+    expect(title.closest('[hidden]')).not.toBeNull();
+    expect(document.querySelector('[contenteditable="true"]')).toBe(editor);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(history).not.toHaveBeenCalled();
+    expect(previews).not.toHaveBeenCalled();
+    expect(revise).not.toHaveBeenCalled();
+    expect(source.calls).toHaveLength(0);
+  } finally {
+    await page.close();
+  }
+});
+
 test('review saved A, publish A, save B privately, explicitly update B and withdraw without changing the draft', async () => {
   const page = await harness();
   const source = fixture();
@@ -557,6 +612,11 @@ async function harness() {
       findText,
       button,
       click: (node: HTMLElement) => act(async () => user.click(node)),
+      activate: (node: HTMLElement) =>
+        act(async () => {
+          node.focus();
+          await user.keyboard('{Enter}');
+        }),
       findInput: async (label: string) => {
         await findText(label);
         const found = [...document.querySelectorAll<HTMLInputElement>('input')].find(

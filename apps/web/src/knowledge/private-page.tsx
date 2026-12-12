@@ -19,7 +19,7 @@ import type { EditorEditPosition, EditorEditPositionRestorer, RichTextEditorLabe
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
-import { ArrowLeft, Eye, Pencil } from 'lucide-react';
+import { ArrowLeft, ArrowUp, Eye, Pencil } from 'lucide-react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -734,6 +734,25 @@ function PrivateKnowledgeEditor({
   const [documentCreateState, setDocumentCreateState] = useState('idle');
   const [documentReceipt, setDocumentReceipt] = useState<KnowledgeDocumentReceipt | null>(null);
   const [preview, setPreview] = useState(false);
+  const workspace = useRef<HTMLDivElement>(null);
+  const writingField = useRef<HTMLElement | null>(null);
+  const backToDocument = useRef<HTMLButtonElement>(null);
+  const [jump, setJump] = useState<{ panel: 'knowledge-revisions' | 'knowledge-publication' } | null>(null);
+  useLayoutEffect(() => {
+    if (!jump || !active.current) return;
+    const panel = workspace.current?.querySelector<HTMLElement>(`#${jump.panel}`);
+    if (!panel) return;
+    if (jump.panel === 'knowledge-publication') {
+      const tools = panel.closest('details');
+      if (tools) tools.open = true;
+    }
+    // Moving to a section must never activate a read, review or confirmation.
+    const target =
+      panel.querySelector<HTMLElement>('h2[tabindex="-1"]') ?? panel.querySelector<HTMLElement>('button:enabled');
+    if (!target) panel.tabIndex = -1;
+    (target ?? panel).focus({ preventScroll: true });
+    backToDocument.current?.scrollIntoView({ block: 'start' });
+  }, [jump]);
   const [head, setHead] = useState<KnowledgePrivateHead | null>(null);
   const [headLifecycleRevision, setHeadLifecycleRevision] = useState(0);
   const [editorPending, renderEditorPending] = useState(false);
@@ -2075,6 +2094,43 @@ function PrivateKnowledgeEditor({
     (!revisionReceipt || readbackState === 'ready');
   const canReplay = !!revisionIntent && !pending && !publicationBusy && !lifecycle.locked;
   const showRevisionFailure = !['idle', 'pending', 'acknowledged'].includes(revisionState);
+  const showHistory =
+    !access.collaborationRole || !!(requiresHeadReview && reviewHead && head.revisionId !== reviewHead.revisionId);
+  function returnToDocument() {
+    const form = workspace.current?.querySelector('form');
+    if (!form || !active.current) return;
+    setJump(null);
+    const previous = writingField.current;
+    const editable = !preview && !formLocked && !editorPendingRef.current;
+    if (editable) {
+      const field =
+        previous && form.contains(previous) && previous.matches('input:enabled, [contenteditable="true"]')
+          ? previous
+          : form.querySelector<HTMLElement>('[contenteditable="true"]');
+      if (field) {
+        field.focus();
+        // Reveal the mounted editor's selection without replacing it with a new caret.
+        if (field.isContentEditable) {
+          const block = field.ownerDocument.getSelection()?.focusNode?.parentElement;
+          if (block && field.contains(block)) block.scrollIntoView({ block: 'nearest' });
+        }
+        return;
+      }
+    }
+    form.querySelector<HTMLElement>(preview ? 'article h1' : 'h1')?.focus();
+  }
+  const returnControl = (
+    <Button
+      ref={backToDocument}
+      type="button"
+      variant="link"
+      className={`${controlClass} scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] px-0`}
+      onClick={returnToDocument}
+    >
+      <ArrowUp aria-hidden />
+      {m.rwkbactions_return({}, options)}
+    </Button>
+  );
   const canRestoreVersion =
     !dirty &&
     !editorPending &&
@@ -2121,8 +2177,16 @@ function PrivateKnowledgeEditor({
       role={access.collaborationRole}
       navigation={workspaceNavigation}
     >
-      <div className="min-w-0 space-y-8">
-        <form className="min-w-0 space-y-5" onSubmit={(event) => void submitRevision(event)}>
+      <div ref={workspace} className="min-w-0 space-y-8">
+        <form
+          className="min-w-0 space-y-5"
+          onSubmit={(event) => void submitRevision(event)}
+          onFocusCapture={({ target }) => {
+            if (target instanceof HTMLElement && (target.id === ids.documentTitle || target.isContentEditable)) {
+              writingField.current = target;
+            }
+          }}
+        >
           <div className="flex min-w-0 flex-wrap items-center gap-2 border-b border-border pb-3">
             <p role="status" className={`min-w-0 flex-auto text-sm ${dirty ? 'font-medium' : 'text-muted-foreground'}`}>
               {revisionBusy
@@ -2161,6 +2225,32 @@ function PrivateKnowledgeEditor({
                   ? m.knowledge_private_review_before_save({}, options)
                   : m.knowledge_private_save({}, options)}
             </Button>
+            {showHistory && (
+              <div className="flex min-w-0 flex-wrap gap-x-4">
+                <Button
+                  type="button"
+                  variant="link"
+                  className={`${controlClass} px-0`}
+                  aria-controls="knowledge-revisions"
+                  onClick={() => setJump({ panel: 'knowledge-revisions' })}
+                >
+                  {access.collaborationRole
+                    ? m.knowledge_history_comparison({}, options)
+                    : m.knowledge_history_heading({}, options)}
+                </Button>
+                {!access.collaborationRole && (
+                  <Button
+                    type="button"
+                    variant="link"
+                    className={`${controlClass} px-0`}
+                    aria-controls="knowledge-publication"
+                    onClick={() => setJump({ panel: 'knowledge-publication' })}
+                  >
+                    {m.knowledge_publication_heading({}, options)}
+                  </Button>
+                )}
+              </div>
+            )}
           </div>
           {access.revise !== 'available' ? <FailureNotice state={access.revise} locale={locale} /> : null}
           {requiresHeadReview ? (
@@ -2257,7 +2347,7 @@ function PrivateKnowledgeEditor({
               className="mx-auto min-w-0 max-w-prose space-y-6 py-3 text-lg leading-relaxed"
               lang={draft.language ?? undefined}
             >
-              <PageHeading>{draft.title || m.knowledge_private_default_document({}, options)}</PageHeading>
+              <PageHeading tabIndex={-1}>{draft.title || m.knowledge_private_default_document({}, options)}</PageHeading>
               <KnowledgeReferenceBody
                 inspectable={false}
                 document={draft.body}
@@ -2311,8 +2401,8 @@ function PrivateKnowledgeEditor({
             <IdentityValue label={m.knowledge_private_revision({}, options)} value={head.revisionId} exact />
           </dl>
         </KnowledgeDetails>
-        {(!access.collaborationRole ||
-          (requiresHeadReview && reviewHead && head.revisionId !== reviewHead.revisionId)) && (
+        {showHistory && jump?.panel === 'knowledge-revisions' && returnControl}
+        {showHistory && (
           <KnowledgeHistoryPanel
             address={{ notebookId: head.notebookId, documentId: head.documentId }}
             binding={binding}
@@ -2352,9 +2442,13 @@ function PrivateKnowledgeEditor({
               <a href="#knowledge-revisions" className={linkClass}>
                 {m.knowledge_history_heading({}, options)}
               </a>
-              <a href="#knowledge-publication" className={linkClass}>
-                {m.knowledge_publication_heading({}, options)}
-              </a>
+              {jump?.panel === 'knowledge-publication' ? (
+                returnControl
+              ) : (
+                <a href="#knowledge-publication" className={linkClass}>
+                  {m.knowledge_publication_heading({}, options)}
+                </a>
+              )}
             </nav>
             <KnowledgePublicationPanel
               head={reviewHead ?? head}
@@ -2469,7 +2563,7 @@ function DocumentDraftFields({
       id={ids.documentTitle}
       className={
         heading
-          ? 'h-auto min-w-0 rounded-sm border-transparent bg-transparent px-1 py-2 text-2xl font-semibold tracking-tight shadow-none hover:border-border md:text-3xl dark:bg-transparent'
+          ? 'peer col-start-1 row-start-1 h-full min-h-11 min-w-0 rounded-sm border-transparent bg-transparent px-1 py-2 text-2xl font-semibold tracking-tight text-transparent shadow-none transition-none placeholder:text-transparent hover:border-border focus:h-auto focus:text-foreground focus:placeholder:text-muted-foreground md:text-3xl dark:bg-transparent'
           : inputClass
       }
       value={draft.title}
@@ -2483,11 +2577,25 @@ function DocumentDraftFields({
   return (
     <div className="min-w-0 space-y-5">
       {heading ? (
-        <PageHeading aria-label={draft.title || m.knowledge_private_default_document({}, options)}>
+        <PageHeading
+          tabIndex={-1}
+          aria-label={draft.title || m.knowledge_private_default_document({}, options)}
+          className="grid grid-cols-[minmax(0,1fr)] text-2xl sm:text-2xl md:text-3xl"
+        >
           <Label htmlFor={ids.documentTitle} className="sr-only">
             {m.knowledge_private_document_title({}, options)}
           </Label>
           {title}
+          {/* Keep one labelled, single-line field. Its resting title can use as many lines as it needs. */}
+          <span
+            aria-hidden="true"
+            className="pointer-events-none col-start-1 row-start-1 flex min-w-0 items-start gap-2 px-1 py-2 peer-focus:hidden"
+          >
+            <bdi className="min-w-0 whitespace-pre-wrap wrap-anywhere">
+              {draft.title || m.knowledge_private_default_document({}, options)}
+            </bdi>
+            {!disabled && <Pencil className="mt-1.5 size-4 shrink-0 text-muted-foreground" />}
+          </span>
         </PageHeading>
       ) : (
         <Field id={ids.documentTitle} label={m.knowledge_private_document_title({}, options)}>

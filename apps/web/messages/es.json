@@ -12397,6 +12397,7 @@
   "rwinviteresult_joined": "Te has unido al grupo.",
   "rwinviteresult_uncertain": "No se pudo confirmar el cambio. Consulta el estado antes de volver a decidir.",
   "rwinviteresult_withdrawn": "Solicitud de mensaje retirada.",
+  "rwkbactions_return": "Volver al documento",
   "rwlifecyclepath_match": "Busca la propuesta con este ID de afirmación y comprueba hasta cuándo puedes restaurarla.",
   "rwmessagefind_clear": "Borrar búsqueda",
   "rwmessagefind_empty": "No hay coincidencias en las conversaciones cargadas hasta ahora.",
