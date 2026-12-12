@@ -35,6 +35,7 @@ import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { checkGrowth, openGrowthDatabase, seed, type Population, type Row } from '../support/growth.ts';
 import { productionActions } from '../support/production-actions.ts';
 import { SUBJECT_THREAD_EVENT_FIELDS } from '../support/subject-thread-event.ts';
+import { globalPolicyId } from './support/global-publication-policy.ts';
 
 const db = await openGrowthDatabase();
 db.pool.options.max = 1;
@@ -438,30 +439,31 @@ test('Report admission proof stays within its bound as T grows', async () => {
   expect(report.samples.every(({ cost }) => Object.keys(cost.relations ?? {}).length === 0)).toBe(true);
 }, 90_000);
 
-test('Author erasure request stays within its bound as p grows', async () => {
-  await beginCheck();
-  const route = 0x6a41;
+async function erasureFixture(route: number, text: string, upperCreatedAt?: string) {
   const threadId = newId(route);
   const { actor, access } = await createActor(route, ['post:erase', 'account:read']);
-  const firstPostId = newId(route);
-  const firstRevisionId = newId(route);
-  const upperPostId = newId(route);
-  const upperRevisionId = newId(route);
-  const boardId = newId(route);
-  const transactionId = newId(route);
-  const body = Buffer.from('fixed author erasure growth post');
+  const boardId = await globalPolicyId(db.admin);
+  const body = Buffer.from(text);
   const bodyHash = createHash('sha256').update(body).digest();
-  const postRows = [
-    { postId: firstPostId, revisionId: firstRevisionId, createdAt: '2000-01-01T00:00:00.000Z' },
-    { postId: upperPostId, revisionId: upperRevisionId, createdAt: '2000-01-02T00:00:00.000Z' },
-  ];
-  await runCommand(db.pool, { partition: partitionOf(route) }, async (tx) => {
+  const first = { postId: newId(route), revisionId: newId(route), createdAt: '2000-01-01T00:00:00.000Z' };
+  const postRows = [first];
+  if (upperCreatedAt) postRows.push({ postId: newId(route), revisionId: newId(route), createdAt: upperCreatedAt });
+  await runCommand(db.pool, { partition: partitionOf(route) }, async (tx, { transactionId }) => {
     await tx.query(
       `INSERT INTO content.thread
-         (route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id, created_at, publication_place_id, publication_audience_id)
-         VALUES ($1, $2, $3, $4, 'Growth erasure thread', 'published', 1, $5, $6,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-      [route, threadId, actor.accountId, boardId, transactionId, '2000-01-01T00:00:00.000Z'],
+         (route, thread_id, author_account_id, board_id, title, visibility, security_revision,
+          recorded_transaction_id, created_at, publication_place_id, first_post_id, published_at)
+         VALUES ($1, $2, $3, $4, 'Growth erasure thread', 'published', 1, $5, $6, $7, $8, $6)`,
+      [
+        route,
+        threadId,
+        actor.accountId,
+        boardId,
+        transactionId,
+        first.createdAt,
+        SUBJECT_THREAD_EVENT_FIELDS.placeId,
+        first.postId,
+      ],
     );
     for (const post of postRows) {
       await tx.query(
@@ -485,8 +487,8 @@ test('Author erasure request stays within its bound as p grows', async () => {
           subject: threadId,
           data: {
             threadId,
-            itemId: firstPostId,
-            revisionId: firstRevisionId,
+            itemId: first.postId,
+            revisionId: first.revisionId,
             actorId: actor.accountId,
             ...SUBJECT_THREAD_EVENT_FIELDS,
           },
@@ -494,7 +496,7 @@ test('Author erasure request stays within its bound as p grows', async () => {
       ],
     };
   });
-  await addGrant(route, firstPostId, actor.accountId, 'post:erase');
+  await addGrant(route, first.postId, actor.accountId, 'post:erase');
   await addGrant(route, actor.accountId, actor.accountId, 'account:read');
   const deps: AuthorErasureDependencies = {
     pool: db.pool,
@@ -511,6 +513,17 @@ test('Author erasure request stays within its bound as p grows', async () => {
   };
   const input = { threadId, authorId: actor.accountId };
   const context = () => ({ deadline: Date.now() + 10_000, idempotencyKey: randomUUID(), requestId: newId(route) });
+  return { actor, deps, input, context, threadId, postId: first.postId, boardId, body, bodyHash };
+}
+
+test('Author erasure request stays within its bound as p grows', async () => {
+  await beginCheck();
+  const route = 0x6a41;
+  const { actor, deps, input, context, threadId, boardId, body, bodyHash } = await erasureFixture(
+    route,
+    'fixed author erasure growth post',
+    '2000-01-02T00:00:00.000Z',
+  );
   expect((await beginAuthorErasure(deps, actor, input, context())).replayed).toBe(false);
 
   const auth: AccessPopulation = {
@@ -592,61 +605,7 @@ test('Author erasure request stays within its bound as p grows', async () => {
 test('Author erasure binding and status stays within its bound as P grows', async () => {
   await beginCheck();
   const route = 0x6a42;
-  const threadId = newId(route);
-  const { actor, access } = await createActor(route, ['post:erase', 'account:read']);
-  const postId = newId(route);
-  const revisionId = newId(route);
-  const boardId = newId(route);
-  const transactionId = newId(route);
-  const body = Buffer.from('fixed operation status anchor');
-  await runCommand(db.pool, { partition: partitionOf(route) }, async (tx) => {
-    await tx.query(
-      `INSERT INTO content.thread
-         (route, thread_id, author_account_id, board_id, title, visibility, security_revision, recorded_transaction_id, created_at, publication_place_id, publication_audience_id)
-         VALUES ($1, $2, $3, $4, 'Growth operation thread', 'published', 1, $5, '2000-01-01T00:00:00.000Z',
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-      [route, threadId, actor.accountId, boardId, transactionId],
-    );
-    await tx.query(
-      `INSERT INTO content.post
-         (route, thread_id, post_id, author_account_id, head_revision_id, visibility, security_revision, recorded_transaction_id, created_at)
-         VALUES ($1, $2, $3, $4, $5, 'published', 1, $6, '2000-01-01T00:00:00.000Z')`,
-      [route, threadId, postId, actor.accountId, revisionId, transactionId],
-    );
-    await tx.query(
-      `INSERT INTO content.revision
-         (route, thread_id, post_id, revision_id, body, body_sha256, search_text, licence, subject_ids, board_id, availability, recorded_transaction_id)
-         VALUES ($1, $2, $3, $4, $5, $6, 'fixed', 'CC0-1.0', '{}', $7, 'available', $8)`,
-      [route, threadId, postId, revisionId, body, createHash('sha256').update(body).digest(), boardId, transactionId],
-    );
-    return {
-      value: threadId,
-      events: [
-        {
-          type: 'com.rezics.content.thread.created.v1',
-          subject: threadId,
-          data: { threadId, itemId: postId, revisionId, actorId: actor.accountId, ...SUBJECT_THREAD_EVENT_FIELDS },
-        },
-      ],
-    };
-  });
-  await addGrant(route, postId, actor.accountId, 'post:erase');
-  await addGrant(route, actor.accountId, actor.accountId, 'account:read');
-  const deps: AuthorErasureDependencies = {
-    pool: db.pool,
-    access,
-    clock: () => new Date(),
-    workflows: {
-      async enqueue() {
-        throw new Error('The growth check does not enqueue work');
-      },
-      async status() {
-        return null;
-      },
-    },
-  };
-  const input = { threadId, authorId: actor.accountId };
-  const context = () => ({ deadline: Date.now() + 10_000, idempotencyKey: randomUUID(), requestId: newId(route) });
+  const { actor, deps, input, context, threadId, postId } = await erasureFixture(route, 'fixed operation status anchor');
   const fixtures: { operationId: string; envelope: Envelope }[] = [];
   for (let index = 0; index < 18; index++) {
     const outcome = await beginAuthorErasure(deps, actor, input, context());

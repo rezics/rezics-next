@@ -1,3 +1,4 @@
+import { recordDiscussionPost, seedDiscussionPlace } from './support/discussion-place-seed.ts';
 import { readTestRealmSubjectIdentityMappings } from './realm-identity-reader.ts';
 import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { DBOS } from '@dbos-inc/dbos-sdk';
@@ -21,7 +22,6 @@ import { createWorkClient, type WorkClient } from '../../src/work/client.ts';
 import { WORK_QUEUES } from '../../src/work/queues.ts';
 import type { WorkModule } from '../../src/work/registry.ts';
 import { checkGrowth, openGrowthDatabase } from '../support/growth.ts';
-import { SUBJECT_THREAD_EVENT_FIELDS } from '../support/subject-thread-event.ts';
 
 const url = process.env.DATABASE_URL;
 if (!url) throw new Error('DATABASE_URL must name the migrated test database');
@@ -342,12 +342,12 @@ test('author erasure binds the validated native requested event before enqueue a
   const setup = await admin.connect();
   try {
     await setup.query('BEGIN');
+    const { policyId, realmId } = await seedDiscussionPlace(setup, route, authorId);
     await setup.query(
       `INSERT INTO content.thread
-        (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
-       VALUES ($1,$2,$3,$4,'Fixture','published',1,$5,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-      [route, threadId, authorId, newId(route), crypto.randomUUID()],
+        (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id)
+       VALUES ($1,$2,$3,$4,'Fixture','published',1,$5,$6)`,
+      [route, threadId, authorId, policyId, crypto.randomUUID(), realmId],
     );
     await setup.query(
       `INSERT INTO content.post
@@ -359,7 +359,7 @@ test('author erasure binds the validated native requested event before enqueue a
       `INSERT INTO content.revision
         (route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,subject_ids,board_id,availability,recorded_transaction_id)
        VALUES ($1,$2,$3,$4,$5,sha256($5),'Relay author erasure fixture','CC0-1.0','{}',$6,'available',$7)`,
-      [route, threadId, anchorPostId, revisionId, anchorBody, newId(route), crypto.randomUUID()],
+      [route, threadId, anchorPostId, revisionId, anchorBody, policyId, crypto.randomUUID()],
     );
     await setup.query(
       `INSERT INTO content.operation
@@ -466,37 +466,15 @@ test(
       expect(register.mock.calls.filter((call) => call[1]?.name === 'effect')).toHaveLength(1);
       expect(register.mock.calls.map((call) => call[1]?.name)).toEqual(['effect']);
       expect(new Set(effects.map((effect) => effect.name)).size).toBe(effects.length);
-      const boardId = newId(0x7130);
-      await dbAdmin.query(
-        `INSERT INTO content.board
-      (route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-      VALUES ($1,$2,$3,'Board','published',1,$4)`,
-        [0x7130, boardId, newId(0x7130), crypto.randomUUID()],
-      );
       // Seed immutable source facts through native command/outbox fences. This
       // fixture composes only content effects; Auth owns a separate DBOS runtime.
-      const threadId = newId(0x1234);
-      const itemId = newId(0x1234);
-      const revisionId = newId(0x1234);
       const actorId = newId(16);
-      const thread = await runCommand(db, { partition: partitionOf(0x1234) }, async (tx, context) => {
-        await tx.query(
-          `INSERT INTO content.thread
-          (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
-          VALUES ($1,$2,$3,$4,'Private title','published',1,$5,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-          [0x1234, threadId, actorId, boardId, context.transactionId],
-        );
-        return {
-          value: { threadId },
-          events: [
-            {
-              type: 'com.rezics.content.thread.created.v1',
-              subject: threadId,
-              data: { threadId, itemId, revisionId, actorId, ...SUBJECT_THREAD_EVENT_FIELDS },
-            },
-          ],
-        };
+      const place = await seedDiscussionPlace(dbAdmin, 0x7130, actorId);
+      const { id: threadId } = await recordDiscussionPost(db, place, {
+        route: 0x1234,
+        author: actorId,
+        text: 'Private opening',
+        at: new Date().toISOString(),
       });
       const target = { kind: 'thread' as const, id: threadId };
       const reportId = newId(0x5678);
@@ -518,7 +496,7 @@ test(
           ],
         };
       });
-      const candidates = () => readBoardCandidates(db, boardId, null, 100);
+      const candidates = () => readBoardCandidates(db, place.policyId, null, 100);
       const reports = async () => ({
         entries: (
           await db.query<{ id: string }>(
@@ -528,12 +506,11 @@ test(
           )
         ).rows,
       });
-      await until(async () =>
-        (await candidates()).candidates.some((candidate) => candidate.id === thread.value.threadId),
-      );
+      await until(async () => (await candidates()).candidates.some((candidate) => candidate.id === threadId));
       await until(async () => (await reports()).entries.some((entry) => entry.id === report.value.reportId));
-      expect(partitionOf(routeOf(boardId)!)).not.toBe(thread.partition);
-      expect(report.partition).not.toBe(thread.partition);
+      const threadPartition = partitionOf(routeOf(threadId)!);
+      expect(partitionOf(routeOf(place.policyId)!)).not.toBe(threadPartition);
+      expect(report.partition).not.toBe(threadPartition);
       const partition = 2700;
       const envelope = await append(
         partition,

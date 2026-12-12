@@ -1,6 +1,5 @@
 import { createKernelWithRetainedReactionSets } from '../support/retained-reaction-policy.ts';
 import { fromPlainText } from '@rezics/document';
-import { createHash } from 'node:crypto';
 import { committedOpenApi } from '../support/committed-openapi.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { workerTestEnv } from '../support/worker-env.ts';
@@ -30,6 +29,8 @@ if (process.argv.includes('--reaction-count-worker')) {
   const { actionCatalogue, IDEMPOTENCY_HEADER } = await import('../../src/http/request.ts');
   const { newId, partitionOf, routeOf } = await import('../../src/route/route.ts');
   const { checkGrowth, openGrowthDatabase, seed } = await import('../support/growth.ts');
+  const { seedDiscussionPlace, seedDiscussionThreads } = await import('./support/discussion-place-seed.ts');
+  const { installRealmMember } = await import('./support/native-board-host.ts');
   const { observeSql } = await import('./support/sql-observer.ts');
   const { dropTestDatabase } = await import('../support/drop-test-database.ts');
 
@@ -113,23 +114,20 @@ if (process.argv.includes('--reaction-count-worker')) {
   }
 
   async function insertThread(visibility: 'published' | 'draft', count: number, title: string): Promise<ThreadFixture> {
-    const board = newId(boardRoute);
     const thread = newId(contentRoute);
     const posts: string[] = [];
+    const { policyId: board, realmId } = await seedDiscussionPlace(db.admin, boardRoute, author.accountId);
+    if (visibility === 'published') {
+      for (const person of [member, other]) await installRealmMember(db.admin, realmId, person.accountId);
+    }
     const client = await db.admin.connect();
     try {
       await client.query('BEGIN');
-      await client.query(
-        `INSERT INTO content.board(route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-         VALUES ($1,$2,$3,$4,'published',1,$2)`,
-        [boardRoute, board, author.accountId, title],
-      );
       const first = newId(contentRoute);
       await client.query(
-        `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id, publication_place_id, publication_audience_id)
-         VALUES ($1,$2,$3,$4,$5,$6,1,$2,$7,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-        [contentRoute, thread, author.accountId, board, title, visibility, first],
+        `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id, publication_place_id)
+         VALUES ($1,$2,$3,$4,$5,$6,1,$2,$7,$8)`,
+        [contentRoute, thread, author.accountId, board, title, visibility, first, realmId],
       );
       for (let index = 0; index < count; index++) {
         const post = index === 0 ? first : newId(contentRoute);
@@ -565,75 +563,6 @@ if (process.argv.includes('--reaction-count-worker')) {
           })),
         }),
       };
-      // The page also reads boards, threads, posts and revisions: seed them to thousands of rows once, so the planner
-      // reads them by index at every scale instead of scanning small relations.
-      const body = Buffer.from(JSON.stringify(fromPlainText('Filler post')));
-      const bodyHash = createHash('sha256').update(body).digest();
-      const filler = {
-        name: `reaction-counts-filler-${crypto.randomUUID()}`,
-        hotPartition: partitionOf(contentRoute),
-        hotShare: 1,
-        rows: () => {
-          const board = newId(boardRoute);
-          const thread = newId(contentRoute);
-          const post = newId(contentRoute);
-          const revision = newId(contentRoute);
-          return {
-            'content.board': [
-              {
-                route: boardRoute,
-                board_id: board,
-                subject_id: author.accountId,
-                title: 'Filler board',
-                visibility: 'published',
-                security_revision: 1,
-                recorded_transaction_id: board,
-              },
-            ],
-            'content.thread': [
-              {
-                route: contentRoute,
-                thread_id: thread,
-                author_account_id: author.accountId,
-                board_id: board,
-                title: 'Filler thread',
-                visibility: 'published',
-                security_revision: 1,
-                recorded_transaction_id: thread,
-                first_post_id: post,
-              },
-            ],
-            'content.post': [
-              {
-                route: contentRoute,
-                thread_id: thread,
-                post_id: post,
-                author_account_id: author.accountId,
-                head_revision_id: revision,
-                visibility: 'published',
-                security_revision: 1,
-                recorded_transaction_id: post,
-              },
-            ],
-            'content.revision': [
-              {
-                route: contentRoute,
-                thread_id: thread,
-                post_id: post,
-                revision_id: revision,
-                body,
-                body_sha256: bodyHash,
-                search_text: 'Filler post',
-                licence: 'MIT',
-                subject_ids: [],
-                board_id: board,
-                availability: 'available',
-                recorded_transaction_id: revision,
-              },
-            ],
-          };
-        },
-      };
       const report = await checkGrowth(db, {
         name: 'Post page reaction counts',
         captureMode: 'cost-folded',
@@ -642,9 +571,25 @@ if (process.argv.includes('--reaction-count-worker')) {
         repetitions: 1,
         async grow(database, scale, previous) {
           if (previous === 0) {
-            await seed(database, filler, { from: 0, to: 2048 });
+            // Keep the disclosure joins large enough for indexed reads at every scale.
+            const client = await database.admin.connect();
+            try {
+              await client.query('BEGIN');
+              await seedDiscussionThreads(
+                client,
+                author.accountId,
+                Array.from({ length: 2048 }, () => newId(contentRoute)),
+                Array.from({ length: 2048 }, () => newId(boardRoute)),
+              );
+              await client.query('COMMIT');
+            } catch (error) {
+              await client.query('ROLLBACK');
+              throw error;
+            } finally {
+              client.release();
+            }
             await database.admin.query(
-              'ANALYZE content.board, content.thread, content.post, content.revision, content.reaction_total',
+              'ANALYZE community.realm, content.publication_policy, content.thread, content.post, content.revision, content.reaction_total',
             );
           }
           await seed(database, population, { from: previous, to: scale });

@@ -3221,7 +3221,7 @@ Cost: appearance read and selection
   Realm read; rules choices add at most two exact revision reads, one board and one final Realm read. No catalogues,
   history walks or per-card enrichment. Source reads remain bounded by two images, twelve variants each and one
   exact rules source of at most 64 KiB. Native work is O(changes log R).
-- Growth check: retain later native `test/community/growth-realm.test.ts`, `test/content/growth-realm-board-read.test.ts`
+- Growth check: retain later native `test/community/growth-realm.test.ts`, `test/content/realm-boards.test.ts`
   and `test/content/growth-threads.test.ts` through their existing measured harness. Interface typing proves no growth result.
 
 Cost: appearance save and retry

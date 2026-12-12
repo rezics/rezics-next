@@ -4,6 +4,7 @@ import type { PoolClient } from 'pg';
 import { pageRevisionCandidates } from '../../src/content/revision-pages.ts';
 import { readPartition } from '../../src/partition/partition.ts';
 import { derivedId, partitionOf } from '../../src/route/route.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
 import { capture, checkGrowth, costOf, measure, openGrowthDatabase } from '../support/growth.ts';
 import { checkStatement } from '../support/partition-binding.ts';
 
@@ -64,10 +65,9 @@ async function parent(name: string, count: number, selectedRoute = route) {
     await client.query('BEGIN');
     await client.query(
       `INSERT INTO content.thread
-       (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id, publication_place_id, publication_audience_id)
-       VALUES ($1::integer,$2::uuid,$3::uuid,$4::uuid,'Native fixture','published',1,$5::uuid,$6::uuid,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4::uuid), '00000000-0000-8000-8000-000000000000'::uuid), $4::uuid)`,
-      [selectedRoute, value.threadId, id('author'), id('board'), id('transaction'), value.postId],
+       (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id,publication_place_id)
+       VALUES ($1,$2,$3,$4,'Native fixture','published',1,$5,$6,$7)`,
+      [selectedRoute, value.threadId, id('author'), id('board'), id('transaction'), value.postId, GLOBAL_CONTEXT],
     );
     await client.query(
       `INSERT INTO content.post

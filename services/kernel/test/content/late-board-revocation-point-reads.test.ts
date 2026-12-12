@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { openThreadBoardSystem } from './support/thread-board-system.ts';
 
 let system: Awaited<ReturnType<typeof openThreadBoardSystem>>;
@@ -10,20 +9,20 @@ afterAll(async () => {
   await system?.close();
 }, 120_000);
 
-for (const visibility of ['published', 'protected'] as const) {
+for (const visibility of ['public', 'protected'] as const) {
   test(`late-board-revocation-point-reads: ${visibility} authority is current on every reader surface`, async () => {
     for (const surface of ['thread', 'post', 'revision', 'subject', 'author-thread', 'author-post'] as const) {
-      const board = await system.board(visibility);
-      const thread = await system.thread(board);
+      const place = await system.place(visibility);
+      const thread = await system.thread(place);
       const reply = await system.reply(thread);
-      await system.drain(board);
+      await system.drain(place);
       const actor = visibility === 'protected' ? system.member : null;
       const post = surface === 'author-post' ? reply : thread.firstPost;
       const paths = {
         thread: `/v1/threads/${thread.id}`,
         post: `/v1/posts/${post.id}`,
         revision: `/v1/posts/${post.id}/revisions/${post.revisionId}`,
-        subject: `/v1/subjects/${system.subjectId}/threads?place=${GLOBAL_CONTEXT}&kind=discussion&board=${board.id}`,
+        subject: `/v1/subjects/${system.subjectId}/threads?place=${place.realmId}&kind=discussion`,
         'author-thread': `/v1/accounts/${system.author.id}/threads?kind=discussion&limit=20`,
         'author-post': `/v1/accounts/${system.author.id}/posts?limit=20`,
       };
@@ -40,13 +39,13 @@ for (const visibility of ['published', 'protected'] as const) {
       const held = await system.hold(path, actor, key, false);
       try {
         await held.reached;
-        if (visibility === 'protected') await system.revoke(board);
-        else await system.takedown(board);
+        if (visibility === 'protected') await system.revoke(place);
+        else await system.remove(place);
       } finally {
         held.release();
       }
       const response = await held.response;
-      expect(response.status).toBe(surface === 'subject' || surface.startsWith('author-') ? 200 : 404);
+      expect(response.status).toBe(surface.startsWith('author-') ? 200 : 404);
       const body = await response.text();
       expect(body).not.toContain(surface === 'author-post' ? reply.id : thread.id);
       expect(body).not.toContain(post.revisionId);
@@ -57,8 +56,8 @@ for (const visibility of ['published', 'protected'] as const) {
 }
 
 test('native author edits retain exact immutable history, licence and reply ancestry', async () => {
-  const board = await system.board();
-  const thread = await system.thread(board);
+  const place = await system.place();
+  const thread = await system.thread(place);
   const reply = await system.reply(thread);
   const nested = await system.reply(thread, reply.id);
   const before = await (await system.get(`/v1/posts/${reply.id}/revisions/${reply.revisionId}`)).json();

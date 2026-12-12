@@ -24,7 +24,7 @@ import {
   type ReactionRelayBase,
 } from '../reaction-relay-convergence-fixture.ts';
 
-export type QueueTargetKind = 'board' | 'thread' | 'post';
+export type QueueTargetKind = 'thread' | 'post';
 
 export type QueueReport = Readonly<{
   id: string;
@@ -62,7 +62,7 @@ export async function createGrowthReportCandidateQueuesFixture() {
   let routedConnect: typeof nativePool.connect | undefined;
   let activeTrace: QueueTrace | undefined;
   let finalRevocation: (() => Promise<void>) | undefined;
-  let boardPermissionActive = false;
+  let placePermissionActive = false;
   const reports = new Map<string, QueueReport>();
   const envelopes = new Map<string, Envelope>();
   const runnerCaptures: RunnerCapture[] = [];
@@ -128,26 +128,27 @@ export async function createGrowthReportCandidateQueuesFixture() {
       return { ...input, valid: response.grant.valid };
     }
 
-    let boardPermission: Awaited<ReturnType<typeof grant>> | undefined;
+    let placePermission: Awaited<ReturnType<typeof grant>> | undefined;
 
-    async function revokeBoardPermission(): Promise<void> {
-      if (!boardPermission || !boardPermissionActive) return;
+    async function revokePlacePermission(): Promise<void> {
+      if (!placePermission || !placePermissionActive) return;
       const currentConnect = nativePool.connect;
       nativePool.connect = originalConnect;
       try {
-        await base.command('POST', '/v1/grants:revoke', boardPermission, {
+        await base.command('POST', '/v1/grants:revoke', placePermission, {
           bearer: base.governance.bearer,
+          expectedStatus: 200,
         });
-        boardPermissionActive = false;
+        placePermissionActive = false;
       } finally {
         nativePool.connect = currentConnect;
       }
     }
 
-    async function ensureBoardPermission(): Promise<void> {
-      if (boardPermissionActive) return;
-      boardPermission = await grant(base.mainBoardId, 'moderation:read_reports');
-      boardPermissionActive = true;
+    async function ensurePlacePermission(): Promise<void> {
+      if (placePermissionActive) return;
+      placePermission = await grant(base.mainTarget.realmId, 'moderation:read_reports');
+      placePermissionActive = true;
     }
 
     async function readCommittedReportEnvelope(reportId: string): Promise<Envelope> {
@@ -193,22 +194,18 @@ export async function createGrowthReportCandidateQueuesFixture() {
          WHERE route=$1 AND board_id=$2 AND report_id=$3`,
         [routeOf(boardId), boardId, reportId],
       );
-      if (phase === 'projection' && projected.rows[0]?.count !== 1)
-        throw new Error(`Registered report projection did not place ${reportId} on board ${boardId}`);
-      if (phase === 'replay' && projected.rows[0]?.count !== 1)
-        throw new Error(`Registered report replay duplicated or lost ${reportId}`);
+      if (projected.rows[0]?.count !== 1)
+        throw new Error(`Registered report ${phase} duplicated or lost ${reportId} on policy ${boardId}`);
     }
 
     const boardRoute = routeOf(base.mainBoardId);
     if (boardRoute === null) throw new Error('Selected board has no native route');
-    const initialBoardPermission = await grant(base.mainBoardId, 'moderation:read_reports');
-    boardPermission = initialBoardPermission;
-    boardPermissionActive = true;
+    await ensurePlacePermission();
     await grant(base.mainTarget.threadId, 'moderation:read_reports');
     await grant(base.mainTarget.postId, 'moderation:read_reports');
     await grant(base.mainTarget.postId, 'moderation:takedown');
     const foreign = await base.createRealmTarget(`Queue isolation ${randomUUID()}`, 'public');
-    await grant(foreign.boardId, 'moderation:read_reports');
+    await grant(foreign.realmId, 'moderation:read_reports');
     await grant(foreign.threadId, 'moderation:read_reports');
     await grant(foreign.postId, 'moderation:read_reports');
 
@@ -270,7 +267,6 @@ export async function createGrowthReportCandidateQueuesFixture() {
       reports,
       foreign,
       foreignReport,
-      boardId: base.mainBoardId,
       threadId: base.mainTarget.threadId,
       postId: base.mainTarget.postId,
       pageLimit,
@@ -308,16 +304,12 @@ export async function createGrowthReportCandidateQueuesFixture() {
         if (!trace) throw new Error('No board report queue trace is active');
         return trace;
       },
-      async ensureBoardPermission() {
-        await ensureBoardPermission();
-      },
-      async revokeBoardPermission() {
-        await revokeBoardPermission();
-      },
+      ensurePlacePermission,
+      revokePlacePermission,
       armFinalAuthorityLoss(): void {
-        if (!boardPermissionActive) throw new Error('Final authority loss needs a live board grant');
+        if (!placePermissionActive) throw new Error('Final authority loss needs a live place grant');
         if (finalRevocation) throw new Error('Final authority loss is already armed');
-        finalRevocation = revokeBoardPermission;
+        finalRevocation = revokePlacePermission;
       },
       async growCandidates(admin: Pool, scale: number, previous: number) {
         await seedUnrelatedCandidates(admin, {
