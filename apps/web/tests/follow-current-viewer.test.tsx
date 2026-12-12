@@ -68,7 +68,8 @@ mock.module('../src/library/follow-actions', () => ({
   },
 }));
 const { createRoot } = await import('react-dom/client');
-const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+const { LibraryQueryProvider } = await import('./helpers/library-query');
+const { QueryClient } = await import('@tanstack/react-query');
 const { sessionQuery, exposureQuery } = await import('../src/session/query');
 const viewerExposure = await import('../src/kernel/viewer-exposure');
 const { FollowTargetControl, followStateQuery } = await import('../src/library/follow-target-control');
@@ -93,7 +94,7 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 10));
 const paint = (node: ReactNode, session?: Viewer) =>
   act(async () => {
     if (session) client.setQueryData(sessionQuery.queryKey, session);
-    root.render(<QueryClientProvider client={client}>{node}</QueryClientProvider>);
+    root.render(<LibraryQueryProvider client={client}>{node}</LibraryQueryProvider>);
     await tick();
   });
 type TargetProps = ComponentProps<typeof FollowTargetControl>;
