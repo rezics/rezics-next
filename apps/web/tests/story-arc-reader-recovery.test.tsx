@@ -34,11 +34,11 @@ test('Previous keeps eight accepted addresses, rereads them, evicts oldest, and 
     await mounted.render({ ...props, settings: { spoilerLevel: 0, suitability: 'blur' } });
     expect(addresses).toHaveLength(10);
     for (let i = 0; i < 8; i++) await mounted.click(m.arc_reader_previous());
-    expect(button(mounted.host, m.arc_reader_previous()).disabled).toBe(true);
+    expect(button(mounted.host, m.arc_reader_previous())).toBeUndefined();
     expect(addresses.at(-1)?.cursor).toBe('page:2');
     await mounted.click(m.work_parts_restart());
     expect(addresses.at(-1)).toEqual({ ...arcAddress, stream: initial.stream!.key });
-    expect(button(mounted.host, m.arc_reader_previous()).disabled).toBe(true);
+    expect(button(mounted.host, m.arc_reader_previous())).toBeUndefined();
     expect(mounted.host.textContent).not.toContain(m.arc_reader_history_limit());
   } finally {
     await mounted.close();
@@ -65,7 +65,9 @@ test('failed frontier is distinct from prior page; exact Retry, Previous, Start 
     await mounted.click(m.work_parts_more());
     const failed = addresses.at(-1);
     expect(mounted.host.textContent).toContain(m.arc_reader_prior_page());
-    expect(mounted.host.textContent).toContain('frontier-2');
+    expect(failed?.cursor).toBe('frontier-2');
+    expect(mounted.host.querySelector('[role=alert]')?.textContent).toContain(m.work_parts_more());
+    expect(mounted.host.textContent).not.toContain('frontier-2');
     expect(mounted.host.textContent).toContain('Later title');
     expect(button(mounted.host, m.arc_reader_previous()).disabled).toBe(false);
     expect(button(mounted.host, m.work_parts_restart()).disabled).toBe(false);
@@ -117,8 +119,8 @@ test('member excursion preserves parent assertion and exact arc filter through P
     expect(opener.getAttribute('aria-expanded')).toBe('true');
     // Parent inspection follows the exact inverse membership holder, not the character assertion.
     const inspection = mounted.host.querySelector('section[aria-label="' + m.arc_reader_inspect() + '"]')!;
-    expect(inspection.textContent).toContain(initial.rows[0]!.holder);
-    expect(inspection.textContent).toContain(initial.rows[0]!.statementId);
+    expect(inspection.textContent).toContain('Later title');
+    expect(inspection.closest('li')?.querySelector('h3 a')?.getAttribute('href')).toContain(initial.rows[0]!.holder);
     await mounted.click(m.subject_spoiler_show(), child(mounted.host));
     await mounted.click(m.arc_reader_inspect(), child(mounted.host));
     expect(child(mounted.host).textContent).toContain('原典の範囲');
@@ -139,13 +141,14 @@ test('member excursion preserves parent assertion and exact arc filter through P
     failure = false;
     await mounted.click(m.arc_reader_discover(), child(mounted.host));
     expect(addresses.at(-1)?.stream).toBeUndefined();
+    await mounted.click(m.work_parts_more(), child(mounted.host));
     await mounted.click(m.work_parts_restart(), child(mounted.host));
     expect(addresses.every((address) => address.arc === arcId)).toBe(true);
     expect(addresses.at(-1)?.stream).toBe('forward:schema:character');
     await mounted.click(m.arc_reader_back());
     expect(document.activeElement).toBe(opener);
     expect(child(mounted.host)).toBeNull();
-    expect(mounted.host.textContent).toContain(initial.rows[0]!.statementId);
+    expect(inspection.isConnected).toBe(true);
   } finally {
     await mounted.close();
   }
@@ -177,7 +180,7 @@ test('pointer opening and late child reads never steal focus or replace a new ch
     defer = false;
     await mounted.click(m.arc_reader_characters());
     const currentChild = child(mounted.host);
-    const different = button(mounted.host, m.work_parts_restart());
+    const different = button(mounted.host, m.work_parts_more());
     different.focus();
     await act(async () => {
       settle?.(await fixture.read({ ...arcAddress, id: initial.rows[0]!.holder, arc: arcId }));
@@ -189,7 +192,7 @@ test('pointer opening and late child reads never steal focus or replace a new ch
     await mounted.click(m.arc_reader_back());
     await mounted.click(m.subject_spoiler_show());
     expect(mounted.host.textContent).toContain('Earlier title');
-    await mounted.click(m.work_parts_restart());
+    await mounted.click(initial.stream!.label.text);
     expect(mounted.host.textContent).not.toContain('Earlier title');
     expect(mounted.host.querySelector('section[aria-label="' + m.arc_reader_inspect() + '"]')).toBeNull();
     await mounted.click(m.arc_reader_characters());

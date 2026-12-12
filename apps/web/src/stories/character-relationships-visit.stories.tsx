@@ -122,6 +122,8 @@ function VisitExample({ scenario = 'appearance' }: { scenario?: Scenario }) {
     () => ({
       ...fixture.transport,
       read: async (stream?: string, cursor?: string, session?: string) => {
+        if (scenario === 'unreadable')
+          return characterRelationshipsFixture('appearances', locale).transport.read(stream, cursor, session);
         if (scenario === 'late' && cursor === 'late-cursor') {
           const result = await fixture.transport.read(stream, undefined, session);
           return new Promise<CharacterRelationshipsRead>((resolve) => {
@@ -137,7 +139,7 @@ function VisitExample({ scenario = 'appearance' }: { scenario?: Scenario }) {
           : result;
       },
     }),
-    [fixture, scenario],
+    [fixture, scenario, locale],
   );
   const visit: Visit | undefined = useMemo(() => {
     if (scenario !== 'changed' || !reading?.ok || !reading.stream) return undefined;
@@ -316,7 +318,19 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const CurrentAppearanceAndWork: Story = {};
-export const VoiceKeepsItsCharacterQualifier: Story = { args: { scenario: 'voice' } };
+export const VoiceKeepsItsCharacterQualifier: Story = {
+  args: { scenario: 'voice' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const work = await canvas.findByRole('link', { name: 'Spring work' });
+    const credit = within(work.closest('li')!);
+    await expect(credit.getByRole('link', { name: 'Mika Voice' })).toHaveAttribute(
+      'href',
+      expect.stringContaining(voicePersonId),
+    );
+    await expect(credit.getByRole('link', { name: 'The traveler' })).toBeVisible();
+  },
+};
 export const ConcealedAssociation: Story = {
   args: { scenario: 'spoiler' },
   play: async ({ canvasElement }) => {
@@ -334,7 +348,7 @@ export const IndependentStreamRetry: Story = {
     const canvas = within(canvasElement);
     await canvas.findByRole('status');
     await userEvent.click(await canvas.findByRole('button', { name: m.candidate_reload() }));
-    await canvas.findByRole('button', { name: m.candidate_reload() });
+    await expect(await canvas.findByRole('link', { name: 'Spring work' })).toBeVisible();
   },
 };
 export const UnavailableAndDenied: Story = { args: { scenario: 'unavailable' } };
@@ -390,6 +404,7 @@ export const DirtyStayAndLeave: Story = {
   render: () => <DirtyDepartureExample />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('button', { name: m.relation_open() }));
     const citation = await canvas.findByRole('textbox', { name: m.relation_citation() });
     await userEvent.type(citation, 'https://example.org/visit-source');
     await userEvent.click(canvas.getByRole('button', { name: m.relation_add_citation() }));
@@ -405,6 +420,7 @@ export const UnknownCommandKeepsTheOriginalDescriptor: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const editor = within(await canvas.findByRole('region', { name: m.relation_title() }));
+    await userEvent.click(await editor.findByRole('button', { name: m.relation_open() }));
     await userEvent.click(await editor.findByRole('button', { name: m.relation_propose() }));
     const confirmation = within(
       await editor.findByRole('group', {
@@ -423,13 +439,13 @@ export const SwitchToRelationship: Story = {
     const canvas = within(canvasElement);
     const stream = await canvas.findByRole('combobox', { name: m.character_relationships_stream() });
     await chooseSelectValue(stream, 'forward:wdt:P26');
-    const companions = await canvas.findAllByRole('link', { name: 'The companion' });
-    const row = companions.find((link) => link.hasAttribute('aria-labelledby'))?.closest('li');
+    const row = (await canvas.findByRole('link', { name: 'The companion' })).closest('li');
     if (!row) throw new Error('Missing relationship row');
     await userEvent.click(within(row).getByRole('button', { name: m.character_relationships_correct() }));
     const name = m.rw_relations_draft({ number: '1' });
     const draft = await canvas.findByRole('region', { name });
     await expect(within(draft).getByRole('heading', { name: m.relation_title() })).toBeVisible();
+    await userEvent.click(within(draft).getByRole('button', { name: m.relation_open() }));
     await userEvent.click(canvas.getByRole('button', { name }));
     await expect(draft).toHaveFocus();
     await expect(canvas.queryByRole('link', { name: 'Autumn work' })).toBeNull();
