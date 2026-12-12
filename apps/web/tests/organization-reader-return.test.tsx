@@ -134,8 +134,10 @@ preparationCases('prepared settings %j preserve exact inspection and return unti
     const opener = [...host.querySelectorAll('button')].find(
       (button) => button.textContent === m.organization_reader_inspect(),
     )!;
+    const hostAddress = window.location.href;
     opener.focus();
     await click(m.organization_reader_inspect());
+    expect(window.location.href).toBe(hostAddress);
     const inspection = host.querySelector('[role="region"]')!;
     expect(window.document.activeElement).toBe(inspection);
     const correction = inspection.querySelector<HTMLAnchorElement>('a[href*="statement="]')!;
@@ -162,7 +164,18 @@ preparationCases('prepared settings %j preserve exact inspection and return unti
     expect(new URL(nested, 'https://site.test').searchParams.getAll('via')).toEqual([via]);
     await click(m.organization_reader_return());
     expect(window.document.activeElement).toBe(opener);
+    expect(window.location.href).toBe(hostAddress);
+    const address = new URL(returned, hostAddress);
+    window.history.replaceState({ index: 2 }, '', address.pathname);
     await click(m.organization_reader_inspect());
+    expect(window.location.href).toBe(address.href);
+    expect(window.history.state).toEqual({ index: 2 });
+    await click(m.organization_reader_return());
+    expect(window.location.hash).toBe('#connections');
+    const otherContext = address.pathname + '?context=00000000-0000-4000-8000-00000000d402';
+    window.history.replaceState({}, '', otherContext);
+    await click(m.organization_reader_inspect());
+    expect(window.location.href).toBe(new URL(otherContext, hostAddress).href);
     const replacement = structuredClone(read);
     replacement.public.subject.statements['schema:abstract'] = [];
     await show({}, replacement);

@@ -152,6 +152,38 @@ test('initial unavailable read has safe recovery; an empty admission and a conce
   }
 });
 
+test('keyboard pagination survives focusout during removal and never offers a missing continuation', async () => {
+  const ui = await mounted();
+  const example = producerRecoveryExample();
+  const pending = deferred<ProducerHistoryRead>();
+  try {
+    await ui.show({ ...example.transport, read: () => pending.promise }, example.first);
+    const pager = ui.host.querySelector('nav')!;
+    expect(pager.getAttribute('aria-label')).toBe(ui.m.producer_history_title());
+    const next = ui.button(ui.m.producer_history_more(), pager);
+    next.focus();
+    act(() => {
+      next.click();
+      // Chromium dispatches this while the departing control is still connected.
+      next.dispatchEvent(new ui.window.FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
+    });
+    expect(next.isConnected).toBe(false);
+    expect(ui.host.querySelector('nav')).toBeNull();
+    const page = await example.transport.read(example.first.stream!.key, example.first.next!, example.first.session);
+    await act(async () => pending.resolve(page));
+    expect(ui.window.document.activeElement).toBe(ui.host.querySelector('section[aria-labelledby] > h2'));
+    expect(ui.host.textContent).toContain(ui.m.producer_history_later_page());
+    expect(ui.host.textContent).toContain(
+      ui.m.profile_reader_page_incomplete({ label: ui.m.producer_history_title() }),
+    );
+    expect(ui.host.textContent).not.toContain(ui.m.producer_history_incomplete());
+    expect(ui.host.querySelector('nav')?.textContent).not.toContain(ui.m.producer_history_more());
+    expect(ui.button(ui.m.producer_history_previous(), ui.host.querySelector('nav')!).disabled).toBe(false);
+  } finally {
+    await ui.close();
+  }
+});
+
 test('failed continuation retries the exact page and session; reload keeps the page while Restart requests fresh admission', async () => {
   const ui = await mounted();
   const example = producerRecoveryExample('failed');

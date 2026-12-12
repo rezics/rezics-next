@@ -157,11 +157,21 @@ test('a selected Context and exact dated Organization assertion survive target, 
       context,
     });
 
+    // A second reader can expose the same assertion earlier in the document.
+    const otherOpener = opener.cloneNode(true);
+    window.document.body.insertBefore(otherOpener, host);
     window.history.replaceState(window.history.state, '', via);
     await render('initial', structuredClone(organization), {}, true);
     const returned = host.querySelector('[role="region"]')!;
     expect(returned.textContent).toContain(second.id);
     expect(window.document.activeElement === returned).toBe(true);
+    const localOpener = host.querySelector<HTMLButtonElement>(
+      'button[aria-expanded="true"][data-organization-property]',
+    )!;
+    await act(async () => {
+      returned.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(window.document.activeElement === localOpener).toBe(true);
 
     const hidden = structuredClone(organization);
     hidden.subject.statements['wdt:P749']![1]!.qualifiers.push({

@@ -212,6 +212,7 @@ function ProducerHistoryPageLive({
   return (
     <article
       className={`mx-auto w-full min-w-0 max-w-4xl space-y-6 [overflow-wrap:anywhere] [&_:is(a,button,select):focus-visible]:outline-2 [&_:is(a,button,select):focus-visible]:outline-offset-2 [&_:is(a,button,select):focus-visible]:outline-ring`}
+      aria-label={m.producer_history_title({}, o)}
       aria-busy={busy}
     >
       <ViewHeading label={m.producer_history_title({}, o)} headingClassName="font-sans" />
@@ -292,7 +293,13 @@ function ProducerHistoryPageLive({
           )}
           {stream && (
             <>
-              {!read.caughtUp && <p role="status">{m.producer_history_incomplete({}, o)}</p>}
+              {!read.caughtUp && (
+                <p role="status">
+                  {read.next
+                    ? m.producer_history_incomplete({}, o)
+                    : m.profile_reader_page_incomplete({ label: m.producer_history_title({}, o) }, o)}
+                </p>
+              )}
               {!read.rows.length && <p>{m.producer_history_empty({}, o)}</p>}
               <ul>
                 {read.rows.map((row, index) => (
@@ -310,31 +317,38 @@ function ProducerHistoryPageLive({
                   />
                 ))}
               </ul>
-              <div className="flex flex-wrap gap-2">
-                {reader.previous && (
-                  <Button
-                    className={actionClass}
-                    variant="outline"
-                    onClick={(event) => load(reader.previous!(), event)}
-                  >
-                    {m.producer_history_previous({}, o)}
+              <nav
+                aria-label={m.producer_history_title({}, o)}
+                className="flex flex-wrap items-center justify-between gap-3"
+              >
+                <div className="flex min-w-0 flex-wrap gap-2">
+                  {reader.previous && (
+                    <Button
+                      className={actionClass}
+                      variant="outline"
+                      onClick={(event) => load(reader.previous!(), event)}
+                    >
+                      {m.producer_history_previous({}, o)}
+                    </Button>
+                  )}
+                  <Button className={actionClass} variant="outline" onClick={(event) => load(reader.first(), event)}>
+                    {m.producer_history_first({}, o)}
                   </Button>
-                )}
-                <Button className={actionClass} variant="outline" onClick={(event) => load(reader.first(), event)}>
-                  {m.producer_history_first({}, o)}
-                </Button>
-                {read.next && (
-                  <Button className={actionClass} variant="outline" onClick={(event) => load(reader.more(), event)}>
-                    {m.producer_history_more({}, o)}
+                  {read.next && (
+                    <Button className={actionClass} variant="outline" onClick={(event) => load(reader.more(), event)}>
+                      {m.producer_history_more({}, o)}
+                    </Button>
+                  )}
+                </div>
+                <div className="flex min-w-0 flex-wrap gap-2">
+                  <Button className={actionClass} variant="outline" onClick={(event) => load(reader.reload(), event)}>
+                    {m.candidate_reload({}, o)}
                   </Button>
-                )}
-                <Button className={actionClass} variant="outline" onClick={(event) => load(reader.reload(), event)}>
-                  {m.candidate_reload({}, o)}
-                </Button>
-                <Button className={actionClass} variant="outline" onClick={(event) => load(reader.restart(), event)}>
-                  {m.producer_history_restart({}, o)}
-                </Button>
-              </div>
+                  <Button className={actionClass} variant="outline" onClick={(event) => load(reader.restart(), event)}>
+                    {m.producer_history_restart({}, o)}
+                  </Button>
+                </div>
+              </nav>
               <section className="space-y-3 border-t border-border pt-4">
                 <h2 className="font-sans text-lg font-semibold">{m.producer_history_correct({}, o)}</h2>
                 <EntityPicker
