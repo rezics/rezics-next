@@ -287,7 +287,16 @@ Decision: compact relation facts use route, Subject, slot and statement key seek
 
 Decision: relation-growth fixtures validate full subjects against released Definitions with pointer-rich failures, pass statement-only fragments to `itemFacts`, and create their anchor through real Access authorization so native command-history evidence is bound; relation counts, read budgets and disclosure assertions stay unchanged.
 
-Related link and relation summaries retain the statement's original item key while using the authorized survivor summary and a one-hop `redirect` for visible merged subjects. The reader uses Semantic's existing `loadRelated` resolver; concealed and missing originals disclose no redirect.
+Related link and relation summaries retain the statement's original item key while using the authorized survivor
+summary and a one-hop `redirect` for visible merged Subjects. One `loadRelatedIdentities` read probes the requested
+keys. A second read on the same snapshot fetches only unseen redirect targets. A missing or concealed Subject at
+either end discloses no redirect. The summary reader alone loads display labels for the current audience.
+
+Graph links and ordinary lists use [one continuation binding](link-page-binding.ts). The signature covers the
+direction, Subject, Context, selected release, languages, property, type, filter and inverse qualifier selection.
+The next request rechecks live access. [Graph Context](../../test/semantic/graph-context.test.ts) tests accepted
+continuations and rejects a changed language. [Graph summaries](../../test/semantic/graph-summaries.test.ts)
+compare the native batch with the wrapped authorization path on the same 501 nodes and 500 edges.
 
 The derived read budget, SQL controls, byte inputs, partition checkouts and plan-evidence case are documented in
 [current-relations-cost.md](current-relations-cost.md). This source-level declaration does not claim native plan
@@ -1535,6 +1544,30 @@ Decision: work-release card fields batch selected native facts through Semantic'
 Decision: work-release comparison scalar fields use the effective native slot selection: Global compact facts or current adoption only; Context inheritance filters that selection by current Context rejections and honors defaults, suppression and replacement, while ordinary reads retain rejected candidates.
 
 Decision: release-card scalar fields resolve selected candidate provenance through Semantic's native Source readers; a taken tuple withholds the whole field, while incomplete provenance marks only that field unavailable.
+
+For `GET /v1/subjects/{work}/links?property=schema:exampleOfWork`, readers compare up to 20 editions in
+the order returned by the authorized inverse page. A wider request still returns memberships and summaries,
+with `workReleaseCards.state` set to `unavailable`. Every card must match its current membership ID, property,
+work and summary. A pending merge in any selected edition or an uncovered caller checkpoint prevents the
+comparison from claiming freshness. The [poll](work-release-cards-coverage.sql) checks the common session
+cut once and probes each exact holder under the original request deadline.
+
+After binding the distinct holder homes on one native snapshot, Global comparisons address up to 20 × 12
+approved fields. Scalar slots use the selected Global batch, including compact and adopted facts. The
+[ordered relation lookup](work-release-card-relations.sql) keeps a separate 32-statement window and one
+lookahead per field. In a local Context the pending-range check, per-slot inheritance, suppression, rejection
+and replacement rules still apply. The projection is a locator only. Exact current relations are verified in
+batches of 500, scalar provenance in batches of 256, and target summaries with their own current authorization
+in batches of 256. A concealed target withholds its field. The 2 MiB response budget and evidence limits
+apply after canonical projection.
+
+[Mounted comparison visits](../../test/semantic/relation-page-summaries.test.ts) check 4, 16, 20, 21 and
+64 visible editions plus the direct work read. The growth checks use all 64 edition holders across four
+homes, first as ordinary inverse summaries at 4/16/64, then as available comparisons at 1/4/16. Both
+require constant statement count and at most linear row and block growth. The mixed 4/16/64 series retains
+raw costs and its classification separately because the API switches responses at 21.
+[Source withdrawal](../../test/semantic/work-release-cards-source-fence-native.test.ts) removes two fields
+while keeping the membership and allows independent evidence against the actual selection head.
 
 The pure copy-work request and result vocabulary lives in `copy-work-disclosure-contract.ts`; native dependencies and the Search evidence contract live in `copy-work-reader-port.ts`. `copy-work-application.ts` owns the reading operation and exposes compatibility facades for the existing read entry points. `composition/semantic-copy-work.ts` binds the Semantic native readers and Search evidence adapter, and `runtime-defaults.ts` installs that binding before serving requests. Native current relation, release, list, facet and work accounting implementations remain their owning producers. Direct tests of those public readers install the same application as the process runtime.
 
