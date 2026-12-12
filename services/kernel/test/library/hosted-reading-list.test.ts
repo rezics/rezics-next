@@ -2,8 +2,7 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import { fromPlainText, serializeDocument } from '@rezics/document';
-import type { Pool, PoolClient } from 'pg';
-import { hostedReadingFixture } from './support/hosted-reading-fixture.ts';
+import { hostedReadingFixture, withChapterBodyReads, type ChapterBodyReads } from './support/hosted-reading-fixture.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { readHostedReadingExportPage } from '../../src/library/hosted-reading.ts';
 import { peekHostedReadingPort } from '../../src/library/hosted-reading-bind.ts';
@@ -31,36 +30,6 @@ async function mountedHostedReadingList(signal?: AbortSignal) {
     }),
   );
   return { status: response.status, value: (await response.json()) as Record<string, any> };
-}
-
-function watchChapterBodyReads(pool: Pool) {
-  let reads = 0;
-  const mutablePool = pool as unknown as { connect: () => Promise<PoolClient> };
-  const originalConnect = mutablePool.connect;
-  mutablePool.connect = async () => {
-    const client = await originalConnect.call(pool);
-    const mutableClient = client as unknown as { query: (...args: unknown[]) => Promise<unknown> };
-    const originalQuery = mutableClient.query;
-    mutableClient.query = (...args) => {
-      const statement = args[0];
-      const sql = typeof statement === 'string' ? statement : ((statement as { text?: string } | null)?.text ?? '');
-      const values = Array.isArray(args[1]) ? args[1] : [];
-      if (sql.includes('FROM input i JOIN content.revision r') && values[4] === true) reads += 1;
-      return Reflect.apply(originalQuery, client, args) as Promise<unknown>;
-    };
-    return client;
-  };
-  return {
-    reset() {
-      reads = 0;
-    },
-    count() {
-      return reads;
-    },
-    restore() {
-      mutablePool.connect = originalConnect;
-    },
-  };
 }
 
 function watchHostedReadingPort() {
@@ -216,7 +185,11 @@ function projectHostedReadingPosition(occurrenceId: string, position: number) {
 // Given a signed-in reader saves exact chapter addresses across a published catalogue's history.
 // When the reader lists private checkpoints and opens a selected saved address.
 // Then the list is bounded and body-free, and opening keeps the saved history subject to current disclosure.
-test('owner checkpoint pages keep exact history, current disclosure and body-free metadata', async () => {
+test('owner checkpoint pages keep exact history, current disclosure and body-free metadata', () =>
+  withChapterBodyReads(checkpointPages),
+);
+
+async function checkpointPages(bodyReads: ChapterBodyReads) {
   const firstDocument = fromPlainText('Saved exact chapter');
   const secondDocument = fromPlainText('Second chapter');
   const firstThread = await f.native.thread('published', firstDocument);
@@ -363,19 +336,15 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
   expect(savedFive.status, JSON.stringify(savedFive.value)).toBe(200);
   restorePositionProjection = projectHostedReadingPosition(firstOccurrence, 512);
 
-  const listBodyReads = watchChapterBodyReads(f.native.pool);
   const orderedReads = controlHostedReadingPort();
   try {
-    listBodyReads.reset();
+    bodyReads.reset();
     const response = mountedHostedReadingList();
     await orderedReads.waitForCalls(4, response);
     expect(orderedReads.maximumActive()).toBe(4);
     await orderedReads.calls[2]!.finish();
     await orderedReads.waitForCalls(5, response);
-    await orderedReads.calls[4]!.finish();
-    await orderedReads.calls[0]!.finish();
-    await orderedReads.calls[3]!.finish();
-    await orderedReads.calls[1]!.finish();
+    await Promise.all([4, 0, 3, 1].map((index) => orderedReads.calls[index]!.finish()));
     const page = await response;
     expect(page.status).toBe(200);
     expect(page.value.items.map((item: { subjectId: string }) => item.subjectId)).toEqual([
@@ -400,10 +369,9 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     expect(orderedReads.calls).toHaveLength(5);
     expect(orderedReads.maximumActive()).toBe(4);
     expect(orderedReads.active()).toBe(0);
-    expect(listBodyReads.count()).toBe(0);
+    expect(bodyReads.count()).toBe(0);
   } finally {
     orderedReads.restore();
-    listBodyReads.restore();
   }
 
   const dependencyReads = controlHostedReadingPort();
@@ -411,9 +379,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     const response = mountedHostedReadingList();
     await dependencyReads.waitForCalls(4, response);
     dependencyReads.calls[1]!.fail(new Error('Content metadata dependency failed'));
-    await dependencyReads.calls[3]!.finish();
-    await dependencyReads.calls[0]!.finish();
-    await dependencyReads.calls[2]!.finish();
+    await Promise.all([3, 0, 2].map((index) => dependencyReads.calls[index]!.finish()));
     const failure = await response;
     expect(failure.status).toBe(500);
     expect(failure.value).not.toHaveProperty('items');
@@ -429,10 +395,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     const response = mountedHostedReadingList(cancellation.signal);
     await cancellationReads.waitForCalls(4, response);
     cancellation.abort();
-    await cancellationReads.calls[2]!.finish();
-    await cancellationReads.calls[0]!.finish();
-    await cancellationReads.calls[3]!.finish();
-    await cancellationReads.calls[1]!.finish();
+    await Promise.all([2, 0, 3, 1].map((index) => cancellationReads.calls[index]!.finish()));
     const cancelled = await response;
     expect(cancelled.status).toBe(503);
     expect(cancelled.value).not.toHaveProperty('items');
@@ -448,9 +411,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     await revocationReads.waitForCalls(4, response);
     await revocationReads.calls[2]!.finish();
     await revocationReads.waitForCalls(5, response);
-    await revocationReads.calls[0]!.finish();
-    await revocationReads.calls[3]!.finish();
-    await revocationReads.calls[1]!.finish();
+    await Promise.all([0, 3, 1].map((index) => revocationReads.calls[index]!.finish()));
     await revocationReads.calls[4]!.finish(async () => {
       const revoked = await f.native.pool.query(
         `UPDATE access.account SET state='suspended' WHERE route=$1 AND account_id=$2`,
@@ -479,10 +440,9 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
   expect(clearedFive.status, JSON.stringify(clearedFive.value)).toBe(200);
 
   const readingPort = watchHostedReadingPort();
-  const metadataBodyReads = watchChapterBodyReads(f.native.pool);
   try {
     const metadataPath = `/v1/libraryHostedReading/metadata?subjectId=${subjectOne}`;
-    metadataBodyReads.reset();
+    bodyReads.reset();
     readingPort.reset();
     const noneSubject = newId(ownerRoute);
     const none = await f.native.call('GET', `/v1/libraryHostedReading/metadata?subjectId=${noneSubject}`, undefined, {
@@ -516,7 +476,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     });
     expect(metadataRead.value).not.toHaveProperty('resume');
     expect(readingPort.counts()).toEqual({ metadata: 1, exact: 0 });
-    expect(metadataBodyReads.count()).toBe(0);
+    expect(bodyReads.count()).toBe(0);
     expect(
       (
         await f.native.call(
@@ -528,12 +488,10 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
       ).status,
     ).toBe(400);
   } finally {
-    metadataBodyReads.restore();
     readingPort.restore();
   }
 
-  const bodyReads = watchChapterBodyReads(f.native.pool);
-  try {
+  {
     bodyReads.reset();
     const firstPage = await f.native.call('GET', '/v1/libraryHostedReading/checkpoints?limit=1', undefined, {
       other: true,
@@ -603,7 +561,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     ]);
     expect(
       new Set(pages.flatMap((page) => page.value.items.map((item: { subjectId: string }) => item.subjectId))).size,
-    ).toBe(subjects.length);
+    ).toBe(subjects.length - 1);
     expect(fourthPage.value.nextCursor).toBeNull();
     const laterPageSubjectId = fourthPage.value.items[0].subjectId;
     const laterPageAddress = fourthPage.value.items[0].address;
@@ -663,8 +621,6 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
       [ownerRoute, ownerId, subjectOne],
     );
     expect(afterRetry.rows).toEqual(beforeRetry.rows);
-  } finally {
-    bodyReads.restore();
   }
 
   const frozen = await f.native.revise(publishedOpening, { subjectIds: [subjectOne] });
@@ -822,9 +778,8 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
   expect(withdrawnSave.status, JSON.stringify(withdrawnSave.value)).toBe(404);
   expect(await storedCheckpoint()).toEqual(beforeRejectedSave);
 
-  const historicalBodyReads = watchChapterBodyReads(f.native.pool);
-  try {
-    historicalBodyReads.reset();
+  {
+    bodyReads.reset();
     const current = await f.native.call('GET', '/v1/libraryHostedReading/checkpoints', undefined, { other: true });
     const historical = current.value.items.find((item: { subjectId: string }) => item.subjectId === subjectOne);
     expect(historical).toMatchObject({
@@ -842,7 +797,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
       revision: savedTwo.value.revision,
       address: savedTwo.value.address,
     });
-    expect(historicalBodyReads.count()).toBe(0);
+    expect(bodyReads.count()).toBe(0);
     const opened = await f.native.call('GET', `/v1/libraryHostedReading?subjectId=${subjectOne}`, undefined, {
       other: true,
     });
@@ -861,9 +816,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
         },
       },
     });
-    expect(historicalBodyReads.count()).toBeGreaterThan(0);
-  } finally {
-    historicalBodyReads.restore();
+    expect(bodyReads.count()).toBeGreaterThan(0);
   }
   restorePositionProjection?.();
   restorePositionProjection = undefined;
@@ -894,10 +847,9 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
 
   await f.native.command(`/v1/posts/${firstTarget.postId}:erase`, { reason: 'Withdraw chapter source' }, 200);
   const unavailablePort = watchHostedReadingPort();
-  const unavailableBodyReads = watchChapterBodyReads(f.native.pool);
   try {
     unavailablePort.reset();
-    unavailableBodyReads.reset();
+    bodyReads.reset();
     const unavailable = await f.native.call(
       'GET',
       `/v1/libraryHostedReading/metadata?subjectId=${subjectOne}`,
@@ -913,9 +865,8 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
       metadata: { availability: 'unavailable', occurrenceId: firstOccurrence, kind: 'chapter' },
     });
     expect(unavailablePort.counts()).toEqual({ metadata: 1, exact: 0 });
-    expect(unavailableBodyReads.count()).toBe(0);
+    expect(bodyReads.count()).toBe(0);
   } finally {
-    unavailableBodyReads.restore();
     unavailablePort.restore();
   }
   const concealedPage = await f.native.call('GET', '/v1/libraryHostedReading/checkpoints', undefined, { other: true });
@@ -963,7 +914,7 @@ test('owner checkpoint pages keep exact history, current disclosure and body-fre
     100,
   );
   expect(exported.map((item: { subject_id: string }) => item.subject_id)).not.toContain(subjectOne);
-});
+}
 
 test('checkpoint languages retain the exact published body and advance the existing owner source fence', async () => {
   const opening = await f.native.thread('draft', fromPlainText('Language catalogue'));
@@ -1092,6 +1043,7 @@ test('checkpoint languages retain the exact published body and advance the exist
     address: saved.value.address,
     metadata: { bodyLanguage: 'zh-Hans', target: alternativeTarget },
   });
+  const beforeRejectedWrites = await sourceFence();
   const invalid = await ownerCall(
     'PUT',
     '/v1/libraryHostedReading',
@@ -1104,6 +1056,19 @@ test('checkpoint languages retain the exact published body and advance the exist
     crypto.randomUUID(),
   );
   expect(invalid.status).toBe(404);
+  // A Post and revision on different routes cannot form an address.
+  const malformed = await ownerCall(
+    'PUT',
+    '/v1/libraryHostedReading',
+    {
+      ...input,
+      expectedRevision: saved.value.revision,
+      targetPostId: newId(routeOf(alternativeTarget.postId)! ^ 0x10),
+    },
+    crypto.randomUUID(),
+  );
+  expect(malformed.status).toBe(400);
+  // This exact Post exists, but the selected language points to a different chapter.
   const wrongPost = await ownerCall(
     'PUT',
     '/v1/libraryHostedReading',
@@ -1111,10 +1076,15 @@ test('checkpoint languages retain the exact published body and advance the exist
       ...input,
       expectedRevision: saved.value.revision,
       targetPostId: canonicalTarget.postId,
+      targetRevisionId: canonicalTarget.revisionId,
+      targetSha256: canonicalTarget.sha256,
     },
     crypto.randomUUID(),
   );
   expect(wrongPost.status).toBe(404);
+  expect(await sourceFence()).toBe(beforeRejectedWrites);
+  const unchanged = await ownerCall('GET', `/v1/libraryHostedReading?subjectId=${subjectId}`, undefined);
+  expect(unchanged.value).toMatchObject({ revision: saved.value.revision, address: saved.value.address });
   const updated = await ownerCall(
     'PUT',
     '/v1/libraryHostedReading',

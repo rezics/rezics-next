@@ -144,16 +144,6 @@ test('a manuscript checkpoint, Progress source and passage stay bound to the sel
 
     const port = requireHostedReadingPort() as { resolveExact: HostedReadingPort['resolveExact'] };
     const resolveExact = port.resolveExact;
-    const account = await native.pool.query<{ floor: string }>(
-      'SELECT minimum_authn_epoch::text AS floor FROM access.account WHERE route=$1 AND account_id=$2',
-      [route, actor.accountId],
-    );
-    const setFloor = (epoch: string) =>
-      native.pool.query('UPDATE access.account SET minimum_authn_epoch=$3 WHERE route=$1 AND account_id=$2', [
-        route,
-        actor.accountId,
-        epoch,
-      ]);
     try {
       // Keep all other fields identical, including the route, to exercise catalogue equality.
       const otherCatalogue = newId(routeOf(catalogueId)!);
@@ -170,28 +160,64 @@ test('a manuscript checkpoint, Progress source and passage stay bound to the sel
         occurrenceId,
       });
       expect((await native.call('POST', bookmarks, { name: 'Wrong Book', address: passage }, reader)).status).toBe(404);
-
-      port.resolveExact = async (...args) => {
-        const value = await resolveExact(...args);
-        await setFloor(String(actor.authnEpoch + 1));
-        return value;
-      };
-      const stale = await get(point);
-      expect(stale.status).toBe(403);
-      expect(stale.value).not.toHaveProperty('address');
-      expect(stale.value).not.toHaveProperty('resume');
     } finally {
       port.resolveExact = resolveExact;
-      await setFloor(account.rows[0]!.floor);
     }
 
-    await native.command(`${book}/visibility`, { visibility: 'draft' }, 200, 'PUT', visible.revisionId);
+    const withdrawn = await native.command(
+      `${book}/visibility`,
+      { visibility: 'draft' },
+      200,
+      'PUT',
+      visible.revisionId,
+    );
     const withheld = await get(point);
     expect(withheld.value.address).toStrictEqual(address);
     expect(withheld.value.resume.availability).toBe('unavailable');
     expect(withheld.value.resume).not.toHaveProperty('title');
     expect(withheld.value.resume).not.toHaveProperty('document');
     expect((await get(detail)).value.progressSession).not.toHaveProperty('hostedSource');
+
+    await native.command(`${book}/visibility`, { visibility: 'published' }, 200, 'PUT', withdrawn.revisionId);
+    const current = await native.system.auth.issue({
+      accountId: actor.accountId,
+      clientId: native.system.auth.ordinaryClient.id,
+      scopes: native.system.auth.ordinaryScopes,
+    });
+    expect(current.actor.accountId).toBe(actor.accountId);
+    const readCurrent = async () => {
+      const response = await native.system.kernel.handle(
+        new Request(`https://content.test${point}`, { headers: { authorization: `Bearer ${current.bearer}` } }),
+      );
+      return { status: response.status, value: await response.json() };
+    };
+    const reopened = await readCurrent();
+    expect(reopened.status).toBe(200);
+    expect(reopened.value).toMatchObject({
+      address,
+      revision: saved.value.revision,
+      resume: { availability: 'available', target },
+    });
+
+    // Invalidate this reader only after Content has resolved the exact readable chapter.
+    // This is the final transition for the isolated account. Its authentication floor never decreases.
+    let advanced = false;
+    try {
+      port.resolveExact = async (...args) => {
+        const value = await resolveExact(...args);
+        expect(value).toMatchObject({ availability: 'available', target });
+        await fixture.invalidateReader(current.actor.authnEpoch);
+        advanced = true;
+        return value;
+      };
+      const stale = await readCurrent();
+      expect(advanced).toBe(true);
+      expect(stale.status).toBe(403);
+      expect(stale.value).not.toHaveProperty('address');
+      expect(stale.value).not.toHaveProperty('resume');
+    } finally {
+      port.resolveExact = resolveExact;
+    }
   } finally {
     await fixture.close();
   }
