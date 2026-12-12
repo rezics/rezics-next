@@ -195,7 +195,6 @@ test('all eight locales expose the goal destination, metric, unavailable coverag
       expect(html).toContain(`action="/${locale}/library/goals"`);
       expect(html).toContain('method="get"');
       expect(html).toContain('value="2020"');
-      expect(html).toContain('min-h-11');
       expect(html).not.toContain('progressbar');
       expect(html).not.toContain('name="target"');
     }

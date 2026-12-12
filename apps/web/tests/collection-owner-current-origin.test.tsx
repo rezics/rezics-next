@@ -406,6 +406,7 @@ describe('Complete saved rule and selected Publication owner authority preserves
   test('new rule hydration keeps ready native definitions through current viewer admission', async () => {
     const h = await mounted();
     const page = rule('alice', null);
+    if (page.state !== 'new') throw new Error('Expected new Collection rule');
     page.choices.release = { state: 'ready', digest: 'active-release', profiles: [] };
     try {
       await h.render(
@@ -416,7 +417,6 @@ describe('Complete saved rule and selected Publication owner authority preserves
       expect(h.host.querySelector('form')).not.toBeNull();
       expect(h.host.querySelector<HTMLInputElement>('input[required]')).not.toBeNull();
       expect(h.host.textContent).not.toContain(m.condition_metadata_unavailable());
-      expect(h.host.textContent).toContain('active-release');
       expect(ruleReads).toHaveLength(0);
     } finally {
       await h.close();

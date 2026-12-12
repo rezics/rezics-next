@@ -816,9 +816,7 @@ test('selected labels review exact entries across cursor pages, skip a replaceme
     });
     await ui.run(() =>
       document
-        .querySelector('[role="dialog"] [role="checkbox"][aria-label="Exact selected label"]')!
-        .closest('label')!
-        .querySelector<HTMLInputElement>('input[type="checkbox"]')!
+        .querySelector<HTMLElement>('[role="dialog"] [role="checkbox"][aria-label="Exact selected label"]')!
         .click(),
     );
     const reviewAction = ui.dialogButton(ui.m.library_selection_review());

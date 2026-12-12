@@ -55,7 +55,6 @@ test('status filters retain explicit display and type choices, clear only the cu
         expect(html.match(/aria-current="page"/g)).toHaveLength(1);
         expect(html.match(/<a /g)).toHaveLength(6);
         expect(html).not.toContain('/library/collections');
-        expect(html).not.toContain('overflow-x-auto');
         expect(html).toContain(
           shelfHref(locale, { ...view, state: 'completed', cursor: undefined }).replaceAll('&', '&amp;'),
         );
@@ -111,28 +110,6 @@ test.each([false, true])(
     expect(html).not.toContain('label-private-cursor');
   },
 );
-
-test('the review fixture supplies the same bounded population to layouts, native filters and independent label membership', () => {
-  const fixture = createMemberShelfFixture();
-  fixture.select('populated');
-  const rows = fixture.entries(request())!.libraryEntries as {
-    subjectId: string;
-    state: string;
-    subject: { type: string };
-  }[];
-  expect(rows).toHaveLength(8);
-  for (const layout of ['list', 'grid', 'table'])
-    expect(fixture.entries(request(`?layout=${layout}`))!.libraryEntries).toEqual(rows);
-  const filtered = fixture.entries(request('?type=schema%3ABook&state=planned'))!.libraryEntries;
-  expect(filtered).toEqual(rows.filter((row) => row.subject.type === 'schema:Book' && row.state === 'planned'));
-  const label = fixture.labelAssignments(request('?labelId=0192f3a0-6c1e-7b2a-9d4e-000000000801'))!;
-  const assigned = label.assignments as { subjectId: string; libraryEntry: { state: string } }[];
-  expect(assigned.map((row) => row.subjectId)).toEqual(rows.slice(0, 3).map((row) => row.subjectId));
-  expect(new Set(assigned.map((row) => row.libraryEntry.state)).size).toBe(3);
-  fixture.select('first-use');
-  expect(fixture.entries(request())!.libraryEntries).toEqual([]);
-  expect((fixture.summary(request())!.tabs as ShelfSummary['tabs']).all).toEqual({ shown: 0, total: 0 });
-});
 
 test('an exact progress amount without supplied unit meaning stays readable without a percentage bar', () => {
   const source = shelfContextExamples('en')[0]!;

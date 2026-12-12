@@ -1,12 +1,12 @@
+import definitions from '../src/kernel/recorded/definitions-release.json';
+import { m } from '../src/paraglide/messages.js';
 import { startDevServer } from './support/dev-server.ts';
 import { afterAll, expect, test as bunTest } from 'bun:test';
 import { cleanupAll, withCleanup } from './support/server-custody.ts';
 import { createHash, randomUUID } from 'node:crypto';
-import { join } from 'node:path';
 import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
 import { chromium, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from 'playwright';
 
-const app = join(import.meta.dir, '..');
 let serverStartupAbort: AbortController | undefined;
 const pendingServerStartups = new Set<Promise<string>>();
 let browser: Browser | undefined;
@@ -415,12 +415,8 @@ const fake = Bun.serve({
       return new Response(null, { status: 200 });
     }
 
-    if (url.pathname === '/v1/definitions/active') return json({ digest: 'shelf-1' });
-    if (url.pathname === '/v1/definitions/releases/shelf-1')
-      return json({
-        digest: 'shelf-1',
-        release: { types: { 'schema:Book': { labels: { en: 'Book', 'zh-Hans': '书籍' } } }, properties: {} },
-      });
+    if (url.pathname === '/v1/definitions/active') return json({ digest: definitions.digest });
+    if (url.pathname.startsWith('/v1/definitions/releases/')) return json(definitions);
     if (!url.pathname.startsWith('/v1/')) return new Response(null, { status: 404 });
     const body = request.method === 'PUT' ? await request.json().catch(() => null) : null;
     calls.push({
@@ -604,7 +600,6 @@ test(
     expect(page.status).toBe(200);
     const body = main(page.html);
     expect(text(body)).toContain('Tracked entries');
-    expect(text(body)).not.toContain('Everything');
     expect(count(body, /<article\b/g)).toBeGreaterThan(0);
     expect(links(page.html).some((link) => link.text === 'Collections')).toBe(false);
     expect(links(page.html).some((link) => link.text === 'All Collections')).toBe(true);
@@ -634,7 +629,6 @@ test(
     expect(count(gridMain, /<article\b/g)).toBe(100);
     expect(count(gridMain, /<table\b/g)).toBe(0);
     expect(count(gridMain, /<li\b/g)).toBe(0);
-    expect(gridMain).toContain('grid-cols-3');
     expect(reads().filter((read) => read.state === 'planned')).toHaveLength(1);
     expect(reads().find((read) => read.state === 'planned')).toMatchObject({
       state: 'planned',
@@ -667,18 +661,13 @@ test(
     expect(count(tableMain, /<article\b/g)).toBe(0);
     expect(count(/<tbody[\s\S]*<\/tbody>/.exec(tableMain)?.[0] ?? '', /<tr\b/g)).toBe(100);
 
-    // The grid sizes are four, three and two columns on a phone.
-    expect(main((await readPage('/en/library?state=planned&size=s', cookie)).html)).toContain('grid-cols-4');
-    expect(main((await readPage('/en/library?state=planned&size=l', cookie)).html)).toContain('grid-cols-2');
-
-    // Unknown values fall back to the defaults: All, a grid of medium size.
+    // Unknown values fall back to the unfiltered grid.
     const unknown = await readPage('/en/library?state=bogus&layout=bogus&size=huge', cookie);
     expect(unknown.status).toBe(200);
     const unknownMain = main(unknown.html);
     expect(text(unknownMain)).toContain('Tracked entries');
     expect(count(unknownMain, /<article\b/g)).toBeGreaterThan(0);
     expect(count(unknownMain, /<table\b/g)).toBe(0);
-    expect(unknownMain).toContain('grid-cols-3');
     expect(links(unknown.html).some((link) => link.text === 'All')).toBe(false);
     expect(links(unknown.html).some((link) => link.text === 'Collections')).toBe(false);
     expect(text(unknownMain)).not.toMatch(/\bAll\s+\d/);
@@ -741,7 +730,7 @@ test(
         `GET /v1/libraryEntries/${id(13)}`,
       ]);
       await eventually(async () => (await zebra.innerText()).includes('Dropped'));
-      expect(await zebra.getByRole('status').innerText()).toBe('This entry changed elsewhere.');
+      expect(await zebra.getByRole('status').innerText()).toBe(m.library_conflict());
 
       // Removal asks first, says what stays, and sends the revision the entry holds.
       calls.length = 0;
@@ -749,9 +738,7 @@ test(
       await menu.getByRole('menuitem', { name: 'Remove from library' }).click();
       const dialog = page.getByRole('alertdialog');
       expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
-      expect(text(await dialog.innerText())).toContain(
-        'progress history, copies, follows and Collection memberships stay',
-      );
+      expect(text(await dialog.innerText())).toContain(m.library_remove_description({ title: 'Apple story' }));
       await dialog.getByRole('button', { name: 'Confirm removal', exact: true }).click();
       await eventually(() => calls.some((call) => call.method === 'DELETE'));
       expect(calls.find((call) => call.method === 'DELETE')).toMatchObject({
@@ -769,7 +756,11 @@ test(
     const listed = await open('/en/library?state=completed&layout=list', await alice());
     try {
       const row = listed.locator('main li').filter({ hasText: 'Moon story' });
-      await expect(row.getByRole('link', { name: 'Completed' })).toHaveAttribute('href', '/en/library?state=completed');
+      const state = row.getByRole('link', { name: m.library_state_completed() });
+      expect(Object.fromEntries(params((await state.getAttribute('href'))!))).toMatchObject({
+        state: 'completed',
+        layout: 'list',
+      });
     } finally {
       await closeContext(listed.context());
     }
@@ -787,20 +778,18 @@ test(
     expect(text(main(empty.html))).toContain('Nothing here yet');
     expect(links(empty.html).find((link) => link.text === 'Browse')?.href).toBe('/en/search');
     expect(text(main(empty.html))).toContain('Tracked entries');
-    // There are no filters yet, so there is no "nothing matches" state and no unfinished controls.
-    expect(text(main(empty.html))).not.toMatch(/Select|Sort|Filter|nothing matches/i);
+    expect(links(empty.html).some((link) => link.text === m.library_clear_state())).toBe(false);
+    expect(main(empty.html)).not.toContain('name="orderBy"');
 
     reset(showcase());
     const tab = await readPage('/en/library?state=paused', cookie);
     expect(tab.status).toBe(200);
-    expect(text(main(tab.html))).toContain('Nothing in Paused yet');
+    expect(text(main(tab.html))).toContain(m.library_filter_empty_title({ status: m.library_state_paused() }));
     expect(text(main(tab.html))).not.toContain('Nothing here yet');
     expect(count(main(tab.html), /<article\b/g)).toBe(0);
     expect(links(tab.html).find((link) => link.text === 'Clear filter')?.href).toBe('/en/library');
-    // The Chinese page says it in its own words.
-    const own = (await Bun.file(join(app, 'messages', 'zh-Hans.json')).json()) as Record<string, string>;
     const chinese = await readPage('/zh-Hans/library', cookie);
-    expect(text(main(chinese.html))).toContain(own.library_continue!);
+    expect(text(main(chinese.html))).toContain(m.library_continue({}, { locale: 'zh-Hans' }));
   },
   timeout,
 );

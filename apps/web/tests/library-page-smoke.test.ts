@@ -3,6 +3,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
+import { renderedDocument } from './support/rendered-document';
+import { getLocale, locales, overwriteGetLocale } from '../src/paraglide/runtime.js';
 import { m } from '../src/paraglide/messages.js';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -10,63 +12,70 @@ const { PersonalLibraryPage } = await import('../src/library/entries-page');
 const { DisplayControls } = await import('../src/library/entries-current');
 const { LibraryApplicationBoundary } = await import('../src/session/library-application');
 
-const labels = [
-  ['en', 'Labels'],
-  ['zh-Hant', '標籤'],
-  ['zh-Hans', '标签'],
-  ['ja', 'ラベル'],
-  ['ko', '라벨'],
-  ['de', 'Schlagwörter'],
-  ['fr', 'Étiquettes'],
-  ['es', 'Etiquetas'],
-] as const;
+test('the empty filtered shelf names its state and offers a localized way back to all entries', async () => {
+  const previous = getLocale;
+  try {
+    for (const locale of locales) {
+      overwriteGetLocale(() => locale);
+      const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const status = m.library_state_in_progress({}, { locale });
+      const route = createRootRoute({
+        component: () =>
+          createElement(PersonalLibraryPage, {
+            page: { signedIn: true, state: 'in_progress', stateLabel: status, entries: [], next: null },
+            locale,
+            display: { layout: 'grid', size: 'm' },
+          }),
+      });
+      const router = createRouter({
+        routeTree: route,
+        history: createMemoryHistory({ initialEntries: [`/${locale}/library?state=in_progress`] }),
+      });
+      await router.load();
+      const markup = renderToStaticMarkup(
+        createElement(
+          QueryClientProvider,
+          { client: queryClient },
+          createElement(LibraryApplicationBoundary, null, createElement(RouterProvider, { router })),
+        ),
+      );
+      const document = renderedDocument(markup);
+      expect(document.querySelector('h1')?.textContent).toBe(m.library_heading({}, { locale }));
+      expect(document.body.textContent).toContain(m.library_filter_empty_title({ status }, { locale }));
+      const clear = [...document.querySelectorAll('a')].find((link) => link.textContent === m.library_clear_state({}, { locale }));
+      expect(clear?.getAttribute('href')).toBe(`/${locale}/library`);
+      queryClient.clear();
+    }
+  } finally {
+    overwriteGetLocale(previous);
+  }
+});
 
-test('the Personal Library navigation renders with its real localized labels message in every supported locale', async () => {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+test('layout and size links keep the current shelf window and identify the selected choices without scripts', async () => {
   const route = createRootRoute({
     component: () =>
-      createElement(PersonalLibraryPage, {
-        page: { signedIn: true, state: 'in_progress', entries: [], next: null },
+      createElement(DisplayControls, {
         locale: 'en',
+        state: 'planned',
+        cursor: 'opaque+/==',
         display: { layout: 'grid', size: 'm' },
       }),
   });
   const router = createRouter({ routeTree: route, history: createMemoryHistory({ initialEntries: ['/en/library'] }) });
   await router.load();
-  const markup = renderToStaticMarkup(
-    createElement(
-      QueryClientProvider,
-      { client: queryClient },
-      createElement(LibraryApplicationBoundary, null, createElement(RouterProvider, { router })),
-    ),
-  );
-
-  expect(markup).toContain('<h1');
-  expect(markup).toContain('Library');
-  for (const [locale, expected] of labels) {
-    expect(m.library_nav_labels({}, { locale })).toBe(expected);
+  const document = renderedDocument(renderToStaticMarkup(createElement(RouterProvider, { router })));
+  for (const [label, field, value, selected] of [
+    [m.library_layout_grid(), 'layout', 'grid', true],
+    [m.library_layout_list(), 'layout', 'list', false],
+    [m.library_layout_table(), 'layout', 'table', false],
+    [m.library_size_small(), 'size', 's', false],
+    [m.library_size_medium(), 'size', 'm', true],
+    [m.library_size_large(), 'size', 'l', false],
+  ] as const) {
+    const link = [...document.querySelectorAll('a')].find((link) => link.textContent === label)!;
+    expect(link.getAttribute('aria-current')).toBe(selected ? 'page' : null);
+    const url = new URL(link.getAttribute('href')!, 'https://site.test');
+    expect(url.pathname).toBe('/en/library');
+    expect(Object.fromEntries(url.searchParams)).toEqual({ state: 'planned', cursor: 'opaque+/==', [field]: value });
   }
-});
-
-test('the server-rendered Library layout and size links have phone-sized touch targets', async () => {
-  const route = createRootRoute({
-    component: () => createElement(DisplayControls, { locale: 'en', display: { layout: 'grid', size: 'm' } }),
-  });
-  const router = createRouter({ routeTree: route, history: createMemoryHistory({ initialEntries: ['/en/library'] }) });
-  await router.load();
-  const markup = renderToStaticMarkup(createElement(RouterProvider, { router }));
-  const attributes = new Map(
-    Array.from(markup.matchAll(/<a\b([^>]*)>([^<]+)<\/a>/g), ([, attrs, label]) => [label, attrs]),
-  );
-  for (const label of [
-    m.library_layout_grid(),
-    m.library_layout_list(),
-    m.library_layout_table(),
-    m.library_size_small(),
-    m.library_size_medium(),
-    m.library_size_large(),
-  ]) {
-    expect(attributes.get(label)).toContain('min-h-11 min-w-11');
-  }
-  expect(attributes.get(m.library_layout_table())).toContain('max-sm:hidden');
 });
