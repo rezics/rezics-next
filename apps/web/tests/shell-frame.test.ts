@@ -232,20 +232,30 @@ test(
     const found: string[] = [];
     for (const theme of ['light', 'dark']) {
       const wide = await open('/en', { storageState: themed(origin, theme) });
-      const edge = await wide.locator('[data-slot="sidebar-gap"]').evaluate((gap) => {
-        const style = getComputedStyle(gap);
-        const sample = document.createElement('span');
-        sample.style.color = 'var(--sidebar-border)';
-        gap.append(sample);
-        const color = getComputedStyle(sample).color;
-        sample.remove();
-        return { width: parseFloat(style.borderInlineEndWidth), color: style.borderInlineEndColor, expected: color };
-      });
-      expect(edge.width, theme).toBeGreaterThan(0);
-      expect(edge.color, theme).toBe(edge.expected);
+      const divider = wide.locator('[data-shell-rail-divider]');
+      const checkDivider = async () => {
+        const edge = await divider.evaluate((line) => {
+          const rect = line.getBoundingClientRect();
+          const toggle = line.querySelector('button')!.getBoundingClientRect();
+          return {
+            width: rect.width,
+            above: toggle.top - rect.top,
+            below: window.innerHeight - rect.bottom,
+            offset: rect.x + rect.width / 2 - toggle.x - toggle.width / 2,
+            color: getComputedStyle(line).backgroundColor,
+          };
+        });
+        expect(edge.width, theme).toBe(2);
+        expect(edge.above, theme).toBeGreaterThan(0);
+        expect(edge.below, theme).toBe(0);
+        expect(edge.offset, theme).toBeCloseTo(0);
+        expect(edge.color, theme).not.toBe('rgba(0, 0, 0, 0)');
+      };
+      await checkDivider();
       await wide.getByRole('button', { name: en.shell_collapse_navigation!, exact: true }).click();
       await wide.getByRole('button', { name: en.shell_expand_navigation!, exact: true }).waitFor();
       await until(async () => (await navigationWidth(wide, en.shell_navigation!)) <= 96, 'the navigation collapses');
+      await checkDivider();
       found.push(...(await violations(wide, `${theme} collapsed`)));
       await wide.context().close();
     }

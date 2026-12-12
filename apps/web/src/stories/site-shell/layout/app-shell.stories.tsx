@@ -539,6 +539,7 @@ export const WorkspaceNavigationDrawer: Story = {
       trigger.focus();
       await userEvent.keyboard('{Enter}');
       const dialog = await within(document.body).findByRole('dialog', { name: m.shell_navigation() });
+      await expect(dialog).toHaveAttribute('data-swipe-direction', 'left');
       const region = await within(dialog).findByRole('region', { name: m.studio_workspace_navigation() });
       expect(document.querySelectorAll('[data-shell-context-navigation]')).toHaveLength(1);
       return within(region);

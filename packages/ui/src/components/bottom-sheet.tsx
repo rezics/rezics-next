@@ -14,20 +14,7 @@ const doneLabels: Record<string, string> = {
   'zh-Hant': '完成',
 };
 
-export function BottomSheet({
-  open,
-  onOpenChange,
-  title,
-  description,
-  id,
-  children,
-  closeLabel,
-  closeControlId,
-  before,
-  className,
-  onOpenChangeComplete,
-  finalFocus,
-}: {
+interface DrawerPanelProps {
   open: boolean;
   onOpenChange: NonNullable<DrawerPrimitive.Root.Props['onOpenChange']>;
   title: ReactNode;
@@ -40,12 +27,48 @@ export function BottomSheet({
   className?: string;
   onOpenChangeComplete?: DrawerPrimitive.Root.Props['onOpenChangeComplete'];
   finalFocus?: DrawerPrimitive.Popup.Props['finalFocus'];
-}) {
+  side: 'bottom' | 'left';
+}
+
+export function BottomSheet(props: Omit<DrawerPanelProps, 'side'>) {
+  return <DrawerPanel {...props} side="bottom" />;
+}
+
+export function DrawerPanel({
+  side,
+  open,
+  onOpenChange,
+  title,
+  description,
+  id,
+  children,
+  closeLabel,
+  closeControlId,
+  before,
+  className,
+  onOpenChangeComplete,
+  finalFocus,
+}: DrawerPanelProps) {
+  const sidebar = side === 'left';
   const locale = typeof document === 'undefined' ? 'en' : document.documentElement.lang;
   const label = closeLabel ?? doneLabels[locale] ?? doneLabels[locale.split('-')[0]!] ?? 'Done';
   return (
-    <Drawer open={open} onOpenChange={onOpenChange} onOpenChangeComplete={onOpenChangeComplete} showSwipeHandle>
-      <DrawerContent id={id} className="max-h-[85dvh]" finalFocus={finalFocus}>
+    <Drawer
+      open={open}
+      onOpenChange={onOpenChange}
+      onOpenChangeComplete={onOpenChangeComplete}
+      swipeDirection={sidebar ? 'left' : 'down'}
+      showSwipeHandle={!sidebar}
+    >
+      <DrawerContent
+        id={id}
+        className={
+          sidebar
+            ? 'h-dvh w-[min(22rem,90vw)] rounded-none border-0 border-r-2 border-foreground/25 dark:border-foreground/25 [--drawer-inset:0px] pt-[env(safe-area-inset-top)] pl-[env(safe-area-inset-left)]'
+            : 'max-h-[85dvh]'
+        }
+        finalFocus={finalFocus}
+      >
         <div className="flex min-h-0 flex-1 flex-col">
           <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2">
             {before}
@@ -67,7 +90,7 @@ export function BottomSheet({
             <DrawerDescription className="min-w-0 px-4 pt-2 [overflow-wrap:anywhere]">{description}</DrawerDescription>
           ) : null}
           <div
-            data-slot="bottom-sheet-body"
+            data-slot={sidebar ? 'sidebar-body' : 'bottom-sheet-body'}
             tabIndex={0}
             className={`min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${className ?? ''}`}
           >

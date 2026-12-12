@@ -6,17 +6,6 @@
 @source "./**/*.{ts,tsx}";
 @source "../../../packages/ui/src/**/*.{ts,tsx}";
 
-/* The sidebar gap paints the divider for the full page height. */
-[data-slot='sidebar-gap'] {
-  height: 100%;
-  border-inline-end: 1px solid var(--sidebar-border);
-  background-color: var(--sidebar);
-}
-
-[data-slot='sidebar'][data-collapsible='offcanvas'] > [data-slot='sidebar-gap'] {
-  border-inline-end-width: 0;
-}
-
 /* Interface links are plain at rest and underline on hover and focus. Controls drawn as buttons keep their own states,
    and links inside prose keep their underline. These rules are unlayered, so they decide over utilities in components. */
 a:not([data-slot$='button']) {
@@ -114,7 +103,6 @@ a:not([data-slot$='button'], .ui-button-states, .ui-menu-row):is(:hover, :focus-
 @media (min-width: 768px) {
   html[data-nav='collapsed'] [data-shell-desktop-navigation]:not([data-shell-rail-ready]) [data-slot='sidebar-gap'] {
     width: 0;
-    border-inline-end-width: 0;
     transition: none;
   }
 
@@ -122,8 +110,8 @@ a:not([data-slot$='button'], .ui-button-states, .ui-menu-row):is(:hover, :focus-
     display: none;
   }
 
-  html[data-nav='collapsed'] [data-shell-desktop-navigation]:not([data-shell-rail-ready]) [data-shell-rail-toggle] {
-    inset-inline-start: 0.75rem;
+  html[data-nav='collapsed'] [data-shell-desktop-navigation]:not([data-shell-rail-ready]) [data-shell-rail-divider] {
+    inset-inline-start: 2rem;
     transition: none;
   }
 

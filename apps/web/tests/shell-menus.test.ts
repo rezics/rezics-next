@@ -52,7 +52,7 @@ afterAll(async () => {
 });
 
 test(
-  'the phone navigation and every shell menu use the responsive bottom sheet; Back closes navigation and restores focus',
+  'phone navigation opens from the left and Back restores focus while account actions use a bottom sheet',
   async () => {
     const en = await readMessages('en');
     const page = await open('/en');
@@ -63,10 +63,14 @@ test(
     await navigationSheet.waitFor();
     const nav = navigationSheet.getByRole('navigation', { name: en.shell_navigation!, exact: true });
     await nav.getByRole('link', { name: en.nav_home!, exact: true }).waitFor();
+    await navigationSheet.evaluate(async (panel) => {
+      await Promise.all(panel.getAnimations().map((animation) => animation.finished));
+    });
     const bounds = await navigationSheet.boundingBox();
-    expect(bounds!.x).toBeGreaterThanOrEqual(0);
-    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(phone.width + 1);
-    expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(phone.height + 1);
+    expect(bounds!.x).toBeCloseTo(0);
+    expect(bounds!.y).toBeCloseTo(0);
+    expect(bounds!.width).toBeLessThan(phone.width);
+    expect(bounds!.height).toBeCloseTo(phone.height);
     await page.evaluate(() => history.back());
     await navigationSheet.waitFor({ state: 'hidden' });
     expect(page.url()).toBe(route);
@@ -75,6 +79,7 @@ test(
     const you = page.getByRole('button', { name: en.shell_you!, exact: true });
     await you.click();
     const account = page.getByRole('dialog', { name: en.shell_you!, exact: true });
+    await account.locator('[data-slot="bottom-sheet-body"]').waitFor();
     const language = account.getByRole('button', { name: en.shell_language! });
     await language.click();
     await page.getByText('日本語', { exact: true }).filter({ visible: true }).first().waitFor();

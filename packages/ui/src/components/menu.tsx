@@ -43,6 +43,7 @@ export interface MenuProps {
   trigger: ReactElement;
   title: string;
   backLabel?: string;
+  sheetSide?: 'left' | 'bottom';
   /** Close after a link or an explicitly admitted contextual selection. */
   closeOnNavigation?: boolean;
   /** The router's current public address when it differs from the browser address. */
@@ -115,6 +116,7 @@ export function Menu({
   trigger,
   title,
   backLabel,
+  sheetSide = 'bottom',
   closeOnNavigation = false,
   navigationAddress,
   onOpenChange,
@@ -407,7 +409,8 @@ export function Menu({
       {children}
       {!triggerSlot && presentation}
       {form === 'sheet' && sheet && (
-        <sheet.MenuBottomSheet
+        <sheet.MenuSheet
+          side={sheetSide}
           open={open}
           onOpenChange={(value, details) => {
             if (value) openMenu();

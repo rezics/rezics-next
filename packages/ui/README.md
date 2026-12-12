@@ -183,7 +183,8 @@ pending, confirmation or close behavior.
 
 Use `Menu` from `@rezics/ui/menu` for package menus. It takes one ordered entry list for items, links, radio groups,
 submenu pages, separators and destructive actions. Below the `md` breakpoint, or with a coarse primary pointer, the
-menu opens as a bottom sheet with a title and rows at least 44 px high. On wider fine-pointer screens it opens as
+menu defaults to a bottom sheet with a title and rows at least 44 px high. Sidebar navigation uses
+`sheetSide="left"` for a full-height drawer with horizontal dismissal. On wider fine-pointer screens it opens as
 a dropdown anchored to its trigger. Both triggers are available on first render. Keyboard focus or pointer down starts loading the
 corresponding panel, including gesture controls for a sheet. Menu labels, including the title and Back control, come from the caller's native
 locale messages. A submenu becomes a sheet page; browser Back returns to the previous page and then closes the sheet.
@@ -240,7 +241,7 @@ credit control is not a menu.
 
 ## Bottom sheets
 
-Callers use `Menu` or `BottomSheet` and never import the shadcn drawer. Every sheet always shows a grab handle, title
+Callers use `Menu` or `BottomSheet` and never import the shadcn drawer. Every bottom sheet shows a grab handle, title
 and Done control, and keeps safe-area padding below its scrollable body.
 
 ## Editor and document body

@@ -46,7 +46,10 @@ other follow types or pages. A partial failure keeps the available group and a s
 Following page describes an empty result. Confirmed Follow changes refresh the acting reader's shell queries. A Manage following
 link opens the existing authority for all follow types, including ordinary Spaces. Desktop and phone share
 disclosure state. Closing a group hides its links from focus. Collapsing the desktop
-sidebar hides the whole navigation panel and releases its width apart from a 32px reopening gutter. If focus was
+sidebar hides the whole navigation panel and releases its width apart from a 32px reopening gutter.
+A 2px divider runs from the visible header to the viewport bottom in both states. The toggle stays centered
+on the divider. On phones, global and workspace navigation slide in from the left at full viewport height.
+If focus was
 inside the panel it returns to the toggle at the left edge.
 
 Follow navigation reads are private and bound to the current account, locale and operation admission. Unread counts use the inbox's existing current-viewer query and blue badges. AppShell binds Inbox's shell port so the badge observes that same session query, and Settings' shell port so display, heading, subject addresses and exposure use the installed shell and kernel implementations.

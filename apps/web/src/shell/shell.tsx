@@ -171,23 +171,29 @@ function NavigationColumn({ visit, session }: { visit: NavigationVisit; session:
       data-shell-rail-ready={hydrated || undefined}
       className="hidden min-w-8 shrink-0 md:block"
     >
-      <Button
-        type="button"
-        variant="outline"
-        size="icon"
-        className="ui-touch-target fixed start-[calc(var(--sidebar-width)-1.125rem)] top-[calc(var(--shell-rail-top)+.75rem)] z-20 bg-background shadow-xs transition-[inset-inline-start,top] duration-200 ease-out aria-[expanded=false]:start-3 motion-reduce:transition-none dark:bg-background"
-        data-shell-rail-toggle
-        disabled={!hydrated}
-        aria-expanded={open}
-        aria-controls="shell-navigation"
-        aria-label={open ? m.shell_collapse_navigation() : m.shell_expand_navigation()}
-        onClick={toggleSidebar}
+      <div
+        data-shell-rail-divider
+        data-collapsed={!open || undefined}
+        className="fixed start-(--sidebar-width) top-(--shell-rail-top) bottom-0 z-20 w-[2px] -translate-x-1/2 bg-foreground/25 transition-[inset-inline-start,top] duration-200 ease-out data-collapsed:start-8 motion-reduce:transition-none"
       >
-        <MenuIcon aria-hidden="true" />
-      </Button>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="ui-touch-target absolute start-1/2 top-3 -translate-x-1/2 bg-background shadow-xs dark:bg-background"
+          data-shell-rail-toggle
+          disabled={!hydrated}
+          aria-expanded={open}
+          aria-controls="shell-navigation"
+          aria-label={open ? m.shell_collapse_navigation() : m.shell_expand_navigation()}
+          onClick={toggleSidebar}
+        >
+          <MenuIcon aria-hidden="true" />
+        </Button>
+      </div>
       <Sidebar
         collapsible="offcanvas"
-        className="top-(--shell-rail-top)! h-[calc(100svh-var(--shell-rail-top))]! transition-[left,right,top] duration-200 ease-out motion-reduce:transition-none"
+        className="border-0! top-(--shell-rail-top)! h-[calc(100svh-var(--shell-rail-top))]! transition-[left,right,top] duration-200 ease-out motion-reduce:transition-none"
         data-shell-rail-panel
       >
         <nav
@@ -254,6 +260,7 @@ export function NavigationToggle({
       closeOnNavigation
       navigationAddress={navigationAddress}
       navigationScope={navigationScope}
+      sheetSide="left"
       navigationOpener={navigationOpener}
       content={navigation}
       trigger={

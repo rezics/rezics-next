@@ -1,6 +1,6 @@
 import { useId, type ComponentProps, type MouseEventHandler, type ReactNode, type Ref } from 'react';
 import { ChevronRightIcon } from 'lucide-react';
-import { BottomSheet } from './bottom-sheet.tsx';
+import { DrawerPanel } from './bottom-sheet.tsx';
 import { Button } from '../shadcn/button.tsx';
 import { Field, FieldLabel } from '../shadcn/field.tsx';
 import { RadioGroup, RadioGroupItem } from '../shadcn/radio-group.tsx';
@@ -8,7 +8,8 @@ import { Separator } from '../shadcn/separator.tsx';
 import { EntryLabel, entryLinkProps } from './menu-entry-label.tsx';
 import type { MenuEntry } from './menu.tsx';
 
-export function MenuBottomSheet({
+export function MenuSheet({
+  side,
   open,
   onOpenChange,
   title,
@@ -23,8 +24,9 @@ export function MenuBottomSheet({
   close,
   select,
 }: {
+  side: 'bottom' | 'left';
   open: boolean;
-  onOpenChange: ComponentProps<typeof BottomSheet>['onOpenChange'];
+  onOpenChange: ComponentProps<typeof DrawerPanel>['onOpenChange'];
   title: string;
   page?: { label: string; entries: MenuEntry[] } | undefined;
   resolvedBackLabel: string;
@@ -39,7 +41,8 @@ export function MenuBottomSheet({
 }) {
   const radioName = useId();
   return (
-    <BottomSheet
+    <DrawerPanel
+      side={side}
       finalFocus={false}
       open={open}
       onOpenChange={onOpenChange}
@@ -143,6 +146,6 @@ export function MenuBottomSheet({
               );
             })}
       </div>
-    </BottomSheet>
+    </DrawerPanel>
   );
 }
