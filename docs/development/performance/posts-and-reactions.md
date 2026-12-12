@@ -513,6 +513,58 @@ With simultaneous writes, 17/48 and 22/48 were late. The 250 ms decision and p99
 remain open. A correct post-drain count does not establish time to first visible count.
 Keep first-use interference and worker drain as separate investigations.
 
+### R1 active public counts
+
+On A, `mxk7rnp4-c004e5b6` at `59db2b7c6db50` ran six independent
+12-second phases before the separate [release experiment](shared-subject-journeys.md#preparing-the-first-reply).
+After 98 warm changes it ran idle, hot, spread, spread, hot and idle. Each
+second offered one unchanged feed and one signed long discussion. Two guest
+thread reads at 250 ms and two at 700 ms sampled the public result. In voting
+phases two other accounts set, switch or clear a choice on the same target
+or on two different targets. Each read back the entire signed thread after
+the command. The limit was eight concurrent chains and 200 ms to start.
+
+| [Call](models/reaction_pressure_calls.csv) | Idle | Same target | Different targets |
+| --- | ---: | ---: | ---: |
+| Feed, 24 per case | 77 / 105 / 113 | 102 / 131 / 132 | 115 / 145 / 147 |
+| Long discussion, 24 | 727 / 1,063 / 1,158 | 953 / 1,276 / 1,302 | 857 / 1,396 / 1,467 |
+| Guest target, 96 | 52 / 86 / 106 | 48 / 65 / 75 | 52 / 69 / 77 |
+| Acknowledgement, 48 | — | 65 / 84 / 135 | 65 / 98 / 106 |
+| Confirmed choice, 48 | — | 188 / 236 / 251 | 185 / 269 / 293 |
+
+Cells give p50 / p95 / p99 ms from the **original due time**, rounded here.
+All 624 calls were issued and correct. Only 545 met 250 ms. The 72 long
+discussions missed even without any change in the requested page, including
+all 24 idle visits. One hot and six spread confirmations missed. The command
+and private page are separate calls on one clock. All commands met the budget.
+One spread command retried a serialization failure. The discussion used
+1,181 submissions per idle visit and the private target used 123 per visit.
+The first priority for readers is the long discussion. There is no evidence
+here that changing the deployment of votes would bring it under budget.
+
+All [96 changes](models/reaction_pressure_changes.csv) had fresh receipts and
+the correct personal result. For a public match, both observations bracketing
+the guest read had to agree, including the exact event for each voter and the
+expected tally. A matching read had to start after the last acknowledgement
+and finish during arrivals. Measured from the first acknowledgement, public
+confirmation took 242 / 258 / 264 ms for 24/24 shared target rounds and
+239 / 264 / 269 ms for 48/48 individual rounds. These are upper bounds at
+the scheduled sampling cadence. They do not time local button feedback or
+the instant the aggregate committed.
+
+All 17 failure and replay controls passed, including disabled kinds, a
+discarded reply, duplicate and conflicting keys, private state before relay,
+clear and a fenced stale event. The [six windows](models/reaction_pressure_arms.csv)
+had zero unsettled events at the scheduled samples. Drain was observed 2–103 ms
+after the offer window. This does not qualify recovery from a long outage.
+Count 129,647 foreground submissions and 48,622 worker submissions including
+other work, with four non-effect submissions still in flight at worker sampling.
+In the second hot window one effect used eight statements against a prediction
+of six. It completed all eight without error, with one counter update and one
+commit. The [reducer](models/reaction_pressure.py) keeps this window outside
+the strict cost comparison. Identify the two extra statements before attributing
+the additional work. This trial predates the pending changes to discussion reads.
+
 ## J7 participation and return
 
 The [17 first-public cases](../../../apps/web/scripts/first-public-journeys-paths.ts) still require
