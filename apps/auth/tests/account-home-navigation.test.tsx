@@ -1,35 +1,72 @@
 import { expect, test } from 'bun:test';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { AccountHomeView } from '../src/account-home-view';
-import { overwriteGetLocale } from '../src/paraglide/runtime.js';
+import { renderToStaticMarkup, renderToString } from 'react-dom/server';
+import { AccountHome, AccountHomeView } from '../src/account-home-view';
+import { AuthShell } from '../src/frame';
+import { m } from '../src/paraglide/messages.js';
+import { getLocale, locales, overwriteGetLocale } from '../src/paraglide/runtime.js';
+import { Route } from '../src/routes/index';
 
-test('the real home exposes complete fixed review navigation and explains exact-target work', () => {
-  overwriteGetLocale(() => 'en');
-  const html = renderToStaticMarkup(
-    <AccountHomeView state={{ kind: 'signed-out' }} retry={() => {}} retryFocusVersion={0} />,
-  );
-  const hrefs = [...html.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
-  expect(hrefs.sort()).toEqual(
-    [
-      '/account/delete',
-      '/account/rename',
-      '/automated/new',
-      '/login',
-      '/organizations/new',
-      '/privacy-contact',
-      '/recovery',
-      '/security',
-      '/signup',
-    ].sort(),
-  );
-  expect(html).toContain('This change is destructive');
-  expect(html).toContain('no sign-in of its own');
-  expect(html).toContain('You must be signed in as a human');
-  expect(html).toContain('Start from the organization in its own flow');
-  expect(html).toContain('destination manager');
-  expect(html).toContain('Opening replaces your browser session');
-  expect(html).toContain('A public profile or handle is not enough to manage an account');
-  expect(html).not.toContain('<form');
-  expect(html).not.toContain('<input');
-  expect(html).not.toContain('<button');
+test('the account shell and signed-out guide disclose only fixed destinations without reading private identity', async () => {
+  const previousFetch = globalThis.fetch;
+  const previousLocale = getLocale();
+  let requests = 0;
+  globalThis.fetch = (async () => {
+    requests++;
+    throw new Error('Unexpected identity read during server rendering');
+  }) as typeof fetch;
+  try {
+    for (const locale of locales) {
+      overwriteGetLocale(() => locale);
+      const head = await Route.options.head?.({} as never);
+      const shell = renderToString(
+        <AuthShell>
+          <AccountHome />
+        </AuthShell>,
+      );
+      expect(head?.meta).toContainEqual({ title: m.auth_home_heading() + ' · REZICS' });
+      expect(shell).toContain('href="/"');
+      expect(shell).toContain('role="status"');
+      expect(shell).toContain(Bun.escapeHTML(m.auth_home_identity_loading()));
+      expect(shell).not.toContain('href="/login"');
+
+      const guide = renderToStaticMarkup(
+        <AccountHomeView state={{ kind: 'signed-out' }} retry={() => {}} retryFocusVersion={0} />,
+      );
+      const destinations = [...guide.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
+      expect(destinations.sort()).toEqual([
+        '/account/delete',
+        '/account/rename',
+        '/automated/new',
+        '/login',
+        '/organizations/new',
+        '/privacy-contact',
+        '/recovery',
+        '/security',
+        '/signup',
+      ]);
+      expect(guide).not.toMatch(/<(form|input|button)\b/);
+      const preparation = guide.match(/<details\b[^>]*>.*?<\/details>/s)?.[0];
+      expect(preparation).toContain(Bun.escapeHTML(m.auth_home_selection_heading()));
+      for (const notice of [
+        m.auth_home_selection_description(),
+        m.auth_home_members_description(),
+        m.auth_home_organization_delete_description(),
+        m.auth_home_transfer_description(),
+        m.auth_home_opening_description(),
+      ]) {
+        expect(preparation).toContain(Bun.escapeHTML(notice));
+      }
+      for (const notice of [
+        m.auth_home_delete_description(),
+        m.auth_home_organization_description(),
+        m.auth_home_automated_description(),
+      ]) {
+        expect(guide).toContain(Bun.escapeHTML(notice));
+      }
+    }
+    expect(requests).toBe(0);
+  } finally {
+    globalThis.fetch = previousFetch;
+    overwriteGetLocale(() => previousLocale);
+  }
 });
