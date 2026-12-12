@@ -647,6 +647,42 @@ FINAL and owner observations. Price a reduction across the full path and measure
 work and the undelivered cold visits separately. A 2 ms median native comparison cannot
 account for the remaining gap.
 
+### What preparing a composed page can save
+
+A public page can redirect from a Subject to an account page. Price the original arrival
+once and retain both HTTP calls. In the earlier name-order offer, 200 of 240 page visits
+redirected. The 200 redirected final calls had 28 Normal intervals, including a median
+21.29 ms in the second interval. A redirect itself spent 21.79 ms there. The 440
+activation SQL statements summed to only 820 ms. The application loaded, copied,
+validated, froze and hashed the profile again before each hit. A separate interval
+between the fourth and fifth admissions on final calls includes type-dependent planning.
+Its median was 16.72 ms on the 28-interval cohort versus 5.47 ms on the 34-interval cohort.
+These timings include other work. An interval cannot identify the CPU cost of one function.
+
+The [screen](models/page_preparation.py) holds other clocks fixed. Reserve recorded
+activation and release SQL plus 5 ms in the second interval. Cap potential savings at
+20 ms per later call. For account-shaped visits reserve the 34-interval median planning
+gap and cap potential savings at 12 ms. Skip the first occurrence of each. Match calls
+by status and unique start within 2 ms, also reporting 5 and 30 ms. Match the final HTTP
+completion to a visit within 12 ms and a redirect to its start within 20 ms. Ambiguous
+or absent pairs save zero. This is a sensitivity calculation on measured starts.
+
+| Original page visits | Joined HTTP at 2 ms | Measured p50 / p95 | Profile only | Type only | Both | Both intervals free |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Earlier public | 418/440 | 168 / 257 | 137 / 243 | 157 / 246 | 128 / 231 | 109 / 195 |
+| Shared reader | 414/437 | 195 / 346 | 168 / 319 | 185 / 334 | 159 / 319 | 136 / 265 |
+
+[Predicted times](models/page_predictions.csv) are nearest-rank milliseconds. With a
+30 ms match the latter combined p95 is 296 ms. Even at zero cost for both intervals it
+is 262 ms. The two [Presentation](../../../services/kernel/src/presentation/README.md)
+changes keep the fresh database join and selected immutable release. A hit can save
+revalidation of exactly identical JSONB text and a separate reconstruction of the
+same type closure. Charge string comparison, eviction, cloning, every authorization
+and all child reads. Reject an invalid digest, changed permissions, mutated metadata,
+lost redirect, wrong body or a gain confined to a counter with slower real visits.
+Time the original, profile and combined arms on the same restored data. A stable
+100 ms result also requires less work outside both intervals.
+
 ### Independent publication, storage and visibility limits
 
 At 105 durable creates/s each active search family must settle at least 105 Books/s. Use a provisional
