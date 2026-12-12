@@ -314,14 +314,19 @@ export function createCloud(
                   async (index, chunk) =>
                     uploadPrivateFileChunk(await client(), accountId, record.snapshotId, index, chunk, signal),
                 );
-                const result = await completePrivateFile(await client(), accountId, record.snapshotId, signal);
+                if (saved.profileVersion !== (await session.profileVersion())) throw new SaveProblem(changed);
+                const finalClient = await client();
+                control.commit();
+                const result = await completePrivateFile(finalClient, accountId, record.snapshotId, signal);
                 if (result.state !== 'complete' || result.sha256 !== sha256) throw new SaveProblem(changed);
               });
               return null;
             }
             const { remote } = review;
             if (review.action === 'delete') {
-              await deletePrivateFile(await client(), accountId, remote.snapshotId, signal);
+              const finalClient = await client();
+              control.commit();
+              await deletePrivateFile(finalClient, accountId, remote.snapshotId, signal);
               await rm(join(cache, partialName(remote)), { force: true });
               return null;
             }

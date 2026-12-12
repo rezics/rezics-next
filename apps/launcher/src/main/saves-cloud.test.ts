@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { writeBindings } from './profile-bindings';
+import { accountStorage } from './save-inventory';
 import { createCloud, describeSaves } from './saves-cloud';
 import { digest, receiveSave } from './save-transfer';
 import { TaskHub } from './task-hub';
@@ -161,6 +162,25 @@ test('an interrupted VN upload and download resume on the bound edition, with se
     expect((await api.listCloudSaves(id)).remote.every((s) => s.diverged)).toBeTrue();
     storage.snapshots.shift();
     await api.applyCloudSave((await deletion()).ticket, null);
+    expect(storage.snapshots).toHaveLength(0);
+    await writeBindings(dataDir, catalogUrl, accountId, [], signal);
+    storage.snapshots.push({ ...remote, snapshotId: randomUUID(), generation: 3 });
+    const inventory = accountStorage(
+      {
+        catalogUrl,
+        tasks,
+        authorize: async (scopes) => {
+          expect(scopes.every((scope) => scope.startsWith('private_file:'))).toBeTrue();
+          return { accountId, token: 'synthetic', signal };
+        },
+      },
+      storage.fetcher,
+    ).handlers;
+    const orphan = await inventory.inspectAccountStorage();
+    const orphanId = orphan.snapshots[0]!.snapshotId;
+    storage.snapshots[0]!.state = 'deleting';
+    await expect(inventory.removeAccountSave(orphan.review, orphanId)).rejects.toThrow('changed');
+    await inventory.removeAccountSave((await inventory.inspectAccountStorage()).review, orphanId);
     expect(storage.snapshots).toHaveLength(0);
     expect(await core.listSnapshots(id)).toEqual(local);
     expect(await readFile(slot)).toEqual(before);
