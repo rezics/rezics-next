@@ -1,35 +1,8 @@
-import { realmRequests, realmTokens, grantPlatform } from './support/realm-http.ts';
+import { openRealmHost, type RealmHost, type Person } from './support/realm-registration.ts';
+import { realmRequests, grantPlatform } from './support/realm-http.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { createAuthHost, type AuthService } from '@rezics/auth';
-import { bundledRelease } from '@rezics/definitions/bundled';
-import { exportJWK, generateKeyPair } from 'jose';
-import { Pool } from 'pg';
-import { migrate as migrateAuth } from '../../../auth/scripts/database.ts';
-import { createAuthBindings } from '../../src/access/auth-bindings.ts';
-import { bootstrapGovernance } from '../../src/access/bootstrap-governance.ts';
-import { createAccess } from '../../src/access/index.ts';
-import { createRegistrationPorts } from '../support/registration-ports.ts';
-import { createRegistrationProofBindings } from '../../src/access/registration-proof.ts';
-import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
-import { createPool } from '../../src/database/pool.ts';
-import { createKernel } from '../../src/http/kernel.ts';
-import { actionCatalogue } from '../../src/http/request.ts';
-import { bootstrapRelease } from '../../src/semantic/definitions.ts';
-import { dropTestDatabase } from '../support/drop-test-database.ts';
 
-const issuer = 'https://realm-votes-http.auth.test';
-const audience = 'https://realm-votes-http.api.test';
-const password = 'realm votes http registration password with enough entropy';
-const routeKey = new Uint8Array(32).fill(96);
-const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(97)]]) };
-
-let admin: Pool;
-let pool: Pool;
-let authPool: Pool;
-let authDatabaseName = '';
-let host: Awaited<ReturnType<typeof createAuthHost>>;
-let service: AuthService;
-let kernel: ReturnType<typeof createKernel>;
+let system: RealmHost;
 let governance: Person;
 let contextAuthor: Person;
 let reader: Person;
@@ -38,7 +11,6 @@ let refuser: Person;
 let outsider: Person;
 let classificationContext: { id: string };
 
-type Person = { accountId: string; bearer: string };
 type Realm = {
   realmId: string;
   state: string;
@@ -56,19 +28,7 @@ type Realm = {
   votes: Record<string, number>;
 };
 
-const issue = realmTokens(() => service, issuer, 'realm-votes-http-client', password);
-
-async function person(name: string, scope: string[]): Promise<Person> {
-  const result = await host.workflows.register({
-    key: name,
-    handle: name,
-    email: `${name}@realm-votes-http.test`,
-    password,
-  });
-  return { accountId: result.accountId, bearer: await issue(`${name}@realm-votes-http.test`, scope) };
-}
-
-const call = realmRequests(() => kernel, 'raw');
+const call = realmRequests(() => system.kernel, 'raw');
 
 const grant = (accountId: string, actions: string[]) => grantPlatform(call, governance.bearer, accountId, actions);
 
@@ -83,7 +43,7 @@ function realmInput(title: string, votes?: Record<string, number>) {
 }
 
 async function snapshot() {
-  const result = await admin.query(`SELECT
+  const result = await system.admin.query(`SELECT
     (SELECT count(*)::integer FROM community.realm) AS realms,
     (SELECT count(*)::integer FROM community.realm_revision) AS revisions,
     (SELECT count(*)::integer FROM access.resource_initialization) AS initialized,
@@ -97,10 +57,10 @@ async function snapshot() {
 }
 
 async function storedVotes(realmId: string, revisionId: string) {
-  const realm = await admin.query<{ votes: unknown }>(`SELECT votes FROM community.realm WHERE realm_id = $1`, [
+  const realm = await system.admin.query<{ votes: unknown }>(`SELECT votes FROM community.realm WHERE realm_id = $1`, [
     realmId,
   ]);
-  const revision = await admin.query<{ votes: unknown }>(
+  const revision = await system.admin.query<{ votes: unknown }>(
     `SELECT votes FROM community.realm_revision WHERE revision_id = $1`,
     [revisionId],
   );
@@ -108,80 +68,14 @@ async function storedVotes(realmId: string, revisionId: string) {
 }
 
 beforeAll(async () => {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error('DATABASE_URL is required');
-  admin = new Pool({ connectionString: url });
-  pool = createPool(url);
-  pool.options.max = 1;
-  authDatabaseName = `realm_votes_http_auth_${process.pid}`;
-  await admin.query(`CREATE DATABASE ${authDatabaseName}`);
-  const authUrl = new URL(url);
-  authUrl.pathname = `/${authDatabaseName}`;
-  migrateAuth(authUrl.href);
-  authPool = new Pool({ connectionString: authUrl.href });
-  const signingKey = {
-    ...(await exportJWK((await generateKeyPair('ES256', { extractable: true })).privateKey)),
-    kid: 'realm-votes-http',
-  };
-  const limiter = createWriteRateLimiter({
-    secret: 'realm-votes-http-private-write-rate-secret-32b',
-    overrides: JSON.stringify({
-      anonymous: { write: { maximum: 100000, seconds: 86400 } },
-      'new-account': { write: { maximum: 100000, seconds: 86400 } },
-    }),
-  });
-  kernel = createKernel({
-    pool,
-    routeKey,
-    tokens,
-    access: (config) =>
-      createAccess({
-        ...config,
-        auth: {
-          issuer,
-          audience,
-          jwksUrl: `${issuer}/.well-known/jwks.json`,
-          fetch: async () => service.handler(new Request(`${issuer}/.well-known/jwks.json`)),
-        },
-      }),
-    writeRate: limiter,
-  });
-  const scopes = [...actionCatalogue(kernel).keys()].filter((scope) => scope !== 'media:complete');
-  const registration = createRegistrationProofBindings({ pool, referenceKeys: tokens });
-  const { ports: registrationPorts } = createRegistrationPorts({
-    pool,
-    authPool,
-    routeKey,
-    referenceKeys: tokens,
-  });
-  host = await createAuthHost({
-    database: authPool,
-    systemDatabasePool: authPool,
-    issuer,
-    audience,
-    secret: 'realm-votes-http-auth-persistent-secret-32bytes',
-    signing: { activeKid: signingKey.kid, privateKeys: [signingKey] },
-    trustedAccess: createAuthBindings({
-      pool,
-      ...registration,
-      verifyPendingIdentity: registration.verifyNativePendingIdentity,
-    }),
-    access: registrationPorts,
-    stagingKey: new Uint8Array(32).fill(98),
-    maintenanceSchedule: '0 0 1 1 *',
-    executorId: 'realm-votes-http-executor',
-  });
-  service = host.service;
-  await service.internal.registerClient({ clientId: 'realm-votes-http-client', firstParty: true, scopes });
-  await host.start();
-  governance = await person('votes_http_governance', scopes);
-  contextAuthor = await person('votes_http_context', scopes);
-  reader = await person('votes_http_reader', scopes);
-  manager = await person('votes_http_manager', scopes);
-  refuser = await person('votes_http_refuser', scopes);
-  outsider = await person('votes_http_outsider', scopes);
-  await bootstrapGovernance(pool, governance.accountId);
-  await bootstrapRelease(pool, bundledRelease);
+  system = await openRealmHost({ name: 'realm-votes-http', domain: 'realm-votes-http', key: 96 });
+  governance = await system.person('votes_http_governance');
+  contextAuthor = await system.person('votes_http_context');
+  reader = await system.person('votes_http_reader');
+  manager = await system.person('votes_http_manager');
+  refuser = await system.person('votes_http_refuser');
+  outsider = await system.person('votes_http_outsider');
+  await system.bootstrap(governance.accountId);
   await grant(contextAuthor.accountId, ['context:create']);
   const context = await call('POST', '/v1/contexts', {
     bearer: contextAuthor.bearer,
@@ -192,13 +86,7 @@ beforeAll(async () => {
   classificationContext = (context.value as { context: { id: string } }).context;
 }, 120_000);
 
-afterAll(async () => {
-  await host?.stop();
-  if (!host) await authPool?.end();
-  if (authDatabaseName) await dropTestDatabase(admin!, authDatabaseName);
-  await pool?.end();
-  await admin?.end();
-});
+afterAll(() => system?.close());
 
 test.serial('a Realm read returns its votes', async () => {
   await grant(reader.accountId, ['realm:create']);
@@ -261,7 +149,7 @@ test.serial(
       realm: { like: 1, sad: -1 },
       revision: { like: 1, sad: -1 },
     });
-    const createdEvent = await admin.query<{ data: unknown }>(
+    const createdEvent = await system.admin.query<{ data: unknown }>(
       `SELECT data FROM core.outbox WHERE subject = $1 AND type = 'com.rezics.community.realm.created.v1'`,
       [realm.realmId],
     );
@@ -313,7 +201,7 @@ test.serial(
     expect(read.response.status).toBe(200);
     expect(read.value).toEqual({ realm: carried });
 
-    const updated = await admin.query<{ data: unknown }>(
+    const updated = await system.admin.query<{ data: unknown }>(
       `SELECT data FROM core.outbox
        WHERE subject = $1 AND type = 'com.rezics.community.realm.updated.v1'
        ORDER BY position, event_seq`,
