@@ -183,6 +183,10 @@ current ancestors while an old frozen link retains its original body. Modified a
 link. Normal activation uses the application Router; Back/Forward restores URL coordinates, prepares admission again
 and rereads through the native source. Reader state never stores a previous body or outline rows in browser history.
 
+If a chapter is no longer readable, the reader can open the root contents of that release or choose the
+current contents. Either action drops the failed chapter selection and its old page coordinates. The reader
+checks the chosen release again before showing any entries. The Books catalogue remains available as an exit.
+
 Both the standalone publication chooser and inline Subject Contents carry the discovery window into the chapter,
 including when the only publication opens automatically. Nested branches keep that window separate from their own
 contents cursor. The admitted chapter offers Discussion for the associated work, including for original writing
@@ -397,11 +401,15 @@ and restore its existing block identity together with its authored language and 
 article once, below the app header and any visible checkpoint controls, choosing the innermost block at the viewport's reading edge or
 the first visible block below it. It does not scan the global document or retain an anchor index. The initial private
 checkpoint observation may restore once, after the renderer mounts, only when the prepared viewer remains current,
-resume is available, catalogue, release, occurrence, source, revision and digest match the admitted body, and its anchor exists
+resume is available, catalogue, release, occurrence, language, source, revision and digest match the admitted body, and its anchor exists
 and is rendered. Restoration scrolls instantly below the header and any pinned checkpoint controls without focusing. User wheel, touch, pointer,
 scroll-key input or a changed viewport cancels the pending restoration; ordinary initial navigation focus settles
 before the restore frame. Missing/hidden anchors, old null positions and stale exact coordinates leave normal
 chapter navigation usable. No observer waits for a missing anchor and later readback never moves the reader.
+
+For a checkpoint saved without a language key, Library resolves the canonical language of that exact
+published occurrence. The reader only restores the position in that language, even if another translation
+uses identical bytes.
 
 Resume opens the same saved publication and occurrence through ordinary current Content admission. Library and
 Resume links contain only their existing public coordinates; private block IDs and offsets never enter a URL,
