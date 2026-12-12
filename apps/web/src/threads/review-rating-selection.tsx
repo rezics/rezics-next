@@ -69,33 +69,54 @@ export function ReviewRatingSelection(props: Props) {
   const currentRealm = realmOnPage ?? chosenRealm;
   const visit = useThreadCreationVisit();
   const current = () => !props.disabled && visit.isEditable();
+  function select(vote: VoteCitation, question: ReviewRatingQuestionChoice) {
+    if (!current() || question.retired || vote.questionId !== question.id) return;
+    const existing = props.value.findIndex((item) => item.questionId === vote.questionId);
+    if (existing < 0 && props.value.length >= (props.limit ?? 5)) return;
+    if (existing >= 0 && props.value[existing]!.revision >= vote.revision) return;
+    setLabels((previous) => ({ ...previous, [vote.questionId]: question }));
+    props.onChange(
+      existing < 0 ? [...props.value, vote] : props.value.map((item, i) => (i === existing ? vote : item)),
+    );
+  }
+
   const id = useId();
   return (
     <div className="space-y-3">
       {props.value.length ? (
         <ul className="space-y-2">
           {props.value.map((vote) => (
-            <li className="flex min-w-0 items-center justify-between gap-3" key={vote.questionId}>
-              <span className="min-w-0 break-words text-sm">
-                {citationLabel(
-                  labels[vote.questionId],
-                  vote.questionId === STANDARD_QUESTION_ID ? m.review_rating_global() : m.thread_provenance_rating(),
-                )}{' '}
-                ·{' '}
-                {citationScore(vote, labels[vote.questionId], getLocale()) ??
-                  m.discussion_provenance_details_rating_units({ units: String(vote.units) })}
-              </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                type="button"
-                disabled={props.disabled}
-                onClick={() => {
-                  if (current()) props.onChange(props.value.filter((row) => row.questionId !== vote.questionId));
-                }}
-              >
-                {m.review_rating_remove()}
-              </Button>
+            <li key={vote.questionId} className="min-w-0">
+              <div className="flex items-center justify-between gap-3">
+                <span className="min-w-0 break-words text-sm">
+                  {citationLabel(
+                    labels[vote.questionId],
+                    vote.questionId === STANDARD_QUESTION_ID ? m.review_rating_global() : m.thread_provenance_rating(),
+                  )}{' '}
+                  ·{' '}
+                  {citationScore(vote, labels[vote.questionId], getLocale()) ??
+                    m.discussion_provenance_details_rating_units({ units: String(vote.units) })}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  disabled={props.disabled}
+                  onClick={() => {
+                    if (current()) props.onChange(props.value.filter((row) => row.questionId !== vote.questionId));
+                  }}
+                >
+                  {m.review_rating_remove()}
+                </Button>
+              </div>
+              {!props.disabled ? (
+                <CitationCheck
+                  key={JSON.stringify([props.subjectId, vote.units, vote.revision])}
+                  subjectId={props.subjectId}
+                  selected={vote}
+                  onReplace={select}
+                />
+              ) : null}
             </li>
           ))}
         </ul>
@@ -144,15 +165,7 @@ export function ReviewRatingSelection(props: Props) {
             {...props}
             realm={realm}
             realmLabel={currentRealm?.label}
-            onSelect={(vote, question) => {
-              if (!current()) return;
-              const existing = props.value.findIndex((item) => item.questionId === vote.questionId);
-              if (existing < 0 && props.value.length >= (props.limit ?? 5)) return;
-              setLabels((previous) => ({ ...previous, [vote.questionId]: question }));
-              props.onChange(
-                existing < 0 ? [...props.value, vote] : props.value.map((item, i) => (i === existing ? vote : item)),
-              );
-            }}
+            onSelect={select}
           />
           <a
             className="text-sm underline underline-offset-4"
@@ -165,6 +178,85 @@ export function ReviewRatingSelection(props: Props) {
         </div>
       ) : null}
     </div>
+  );
+}
+
+function CitationCheck({
+  subjectId,
+  selected,
+  onReplace,
+}: {
+  subjectId: string;
+  selected: VoteCitation;
+  onReplace: (vote: VoteCitation, question: ReviewRatingQuestionChoice) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [result, setResult] = useState<{ question: ReviewRatingQuestionChoice; vote: VoteCitation | null } | null>();
+  const { questionId } = selected;
+  useEffect(() => {
+    if (!open) return;
+    const abort = new AbortController();
+    const signal = abort.signal;
+    void Promise.all([
+      readReviewRatingQuestion({ data: { questionId }, signal }),
+      readCurrentReviewVote({ data: { subjectId, questionId }, signal }),
+    ]).then(
+      ([question, vote]) => {
+        if (signal.aborted) return;
+        setResult(question && !isCurrentReviewVoteUnavailable(vote) ? { question, vote } : null);
+      },
+      () => {
+        if (!signal.aborted) setResult(null);
+      },
+    );
+    return () => abort.abort();
+  }, [open, subjectId, questionId]);
+
+  const vote = result?.vote;
+  const score = vote && citationScore(vote, result?.question, getLocale());
+  return (
+    <details
+      className="text-sm"
+      onToggle={(event) => {
+        if (!event.currentTarget.open) setResult(undefined);
+        setOpen(event.currentTarget.open);
+      }}
+    >
+      <summary className="cursor-pointer underline underline-offset-4">{m.library_my_ratings_review_original()}</summary>
+      {open ? (
+        <div className="space-y-1 py-2" role="status">
+          {result?.question.retired ? <p>{m.subject_community_retired_question()}</p> : null}
+          {result === undefined ? (
+            <p>{m.subject_rating_control_reading()}</p>
+          ) : !result ? (
+            <p>{m.library_my_ratings_review_failed()}</p>
+          ) : !vote ? (
+            <p>{m.library_my_ratings_review_missing()}</p>
+          ) : vote.units === selected.units && vote.revision === selected.revision ? (
+            <p>{m.review_rating_matches()}</p>
+          ) : score ? (
+            <>
+              <p>{m.library_my_ratings_review_current({ value: score })}</p>
+              <p>
+                {m.review_rating_revisions({ before: String(selected.revision), after: String(vote.revision) })}
+              </p>
+              {!result.question.retired && vote.revision > selected.revision ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-auto whitespace-normal"
+                  onClick={() => onReplace(vote, result.question)}
+                >
+                  {m.review_rating_replace()}
+                </Button>
+              ) : null}
+            </>
+          ) : (
+            <p>{m.rating_population_unavailable()}</p>
+          )}
+        </div>
+      ) : null}
+    </details>
   );
 }
 
@@ -190,6 +282,7 @@ function QuestionSelection({
   const fixed = realm && !options.first && !options.page?.next && choices.length === 1 ? choices[0] : undefined;
   const choiceOnPage = choices.find((row) => row.id === chosen?.id);
   const choice = fixed ?? choiceOnPage ?? chosen;
+  const selected = value.find((row) => row.questionId === choice?.id);
   useEffect(() => {
     if (!choice || disabled) return;
     const abort = new AbortController();
@@ -207,7 +300,7 @@ function QuestionSelection({
         if (!abort.signal.aborted) setRead({ id: choice.id, vote: null, failed: true });
       });
     return () => abort.abort();
-  }, [choice?.id, subjectId, disabled, attempt]);
+  }, [choice?.id, subjectId, disabled, attempt, selected?.revision]);
   const question = choice?.scale
     ? {
         id: choice.id,
@@ -217,8 +310,7 @@ function QuestionSelection({
         ...(choice.realmId && realmLabel ? { realmLabel } : {}),
       }
     : undefined;
-  const current = read && choice && read.id === choice.id ? read : null;
-  const selected = value.find((row) => row.questionId === choice?.id);
+  const current = !disabled && read && choice && read.id === choice.id ? read : null;
   return (
     <div className="space-y-2">
       {fixed ? (
@@ -253,7 +345,7 @@ function QuestionSelection({
           disabled={
             disabled ||
             (!selected && value.length >= limit) ||
-            (selected?.units === current.vote.units && selected?.revision === current.vote.revision)
+            (selected !== undefined && selected.revision >= current.vote.revision)
           }
           onClick={() => {
             if (current.vote) onSelect(current.vote, question);
@@ -263,7 +355,15 @@ function QuestionSelection({
         </Button>
       ) : null}
       {choice ? (
-        <Button type="button" variant="link" disabled={disabled} onClick={() => setAttempt((n) => n + 1)}>
+        <Button
+          type="button"
+          variant="link"
+          disabled={disabled}
+          onClick={() => {
+            setRead(undefined);
+            setAttempt((n) => n + 1);
+          }}
+        >
           {m.library_my_ratings_review_original()}
         </Button>
       ) : null}
