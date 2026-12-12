@@ -428,11 +428,10 @@ test('search precedes the type list, rows keep one browse action, and personal d
   const personal = root.querySelector('[data-slot="book-catalogue-personal"]')!;
   expect(search.compareDocumentPosition(types) & Node.DOCUMENT_POSITION_FOLLOWING).toBeGreaterThan(0);
   expect(types.compareDocumentPosition(personal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeGreaterThan(0);
-  expect(search.className).toContain('flex-wrap');
-  expect(types.className).toContain('divide-y');
   expect(search.querySelector('input[name="type"]')?.getAttribute('value')).toBe('schema:Book');
   const book = types.querySelector('[data-book-type="schema:Book"]')!;
   expect(book.querySelector('h2')?.textContent).toBe(long);
+  expect(book.querySelector('a')?.textContent).toContain(long);
   expect(book.querySelector('p')?.textContent).toBe(`${long} 解説`);
   expect([...book.querySelectorAll('a')].map((link) => link.getAttribute('href'))).toEqual([
     bookDiscoveryHref('ja', 'schema:Book'),
@@ -475,6 +474,8 @@ test.each(locales)(
     ]);
     for (const type of bookCatalogueTypes) {
       const row = host.querySelector(`[data-book-type="${type}"]`)!;
+      expect(row.querySelector('h2')?.lang).toBe(locale);
+      expect(row.querySelector('h2')?.textContent).not.toBe(type);
       const browse = [...row.querySelectorAll<HTMLAnchorElement>('a')];
       expect(browse.map((link) => link.getAttribute('href'))).toEqual([bookDiscoveryHref(locale, type)]);
       expect(browse[0]!.target === '_blank' && browse[0]!.rel.includes('noopener')).toBe(true);

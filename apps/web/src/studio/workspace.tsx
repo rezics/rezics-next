@@ -1375,25 +1375,29 @@ function StudioWorkbenchVisit({
                   {input.publicationUnavailableReason ?? m.studio_release_unavailable({}, options)}
                 </p>
               ) : null}
-              <WorkbenchRegion
-                title={copy.publication}
-                attention={
-                  Boolean(state.review || state.published) ||
-                  state.operation === 'review' ||
-                  state.operation === 'withdraw-review'
-                }
-              >
-                <p className="studio-help">{m.studio_workspace_private_help({}, options)}</p>
-                {publicationTools}
-                <StudioPublication controller={controller} state={state} />
-                {hostedReleaseReader ? (
-                  <HostedReleaseReaderLink
-                    binding={hostedReleaseReader}
-                    publication={state.currentBookPublication}
-                    selected={exact}
-                  />
-                ) : null}
-              </WorkbenchRegion>
+              {!input.publicationUnavailableReason || publicationTools || hostedReleaseReader ? (
+                <WorkbenchRegion
+                  title={copy.publication}
+                  attention={
+                    Boolean(state.review || state.published) ||
+                    state.operation === 'review' ||
+                    state.operation === 'withdraw-review'
+                  }
+                >
+                  <p className="studio-help">{m.studio_workspace_private_help({}, options)}</p>
+                  {publicationTools}
+                  {!input.publicationUnavailableReason ? (
+                    <StudioPublication controller={controller} state={state} />
+                  ) : null}
+                  {hostedReleaseReader ? (
+                    <HostedReleaseReaderLink
+                      binding={hostedReleaseReader}
+                      publication={state.currentBookPublication}
+                      selected={exact}
+                    />
+                  ) : null}
+                </WorkbenchRegion>
+              ) : null}
             </div>
           ) : null}
         </div>

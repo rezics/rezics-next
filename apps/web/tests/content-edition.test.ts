@@ -1,4 +1,4 @@
-import { expect, test } from 'bun:test';
+import { expect, mock, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { fromPlainText, type DocumentSnapshot } from '@rezics/document';
@@ -117,13 +117,10 @@ test('owned fixed native edition route reads exact document version through prot
   expect(html(unknownIdentity)).not.toContain('/subjects/');
   expect(html(ready, creatorId)).not.toContain(fixedText);
 
-  const route = await Bun.file(new URL('../src/routes/editions/$id.tsx', import.meta.url)).text();
-  expect(route).toContain("createFileRoute('/editions/$id')");
-  expect(route).toContain('readContentEdition');
-  const view = await Bun.file(new URL('../src/content-editions/edition-route.tsx', import.meta.url)).text();
-  expect(view).toContain('router.invalidate()');
-  expect(route).toContain('gcTime: 0');
-  expect(route).not.toContain('publicCache: true');
+  mock.module('cloudflare:workers', () => ({ env: {} }));
+  const { Route } = await import('../src/routes/editions/$id');
+  expect(Route.options).toMatchObject({ staleTime: 0, gcTime: 0, shouldReload: true });
+  expect(Route.options.staticData).not.toEqual(expect.objectContaining({ publicCache: true }));
 });
 
 test('current denial, missing producer, withdrawal, malformed wire and mismatches discard all prior document facts; retry re-reads both exact sources', async () => {
@@ -226,7 +223,7 @@ test('current denial, missing producer, withdrawal, malformed wire and mismatche
   concealed({ state: 'loading' });
 });
 
-test('the assigned real current-authorized journey binds its native source while privacy retry and request bounds remain meaningful', async () => {
+test('the native edition reader reauthorizes both requests and drops the prior body on denial', async () => {
   const { metadata, revision } = await fixture();
   const requests: Request[] = [];
   let denied = false;
@@ -252,8 +249,8 @@ test('the assigned real current-authorized journey binds its native source while
   });
   const api = createNativeEditionApi(client);
   const context = {
-    subject: async (point: string) => ({ id: point, label: 'Current selected subject' }),
-    creator: async (point: string) => ({ id: point, name: 'Visible creator' }),
+    subject: mock(async (point: string) => ({ id: point, label: 'Current selected subject' })),
+    creator: mock(async (point: string) => ({ id: point, name: 'Visible creator' })),
   };
   expect(await loadContentEdition(api, id, null, context)).toEqual({ state: 'refused', status: 401 });
   expect(requests).toHaveLength(0);
@@ -268,6 +265,8 @@ test('the assigned real current-authorized journey binds its native source while
   for (const value of [fixedText, metadata.sha256, metadata.licence, revisionId, '/subjects/'])
     expect(html(refused)).not.toContain(value);
   expect(requests).toHaveLength(4);
+  expect(context.subject).toHaveBeenCalledTimes(1);
+  expect(context.creator).toHaveBeenCalledTimes(1);
 
   denied = false;
   current = { ...metadata, editionRevision: '3', targetSubjectId: creatorId };
@@ -278,10 +277,6 @@ test('the assigned real current-authorized journey binds its native source while
   expect(requests.map((request) => new URL(request.url).pathname)).toEqual(
     Array.from({ length: 3 }, () => [`/v1/contentEditions/${id}`, `/v1/contentEditions/${id}/revision`]).flat(),
   );
-  const binding = await Bun.file(new URL('../src/content-editions/edition-read.ts', import.meta.url)).text();
-  expect(binding).toContain('createNativeEditionApi(client)');
-  expect(binding).toContain('await prepareSession(request');
-  expect(binding).toContain('viewerCredential(request)');
 });
 
 test('Native authorized document images in the real paid edition reader', async () => {

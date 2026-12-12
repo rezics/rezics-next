@@ -102,7 +102,16 @@ export function HostedBookCheckpoint({
     const request = {};
     owner.read = request;
     setReading((previous) =>
-      previous?.owner === owner ? { ...previous, observation: null, device: null, choice: null } : previous,
+      previous?.owner === owner
+        ? {
+            ...previous,
+            observation: null,
+            device: null,
+            choice: null,
+            outcome:
+              previous.outcome?.state === 'saved' || previous.outcome?.state === 'cleared' ? null : previous.outcome,
+          }
+        : previous,
     );
     const signal = owner.controller.signal;
     const [serverRead, deviceRead] = await Promise.allSettled([
@@ -366,9 +375,9 @@ export function HostedBookCheckpoint({
           : m.book_reader_checkpoint_intent_clear({ chapter: context.title }, options)
         : null;
   const observed =
-    value?.state === 'saved' && value.resume.availability === 'available'
-      ? m.book_reader_checkpoint_observed_saved({ chapter: value.resume.title }, options)
-      : outcome && value?.state === 'none'
+    context && resume
+      ? m.book_reader_checkpoint_observed_saved({ chapter: resume.title }, options)
+      : context && value?.state === 'none'
         ? m.book_reader_checkpoint_observed_none({}, options)
         : null;
   const replay = owner.intent

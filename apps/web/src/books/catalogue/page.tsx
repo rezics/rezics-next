@@ -19,18 +19,15 @@ const bookKinds = {
   'bf:Instance': { label: m.library_copy_edition, Icon: BookCopy },
 };
 
-function choiceLabel(choice: BookCatalogueChoice, locale: string) {
-  if (choice.label && choice.label !== choice.type) return choice.label;
-  return bookKinds[choice.type].label({}, { locale: locale as never });
-}
+type NamedChoice = BookCatalogueChoice & { label: string };
 
 const browseClass = cn(
   buttonVariants({ variant: 'outline' }),
-  'h-auto min-h-7 max-w-full shrink justify-center whitespace-normal [overflow-wrap:anywhere]',
+  'h-auto min-h-11 max-w-full shrink justify-center whitespace-normal [overflow-wrap:anywhere] sm:min-h-7',
 );
 
 /** Submit the exact released Type to Search's canonical route; Search admits the query. */
-function BookSearch({ locale, choices }: { locale: string; choices: readonly BookCatalogueChoice[] }) {
+function BookSearch({ locale, choices }: { locale: string; choices: readonly NamedChoice[] }) {
   const queryId = useId();
   const typeId = useId();
   const options = { locale: locale as never };
@@ -54,7 +51,7 @@ function BookSearch({ locale, choices }: { locale: string; choices: readonly Boo
           defaultValue={choices[0]!.type}
           items={choices.map((choice) => ({
             value: choice.type,
-            label: <span lang={choice.language ?? undefined}>{choiceLabel(choice, locale)}</span>,
+            label: <span lang={choice.language ?? undefined}>{choice.label}</span>,
           }))}
         >
           <SelectTrigger id={typeId} className="w-full">
@@ -64,14 +61,14 @@ function BookSearch({ locale, choices }: { locale: string; choices: readonly Boo
             <SelectGroup>
               {choices.map((choice) => (
                 <SelectItem key={choice.type} value={choice.type}>
-                  <span lang={choice.language ?? undefined}>{choiceLabel(choice, locale)}</span>
+                  <span lang={choice.language ?? undefined}>{choice.label}</span>
                 </SelectItem>
               ))}
             </SelectGroup>
           </SelectContent>
         </Select>
       </Field>
-      <Button className="h-auto min-h-7 w-full min-w-0 whitespace-normal sm:w-auto" type="submit">
+      <Button className="h-auto min-h-11 w-full min-w-0 whitespace-normal sm:min-h-7 sm:w-auto" type="submit">
         {m.nav_search({}, options)}
         <span className="sr-only"> — {m.books_catalogue_new_tab({}, options)}</span>
       </Button>
@@ -79,9 +76,8 @@ function BookSearch({ locale, choices }: { locale: string; choices: readonly Boo
   );
 }
 
-function TypeRow({ locale, choice }: { locale: string; choice: BookCatalogueChoice }) {
+function TypeRow({ locale, choice }: { locale: string; choice: NamedChoice }) {
   const options = { locale: locale as never };
-  const title = choiceLabel(choice, locale);
   const { Icon } = bookKinds[choice.type];
   return (
     <li
@@ -96,7 +92,7 @@ function TypeRow({ locale, choice }: { locale: string; choice: BookCatalogueChoi
           className="text-lg font-semibold tracking-tight [overflow-wrap:anywhere]"
           lang={choice.language ?? undefined}
         >
-          {title}
+          {choice.label}
         </h2>
         {choice.state === 'ready' ? (
           choice.description ? (
@@ -123,7 +119,9 @@ function TypeRow({ locale, choice }: { locale: string; choice: BookCatalogueChoi
           rel="noopener"
         >
           {m.books_catalogue_browse({}, options)} <ArrowUpRight aria-hidden="true" />
-          <span className="sr-only"> — {m.books_catalogue_new_tab({}, options)}</span>
+          <span className="sr-only">
+            <bdi lang={choice.language ?? undefined}>{choice.label}</bdi> — {m.books_catalogue_new_tab({}, options)}
+          </span>
         </a>
       ) : null}
     </li>
@@ -140,20 +138,20 @@ export function BookCataloguePage({
   readIsbn?: ReadBookIsbn;
 }) {
   const options = { locale: locale as never };
-  const ready = choices.filter((choice) => choice.state === 'ready');
+  const named = choices.map((choice): NamedChoice =>
+    choice.label && choice.label !== choice.type
+      ? { ...choice, label: choice.label }
+      : { ...choice, label: bookKinds[choice.type].label({}, options), language: locale },
+  );
+  const ready = named.filter((choice) => choice.state === 'ready');
   const isbnLocale = locales.find((candidate) => candidate === locale);
   return (
     <section className="mx-auto min-w-0 max-w-3xl space-y-5" data-slot="book-catalogue">
-      <header className="space-y-3">
-        <PageHeading>{m.books_catalogue_title({}, options)}</PageHeading>
-        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-          {m.books_catalogue_intro({}, options)}
-        </p>
-      </header>
+      <PageHeading>{m.books_catalogue_title({}, options)}</PageHeading>
       {ready.length > 0 && <BookSearch key={ready.map(({ type }) => type).join('|')} locale={locale} choices={ready} />}
       {readIsbn && isbnLocale && <BookIsbnIntake locale={isbnLocale} read={readIsbn} />}
       <ul className="min-w-0 divide-y border-y" data-slot="book-catalogue-types">
-        {choices.map((choice) => (
+        {named.map((choice) => (
           <TypeRow key={choice.type} locale={locale} choice={choice} />
         ))}
       </ul>
@@ -162,14 +160,15 @@ export function BookCataloguePage({
           {m.books_catalogue_retry({}, options)}
         </a>
       )}
-      <div className="space-y-3 pt-1" data-slot="book-catalogue-personal">
-        <ul className="flex min-w-0 flex-col">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1" data-slot="book-catalogue-personal">
+        <h2 className="text-sm font-medium">{m.library_shelf_private({}, options)}</h2>
+        <ul className="flex min-w-0 flex-wrap items-center gap-y-1">
           {ready.map((choice) => (
             <li key={choice.type} className="min-w-0">
               <BookShelfLink
                 locale={locale}
                 type={choice.type}
-                label={choiceLabel(choice, locale)}
+                label={choice.label}
                 language={choice.language ?? null}
               />
             </li>

@@ -172,13 +172,7 @@ function InstalledPublication({ controller, scenario }: { controller: StudioCont
   }, [controller]);
   return (
     <main className="studio-workspace mx-auto w-full max-w-5xl min-w-0 space-y-5 px-4 py-6 sm:px-8">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-semibold">Coastal letters · Article publication</h1>
-        <p role="note" className="max-w-prose text-sm text-muted-foreground">
-          Illustrative frozen reviews in the real Studio publication panel. Supplied labels and outcomes do not
-          establish native author-to-reader acceptance.
-        </p>
-      </header>
+      <h1 className="text-2xl font-semibold">Coastal letters · Article publication</h1>
       {scenario === 'replacement' ? (
         <Button
           type="button"
@@ -258,9 +252,10 @@ export const MissingOptionalPresentation: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { name: 'A coastline worth keeping' });
-    await expect(canvas.getAllByText(m.studio_article_unnamed_destination())).toHaveLength(2);
-    await userEvent.click(canvas.getAllByText(m.studio_article_destination_id())[0]!);
-    await expect(canvas.getAllByText(boardId)[0]).toBeVisible();
+    const decision = within(canvas.getByRole('region', { name: m.studio_article_decision() }));
+    await expect(decision.getByText(m.studio_article_unnamed_destination())).toBeVisible();
+    await userEvent.click(decision.getByText(m.studio_article_destination_id()));
+    await expect(decision.getByText(boardId)).toBeVisible();
     await expect(canvas.queryByText('Coastal field notes')).toBeNull();
   },
 };

@@ -93,14 +93,17 @@ export function HostedBookCheckpointControls({
   return (
     <section
       ref={controlsRef}
-      aria-label={m.book_reader_checkpoint_title({}, options)}
+      aria-labelledby={`${resultId}-heading`}
       className="flex min-w-0 max-w-full flex-wrap items-center gap-x-2"
     >
-      <h2 className="sr-only">{m.book_reader_checkpoint_title({}, options)}</h2>
+      <h2 id={`${resultId}-heading`} className="sr-only">
+        {m.book_reader_checkpoint_title({}, options)}
+      </h2>
       <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1" aria-busy={busy}>
         {resume ? (
           <a
             href={resume.href}
+            aria-describedby={`${resultId}-chapter`}
             className={buttonVariants({ variant: chapter ? 'ghost' : 'outline', className: control })}
             onClick={(event) => {
               if (!isCurrent()) event.preventDefault();
@@ -136,7 +139,7 @@ export function HostedBookCheckpointControls({
             </NativeDisclosureSummary>
             <div className="grid min-w-0 justify-items-start gap-2 border-s ps-3 pb-2 [overflow-wrap:anywhere]">
               {resume ? (
-                <p className="max-w-prose leading-relaxed">
+                <p id={`${resultId}-chapter`} className="max-w-prose leading-relaxed">
                   <bdi>{resume.title}</bdi>
                 </p>
               ) : null}

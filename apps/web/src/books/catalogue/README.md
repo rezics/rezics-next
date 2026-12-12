@@ -9,10 +9,12 @@ shell, including phone navigation. Interface copy covers all eight launch locale
 BookSeries and Edition separately, using the exact released `schema:Book`, `schema:BookSeries` and `bf:Instance`
 identities. Each choice reads its current descriptor through the existing definitions directory. Missing and
 unavailable descriptors remain visible without an actionable catalogue or shelf destination; a failed read can
-reload the same three choices. Supplied labels and descriptions retain their language. An absent label uses the
-exact type reference.
+reload the same three choices. Supplied labels and descriptions retain their language. A missing or technical label
+falls back to the localized display name for the type.
 
-Decision: the production Book catalogue is a search-first reading surface. Search is the first interactive group; released Types follow as one compact separator list with title, concise descriptor context and a single Browse action; personal shelves and Continue sit after that list with the new-tab return note, so rows never carry an action bar.
+Search comes first. Each released type has one Browse link with its name in the accessible label.
+The private Library group below lists each ready type once and keeps Continue available even when
+all descriptors are unavailable. Search and Library links announce that they open a new tab.
 
 ## Discovery and reading
 
@@ -24,7 +26,7 @@ The entry does not imply that an available definition makes Search's production 
 
 The query and released Type use the shared Field, Input and Select primitives. Only admitted ready Types enter the
 named form field. Replacing that finite choice set starts a new selector, so a previously selected unavailable Type
-cannot remain as a hidden form value. A descriptor without a title keeps the exact Type reference as its label.
+cannot remain as a hidden form value.
 
 The installed Search recovery distinguishes a row-sparse page, whose native continuation remains usable, from an
 empty continuable page, which offers an explicit restart. That restart retains the admitted query, Type, filters and
