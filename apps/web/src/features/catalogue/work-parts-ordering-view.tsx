@@ -162,7 +162,6 @@ export function WorkPartsOrderingBoard({
       <ContentItemHeading id={titleId} level={2} className="font-sans text-lg font-semibold">
         {m.work_parts_order_title({}, o)}
       </ContentItemHeading>
-      <p className="text-sm text-muted-foreground">{m.work_parts_order_intro({}, o)}</p>
       <p className="text-sm text-muted-foreground">{m.work_parts_order_partial({}, o)}</p>
       <p className="text-sm text-muted-foreground">{m.work_parts_order_limit({ count: orderingLimit }, o)}</p>
       {!!page.length && (

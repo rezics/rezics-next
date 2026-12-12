@@ -634,10 +634,7 @@ export function MusicReleaseWindow({
           ) : null}
         </section>
       ) : null}
-      <div className="space-y-2 text-sm text-muted-foreground">
-        <p>{m.music_release_scope({}, o)}</p>
-        <p>{m.music_release_return({}, o)}</p>
-      </div>
+      <p className="text-sm text-muted-foreground">{m.music_release_return({}, o)}</p>
     </div>
   );
 }

@@ -421,7 +421,6 @@ function ArcWindow({
                       aria-label={m.arc_reader_inspect({}, o)}
                       className="min-w-0 space-y-3 border-t border-border pt-4"
                     >
-                      <p className="text-sm text-muted-foreground">{m.arc_reader_evidence_scope({}, o)}</p>
                       <ArcEvidence {...{ row, page, locale }} link={Link} />
                     </section>
                   )}

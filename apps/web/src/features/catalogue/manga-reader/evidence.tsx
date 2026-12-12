@@ -176,9 +176,6 @@ export function MangaOccurrenceEvidence({
         </dl>
       </details>
       <div className="min-w-0 space-y-2 border-t border-border pt-4">
-        <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-          {m.manga_reader_correction_scope({}, o)}
-        </p>
         <CorrectionLink
           href={mangaCorrectionAddress(holder, locale)}
           className={`${action} max-w-full [overflow-wrap:anywhere]`}
