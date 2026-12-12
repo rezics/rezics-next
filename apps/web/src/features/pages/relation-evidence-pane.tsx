@@ -1,15 +1,17 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { CandidateValue } from './scalar-value';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { m } from '../../paraglide/messages.js';
+import { getLocale, isLocale } from '../../paraglide/runtime.js';
 import { browserObservation } from '../../session/observation';
 import { qualifiedNotes } from './qualified-relations';
 import { loadRelationEvidence } from './relation-evidence-actions';
 import type { RelationEvidenceAddress, RelationEvidenceRead } from './relation-evidence';
-import type { Stmt } from './shared';
 
-const actionClass = 'min-h-11 min-w-11 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const actionClass = 'h-auto min-h-11 min-w-11 max-w-full whitespace-normal [overflow-wrap:anywhere]';
 type Reader = (address: RelationEvidenceAddress, signal: AbortSignal) => Promise<RelationEvidenceRead>;
 type Page = Extract<RelationEvidenceRead, { kind: 'ready' }>;
 type Failure = Exclude<RelationEvidenceRead, Page>['kind'];
@@ -18,11 +20,13 @@ type State = { page?: Page; pending: boolean; failure?: Failure; cursor?: string
 /** The reader lifetime includes replacement with the same account and navigation to another relation window. */
 export function RelationEvidencePane({
   address,
+  relationLabel,
   locale,
   close,
   visit,
 }: {
   address: RelationEvidenceAddress;
+  relationLabel?: string | undefined;
   locale: string;
   close: string;
   visit: string;
@@ -35,6 +39,7 @@ export function RelationEvidencePane({
     <RelationEvidenceWindow
       key={JSON.stringify([visit, address, locale, session.state === 'signed-in' ? session.observation.id : null])}
       address={address}
+      relationLabel={relationLabel}
       locale={locale}
       close={close}
       isCurrent={() => observation.getSnapshot() === session}
@@ -45,18 +50,21 @@ export function RelationEvidencePane({
 
 export function RelationEvidenceWindow({
   address,
+  relationLabel,
   locale,
   close,
   isCurrent,
   read,
 }: {
   address: RelationEvidenceAddress;
+  relationLabel?: string | undefined;
   locale: string;
   close: string;
   isCurrent: () => boolean;
   read: Reader;
 }) {
   const [state, setState] = useState<State>({ pending: true });
+  useLoadingFeedback(state.pending && !!state.page);
   const latest = useRef({ address, isCurrent, read });
   latest.current = { address, isCurrent, read };
   const request = useRef<AbortController | null>(null);
@@ -95,21 +103,24 @@ export function RelationEvidenceWindow({
     };
   }, []);
 
-  const options = { locale: locale as never };
+  const options = { locale: isLocale(locale) ? locale : getLocale() };
   const action = cn(buttonVariants({ variant: 'outline' }), actionClass);
   return (
     <section
       data-slot="relation-evidence"
       aria-labelledby="relation-evidence-title"
       aria-busy={state.pending}
-      className="mt-8 min-w-0 space-y-4"
+      className="min-w-0 space-y-4 border-y py-5 wrap-anywhere"
     >
-      <h2 id="relation-evidence-title" className="text-2xl font-semibold tracking-tight">
-        {m.relation_evidence_title({}, options)}
-      </h2>
-      <a data-slot="relation-evidence-close" href={close} className={action}>
-        {m.relation_evidence_close({}, options)}
-      </a>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <h2 id="relation-evidence-title" className="text-2xl font-semibold tracking-tight">
+          {m.relation_evidence_title({}, options)}
+        </h2>
+        <a data-slot="relation-evidence-close" href={close} className={action}>
+          {m.relation_evidence_close({}, options)}
+        </a>
+      </div>
+      {state.page && relationLabel && <p className="font-medium">{relationLabel}</p>}
       {state.pending && <p role="status">{m.sources_loading({}, options)}</p>}
       {state.failure && (
         <p role="alert">
@@ -122,7 +133,7 @@ export function RelationEvidenceWindow({
       )}
       {state.page &&
         (state.page.candidates.length ? (
-          <ol className="space-y-4">
+          <ol className="divide-y divide-border">
             {state.page.candidates.map((candidate) => (
               <EvidenceCandidate key={candidate.id} candidate={candidate} locale={locale} />
             ))}
@@ -131,21 +142,26 @@ export function RelationEvidenceWindow({
           <p>{m.relation_evidence_empty({}, options)}</p>
         ) : null)}
       {!state.pending && state.failure && state.failure !== 'denied' && (
-        <button type="button" className={action} onClick={() => void load(state.cursor)}>
+        <Button type="button" variant="outline" className={actionClass} onClick={() => void load(state.cursor)}>
           {m.sources_retry({}, options)}
-        </button>
+        </Button>
       )}
       {!state.pending && !state.failure && state.page?.next && (
-        <button type="button" className={action} onClick={() => void load(state.page?.next ?? undefined)}>
+        <Button
+          type="button"
+          variant="outline"
+          className={actionClass}
+          onClick={() => void load(state.page?.next ?? undefined)}
+        >
           {m.subject_section_more({ label: m.relation_evidence_title({}, options) }, options)}
-        </button>
+        </Button>
       )}
     </section>
   );
 }
 
 function EvidenceCandidate({ candidate, locale }: { candidate: Page['candidates'][number]; locale: string }) {
-  const options = { locale: locale as never };
+  const options = { locale: isLocale(locale) ? locale : getLocale() };
   const decision = {
     accepted: m.relation_evidence_accepted,
     rejected: m.relation_evidence_rejected,
@@ -156,10 +172,8 @@ function EvidenceCandidate({ candidate, locale }: { candidate: Page['candidates'
     normal: m.candidate_rank_normal,
     deprecated: m.changes_rank_deprecated,
   };
-  const notes = qualifiedNotes(candidate.statement as unknown as Stmt, {}, locale);
-  const citations = candidate.statement.references
-    .map((group) => group.parts.flatMap((part) => (typeof part.value.content === 'string' ? [part.value.content] : [])))
-    .filter((group) => group.length);
+  const notes = qualifiedNotes(candidate.statement, {}, locale);
+  const citations = candidate.statement.references;
   const labels = [
     m.changes_revision({ revision: candidate.revision }, options),
     candidate.decision && decision[candidate.decision]({}, options),
@@ -167,24 +181,35 @@ function EvidenceCandidate({ candidate, locale }: { candidate: Page['candidates'
     candidate.retracted && m.candidate_retracted({}, options),
   ].filter(Boolean);
   return (
-    <li className="min-w-0 space-y-2" data-slot="relation-evidence-candidate">
+    <li className="min-w-0 space-y-2 py-4" data-slot="relation-evidence-candidate">
       <p className="font-medium">{labels.join(' · ')}</p>
       {notes.map((note, index) => (
         <p key={index} className="text-sm text-muted-foreground">
           {note.text}
         </p>
       ))}
-      {citations.length > 0 && (
-        <div className="space-y-1">
+      {citations.length ? (
+        <section className="space-y-2 text-sm" aria-label={m.sources_citations({}, options)}>
           <h3 className="font-medium">{m.sources_citations({}, options)}</h3>
-          <ul className="space-y-1">
+          <ol className="space-y-2">
             {citations.map((group, index) => (
-              <li key={index} className="break-words">
-                {group.join(' · ')}
+              <li
+                key={index}
+                className="min-w-0 space-y-1 border-s-2 border-border ps-3 [&_a]:underline [&_a]:underline-offset-4"
+              >
+                {group.parts.length
+                  ? group.parts.map((part, at) => (
+                      <div key={at}>
+                        <CandidateValue snak={part} related={{}} locale={locale} />
+                      </div>
+                    ))
+                  : m.value_reference_unavailable({}, options)}
               </li>
             ))}
-          </ul>
-        </div>
+          </ol>
+        </section>
+      ) : (
+        <p className="text-sm text-muted-foreground">{m.sources_no_citations({}, options)}</p>
       )}
     </li>
   );

@@ -1550,6 +1550,16 @@ Theme and locale also use globals; these fixtures make no native or visual appro
 
 ## Relation contributions
 
+The relation editor starts with its Subject and the admitted return. A signed-out visitor can sign in and come
+back to the same editor. Review names the selected relation, target and role when disclosed. Technical details
+retain the exact slot. Returning to the draft moves focus without changing the comparison or sending a command.
+
+Work Parts and Character Relationships keep each open draft independently reachable by a local number.
+Numbers are private to that mounted page and never become route operands. Work Parts links the current list
+to its addition form and active position review. The Character editor groups its selector by appearances,
+relationships and voice credits. After a group change, only the successful current stream supplies corrections.
+Unavailable fields stay in a separate disclosure. All existing holder, consent and command checks still apply.
+
 Decision: the public relation entry carries one closed `origin` observation with the admitted Subject, actual
 Context, optional admitted Realm, locale and one immediate public Subject return. It is visit intent only. The route
 checks its complete address against 2,048 characters and UTF-8 bytes, using the installed Subject return validator;
@@ -2037,6 +2047,15 @@ version, application, publication date and its own cited license. Each license a
 Subject. See [Software releases](../apps/web/src/features/catalogue/software-releases/README.md).
 
 ## Relations, characters and credits on pages
+
+Open evidence immediately after the Subject identity, before the relation groups. Each reference retains its
+parts and typed values. An unknown or unavailable value remains distinct from an absent citation. Close returns
+to the same window. Switching groups clears the previous evidence selection. A property-only visit offers the
+full relations destination and retains the admitted opener on continuation and restart.
+
+The [graph interaction contract](../apps/web/src/features/pages/graph-browser/README.md#selection-and-return)
+keeps a single selection across both presentations. As in the [October 31 cross-media comparison](research/subject-page-ia-current.md#comparative-product-evidence),
+separate destinations let readers follow related works without mixing credits into the Subject header.
 
 Decision: ordinary relation readers and Subject history share one exact node, property, direction and cursor selection on retry and return. Omitted native counts stay unknown. Franchise navigation stays with the existing franchise journey.
 
