@@ -1,5 +1,4 @@
 import { expect } from 'bun:test';
-import { dirname } from 'node:path';
 import type { ZoneDirectoryPage } from '@rezics/client';
 import type { ZoneLanguage } from '@rezics/composition';
 import type { Page, Response as BrowserResponse } from 'playwright';
@@ -79,9 +78,7 @@ async function expectAnonymousDirectoryDocument(
     ),
   ).toBe(true);
 
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
+  const { Window } = await import('happy-dom');
   const window = new Window({
     settings: { disableJavaScriptEvaluation: true, disableJavaScriptFileLoading: true, disableCSSFileLoading: true },
   });

@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { createElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
@@ -26,8 +25,7 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { loadRealmPage } = await import('../src/community/realm-page-model');
-const require = createRequire(import.meta.url);
-const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
+const { Window } = await import('happy-dom');
 
 const title = `A community for careful reading — ${'UnbrokenRealmTitle'.repeat(12)}`;
 const description = `${'Read together and compare interpretations with care. '.repeat(20)}\n${'UnbrokenDescription'.repeat(24)}\nThe last supplied description sentence.`;
@@ -149,7 +147,7 @@ async function render(content: ReactNode) {
   const html = renderToStaticMarkup(createElement(RouterProvider, { router }));
   const window = new Window({ url: 'https://site.test/en/' });
   window.document.body.innerHTML = html;
-  return { html, document: window.document as Document, close: () => window.happyDOM.abort() };
+  return { html, document: window.document as unknown as Document, close: () => window.happyDOM.abort() };
 }
 
 test('the discussion link follows current participation independently of membership and Join', async () => {
