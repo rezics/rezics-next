@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { GameReaderReady } from '../src/features/catalogue/game-reader/model';
@@ -10,7 +9,6 @@ mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 test('Game source admission preserves Realm, refuses contradictory intent, and never substitutes a Global editor', async () => {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/game' });
   const globals = {
@@ -56,8 +54,7 @@ test('Game source admission preserves Realm, refuses contradictory intent, and n
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const oldLocale = getLocale();
   setLocale('en', { reload: false });
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
+  const { within, waitFor } = await import('@testing-library/dom');
   const fixture = gameProfileFixture('ready', 'en', true);
   const concept = '00000000-0000-4000-8000-00000000f105';
   const firstAssertion = '00000000-0000-4000-8000-00000000f111';

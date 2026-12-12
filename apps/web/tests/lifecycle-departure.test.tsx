@@ -1,6 +1,5 @@
 import { chooseSelect } from './select-interaction';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import type { Intent, Outcome, Page } from '../src/accounts/lifecycle-controls/data';
 
@@ -36,8 +35,7 @@ test('lifecycle departure preserves review on Stay, retires local work on Leave 
   const { AccountLifecyclePage } = await import('../src/accounts/lifecycle-controls/page');
   const { sessionQuery } = await import('../src/session/query');
   const { m } = await import('../src/paraglide/messages.js');
-  const require = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(require.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const client = new QueryClient();
   const session = { state: 'signed-in' as const, subject: 'operator', csrfToken: 'original' };

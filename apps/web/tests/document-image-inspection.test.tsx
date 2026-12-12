@@ -1,5 +1,4 @@
 import { afterAll, expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, useState } from 'react';
 import * as start from '../.storybook/react-start';
 import { preparedPostReading } from '../src/stories/community/post-reading-fixtures';
@@ -18,7 +17,6 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 afterAll(() => mock.restore());
 
 test('disclosure, inspection, retry and reader replacement stay in one current image visit', async () => {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/', width: 390, height: 844 });
   const network = mock(async () => {
@@ -56,9 +54,7 @@ test('disclosure, inspection, retry and reader replacement stay in one current i
   window.fetch = globals.fetch;
 
   const { createRoot } = await import('react-dom/client');
-  const { default: userEvent } = await import(
-    createRequire(require.resolve('storybook/test')).resolve('@testing-library/user-event')
-  );
+  const { default: userEvent } = await import('@testing-library/user-event');
   const supplied = preparedPostReading(2);
   setLocale('en', { reload: false });
   for (const locale of ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es']) {
@@ -226,7 +222,6 @@ test('disclosure, inspection, retry and reader replacement stay in one current i
 });
 
 test('1, 8 and 32 images mount one selected derivative surface and retain lazy inline loading', async () => {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/', width: 390, height: 844 });
   const network = mock(async () => {
@@ -263,9 +258,7 @@ test('1, 8 and 32 images mount one selected derivative surface and retain lazy i
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   window.fetch = globals.fetch;
   const { createRoot } = await import('react-dom/client');
-  const { default: userEvent } = await import(
-    createRequire(require.resolve('storybook/test')).resolve('@testing-library/user-event')
-  );
+  const { default: userEvent } = await import('@testing-library/user-event');
   const containerId = '0192f3a0-6c1e-7b2a-9d4e-999999999999';
   const widths = [16, 32, 64, 96, 128, 192, 256, 320, 640, 960, 1280, 2560];
   const images = Array.from({ length: 32 }, (_, index): DocumentImagePresentation => ({

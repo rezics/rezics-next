@@ -1,7 +1,6 @@
 import { chooseSelect } from './support/select';
 import { mountDiscovery } from './support/discovery-dom';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -34,7 +33,6 @@ const composition = {
 } satisfies CompositionDocument;
 
 test('selected second synopsis traverses authored inspection and fresh return; unsupported and changed visits never substitute a Global default', async () => {
-  const require = createRequire(import.meta.url);
   const { window, host, root, client, close } = await mountDiscovery('https://site.test/en/subjects/reading');
   const synopsis = () => host.querySelector<HTMLButtonElement>('button[id$="-synopsis-choice"]')!;
   const fixture = authoredFixture();
@@ -165,8 +163,7 @@ test('selected second synopsis traverses authored inspection and fresh return; u
   const { Route: AuthoredRoute } = await import('../src/routes/subjects/$id_.$slug_.authored');
   const { sessionQuery } = await import('../src/session/query');
   const { m } = await import('../src/paraglide/messages.js');
-  const storybook = createRequire(require.resolve('storybook/test'));
-  const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   client.setQueryData(sessionQuery.queryKey, {
     state: 'signed-in',

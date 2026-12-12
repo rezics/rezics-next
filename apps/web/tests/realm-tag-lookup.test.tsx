@@ -1,13 +1,11 @@
 import type { RealmThreadTagPage } from '@rezics/client';
 import { expect, spyOn, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
 
 const { contributor } = installCatalogueCreationDom();
 const { createRoot } = await import('react-dom/client');
-const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-const { within } = await import(Bun.resolveSync('@testing-library/dom', storybook));
+const { within } = await import('@testing-library/dom');
 const { TagDirectory } = await import('../src/community/realm-community/tag-directory');
 const { m } = await import('../src/paraglide/messages.js');
 

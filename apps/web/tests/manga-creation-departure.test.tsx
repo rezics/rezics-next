@@ -1,6 +1,5 @@
 import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import type { MangaCommand, MangaTransport } from '../src/features/catalogue/manga-profile';
 import type { CreateResult } from '../src/features/catalogue/create-subject';
@@ -57,9 +56,8 @@ test('Manga departure retains hidden and nested drafts, exact recovery, and fenc
   const { sessionQuery } = await import('../src/session/query');
   const { mangaFixture, mangaSeriesId } = await import('../src/kernel/fake/catalogue-manga-profile');
   const { m } = await import('../src/paraglide/messages.js');
-  const require = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { within } = await import(require.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(require.resolve('@testing-library/user-event'));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const host = document.createElement('main');
   document.body.append(host);

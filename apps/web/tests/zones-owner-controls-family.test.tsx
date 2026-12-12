@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, type ReactNode } from 'react';
 import { createKernelClient } from '@rezics/client';
 import { UI_LOCALES } from '@rezics/composition';
@@ -22,9 +21,7 @@ const restoreDomGlobals = installLayoutGlobals(window, {
   PointerEvent: window.PointerEvent,
   CSS: window.CSS,
 });
-const require = createRequire(import.meta.url);
-const storybook = createRequire(require.resolve('storybook/test'));
-const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
+const { default: userEvent } = await import('@testing-library/user-event');
 const { createRoot } = await import('react-dom/client');
 const { QueryClient } = await import('@tanstack/react-query');
 const { ZonesOwnerWorkspace } = await import('../src/features/zones/manage/workspace');

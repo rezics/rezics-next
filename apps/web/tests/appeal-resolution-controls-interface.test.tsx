@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import type { ReactNode } from 'react';
 import * as start from '../.storybook/react-start';
 import { createAppealResolutionIntent } from '../src/moderation/appeal-resolution/intent';
@@ -97,9 +96,8 @@ for (const [key, value] of Object.entries(globals))
 test('Keyboard resolution focuses only its live admitted result and keeps exact retries local', async () => {
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
-  const storybookRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { within } = await import(storybookRequire.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const { AppealResolution } = await import('../src/moderation/appeal-resolution');
   const { m } = await import('../src/paraglide/messages.js');
   const host = window.document.createElement('main');

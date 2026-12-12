@@ -1,6 +1,5 @@
 import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import type {
   PublicationCommand,
@@ -27,9 +26,8 @@ test('publication refresh retires the old work reading, keeps private values and
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
-  const testDir = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { within, waitFor } = await import(Bun.resolveSync('@testing-library/dom', testDir));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', testDir));
+  const { within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const { PublicationEditor } = await import('../src/features/catalogue/publication-editor-form');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { publicationFixture } = await import('../src/kernel/fake/publication-editor');

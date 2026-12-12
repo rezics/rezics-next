@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, type ReactNode } from 'react';
 import { candidateContext } from '../src/subject/candidates';
@@ -99,7 +98,6 @@ test('public entry and route admission retain only a bounded same-Subject observ
   expect(realmVisit).toMatchObject({ kind: 'unsupported', reason: 'realm' });
 });
 
-const require = createRequire(import.meta.url);
 const { Window } = await import('happy-dom');
 const window = new Window({ url: `https://site.test${routePath}`, width: 390 });
 const names =
@@ -117,9 +115,7 @@ for (const name of names)
 const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
 test('production route admits public scope before the original session transport mounts', async () => {
   const { createRoot } = await import('react-dom/client');
-  const { within, waitFor } = await import(
-    createRequire(require.resolve('storybook/test')).resolve('@testing-library/dom')
-  );
+  const { within, waitFor } = await import('@testing-library/dom');
   const { SubjectExploreSlot } = await import('../src/features/pages/subject-slots');
   const { Route } = await import('../src/routes/subjects/$id_.$slug_.concepts');
   const { SourceConceptPublicSession } = await import('../src/features/catalogue/source-concept-explorer/session');

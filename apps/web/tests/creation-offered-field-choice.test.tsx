@@ -1,6 +1,5 @@
 import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import type { Release } from '@rezics/definitions';
 import type { StatementInput } from '../src/features/catalogue/statement-editor';
@@ -26,9 +25,8 @@ test('Album and Game reconcile offered choices without reviving intent or changi
   const { AlbumProfileCreate } = await import('../src/features/catalogue/album-profile-create');
   const { GameInitialFacts } = await import('../src/features/catalogue/game-profile-fields');
   const { m } = await import('../src/paraglide/messages.js');
-  const testing = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { within } = await import(Bun.resolveSync('@testing-library/dom', testing));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', testing));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const host = window.document.createElement('main') as unknown as HTMLElement;
   window.document.body.append(host);

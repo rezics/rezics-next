@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { useSyncExternalStore } from 'react';
 
 const subject = '00000000-0000-4000-8000-00000000d101';
@@ -134,7 +133,6 @@ test('the production graph route gates unsupported origins and a fresh Global ch
   const originalActions = await import('../src/features/pages/graph-browser/actions');
   mock.module('../src/features/pages/graph-browser/actions', () => ({ readSubjectGraphBrowser: read }));
 
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test' + base });
   const names =
@@ -151,7 +149,7 @@ test('the production graph route gates unsupported origins and a fresh Global ch
 
   const { act, createElement: h } = await import('react');
   const { createRoot } = await import('react-dom/client');
-  const { waitFor } = await import(createRequire(require.resolve('storybook/test')).resolve('@testing-library/dom'));
+  const { waitFor } = await import('@testing-library/dom');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { Outlet, createMemoryHistory, createRootRoute, createRouter, RouterProvider } =
     await import('@tanstack/react-router');

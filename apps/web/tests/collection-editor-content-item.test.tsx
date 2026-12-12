@@ -1,6 +1,5 @@
 import { installLayoutGlobals, installReactGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { act, type ReactNode } from 'react';
 import { compile } from 'tailwindcss';
@@ -59,9 +58,7 @@ test('Shared Collection items preserve exact occurrence editing and independent 
     PointerEvent: window.PointerEvent,
     CSS: window.CSS,
   });
-  const require = createRequire(import.meta.url);
-  const storybook = createRequire(require.resolve('storybook/test'));
-  const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const { createRoot } = await import('react-dom/client');
   const host = window.document.createElement('div');

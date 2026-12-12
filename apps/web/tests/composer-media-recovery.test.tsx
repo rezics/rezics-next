@@ -1,5 +1,4 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { Window } from 'happy-dom';
 import { installComposerWindow } from './helpers/composer-window';
 import { act, useState } from 'react';
@@ -60,8 +59,7 @@ async function mountComposer() {
   const { PostComposer } = await import('../src/threads/composer');
   const { setLocale } = await import('../src/paraglide/runtime.js');
   const { m } = await import('../src/paraglide/messages.js');
-  const require = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(require.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   setLocale('en', { reload: false });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

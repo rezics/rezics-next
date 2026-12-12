@@ -1,6 +1,5 @@
 import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { FactCommand, FactResult } from '../src/features/catalogue/subject-facts';
@@ -14,7 +13,6 @@ const extraPlatform = '00000000-0000-4000-8000-00000000f105';
 const extraUrl = 'https://archive.example/game/cited-platform';
 
 test('Game classification reuses evidence, reviews the changed set, repairs one holder, and keeps independent sealed outcomes', async () => {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/game' });
   const globals = {
@@ -41,9 +39,8 @@ test('Game classification reuses evidence, reviews the changed set, repairs one 
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const oldLocale = getLocale();
   setLocale('en', { reload: false });
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
+  const { within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const fixture = gameProfileFixture('ready', 'en', true);
   const platformStatement = fixture.publicRead.subject.statements['schema:gamePlatform']![0]!;

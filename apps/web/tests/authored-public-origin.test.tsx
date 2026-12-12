@@ -1,5 +1,4 @@
 import { expect, mock, spyOn, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createContext, useContext, type ReactNode } from 'react';
 import { createMemoryHistory, createRootRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -77,7 +76,6 @@ test('mounted entry, contribution menu and authored route keep public intent out
     import('../src/kernel/fake/catalogue-addon-profile'),
     import('../src/kernel/fake/authored-field'),
   ]);
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test', width: 390, height: 844 });
   const names =
@@ -93,8 +91,7 @@ test('mounted entry, contribution menu and authored route keep public intent out
     });
 
   const { createRoot } = await import('react-dom/client');
-  const storybook = createRequire(require.resolve('storybook/test'));
-  const { within, waitFor } = await import(storybook.resolve('@testing-library/dom'));
+  const { within, waitFor } = await import('@testing-library/dom');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const previousLocale = getLocale();

@@ -1,6 +1,5 @@
 import './support/ensure-document.ts';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import type { AlbumCommand, AlbumTransport } from '../src/features/catalogue/album-profile';
 
@@ -22,9 +21,8 @@ test('Album departure retains mounted nested drafts and native retries, then fen
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } =
     await import('@tanstack/react-router');
-  const testing = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { within } = await import(Bun.resolveSync('@testing-library/dom', testing));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', testing));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const { AlbumProfileCreate } = await import('../src/features/catalogue/album-profile-create');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { albumFixture, albumId } = await import('../src/kernel/fake/catalogue-album-profile');

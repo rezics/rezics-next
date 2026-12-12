@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import type { CurrentPost, EditFailure } from '../src/threads/actions';
 
@@ -37,8 +36,7 @@ test('stale editing reviews before replacement, keeps the full correction, and s
   const { sessionQuery } = await import('../src/session/query');
   const { fromPlainText } = await import('@rezics/document');
   const { m } = await import('../src/paraglide/messages.js');
-  const require = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(require.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const fetcher = mock(() => Promise.reject(new Error('Unexpected recovery read')));
   Object.defineProperty(globalThis, 'fetch', {

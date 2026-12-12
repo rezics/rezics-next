@@ -2,7 +2,6 @@ import { expect, mock, test } from 'bun:test';
 
 const { createElement, act } = await import('react');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-const { dirname } = await import('node:path');
 const { Window } = await import('happy-dom');
 // Retain the actual session hook, server handlers and generated transport via the existing local bridge.
 const start = await import('@tanstack/react-start');
@@ -135,9 +134,7 @@ test('Workbench admits the exact appeal, then retires the keyboard draft on sess
     { preconnect() {} },
   ) as typeof fetch;
   try {
-    const { default: userEvent } = await import(
-      Bun.resolveSync('@testing-library/user-event', dirname(Bun.resolveSync('storybook/test', import.meta.dir)))
-    );
+    const { default: userEvent } = await import('@testing-library/user-event');
     const user = userEvent.setup({ document: window.document });
     cache.setQueryData(sessionQuery.queryKey, originalSession);
     const page = await createWorkbenchLoader()({

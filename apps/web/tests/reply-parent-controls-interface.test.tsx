@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import { fromPlainText } from '@rezics/document';
 import * as start from '../.storybook/react-start';
@@ -67,8 +66,7 @@ test('reply parent controls keep independent associations, private failures and 
   const { replyParentExcerpt } = await import('../src/threads/reply-parent-read');
   const { getLocale } = await import('../src/paraglide/runtime.js');
   const { m } = await import('../src/paraglide/messages.js');
-  const storybookRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const host = window.document.createElement('main') as unknown as HTMLElement;
   window.document.body.append(host);

@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
@@ -9,7 +8,6 @@ mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 test('Game reload retires its current reading at start and keeps private corrections for matching recovery', async () => {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/game' });
   const globals = {
@@ -43,9 +41,8 @@ test('Game reload retires its current reading at start and keeps private correct
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const oldLocale = getLocale();
   setLocale('en', { reload: false });
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
+  const { within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const fixture = gameProfileFixture('ready', 'en', true);
   const initial = await fixture.transport.load();

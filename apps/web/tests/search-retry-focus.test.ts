@@ -1,6 +1,5 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
@@ -30,9 +29,7 @@ const { SearchPage } = await import('../src/search/search');
 const { searchRetryFocusTarget, searchRetryOwnerCurrent } = await import('../src/search/search-retry-focus');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');
-const require = createRequire(import.meta.url);
-const storybook = createRequire(require.resolve('storybook/test'));
-const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
+const { default: userEvent } = await import('@testing-library/user-event');
 const user = userEvent.setup({ document: window.document });
 const host = document.createElement('main');
 document.body.append(host);

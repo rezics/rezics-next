@@ -1,7 +1,6 @@
 import { chooseSelect } from './support/select';
 import { mountDiscovery } from './support/discovery-dom';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
@@ -20,7 +19,6 @@ const composition = {
 } satisfies CompositionDocument;
 
 test('mounted About chooses exact supplied language and candidate, shows selected evidence, and returns to that reading', async () => {
-  const require = createRequire(import.meta.url);
   const { window, host, root, client, close } = await mountDiscovery('https://site.test/en/subjects/reading');
   const synopsis = () => host.querySelector<HTMLButtonElement>('button[id$="-synopsis-choice"]')!;
   const { PageData, dataComponents } = await import('../src/features/pages/data');
@@ -28,8 +26,7 @@ test('mounted About chooses exact supplied language and candidate, shows selecte
   const { pageDefinitions } = await import('../src/features/pages/layout');
   const { sessionQuery } = await import('../src/session/query');
   const { m } = await import('../src/paraglide/messages.js');
-  const storybook = createRequire(require.resolve('storybook/test'));
-  const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
   const originalFetch = globalThis.fetch;

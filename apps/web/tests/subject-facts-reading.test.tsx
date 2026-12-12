@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
@@ -145,9 +144,7 @@ test('Configured Subject Overview and Details preserve exact quantity meaning, n
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const { subjectHref } = await import('../src/subject/subject-href');
   const { valueExplanationHref } = await import('../src/features/catalogue/value-explanation');
-  const require = createRequire(import.meta.url);
-  const storybook = createRequire(require.resolve('storybook/test'));
-  const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const { body, longLabel, longValue, external, labelledUnit, missingUnit, relatedId, secretId } = suppliedFacts();
   const original = structuredClone(body);

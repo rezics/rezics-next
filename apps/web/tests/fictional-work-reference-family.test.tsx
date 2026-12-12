@@ -1,7 +1,6 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
@@ -37,9 +36,8 @@ test('Fictional work references share family parts and retain independent exact 
   const { subjectHref } = await import('../src/subject/subject-href');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
-  const require = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(require.resolve('@testing-library/user-event'));
-  const { waitFor, within } = await import(require.resolve('@testing-library/dom'));
+  const { default: userEvent } = await import('@testing-library/user-event');
+  const { waitFor, within } = await import('@testing-library/dom');
   const user = userEvent.setup({ document: window.document });
   const host = window.document.createElement('div');
   window.document.body.append(host);

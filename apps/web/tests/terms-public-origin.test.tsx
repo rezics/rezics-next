@@ -1,6 +1,5 @@
 import './support/ensure-document.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import * as start from '../.storybook/react-start';
 import { catalogueTermsFixture, termsSubjectId } from '../src/kernel/fake/catalogue-terms';
 import { candidateContext } from '../src/subject/candidates';
@@ -164,10 +163,8 @@ test('mounted public entry and menu gate the production Terms session until a de
   const { sessionQuery } = await import('../src/session/query');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const { m } = await import('../src/paraglide/messages.js');
-  const testRequire = createRequire(import.meta.url);
-  const storybookRequire = createRequire(testRequire.resolve('storybook/test'));
-  const { within, waitFor } = await import(storybookRequire.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
+  const { within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const previousLocale = getLocale();
   setLocale(locale, { reload: false });

@@ -1,6 +1,5 @@
 import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import type { CreateResult } from '../src/features/catalogue/create-subject';
 import type { PublicationCommand } from '../src/features/catalogue/publication-editor';
@@ -34,9 +33,8 @@ test('publication fact confirmation preserves drafts, property targets and the o
   const { PublicationEditor } = await import('../src/features/catalogue/publication-editor-form');
   const { publicationFixture } = await import('../src/kernel/fake/publication-editor');
   const { m } = await import('../src/paraglide/messages.js');
-  const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { within } = await import(Bun.resolveSync('@testing-library/dom', storybook));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const fixture = publicationFixture(),
     commands: PublicationCommand[] = [];
   let finish!: (result: CreateResult) => void;

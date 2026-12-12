@@ -1,6 +1,5 @@
 import { chooseSelect, selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { FactCommand } from '../src/features/catalogue/subject-facts';
@@ -294,8 +293,7 @@ test('a current visit inspects one fresh exact assertion, retires stale and late
   for (const [key, value] of Object.entries(globals))
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const { createRoot } = await import('react-dom/client');
-  const testing = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { waitFor } = await import(testing.resolve('@testing-library/dom'));
+  const { waitFor } = await import('@testing-library/dom');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(['session'], { state: 'signed-in', subject: reader, csrfToken: 'session-token' });
   const previousLocale = getLocale();

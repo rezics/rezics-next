@@ -1,7 +1,6 @@
 import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
 import { chooseSelect, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
@@ -13,7 +12,6 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 const { window, contributor } = installCatalogueCreationDom();
 
 test('Game departure preserves every private holder on Stay and permanently releases recovery on Leave', async () => {
-  const require = createRequire(import.meta.url);
   window.history.replaceState(null, '', '/edit');
   const { createRoot } = await import('react-dom/client');
   const { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } =
@@ -25,8 +23,7 @@ test('Game departure preserves every private holder on Stay and permanently rele
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const oldLocale = getLocale();
   setLocale('en', { reload: false });
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
+  const { within, waitFor } = await import('@testing-library/dom');
   const { user } = contributor();
   const fixture = gameProfileFixture('ready', 'en', true);
   const initial = await fixture.transport.load();

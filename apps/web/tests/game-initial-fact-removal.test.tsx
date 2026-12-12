@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import { act } from 'react';
 import type { Release } from '@rezics/definitions';
 import type { StatementInput } from '../src/features/catalogue/statement-editor';
@@ -48,9 +47,8 @@ test('Game whole-fact removal preserves complete mounted drafts on Cancel and ob
   const { catalogueEditor } = await import('../src/features/catalogue/editor-lifetime');
   const GameInitialFacts = catalogueEditor(Fields);
   const { m } = await import('../src/paraglide/messages.js');
-  const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { within, waitFor } = await import(Bun.resolveSync('@testing-library/dom', storybook));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
+  const { within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const host = window.document.createElement('main') as unknown as HTMLElement;
   window.document.body.append(host);

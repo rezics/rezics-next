@@ -1,7 +1,6 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, type ReactNode } from 'react';
 
 test('additional Recipe rows orient keyboard additions by identity and reject withdrawn or retired intent', async () => {
@@ -24,7 +23,6 @@ test('additional Recipe rows orient keyboard additions by identity and reject wi
     getComputedStyle: window.getComputedStyle.bind(window),
   });
   mock.module('cloudflare:workers', () => ({ env: {} }));
-  const require = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { RecipeEditor } = await import('../src/features/catalogue/recipe-editor-view');
@@ -32,8 +30,8 @@ test('additional Recipe rows orient keyboard additions by identity and reject wi
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { recipeFixture } = await import('../src/kernel/fake/recipe-editor');
   const { m } = await import('../src/paraglide/messages.js');
-  const { within } = await import(require.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(require.resolve('@testing-library/user-event'));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const host = window.document.createElement('div') as unknown as HTMLElement;
   const outside = window.document.createElement('button');

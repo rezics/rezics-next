@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createContext, useContext, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { CollectionWriteResult } from '../src/library/collection-edit';
@@ -334,8 +333,7 @@ test('mounted manager callbacks keep their originating controller state and port
         />,
       ),
     );
-    const require = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-    const { default: userEvent } = await import(require.resolve('@testing-library/user-event'));
+    const { default: userEvent } = await import('@testing-library/user-event');
     const user = userEvent.setup({ document: harness.browser.document });
     await clickButton(harness.browser.document, m.library_saved_query_manage(), host);
     expect(reads).toBe(1);

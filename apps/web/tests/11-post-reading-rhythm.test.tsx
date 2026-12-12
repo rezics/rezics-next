@@ -1,5 +1,4 @@
 import { afterAll, expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { fromPlainText } from '@rezics/document';
@@ -20,7 +19,6 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 afterAll(() => mock.restore());
 
 test('complete multilingual post, deliberate spoiler, exact revision and return retain current-reader authority', async () => {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/', width: 390, height: 844 });
   const globals = {
@@ -61,8 +59,7 @@ test('complete multilingual post, deliberate spoiler, exact revision and return 
   const { sessionQuery } = await import('../src/session/query');
   const { m } = await import('../src/paraglide/messages.js');
   const { setLocale } = await import('../src/paraglide/runtime.js');
-  const storybook = createRequire(require.resolve('storybook/test'));
-  const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   setLocale('en', { reload: false });
   const supplied = preparedPostReading();

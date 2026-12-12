@@ -1,4 +1,3 @@
-import { createRequire } from 'node:module';
 import { expect, test } from 'bun:test';
 import type { ReactNode } from 'react';
 import type { LocaleNavigationContextValue } from '../src/shell/locale-navigation/context';
@@ -47,7 +46,6 @@ type ReaderFixture = {
 };
 
 async function withReader(run: (fixture: ReaderFixture) => Promise<void>, productionNavigation = false) {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: `https://site.invalid${entry}` });
   window.confirm = (() => true) as typeof window.confirm;
@@ -122,9 +120,8 @@ async function withReader(run: (fixture: ReaderFixture) => Promise<void>, produc
   const { LocaleNavigationProvider } = await import('../src/shell/locale-navigation/context');
   const { deLocalizeUrl, localizeUrl } = await import('../src/paraglide/runtime.js');
   const { AppearanceControls } = await import('../src/shell/appearance-controls');
-  const storybook = createRequire(require.resolve('storybook/test'));
-  const { fireEvent, within, waitFor } = await import(storybook.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
+  const { fireEvent, within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const host = window.document.createElement('main');
   window.document.body.append(host);

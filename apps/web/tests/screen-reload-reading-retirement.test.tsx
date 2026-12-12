@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { EditorRead } from '../src/features/catalogue/statement-editor';
@@ -8,7 +7,6 @@ import type { ScreenRead } from '../src/features/catalogue/screen-profile';
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 test('Screen refresh keeps corrections and exact uncertain requests; refusal retires markup and recovery admits only matching current reads', async () => {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en' });
   const keys =
@@ -23,9 +21,7 @@ test('Screen refresh keeps corrections and exact uncertain requests; refusal ret
       value: key === 'window' ? window : key === 'IS_REACT_ACT_ENVIRONMENT' ? true : window[key],
     });
   const { createRoot } = await import('react-dom/client');
-  const { default: userEvent } = await import(
-    createRequire(require.resolve('storybook/test')).resolve('@testing-library/user-event')
-  );
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const { ScreenProfile } = await import('../src/features/catalogue/screen-profile-view');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');

@@ -1,4 +1,3 @@
-import { createRequire } from 'node:module';
 import { expect, mock, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PeopleProfileEntry } from '../src/features/catalogue/people-profile-entry';
@@ -104,7 +103,6 @@ test('the selected Realm keeps the existing profile read idle until deliberate G
   expect(unsupported.kind).toBe('origin');
   if (unsupported.kind !== 'origin') return;
 
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: `https://site.test${unsupportedRoute.pathname}${unsupportedRoute.search}` });
   const globals = {
@@ -135,8 +133,7 @@ test('the selected Realm keeps the existing profile read idle until deliberate G
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { PeopleProfileEditor } = await import('../src/features/catalogue/people-profile-view');
   const { setLocale } = await import('../src/paraglide/runtime.js');
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { waitFor } = await import(testing.resolve('@testing-library/dom'));
+  const { waitFor } = await import('@testing-library/dom');
   setLocale(locale, { reload: false });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   const host = window.document.createElement('main') as HTMLElement;

@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import { subjectPageMessages } from '../src/features/pages/route-support';
@@ -13,7 +12,6 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 
 test('Overview previews keep bounded native rows, truthful counts and independent keyboard navigation through section failure and recovery', async () => {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const sourcePlan = planReads(platformRegistry, recording.document as CompositionDocument, {
     subject: recording.subject,
@@ -40,9 +38,8 @@ test('Overview previews keep bounded native rows, truthful counts and independen
   const { SubjectList, CollectionList, Preview } = await import('../src/features/pages/overview');
   const { sessionQuery } = await import('../src/session/query');
   const { m } = await import('../src/paraglide/messages.js');
-  const storybook = createRequire(require.resolve('storybook/test'));
-  const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
-  const { within } = await import(storybook.resolve('@testing-library/dom'));
+  const { default: userEvent } = await import('@testing-library/user-event');
+  const { within } = await import('@testing-library/dom');
   const user = userEvent.setup({ document: window.document });
   const title = `Éditions et traductions — ${'SansEspacesالعربية'.repeat(20)}`;
   const collectionTitle = '読者が選んだ本と読書の記録'.repeat(18);

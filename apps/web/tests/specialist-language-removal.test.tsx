@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, useState } from 'react';
 import type { CreateResult } from '../src/features/catalogue/create-subject';
 import * as start from '../.storybook/react-start';
@@ -9,7 +8,6 @@ mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
 test('specialist language choices preserve stable drafts, focus, corrections and sealed commands', async () => {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/new' });
   const globals = {
@@ -48,9 +46,8 @@ test('specialist language choices preserve stable drafts, focus, corrections and
   const { getLocale, setLocale } = await import('../src/paraglide/runtime');
   const oldLocale = getLocale();
   setLocale('en', { reload: false });
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document, delay: null });
   const host = window.document.createElement('main') as unknown as HTMLElement;
   window.document.body.append(host);

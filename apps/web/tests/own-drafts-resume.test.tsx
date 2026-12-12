@@ -1,5 +1,4 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement } from 'react';
 import { fromMarkdown, fromPlainText, withDocumentIds } from '@rezics/document';
 import { prepareWriting } from '../src/threads/local-writing-draft';
@@ -324,8 +323,7 @@ test('Return to drafts keeps edited server and browser writing on Stay and disca
     list: async () => ({ state: 'ready', viewer: { accountId, authnEpoch: 2 }, drafts: [entry], next: null }),
     resume: async () => selected(entry, 'Server-saved body'),
   };
-  const storybookRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: fixture.window.document });
   const prompt = () => fixture.window.document.querySelector('[role="alertdialog"]');
   const labels = { locale: identity.locale };

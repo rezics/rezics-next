@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import {
   albumDraftIdentity,
@@ -41,7 +40,6 @@ test('Album removal targets a local draft across revisions, never its replacemen
 });
 
 test('Album draft Cancel preserves mounted assertions; local confirmation keeps sources and obeys current locks', async () => {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/catalogue/album' });
   const globals: Record<string, unknown> = { window, IS_REACT_ACT_ENVIRONMENT: true };
@@ -61,9 +59,8 @@ test('Album draft Cancel preserves mounted assertions; local confirmation keeps 
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { albumFixture, albumId } = await import('../src/kernel/fake/catalogue-album-profile');
   const { m } = await import('../src/paraglide/messages.js');
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const fixture = albumFixture(),
     commands: FactCommand[] = [];

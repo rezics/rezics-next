@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -26,7 +25,6 @@ function withNodes(nodes: DocumentNode[]) {
 }
 
 test('mounted About keeps complete Unicode characters and the full admitted document through disclosure and spoiler journeys', async () => {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/subjects/reading' });
   const restoreDomGlobals = installLayoutGlobals(window, { ShadowRoot: window.ShadowRoot });
@@ -36,8 +34,7 @@ test('mounted About keeps complete Unicode characters and the full admitted docu
   const { pageDefinitions } = await import('../src/features/pages/layout');
   const { sessionQuery } = await import('../src/session/query');
   const { m } = await import('../src/paraglide/messages.js');
-  const storybook = createRequire(require.resolve('storybook/test'));
-  const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });

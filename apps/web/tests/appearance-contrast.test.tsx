@@ -1,10 +1,8 @@
 import { expect, test } from 'bun:test';
-import { createRequire } from 'node:module';
 
 test('A reader can choose and retain higher contrast in the existing appearance controls', async () => {
   // Default controls, real menus and the actual inline bootstrap; no native service or component mocks.
   // The DOM establishes preference behavior, not visual or measured WCAG conformance.
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en' });
   const queries = new Map<string, ReturnType<typeof query>>();
@@ -71,9 +69,8 @@ test('A reader can choose and retain higher contrast in the existing appearance 
   const { PreferencesScript } = await import('../src/shell/preferences-script');
   const { setLocale, locales } = await import('../src/paraglide/runtime.js');
   const { m } = await import('../src/paraglide/messages.js');
-  const storybook = createRequire(require.resolve('storybook/test'));
-  const { within } = await import(storybook.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const host = window.document.createElement('main') as HTMLElement;
   window.document.body.append(host);

@@ -1,6 +1,5 @@
 import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, useEffect, useState } from 'react';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -43,8 +42,7 @@ test('independent Terms forms retain stable associations, multilingual drafts an
   const { SubjectTermsPage } = await import('../src/features/catalogue/subject-terms-page');
   const { catalogueTermsFixture, termsSubjectId } = await import('../src/kernel/fake/catalogue-terms');
   const { m } = await import('../src/paraglide/messages.js');
-  const require = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(require.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const host = document.createElement('div');
   document.body.append(host);

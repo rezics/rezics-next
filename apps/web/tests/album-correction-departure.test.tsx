@@ -1,12 +1,10 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, useState } from 'react';
 import type { FactCommand, FactResult } from '../src/features/catalogue/subject-facts';
 import type { EditorRead } from '../src/features/catalogue/statement-editor';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 test('Album departure preserves all private siblings and exact retries, then permanently retires the leaving holder', async () => {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/edit' });
   const globals: Record<string, unknown> = { window, IS_REACT_ACT_ENVIRONMENT: true };
@@ -27,9 +25,8 @@ test('Album departure preserves all private siblings and exact retries, then per
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { albumFixture, albumId } = await import('../src/kernel/fake/catalogue-album-profile');
   const { m } = await import('../src/paraglide/messages.js');
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const fixture = albumFixture();
   const property = 'schema:datePublished',

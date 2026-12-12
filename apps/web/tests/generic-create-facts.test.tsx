@@ -1,6 +1,5 @@
 import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import type { PropertyDefinition, Release } from '@rezics/definitions';
 import definitions from '../src/kernel/recorded/definitions-release.json';
 import type { CreateType } from '../src/features/catalogue/create-subject';
@@ -8,14 +7,12 @@ import type { CreateType } from '../src/features/catalogue/create-subject';
 const { window, contributor } = installCatalogueCreationDom();
 
 test('the generic Type-directory route preserves terms, hands off specialized Types, reviews Food facts and resolves one unknown create', async () => {
-  const require = createRequire(import.meta.url);
   mock.module('cloudflare:workers', () => ({ env: {} }));
 
   const { act, createElement: h } = await import('react');
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
+  const { within, waitFor } = await import('@testing-library/dom');
   const { withPageVisitHost } = await import('./helpers/subject-render');
   const { CreateSubjectForm } = await import('../src/features/catalogue/create-subject-form');
   const { catalogueCreateFixture, catalogueCreatedId } = await import('../src/kernel/fake/catalogue-create');

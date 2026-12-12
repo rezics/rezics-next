@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement } from 'react';
 import type { DecisionAppealIntent } from '../src/moderation/command-intent';
 import type { AppealSubmission } from '../src/moderation/appeal';
@@ -8,7 +7,6 @@ import { m } from '../src/paraglide/messages.js';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 test('keyboard retry preserves exact intent and credentials, focuses current pending readback, and fences replacement callbacks', async () => {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/moderation/decisions/one' });
   const globals: Record<string, unknown> = { window, IS_REACT_ACT_ENVIRONMENT: true };
@@ -33,9 +31,8 @@ test('keyboard retry preserves exact intent and credentials, focuses current pen
       return { readerOrigin, status: 'reversed' };
     },
   }));
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
+  const { within } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const host = window.document.createElement('main') as HTMLElement;
   window.document.body.append(host);

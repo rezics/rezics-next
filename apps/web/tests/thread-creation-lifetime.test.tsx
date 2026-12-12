@@ -1,5 +1,4 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { Window } from 'happy-dom';
 import { installComposerWindow } from './helpers/composer-window';
 import { act, StrictMode, useState } from 'react';
@@ -93,8 +92,7 @@ async function mountPage(initial: PageConfig) {
   const actions = await import('../src/threads/actions');
   const voteRead = await import('../src/threads/review-vote-read');
   const { m } = await import('../src/paraglide/messages.js');
-  const storybookRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
 
   const writes: {

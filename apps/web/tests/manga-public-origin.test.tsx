@@ -75,9 +75,7 @@ test('selected Context without Realm has honest unsupported exact return; delibe
   expect(parse(fresh)).toEqual({ kind: 'global', returnHref: realm.returnHref });
 });
 
-const { createRequire } = await import('node:module');
 const { act, createContext, useContext } = await import('react');
-const require = createRequire(import.meta.url);
 const { Window } = await import('happy-dom');
 const window = new Window({ url: 'https://site.test' + base });
 const names =
@@ -97,9 +95,7 @@ test('mounted installed route and session retain canonical origin, acquire fresh
   const { userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const { createRoot } = await import('react-dom/client');
-  const { waitFor, within } = await import(
-    createRequire(require.resolve('storybook/test')).resolve('@testing-library/dom')
-  );
+  const { waitFor, within } = await import('@testing-library/dom');
   const { createRootRoute, createRouter, createMemoryHistory, RouterProvider } = await import('@tanstack/react-router');
   const { mangaFixture } = await import('../src/kernel/fake/catalogue-manga-profile');
   const fixture = mangaFixture();

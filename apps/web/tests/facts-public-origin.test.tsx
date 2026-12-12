@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createContext, useContext, type ReactNode } from 'react';
 import { createMemoryHistory, createRootRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -146,7 +145,6 @@ test('Facts public visits keep the address closed and leave exact-review search 
 });
 
 test('mounted entry, editorial menu and installed Facts route guard retain and retire only the public origin', async () => {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test', width: 390, height: 844 });
   const names =
@@ -161,7 +159,7 @@ test('mounted entry, editorial menu and installed Facts route guard retain and r
       value: name === 'window' ? window : name === 'IS_REACT_ACT_ENVIRONMENT' ? true : Reflect.get(window, name),
     });
   const { createRoot } = await import('react-dom/client');
-  const { waitFor } = await import(createRequire(require.resolve('storybook/test')).resolve('@testing-library/dom'));
+  const { waitFor } = await import('@testing-library/dom');
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const previousLocale = getLocale();

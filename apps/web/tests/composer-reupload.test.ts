@@ -1,5 +1,4 @@
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement } from 'react';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { fromPlainText, type DocumentSnapshot } from '@rezics/document';
@@ -35,8 +34,7 @@ test('a copied image binds to the new discussion or edited post without reclaimi
   const { m } = await import('../src/paraglide/messages.js');
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const upload = await import('../src/threads/upload');
-  const require = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(require.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document });
   const locale = getLocale();
   setLocale('ja', { reload: false });

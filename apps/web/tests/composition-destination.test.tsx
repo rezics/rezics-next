@@ -1,6 +1,5 @@
 import { installLayoutGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import {
   fromMarkdown,
   fromPlainText,
@@ -172,8 +171,7 @@ async function mountComposition(purpose: 'discussion' | 'reviews') {
     import('../src/threads/actions'),
     import('../src/threads/review-vote-read'),
   ]);
-  const storybookRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   setLocale('en', { reload: false });
 

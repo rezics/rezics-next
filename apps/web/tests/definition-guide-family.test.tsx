@@ -1,6 +1,5 @@
 import { selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
 import type { ReactNode } from 'react';
 import type {
   GuideAddress,
@@ -92,8 +91,7 @@ async function surface() {
       input.dispatchEvent(new window.Event('input', { bubbles: true }));
     });
   };
-  const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document, delay: null });
   const keyboardClick = async (element: HTMLElement) => {
     element.focus();

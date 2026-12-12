@@ -1,7 +1,6 @@
 import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
 import { selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import type { PeopleRead } from '../src/features/catalogue/people-profile';
 import type { CreateAuthority } from '../src/features/catalogue/identity-intake';
@@ -10,7 +9,6 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 const { window, contributor } = installCatalogueCreationDom();
 
 test('People correction focus stays current and profile creation keeps authority separate from definitions', async () => {
-  const require = createRequire(import.meta.url);
   window.history.replaceState(null, '', '/en/subjects/person/people');
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
@@ -19,8 +17,7 @@ test('People correction focus stays current and profile creation keeps authority
   const { peopleProfileFixture } = await import('../src/kernel/fake/catalogue-people-profile');
   const { peopleProfiles, readPeopleProfile } = await import('../src/features/catalogue/people-profile');
   const { m } = await import('../src/paraglide/messages.js');
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
+  const { within, waitFor } = await import('@testing-library/dom');
   const { user, choose } = contributor();
   const fixture = peopleProfileFixture('ready', 'en', 'person');
   const initial = await fixture.transport.load();

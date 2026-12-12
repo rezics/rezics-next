@@ -43,8 +43,7 @@ test('publication hands keyboard focus to admitted results and cancels supersede
   const { creatorId, editionId, publicationFixture, subjectId } =
     await import('../src/stories/content/editions/edition-publication-fixtures');
   const { m } = await import('../src/paraglide/messages.js');
-  const { createRequire } = await import('node:module');
-  const { within } = await import(createRequire(require.resolve('storybook/test')).resolve('@testing-library/dom'));
+  const { within } = await import('@testing-library/dom');
   const { userEvent } = await import('@testing-library/user-event');
   const host = document.createElement('main');
   const outside = document.createElement('button');

@@ -79,10 +79,7 @@ test('Actual ThreadReadingPost edit delete restore Undo commands retain original
   const { sessionQuery } = await import('../src/session/query');
   const actions = await import('../src/threads/actions');
   const { ThreadReadingPost } = await import('../src/threads/thread-page-view');
-  const storybookRequire = (await import('node:module')).createRequire(
-    (await import('node:module')).createRequire(import.meta.url).resolve('storybook/test'),
-  );
-  const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   setLocale('en', { reload: false });
 

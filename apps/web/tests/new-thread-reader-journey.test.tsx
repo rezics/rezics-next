@@ -1,7 +1,6 @@
 import { fromPlainText } from '@rezics/document';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, StrictMode, useState } from 'react';
 import { createKernelClient } from '@rezics/client';
 import { interfaceRealmDiscussionThreads, interfaceRealmHome } from '../src/kernel/fake/realm-home-interface';
@@ -190,8 +189,7 @@ async function mountCompositions(queryClient: import('@tanstack/react-query').Qu
       import('../src/threads/review-vote-read'),
       import('../src/threads/new-thread-composition'),
     ]);
-  const storybookRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   setLocale('en', { reload: false });
 

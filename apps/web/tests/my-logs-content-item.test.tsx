@@ -1,6 +1,5 @@
 import { installReactGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act } from 'react';
 import * as start from '../.storybook/react-start';
 import recording from '../src/kernel/recorded/library-published-logs.json';
@@ -36,8 +35,7 @@ test('My Logs uses shared item anatomy with stable immutable snapshot identity d
   const { m } = await import('../src/paraglide/messages.js');
   const { extractLocaleFromUrl, getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
   const { fullDateTime } = await import('../src/threads/byline');
-  const require = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(require.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const host = window.document.createElement('main');
   window.document.body.append(host);

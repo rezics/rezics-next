@@ -1,5 +1,4 @@
 import { expect, mock, spyOn, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, useEffect, useState } from 'react';
 
 // Mounted behavior is authored UNRUN for integration. Happy DOM cannot measure CSS geometry.
@@ -46,8 +45,7 @@ test('real authoring departure preserves drafts and focus, confirms only the cho
   const originalLocale = getLocale();
   setLocale('de', { reload: false });
   document.documentElement.dir = 'rtl';
-  const storybookRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const requests: string[] = [];
   const fetcher = async (input: RequestInfo | URL): Promise<Response> => {

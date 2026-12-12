@@ -1,5 +1,4 @@
 import { expect, mock, spyOn, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createElement, useLayoutEffect, useState } from 'react';
 import type { DocumentSnapshot } from '@rezics/document';
 import type { CurrentPost, EditFailure, RevisedPost, WriteFailure } from '../src/threads/actions';
@@ -68,8 +67,7 @@ test('actual authoring family keeps form operands, recovery, independent instanc
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const mediaState = await import('../src/threads/media-state');
   const upload = await import('../src/threads/upload');
-  const storybookRequire = createRequire(createRequire(import.meta.url).resolve('storybook/test'));
-  const { default: userEvent } = await import(storybookRequire.resolve('@testing-library/user-event'));
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const originalLocale = getLocale();
   setLocale('de', { reload: false });

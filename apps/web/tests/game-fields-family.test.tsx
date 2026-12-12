@@ -1,7 +1,6 @@
 import { installDomGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectOptions, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, useState, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Release } from '@rezics/definitions';
@@ -25,13 +24,12 @@ async function mounted(
   run: (ui: {
     host: HTMLElement;
     render: (node: ReactNode, reader?: string) => Promise<void>;
-    user: ReturnType<(typeof import('storybook/test'))['userEvent']['setup']>;
-    within: (typeof import('storybook/test'))['within'];
-    waitFor: (typeof import('storybook/test'))['waitFor'];
+    user: ReturnType<(typeof import('@testing-library/user-event'))['userEvent']['setup']>;
+    within: (typeof import('@testing-library/dom'))['within'];
+    waitFor: (typeof import('@testing-library/dom'))['waitFor'];
     extraIO: string[];
   }) => Promise<void>,
 ) {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.invalid/en/catalogue/game' });
   const extraIO: string[] = [];
@@ -67,9 +65,8 @@ async function mounted(
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const previousLocale = getLocale();
   setLocale('en', { reload: false });
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
+  const { within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
   const user = userEvent.setup({ document: window.document });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   const host = window.document.createElement('main') as HTMLElement;

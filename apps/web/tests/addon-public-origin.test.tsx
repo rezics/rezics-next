@@ -1,5 +1,4 @@
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, createContext, useContext, type ReactNode } from 'react';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -77,7 +76,6 @@ test('Addon outer intent is closed, same-Subject and same-locale, with complete 
 });
 
 test('the installed Addon entry, canonical route and supported session keep origin, refuse selected Context and acquire fresh Global/current public readings', async () => {
-  const require = createRequire(import.meta.url);
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test' + base, width: 390 });
   const names =
@@ -92,9 +90,7 @@ test('the installed Addon entry, canonical route and supported session keep orig
       value: name === 'window' ? window : name === 'IS_REACT_ACT_ENVIRONMENT' ? true : Reflect.get(window, name),
     });
   const { createRoot } = await import('react-dom/client');
-  const { within, waitFor } = await import(
-    createRequire(require.resolve('storybook/test')).resolve('@testing-library/dom')
-  );
+  const { within, waitFor } = await import('@testing-library/dom');
   const kernel = await import('../src/kernel/client');
   const originalKernel = { ...kernel };
   const fixture = addonProfileFixture();
