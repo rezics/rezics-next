@@ -144,7 +144,8 @@ test('a contributor previews, edits, submits and explicitly selects the exact au
     expect(executed).toBeUndefined();
 
     await preview.getByRole('button', { name: m.authored_continue_review() }).click();
-    const review = page.getByRole('region', { name: m.authored_review_contribution() });
+    const review = page.getByRole('region', { name: m.authored_continue_review() });
+    await expect(review).toBeFocused();
     await expect(review).toContainText(m.authored_submit_notice());
     await review.getByRole('button', { name: m.authored_edit_draft() }).click();
     await expect(page.getByRole('button', { name: m.authored_review_step() })).toBeDisabled();
@@ -155,7 +156,7 @@ test('a contributor previews, edits, submits and explicitly selects the exact au
     await expect(revisedPreview).toContainText(untrustedText);
     await expect(revisedPreview.getByRole('region', { name: m.authored_current_comparison() })).toContainText('en');
     await revisedPreview.getByRole('button', { name: m.authored_continue_review() }).click();
-    const finalReview = page.getByRole('region', { name: m.authored_review_contribution() });
+    const finalReview = page.getByRole('region', { name: m.authored_continue_review() });
     await expect(finalReview).toContainText('fr');
     await expect(finalReview).toContainText(currentText);
 

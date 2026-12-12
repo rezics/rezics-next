@@ -52,6 +52,12 @@ against a newer release. Public selected text comes only from an independent cur
 
 Decision: the authored visit keeps public selected-text reading independent from exact native proposal and editorial permissions; unavailable permission reads block commands while retaining safe local text.
 
+Compose lets a contributor move between the selected document and a private replacement without changing the
+return address. Preview and Review focus the next step and put the two readings side by side where space permits.
+Checking permissions in Review only rereads the existing Subject, document and operation projection. It preserves
+the review when the reader, Subject revision, property and release still match. A change retires the prepared
+statement. Submission checks again before sealing. An uncertain delivery has one retry control for the same command.
+
 ### Prepare and recover an authored contribution
 
 Authors can find their own withdrawn proposals under **Settings → Account → Withdrawn catalogue proposals**.
@@ -1139,6 +1145,27 @@ exercise admitted, empty, withheld and unsupported states; they do not establish
 Entry and return add one descriptor capped at 2,048 query characters and UTF-8 bytes. An unsupported origin performs
 no profile read. An explicit Global choice uses the existing profile load and advice; return performs one existing
 public Subject read, with no per-field or per-assertion request.
+
+### Reading a profile and reaching a correction
+
+The [2026-10-31 comparison](research/subject-page-ia-current.md#comparative-product-evidence) shows Goodreads
+keeping prose and secondary details independently readable and Bangumi giving role-qualified credits their own
+destination. A Person reader can reach credits before a long biography. Occupations and languages sit alongside
+one another on wide screens and follow the biography on phones. Organization Works and Relations stay reachable
+before history. An inspection discloses one assertion with its ordered evidence. Escape and Return restore the
+opener while the reading remains current. The Organization history editor accepts one bounded public Organization
+return, including its Context and an admitted history locator or the connections anchor.
+
+People and Character correction pages let the reader focus named sections without changing the URL, replacing an
+evidence fragment or remounting a draft. Character identity and Work credits retain independent owners. Filtering
+applies only to the displayed window of a multi-value field. Switching fields restores the earlier preview and
+clears its hidden rows. A single assertion requires no browse mode.
+
+Each signed-in Global profile load or explicit reload can request one native operation projection for the exact
+Subject and Global Context. Guest, creation and unsupported visits make no such request. Missing or retired advice
+cannot enable submission. The command still checks current authority. With the same profile, displayed window and
+two resources fixed, unrelated grants, works and history add no Web requests. Local section movement, filtering
+and closing evidence issue no reads.
 
 The Storybook page is **Pages/Catalogue/Person and organization catalogue editor**, with base ID
 `pages-catalogue-person-and-organization-catalogue-editor`. Its `create-route`, `person-route` and
