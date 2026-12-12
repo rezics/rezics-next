@@ -646,6 +646,31 @@ It verifies the source manifest, listener reconciliation, both transaction
 observers, plan choice and physical size contrast. It releases counts and
 schema labels only. No actor, transaction or row identifiers are necessary.
 
+##### Which Search requests retried?
+
+[Match](models/search_probe_attribution.py) a scheduled first or second page
+to a distinct listener interval with the same status, allowing 1 ms at each
+end of the issuer interval. Keep all 720 first pages and 491 issued second
+pages. The 229 absent second pages remain charged to the original visit.
+[A complete matching](models/layout_search.csv) exists in every arm. That
+leaves exactly 55 additional listener calls after the start, equal to the
+recorded post-create visibility polls. Matching alone does not identify a
+specific call. Exclude a callback from scheduled traffic only when **no**
+same-status issuer interval can contain it.
+
+All 160 Search serialization failures occurred in six such callbacks, five
+HTTP 200 and one HTTP 503. The minimum required clock expansion was over
+350 ms in every affected arm. These six polls consumed 5,867 of 56,693
+in-window Search submissions, including 353 witness and 199 installation
+attempts. The polling cost is real interference. Removing every one of
+those retries would not directly recover any scheduled Search. Price prefix
+work separately under the same freshness, replay and placement rules. Keep
+the ordinary first-page readiness and subsequent restart losses visible.
+
+Run `python3 search_probe_attribution.py RUN --out DIRECTORY` with the same
+frozen input as the writer census. The clock argument depends on a common
+host. A cross-host run needs independent synchronization bounds.
+
 ### When two search attempts see a pending copy
 
 A visitor searches for *海風航誌*, turns the page and opens the first returned Book.
