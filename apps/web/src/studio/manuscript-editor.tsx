@@ -7,6 +7,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel, FieldTitle } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
+import { hostedBookHref } from '../books/reader/address';
 import { PreferredRichTextEditor } from '../editor/preferred-rich-text-editor';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
@@ -16,6 +17,7 @@ import { contentSubjectPreset, searchContentSubjects } from '../threads/content-
 import { hostedBookNative, hostedDraftPointNative, hostedRootAppendNative } from './hosted-actions';
 import {
   sameHostedTarget,
+  sameHostedViewer,
   type HostedOwnedBook,
   type HostedBookNative,
   type HostedDraftPointNative,
@@ -110,6 +112,24 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
   const unresolved = () => ['sending', 'uncertain'].includes(visit.snapshot().phase);
   const busy = phase !== 'editing';
   const stale = error?.kind === 'stale';
+  // The inventory may still describe the draft from before publication. Only the live opening read admits this link.
+  const readerOpening =
+    selection.kind === 'opening' &&
+    phase === 'editing' &&
+    !error &&
+    !history &&
+    !dirty &&
+    !uploading &&
+    !state.copiedFrom &&
+    owner?.item.threadId === null &&
+    owner.item.catalogueId === selection.catalogueId &&
+    sameHostedViewer(owner.viewer, binding.viewer) &&
+    saved?.visibility === 'published' &&
+    saved.catalogueId === selection.catalogueId &&
+    saved.documentId === selection.catalogueId &&
+    saved.revisionId === saved.headRevisionId &&
+    saved.authorId === binding.viewer.accountId &&
+    visit.isCurrent();
   const back = useRef<HTMLButtonElement>(null);
   const reviewPanel = useRef<HTMLElement>(null);
   const reviewButton = useRef<HTMLButtonElement>(null);
@@ -337,7 +357,26 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
       ) : null}
       {published && !review && !done && saved && phase !== 'failed-read' ? (
         <>
-          <p role="status">{copy.published}</p>
+          <div className="studio-action-row">
+            <p role="status">{copy.published}</p>
+            {readerOpening ? (
+              <a
+                className="studio-skip"
+                href={hostedBookHref(saved.catalogueId, locale, { view: 'opening' })}
+                target="_blank"
+                rel="noopener"
+                onClick={(event) => {
+                  if (!visit.isCurrent() || visit.snapshot() !== state) event.preventDefault();
+                }}
+              >
+                {m.rw_studio_read_chapter({ title: copy.opening }, options)}
+                <span className="sr-only">
+                  {' '}
+                  — {saved.title} — {m.books_catalogue_new_tab({}, options)}
+                </span>
+              </a>
+            ) : null}
+          </div>
           <ManuscriptReadOnly binding={binding} view={saved} current={visit.isCurrent} />
         </>
       ) : null}
@@ -372,6 +411,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
               documentId={saved.documentId}
               pinned={placement?.target}
               head={saved}
+              observeHistoryHead={visit.observeHistoryHead}
               copyBlocked={
                 stale
                   ? copy.stale
@@ -412,7 +452,10 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
                 variant="outline"
                 disabled={busy || (!opening && !validManuscriptTitle(title))}
                 ref={reviewButton}
-                onClick={() => void visit.review(title)}
+                onClick={() => {
+                  if (selection.kind === 'opening') setHistory(false);
+                  void visit.review(title);
+                }}
               >
                 {reviewLabel}
               </Button>

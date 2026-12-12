@@ -274,6 +274,16 @@ export class ManuscriptEditorVisit {
     if (this.isCurrent() && this.state.phase === 'editing' && uploading !== this.state.uploading)
       this.update({ uploading });
   };
+  observeHistoryHead = (head: ManuscriptView, revisionId: string) => {
+    if (
+      this.isCurrent() &&
+      this.state.phase === 'editing' &&
+      this.state.saved === head &&
+      head.visibility === 'published' &&
+      head.revisionId !== revisionId
+    )
+      this.fail(stale);
+  };
   canCopyVersion = () => {
     const { phase, saved, dirty, snapshot, uploading, error } = this.state;
     return (
