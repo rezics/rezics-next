@@ -166,6 +166,7 @@ export declare function resolveHostedOccurrenceMetadata(deps: HostedDependencies
         epoch: number;
         position: bigint;
     }>[];
+    chapterRole?: import("./hosted-chapters-model.ts").HostedChapterRole;
 }>;
 export declare function listHostedChildren(deps: HostedDependencies, catalogueId: string, input: HostedChildrenInput, context: ReadContext): Promise<{
     value: HostedPageView;

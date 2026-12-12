@@ -7,26 +7,37 @@ const title = v.pipe(v.string(), v.minLength(1), v.maxLength(1024));
 const summary = v.pipe(v.string(), v.maxLength(4096));
 const visibility = v.picklist(['public', 'protected']);
 const common = { key: id };
-export const setupCommandSchema = v.variant('step', [
-  v.strictObject({
-    ...common,
-    step: v.literal('address'),
-    realmId: id,
-    head: id,
-    address: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
-  }),
-  v.strictObject({ ...common, step: v.literal('realm'), title, summary, visibility, contextId: id }),
-  v.strictObject({
-    ...common,
-    step: v.literal('settings'),
-    realmId: id,
-    head: id,
-    title,
-    summary,
-    visibility,
-    contextId: id,
-  }),
-]);
+const contextId = v.exactOptional(id);
+export const setupCommandSchema = v.pipe(
+  v.variant('step', [
+    v.strictObject({
+      ...common,
+      step: v.literal('address'),
+      realmId: id,
+      head: id,
+      address: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
+    }),
+    v.strictObject({ ...common, step: v.literal('realm'), title, summary, visibility, contextId }),
+    v.strictObject({
+      ...common,
+      step: v.literal('settings'),
+      realmId: id,
+      head: id,
+      title: v.exactOptional(title),
+      summary: v.exactOptional(summary),
+      visibility: v.exactOptional(visibility),
+      contextId,
+    }),
+  ]),
+  v.check(
+    (command) =>
+      command.step !== 'settings' ||
+      command.title !== undefined ||
+      command.summary !== undefined ||
+      command.visibility !== undefined ||
+      command.contextId !== undefined,
+  ),
+);
 export type SetupCommand = v.InferOutput<typeof setupCommandSchema>;
 export type SetupDraftCommand = SetupCommand extends infer C
   ? C extends SetupCommand
@@ -40,8 +51,21 @@ export type SetupRealm = {
   summary: string;
   address: string | null;
   visibility: 'public' | 'protected';
-  contextId: string;
+  contextId: string | null;
+  governanceReadOnly: boolean;
 };
+
+type SetupMetadata = Pick<SetupRealm, 'title' | 'summary' | 'visibility'>;
+
+/** Compare with the head the organizer edited, before accepting a newer baseline. */
+export function setupMetadataChanges(realm: SetupRealm | null, draft: SetupMetadata): Partial<SetupMetadata> {
+  return {
+    ...(draft.title !== (realm?.title ?? '') ? { title: draft.title } : {}),
+    ...(draft.summary !== (realm?.summary ?? '') ? { summary: draft.summary } : {}),
+    ...(draft.visibility !== (realm?.visibility ?? 'public') ? { visibility: draft.visibility } : {}),
+  };
+}
+
 export type SetupFailure = {
   kind: 'failure';
   reason: 'conflict' | 'denied' | 'invalid' | 'unavailable';
@@ -64,7 +88,13 @@ export type SetupSnapshot = {
 };
 
 export function applySetupResult(snapshot: SetupSnapshot, result: SetupResult): SetupSnapshot {
-  return result.kind === 'realm' ? { ...snapshot, realm: result.realm } : snapshot;
+  if (result.kind !== 'realm') return snapshot;
+  const { realm } = result;
+  return {
+    ...snapshot,
+    realm,
+    permitted: realm.governanceReadOnly ? { address: false, settings: false } : snapshot.permitted,
+  };
 }
 export type SetupChoice = { id: string; label: string; reader?: SetupReaderProvenance };
 export const setupReadSchema = v.strictObject({ realmId: v.optional(id) });
@@ -102,6 +132,7 @@ function realmOf(realm: RealmWire): SetupRealm {
     address: realm.address,
     visibility: realm.visibility,
     contextId: realm.contextId,
+    governanceReadOnly: realm.ownershipState === 'orphaned' || realm.governanceReadOnly === true,
   };
 }
 
@@ -129,21 +160,19 @@ export async function commandSetup(
       return failed(data) ? data : { kind: 'realm', realm: realmOf(data.realm) };
     }
     case 'realm': {
-      const { title, summary, visibility, contextId } = command;
-      const data = read(await client.realms.post({ title, summary, visibility, contextId }, { headers }));
+      const { step, key, ...body } = command;
+      const data = read(await client.realms.post(body, { headers }));
       return failed(data) ? data : { kind: 'realm', realm: realmOf(data.realm) };
     }
     case 'settings': {
-      const { title, summary, visibility, contextId } = command;
-      const data = read(
-        await client.realms({ realmId: command.realmId }).patch({ title, summary, visibility, contextId }, match),
-      );
+      const { step, key, head, realmId, ...body } = command;
+      const data = read(await client.realms({ realmId }).patch(body, match));
       return failed(data) ? data : { kind: 'realm', realm: realmOf(data.realm) };
     }
   }
 }
 
-/** One Realm point read and one current-action batch. */
+/** One Realm point read and, for a writable Realm, one current-action batch. */
 export async function readSetup(
   client: KernelClient,
   authorization: string,
@@ -160,6 +189,7 @@ export async function readSetup(
   if (failed(realmData)) return realmData;
   const realm = realmOf(realmData.realm);
   if (realm.id !== realmId) return failure(503);
+  if (realm.governanceReadOnly) return { kind: 'ready', realm, permitted: { address: false, settings: false } };
   const data = read(await client.viewerActions.post({ resources: [{ type: 'community.realm', id: realmId }] }, auth));
   if (failed(data)) return data;
   const permits = (operation: string) =>

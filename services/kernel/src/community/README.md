@@ -47,8 +47,8 @@ Domain clocks are required wherever a native reader has an authoritative time op
 is the ambient clock. Realm eligibility checks the active identity, exact revision, lifecycle witness and ban
 precedence at Access's decision time. Claim approval and Realm read eligibility use the public Community Access
 entry. The default worker shares the same ambient, and Kernel construction reuses receipt keys already installed
-on its command pool. Global Realm creation uses `preparePage` and prepares classification `context:read` on the
-same trusted attempt.
+on its command pool. Realm creation uses `preparePage` for platform authority. A supplied catalogue choice
+adds `context:read` on the same trusted attempt.
 
 ## Related Realms and Subject discussion sources
 
@@ -193,6 +193,13 @@ Anonymous, denied and unknown selections use the same `not_found` response. Mana
 membership and public-read success confer no publication authority. Both ordinary Realm and host disclosure remain
 required. Orphaned, removed, erased or unreadable sources cannot supply preparation.
 
+A Realm must have a selected Context before it can adopt, withdraw or reject a Subject. Both preparation
+observations require that choice. Without it, preparation returns `not_found` before Subject inspection.
+Viewer actions omit `realm:publish` while the choice is absent or governance is read-only. The existing
+batched Realm and head lookup supplies that restriction. Commands and cross-home intents require a
+configured active Realm at authorization, including replay. They still enforce the governance lock,
+current publication grant, Subject readability and exact decision head.
+
 The resource never consults receipts, creates keys, writes state or repairs projections. `current:null` means the
 selected native slot has no decision; an unavailable partition or required Subject reference is an error instead.
 An existing head returns only `publicationId`, actual `adopt|withdraw|reject` and `decidedAt`, without its author,
@@ -254,16 +261,16 @@ unchanged; terminal decisions remain absent there.
 
 ## Realm home publication shelf
 
-Decision: `GET /v1/realms/:realmId/publicationShelf` exposes the fixed twelve-item native summary continuation;
-the initial Realm-home envelope will reuse its reader, and Web retains every interface and consumer integration.
+`GET /v1/realms/:realmId/publicationShelf` continues a window of twelve adopted heads.
+A configured [Realm home](#realm-home-page) uses the same reader for its first window.
 
 `createRealmHomePublicationReader` in `realm-home-publications.ts` composes one ordinary publication raw window
 with Semantic's actual `readSubjectSummaryObservation`. Each item keeps its exact `publication` alongside its
 current `summary`, including the native language choice and cover reference. It accepts `cursor` and optional
 `languages` (at most sixteen preferences), never a client-selected page size. It returns `{items,next}`;
 `next` is the unchanged publication cursor bound to this Realm, viewer, raw limit12 and native placement epoch.
-It also accepts ordinary publication cursors issued with that same limit. It reads no boards and cannot advance
-their shelf. Existing publication commands, list/point reads and their revision decision inputs remain available.
+It also accepts ordinary publication cursors issued with that same limit. The publication cursor
+is independent of the discussion place and its thread list.
 Responses use `Cache-Control: private, no-store`; neither an account's cursor nor its disclosure can be shared.
 
 Publication selects once and releases its connection before Semantic runs. `preparePublicationPage` retains the
@@ -277,9 +284,12 @@ Changed evidence produces a retryable failure with the caller's original cursor;
 
 Concealed/missing Subjects are omitted with the raw frontier retained, without refill or an unavailable-row count.
 Failed hydration propagates its native failure rather than a successful empty page. An absent active Semantic
-release is failed preparation for this composed shelf. A genuinely empty raw window needs no Semantic data hydration; final observation still dispatches Semantic BEGIN, SET LOCAL and COMMIT.
-Shelf exhaustion never certifies the complete Realm population. The existing Web reader still issues per-cover
-Subject calls until its owner binds this mounted transport; this shelf alone is not the complete Realm-home journey.
+release fails preparation when summaries are needed. A window with no admitted Subjects skips Semantic
+entirely and still rechecks the original Realm binding. A readable Realm without a Context returns
+`{items: [], next: null}` for the ordinary list and shelf without seeking publication heads. An explicit
+Characters request requires a configured Realm and its stored category. An empty configured category
+retains its identity and followers.
+Shelf exhaustion never certifies the complete Realm population.
 
 ### Cost
 
@@ -294,8 +304,9 @@ Subject calls until its owner binds this mounted transport; this shelf alone is 
   the supplied Kernel pool, including Access preparation/verification and partition dispatch; there is no HTTP or
   direct membership, ban, member-count, board or presentation reader in this shelf. Nested Access membership/ban
   work remains chargeable. Native executor/Access
-  retries retain their own controls and the original deadline. Empty selection skips Semantic data hydration but still dispatches final BEGIN/SET/COMMIT; denial conceals;
-  missing preparation, failed dependencies and changed sources propagate failure without another raw selection.
+  retries retain their own controls and the original deadline. Empty selection skips both Semantic rounds.
+  Denial conceals the source. Missing preparation, failed dependencies and changed sources propagate
+  failure without another raw selection.
 - **Bound:** Twelve limits selected keys, not examined rows or bytes. Publication seeks use
   `(route,realm_id,published_at,subject_id)` and exact heads `(route,realm_id,subject_id)`; Semantic uses its native
   per-home requested full keys and slot/source protocols. Source-specific histories, label-language aggregation,
@@ -309,7 +320,7 @@ Subject calls until its owner binds this mounted transport; this shelf alone is 
   disclosure, exact-head replacement, changed source witnesses and dependency failure/retry. Physical-prefix
   evidence, all participating pool/runner costs at256/1024/4096, independent history/label/media growth and nested
   Performance review remain required for the complete home. No measured constant-work or byte ceiling is claimed
-  by a small emitted page. Compare the real batch calls with Web's current one-Subject-request-per-cover pattern.
+  by a small emitted page.
 
 ## Realm home page
 
@@ -319,7 +330,12 @@ Anonymous readers receive anonymous viewer state and sign-in advice. Authenticat
 Realm readability, exact membership episode and participation, and enter/manage/leave advice. Only an independently
 authorized command can change membership or publication.
 
-The initial home selects bounded recent discussion and publication windows. Its observation retains the admitted
+A discussion-only Realm carries `contextId: null` on the Realm and its presentation. Home reads its
+discussion place and returns an empty publication page without selecting publications, a category or
+Semantic summaries. A first Context selection changes the head and invalidates an in-flight Home read.
+An explicitly selected reading schedule checks the referenced editions independently.
+
+The initial home selects bounded recent discussions and, when configured, a publication window. It retains the admitted
 Realm revision and lifecycle, native membership and owner source, and exact original publication and discussion
 sources. After optional presentation and summaries hydrate, the owner reauthorizes and checks the original
 observations before disclosure. Source changes produce the retryable native problem. Required permission denial
@@ -328,7 +344,9 @@ The address belongs to the Realm revision, so an address write changes the same 
 
 Native source phases release their connections before separately preparing Access or visiting another owner. One
 viewer observation has two Realm snapshot rounds, with one exact membership query per authenticated round and
-conditional owner-source reads for leave advice. Publication and recent discussions retain their own selected key
+conditional owner-source reads for leave advice. Home and My Realms omit the separate presentation join
+advice query and decision. The viewer observation still checks the exact membership episode, participation,
+management and leave authority. Publication and recent discussions retain their own selected key
 limits, exact currentness checks and continuation protocols. Native growth evidence remains separate from the
 focused mounted behavior. The response uses `Cache-Control: private, no-store`.
 
@@ -347,7 +365,7 @@ position. An explicit complete witness is required even for an empty tuple set. 
 authoritative tuple keys. The native authored producer only supplies empty provenance for native Realm revisions
 it owns. A missing or stale witness makes the affected operation unavailable until refreshed.
 
-A direct Realm change needs one retained identity. Shared dependencies use the Context, selected avatar,
+A direct Realm change needs one retained identity. Shared dependencies use any selected Context and avatar,
 exposure and tuple inverse indexes, with no Realm inventory scan on the source write. Each frontier handles up to
 50 raw keys per command page. A tuple witness admits up to 50 tuples and repairs at most 50 edge rows per step.
 Exact Search hydration operates on at most 100 selected keys, then reobserves the same Realm heads and read
@@ -355,17 +373,29 @@ authority after media work. Growth in unrelated Realms and historical revisions 
 
 ## Realm commands and reads
 
-`POST /v1/realms` creates one Realm and its first revision. It requires `realm:create` on the Global Context and
-`context:read` on the supplied classification Context. These checks share one trusted command attempt and prepare
-before the Realm partition checkout. The command derives the route from the authenticated creator and idempotency
-key. A retry with the same actor, key and request reuses the committed identity after current authorization.
-Creation initializes the Realm's Access roles, publication policies and built-in categories in the same transaction.
+`POST /v1/realms` creates a community with a title, visibility and optional summary and votes. It always
+requires `realm:create` at the platform root. The authenticated creator and idempotency key determine the
+route. The first revision, Access roles, discussion and review policies, and receipt commit together.
+Omit `contextId` to run the Realm without a catalogue. The Realm and settings return `contextId: null`.
+There is no editorial read, Context discovery dependency or Characters category to follow.
 
-`PATCH /v1/realms/{realmId}` requires `realm:manage` and writable Realm governance. It preserves omitted fields,
-validates a supplied Context, appends a revision and moves the head using `If-Match`. Realm identity and creation
-provenance are immutable. PostgreSQL binds current visibility and Context to the exact head and makes revisions
-append-only. Titles accept 1–1024 Unicode characters and summaries at most 4096. Realm revisions carry the optional
-address so address and metadata writes share the same head.
+`PATCH /v1/realms/{realmId}` requires `realm:manage`, writable governance and the exact head in `If-Match`.
+Omitting `contextId` preserves the previous choice, including null. An organizer can change the title or
+address while the selected Context is unavailable. That Context keeps its identity.
+
+On either command, a supplied `contextId` must be a routed UUID for a live, readable Context. This includes
+an explicit selection of Global. The command checks the anchor and `context:read` on the same trusted
+attempt as its primary authorization, before Realm checkout and on every retry. The earlier evidence
+deadline bounds both checks. Null and malformed input are invalid. A missing or denied selection fails
+without a write. The first selection creates the stable Characters category in the transaction that installs
+the new head. Later selections retain the category and its followers. A configured Realm cannot clear its
+choice. Configuration alone grants no publication authority and adopts no Subject.
+
+PostgreSQL binds the routed Realm, revision, visibility and choice in one deferred foreign key. Its generated
+array keys compare even when both choices are null. Realm identity and creation provenance are immutable.
+Revisions are append-only. Titles accept 1–1024 Unicode characters and summaries at most 4096. Address and
+metadata changes share a revision head. A retry with the same actor, key and operands reuses the receipt
+after current authorization. HTTP returns the representation only while that revision is still current.
 
 `PUT /v1/realms/{realmId}/address` requires `realm:manage`, writable governance, `If-Match` and `Idempotency-Key`.
 It uses Access's ASCII handle normalization. A live or reserved account handle blocks an address unless the claimant
@@ -379,9 +409,9 @@ Realm's current address to the resolved name. Missing, stale, protected and remo
 callers without current readership. A Realm with a claimed address still uses the same UUID for following,
 publishing, membership, reports and settings.
 
-`community.realm.owner` grants `realm:read`, `realm:manage`, `realm:ban`, `realm:publish`,
-`board:create`, `access:grant` and `moderation:takedown`. `community.realm.moderator` grants
-`realm:read`, `realm:ban`, `realm:publish`, `board:create` and `moderation:takedown`.
+`community.realm.owner` and `community.realm.moderator` grant `realm:read`, `realm:restore`, `realm:ban`,
+`realm:publish` and `moderation:takedown`. Owners also have `realm:manage` and `access:grant`.
+Publishing a Subject requires a configured catalogue in addition to publication authority.
 The takedown action applies to threads and posts in that Realm. The standing role grants
 active accounts `realm:participate`; `community.realm.member` grants both `realm:read`
 and `realm:participate` through the Realm's `member` group. `realmReadEligibility`
@@ -406,6 +436,15 @@ No membership, actor, authentication, scope or general formula accounting is sup
 by these resource callbacks; those remain Access's independent producers. Unsupported
 identity/time variants have no bound and are refused before callback IO. Focused
 callback admission coverage lives in `test/community/eligibility-access-work.test.ts`.
+
+The `community.realm` resource in `POST /v1/viewerActions` checks the same protected-read veto.
+A ban covering either the actor or the delegating principal at the batch instant removes the protected
+Realm key before Access projects operations. Its result is the same per-resource `not_found` as a
+missing Realm, even with an independent grant or pending membership removal. Public reads retain their
+ordinary floor. The single batch statement checks up to 100 exact Realm heads and at most two temporal
+ban keys per Realm. Its work envelope includes each negative probe and the two account IDs once per batch.
+Read-only governance suppresses `realm:manage` advice, including settings and address changes, as well
+as `realm:publish`. An independently authorized settings read still reports its read-only snapshot.
 
 `createRealmParticipationCheck({ pool, access })` checks `realm:participate` and the
 independent `realm:read` anchor at one T. The read anchor ensures that the standing
@@ -1036,21 +1075,20 @@ community, rating and notice data; no step scans unrelated Realms or account his
 
 ## Realm home shelf
 
-The Realm home adopts the reach-every-item and curate-existing-subject slices from
-[the community design](../../../../docs/research/content-realms-spaces-design.md). Boards and publications retain
-separate native cursors and explicit Load more actions, with fixed windows of 20 boards and 12 publications.
-An empty window with a continuation is not an empty directory. Continuation denial, dependency failure and expired
-cursors have distinct visible states; only an explicit reload restarts a list. Cursors retain their original
-credential mode and native viewer binding. The existing bounded subject-summary reads are reused without an
-additional publication-head read per card.
+[Realm home](#realm-home-page) shows a preview of three discussions. The full list at
+`GET /v1/publication-places/{realmId}/threads?kind=discussion` has its own cursor. Configured Realms
+also have a [publication shelf](#realm-home-publication-shelf). An empty window with a continuation
+may have more results. Continuation denial, dependency failure and expired cursors have distinct
+visible states. Only an explicit reload restarts a list. Cursors retain their original credential
+mode and native viewer binding.
 
 A transient read failure retains the admitted window and cursor. Retry repeats the failed request, including a
 first-page refresh when the retained window is exhausted; only its successful response replaces that window.
-Denial clears the old disclosure, and Realm or session retirement hides it. Supplied board descriptions are retained
-on every page from the bounded list response, without per-board reads.
+Denial clears the old disclosure, and Realm or session retirement hides it.
 
-Curation uses `POST /v1/realms/{realmId}/publications` with `{subjectId}`, or the existing `:withdraw` and `:reject`
-commands. Native `realm:publish` and subject readability authorize each command, including receipt replay.
+Curation in a configured Realm uses `POST /v1/realms/{realmId}/publications` with `{subjectId}`,
+or the existing `:withdraw` and `:reject` commands. Native `realm:publish` and Subject readability
+authorize each command, including receipt replay.
 Membership, `realm:manage`, ownership elsewhere and Context editorial authority never substitute for that check.
 Loaded publication IDs supply current-head CAS; returned decision heads permit an explicit republish during the
 visit. An uncertain reply retains the exact action, subject, expected head and request key for retry. A native
@@ -1059,9 +1097,8 @@ key. A withdrawn, rejected or unreadable head is not exposed by the existing poi
 truthful reload state instead of inventing a head or silently overwriting another curator's decision.
 
 A confirmed decision updates the same subject on this Realm shelf. It never changes Global identity, ownership,
-facts or Context grants. Subject links retain their canonical Global destination and explain that fallback until
-the actual [Semantic Realm-page binding](../../../../docs/subject-pages.md#realm-context) is delivered. A Realm query
-parameter or a raw Context override is not a substitute for that binding.
+facts or Context grants. A selected Subject page follows the
+[Realm Context rules](../../../../docs/subject-pages.md#realm-context).
 
 ## Following Realm destinations
 
@@ -1087,8 +1124,9 @@ Realm lifecycle and exact head.
 
 ## Realm setup and settings
 
-The creation form submits metadata and a readable classification Context to `POST /v1/realms`. Realm settings
-own the address and presentation writes. Each step uses the returned Realm UUID and the current head as
+The creation form submits metadata to `POST /v1/realms`. Organizers can choose a catalogue Context during
+creation or later in settings. Only an explicit selection sends `contextId`. Realm settings also own the
+address and presentation writes. Each step uses the returned Realm UUID and the current head as
 `If-Match` where applicable. An uncertain response retains its command key and operands for replay.
 When a command definitively conflicts, Web refreshes the current head and asks the user to review the retained
 input before retrying with a new key.
@@ -1101,8 +1139,8 @@ input before retrying with a new key.
 | Apply Realm erasure continuity                               | Native constructor preparation on the released account root; one Realm/head lock including removed lifecycle, the Accounts-owned exact applied-result read and one conditional Realm update retaining the original episode.                                                                       | Constant Content rows and statements per Realm; no membership, grant, account-progress or history scan. Accounts owns its bounded candidate/frontier preparation.                                              | Original-root, native segment rollback and stable-orphan retry cases in `test/community/realm-orphan-continuity.test.ts`; `test/community/growth-realm-erasure-continuity.test.ts`: “Realm erasure continuity stays bounded at 256, 1024 and 4096 unrelated rows and retained revisions”; default membership producer integration remains deferred. |
 | Claim or change Realm address                                | One handle check, separate address-partition reservation, Realm revision compare-and-set, claim activation and prior-address reservation.                                                                                                                                                         | Constant exact keys per phase.                                                                                                                                                                                 | `test/community/growth-realm-address*.test.ts`                                                                                                                                                                                                                                                                                                      |
 | Resolve Realm address                                        | One active address claim and current Realm authorization and head read.                                                                                                                                                                                                                           | Constant exact keys; index seeks grow logarithmically.                                                                                                                                                         | `test/community/growth-realm-address.test.ts`                                                                                                                                                                                                                                                                                                       |
-| Create Realm                                                 | Global creation and classification Context admission, then atomic Realm, revision, owner role, receipt, policies and categories.                                                                                                                                                                  | Constant writes and bounded Access.                                                                                                                                                                            | `test/community/growth-realm.test.ts`                                                                                                                                                                                                                                                                                                               |
-| Update Realm                                                 | Realm authorization and exact head read; supplied Context adds one prepared evidence read and point verification; one revision insert and head compare-and-set.                                                                                                                                   | Constant rows and statements; logarithmic blocks in the Realm partition, plus bounded Access checks.                                                                                                           | `test/community/growth-realm.test.ts`: “Realm ${operation} stays bounded across growth scales ${scales.join(', ')}”.                                                                                                                                                                                                                                |
+| Create Realm                                                 | Global creation authority, then atomic Realm, revision, roles, receipt and policies. A supplied choice adds live Context authorization and one category.                                                                                                                                          | Constant writes and bounded Access.                                                                                                                                                                            | `test/community/growth-realm.test.ts`                                                                                                                                                                                                                                                                                                               |
+| Update Realm                                                 | Realm authorization, revision insert and exact head compare-and-set. An explicit choice adds Context evidence, anchor and Access verification. First selection adds one category.                                                                                                                 | Constant rows and statements; logarithmic blocks in the Realm partition, plus bounded Access checks.                                                                                                           | `test/community/growth-realm.test.ts`: “Realm ${operation} stays bounded across growth scales ${scales.join(', ')}”.                                                                                                                                                                                                                                |
 | Read Realm                                                   | Exact Realm head read during public eligibility; protected reads also evaluate the native `realm:read` grant.                                                                                                                                                                                     | Constant domain rows and statements; logarithmic blocks, plus bounded Access checks for protected reads.                                                                                                       | `test/community/growth-realm.test.ts`: “Realm ${operation} stays bounded across growth scales ${scales.join(', ')}”.                                                                                                                                                                                                                                |
 | Publish, withdraw or reject a publication                    | Admission and Realm authorization; exact subject-slot and current-head reads; one append-only publication record and slot/head change in the Realm partition, with receipt.                                                                                                                       | Constant rows and statements per command; logarithmic blocks in Realm and subject indexes.                                                                                                                     | `test/community/growth-publication.test.ts`: “publication writes and pages stay within their bound across growth scales ${scales.join(', ')}”.                                                                                                                                                                                                      |
 | Read or list publications                                    | Read one subject's current publication slot/history or keyset-page a fixed limit of Realm publications, with the corresponding exact Realm and subject reads.                                                                                                                                     | Constant rows for a point read; linear rows in page limit for a list; logarithmic blocks in the relevant indexes.                                                                                              | `test/community/growth-publication.test.ts`: “publication writes and pages stay within their bound across growth scales ${scales.join(', ')}”.                                                                                                                                                                                                      |
@@ -1245,9 +1283,10 @@ integration. Public aggregate/endpoint delivery is still a separate consumer tas
 
 Realm removal requires current `moderation:takedown` and the direct native owner or moderator role. Restoration
 requires `realm:restore` and the original remover's current role, the owner role above a moderator remover, or
-current platform restoration authority. The platform branch evaluates that exact action at the separate Global
-Context. Restoration also independently checks the stored classification Context and `context:read` before
-checking out the Realm home. These checks run before receipt replay.
+current platform restoration authority. The platform branch requires that exact action and its independent
+Global anchor. A Realm with no catalogue needs no editorial permission to restore. For a configured Realm,
+restoration and `mayRestore` require the stored Context to be live and readable. The checks run before
+Realm checkout and receipt replay. An unreadable choice blocks restoration without substituting Global.
 
 `GET /v1/realms/{realmId}/lifecycle` returns the Realm identity, lifecycle state, revision, version, removal
 provenance and current action advice. `POST` to its `/removal` accepts `{expectedVersion,reason}` and
@@ -1258,8 +1297,9 @@ a later restoration retains the stored classification, revision head and publica
 
 The Realm binding port has the closed shape
 `{schemaVersion:1,realmId,contextId,realmHead,realmVersion,subjectId,publicationId}`.
-`readContainerBinding` returns null for a missing or removed Realm. An optional subject selects the exact
-adopted publication head and yields a null publication identifier when absent or withdrawn. Consumers
+`readContainerBinding` returns null for a missing or removed Realm. An active Realm without a catalogue
+returns a binding with null `contextId` and `publicationId`. For a configured Realm an optional Subject
+selects the exact adopted publication head and yields a null ID when absent or withdrawn. Consumers
 independently authorize Realm readership and any required current Context, retain the original witness,
 and call `revalidateContainerBinding` immediately before disclosure. A remove-and-restore cycle invalidates
 an in-flight observation even when the revision head is unchanged.
@@ -1296,9 +1336,9 @@ overrides are implemented here.
 Content's [community presentation contract](../content/README.md#community-presentation) owns the shared DTO.
 `GET /v1/realms/{realmId}/presentation` returns `{community: CommunityPresentation}` under ordinary
 `realm:read`. Two observations compare the same current Realm and source before disclosure. Anonymous readers of
-public Realms and authorized readers of protected Realms use the same protocol. The Context pointer supplies
-classification. Missing or denied Realms are concealed. Required dependency failures remain typed unavailable
-problems, and optional dependencies retain their disclosed absence or unavailable state.
+public Realms and authorized readers of protected Realms use the same protocol. A configured Realm carries its
+Context for classification. Missing or denied Realms are concealed. Required dependency failures remain typed
+unavailable problems, and optional dependencies retain their disclosed absence or unavailable state.
 
 Accounts owns `member-count.ts` and its `RealmMemberCount = Readonly<{count:number, version:string}>` export.
 `readRealmMemberCount(client: AccessClient, {realmId, at: AuthoritativeTime})` returns that native current result
@@ -1311,7 +1351,8 @@ role admission, removal or creator authority.
 ### Cost: Realm home presentation read
 
 - Touches: one full routed Realm key, its exact head, lifecycle and placement
-  anchors, native Access decisions, at most one current self-membership interval and two protected-ban identities.
+  anchors, native Access decisions and two protected-ban identities. Callers requesting join advice also
+  read at most one current self-membership interval per Realm per round.
 - Bound: one invocation of `readCommunityPresentations` with one Realm and two fixed Realm REPEATABLE READ
   rounds, with one native member-count point helper per round. At most one exact rules pin uses its original two
   native source rounds (at most 33 post keys per ancestry chain and 65,536 canonical bytes per document).
@@ -1476,10 +1517,11 @@ admission, preconditions, reauthorization before replay and writes.
 
 The response is `{snapshot,operations}`. `snapshot` structurally extends Web's existing
 `RealmAppearanceSnapshot`; `head` and the ETag are the actual Realm revision used by If-Match.
-It also includes summary, visibility, ownership/governance state, current votes and board scheme.
-The snapshot includes the current address. Rules summaries use Web's existing first-line
-160-character title and remaining 800-character summary, alongside the exact pinned canonical
-native body, SPDX licence and SHA256. A later post head never replaces that revision.
+It includes summary, visibility, governance, current votes, address and the nullable Context ID.
+An available update permits metadata edits. Selecting a Context still needs its own authorization.
+Rules summaries use Web's existing first-line 160-character title and remaining 800-character summary,
+alongside the exact pinned canonical native body, SPDX licence and SHA256.
+A later post head never replaces that revision.
 
 Decision: keep Web's existing optional interface: selected concealed references have `state:"none"`
 and `value:null`, with their selected IDs retained only in `presentation`; dependency failures use
@@ -1498,22 +1540,23 @@ connections. This composes rechecked native observations, without an atomic cros
 The response is private and not stored. Request identity and Access's current session provenance
 remain the mounted HTTP/Access owners' responsibility; Web keeps its existing caller lifetime.
 
-Decision: if the current account, session epoch or identity binding changes during composition, the
-whole page is withheld even when the earlier management grant remains. Optional selected-content
-changes continue to use the existing concealed or unavailable variants.
+Settings checks the manager's native account before and after composition. An inactive or fenced
+account, a session below the current authentication floor, or a change to the floor or operator binding
+withholds the whole page even when the management grant remains. Optional selected-content changes
+continue to use the existing concealed or unavailable variants.
 
 `operations.update` names PATCH `/v1/realms/:realmId`, `changeAddress` names PUT
 `/v1/realms/:realmId/address`, and `reserveMedia` names POST `/v1/realms/:realmId/media`.
-Their header/precondition and selection requirements are advisory current command facts. Existing
-PATCH omission semantics are unchanged: omitting presentation preserves it; supplying it requires
-its complete strict object. Omitting Context, votes and board scheme preserves them too. Rules
+Their headers, preconditions and selection requirements are advisory. PATCH preserves omitted
+presentation, Context and votes. A supplied presentation must include the complete strict object. Rules
 preparation and media claim remain internal to the existing update command. There is no settings
 writer, asset picker or upload/lifecycle engine here.
 
 #### Settings read cost
 
-The locator uses ordinary Realm readership. Each of two read-only source snapshots freshly prepares
-`realm:manage` and `realm:read` outside checkout, then reads one partition, the Realm's exact revision
+The locator uses ordinary Realm readership. Two separate deadline-bound checkouts each read one
+account by route and ID, retaining only its authority fields. Each of two read-only source snapshots
+freshly prepares `realm:manage` and `realm:read` outside checkout, then reads one partition, the Realm's exact revision
 head and one binding. The Realm join uses its routed identity and exact revision keys. Protected Realm
 eligibility can probe the current ban for the actor and delegating principal. Auth, Access formulas,
 optional media and rules keep their independently budgeted calls.

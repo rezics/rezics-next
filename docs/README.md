@@ -36,8 +36,9 @@ the exchange understandable as new replies arrive.
 
 **Run a community.** The workshop has a **Realm**, a community with its own home, membership, and
 rules. Organizers decide who may join. Moderators review reports and handle appeals. Following the
-workshop alone gives no access to members-only discussions. The workshop can run without adopting
-any encyclopedia entry. Discussions can also take place outside a Realm in the general forum.
+workshop alone gives no access to members-only discussions. The organizer can open the workshop
+without choosing an encyclopedia view. If the group later wants a shared character catalogue, a manager
+can enable it in Settings. Discussions can also take place outside a Realm in the general forum.
 
 **React to a post.** Where voting is enabled, a reader can vote, change their choice, or clear it.
 Their own confirmed choice and the public total answer different questions. A retry must preserve

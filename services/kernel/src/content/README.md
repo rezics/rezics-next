@@ -2868,6 +2868,11 @@ People have one reaction slot per thread, post or subject. The mounted product a
 threads and posts. Other mounted set requests return forbidden. Current reads and authorized clears can still handle
 historical reactions; Subject likes and loves still supply Library Liked. Subject rating is a separate operation.
 
+[Content's enabled choices](contract/bounds.ts) supply both the thread and post set check and the choices
+in current feed advice. The client publishes this dependency-free module for Web. A choice in that list still
+requires the target's own access checks. Arrow layout, Realm scoring weights and the wider stored vocabulary
+have no role in granting a write. Clearing a slot does not require its old kind to be enabled.
+
 The retained Content slot implementation understands upvote, downvote, like, love, laugh, insightful and sad.
 A Subject slot accepts the five non-vote kinds. The internal Subject operation requires an admitted actor with
 `reaction:set` on the Global Context (route 0),
@@ -4005,7 +4010,10 @@ are unchanged.
 Realm dependency failure fails disclosure, rather than manufacturing a Global board or another container.
 Board title/purpose remain separate from current Realm title/summary; `description` preserves even an empty summary.
 The current native Realm heads, lifecycle versions, active state, read authority and placement epochs are checked before
-and at final disclosure. The native `contextId` remains independent of Global identity and editorial grants.
+and at final disclosure. A community without a catalogue carries `contextId: null`. Its identity, read access,
+membership and discussions remain independent of Global identity and editorial grants. Home and My Realms
+pass `{ includeJoin: false }` because their own viewer observations supply current action advice. Standalone
+presentation still reads join advice. Both modes verify ordinary Realm read authority and protected bans.
 
 `readCommunityPresentations({pool, access, clock?}, realmIds, {actor, deadline})` accepts at most 100 distinct
 routed Realm identities and returns a map of currently readable verified presentations. It batches full keys by

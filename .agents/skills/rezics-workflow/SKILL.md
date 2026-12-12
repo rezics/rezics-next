@@ -8,7 +8,8 @@ description: Use when designing a REZICS feature, adopting a Goal, assigning acc
 - Define behaviour in the owner document. [Feature design](../../../docs/development/feature-design.md)
 - Adopt a [Goal](../../../docs/goals/README.md) and assign [source and acceptance](../../../docs/development/delivery.md#implementation-and-acceptance).
 - Include [worker questions and the manager return path](../../../docs/development/delivery.md#worker-questions) in each delegated brief.
-- Choose outcome-specific [checks](../../../docs/development/verification.md#check-selection-and-failures) or [review](../../../docs/development/verification.md#review).
+- Follow [maximum efficiency mode](../../../docs/development/delivery.md#maximum-efficiency-mode) for development.
+- For a blocker or release qualification, select [checks](../../../docs/development/verification.md#check-selection-and-failures) or [review](../../../docs/development/verification.md#review).
 - Qualify and publish a [pinned candidate](../../../docs/development/release.md).
 - Route ownership, reference research, modeling and handoff. [Direct ownership](../../../docs/development/ownership.md)
 - Select [new work](../../../docs/development/tasks/README.md) and [register a native unit](../../../docs/development/supermanager.md#execution-units).

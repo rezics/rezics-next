@@ -152,6 +152,7 @@ export function presentNativeRealmHome(
   if (
     !continuity ||
     !selected ||
+    (page.realm.contextId === null && (page.publications.items.length !== 0 || page.publications.next !== null)) ||
     page.realm.state !== 'active' ||
     page.realm.realmId !== input.realmId ||
     page.presentation.realmId !== input.realmId ||

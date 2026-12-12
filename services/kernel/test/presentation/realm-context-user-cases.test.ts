@@ -279,9 +279,12 @@ beforeAll(async () => {
         });
       },
     });
-    app.wrap((handle) => async (request: Request) => {
+    // createKernel compiles and seals the router. Observe the fixture's public dispatch
+    // method so nested reads still use the original Request and its bound deadline.
+    const handle = app.handle;
+    const observeDispatch: typeof app.handle = async (request, options) => {
       const seen = capture.getStore();
-      if (!seen) return handle(request);
+      if (!seen || typeof request === 'string') return handle(request, options);
       const path = new URL(request.url).pathname + new URL(request.url).search;
       const headers = new Headers(request.headers);
       const response = await handle(request);
@@ -300,14 +303,15 @@ beforeAll(async () => {
         ...(selectedRead ? { body: await response.clone().json() } : {}),
       });
       // Record real responses first. The subject probe must return so planning can
-      // start links; only hold the completed links response on its way back.
+      // start links. Only hold the completed links response on its way back.
       if (selectedRead && url.pathname.endsWith('/links') && !selected.used) {
         selected.used = true;
         selected.observed();
         await selected.release;
       }
       return response;
-    });
+    };
+    Object.defineProperty(app, 'handle', { configurable: true, value: observeDispatch });
     return app;
   });
   publisher = await driver.fixtures.person('editor');
@@ -394,6 +398,18 @@ beforeAll(async () => {
 }, 180_000);
 afterAll(async () => {
   await driver?.close();
+});
+
+test('a social-only Realm cannot select a catalogue page or quietly substitute Global', async () => {
+  const created = await write('/v1/realms', { title: 'Workshop', visibility: 'public' });
+  status(created, 201);
+  const workshop = record(created.body.realm);
+  expect(workshop.contextId).toBeNull();
+  const result = await page(reader, { subject: book, realm: workshop.realmId });
+  status(result, 404);
+  expect(result.body).not.toHaveProperty('context');
+  expect(result.body).not.toHaveProperty('reads');
+  status(await page(reader, { subject: book }), 200);
 });
 
 test('Realm subject page selects only the current authorized published Context with unchanged caller and public candidate audience', async () => {

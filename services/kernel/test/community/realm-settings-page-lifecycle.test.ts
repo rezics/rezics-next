@@ -70,6 +70,7 @@ test.serial('a manager session suspended during composition cannot receive a set
   const path = `/v1/realms/${s.realmId}/settings`;
   const established = await f.call('GET', path, { bearer: f.base.other.bearer });
   expect(established.response.status, established.text).toBe(200);
+  expect(established.value.snapshot.head).toBe(selected.value.realm.headRevisionId);
 
   const native = f.base.system.access;
   let suspendedDuringComposition = false;
@@ -90,24 +91,21 @@ test.serial('a manager session suspended during composition cannot receive a set
     },
   };
 
-  let returned = false;
-  try {
-    await readRealmSettingsPage(
+  const context = { pool: f.db.pool, deadline: Date.now() + 30_000 };
+  const actor = await access.authenticate(f.base.other.bearer, context);
+  await expect(
+    readRealmSettingsPage(
       { clock: () => new Date(), pool: f.db.pool, access, deadlineNow: () => Date.now() },
-      f.base.system.actors.other.actor,
+      actor,
       s.realmId,
-      {
-        deadline: Date.now() + 30_000,
-      },
-    );
-    returned = true;
-  } catch {
-    returned = false;
-  }
+      context,
+    ),
+  ).rejects.toMatchObject({ code: 'not_found' });
   expect(suspendedDuringComposition).toBe(true);
   expect(suspensionStatus).toBe(200);
-  expect(returned).toBe(false);
   const revoked = await f.call('GET', path, { bearer: f.base.other.bearer });
   expect(revoked.response.status).toBe(401);
   expect(revoked.text).not.toContain(s.head);
+  expect(revoked.text).not.toContain(established.value.snapshot.head);
+  expect(revoked.text).not.toContain(s.post.sha256);
 });

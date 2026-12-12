@@ -25,7 +25,7 @@ const page = {
   pinnedThreads: [thread(1)],
   next: 'older/+page=2',
 };
-function fixture(body: unknown, status = 200, identity = realmId) {
+function fixture(body: unknown, status = 200, identity = realmId, contextId: string | null = id(90)) {
   const requests: Request[] = [];
   const client = createKernelClient('https://kernel.test', {
     headers: { authorization: 'Bearer current-reader' },
@@ -35,7 +35,7 @@ function fixture(body: unknown, status = 200, identity = realmId) {
       const { pathname } = new URL(request.url);
       if (pathname === '/v1/accounts') return Response.json({ accounts: [] });
       if (pathname === `/v1/realms/${realmId}`)
-        return Response.json({ realm: { realmId: identity, title: 'Readers', state: 'active' } });
+        return Response.json({ realm: { realmId: identity, contextId, title: 'Readers', state: 'active' } });
       if (pathname === `/v1/publication-places/${realmId}/threads`) return Response.json(body, { status });
       throw new Error(`Unexpected read ${pathname}`);
     }) as typeof fetch,
@@ -51,6 +51,7 @@ test('the fourth discussion follows the native pins, with one author batch and n
     state: 'ready',
     realmId,
     realmTitle: 'Readers',
+    hasCatalogue: true,
     pinnedThreads: [{ id: id(1) }],
     threads: [{ id: id(2) }, { id: id(3) }, { id: id(4), excerpt: 'Opening 4' }],
     next: page.next,
@@ -76,6 +77,17 @@ test('the fourth discussion follows the native pins, with one author batch and n
     limit: '20',
     kind: 'discussion',
   });
+});
+
+test('a social-only discussion page has no Characters destination and keeps its threads', async () => {
+  const { client, requests } = fixture(page, 200, realmId, null);
+  expect(await readRealmDiscussions(client, realmId, { sort: 'new' }, signal)).toMatchObject({
+    state: 'ready',
+    hasCatalogue: false,
+    pinnedThreads: [{ id: id(1) }],
+    next: page.next,
+  });
+  expect(requests).toHaveLength(3);
 });
 
 test('a sparse Hot window continues in the same order and never probes later pages', async () => {

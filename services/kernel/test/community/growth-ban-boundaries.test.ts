@@ -8,6 +8,7 @@ import { createCommunityWorkModule } from '../../src/community/work.ts';
 
 const communityWorkModule = createCommunityWorkModule({ deadlineNow: () => Date.now() });
 import { createKernel } from '../../src/http/kernel.ts';
+import { removeMembershipFollow } from '../../src/library/follows.ts';
 import { IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -18,13 +19,18 @@ import { WORK_QUEUES } from '../../src/work/queues.ts';
 import type { WorkContext, WorkService } from '../../src/work/registry.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import resourceRoles from '../../src/access/resource-roles.json';
-import { checkGrowth, openGrowthDatabase, seed, type GrowthDatabase, type Population } from '../support/growth.ts';
+import {
+  assertGrowthAccessPaths,
+  checkGrowth,
+  openGrowthDatabase,
+  seed,
+  type GrowthDatabase,
+  type Population,
+} from '../support/growth.ts';
 import { createProductionAccess, type ProductionAccess } from './membership-fixture.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
-import { encodeCursor } from '../../src/tokens/cursor.ts';
 
 const route = 0x2130;
-const hotPartition = partitionOf(route);
 const routeKey = new Uint8Array(32).fill(91);
 const sessionKeys = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(92)]]) };
 const accessActions = [...new Set(Object.values(resourceRoles.roles).flat())];
@@ -45,6 +51,7 @@ let systemPool: Pool;
 let work: WorkClient;
 let workServices: WorkService[] = [];
 let serviceStarters: Array<() => WorkService | Promise<WorkService>> = [];
+let removalBarrier: Promise<void> | undefined;
 let kernel: ReturnType<typeof createKernel>;
 let production: ProductionAccess;
 let ownerId: string;
@@ -166,13 +173,13 @@ async function verifyMembership(accountId: string, present: boolean): Promise<vo
   expect(result.rowCount === 1).toBe(present);
 }
 
-async function verifyFollow(accountId: string): Promise<void> {
+async function verifyFollow(accountId: string, present: boolean): Promise<void> {
   const result = await db.pool.query<{ target_type: string; state: string; reason: string }>(
     `SELECT target_type, state, reason FROM library.follow
      WHERE route=$1 AND account_id=$2 AND target_id=$3`,
     [routeOf(accountId), accountId, realm.realmId],
   );
-  expect(result.rows).toEqual([{ target_type: 'realm', state: 'following', reason: 'membership' }]);
+  expect(result.rows).toEqual(present ? [{ target_type: 'realm', state: 'following', reason: 'membership' }] : []);
 }
 
 async function addMember(): Promise<Person> {
@@ -194,14 +201,16 @@ async function addMember(): Promise<Person> {
   );
   expect((await call('GET', `/v1/realms/${realm.realmId}`, { bearer: member.bearer })).response.status).toBe(200);
   await verifyMembership(member.accountId, true);
-  await verifyFollow(member.accountId);
+  await verifyFollow(member.accountId, true);
   return member;
 }
 
 async function banWhilePending(member: Person): Promise<void> {
   let workflowId = '';
+  // Hold the Accounts step while we read the committed ban and the still-live membership.
+  const barrier = Promise.withResolvers<void>();
+  removalBarrier = barrier.promise;
   try {
-    await stopWorker();
     const result = await call('PUT', `/v1/realms/${realm.realmId}/bans/${member.accountId}`, {
       bearer: owner.bearer,
       key: crypto.randomUUID(),
@@ -209,16 +218,21 @@ async function banWhilePending(member: Person): Promise<void> {
     });
     expect(result.response.status, JSON.stringify(result.value)).toBe(200);
     const ban = result.value.ban as { workflowId: string | null };
-    expect(ban.workflowId).toMatch(/^community\.leave:[0-9a-f]{32}$/);
+    expect(ban.workflowId).toMatch(/^realm:ban:[0-9a-f]{32}$/);
     workflowId = ban.workflowId!;
     await verifyMembership(member.accountId, true);
+    await verifyFollow(member.accountId, true);
     expect((await call('GET', `/v1/realms/${realm.realmId}`, { bearer: member.bearer })).response.status).toBe(404);
   } finally {
-    await startWorker();
+    removalBarrier = undefined;
+    barrier.resolve();
   }
-  await complete(workflowId);
+  expect(await work.retrieveWorkflow(workflowId).getResult()).toMatchObject({
+    status: 'completed',
+    accountId: member.accountId,
+  });
   await verifyMembership(member.accountId, false);
-  await verifyFollow(member.accountId);
+  await verifyFollow(member.accountId, false);
 }
 
 function banPopulation(name: string, target: Realm, mode: PopulationMode): Population {
@@ -265,14 +279,22 @@ function banPopulation(name: string, target: Realm, mode: PopulationMode): Popul
   };
 }
 
-async function assertReport(report: Awaited<ReturnType<typeof checkGrowth>>): Promise<void> {
+function assertReport(report: Awaited<ReturnType<typeof checkGrowth>>): void {
   expect(report.samples.map((sample) => sample.scale)).toEqual([...scales]);
   expect(new Set(report.samples.map((sample) => sample.cost.statements)).size).toBe(1);
+  const relations = new Set<string>();
   for (const sample of report.samples) {
-    const relations = Object.entries(sample.cost.relations ?? {}).filter(([name]) => name.startsWith('community.'));
-    expect(relations.length).toBeGreaterThan(0);
-    for (const [, relation] of relations) expect(relation.sequentialScans).toBe(0);
+    for (const cost of sample.repetitions) {
+      const observed = Object.keys(cost.relations).filter((name) => name.startsWith('community.'));
+      expect(observed.length).toBeGreaterThan(0);
+      for (const name of observed) relations.add(name);
+      // Only the ban table grows on these axes. Keep its strict index check even at the first scale.
+      const bans = cost.relations['community.realm_ban'];
+      if (bans) expect(bans.sequentialScans).toBe(0);
+    }
   }
+  // The fixed Realm and its revision can each fit on a single page.
+  assertGrowthAccessPaths(report.name, report.samples, [...relations]);
 }
 
 async function measure(
@@ -293,7 +315,7 @@ async function measure(
     ...(options.warmup === undefined ? {} : { warmup: async () => options.warmup!() }),
     operation,
   });
-  await assertReport(report);
+  assertReport(report);
 }
 
 beforeAll(async () => {
@@ -364,7 +386,16 @@ beforeAll(async () => {
       serviceStarters.push(start);
     },
   });
-  await createAccountsWorkModule({ realm: workerMembership }).register(workContext);
+  await createAccountsWorkModule({
+    realm: {
+      ...workerMembership,
+      async authorize(reference, input) {
+        if (input.kind === 'membership' && input.role === null && removalBarrier) await removalBarrier;
+        return workerMembership.authorize(reference, input);
+      },
+    },
+    removeMembershipFollow,
+  }).register(workContext);
   await communityWorkModule.register(workContext);
   registerEffects(effects);
   await DBOS.launch();
@@ -417,9 +448,10 @@ test.serial(
       await measure(`Realm ban empty list ${axis}`, banPopulation(`ban-empty-${axis}`, target, mode), empty);
     }
 
+    const marker = idAt(route, Date.UTC(2028, 0, 1), 0);
     const first = idAt(route, Date.UTC(2030, 0, 1), 1);
     const second = idAt(route, Date.UTC(2030, 0, 1), 2);
-    for (const accountId of [first, second]) {
+    for (const accountId of [marker, first, second]) {
       await createPerson(memberScopes, accountId);
       const result = await call('PUT', `/v1/realms/${realm.realmId}/bans/${accountId}`, {
         bearer: owner.bearer,
@@ -429,18 +461,12 @@ test.serial(
       expect(result.response.status).toBe(200);
       expect((result.value.ban as { workflowId: string | null }).workflowId).toBeNull();
     }
-    const marker = idAt(route, Date.UTC(2028, 0, 1), 0);
-    const epoch = Number(
-      (await db.admin.query('SELECT epoch FROM core.partition WHERE partition_no=$1', [hotPartition])).rows[0]!.epoch,
-    );
-    const cursor = encodeCursor(
-      sessionKeys,
-      {
-        operation: 'community.realm.bans',
-        parameters: { realmId: realm.realmId, limit: 1, viewer: ownerId },
-      },
-      { epoch, after: [marker] },
-    );
+    // Grow older indefinite bans before this real, caller-bound continuation.
+    const page = await call('GET', `/v1/realms/${realm.realmId}/bans?limit=1`, { bearer: owner.bearer });
+    expect(page.response.status).toBe(200);
+    expect(page.value.items).toMatchObject([{ accountId: marker }]);
+    const cursor = page.value.next;
+    if (typeof cursor !== 'string' || !cursor) throw new Error('The first ban page needs a continuation');
     const deepPage = async () => {
       const result = await call(
         'GET',

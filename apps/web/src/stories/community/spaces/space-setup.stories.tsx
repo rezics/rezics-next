@@ -24,7 +24,8 @@ export const NewCommunity: Story = {
     const view = within(main);
     await view.findByRole('heading', { level: 1, name: m.realm_setup_create_realm() });
     await expect(await view.findByRole('button', { name: m.realm_setup_create_realm() })).toBeDisabled();
-    await expect(view.getByText(m.realm_setup_authority())).toBeVisible();
+    await expect(view.getByText(m.realm_setup_title_hint())).toBeVisible();
+    await expect(view.getByText(m.realm_setup_authority())).not.toBeVisible();
     await expect(view.getByRole('link', { name: m.realms_heading() })).toHaveAttribute(
       'href',
       `/${getLocale()}/realms`,
@@ -61,19 +62,26 @@ const creation = v.strictObject({
   title: v.literal(title),
   summary: v.literal(summary),
   visibility: v.literal('protected'),
-  contextId: v.literal(classification.id),
+  contextId: v.exactOptional(v.literal(classification.id)),
 }) satisfies v.GenericSchema<Omit<Extract<SetupCommand, { step: 'realm' }>, 'step' | 'key'>>;
 
 /** Only Storybook's kernel receives these illustrative reads and the local creation receipt. */
-function prepareSetup() {
+function prepareSetup(withCatalogue = true, orphaned = false) {
+  let lookups = 0;
   const previous = globalThis.fetch;
   async function fetcher(input: RequestInfo | URL, init?: RequestInit) {
-    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+    const url = new URL(typeof input === 'object' && 'url' in input ? input.url : String(input), window.location.href);
     if (url.origin !== storyKernelOrigin) return previous(input, init);
     const request = new Request(input, init);
     if (request.headers.get('authorization') !== 'Bearer recorded-story-token') return previous(request);
     if (request.method === 'GET' && url.pathname === `/v1/realms/${recording.realm.realmId}`)
-      return Response.json({ realm: recording.realm });
+      return Response.json({
+        realm: {
+          ...recording.realm,
+          ownershipState: orphaned ? 'orphaned' : 'owned',
+          governanceReadOnly: orphaned,
+        },
+      });
     if (request.method === 'POST' && url.pathname === '/v1/viewerActions') {
       const check = v.safeParse(addressCheck, await request.clone().json());
       if (check.success)
@@ -81,20 +89,34 @@ function prepareSetup() {
           resources: [
             {
               ...check.output.resources[0],
-              viewerActions: [{ action: 'realm:manage', operations: ['realm_address.change'] }],
+              viewerActions: [
+                {
+                  action: 'realm:manage',
+                  operations: orphaned ? ['realm_address.change', 'realm.update'] : ['realm_address.change'],
+                },
+              ],
             },
           ],
         });
     }
+    if (url.pathname.startsWith('/v1/contexts')) lookups++;
     if (request.method === 'GET' && url.pathname === '/v1/contexts')
       return Response.json({ contexts: [classification], next: null });
     if (request.method === 'GET' && url.pathname === `/v1/contexts/${classification.id}`)
       return Response.json({ context: classification });
     if (request.method === 'POST' && url.pathname === '/v1/realms') {
       const draft = v.safeParse(creation, await request.json());
-      if (!request.headers.has('idempotency-key') || !draft.success)
+      if (
+        !request.headers.has('idempotency-key') ||
+        !draft.success ||
+        'contextId' in draft.output !== withCatalogue ||
+        (!withCatalogue && lookups !== 0)
+      )
         return Response.json({ code: 'invalid_request' }, { status: 400 });
-      return Response.json({ realm: { ...recording.realm, ...draft.output, address: null } }, { status: 201 });
+      return Response.json(
+        { realm: { ...recording.realm, ...draft.output, contextId: draft.output.contextId ?? null, address: null } },
+        { status: 201 },
+      );
     }
     return previous(request);
   }
@@ -104,11 +126,41 @@ function prepareSetup() {
   };
 }
 
+export const DiscussionOnly: Story = {
+  name: 'Create a protected discussion group without a catalogue',
+  tags: ['interaction'],
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path="/realms/new"
+      prepareFixture={() => prepareSetup(false)}
+    />
+  ),
+  play: async (context) => {
+    await pageReady(context);
+    const main = within(context.canvasElement).getByRole('main');
+    const view = within(main);
+    await userEvent.type(await view.findByRole('textbox', { name: m.realm_setup_title() }), title);
+    await userEvent.type(view.getByRole('textbox', { name: m.realm_setup_summary() }), summary);
+    await userEvent.click(view.getByRole('radio', { name: m.realm_setup_protected() }));
+    await expect(view.getByText(m.setup_context_optional())).toBeVisible();
+    await expect(view.queryByRole('searchbox')).toBeNull();
+    await userEvent.click(view.getByRole('button', { name: m.realm_setup_create_realm() }));
+    await expect(await view.findByRole('heading', { name: title, level: 2 })).toHaveFocus();
+    await expect(view.getByRole('link', { name: m.realm_setup_entry() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/realms/${recording.realm.realmId}/manage?section=settings`,
+    );
+    await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
+  },
+};
+
 export const ProtectedCommunity: Story = {
   name: 'Keep a draft, choose a Context and open the creation receipt',
   tags: ['interaction'],
   render: () => (
-    <PageStory visitor="Signed In" credentialMode="session" path="/realms/new" prepareFixture={prepareSetup} />
+    <PageStory visitor="Signed In" credentialMode="session" path="/realms/new" prepareFixture={() => prepareSetup()} />
   ),
   play: async (context) => {
     await pageReady(context);
@@ -127,11 +179,16 @@ export const ProtectedCommunity: Story = {
     await expect(name).toHaveValue(title);
     await expect(view.getByRole('radio', { name: m.realm_setup_protected() })).toBeChecked();
     const create = view.getByRole('button', { name: m.realm_setup_create_realm() });
-    await expect(create).toBeDisabled();
-    await userEvent.type(view.getByRole('searchbox', { name: m.realm_setup_context_label() }), 'Travel');
+    await expect(create).toBeEnabled();
+    await userEvent.click(view.getByText(m.setup_context_optional()));
+    await userEvent.type(await view.findByRole('searchbox', { name: m.realm_setup_context_label() }), 'Travel');
+    await userEvent.keyboard('{Enter}');
+    await expect(view.getByText(m.realm_setup_authority())).toBeVisible();
     const choice = await view.findByRole('button', { name: /Travel writing/u });
+    await expect(view.queryByRole('alert')).toBeNull();
     choice.focus();
     await userEvent.keyboard('{Enter}');
+    await view.findByText(m.setup_context_selected());
     await waitFor(() => expect(create).toBeEnabled());
     await userEvent.click(create);
     const heading = await view.findByRole('heading', { name: title, level: 2 });
@@ -142,7 +199,7 @@ export const ProtectedCommunity: Story = {
     );
     await expect(view.getByRole('link', { name: m.realm_setup_entry() })).toHaveAttribute(
       'href',
-      `/${getLocale()}/realms/new?realmId=${recording.realm.realmId}`,
+      `/${getLocale()}/realms/${recording.realm.realmId}/manage?section=settings`,
     );
     await expect(view.queryByRole('button', { name: m.realm_setup_create_realm() })).toBeNull();
     await expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth + 1);
@@ -156,7 +213,7 @@ export const AddressOnly: Story = {
       visitor="Signed In"
       credentialMode="session"
       path={`/realms/new?realmId=${recording.realm.realmId}`}
-      prepareFixture={prepareSetup}
+      prepareFixture={() => prepareSetup()}
     />
   ),
   play: async (context) => {
@@ -171,6 +228,33 @@ export const AddressOnly: Story = {
     await expect(view.queryByRole('searchbox')).toBeNull();
     await expect(view.queryByRole('button', { name: m.realm_setup_save_settings() })).toBeNull();
     await expect(view.queryByRole('button', { name: m.realm_setup_create_realm() })).toBeNull();
-    await expect(view.getByText(m.setup_context_hint())).not.toBeVisible();
+    await expect(view.getByText(m.realm_setup_realm_hint())).not.toBeVisible();
+  },
+};
+
+export const OrphanedBookmark: Story = {
+  tags: ['interaction'],
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      credentialMode="session"
+      path={`/realms/new?realmId=${recording.realm.realmId}`}
+      prepareFixture={() => prepareSetup(true, true)}
+    />
+  ),
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(within(context.canvasElement).getByRole('main'));
+    const readOnly = async () => {
+      await expect(await view.findByText(m.realm_claim_orphaned())).toBeVisible();
+      await expect(view.queryByRole('textbox')).toBeNull();
+      await expect(view.queryByRole('button', { name: m.realm_setup_save_settings() })).toBeNull();
+      await expect(view.queryByRole('button', { name: m.realm_setup_save_address() })).toBeNull();
+    };
+    await readOnly();
+    const refresh = view.getByRole('button', { name: m.realm_setup_refresh() });
+    await userEvent.click(refresh);
+    await waitFor(() => expect(refresh).toBeEnabled());
+    await readOnly();
   },
 };

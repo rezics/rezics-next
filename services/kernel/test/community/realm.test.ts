@@ -486,3 +486,131 @@ test('invalid Realm metadata and visibility leave no writes', async () => {
     expect(await snapshot()).toEqual(before);
   }
 });
+
+test('omission skips editorial preparation, while a supplied Global choice is reauthorized even on replay', async () => {
+  await f.grant(f.actor.accountId);
+  const workshop = { title: 'Workshop', visibility: 'protected' as const };
+  const prepare = f.access.prepare!.bind(f.access);
+  let reads = 0;
+  let available = false;
+  f.access.prepare = (actor, action, resource, request) => {
+    if (action === 'context:read') {
+      reads++;
+      if (!available) return Promise.resolve(null);
+    }
+    return prepare(actor, action, resource, request);
+  };
+  try {
+    const created = await realm.createRealm(deps(), f.actor, workshop, context());
+    const { realmId, revisionId } = created.value;
+    const renamed = await realm.updateRealm(
+      deps(),
+      f.actor,
+      { realmId, expectedHead: revisionId, title: 'Thursday' },
+      context(),
+    );
+    expect(await read(realmId)).toMatchObject({ title: 'Thursday', contextId: null });
+    expect(reads).toBe(0);
+    const choice = { realmId, expectedHead: renamed.value.revisionId, contextId: GLOBAL_CONTEXT };
+    const key = randomUUID();
+    const enable = () => realm.updateRealm(deps(), f.actor, choice, context(key));
+    const before = await snapshot();
+    await expect(enable()).rejects.toBeInstanceOf(GrantDeniedError);
+    expect(await snapshot()).toEqual(before);
+    available = true;
+    const configured = await enable();
+    expect(reads).toBeGreaterThan(0);
+    available = false;
+    const committed = await snapshot();
+    await expect(enable()).rejects.toBeInstanceOf(GrantDeniedError);
+    expect(await snapshot()).toEqual(committed);
+    const deniedReads = reads;
+    await realm.updateRealm(
+      deps(),
+      f.actor,
+      { realmId, expectedHead: configured.value.revisionId, title: 'Friday' },
+      context(),
+    );
+    expect(await read(realmId)).toMatchObject({ title: 'Friday', contextId: GLOBAL_CONTEXT });
+    expect(reads).toBe(deniedReads);
+  } finally {
+    f.access.prepare = prepare;
+  }
+});
+
+test('a null Context keeps the routed head, visibility and choice bound to the same revision', async () => {
+  await f.grant(f.actor.accountId);
+  const initial = await realm.createRealm(deps(), f.actor, { title: 'Workshop', visibility: 'public' }, context());
+  const { realmId, revisionId } = initial.value;
+  const route = routeOf(realmId)!;
+  const client = await admin.connect();
+  try {
+    async function rejected(sql: string, values: string[], error: { code: string; constraint?: string }) {
+      await client.query('BEGIN');
+      try {
+        await client.query('SET CONSTRAINTS community.realm_head_revision_fk IMMEDIATE');
+        await expect(client.query(sql, values)).rejects.toMatchObject(error);
+      } finally {
+        await client.query('ROLLBACK');
+      }
+    }
+    const mismatch = { code: '23503', constraint: 'realm_head_revision_fk' };
+    await rejected("UPDATE community.realm SET visibility='protected' WHERE realm_id=$1", [realmId], mismatch);
+    await rejected(
+      'UPDATE community.realm SET head_revision_id=$2 WHERE realm_id=$1',
+      [realmId, newId(route)],
+      mismatch,
+    );
+    await rejected('UPDATE community.realm SET context_id=$2 WHERE realm_id=$1', [realmId, GLOBAL_CONTEXT], mismatch);
+    await rejected(
+      `WITH candidate AS (
+         INSERT INTO community.realm_revision
+           (route, realm_id, revision_id, predecessor, title, summary, visibility, context_id, created_at, author)
+         SELECT route, realm_id, $2::uuid, revision_id, title, summary, visibility, $3::uuid, created_at, author
+         FROM community.realm_revision WHERE realm_id=$1 AND revision_id=$4
+         RETURNING revision_id
+       )
+       UPDATE community.realm SET head_revision_id=candidate.revision_id FROM candidate WHERE realm_id=$1`,
+      [realmId, newId(route), GLOBAL_CONTEXT, revisionId],
+      mismatch,
+    );
+    const configured = await realm.updateRealm(
+      deps(),
+      f.actor,
+      { realmId, expectedHead: revisionId, contextId: GLOBAL_CONTEXT },
+      context(),
+    );
+    await rejected('UPDATE community.realm SET context_id=$2 WHERE realm_id=$1', [realmId, newId(4)], mismatch);
+    await rejected(
+      'UPDATE community.realm SET context_id=NULL, head_revision_id=$2 WHERE realm_id=$1',
+      [realmId, revisionId],
+      { code: '23514' },
+    );
+    expect(await read(realmId)).toMatchObject({
+      contextId: GLOBAL_CONTEXT,
+      headRevisionId: configured.value.revisionId,
+    });
+  } finally {
+    client.release();
+  }
+});
+
+test('expiry of the selected Context evidence before the Realm transaction denies creation', async () => {
+  await f.grant(f.actor.accountId);
+  const before = await snapshot();
+  const authorize = f.access.authorize.bind(f.access);
+  let checked = false;
+  f.access.authorize = async (client, actor, action, resource, evidence, time) => {
+    const allowed = await authorize(client, actor, action, resource, evidence, time);
+    if (action === 'context:read' && allowed) checked = true;
+    return allowed;
+  };
+  try {
+    const current = { ...deps(), deadlineNow: () => (checked ? Number.MAX_SAFE_INTEGER : Date.now()) };
+    await expect(realm.createRealm(current, f.actor, input, context())).rejects.toBeInstanceOf(GrantDeniedError);
+    expect(checked).toBe(true);
+    expect(await snapshot()).toEqual(before);
+  } finally {
+    f.access.authorize = authorize;
+  }
+});

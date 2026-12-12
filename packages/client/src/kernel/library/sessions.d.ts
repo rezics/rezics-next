@@ -6,7 +6,7 @@ import type { KeyRing } from '../tokens/seal.ts';
 import type { ProgressMeasurePresentation, ProgressPresentation, ProgressSession } from './progress-model.ts';
 import * as store from './progress-store.ts';
 import type { LibraryProfilePin } from './profile.ts';
-import type { HostedProgressSource } from './contract/hosted-reading.ts';
+import { type HostedProgressSource } from './contract/hosted-reading.ts';
 type Dependencies = {
     pool: Pool;
     access: Access;

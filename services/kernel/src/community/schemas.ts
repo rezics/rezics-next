@@ -242,7 +242,7 @@ export function RealmSchema() {
         address: t.Union([t.String(), t.Null()]),
         state: t.Literal('active'),
         visibility: t.Union([t.Literal('public'), t.Literal('protected')]),
-        contextId: id,
+        contextId: t.Union([id, t.Null()]),
         ownershipState: t.Union([t.Literal('owned'), t.Literal('orphaned')]),
         orphanedAt: t.Union([instant, t.Null()]),
         claimEligibleAt: t.Union([instant, t.Null()]),

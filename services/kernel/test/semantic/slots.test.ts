@@ -1,11 +1,14 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import type { PoolClient } from 'pg';
 import { createPool } from '../../src/database/pool.ts';
 import { newId } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT, StaleEditorialHeadError } from '../../src/semantic/definitions.ts';
 import { itemFacts } from '../../src/semantic/item.ts';
 import {
+  effectiveGlobalSlotFacts,
   effectiveGlobalSlotFactsBatch,
+  effectiveSlotFacts,
   expandSlot,
   propertySlotViews,
   insertAcceptance,
@@ -21,6 +24,56 @@ const pool = createPool(url);
 beforeAll(() => bootstrapRelease(pool, bundledRelease));
 afterAll(() => pool.end());
 
+async function createCompactSlot(client: PoolClient) {
+  const route = 471;
+  const subject = newId(route);
+  const property = 'schema:author';
+  const firstTransaction = newId(route);
+  const secondTransaction = newId(route);
+  const expansionTransaction = newId(route);
+  await client.query(
+    "INSERT INTO semantic.subject (route, subject_id, type, recorded_transaction_id) VALUES ($1, $2, 'schema:Book', $3)",
+    [route, subject, firstTransaction],
+  );
+  for (const [index, tx] of [firstTransaction, secondTransaction, expansionTransaction].entries()) {
+    await client.query(
+      `INSERT INTO semantic.revision (route, subject_id, revision, kind, release, recorded_transaction_id)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [route, subject, index + 1, index ? 'propose' : 'create', bundledDigest, tx],
+    );
+  }
+  const statements = itemFacts(subject, {
+    type: 'schema:Book',
+    labels: { en: 'Compact history' },
+    statements: {
+      [property]: ['preferred', 'normal'].map((rank) => ({
+        property: { id: property },
+        rank,
+        value: { type: 'value', content: newId(route) },
+      })),
+    },
+  }).filter((fact) => fact.kind === 'statement');
+  for (const [index, row] of statements.entries()) {
+    await client.query(
+      `INSERT INTO semantic.fact
+       (route, subject_id, slot_id, log_seq, operation, kind, release, property, statement_id, body, recorded_transaction_id)
+       VALUES ($1, $2, $3, $4, 'assert', 'statement', $5, $6, $7, $8, $9)`,
+      [
+        route,
+        subject,
+        row.slot_id,
+        row.log_seq,
+        bundledDigest,
+        property,
+        row.statement_id,
+        JSON.stringify(row.body),
+        index ? secondTransaction : firstTransaction,
+      ],
+    );
+  }
+  return { route, subject, property, expansionTransaction, statements };
+}
+
 test('expansion preserves multiple compact revisions, view order, provenance and virtual heads', async () => {
   const client = await pool.connect();
   await client.query('BEGIN');
@@ -32,52 +85,7 @@ test('expansion preserves multiple compact revisions, view order, provenance and
       await expect(client.query(`TRUNCATE semantic.${table} CASCADE`)).rejects.toMatchObject({ code: '23514' });
       await client.query('ROLLBACK TO SAVEPOINT immutable');
     }
-    const route = 471;
-    const subject = newId(route);
-    const property = 'schema:author';
-    const firstTransaction = newId(route);
-    const secondTransaction = newId(route);
-    const expansionTransaction = newId(route);
-    await client.query(
-      "INSERT INTO semantic.subject (route, subject_id, type, recorded_transaction_id) VALUES ($1, $2, 'schema:Book', $3)",
-      [route, subject, firstTransaction],
-    );
-    for (const [index, tx] of [firstTransaction, secondTransaction, expansionTransaction].entries()) {
-      await client.query(
-        `INSERT INTO semantic.revision (route, subject_id, revision, kind, release, recorded_transaction_id)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [route, subject, index + 1, index ? 'propose' : 'create', bundledDigest, tx],
-      );
-    }
-    const statements = itemFacts(subject, {
-      type: 'schema:Book',
-      labels: { en: 'Compact history' },
-      statements: {
-        [property]: ['preferred', 'normal'].map((rank) => ({
-          property: { id: property },
-          rank,
-          value: { type: 'value', content: newId(route) },
-        })),
-      },
-    }).filter((fact) => fact.kind === 'statement');
-    for (const [index, row] of statements.entries()) {
-      await client.query(
-        `INSERT INTO semantic.fact
-         (route, subject_id, slot_id, log_seq, operation, kind, release, property, statement_id, body, recorded_transaction_id)
-         VALUES ($1, $2, $3, $4, 'assert', 'statement', $5, $6, $7, $8, $9)`,
-        [
-          route,
-          subject,
-          row.slot_id,
-          row.log_seq,
-          bundledDigest,
-          property,
-          row.statement_id,
-          JSON.stringify(row.body),
-          index ? secondTransaction : firstTransaction,
-        ],
-      );
-    }
+    const { route, subject, property, expansionTransaction, statements } = await createCompactSlot(client);
     const before = await resolveSlot(client, subject, property);
     const view = await slotView(client, subject, property);
     expect(before.adoption).toMatchObject({ mode: 'replace', head: 2, revision: 2 });
@@ -151,6 +159,89 @@ test('expansion preserves multiple compact revisions, view order, provenance and
       ),
     ).rejects.toMatchObject({ code: '23514' });
     await client.query('ROLLBACK TO SAVEPOINT wrong_route');
+  } finally {
+    await client.query('ROLLBACK');
+    client.release();
+  }
+});
+
+test('Context rejection can leave display history while the effective selection is unresolved', async () => {
+  const client = await pool.connect();
+  await client.query('BEGIN');
+  try {
+    const { route, subject, property, expansionTransaction, statements } = await createCompactSlot(client);
+    const context = newId(route);
+    const slot = slotId(subject, property);
+    const original = statements[0]?.statement_id;
+    const corrected = statements[1]?.statement_id;
+    if (!original || !corrected) throw new Error('Expected both compact statement IDs');
+    const defaults = { [property]: 'suppress' } as const;
+    const display = () => slotView(client, subject, property, context, defaults);
+    const effective = () => effectiveSlotFacts(client, subject, property, context, defaults);
+    const suppressed = { facts: [], resolution: 'suppressed' as const };
+    expect(await display()).toEqual(suppressed);
+    expect(await effective()).toEqual(suppressed);
+
+    await expandSlot(client, subject, property, expansionTransaction);
+    const selection = [{ candidate: corrected, rank: 'preferred' as const }];
+    await insertAdoption(client, subject, property, GLOBAL_CONTEXT, 2, 'replace', selection, 3);
+    await insertAcceptance(client, subject, original, GLOBAL_CONTEXT, 1, 'reject', 3, slot);
+    expect(await display()).toEqual(suppressed);
+    expect(await effective()).toEqual(suppressed);
+
+    await insertAdoption(client, subject, property, context, null, 'inherit', [], 3);
+    const current = { statement_id: corrected, body: { rank: 'preferred' }, fact_revision: 2 };
+    const history = { statement_id: original, body: { rank: 'deprecated' }, fact_revision: 1 };
+    const displayed = await display();
+    expect(displayed.facts).toMatchObject([current, history]);
+    const [selected] = displayed.facts;
+    if (!selected) throw new Error('Expected the corrected fact before rejected history');
+    const inherited = await effective();
+    expect(inherited).toEqual({ facts: [selected] });
+    const locked = await effectiveGlobalSlotFacts(client, subject, property, slot, true);
+    expect(locked.facts).toEqual(inherited.facts);
+    expect(locked.basis).toMatchObject({ head: 3, selection });
+
+    await insertAcceptance(client, subject, corrected, context, null, 'reject', 3, slot);
+    const rejected = await display();
+    expect(rejected.resolution).toBeUndefined();
+    expect(rejected.facts).toMatchObject([history]);
+    const views = await propertySlotViews(client, subject, [property], context, defaults);
+    expect(views.get(property)).toEqual(rejected);
+    expect(await effective()).toEqual({ facts: [], resolution: 'unresolved' });
+    await insertAcceptance(client, subject, corrected, context, 1, 'accept', 3, slot);
+    expect(await effective()).toEqual(inherited);
+
+    await insertAdoption(client, subject, property, GLOBAL_CONTEXT, 3, 'replace', [], 3);
+    expect(await effective()).toEqual({ facts: [] });
+    expect((await display()).facts).toMatchObject([history]);
+
+    // A selected ID without a matching row must fail before applying local decisions.
+    const missing = [{ candidate: newId(route), rank: 'normal' as const }];
+    await insertAdoption(client, subject, property, GLOBAL_CONTEXT, 4, 'replace', missing, 3);
+    expect((await display()).facts).toMatchObject([history]);
+    await expect(effective()).rejects.toMatchObject({ reason: 'contention' });
+    await expect(effectiveGlobalSlotFacts(client, subject, property, slot, true)).rejects.toMatchObject({
+      reason: 'contention',
+    });
+
+    await insertAcceptance(client, subject, original, context, null, 'accept', 3, slot);
+    const local = [{ candidate: original, rank: 'normal' as const }];
+    await insertAdoption(client, subject, property, context, 1, 'replace', local, 3);
+    const replacement = await display();
+    expect(replacement.facts).toMatchObject([{ statement_id: original, body: { rank: 'normal' } }]);
+    expect(await effective()).toEqual(replacement);
+
+    await client.query(
+      `INSERT INTO semantic.hidden_candidate (route, subject_id, candidate_id, visibility, security_revision)
+       VALUES ($1, $2, $3, 'hidden', 1)`,
+      [route, subject, original],
+    );
+    expect(await display()).toEqual({ facts: [] });
+    expect(await effective()).toEqual({ facts: [] });
+    await insertAdoption(client, subject, property, context, 2, 'suppress', [], 3);
+    expect(await slotView(client, subject, property, context)).toEqual(suppressed);
+    expect(await effectiveSlotFacts(client, subject, property, context)).toEqual(suppressed);
   } finally {
     await client.query('ROLLBACK');
     client.release();

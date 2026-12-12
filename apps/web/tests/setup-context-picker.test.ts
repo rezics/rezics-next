@@ -31,6 +31,18 @@ const contextId = realmRecording.realm.contextId;
 const otherId = '01a1a000-0000-7000-8000-000000000007';
 const label = 'Reading';
 const tick = () => new Promise<void>((resolve) => setTimeout(resolve, 5));
+
+function searchSettled(picker: ReturnType<typeof createSetupContextPicker>) {
+  if (picker.getSnapshot().page.phase !== 'loading') return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    const unsubscribe = picker.subscribe(() => {
+      if (picker.getSnapshot().page.phase === 'loading') return;
+      unsubscribe();
+      resolve();
+    });
+  });
+}
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((done) => {
@@ -124,13 +136,17 @@ test('Guided Realm setup chooses an actually readable current Context', async ()
 test('search debounces, aborts and isolates old pages; Next requests exactly one page without row resolution', async () => {
   type Page = Awaited<ReturnType<ContextChoiceSource['search']>>;
   const oldPage = deferred<Page>();
+  const oldStarted = deferred<void>();
   const calls: Parameters<ContextChoiceSource['search']>[0][] = [];
   let resolutions = 0;
   let fail = true;
   const picker = createSetupContextPicker({
     search: async (input) => {
       calls.push(input);
-      if (calls.length === 1) return oldPage.promise;
+      if (calls.length === 1) {
+        oldStarted.resolve();
+        return oldPage.promise;
+      }
       if (input.cursor === '') return { contexts: [], next: null };
       if (input.cursor === 'page-two') {
         if (fail) throw new ContextChoiceError('unavailable');
@@ -146,12 +162,13 @@ test('search debounces, aborts and isolates old pages; Next requests exactly one
   try {
     picker.search('old');
     picker.retrySearch();
-    await tick();
+    expect(calls).toHaveLength(0);
+    await oldStarted.promise;
     picker.search('n');
     picker.search('new');
     expect(calls[0]!.signal?.aborted).toBe(true);
     expect(picker.getSnapshot().page.contexts).toEqual([]);
-    await new Promise((resolve) => setTimeout(resolve, 270));
+    await searchSettled(picker);
     oldPage.resolve({ contexts: [{ id: contextId, label: 'Old result' }], next: null });
     await tick();
     expect(calls.map((call) => call.query)).toEqual(['old', 'new']);
@@ -467,8 +484,7 @@ test('Bind delivered Context picker to exact declared native active directory', 
   const picker = createSetupContextPicker(source);
   try {
     picker.search(' Catalogue ');
-    picker.retrySearch();
-    await tick();
+    await searchSettled(picker);
     expect(pages).toHaveLength(1);
     expect(pages[0]!.query).toEqual({ query: 'Catalogue', limit: 20, deleted: false });
     expect(pages[0]!.headers).toEqual({ authorization: 'Bearer current-viewer' });
@@ -660,8 +676,7 @@ test('The existing setup Context picker reads the actual installed native direct
       ),
     );
     picker.search(' Reading ');
-    picker.retrySearch();
-    await tick();
+    await searchSettled(picker);
     expect(picker.getSnapshot().page).toMatchObject({
       phase: 'ready',
       contexts: [{ id: contextId, label: 'Directory label' }],

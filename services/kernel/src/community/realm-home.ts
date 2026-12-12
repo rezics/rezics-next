@@ -165,7 +165,8 @@ async function observeContainer(deps: RealmHomeDependencies, realmId: string, co
     return readContainerBinding(client, { realmId, at });
   });
   if (!before) return null;
-  if (before.realmHead !== realm.headRevisionId) throw new AccessUnavailableError('contention');
+  if (before.realmHead !== realm.headRevisionId || before.contextId !== realm.contextId)
+    throw new AccessUnavailableError('contention');
   return {
     binding: before,
     async current(): Promise<Readonly<{ realm: RealmView }> | null> {
@@ -188,7 +189,7 @@ async function observeContainer(deps: RealmHomeDependencies, realmId: string, co
  * keep their existing routes and reauthorize independently.
  */
 export function createRealmHomeReader(deps: RealmHomeDependencies) {
-  const boards = createRealmHomeDiscussionObservationReader({
+  const discussions = createRealmHomeDiscussionObservationReader({
     ...deps,
     cursorNow: () => deps.clock().getTime(),
     realmParticipation: createRealmParticipationCheck(deps),
@@ -205,10 +206,12 @@ export function createRealmHomeReader(deps: RealmHomeDependencies) {
     if (!container) return null;
     const viewer = await observeViewer({ actor, realmId, deadline: boundContext.deadline });
     if (!viewer) return null;
-    const selectedBoards = await boards(realmId, boundContext);
-    const selectedPublications = await publications(realmId, boundContext, boundQuery);
-    if (!selectedPublications) return null;
-    const presentation = await readRealmHomePresentation(deps, realmId, boundContext);
+    const selectedDiscussions = await discussions(realmId, boundContext);
+    // The retained binding also fences first configuration during hydration.
+    const configured = container.binding.contextId !== null;
+    const selectedPublications = configured ? await publications(realmId, boundContext, boundQuery) : null;
+    if (configured && !selectedPublications) return null;
+    const presentation = await readRealmHomePresentation(deps, realmId, boundContext, { includeJoin: false });
     if (!presentation) throw new AccessUnavailableError('contention');
     const manageSchedule = viewer.current.actions.manage.state === 'available';
     const memberSchedule =
@@ -236,13 +239,15 @@ export function createRealmHomeReader(deps: RealmHomeDependencies) {
         readingSchedule = null;
       }
     }
-    if (!(await selectedBoards.current()) || !(await selectedPublications.current()))
+    if (!(await selectedDiscussions.current()) || (selectedPublications && !(await selectedPublications.current())))
       throw new AccessUnavailableError('contention');
     const finalViewer = await viewer.finish();
     if (!finalViewer) return null;
     const identity = await container.current();
     if (!identity) return null;
     if (
+      presentation.realmId !== container.binding.realmId ||
+      presentation.contextId !== container.binding.contextId ||
       finalViewer.source.realmId !== container.binding.realmId ||
       finalViewer.source.headRevisionId !== container.binding.realmHead ||
       finalViewer.source.lifecycleVersion !== container.binding.realmVersion ||
@@ -259,8 +264,8 @@ export function createRealmHomeReader(deps: RealmHomeDependencies) {
     return {
       ...identity,
       presentation: { ...currentPresentation, ...(readingSchedule === undefined ? {} : { readingSchedule }) },
-      discussions: selectedBoards.recent,
-      publications: selectedPublications.page,
+      discussions: selectedDiscussions.recent,
+      publications: selectedPublications?.page ?? { items: [], next: null },
       viewer: anonymous ? { state: 'anonymous' } : finalViewer.viewer,
       actions: anonymous ? { state: 'sign-in' } : finalViewer.actions,
     };

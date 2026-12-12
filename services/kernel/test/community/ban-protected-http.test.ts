@@ -1,14 +1,19 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
-import type { Account, CommunityDriver, Fixture, Method, Realm, Thread } from '../../../../specs/community-driver.ts';
+import type { Account, CommunityDriver, Fixture, Method, Thread } from '../../../../specs/community-driver.ts';
+import { createDelegationCommands } from '../../src/access/delegation-commands.ts';
+import type { RealmView } from '../../src/community/realm.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import {
   closeCommunityDrivers,
+  communityFixtureRuntime,
   createCommunityDriver,
   queryCommunityDatabase,
   restartWorker,
   worker,
 } from './community-driver.ts';
+
+type Realm = Pick<RealmView, 'realmId' | 'headRevisionId' | 'contextId'>;
 
 let driver: CommunityDriver;
 let fixture: Fixture;
@@ -46,52 +51,24 @@ async function publicBody(response: Response) {
     ),
   );
 }
-async function community(visibility: 'public' | 'protected') {
-  let { realm } = await json<{ realm: Realm }>(
+async function createRealm(visibility: 'public' | 'protected', configured = false) {
+  const { realm } = await json<{ realm: Realm }>(
     await call('POST', '/v1/realms', fixture.owner, {
       title: 'Ban Realm',
       visibility,
-      contextId: fixture.contextId,
+      ...(configured ? { contextId: fixture.contextId } : {}),
     }),
     201,
   );
-  const { subject: scheme } = await json<{ subject: { id: string } }>(
-    await call('POST', '/v1/subjects', fixture.owner, {
-      type: 'skos:ConceptScheme',
-      labels: { en: 'Ban scheme' },
-    }),
-    201,
-  );
-  ({ realm } = await json<{ realm: Realm }>(
-    await call(
-      'PUT',
-      `/v1/realms/${realm.realmId}/boardScheme`,
-      fixture.owner,
-      { schemeId: scheme.id },
-      JSON.stringify(realm.headRevisionId),
-    ),
-  ));
-  const { subject: concept } = await json<{ subject: { id: string } }>(
-    await call('POST', '/v1/subjects', fixture.owner, {
-      type: 'skos:Concept',
-      labels: { en: 'Ban concept' },
-      statements: {
-        'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
-      },
-    }),
-    201,
-  );
-  const { board } = await json<{ board: { id: string } }>(
-    await call('POST', `/v1/realms/${realm.realmId}/audiences`, fixture.owner, {
-      conceptId: concept.id,
-      title: 'Ban board',
-      visibility: 'published',
-    }),
-    201,
-  );
+  expect(realm.contextId).toBe(configured ? fixture.contextId : null);
+  return realm;
+}
+
+async function community(visibility: 'public' | 'protected', configured = true) {
+  const realm = await createRealm(visibility, configured);
   const { thread } = await json<{ thread: Thread }>(
     await call('POST', '/v1/threads', fixture.owner, {
-      boardId: board.id,
+      placeId: realm.realmId,
       title: 'Ban thread',
       body: fromPlainText('Protected contribution'),
       licence: 'MIT',
@@ -100,12 +77,13 @@ async function community(visibility: 'public' | 'protected') {
     }),
     201,
   );
-  await json(
-    await call('POST', `/v1/realms/${realm.realmId}/publications`, fixture.owner, { subjectId: fixture.subject.id }),
-    201,
-  );
+  if (configured)
+    await json(
+      await call('POST', `/v1/realms/${realm.realmId}/publications`, fixture.owner, { subjectId: fixture.subject.id }),
+      201,
+    );
   await driver.settle();
-  return { realm, board, thread };
+  return { realm, thread };
 }
 const realmPath = (realm: Realm) => `/v1/realms/${realm.realmId}`;
 const ban = (realm: Realm, target: Account, actor = fixture.owner) =>
@@ -113,6 +91,79 @@ const ban = (realm: Realm, target: Account, actor = fixture.owner) =>
 async function add(realm: Realm, target: Account) {
   return call('POST', `${realmPath(realm)}/members`, fixture.owner, { accountId: target.id });
 }
+async function grantRead(realm: Realm, reader: Account) {
+  await json(
+    await call('POST', '/v1/grants', fixture.owner, {
+      resource: { route: routeOf(realm.realmId), id: realm.realmId },
+      subject: { kind: 'account', id: reader.id },
+      actions: ['realm:read'],
+      valid: '(,)',
+    }),
+    201,
+  );
+}
+
+async function delegate(principal: Account, actor: Account): Promise<Account> {
+  const { system } = communityFixtureRuntime();
+  const pool = system.database.pool;
+  const route = routeOf(principal.id)!;
+  await json(
+    await call('POST', '/v1/grants', fixture.subjectOwner, {
+      resource: { route, id: principal.id },
+      subject: { kind: 'account', id: principal.id },
+      actions: ['account:manage'],
+      valid: '(,)',
+    }),
+    201,
+  );
+  // Assignment creation uses the native command. Auth resolves that exact
+  // assignment before issuing the actor's delegated bearer.
+  const context = { pool, deadline: Date.now() + 30_000 };
+  const commands = createDelegationCommands({ pool, access: system.access, action: 'account:manage' });
+  const assignment = await commands.create(
+    { ...context, actor: await system.access.authenticate(principal.bearer, context) },
+    {
+      principalId: principal.id,
+      assignedActorId: actor.id,
+      requestId: newId(route),
+      valid: '(,)',
+      key: crypto.randomUUID(),
+    },
+  );
+  const issued = await system.auth.issue({
+    accountId: actor.id,
+    clientId: system.auth.ordinaryClient.id,
+    scopes: system.auth.ordinaryScopes,
+    requestedBy: assignment.value.requestedBy,
+  });
+  expect(issued.actor.requestedBy).toBe(assignment.value.requestedBy);
+  return { id: actor.id, bearer: issued.bearer };
+}
+
+async function mixedAdvice(realm: Realm) {
+  const visible = await createRealm('public');
+  const ungranted = await createRealm('protected');
+  const missing = newId(routeOf(realm.realmId)!);
+  const resources = [ungranted.realmId, realm.realmId, visible.realmId, missing].map((id) => ({
+    type: 'community.realm',
+    id,
+  }));
+  const readable = (index: number) => ({
+    ...resources[index],
+    viewerActions: expect.arrayContaining([
+      expect.objectContaining({ action: 'realm:read', operations: expect.arrayContaining(['realm.get']) }),
+    ]),
+  });
+  const hidden = (index: number) => ({ ...resources[index], error: 'not_found' });
+  return async (actor: Account, admitted: boolean) => {
+    const response = await call('POST', '/v1/viewerActions', actor, { resources });
+    expect(await json(response)).toEqual({
+      resources: [hidden(0), admitted ? readable(1) : hidden(1), readable(2), hidden(3)],
+    });
+    expect((await call('GET', realmPath(realm), actor)).status).toBe(admitted ? 200 : 404);
+  };
+}
+
 async function footprint() {
   return queryCommunityDatabase(`SELECT
     (SELECT count(*)::int FROM community.realm_membership_operation) AS operations,
@@ -131,18 +182,17 @@ function reads(c: Awaited<ReturnType<typeof community>>) {
   const unknown = newId(routeOf(c.realm.realmId)!);
   const pairs = [
     [realmPath(c.realm), `/v1/realms/${unknown}`],
-    [`${realmPath(c.realm)}/boards`, `/v1/realms/${unknown}/audiences`],
-    [`/v1/audiences/${c.board.id}`, `/v1/audiences/${unknown}`],
     [`/v1/threads/${c.thread.id}`, `/v1/threads/${unknown}`],
     [`/v1/posts/${c.thread.firstPost.id}`, `/v1/posts/${unknown}`],
     [`${realmPath(c.realm)}/publications`, `/v1/realms/${unknown}/publications`],
-    [
+  ];
+  if (c.realm.contextId !== null)
+    pairs.push([
       `${realmPath(c.realm)}/publications/${fixture.subject.id}`,
       `/v1/realms/${unknown}/publications/${fixture.subject.id}`,
-    ],
-  ];
-  for (const sort of ['newest', 'active', 'hot'])
-    pairs.push([`/v1/audiences/${c.board.id}/threads?sort=${sort}`, `/v1/audiences/${unknown}/threads?sort=${sort}`]);
+    ]);
+  const threads = (id: string, sort: string) => `/v1/publication-places/${id}/threads?kind=discussion&sort=${sort}`;
+  for (const sort of ['newest', 'active', 'hot']) pairs.push([threads(c.realm.realmId, sort), threads(unknown, sort)]);
   return pairs as [string, string][];
 }
 async function hidden(c: Awaited<ReturnType<typeof community>>) {
@@ -165,16 +215,13 @@ test.serial(
     const c = await community('protected');
     await json(await add(c.realm, fixture.member), 202);
     await driver.settle();
-    // Retain a separate direct read grant after membership removal, too.
-    await json(
-      await call('POST', '/v1/grants', fixture.owner, {
-        resource: { route: routeOf(c.realm.realmId), id: c.realm.realmId },
-        subject: { kind: 'account', id: fixture.member.id },
-        actions: ['realm:read'],
-        valid: '(,)',
-      }),
-      201,
-    );
+    // Both parties retain independent read grants after membership removal.
+    await grantRead(c.realm, fixture.member);
+    await grantRead(c.realm, fixture.outsider);
+    const delegated = await delegate(fixture.member, fixture.outsider);
+    const advice = await mixedAdvice(c.realm);
+    await advice(fixture.member, true);
+    await advice(delegated, true);
     for (const [path] of reads(c)) expect((await call('GET', path, fixture.member)).status).toBe(200);
     await worker.stop();
     try {
@@ -186,6 +233,9 @@ test.serial(
         ),
       ).toEqual([{ role: 'member' }]);
       await hidden(c);
+      await advice(fixture.member, false);
+      await advice(delegated, false);
+      await advice(fixture.outsider, true);
     } finally {
       await restartWorker();
       await driver.settle();
@@ -197,8 +247,14 @@ test.serial(
       ),
     ).toEqual([]);
     await hidden(c);
+    await advice(fixture.member, false);
+    await advice(delegated, false);
     expect((await call('DELETE', `${realmPath(c.realm)}/bans/${fixture.member.id}`)).status).toBe(204);
-    expect((await call('GET', realmPath(c.realm), fixture.member)).status).toBe(200);
+    await advice(fixture.member, true);
+    await advice(delegated, true);
+    await json(await ban(c.realm, fixture.outsider));
+    await advice(delegated, false);
+    await advice(fixture.member, true);
   },
   120_000,
 );
@@ -235,6 +291,7 @@ test.serial(
       expect(committed.workflowId).toEqual(expect.any(String));
       // Prove the ban's authorization barrier while the real removal is still queued.
       expect(await membership()).toEqual([{ role: 'member' }]);
+      expect(await following()).toEqual([{ reason: 'membership' }]);
       expect((await ownMembership()).status).toBe(404);
       await hidden(c);
 
@@ -325,15 +382,7 @@ test.serial(
     const c = await community('public');
     await json(await call('POST', `${realmPath(c.realm)}/membership`, fixture.member), 202);
     await driver.settle();
-    await json(
-      await call('POST', '/v1/grants', fixture.owner, {
-        resource: { route: routeOf(c.realm.realmId), id: c.realm.realmId },
-        subject: { kind: 'account', id: fixture.member.id },
-        actions: ['realm:read'],
-        valid: '(,)',
-      }),
-      201,
-    );
+    await grantRead(c.realm, fixture.member);
     await json(await ban(c.realm, fixture.member));
     await driver.settle();
     for (const path of reads(c).map(([path]) => path)) {
@@ -350,17 +399,11 @@ test.serial(
 test.serial(
   'an open ban follows Realm visibility changes despite an independent read grant',
   async () => {
-    const c = await community('public');
-    await json(
-      await call('POST', '/v1/grants', fixture.owner, {
-        resource: { route: routeOf(c.realm.realmId), id: c.realm.realmId },
-        subject: { kind: 'account', id: fixture.member.id },
-        actions: ['realm:read'],
-        valid: '(,)',
-      }),
-      201,
-    );
+    const c = await community('public', false);
+    await grantRead(c.realm, fixture.member);
+    const advice = await mixedAdvice(c.realm);
     await json(await ban(c.realm, fixture.member));
+    await advice(fixture.member, true);
     await driver.settle();
     const protectedResult = await json<{ realm: Realm }>(
       await call(
@@ -372,6 +415,7 @@ test.serial(
       ),
     );
     await hidden(c);
+    await advice(fixture.member, false);
     await json(
       await call(
         'PATCH',
@@ -381,6 +425,7 @@ test.serial(
         JSON.stringify(protectedResult.realm.headRevisionId),
       ),
     );
+    await advice(fixture.member, true);
     for (const [path] of reads(c)) {
       const banned = await call('GET', path, fixture.member);
       const anonymous = await call('GET', path, null);

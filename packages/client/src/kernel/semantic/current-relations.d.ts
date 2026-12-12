@@ -10,6 +10,7 @@ export type GlobalRelationPreview = {
     value: 'value' | 'somevalue' | 'novalue';
     order_key: string;
 };
+export declare function publicGlobalRelationPreviewSql(): string;
 /** Keep native compact provenance on the preview read's transaction only. */
 export declare function readGlobalRelationPreviews(client: CommandTransaction, input: Parameters<typeof globalLinkPreviews.run>[1]): Promise<GlobalRelationPreview[]>;
 export type CurrentRelationCandidate = {

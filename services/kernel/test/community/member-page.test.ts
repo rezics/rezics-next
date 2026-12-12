@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { Account, CommunityDriver, Fixture, Realm } from '../../../../specs/community-driver.ts';
 import {
   closeCommunityDrivers,
@@ -11,10 +11,10 @@ import {
 let driver: CommunityDriver;
 let fixture: Fixture;
 
-beforeEach(async () => {
+beforeAll(async () => {
   driver = await createCommunityDriver();
   fixture = await driver.provision();
-}, 120_000);
+}, 180_000);
 
 afterAll(closeCommunityDrivers);
 
@@ -224,26 +224,6 @@ test.serial(
   },
 );
 
-test.serial('readers cannot enumerate the management roster and suspension or concealment withholds it', async () => {
-  const publicRealm = await realm();
-  const denied = await call('GET', memberPath(publicRealm), fixture.outsider);
-  expect(denied.status).toBe(403);
-
-  const protectedRealm = await realm('protected');
-  const concealed = await call('GET', memberPath(protectedRealm), fixture.outsider);
-  const missing = await call('GET', `/v1/realms/${fixture.unknown.realm}/members`, fixture.outsider);
-  expect(concealed.status).toBe(404);
-  const { request_id: concealedRequest, ...concealedBody } = await concealed.json();
-  const { request_id: missingRequest, ...missingBody } = await missing.json();
-  expect(concealedRequest).toEqual(expect.any(String));
-  expect(missingRequest).toEqual(expect.any(String));
-  expect(concealedBody).toEqual(missingBody);
-
-  expect((await driver.suspend(fixture.owner)).status).toBe(200);
-  const suspended = await call('GET', memberPath(publicRealm), fixture.owner);
-  expect(suspended.status).toBe(401);
-});
-
 test.serial(
   'a Realm manager removes only the reviewed current membership and retains a replayable receipt',
   async () => {
@@ -291,7 +271,7 @@ test.serial(
       await call('DELETE', removal, fixture.owner, reviewed, key),
       202,
     );
-    expect(receipt).toEqual({
+    expect({ ...receipt }).toEqual({
       realmId: currentRealm.realmId,
       accountId: fixture.member.id,
       episode: reviewed.episode,
@@ -311,5 +291,27 @@ test.serial(
     expect((await call('DELETE', removal, fixture.owner, reviewed)).status).toBe(412);
     expect(await json(await call('DELETE', removal, fixture.owner, reviewed, key), 202)).toEqual(receipt);
     expect((await inspect()).selected.episode).toBe(rejoined.selected.episode);
+    expect(await json(await call('GET', follow, fixture.member))).toEqual(originalFollow);
   },
 );
+
+// Suspension retires the shared Auth host. Run it after the other independent Realm cases.
+test.serial('readers cannot enumerate the management roster and suspension or concealment withholds it', async () => {
+  const publicRealm = await realm();
+  const denied = await call('GET', memberPath(publicRealm), fixture.outsider);
+  expect(denied.status).toBe(403);
+
+  const protectedRealm = await realm('protected');
+  const concealed = await call('GET', memberPath(protectedRealm), fixture.outsider);
+  const missing = await call('GET', `/v1/realms/${fixture.unknown.realm}/members`, fixture.outsider);
+  expect(concealed.status).toBe(404);
+  const { request_id: concealedRequest, ...concealedBody } = await concealed.json();
+  const { request_id: missingRequest, ...missingBody } = await missing.json();
+  expect(concealedRequest).toEqual(expect.any(String));
+  expect(missingRequest).toEqual(expect.any(String));
+  expect(concealedBody).toEqual(missingBody);
+
+  expect((await driver.suspend(fixture.owner)).status).toBe(200);
+  const suspended = await call('GET', memberPath(publicRealm), fixture.owner);
+  expect(suspended.status).toBe(401);
+});
