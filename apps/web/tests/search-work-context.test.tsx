@@ -5,7 +5,7 @@ import { createKernelClient } from '@rezics/client';
 import { readDiscovery } from '../src/search/discovery';
 import { DiscoveryResults } from '../src/search/discovery-results';
 import { ResultList } from '../src/search/results';
-import { discoveryDocument } from './support/discovery-dom';
+import { renderedDocument } from './support/rendered-document';
 
 const uuid = (value: number) => `00000000-0000-4000-8000-${String(value).padStart(12, '0')}`;
 const digest = `sha256:${'0'.repeat(64)}`;
@@ -270,7 +270,7 @@ test('native homonyms retain qualified Work, Release and Recording context throu
     client.subjects.$search.post(body),
   );
   const html = render(discovery);
-  const document = discoveryDocument(html);
+  const document = renderedDocument(html);
   const text = document.body.textContent!;
 
   expect(text).toContain('著者:');

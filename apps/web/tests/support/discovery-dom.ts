@@ -5,12 +5,6 @@ import { act } from 'react';
 const require = createRequire(import.meta.url);
 const { Window } = require(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
 
-export function discoveryDocument(markup: string): Document {
-  const { document } = new Window();
-  document.body.innerHTML = markup;
-  return document;
-}
-
 // Each mixed Search visit owns its viewer cache, scroll position and browser globals.
 export async function mountDiscovery(path: string, scrollY = 0) {
   const window = new Window({ url: new URL(path, 'https://site.invalid').href });

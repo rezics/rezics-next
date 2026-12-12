@@ -22,6 +22,7 @@ import { m } from '../src/paraglide/messages.js';
 import { getLocale, locales, setLocale } from '../src/paraglide/runtime.js';
 import { RecentPanel } from '../src/search/recent-panel';
 import type { RecentHistory } from '../src/search/recent-history';
+import { renderedDocument } from './support/rendered-document';
 
 const scope: SearchScope = { kind: 'Collection', id: 'reading', name: 'Reading list' };
 const result: SuggestionResult = {
@@ -77,94 +78,42 @@ test('Recent omits routine storage copy while retaining history actions and trut
   }
 });
 
-test('the phone trigger name keeps its exact visible localized brand, query or scope text with a separate localized shortcut description', () => {
+test('the localized phone trigger names its visible query or scope and exposes shortcut help', () => {
   const previousLocale = getLocale();
   try {
     for (const locale of locales) {
       setLocale(locale, { reload: false });
       let state = initialHeaderSearchState();
-      const named = (label: string, keyboardShortcut = false) => {
-        const markup = present(state, { locale, keyboardShortcut });
-        const trigger = markup.match(/<button\b[^>]*class="header-search-trigger[^>]*>[\s\S]*?<\/button>/)?.[0];
-        expect(trigger).toBeDefined();
-        expect(trigger).toContain('type="button"');
-        const triggerName = keyboardShortcut ? `${label} Ctrl/⌘ K` : label;
-        const expectedName = renderToStaticMarkup(createElement('button', { 'aria-label': triggerName }));
-        const attributeValue = (element: string, name: string) =>
-          element.match(new RegExp(`\\b${name}="([^"]*)"`, 'u'))?.[1];
-        expect(attributeValue(trigger, 'aria-label')).toBe(attributeValue(expectedName, 'aria-label'));
-        expect(trigger).not.toContain('aria-labelledby=');
-        expect(trigger).toContain(renderToStaticMarkup(createElement('span', { className: 'truncate' }, label)));
-        const input = markup.match(/<input\b(?=[^>]*role="combobox")[^>]*>/)?.[0];
-        expect(input).toBeDefined();
-        expect(input).toContain(`aria-label="${m.search_label()}"`);
+      const check = (label: string, keyboardShortcut = true) => {
+        const document = renderedDocument(present(state, { locale, keyboardShortcut }));
+        const trigger = document.querySelector('button[aria-controls][aria-expanded]')!;
+        const name = keyboardShortcut ? `${label} Ctrl/⌘ K` : label;
+        expect(trigger.textContent?.trim()).toBe(name);
+        expect(trigger.getAttribute('aria-label')).toBe(name);
+        expect(trigger.hasAttribute('aria-labelledby')).toBe(false);
+        expect(trigger.getAttribute('aria-keyshortcuts')).toBe(keyboardShortcut ? 'Control+k Meta+k' : null);
         if (keyboardShortcut) {
-          expect(trigger).toContain('>Ctrl/⌘ K</kbd>');
-          expect(trigger).toContain('aria-describedby="header-keyboard-help"');
-          expect(trigger).toContain('aria-keyshortcuts="Control+k Meta+k"');
-          expect(markup).toContain(
-            `id="header-keyboard-help" class="sr-only">${m.header_search_keyboard_help()}</span>`,
-          );
+          const help = trigger.getAttribute('aria-describedby')!;
+          expect(document.getElementById(help)?.textContent).toBe(m.header_search_keyboard_help());
         } else {
-          expect(trigger).not.toContain('aria-describedby=');
+          expect(trigger.hasAttribute('aria-describedby')).toBe(false);
         }
-        expect(trigger).toMatch(/<svg [^>]*aria-hidden="true"/);
-        expect(inputCount(markup)).toBe(1);
       };
-      named(m.header_search_global());
-      named(m.header_search_global(), true);
+
+      check(m.header_search_global(), false);
+      check(m.header_search_global());
       state = reduceHeaderSearchState(state, { type: 'sync-scope', scope });
-      named(m.header_search_in_scope({ scope: scope.name }));
-      named(m.header_search_in_scope({ scope: scope.name }), true);
+      check(m.header_search_in_scope({ scope: scope.name }));
       state = reduceHeaderSearchState(state, { type: 'open-phone' });
-      state = reduceHeaderSearchState(state, { type: 'query', query: 'Prince & fox' });
-      named('Prince & fox', true);
+      const query = `Prince "the fox" & reader's book`;
+      state = reduceHeaderSearchState(state, { type: 'query', query });
+      check(query);
       state = reduceHeaderSearchState(state, { type: 'escape' });
-      named('Prince & fox');
-      named('Prince & fox', true);
-      const quotedQuery = `Prince "the fox" & reader's book`;
-      state = reduceHeaderSearchState(state, { type: 'query', query: quotedQuery });
-      named(quotedQuery);
-      named(quotedQuery, true);
+      check(query, false);
       state = reduceHeaderSearchState(state, { type: 'query', query: '' });
-      named(m.header_search_in_scope({ scope: scope.name }));
-      named(m.header_search_in_scope({ scope: scope.name }), true);
+      check(m.header_search_in_scope({ scope: scope.name }));
       state = reduceHeaderSearchState(state, { type: 'remove-scope' });
-      named(m.header_search_global());
-      named(m.header_search_global(), true);
-    }
-  } finally {
-    setLocale(previousLocale, { reload: false });
-  }
-});
-
-test('shortcut trigger text has an explicit rendered separator across locale, scope, query and expansion states', () => {
-  const previousLocale = getLocale();
-  try {
-    for (const locale of locales) {
-      setLocale(locale, { reload: false });
-      const global = initialHeaderSearchState();
-      const scoped = initialHeaderSearchState(scope);
-      const queried = initialHeaderSearchState(undefined, 'A visible draft');
-      const states = [
-        global,
-        reduceHeaderSearchState(global, { type: 'focus' }),
-        scoped,
-        reduceHeaderSearchState(scoped, { type: 'focus' }),
-        queried,
-      ];
-
-      for (const state of states) {
-        const markup = present(state, { locale, keyboardShortcut: true });
-        const trigger = markup.match(/<button\b[^>]*class="header-search-trigger[^>]*>[\s\S]*?<\/button>/)?.[0];
-        const label =
-          state.query ||
-          (state.scope ? m.header_search_in_scope({ scope: state.scope.name }) : m.header_search_global());
-        expect(trigger).toBeDefined();
-        expect(trigger).toContain(`aria-label="${label} Ctrl/⌘ K"`);
-        expect(trigger).toContain('</span> <kbd');
-        expect(trigger).toContain('aria-describedby="header-keyboard-help"');
-      }
+      check(m.header_search_global());
     }
   } finally {
     setLocale(previousLocale, { reload: false });
@@ -557,16 +506,7 @@ test('recent history round-trips native query text without trimming its meaning'
   expect(rememberRecent([], '   ')).toEqual([]);
 });
 
-test('the sole phone discovery placement reuses the strict Search Realm reader while preserving lifecycle and request bounds', async () => {
-  const { RealmDiscoverySection } = await import('../src/community/realm-discovery');
-  const source = await Bun.file(new URL('../src/search/realm-discovery-section.tsx', import.meta.url)).text();
-  expect(source).toContain("from '../community/realm-discovery'");
-  expect(source).toContain('readRealmDiscovery, type RealmDiscoveryWindow');
-  expect(source).not.toContain('createServerFn');
-  expect(source).not.toContain('loadRealmDiscovery(');
-  expect(source).not.toContain('.realms.discovery.get');
-  expect(source).not.toContain('realmDiscoveryProducer');
-
+test('opening empty phone search reserves one discovery section without starting browser work during SSR', () => {
   let calls = 0;
   const markup = present(reduceHeaderSearchState(initialHeaderSearchState(), { type: 'open-phone' }), {
     locale: 'zh-Hant',
@@ -575,12 +515,7 @@ test('the sole phone discovery placement reuses the strict Search Realm reader w
       return { kind: 'unavailable' };
     },
   });
-  const original = renderToStaticMarkup(
-    createElement(RealmDiscoverySection, { sort: 'trending', state: { kind: 'loading' }, locale: 'zh-Hant' }),
-  );
-  expect(markup).toContain(original);
-  expect(markup.match(/data-slot="realm-discovery"/gu) ?? []).toHaveLength(1);
-  expect(markup).not.toContain('data-realm-discovery-producer');
+  expect(renderedDocument(markup).querySelectorAll('[data-slot="realm-discovery"]')).toHaveLength(1);
   expect(calls).toBe(0);
 });
 

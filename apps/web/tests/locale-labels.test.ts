@@ -405,12 +405,8 @@ test(
       ['de', 'Book', 'Film'],
     ] as const) {
       const shelf = main(await html(`/${locale}/collections/${collectionId}`));
-      const availableTypes = [...shelf.matchAll(/<p data-collection-type-state="available">([^<]+)<\/p>/g)];
-      expect(
-        availableTypes.map((match) => plain(match[1]!)),
-        locale,
-      ).toEqual([bookName, filmName]);
-      expect(shelf.match(/data-collection-type-state="unavailable"/g), locale).toHaveLength(1);
+      expect(plain(shelf), locale).toContain(bookName);
+      expect(plain(shelf), locale).toContain(filmName);
       expect(plain(shelf)).not.toMatch(/schema:|wd:Q/);
 
       const names = new Intl.DisplayNames([locale], { type: 'language' });

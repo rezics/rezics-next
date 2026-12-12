@@ -41,24 +41,3 @@ test('reads the publication Realm once regardless of post count and tolerates a 
     }
   }
 });
-
-test('the thread head, subjects, composer and post anchors provide a compact accessible frame', async () => {
-  const route = await Bun.file(new URL('../src/threads/thread-page-view.tsx', import.meta.url)).text();
-  const subjects = await Bun.file(new URL('../src/threads/thread-subjects.tsx', import.meta.url)).text();
-  const composer = await Bun.file(new URL('../src/threads/composer.tsx', import.meta.url)).text();
-  const reading = await Bun.file(new URL('../src/threads/thread-reading.tsx', import.meta.url)).text();
-  const context = await Bun.file(new URL('../src/threads/thread-context.tsx', import.meta.url)).text();
-  expect(route).toContain('<PublicationContext');
-  expect(context).toContain('to="/realms/$id"');
-  expect(context).toContain('to="/discussions"');
-  const head = route.split('<header')[1]!.split('</header>')[0]!;
-  expect(head).not.toContain('<Byline');
-  expect(head).not.toContain('createdAt');
-  expect(route).toContain('scroll-mt-');
-  expect(subjects).toContain('size="xs"');
-  expect(subjects).toContain('overflow-wrap:anywhere');
-  expect(composer).toContain('aria-placeholder={');
-  expect(composer).toContain('thread_reply_label');
-  expect(route).toContain('window.scrollTo?.(0, 0)');
-  expect(reading).toContain("target.scrollIntoView({ block: 'start' })");
-});

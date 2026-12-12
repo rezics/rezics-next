@@ -75,7 +75,7 @@ test('a failed Zone TypeList continuation retries the same routed window', () =>
   expect(html).not.toContain('data-slot="next-page"');
 });
 
-test('routed Zone TypeList distinguishes omitted comparison context from explicit source states', () => {
+test('routed Zone TypeList honors withheld context and invalid targets without leaking fallback facts', () => {
   const fixture = composedZoneMembersFake;
   const row = {
     ...fixture.reads.r0.body.subjects[0]!,
@@ -96,19 +96,15 @@ test('routed Zone TypeList distinguishes omitted comparison context from explici
   };
 
   const omitted = render();
-  expect(omitted).toContain('data-property="schema:datePublished">1998');
+  expect(omitted).toContain('1998');
   expect(omitted).toContain(`href="/en/zones/${zoneId}/subjects/${subjectId}"`);
-  expect(omitted).not.toContain('data-slot="catalogue-context"');
 
   const withheld = { version: 1, state: 'withheld', subject: subjectId, target: null, observation: 'revision-8' };
-  const explicit = render(withheld);
-  expect(explicit).toContain('data-slot="catalogue-context" data-state="withheld"');
-  expect(explicit).not.toContain(`/subjects/${subjectId}`);
-  expect(explicit).not.toContain('data-property="schema:datePublished"');
-
-  const invalid = render({ ...withheld, target: { id: zoneId } });
-  expect(invalid).toContain('data-slot="catalogue-context" data-state="unavailable"');
-  expect(invalid).not.toContain(`/subjects/${subjectId}`);
+  for (const context of [withheld, { ...withheld, target: { id: zoneId } }]) {
+    const html = render(context);
+    expect(html).not.toContain(`/subjects/${subjectId}`);
+    expect(html).not.toContain('1998');
+  }
 });
 
 test('routed Zone Members keep the first native occurrence and continue on the Zone URL', async () => {

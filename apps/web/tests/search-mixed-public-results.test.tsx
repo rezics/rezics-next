@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { discoveryDocument } from './support/discovery-dom';
+import { renderedDocument } from './support/rendered-document';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { m } from '../src/paraglide/messages.js';
@@ -158,7 +158,7 @@ test('one mixed native page renders the five kinds in order with current summari
   const keys = discovery.page.hits.map(discoveryKey);
   expect(new Set(keys).size).toBe(page.hits.length);
   const html = renderToStaticMarkup(createElement(DiscoveryResults, { state: discovery, locale: 'en' }));
-  const document = discoveryDocument(html);
+  const document = renderedDocument(html);
   const hits = Array.from(document.querySelectorAll('[data-slot="discovery-results"] > li'));
   expect(hits).toHaveLength(discovery.page.hits.length);
 
@@ -187,7 +187,7 @@ test('lost viewer facts keep public results and one localized notice without pri
   page.viewerFacts = { state: 'unavailable', reason: 'currentness', retryable: true };
   for (const locale of locales) {
     const html = renderToStaticMarkup(createElement(DiscoveryResults, { state: { status: 'ready', page }, locale }));
-    const document = discoveryDocument(html);
+    const document = renderedDocument(html);
     const notices = Array.from(document.querySelectorAll('[role=status]'), (element) => element.textContent);
     expect(notices.filter((notice) => notice === m.discovery_viewer_unavailable({}, { locale }))).toHaveLength(1);
     expect(document.body.textContent).toContain('A current public collection.');
