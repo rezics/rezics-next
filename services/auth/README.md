@@ -170,8 +170,9 @@ check publishes `AUTH_TEST_DATABASE_URL` and `AUTH_CHECK_CONTAINER`; bun-test
 workers consume that migrated copy at import and do not start a second server.
 `ownDatabase` waits until `pg_isready` on the owned identity before migrate.
 A spawnSync timeout names the exact owned `docker` argv. Fixture commands keep
-the 120-second default. Reylo typecheck uses `rezics_compiler` inside the same
-fixture instead of a second PostgreSQL container. Docker is required; a missing
+the 120-second default. The check migrates a separate Kernel template once.
+Reylo typecheck clones it into `rezics_compiler` and applies Auth migrations on
+that copy. Native tests clone the untouched template independently. Docker is required. A missing
 database URL never skips tests. Direct database tests must use
 `bun run --cwd services/auth check <file>` so the whole test can be placed.
 For a focused diagnostic run, `bun run --cwd services/auth check --tests-only

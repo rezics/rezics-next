@@ -174,7 +174,9 @@ if (import.meta.main) {
     const database = ownDatabase();
     try {
       const env = { ...process.env, AUTH_TEST_DATABASE_URL: database.url };
+      // ownDatabase applies Auth once. Reapply it here to verify the migration contract.
       const migration = 'Auth migration';
+      const template = 'Kernel test template';
       const stages: CheckStage[] = [
         { name: migration, run: () => migrate(database.url) },
         {
@@ -207,12 +209,13 @@ if (import.meta.main) {
             }
           },
         },
+        { name: template, after: [migration], run: () => migrateKernelTemplate(database.url) },
       ];
       if (!testsOnly) {
         stages.push(
           {
             name: 'typecheck',
-            after: [migration],
+            after: [template],
             run: () =>
               withCompilerSchema(database, async (compilerUrl) => {
                 run(
@@ -248,10 +251,6 @@ if (import.meta.main) {
           );
           if (result.status !== 0) throw new Error(`psql -c ${sql} failed:\n${result.output}`);
         };
-        // The template is migrated and dump-checked and never used by a test; each file runs on its own copy.
-        // Native fixtures copy this kernel template; migrating it here replaces one replay per fixture.
-        const template = 'Kernel test template';
-        stages.push({ name: template, after: [migration], run: () => migrateKernelTemplate(database.url) });
         stages.push({
           name: 'native test files',
           after: [template],
