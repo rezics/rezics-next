@@ -17,6 +17,9 @@ private unknown identity.
 ## Reading and returning to a rule
 
 The reader places view controls, members and continuation before management, rule review and bulk actions.
+The owner can inspect the saved filters or the saved rule from one disclosure after the results. Expanding
+it issues no private read. Each review keeps its own explicit request and return action. The toolbar inspects
+the current address independently, including a type-only address for a saved query's owner.
 The filter dialog puts applied properties first within its existing field limit. Bulk commands stay mounted
 in the shared reading disclosure so closing it preserves their original requests.
 The header is the direct entry to editing. A successful private review may offer the same destination when

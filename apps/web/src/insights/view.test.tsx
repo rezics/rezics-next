@@ -83,6 +83,7 @@ test('sparse rows show unknowns, a measured empty period shows zero, and denial 
   expect(sparse).toContain('/realms/' + id + '/manage?section=moderation');
   const empty = read(realm, { ...page, more: false, pending: { ...page.pending, more: false } });
   expect(empty).toContain(m.rw_insights_empty());
+  expect(empty).toContain(m.rw_insights_covered());
   expect(empty).toContain('>0<');
   expect(empty).not.toContain(m.rw_insights_unknown());
   const denied = read(realm, { kind: 'denied' });
@@ -166,6 +167,7 @@ test('a known change with an unclassified outline preserves its date, link and u
   );
   expect(page).toContain(m.rw_insights_unchecked());
   expect(page).toContain(m.rw_insights_unclassified());
+  expect(page).not.toContain(m.rw_insights_covered());
   expect(page).toContain(m.rw_insights_unknown());
   expect(page).toContain('revisionId=' + report);
   expect(page).toContain('aria-current="page"');

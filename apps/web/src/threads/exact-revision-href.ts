@@ -1,3 +1,4 @@
+import { locales } from '../paraglide/runtime.js';
 import type { ExactRevisionIdentity } from './exact-revision';
 
 export type ExactRevisionRoute = {
@@ -9,6 +10,17 @@ export type ExactRevisionRoute = {
 /** The selected native revision identity is the address; there is no head or ordinal fallback. */
 export function exactRevisionHref({ postId, revisionId }: ExactRevisionIdentity, locale: string): string {
   return `/${encodeURIComponent(locale)}/posts/${encodeURIComponent(postId)}/revisions/${encodeURIComponent(revisionId)}`;
+}
+
+const nativeId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** Recognize only the canonical shared address. The exact reader still decides availability. */
+export function isExactRevisionCitation(href: string, origin: string): boolean {
+  if (!href.startsWith(origin + '/')) return false;
+  const [, locale, , postId, , revisionId] = href.slice(origin.length).split('/', 6);
+  if (!locale || !locales.some((value) => value === locale)) return false;
+  if (!postId || !revisionId || !nativeId.test(postId) || !nativeId.test(revisionId)) return false;
+  return href === origin + exactRevisionHref({ postId, revisionId }, locale);
 }
 
 /** Same-tab route intent. Immutable copy and new-tab links continue to use exactRevisionHref without a receipt. */

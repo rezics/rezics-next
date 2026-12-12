@@ -205,6 +205,7 @@ function AuthorErasureEntryVisit({
   }
 
   const allowed = admission.kind === 'current' && admission.mayErase;
+  const checking = sessionReady && reads.current.checking();
   const unavailable = admission.kind === 'unavailable';
   const retrying = result?.kind === 'uncertain' && !!request.current;
   const recovery = request.current;
@@ -278,7 +279,11 @@ function AuthorErasureEntryVisit({
           </ContentItemHeading>
           <p className="max-w-prose break-words leading-relaxed text-muted-foreground">{m.author_erasure_scope()}</p>
           <p className="max-w-prose break-words leading-relaxed">{m.author_erasure_irreversible()}</p>
-          {!allowed ? (
+          {checking ? (
+            <p role="status" className="text-muted-foreground">
+              {m.author_erasure_checking()}
+            </p>
+          ) : !allowed ? (
             <p role="status" className="max-w-prose break-words leading-relaxed text-muted-foreground">
               {unavailable
                 ? m.author_erasure_admission_unavailable()
@@ -326,11 +331,11 @@ function AuthorErasureEntryVisit({
                       ? m.author_erasure_retry()
                       : m.author_erasure_confirm()}
                 </Button>
-                {!suppliedAdmission ? (
+                {!seeded ? (
                   <Button
                     variant="outline"
                     className="h-auto min-h-7 max-w-full whitespace-normal text-left"
-                    disabled={pending || !viewerId}
+                    disabled={pending || checking || !sessionReady}
                     onClick={() => void refresh()}
                   >
                     {m.author_erasure_check_again()}

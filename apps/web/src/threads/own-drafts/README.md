@@ -66,8 +66,14 @@ live editor intact. An unfinished poll and a pending or failed snapshot still re
 A pending or unknown submission locks the original options while preserving access to the exact retry. Only
 the native command can publish.
 
-On `/drafts` each row names the destination, kind, title and save time. Keep the current page visible during
-movement, suspend selection until admission and withdraw it immediately on denial. A valid resume action opens
+On `/drafts` each row names the destination, kind, title and save time. The finder matches words against only
+the supplied titles and destination names on the current account page, preserving its order. It reads no bodies
+or browser copies and sends no query to storage, the address or the network. Page navigation stays available
+even when nothing matches. Enter focuses the first inspectable match and Escape clears the field. Inspection retains
+the query for the return to its opener. Replacing the page or retiring the visit drops it.
+
+Keep the current page visible during movement, suspend selection until admission and withdraw it immediately on
+denial. A valid resume action opens
 the private comparison. Only an admitted discussion opening offers a native Studio link. Its localized address
 carries the Post ID and current page cursor. Studio rechecks the current head against the account selection.
 A browser copy cannot supply this link or replace the server selection. Escape closes the writing preview

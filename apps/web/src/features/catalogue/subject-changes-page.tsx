@@ -30,10 +30,7 @@ export { ChangeExplanation };
 type FocusResult =
   | {
       kind: 'batch';
-      revision?: number | undefined;
-      count: number;
-      adoptionRevision?: number | undefined;
-      adoptionCount: number;
+      rows: RevisionRow[];
       next: string | null;
     }
   | { kind: 'detail' | 'failure' };
@@ -46,6 +43,7 @@ type Props = {
   focusResult?: FocusResult | undefined;
   state: ChangesState;
   currentPageHasAdoptions?: boolean | undefined;
+  onFilterChange?: () => void;
   locale: string;
   currentHref?: string;
   onMore?: (event: ChangeAction) => void;
@@ -82,27 +80,146 @@ function Failure({ failure, locale }: { failure: ChangesFailure; locale: string 
     </p>
   );
 }
+type EventFilter = 'all' | 'adoptions' | 'proposals' | 'reviews';
+
 function revisionKind(kind: string, locale: string) {
   const o = { locale: locale as never };
-  return kind === 'propose'
-    ? m.changes_proposal({}, o)
-    : kind === 'accept'
-      ? m.changes_acceptance({}, o)
-      : kind === 'reject'
-        ? m.changes_rejection({}, o)
-        : kind === 'adopt'
-          ? m.changes_adoption({}, o)
-          : m.changes_recorded({}, o);
+  switch (kind) {
+    case 'propose':
+      return m.changes_proposal({}, o);
+    case 'accept':
+      return m.changes_acceptance({}, o);
+    case 'reject':
+      return m.changes_rejection({}, o);
+    case 'adopt':
+      return m.changes_adoption({}, o);
+    default:
+      return m.changes_recorded({}, o);
+  }
 }
 
 function isAdoption(row: RevisionRow) {
   return row.kind === 'adopt';
 }
 
+function matchingRows(rows: RevisionRow[], filter: EventFilter) {
+  if (filter === 'all') return rows;
+  if (filter === 'adoptions') return rows.filter(isAdoption);
+  if (filter === 'proposals') return rows.filter((row) => row.kind === 'propose');
+  return rows.filter((row) => row.kind === 'accept' || row.kind === 'reject');
+}
+
+function RevisionFilters({
+  filter,
+  onChange,
+  busy,
+  locale,
+  listId,
+  shown,
+  loaded,
+}: {
+  filter: EventFilter;
+  onChange: (filter: EventFilter) => void;
+  busy: boolean;
+  locale: string;
+  listId: string;
+  shown: number;
+  loaded: number;
+}) {
+  const o = { locale: locale as never };
+  const id = useId();
+  const [tabStop, setTabStop] = useState<EventFilter>('adoptions');
+  const toolbar = useRef<HTMLDivElement>(null);
+  const number = new Intl.NumberFormat(locale);
+  const options = [
+    { value: 'proposals', label: m.wikitimeline_proposals({}, o) },
+    { value: 'reviews', label: m.wikitimeline_reviews({}, o) },
+  ] as const;
+  return (
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1">
+      <div
+        ref={toolbar}
+        role="toolbar"
+        aria-label={m.wikitimeline_filter({}, o)}
+        aria-describedby={`${id}-scope`}
+        className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"
+        onKeyDown={(event) => {
+          if (event.altKey || event.ctrlKey || event.metaKey) return;
+          if (!['Home', 'End', 'ArrowRight', 'ArrowLeft'].includes(event.key)) return;
+          const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="checkbox"], button'));
+          const index = controls.findIndex((control) => control === event.target);
+          if (index < 0) return;
+          const rtl = event.currentTarget.matches(':dir(rtl)');
+          let next: number;
+          if (event.key === 'Home') next = 0;
+          else if (event.key === 'End') next = controls.length - 1;
+          else if (event.key === 'ArrowRight') next = index + (rtl ? -1 : 1);
+          else next = index + (rtl ? 1 : -1);
+          event.preventDefault();
+          controls[(next + controls.length) % controls.length]?.focus();
+        }}
+      >
+        <Field orientation="horizontal" className="w-fit min-w-0 max-w-full gap-2 pe-2">
+          <Checkbox
+            id={id}
+            aria-controls={listId}
+            checked={filter === 'adoptions'}
+            disabled={busy}
+            tabIndex={tabStop === 'adoptions' ? 0 : -1}
+            onFocus={() => setTabStop('adoptions')}
+            onCheckedChange={(checked) => onChange(checked ? 'adoptions' : 'all')}
+          />
+          <FieldLabel className="min-h-11 min-w-0 whitespace-normal" htmlFor={id}>
+            {m.changes_adoptions_only({}, o)}
+          </FieldLabel>
+        </Field>
+        {options.map(({ value, label }) => (
+          <Button
+            key={value}
+            type="button"
+            variant={filter === value ? 'secondary' : 'outline'}
+            className={`${actionClassName} shrink px-3 aria-pressed:underline aria-pressed:underline-offset-4`}
+            aria-controls={listId}
+            aria-pressed={filter === value}
+            disabled={busy}
+            tabIndex={tabStop === value ? 0 : -1}
+            onFocus={() => setTabStop(value)}
+            onClick={() => onChange(filter === value ? 'all' : value)}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+        <span id={`${id}-scope`} aria-live="polite" aria-atomic="true" className="tabular-nums">
+          {m.wikitimeline_scope({ shown: number.format(shown), loaded: number.format(loaded) }, o)}
+        </span>
+        {filter !== 'all' && (
+          <Button
+            type="button"
+            variant="link"
+            disabled={busy}
+            className={`${actionClassName} px-0`}
+            onClick={(event) => {
+              if (event.detail === 0) {
+                toolbar.current?.querySelector<HTMLElement>('[aria-pressed="true"], [aria-checked="true"]')?.focus();
+              }
+              onChange('all');
+            }}
+          >
+            {m.wikitimeline_reset({}, o)}
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** Shared subject frame and controls; no historical payload, actor or raw identifier is rendered. */
 export function SubjectChangesPage({
   state,
   currentPageHasAdoptions,
+  onFilterChange,
   locale,
   currentHref,
   onMore,
@@ -118,14 +235,16 @@ export function SubjectChangesPage({
   focusResult,
   relationSelection,
 }: Props) {
-  const [adoptionsOnly, setAdoptionsOnly] = useState(false);
+  const [filter, setFilter] = useState<EventFilter>('all');
   const explanationHeadingId = useId();
-  const filterId = useId();
+  const listId = useId();
   const o = { locale: locale as never };
   const busy = !!state.loading;
   const page = state.page;
-  const revisions = page ? (adoptionsOnly ? page.revisions.filter(isAdoption) : page.revisions) : [];
-  const showSelection = !adoptionsOnly || revisions.some((row) => row.revision === state.selected);
+  const activeFilter = relationSelection ? 'all' : filter;
+  const adoptionsOnly = activeFilter === 'adoptions' && !!page?.revisions.length;
+  const revisions = matchingRows(page?.revisions ?? [], activeFilter);
+  const showSelection = state.selected !== undefined && revisions.some((row) => row.revision === state.selected);
   const selected = showSelection ? state.selected : undefined;
   const detailState = showSelection ? state.detail : undefined;
   const detail = detailState?.kind === 'ready' ? detailState.detail : undefined;
@@ -140,15 +259,26 @@ export function SubjectChangesPage({
     </>
   );
   const batch = focusResult?.kind === 'batch' ? focusResult : undefined;
-  const batchRevision = adoptionsOnly ? batch?.adoptionRevision : batch?.revision;
-  const batchInList = revisions.some((row) => row.revision === batchRevision);
+  const batchRows = matchingRows(batch?.rows ?? [], activeFilter);
+  const batchRevision = batchRows[0]?.revision;
+  const batchInList = batchRevision !== undefined && revisions.some((row) => row.revision === batchRevision);
+  const batchLabel =
+    activeFilter === 'proposals'
+      ? m.wikitimeline_proposals({}, o)
+      : activeFilter === 'reviews'
+        ? m.wikitimeline_reviews({}, o)
+        : m.changes_revisions({}, o);
   const batchBoundary = batch && (
-    <p tabIndex={-1} data-changes-focus="batch" className="text-sm text-muted-foreground">
+    <p
+      tabIndex={-1}
+      data-changes-focus="batch"
+      className="scroll-mt-24 py-2 text-sm text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
+    >
       {adoptionStatus ||
         (batch.next === null ? m.subject_relation_completed_end : m.subject_relation_completed_more)(
           {
-            label: m.changes_revisions({}, o),
-            count: String(adoptionsOnly ? batch.adoptionCount : batch.count),
+            label: batchLabel,
+            count: String(batchRows.length),
           },
           o,
         )}
@@ -197,13 +327,20 @@ export function SubjectChangesPage({
       aria-labelledby={explanationHeadingId}
       className="min-w-0 md:col-start-2"
     >
-      <ContentItemFrame as="div" className="min-w-0 space-y-4 py-3 md:py-1">
+      <ContentItemFrame
+        as="div"
+        className={
+          selected === undefined
+            ? 'flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-sm'
+            : 'min-w-0 space-y-4 py-3 md:py-1'
+        }
+      >
         <ContentItemHeading
           level={2}
           id={explanationHeadingId}
           tabIndex={-1}
           data-changes-focus="detail"
-          className="scroll-mt-24 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-ring"
+          className={`scroll-mt-24 font-semibold focus-visible:outline-2 focus-visible:outline-ring ${selected === undefined ? 'text-sm' : 'text-lg'}`}
         >
           {selected !== undefined
             ? m.changes_revision({ revision: String(selected) }, o)
@@ -266,7 +403,7 @@ export function SubjectChangesPage({
       )}
       <header className="space-y-2">
         <ViewHeading label={m.changes_title({}, o)} headingClassName="font-sans" />
-        <p className="max-w-prose text-sm text-muted-foreground">{m.changes_intro({}, o)}</p>
+        <p className="max-w-prose text-sm text-muted-foreground">{m.wikitimeline_intro({}, o)}</p>
       </header>
       {!page && currentHref && (
         <a className={`${currentLinkClassName} text-sm text-primary`} href={currentHref}>
@@ -279,7 +416,15 @@ export function SubjectChangesPage({
         <div className="space-y-2" role="status">
           <p>{m.changes_return_unavailable({}, o)}</p>
           {onStartOver && (
-            <Button variant="outline" className={actionClassName} onClick={onStartOver}>
+            <Button
+              variant="outline"
+              className={actionClassName}
+              disabled={busy}
+              onClick={() => {
+                setFilter('all');
+                onStartOver();
+              }}
+            >
               {m.changes_start_over({}, o)}
             </Button>
           )}
@@ -298,26 +443,32 @@ export function SubjectChangesPage({
       {page && (
         <div className="min-w-0">
           <section className="min-w-0 space-y-3" aria-label={m.changes_revisions({}, o)}>
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-6 gap-y-1">
-              <ContentItemHeading level={2} className="text-xl font-semibold">
-                {m.changes_revisions({}, o)}
-              </ContentItemHeading>
-              <Field orientation="horizontal" className="w-fit min-w-0 max-w-full">
-                <Checkbox
-                  id={filterId}
-                  checked={adoptionsOnly}
-                  disabled={busy}
-                  onCheckedChange={(checked) => setAdoptionsOnly(checked === true)}
-                />
-                <FieldLabel className="min-h-11 min-w-0 whitespace-normal" htmlFor={filterId}>
-                  {m.changes_adoptions_only({}, o)}
-                </FieldLabel>
-              </Field>
-            </div>
+            <ContentItemHeading level={2} className="text-xl font-semibold">
+              {m.changes_revisions({}, o)}
+            </ContentItemHeading>
+            {page.revisions.length > 0 && (
+              <RevisionFilters
+                filter={activeFilter}
+                onChange={(next) => {
+                  setFilter(next);
+                  onFilterChange?.();
+                }}
+                busy={busy}
+                locale={locale}
+                listId={listId}
+                shown={revisions.length}
+                loaded={page.revisions.length}
+              />
+            )}
             {!!revisions.length && selected === undefined && explanation}
-            {!adoptionsOnly && !revisions.length && (
+            {!page.revisions.length && (
               <p className="text-muted-foreground">
                 {page.next === null ? m.changes_empty({}, o) : m.changes_empty_page({}, o)}
+              </p>
+            )}
+            {page.revisions.length > 0 && !revisions.length && !adoptionsOnly && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {m.wikitimeline_empty({}, o)}
               </p>
             )}
             {!batch && adoptionStatus && (
@@ -325,24 +476,24 @@ export function SubjectChangesPage({
                 {adoptionStatus}
               </p>
             )}
-            <ol className="min-w-0 divide-y divide-border border-y border-border">
+            <ol id={listId} className="min-w-0 divide-y divide-border border-y border-border empty:border-0">
               {revisions.map((row) => (
                 <li key={row.revision}>
                   {batchRevision === row.revision && batchBoundary}
-                  <div className="grid min-w-0 items-start gap-x-6 py-2 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                  <div className="grid min-w-0 items-start gap-x-6 py-1 md:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
                     <Button
                       variant={selected === row.revision ? 'secondary' : 'ghost'}
-                      className={`${actionClassName} w-full justify-start py-3 text-start ${selected === row.revision ? '' : 'md:col-span-2'}`}
+                      className={`${actionClassName} w-full justify-start py-2 text-start ${selected === row.revision ? '' : 'md:col-span-2'}`}
                       aria-controls={selected === row.revision ? `${explanationHeadingId}-panel` : undefined}
                       aria-pressed={selected === row.revision}
                       disabled={busy || !onSelect}
                       onClick={(event) => onSelect?.(row.revision, event)}
                     >
-                      <span className="flex w-full min-w-0 max-w-full flex-wrap items-baseline justify-between gap-x-4 gap-y-1 tabular-nums">
-                        <span>{m.changes_revision({ revision: String(row.revision) }, o)}</span>
-                        <span className="text-sm font-normal text-muted-foreground">
-                          {revisionKind(row.kind, locale)}
+                      <span className="flex w-full min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1">
+                        <span className="min-w-0 basis-32 font-normal text-muted-foreground tabular-nums">
+                          {m.changes_revision({ revision: String(row.revision) }, o)}
                         </span>
+                        <span className="min-w-0 text-sm font-medium">{revisionKind(row.kind, locale)}</span>
                       </span>
                     </Button>
                     {selected === row.revision && explanation}
@@ -502,15 +653,7 @@ function SubjectChangesReader({
       const rows = [...new Map(page.revisions.map((row) => [row.revision, row])).values()].filter(
         (row) => !previous.has(row.revision),
       );
-      const adoptions = rows.filter(isAdoption);
-      setFocusResult({
-        kind: 'batch',
-        revision: rows[0]?.revision,
-        count: rows.length,
-        adoptionRevision: adoptions[0]?.revision,
-        adoptionCount: adoptions.length,
-        next: page.next,
-      });
+      setFocusResult({ kind: 'batch', rows, next: page.next });
     };
     try {
       const result = await currentTransport.current.list(cursor, session.current);
@@ -670,6 +813,7 @@ function SubjectChangesReader({
     <SubjectChangesPage
       rootRef={focusRoot}
       focusResult={focusResult}
+      onFilterChange={() => setFocusResult(undefined)}
       state={state}
       currentPageHasAdoptions={currentPageHasAdoptions}
       locale={locale}

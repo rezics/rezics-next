@@ -170,8 +170,8 @@ function DocumentImageDisclosure({
             aria-label={alt || m.feed_photo_open({}, options)}
             className={
               tile
-                ? 'block size-full overflow-hidden focus-visible:-outline-offset-2!'
-                : 'flex w-full aspect-[var(--feed-image-ratio)] max-h-[min(68svh,32rem)] items-center justify-center overflow-hidden rounded-2xl bg-muted'
+                ? 'block size-full overflow-hidden focus-visible:outline-2 focus-visible:-outline-offset-2! focus-visible:outline-ring'
+                : 'flex w-full aspect-[var(--feed-image-ratio)] max-h-[min(68svh,32rem)] items-center justify-center overflow-hidden rounded-2xl bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring'
             }
           >
             {picture}

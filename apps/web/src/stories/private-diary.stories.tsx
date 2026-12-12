@@ -98,14 +98,22 @@ export const NovemberJournal: Story = {
     const canvas = within(canvasElement);
     const occurrence = await canvas.findByRole('link', { name: m.library_diary_open_occurrence() });
     const compare = canvas.getByText(m.rw_progress_compare_months(), { selector: 'summary' });
+    const comparison = compare.closest('details')!;
+    await expect(comparison).not.toHaveAttribute('open');
     compare.focus();
-    await userEvent.keyboard('{Enter}');
-    const table = canvasElement.querySelector('[data-reported-months]')!;
+    await expect(compare).toHaveFocus();
+    await userEvent.click(compare);
+    await expect(comparison).toHaveAttribute('open');
+    const table = within(comparison).getByRole('table');
+    await expect(table).toBeVisible();
     await expect(table.querySelector('a[aria-current="page"]')).toHaveAttribute(
       'href',
       expect.stringContaining('month=11'),
     );
     await expect(table.scrollWidth).toBeLessThanOrEqual(table.parentElement!.clientWidth + 1);
+    await userEvent.click(compare);
+    await expect(comparison).not.toHaveAttribute('open');
+    await expect(table).not.toBeVisible();
     await expect(occurrence).toHaveAttribute('id', 'diary-occurrence-' + diarySessionId);
     const returnPath = new URL((occurrence as HTMLAnchorElement).href).searchParams.get('history')!;
     await expect(returnPath).toContain('year=2026&month=11');
@@ -121,10 +129,9 @@ export const NovemberJournal: Story = {
     const back = canvas.getByRole('link', { name: m.library_diary_heading() });
     await expect(back).toHaveAttribute('href', expect.stringContaining('month=11'));
     await userEvent.click(back);
-    await expect(await canvas.findByRole('link', { name: m.library_diary_open_occurrence() })).toHaveAttribute(
-      'id',
-      'diary-occurrence-' + diarySessionId,
-    );
+    const returned = await canvas.findByRole('link', { name: m.library_diary_open_occurrence() });
+    await expect(returned).toHaveAttribute('id', 'diary-occurrence-' + diarySessionId);
+    await expect(returned).toHaveFocus();
   },
 };
 export const PrivateWriting: Story = {
