@@ -190,7 +190,7 @@ an owning wrapper above is actually on their invocation path.
 | Source                                                       | Process/browser/listener API lines                      | Receiving category                 |
 | ------------------------------------------------------------ | ------------------------------------------------------- | ---------------------------------- |
 | `apps/web/tests/agent-handle-forwarding.test.ts`             | 33, 66, 88                                              | vite-dev-preview                   |
-| `apps/web/tests/anonymous-reads.test.ts`                     | 64, 129, 173, 207                                       | vite-dev-preview                   |
+| `apps/web/tests/anonymous-reads.test.ts`                     | 66, 187, 263, 323, 334                                  | vite-dev-preview                   |
 | `apps/web/tests/auth-binding.host.test.ts`                   | 50, 133                                                 | inspect                            |
 | `apps/web/tests/check-fresh.host.test.ts`                    | 12, 25                                                  | inspect                            |
 | `apps/web/tests/checkout-cost.test.ts`                       | 129, 280, 295                                           | vite-dev-preview                   |
@@ -227,7 +227,7 @@ an owning wrapper above is actually on their invocation path.
 | `apps/web/tests/localization-startup.test.ts`                | 18                                                      | inspect                            |
 | `apps/web/tests/media-reserve.test.ts`                       | 46, 153, 164                                            | vite-dev-preview                   |
 | `apps/web/tests/media.test.ts`                               | 61, 130, 150                                            | vite-dev-preview                   |
-| `apps/web/tests/meta-separators.test.ts`                     | 69                                                      | inspect                            |
+| `apps/web/tests/meta-separators.test.ts`                     | 9, 11                                                   | inspect                            |
 | `apps/web/tests/mine-cards.test.ts`                          | 15, 27, 67                                              | storybook-direct                   |
 | `apps/web/tests/native-lifecycle.test.ts`                    | 88, 100                                                 | inspect                            |
 | `apps/web/tests/native/auth-stack.ts`                        | 85, 168, 191, 262                                       | vite-dev-preview                   |
@@ -259,7 +259,6 @@ an owning wrapper above is actually on their invocation path.
 | `apps/web/tests/report.test.ts`                              | 146, 330, 350, 430                                      | vite-dev-preview                   |
 | `apps/web/tests/request-cost.test.ts`                        | 128, 251                                                | vite-dev-preview                   |
 | `apps/web/tests/request-languages.test.ts`                   | 151, 214, 229, 269                                      | vite-dev-preview                   |
-| `apps/web/tests/router-query.test.ts`                        | 12, 26, 34, 92                                          | vite-dev-preview                   |
 | `apps/web/tests/scaffold.test.ts`                            | 20, 40                                                  | vite-dev-preview                   |
 | `apps/web/tests/screenshots-build.test.ts`                   | 11                                                      | inspect                            |
 | `apps/web/tests/screenshots.test.ts`                         | 44                                                      | inspect                            |
