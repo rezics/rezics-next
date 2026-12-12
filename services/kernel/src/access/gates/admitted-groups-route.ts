@@ -14,6 +14,8 @@ const standaloneOperations = new Set([
   'realm.create',
   'provider_review.list',
   'knowledge_document.public_export',
+  'game_save.read',
+  'game_save.write',
   'content_favorite.list',
   'content_favorite.states',
   'content_favorite.save',

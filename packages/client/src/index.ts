@@ -140,12 +140,22 @@ export {
   type LauncherPreferences,
 } from './kernel/application-data/contract.ts';
 export {
+  gameSaveLimits,
+  isGameSaveKey,
+  isGameSaveValue,
+  type GameSaveReceipt,
+  type GameSaveRecord,
+  type GameSaveValue,
+} from './kernel/application-data/game-saves.ts';
+export {
   ApplicationDataError,
   clearApplicationData,
   exportApplicationData,
   listApplicationData,
   readApplicationData,
+  readGameSave,
   writeApplicationData,
+  writeGameSave,
 } from './application-data.ts';
 export type {
   PersonalEntry,

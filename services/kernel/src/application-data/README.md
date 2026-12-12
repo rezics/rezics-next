@@ -1,30 +1,58 @@
 # Private Application Data
 
-Players can keep selected settings, reading journals and release choices on more than one computer. Each
-device decides which installation corresponds to a portable profile. See [Launcher cloud sync](../../../../docs/launcher/cloud-sync.md)
-for the player journey and [the client](../../../../packages/client/README.md) for the installed API.
+Players can keep selected [Launcher records](../../../../docs/launcher/cloud-sync.md) on more than one
+computer. They can also save progress for an [enrolled browser game](../../../../docs/launcher/player-services.md#games-that-request-saves).
+The [installed client](../../../../packages/client/README.md) provides separate operations for each.
 
 ## Authority and ownership
 
 This module owns small private records, revisions, cursors and storage limits. A product installs its own
-namespace with [closed key and value validators](contract.ts), static routes and a trusted client policy.
+namespace with closed key and value validators, static routes and a [trusted client policy](access.ts).
 The server selects the namespace. A payload, path parameter, OAuth client name or extension cannot create one.
 The namespace participates in the database key, command identity and cursor signature. A separate product
 must supply its own admission policy and typed contract before it can use the [store](store.ts).
 
-Launcher serves the authenticated owner under `/v1/accounts/{accountId}/application-data/launcher`. Every
-operation requires a direct Global identity grant for `gate:application_data`, an active, nondelegated
-`rezics-launcher` credential for that exact account, and the mounted own-account action. Reads need
-`app_data:read`. Writes need `app_data:write`. The two scopes are independent. Read advice reports
-`writable` for the current credential and never grants permission. Current authority is checked on replay.
-All responses use private, no-store caching. Error responses omit stored values.
+Every operation under `/v1/accounts/{accountId}/application-data` requires a direct Global identity grant
+for `gate:application_data`, an active nondelegated credential for that exact account and the mounted
+own-account action. Discovery checks the same product client and scope. Reads and writes have independent
+scopes. Read advice reports `writable` for the current credential and never grants permission. Replay
+checks current authority. All responses use private, no-store caching. Error responses omit stored values.
 
-Account Preferences owns reading, notifications, shelf and editor choices independently. Application Data
+| Namespace | Path | Exact client | Read | Write |
+| --- | --- | --- | --- | --- |
+| `launcher` | `/launcher` | `rezics-launcher` | `app_data:read` | `app_data:write` |
+| `game_saves` | `/game-saves/{gameKey}` | `rezics-website` | `game_save:read` | `game_save:write` |
+
+## Browser game saves
+
+The trusted Website resolves the registered game identity and exact HTTPS origin to a lowercase UUID.
+It checks the live player session and connection consent before relaying a game request. The game never
+receives an account credential. A signed-in owner can also inspect or erase the selected game's saves
+directly. Kernel validates the key's shape and enforces account access. The Website owns the registry,
+origin check and per-connection decision. There is no game listing, namespace export or bulk clear route.
+
+GET returns `{ generation, revision, value, writable }`. The [value](game-saves.ts) is
+`{ slots: [{ name, data }] }`. Each of 1–16 distinct, case-sensitive names matches
+`^[a-zA-Z0-9_-]{1,48}$`. Data is opaque canonical RFC 4648 base64 with required padding and zero pad
+bits. Empty data is valid. The decoded total across slots may reach 96 KiB. Kernel checks lengths and
+padding in one bounded pass without decoding the contents. A missing record has revision zero and
+null value. A deletion has a positive revision and null value.
+
+PUT replaces all slots atomically with `{ generation, expectedRevision, value }` and a structured string
+`Idempotency-Key` containing a UUID. Use null to erase that game. Success returns only
+`{ generation, revision }`. A stale generation or revision returns 409. Keep the local attempt and read
+again before resolving the conflict. After uncertain delivery, retry the same game, input and UUID.
+Reusing that UUID for another game or input returns 422. A successful replay acknowledges the original
+write even after deletion. The receipt contains counters and the event payload is empty.
+
+## Launcher records
+
+Each device decides which installation corresponds to a [portable profile](contract.ts).
+
+Account Preferences owns reading, notifications, shelf and editor choices independently. The Launcher namespace
 does not transfer executable settings, local bindings, installation paths, credentials, extension grants,
 logs, binaries, saves or play history. A player can intentionally include private free text in a journal.
 Review notes before transfer. A Subject reference identifies a work and confers no access to its contents.
-
-## Portable records
 
 | Kind | ID | Value |
 | --- | --- | --- |
@@ -38,7 +66,7 @@ Review notes before transfer. A Subject reference identifies a work and confers 
 An artifact selection describes desired state for a local review. Missing dependencies can be represented.
 Only the device can approve an installation, launch, change to a game file or activation of an extension.
 
-## Read, edit and recover
+### Read, edit and recover
 
 1. GET `/{kind}/{id}` returns the key with `value`, `revision`, `generation` and `writable`. A missing
    record has revision zero and null value. A positive revision with null value is a deletion marker.
@@ -70,10 +98,11 @@ the namespace counter and quota update with the record, outbox and receipt. The 
 deletes all its namespace rows and cascades to their records in the same transaction. A temporary account
 fence preserves the data. Ordinary command attribution and request digests remain under Kernel retention.
 
-A namespace admits 4,096 keys including tombstones, 8 MiB of live compact UTF-8 JSON and 192 KiB per
-record. Larger inputs fail validation or the body limit. Exceeding storage capacity returns 413. A deletion
-frees value bytes. Full clear releases key slots. A point operation seeks one namespace and one record.
-Listing seeks by namespace and change number with at most one lookahead row. Read work is logarithmic
+Each namespace has an independent quota of 4,096 keys including tombstones, 8 MiB of live compact UTF-8
+JSON and 192 KiB per record. Larger inputs fail validation or the body limit. Exceeding storage capacity
+returns 413. A deletion frees value bytes. Launcher clear releases its key slots and leaves game saves
+intact. A point operation seeks one namespace and one record. Listing seeks by namespace and change
+number with at most one lookahead row. Read work is logarithmic
 in stored keys plus the returned page. A full clear or erasure visits at most the namespace cap per
 installed product. There is no per-device history table or unbounded append-only copy of values.
 

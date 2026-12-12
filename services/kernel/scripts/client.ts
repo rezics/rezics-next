@@ -246,6 +246,7 @@ export function committedDeclarations(): Map<string, string> {
  */
 export const CLIENT_RUNTIME_ENTRIES = [
   'application-data/contract.ts',
+  'application-data/game-saves.ts',
   'content/contract/bounds.ts',
   'rating/question-management-schemas.ts',
 ] as const;

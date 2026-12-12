@@ -28,6 +28,9 @@ export type * from './native-creation-context.ts';
 export type * from './auth-erasure-obligations.ts';
 export * from './management';
 
+/** The confidential first-party Website registration. */
+export const WEBSITE_CLIENT_ID = 'rezics-website';
+
 /** Nonsecret first-party identity for the two Auth-page self-operation profiles. */
 export const AUTH_PAGE_OPERATION_CLIENT_ID = 'rezics-auth-account-operations';
 export const AUTH_PAGE_OPERATION_SCOPES = Object.freeze({

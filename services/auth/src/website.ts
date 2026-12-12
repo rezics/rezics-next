@@ -1,4 +1,4 @@
-import { isInteractiveAuthenticationMethods, LAUNCHER_DEVICE_SCOPES } from '@rezics/auth-contract';
+import { isInteractiveAuthenticationMethods, LAUNCHER_DEVICE_SCOPES, WEBSITE_CLIENT_ID } from '@rezics/auth-contract';
 import { nativeProtocolClient } from './erasure-attribution.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
@@ -12,7 +12,7 @@ import { publicCredential } from './key-credentials.ts';
 import { issuerOrigin, readOAuthForm } from './issuer.ts';
 import type { deviceAuthorization } from './device-authorization.ts';
 
-export const WEBSITE_CLIENT_ID = 'rezics-website';
+export { WEBSITE_CLIENT_ID };
 const protocolScopes = ['openid', 'offline_access'];
 const hash = (value: string) => createHash('sha256').update(value).digest('base64url');
 const assertionType = 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer';
