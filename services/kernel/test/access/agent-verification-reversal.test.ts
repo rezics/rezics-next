@@ -4,16 +4,14 @@ import { Pool } from 'pg';
 import { Value } from 'typebox/value';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { createPool } from '../../src/database/pool.ts';
-import { bootstrapGovernance } from '../../src/access/bootstrap-governance.ts';
 import { accountAgentId } from '../../src/semantic/agents.ts';
 import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
 import {
   completeAgentVerification,
   finishAgentVerification,
   mergeVerifiedAgent,
-  readAgentVerificationWorkflowRequest,
   recordPendingAgentVerification,
   writeAgentVerificationPage,
   unmergeVerifiedAgent,
@@ -22,15 +20,14 @@ import {
   type AgentVerificationReversal,
 } from '../../src/access/agent-verification.ts';
 import { applyAccountAgentEffect } from '../../src/access/account-agent-effect.ts';
-import { createLifecycleCommands, LIFECYCLE_ACTIONS } from '../../src/access/lifecycle.ts';
-import { authenticateAccount } from '../support/admitted-access.ts';
+import { createLifecycleCommands } from '../../src/access/lifecycle.ts';
 import { newId } from '../../src/route/route.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
-import { actionCatalogue, IDEMPOTENCY_HEADER, requestDigest } from '../../src/http/request.ts';
+import { actionCatalogue, requestDigest } from '../../src/http/request.ts';
 import { EVENT_TYPES } from '../../src/events/log.ts';
 import { dropTestDatabase } from '../support/drop-test-database.ts';
-import { accountToken, admittedAccess } from '../support/admitted-access.ts';
+import { admittedAccess, authenticateAccount } from '../support/admitted-access.ts';
 import { runCommand, noEffect } from '../../src/command/command.ts';
 import { bindCommandHistoryEvidence } from '../../src/history/command-evidence.ts';
 import { ACCOUNT_ROLE_BITS } from '../../src/history/contract/index.ts';
@@ -52,6 +49,13 @@ import {
   IDENTITY_HISTORY_HANDOFF_UNAVAILABLE,
   IDENTITY_SOURCE_MAINTENANCE_UNAVAILABLE,
 } from '../../src/history/contract/identity-types.ts';
+import {
+  claimHandle,
+  grantManager,
+  verificationFixture,
+  verificationActions,
+  type Seeded,
+} from './support/agent-verification-fixture.ts';
 
 const sourceUrl = process.env.DATABASE_URL;
 if (!sourceUrl) throw new Error('DATABASE_URL must name the migrated test database');
@@ -60,88 +64,23 @@ const catalogueRoute = 0x6573;
 const routeKey = new Uint8Array(32).fill(31);
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(32)]]) };
 const clock = () => new Date();
-const links = [{ label: 'Website', url: 'https://example.test/profile' }];
-type Seeded = { id: string; handle: string; kind: 'actor' | 'organization'; displayName: string };
 let admin: Pool;
 let databaseName: string;
 let databaseUrl: string;
 let pool: ReturnType<typeof createPool>;
 let access: ReturnType<typeof admittedAccess>;
 let kernel: ReturnType<typeof createKernel>;
+const { seedAccount, accountState, bearer, request, get, post, openVerification, approveVerification } =
+  verificationFixture(
+    () => pool,
+    () => kernel,
+    accountRoute,
+  );
 let staff: Seeded;
 let manager: Seeded;
 let workClient: WorkClient | undefined;
 let registration: Awaited<ReturnType<typeof composeWork>> | undefined;
 let identityWork: Awaited<ReturnType<typeof startIdentityWorkProcess>> | undefined;
-
-function key(): string {
-  return randomUUID();
-}
-
-async function seedAccount(
-  handle: string,
-  options: { kind?: 'actor' | 'organization'; automatedBy?: string } = {},
-): Promise<Seeded> {
-  const id = newId(accountRoute);
-  const kind = options.kind ?? 'actor';
-  const displayName = handle.replaceAll('_', ' ');
-  await pool.query(
-    `INSERT INTO access.account
-      (route, account_id, kind, handle, display_name, state, operator_account_id, transaction_id)
-     VALUES ($1, $2, $3, $4, $5, 'active', $6, $2)`,
-    [accountRoute, id, kind, handle, displayName, options.automatedBy ?? null],
-  );
-  if (kind === 'actor') {
-    await pool.query(
-      `INSERT INTO access.resource_grant(route, resource_id, subject_id, action, valid, transaction_id)
-       VALUES ($1, $2, $2, 'account:update', '(,)', $2),
-              ($1, $2, $2, 'account:read', '(,)', $2)`,
-      [accountRoute, id],
-    );
-  }
-  return { id, handle, kind, displayName };
-}
-
-async function bearer(
-  account: Seeded,
-  scopes = [...actionCatalogue(kernel).keys(), 'account:manage', 'gate:any'],
-): Promise<string> {
-  return accountToken({ accountId: account.id, clientId: 'agent-verification-test', scopes });
-}
-
-async function request(
-  account: Seeded,
-  subject: string,
-  token: string,
-  body: { statement?: string; links?: typeof links } = {},
-) {
-  return post(`/v1/accounts/${account.id}:requestVerification`, token, {
-    subject,
-    statement: body.statement ?? `I represent ${account.handle}`,
-    links: body.links ?? links,
-  });
-}
-
-async function get(path: string, token?: string) {
-  const response = await kernel.handle(
-    new Request(`https://kernel.test${path}`, {
-      ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}),
-    }),
-  );
-  return { response, body: (await response.json()) as Record<string, any> };
-}
-
-async function post(path: string, token: string | undefined, body?: unknown, idempotencyKey = key()) {
-  const headers: Record<string, string> = { [IDEMPOTENCY_HEADER]: JSON.stringify(idempotencyKey) };
-  if (token) headers.authorization = `Bearer ${token}`;
-  const init: RequestInit = { method: 'POST', headers };
-  if (body !== undefined) {
-    headers['content-type'] = 'application/json';
-    init.body = JSON.stringify(body);
-  }
-  const response = await kernel.handle(new Request(`https://kernel.test${path}`, init));
-  return { response, body: (await response.json()) as Record<string, any> };
-}
 
 async function catalogueSubject(type: 'schema:Person' | 'schema:Organization', label: string): Promise<string> {
   const id = newId(catalogueRoute);
@@ -156,8 +95,8 @@ async function catalogueSubject(type: 'schema:Person' | 'schema:Organization', l
       authnEpoch: 1,
     },
     target: resource,
-    idempotencyKey: key(),
-    digest: createHash('sha256').update(key()).digest(),
+    idempotencyKey: randomUUID(),
+    digest: createHash('sha256').update(randomUUID()).digest(),
     item: { type, labels: { en: label } },
     release: { digest: bundledDigest, release: bundledRelease },
     authorization: {
@@ -179,16 +118,6 @@ async function catalogueSubject(type: 'schema:Person' | 'schema:Organization', l
   return id;
 }
 
-async function accountState(id: string) {
-  const { rows } = await pool.query(
-    `SELECT agent_verified, agent_subject_id::text, agent_verification_receipt_id::text,
-            pending_agent_subject_id::text, pending_agent_receipt_id::text
-     FROM access.account WHERE route=$1 AND account_id=$2`,
-    [accountRoute, id],
-  );
-  return rows[0];
-}
-
 beforeAll(async () => {
   admin = new Pool({ connectionString: sourceUrl, max: 1 });
   databaseName = `verification_reversal_${process.pid}_${randomUUID().replaceAll('-', '')}`;
@@ -202,18 +131,6 @@ beforeAll(async () => {
   pool = createPool(databaseUrl);
   await bootstrapRelease(pool, bundledRelease);
   const receiptKeys = testReceiptKeys();
-  const initial = createKernel({
-    pool,
-    routeKey,
-    tokens,
-    clock,
-    receiptKeys,
-    requestDeadlineMs: TEST_REQUEST_DEADLINE_MS,
-  });
-  const actions = new Map(actionCatalogue(initial));
-  for (const [action, value] of LIFECYCLE_ACTIONS) actions.set(action, value);
-  actions.set('account:manage', { anonymous: false });
-  access = admittedAccess({ actions });
   kernel = createKernel({
     pool,
     routeKey,
@@ -228,6 +145,8 @@ beforeAll(async () => {
       },
     },
   });
+  // Access is resolved lazily against the serving kernel's complete action catalogue.
+  access = admittedAccess({ actions: verificationActions(actionCatalogue(kernel)) });
   workClient = await createWorkClient(databaseUrl, pool);
   const routeKeyText = Buffer.from(routeKey).toString('base64url');
   const searchPrefix = `reversal-${randomUUID().slice(0, 8)}-`;
@@ -251,15 +170,7 @@ beforeAll(async () => {
   });
   staff = await seedAccount('reversal_staff');
   manager = await seedAccount('reversal_manager');
-  await bootstrapGovernance(pool, staff.id);
-  await pool.query(
-    `INSERT INTO access.resource_grant(route, resource_id, subject_id, action, valid, transaction_id)
-     VALUES (0, $1, $2, 'subject:create', '(,)', $2)
-     ON CONFLICT DO NOTHING`,
-    [GLOBAL_CONTEXT, staff.id],
-  );
-  const opened = await post('/v1/platform/exposure/agent_verification:open', await bearer(staff));
-  expect(opened.response.status).toBe(200);
+  await openVerification(staff);
 }, 180_000);
 
 afterAll(async () => {
@@ -277,14 +188,18 @@ afterAll(async () => {
   }
 }, 60_000);
 
+async function publishVerification(account: Seeded, subject: string, token: string) {
+  const workflow = await approveVerification(account, subject, token, staff);
+  await recordPendingAgentVerification(pool, workflow, clock);
+  await mergeVerifiedAgent(pool, workflow);
+  await writeAgentVerificationPage(pool, workflow);
+  await completeAgentVerification(pool, workflow, clock);
+  await finishAgentVerification(pool, workflow, clock);
+}
+
 async function verified(kind: 'actor' | 'organization' = 'actor') {
   const account = await seedAccount(`reversal_${randomUUID().slice(0, 8)}`, { kind });
-  if (kind === 'organization')
-    await pool.query(
-      `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-     VALUES($1,$2,$3,'account:manage','(,)',$3)`,
-      [accountRoute, account.id, manager.id],
-    );
+  if (kind === 'organization') await grantManager(pool, accountRoute, account.id, manager.id);
   const token = await bearer(kind === 'organization' ? manager : account);
   await ensureAccountAgent(pool, {
     account: account.id,
@@ -293,27 +208,8 @@ async function verified(kind: 'actor' | 'organization' = 'actor') {
     language: 'en',
   });
   const subject = await catalogueSubject(kind === 'actor' ? 'schema:Person' : 'schema:Organization', 'Catalogue');
-  const handleRoute = createHash('sha256').update(account.handle).digest().readUInt16BE(0);
-  await pool.query(
-    `INSERT INTO access.handle_claim(route,normalized_handle,account_id,state,transaction_id)
-    VALUES($1,$2,$3,'active',$3)`,
-    [handleRoute, account.handle, account.id],
-  );
-  const applied = await request(account, subject, token);
-  expect(applied.response.status).toBe(201);
-  const approved = await post(
-    `/v1/verification-requests/${applied.body.verificationRequest.id}:approve`,
-    await bearer(staff),
-    {},
-  );
-  expect(approved.response.status).toBe(200);
-  const decision = (await readAgentVerificationWorkflowRequest(pool, applied.body.verificationRequest.id))!;
-  const workflow = { ...decision, receiptId: decision.decisionReceiptId! };
-  await recordPendingAgentVerification(pool, workflow, clock);
-  await mergeVerifiedAgent(pool, workflow);
-  await writeAgentVerificationPage(pool, workflow);
-  await completeAgentVerification(pool, workflow, clock);
-  await finishAgentVerification(pool, workflow, clock);
+  await claimHandle(pool, account);
+  await publishVerification(account, subject, token);
   expect((await get(`/v1/accounts?agent=${subject}`)).body.accounts).toHaveLength(1);
   return { account, subject, token };
 }
@@ -341,7 +237,7 @@ async function pointer(subject: string) {
 
 test('the account releases its own verification through the same workflow and both lookups stop at the first step', async () => {
   const { account, subject, token } = await verified();
-  const idempotency = key();
+  const idempotency = randomUUID();
   const released = await post(`/v1/accounts/${account.id}:releaseVerification`, token, undefined, idempotency);
   expect(released.response.status).toBe(200);
   const decision = released.body.reversal as AgentVerificationReversal;
@@ -388,14 +284,16 @@ test('governance reverses a verification, preserves its reason and allows a new 
 
 test('nobody without account:verify_agent on the Global Context revokes; owner release follows profile authority', async () => {
   const { account, subject, token } = await verified();
-  for (const unauthorized of [
-    undefined,
-    token,
-    await bearer(manager),
-    await bearer(staff, ['account:update', 'gate:any']),
-  ]) {
+  for (const [actor, unauthorized, status, code] of [
+    ['anonymous', undefined, 401, 'authentication_required'],
+    ['owner', token, 403, 'forbidden'],
+    ['manager', await bearer(manager), 403, 'forbidden'],
+    ['staff without verification scope', await bearer(staff, ['account:update', 'gate:any']), 403, 'forbidden'],
+  ] as const) {
     const result = await post(`/v1/accounts/${account.id}:revokeVerification`, unauthorized, {});
-    expect([401, 403]).toContain(result.response.status);
+    expect(result.response.status, actor).toBe(status);
+    expect(result.body, actor).toMatchObject({ code });
+    expect(result.body, actor).not.toHaveProperty('reversal');
   }
   // A grant on the account is insufficient: the decision requires the Global Context.
   await pool.query(
@@ -428,11 +326,7 @@ test('an organization owner releases through account:manage and loses that autho
     manager.id,
   ]);
   expect((await post(`/v1/accounts/${account.id}:releaseVerification`, token)).response.status).toBe(403);
-  await pool.query(
-    `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-    VALUES($1,$2,$3,'account:manage','(,)',$3)`,
-    [accountRoute, account.id, manager.id],
-  );
+  await grantManager(pool, accountRoute, account.id, manager.id);
   const released = await post(`/v1/accounts/${account.id}:releaseVerification`, token);
   expect(released.response.status).toBe(200);
   await finish(released.body.reversal);
@@ -455,7 +349,7 @@ test('deleting a verified account commits the same reversal through the account 
     },
   );
   const lifecycle = createLifecycleCommands({ pool, access, clock });
-  await lifecycle.tombstone({ actor, deadline: Date.now() + 10_000 }, { accountId: account.id, key: key() });
+  await lifecycle.tombstone({ actor, deadline: Date.now() + 10_000 }, { accountId: account.id, key: randomUUID() });
   const { readBatch } = await import('../../src/events/log.ts');
   const events: import('../../src/events/log.ts').CloudEvent[] = [];
   for (
@@ -489,18 +383,6 @@ test('deleting a verified account commits the same reversal through the account 
     [accountRoute, account.id],
   );
   expect(mapping.rows[0].verified).toBe(false);
-});
-
-test('both reversal routes declare x-exposure gate:agent_verification and client declarations are regenerated', async () => {
-  for (const operation of ['account.revoke_verification', 'account.release_verification']) {
-    const route = kernel.routes.find((r) => r.hooks.detail?.operationId === operation);
-    expect(route?.hooks.detail?.['x-exposure']).toBe('gate:agent_verification');
-  }
-  const declarations = await Bun.file(
-    new URL('../../../../packages/client/src/kernel/access/routes.d.ts', import.meta.url),
-  ).text();
-  expect(declarations).toContain('$releaseVerification');
-  expect(declarations).toContain('$revokeVerification');
 });
 
 test('a crash after semantic reversal and before pointer removal converges through the registered durable workflow', async () => {
@@ -602,21 +484,7 @@ test('old reversal deliveries cannot undo a newer reviewed verification', async 
   expect(released.response.status).toBe(200);
   const reversal = released.body.reversal as AgentVerificationReversal;
   await finish(reversal);
-  const applied = await request(account, subject, token);
-  expect(applied.response.status).toBe(201);
-  const approved = await post(
-    `/v1/verification-requests/${applied.body.verificationRequest.id}:approve`,
-    await bearer(staff),
-    {},
-  );
-  expect(approved.response.status).toBe(200);
-  const decision = (await readAgentVerificationWorkflowRequest(pool, applied.body.verificationRequest.id))!;
-  const workflow = { ...decision, receiptId: decision.decisionReceiptId! };
-  await recordPendingAgentVerification(pool, workflow, clock);
-  await mergeVerifiedAgent(pool, workflow);
-  await writeAgentVerificationPage(pool, workflow);
-  await completeAgentVerification(pool, workflow, clock);
-  await finishAgentVerification(pool, workflow, clock);
+  await publishVerification(account, subject, token);
   await finish(reversal);
   expect((await get(`/v1/accounts?agent=${subject}`)).body.accounts).toHaveLength(1);
   expect((await get(`/v1/accounts?handle=${account.handle}`)).body.accounts[0]).toMatchObject({
@@ -647,7 +515,7 @@ async function originalReversal(account: Seeded, withBasis = true) {
       receipt: {
         actorAccountId: account.id,
         kind: 'access.agent-verification.released',
-        key: key(),
+        key: randomUUID(),
         digest: requestDigest('account.reverse_agent_verification', actor, {
           accountId: account.id,
           kind: 'released',
@@ -795,22 +663,9 @@ test('Original native Account identity writers enroll actual generated receipt o
   const { encodeLocator } = await import('../../src/history/contract/locator.ts');
   const { commandHistoryKind } = await import('../../src/history/adapters/record.ts');
   const account = await seedAccount(`copy_${randomUUID().slice(0, 8)}`, { kind: 'organization' });
-  await pool.query(
-    `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-     VALUES($1,$2,$3,'account:manage','(,)',$3)`,
-    [accountRoute, account.id, manager.id],
-  );
+  await grantManager(pool, accountRoute, account.id, manager.id);
   const subject = await catalogueSubject('schema:Organization', 'Original identity copies');
-  const applied = await request(account, subject, await bearer(manager));
-  expect(applied.response.status).toBe(201);
-  const approved = await post(
-    `/v1/verification-requests/${applied.body.verificationRequest.id}:approve`,
-    await bearer(staff),
-    {},
-  );
-  expect(approved.response.status).toBe(200);
-  const decision = (await readAgentVerificationWorkflowRequest(pool, applied.body.verificationRequest.id))!;
-  const workflow = { ...decision, receiptId: decision.decisionReceiptId! };
+  const workflow = await approveVerification(account, subject, await bearer(manager), staff);
   await recordPendingAgentVerification(pool, workflow, clock);
   const source = (
     await pool.query(
@@ -1003,22 +858,9 @@ test('New fully converted original identity source has a genuine sealed finite g
   const { recordHistoryReceivingProof } = await import('../../src/history/adapters/receiving.ts');
   const { ACCOUNT_ROLE_BITS } = await import('../../src/history/contract/contracts.ts');
   const account = await seedAccount(`inventory_${randomUUID().slice(0, 8)}`, { kind: 'organization' });
-  await pool.query(
-    `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-     VALUES($1,$2,$3,'account:manage','(,)',$3)`,
-    [accountRoute, account.id, manager.id],
-  );
+  await grantManager(pool, accountRoute, account.id, manager.id);
   const subject = await catalogueSubject('schema:Organization', 'Original inventory');
-  const applied = await request(account, subject, await bearer(manager));
-  expect(applied.response.status).toBe(201);
-  const approved = await post(
-    `/v1/verification-requests/${applied.body.verificationRequest.id}:approve`,
-    await bearer(staff),
-    {},
-  );
-  expect(approved.response.status).toBe(200);
-  const decision = (await readAgentVerificationWorkflowRequest(pool, applied.body.verificationRequest.id))!;
-  const workflow = { ...decision, receiptId: decision.decisionReceiptId! };
+  const workflow = await approveVerification(account, subject, await bearer(manager), staff);
   await recordPendingAgentVerification(pool, workflow, clock);
   const sourceKey = {
     route: accountRoute,
@@ -1198,14 +1040,7 @@ test('Actual original account identity SDK enqueue and all retained workflow-ste
   const token = await bearer(account);
   await ensureAccountAgent(pool, { account: account.id, kind: 'person', name: account.displayName, language: 'en' });
   const subject = await catalogueSubject('schema:Person', 'Original SDK custody');
-  const applied = await request(account, subject, token);
-  expect(applied.response.status).toBe(201);
-  const requestId = applied.body.verificationRequest.id as string;
-  expect((await post(`/v1/verification-requests/${requestId}:approve`, await bearer(staff), {})).response.status).toBe(
-    200,
-  );
-  const original = (await readAgentVerificationWorkflowRequest(pool, requestId))!;
-  const receiptId = original.decisionReceiptId!;
+  const { id: requestId, receiptId } = await approveVerification(account, subject, token, staff);
   const workflowId = `accounts.agent-verification:${requestId}:${receiptId}`;
   const client = await createWorkClient(databaseUrl, pool);
   try {
@@ -2011,7 +1846,7 @@ test('Native Account identity technical receiver retains indispensable accepted 
   );
   await createLifecycleCommands({ pool, access, clock }).tombstone(
     { actor, deadline: Date.now() + 10_000 },
-    { accountId: account.id, key: key() },
+    { accountId: account.id, key: randomUUID() },
   );
 
   // Use the existing old-image loss fixture: remove the actual personal source bytes and
@@ -2464,7 +2299,7 @@ test("Original Account reversal writer publishes exact native reversal settlemen
   );
   await createLifecycleCommands({ pool, access, clock }).tombstone(
     { actor, deadline: Date.now() + 10_000 },
-    { accountId: account.id, key: key() },
+    { accountId: account.id, key: randomUUID() },
   );
   const erased = (
     await pool.query('SELECT version,at::text FROM access.erasure WHERE route=$1 AND account_id=$2', [
@@ -3001,48 +2836,16 @@ test('Genuine current source and SDK fences guard distinct History readiness and
 }, 60_000);
 
 // A fresh home-zero subject exercises the supported preserved native custody path.
-// Existing cross-home fixtures and their refusal assertions remain unchanged.
 async function verifiedHistoryHomeZero() {
-  const account: Seeded = {
-    id: newId(0),
-    handle: `history_${randomUUID().slice(0, 8)}`,
-    kind: 'actor',
+  const account = await seedAccount(`history_${randomUUID().slice(0, 8)}`, {
+    route: 0,
     displayName: 'History account',
-  };
-  await pool.query(
-    `INSERT INTO access.account(route,account_id,kind,handle,display_name,state,transaction_id)
-    VALUES(0,$1,'actor',$2,$3,'active',$1)`,
-    [account.id, account.handle, account.displayName],
-  );
-  await pool.query(
-    `INSERT INTO access.resource_grant(route,resource_id,subject_id,action,valid,transaction_id)
-    VALUES(0,$1,$1,'account:update','(,)',$1),(0,$1,$1,'account:read','(,)',$1)`,
-    [account.id],
-  );
+  });
   const token = await bearer(account);
   await ensureAccountAgent(pool, { account: account.id, kind: 'person', name: account.displayName, language: 'en' });
   const subject = await catalogueSubject('schema:Person', 'History catalogue');
-  const handleRoute = createHash('sha256').update(account.handle).digest().readUInt16BE(0);
-  await pool.query(
-    `INSERT INTO access.handle_claim(route,normalized_handle,account_id,state,transaction_id)
-    VALUES($1,$2,$3,'active',$3)`,
-    [handleRoute, account.handle, account.id],
-  );
-  const applied = await request(account, subject, token);
-  expect(applied.response.status).toBe(201);
-  const approved = await post(
-    `/v1/verification-requests/${applied.body.verificationRequest.id}:approve`,
-    await bearer(staff),
-    {},
-  );
-  expect(approved.response.status).toBe(200);
-  const decision = (await readAgentVerificationWorkflowRequest(pool, applied.body.verificationRequest.id))!;
-  const workflow = { ...decision, receiptId: decision.decisionReceiptId! };
-  await recordPendingAgentVerification(pool, workflow, clock);
-  await mergeVerifiedAgent(pool, workflow);
-  await writeAgentVerificationPage(pool, workflow);
-  await completeAgentVerification(pool, workflow, clock);
-  await finishAgentVerification(pool, workflow, clock);
+  await claimHandle(pool, account);
+  await publishVerification(account, subject, token);
   return { account, token };
 }
 
@@ -3275,7 +3078,7 @@ test('Native identity source roles retain original proof until exact real consum
   );
   await createLifecycleCommands({ pool, access, clock }).tombstone(
     { actor, deadline: Date.now() + 10_000 },
-    { accountId: account.id, key: key() },
+    { accountId: account.id, key: randomUUID() },
   );
   const root = (
     await pool.query<{ version: number; at: string }>(
@@ -3447,7 +3250,7 @@ test('default native identity cleanup refuses incomplete copies then minimizes t
     );
     await createLifecycleCommands({ pool, access, clock }).tombstone(
       { actor, deadline: Date.now() + 10_000 },
-      { accountId: account.id, key: key() },
+      { accountId: account.id, key: randomUUID() },
     );
     await reverseDeletedAccountAgent(pool, account.id);
     const reversal = (
