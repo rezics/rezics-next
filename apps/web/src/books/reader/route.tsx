@@ -16,6 +16,7 @@ import type { Locale } from '../../paraglide/runtime.js';
 import { NativeHostedBookReader } from './native-hosted-book-reader';
 import { NativeBookDownload, offlineChapterHref } from './native-offline';
 import { offlineBookHref } from './offline-source';
+import { ChapterReport } from './chapter-report';
 import { HostedBookDiscussion } from './discussion';
 import {
   bodySearch,
@@ -551,6 +552,7 @@ export function HostedBookVisitView({
   const origin = visit.address.kind === 'contents' ? visit.address : visit.contentsReturn;
   const subjectId = visit.subjectId;
   const viewer = visit.admission.viewer;
+  const reportVerification = visit.reportVerification;
   const downloadHref = location && offlineChapterHref({ ...location, locale });
   const action = cn(
     buttonVariants({ variant: 'ghost' }),
@@ -600,6 +602,17 @@ export function HostedBookVisitView({
       <NativeHostedBookReader
         address={visit.address}
         publicationActions={publicationActions}
+        renderReport={(page, isCurrent) =>
+          reportVerification ? (
+            <ChapterReport
+              page={page}
+              viewer={viewer}
+              verification={reportVerification}
+              isCurrent={isCurrent}
+              locale={locale}
+            />
+          ) : null
+        }
         contentsReturn={visit.contentsReturn}
         admission={admission}
         locale={locale}

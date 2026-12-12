@@ -1,3 +1,4 @@
+import type { VerificationConfig } from '../../report/contract/contribution-actions';
 import type { HostedDiscoveryPage } from './discovery';
 import type { HostedCatalogueApi, HostedFailure } from './native-api';
 import { bookPublicationFromNative, bookSelectionFromNative } from './native-mapper';
@@ -17,6 +18,7 @@ export type HostedBookVisit =
       epubExportHref?: string;
       narrataPlayHref?: string;
       printHref?: string;
+      reportVerification?: VerificationConfig;
       address: BookAddress;
       contentsReturn: BookContentsAddress | null;
       admission: Extract<NativeHostedBookAdmission, { state: 'current' }>;
