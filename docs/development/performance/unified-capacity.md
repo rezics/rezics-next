@@ -408,6 +408,37 @@ The [new paired offer](shared-subject-journeys.md#initial-resource-roles-and-com
 rejects this change. Grant-stage reports decreased but the other stages and leases did not
 improve consistently. Direct insertion also lost successful births in the reverse pair.
 
+#### Can a narrower writer queue fix the losses?
+
+The [listener overlap counts](models/role_overlap.csv) include every Create HTTP start inside
+the same four offers, including probes and replay. A peer is another Create active on the
+same listener at the instant the request enters. Count HTTP intervals on the monotonic clock,
+including those crossing the window. A single request can receive many serialization errors.
+
+| Other Creates at entry | Requests | Saw 40001 | Reports | HTTP failures |
+| --- | ---: | ---: | ---: | ---: |
+| None | 182 | 70 | 137 | 0 |
+| One | 90 | 48 | 148 | 1 |
+| At least two | 230 | 204 | 1,145 | 63 |
+
+In forward order 16/84 entries with at least two peers failed, rising to 47/146 in reverse.
+The other groups lost 0/168 and 1/104. Admission sees a congested system. These counts cannot
+tell whether delaying the third writer will release the system or just consume its deadline.
+Even 45 of 146 requests with **no overlapping Create throughout** saw 56 reports. Only nine
+of these 146 had no overlap with a tracked Discovery birth relay, allowing two milliseconds
+of clock uncertainty at each edge. None of those nine saw a report. This is a duration-biased
+subset. A long request has more opportunities to overlap. The relay interval covers one part
+of the workers. At entry, 185/302 with an active relay and 131/191 without one saw a report,
+with nine ambiguous entries. Neither measure identifies the dependency behind an abort.
+
+The 170 first-pass successful requests witnessing the combined birth took a mean 65.86 ms in
+pool wait, transaction body and commit. [The reducer](models/writer_overlap.py) excludes the
+home gate, time mint and Access preparation. It does not isolate the native lock. At that fixed
+price one serial lane with 20% reserve would allow only 12.15 successes/s before retries.
+At 105 births/s the demand is 6.92 lanes, requiring at least nine after reserve.
+Keep independent home admission. The next experiment should remove work inside the write
+transaction and observe both publishers. A general two-writer limit fails this screen.
+
 ### When two search attempts see a pending copy
 
 A visitor searches for *海風航誌*, turns the page and opens the first returned Book.
