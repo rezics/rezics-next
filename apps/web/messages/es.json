@@ -10845,6 +10845,8 @@
   "rw_realm_leave_schedule": "¿Salir del calendario de lectura?",
   "rw_realm_pending_schedule": "Es posible que el calendario aún se esté guardando. Al salir se pierde la opción de reintentar y no se deshacen los cambios aceptados.",
   "rw_realm_discussion_reports": "Denuncias de debates",
+  "rw_realm_public_reading": "Lecturas",
+  "rw_realm_public_selection": "Selección de este Realm",
   "realm_view_about": "Acerca de",
   "realm_view_catalogue": "Catálogo",
   "realm_view_categories": "Categorías",

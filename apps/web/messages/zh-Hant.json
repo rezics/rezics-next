@@ -10868,6 +10868,8 @@
   "rw_realm_leave_schedule": "離開閱讀計畫？",
   "rw_realm_pending_schedule": "計畫可能仍在儲存中。離開後將無法在此頁重試，已接受的儲存也不會被撤銷。",
   "rw_realm_discussion_reports": "討論檢舉",
+  "rw_realm_public_reading": "閱讀",
+  "rw_realm_public_selection": "此 Realm 精選",
   "realm_view_about": "關於",
   "realm_view_catalogue": "目錄",
   "realm_view_categories": "分類",

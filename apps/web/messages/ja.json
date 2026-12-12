@@ -10845,6 +10845,8 @@
   "rw_realm_leave_schedule": "読書スケジュールを離れますか？",
   "rw_realm_pending_schedule": "まだ保存中の可能性があります。このページを離れると再試行できなくなります。受け付けられた保存は取り消されません。",
   "rw_realm_discussion_reports": "ディスカッションの通報",
+  "rw_realm_public_reading": "読書",
+  "rw_realm_public_selection": "このRealmが選んだ作品",
   "realm_view_about": "概要",
   "realm_view_catalogue": "カタログ",
   "realm_view_categories": "カテゴリー",
