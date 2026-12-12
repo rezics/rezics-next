@@ -1,3 +1,4 @@
+import { ResourceDetails } from '../../../resource-details';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../../paraglide/messages.js';
 import { Fragment, useState, type ReactNode } from 'react';
@@ -273,12 +274,9 @@ export function LiteraryNativeWindow({
                     />
                   )}
                   {compact || volume ? (
-                    <details className="text-sm">
-                      <NativeDisclosureSummary className="w-fit cursor-pointer py-0.5 text-xs text-muted-foreground hover:text-foreground">
-                        {m.subject_details({}, o)}
-                      </NativeDisclosureSummary>
+                    <ResourceDetails label={m.subject_details({}, o)} locale={locale}>
                       <div className="space-y-2 py-2">{evidence}</div>
-                    </details>
+                    </ResourceDetails>
                   ) : (
                     evidence
                   )}

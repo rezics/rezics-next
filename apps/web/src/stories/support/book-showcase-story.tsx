@@ -5,6 +5,8 @@ import { BookAudienceProvider } from '../../features/pages/book-audience';
 import { book, bookEditions, bookId, bookRealm, bookSeries, bookSummary } from '../../kernel/fixtures/book-showcase';
 import { bookStorySubject, prepareBookShowcase, type BookScenario } from '../../kernel/fake/book-showcase';
 import accounts from '../../kernel/recorded/accounts.json';
+import { openResourceDetails } from './resource-details';
+import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
 import { subjectViewHref } from '../../subject/subject-href';
 import { PageStory, pageReady } from '../page';
@@ -122,11 +124,16 @@ export async function bookReady(context: Context) {
     expect(image?.naturalWidth).toBeGreaterThan(0);
     expect(image?.currentSrc).toContain(`/media/${bookSummary(book.id, getLocale()).cover?.media}/webp-`);
   });
-  const details = context.canvasElement.querySelector<HTMLDetailsElement>('[data-slot="book-details-disclosure"]');
-  await expect(details).not.toHaveAttribute('open');
-  await expect(details?.querySelector('[data-slot="subject-facts"]')).not.toBeVisible();
-  await expect(details?.querySelector('a[href*="/details"]')).toBeInTheDocument();
+  const menu = context.canvasElement.querySelector<HTMLElement>('[data-slot="book-more-actions"]')!;
+  await expect(menu.querySelector('[data-slot="content-action-trigger"]')).toBeVisible();
+  await expect(menu.querySelector('[data-slot="subject-facts"]')).toBeNull();
   await expect(context.canvasElement).not.toHaveTextContent(/unlabelled/i);
+}
+
+export async function openBookDetails({ canvasElement }: Context) {
+  const menu = canvasElement.querySelector<HTMLElement>('[data-slot="book-more-actions"]')!;
+  await openResourceDetails(menu, m.subject_details());
+  return within(canvasElement.ownerDocument.body).getByRole('dialog', { name: m.subject_details() });
 }
 
 export async function visit(context: Context, view: View) {

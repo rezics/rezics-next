@@ -170,7 +170,8 @@ for (const domain of ['book', 'game', 'anime'] as const) {
       );
       expect(document.querySelectorAll('#book-ratings-and-reviews [data-slot=book-rating-star]')).toHaveLength(5);
       expect(headline.querySelectorAll('[data-slot=book-rating-mark]')).toHaveLength(5);
-      expect(document.querySelector('[data-slot=book-details-disclosure] [data-slot=subject-list]')).not.toBeNull();
+      expect(header.querySelector('[data-slot=book-more-actions] [data-slot=resource-details]')?.getAttribute('data-details-label')).toBe(m.subject_details());
+      expect(header.querySelector('[data-slot=book-reading-lead] [data-slot=subject-list]')).toBeNull();
       expect(html).toContain('data-slot="literary-overview-destinations"');
       expect(html).not.toContain('view=catalogues');
       expect(html).toContain('href="/en/library?type=schema%3ABook"');

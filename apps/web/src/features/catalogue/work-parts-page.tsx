@@ -1,7 +1,7 @@
+import { ResourceDetails } from '../../resource-details';
 import { RelationSubject } from './relation-visit';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { RelationDraftNavigation } from './relation-draft-navigation';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
@@ -64,8 +64,6 @@ type OpenDraft = Correction & { instance: number } & (
 );
 
 const actionClassName = 'ui-control';
-const summaryClassName =
-  'min-h-11 cursor-pointer py-3 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const linkClassName = 'block w-fit max-w-full font-sans font-semibold underline';
 
 /** Each opened assertion owns the existing editor's independent draft, request key and exact-slot review. */
@@ -672,10 +670,7 @@ function WorkPartsPageLive({
                             ) : (
                               <p>{m.work_parts_assertion_unavailable({}, o)}</p>
                             )}
-                            <details className="border-t border-border pt-3 text-sm">
-                              <NativeDisclosureSummary className={summaryClassName}>
-                                {m.catalogue_technical_details({}, o)}
-                              </NativeDisclosureSummary>
+                            <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
                               <dl className="mt-3 space-y-2 [&_dd]:break-all [&_dd]:font-mono [&_dd]:text-xs">
                                 <div>
                                   <dt>{m.work_parts_holder({}, o)}</dt>
@@ -695,7 +690,7 @@ function WorkPartsPageLive({
                                   {JSON.stringify(row.statement, null, 2)}
                                 </pre>
                               )}
-                            </details>
+                            </ResourceDetails>
                           </div>
                         </ContentItemFrame>
                       </li>
@@ -780,10 +775,7 @@ function WorkPartsPageLive({
                 </section>
               </>
             )}
-            <details className="border-t border-border pt-4 text-sm">
-              <NativeDisclosureSummary className={summaryClassName}>
-                {m.catalogue_technical_details({}, o)}
-              </NativeDisclosureSummary>
+            <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
               <dl className="mt-3 space-y-2 [&_dd]:break-all [&_dd]:font-mono [&_dd]:text-xs">
                 <div>
                   <dt>{m.creator_editions_subject({}, o)}</dt>
@@ -800,7 +792,7 @@ function WorkPartsPageLive({
                   </div>
                 ))}
               </dl>
-            </details>
+            </ResourceDetails>
           </>
         )}
         {drafts.map((draft) => (
@@ -813,14 +805,11 @@ function WorkPartsPageLive({
           >
             <p className="text-sm font-semibold">{m.rw_relations_draft({ number: String(draft.instance) }, o)}</p>
             {draftSource(draft)}
-            <details className="text-sm">
-              <NativeDisclosureSummary className={summaryClassName}>
-                {m.catalogue_technical_details({}, o)}
-              </NativeDisclosureSummary>
+            <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
               <p className="mt-3 break-all">
                 {m.work_parts_holder({}, o)}: <code>{draft.id}</code>
               </p>
-            </details>
+            </ResourceDetails>
             <RelationEditor
               id={draft.id}
               locale={locale}

@@ -1,7 +1,7 @@
-import { useContext, type ReactNode } from 'react';
-import { ChevronDown, ChevronRight } from 'lucide-react';
+import { useContext, useRef, type ComponentProps, type ReactNode } from 'react';
+import { ChevronRight } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../../resource-details';
 import { m } from '../../paraglide/messages.js';
 import { platformRegistry } from '@rezics/composition';
 import type { PageDocument } from './render';
@@ -150,41 +150,39 @@ export function BookOverviewLead({
   );
 }
 
-export function BookDetailsDisclosure({
+export function BookDetails({
   locale,
   href,
   children,
+  renderMenu,
 }: {
   locale: string;
   href: string | undefined;
   children?: ReactNode;
+  renderMenu?: ComponentProps<typeof ResourceDetails>['renderMenu'];
 }) {
   const facts = useContext(OverviewContext)?.about?.facts;
-  if (!href && !facts && !children) return null;
+  const fallbackTrigger = useRef<HTMLButtonElement>(null);
+  if (!href && !facts && !children) return renderMenu?.([], fallbackTrigger) ?? null;
   const options = { locale: locale as never };
   return (
-    <details data-slot="book-details-disclosure" className="group/book-details min-w-0">
-      <NativeDisclosureSummary className="min-h-11 items-center gap-2.5 rounded-sm text-sm font-semibold no-underline hover:underline">
-        <span data-disclosure-state="closed">{m.subject_book_details_more({}, options)}</span>
-        <span data-disclosure-state="open">{m.subject_book_details_fewer({}, options)}</span>
-        <ChevronDown
-          aria-hidden="true"
-          className="size-4 shrink-0 motion-safe:transition-transform group-open/book-details:rotate-180"
-        />
-      </NativeDisclosureSummary>
-      <div className="hidden min-w-0 space-y-5 pt-2 pb-1 group-open/book-details:block">
-        {facts}
-        {children}
-        {href && (
-          <a
-            className="inline-flex ui-touch-target min-h-9 items-center gap-2 rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-            href={href}
-          >
-            {m.subject_details({}, options)}
-            <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-          </a>
-        )}
-      </div>
-    </details>
+    <ResourceDetails
+      label={m.subject_details({}, options)}
+      locale={locale}
+      className="space-y-5"
+      {...(renderMenu ? { renderMenu } : {})}
+    >
+      {facts}
+      {children}
+      {href && (
+        <a
+          className="inline-flex ui-touch-target min-h-9 items-center gap-2 rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+          href={href}
+        >
+          {m.subject_details({}, options)}
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+        </a>
+      )}
+    </ResourceDetails>
   );
 }

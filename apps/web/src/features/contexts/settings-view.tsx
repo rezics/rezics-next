@@ -1,3 +1,4 @@
+import { ResourceDetails } from '../../resource-details';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { RadioGroup, RadioGroupItem } from '@rezics/ui/shadcn/radio-group';
@@ -461,10 +462,7 @@ export function CapturedSettings({
           {labelsState === 'loading' ? <p role="status">{m.ctxw_policy_loading({}, o)}</p> : null}
           {labelsState === 'denied' ? <p role="status">{m.ctxw_policy_denied({}, o)}</p> : null}
           {labelsState === 'unavailable' ? <p role="status">{m.ctxw_captured_unavailable({}, o)}</p> : null}
-          <details className="min-w-0 text-sm">
-            <NativeDisclosureSummary className={summaryClassName}>
-              {m.ctx_reader_settings_details({}, o)}
-            </NativeDisclosureSummary>
+          <ResourceDetails label={m.ctx_reader_settings_details({}, o)} locale={locale}>
             <dl className="space-y-3 pb-3">
               <div>
                 <dt className="text-muted-foreground">{m.ctxw_setting({}, o)}</dt>
@@ -479,7 +477,7 @@ export function CapturedSettings({
                 </dd>
               </div>
             </dl>
-          </details>
+          </ResourceDetails>
         </div>
       ) : (
         <p>{m.ctxw_no_settings({}, o)}</p>

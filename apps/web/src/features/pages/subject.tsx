@@ -142,7 +142,7 @@ import { LiteraryOverviewDestinations, LiteraryOverviewGaps } from '../catalogue
 import { editionTranslatorScope } from '../catalogue/credit-inspection/edition-translator';
 import { literaryWindows } from '../catalogue/page-data-binding';
 import {
-  BookDetailsDisclosure,
+  BookDetails,
   BookOverviewAuthor,
   BookOverviewContext,
   BookOverviewRoot,
@@ -1421,15 +1421,36 @@ export function SubjectPage({
     ? {
         edition: bookEdition,
         showRatings: () => select('overview'),
-        menu: read && actions && (
-          <SubjectMoreActions
-            placement="book-lead"
-            bookActions={bookActions}
-            id={read.subject.id}
-            canonicalHref={subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale).href}
-            verification={verification}
-            coverReport={catalogueCoverReport(read.subject, read.summary?.cover)}
-          />
+        menu: (
+          <BookDetails
+            locale={locale}
+            href={viewHref('details')}
+            renderMenu={
+              read && actions
+                ? (entries, triggerRef) => (
+                    <SubjectMoreActions
+                      placement="book-lead"
+                      bookActions={bookActions}
+                      id={read.subject.id}
+                      canonicalHref={subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale).href}
+                      verification={verification}
+                      coverReport={catalogueCoverReport(read.subject, read.summary?.cover)}
+                      extraEntries={entries}
+                      triggerRef={triggerRef}
+                    />
+                  )
+                : undefined
+            }
+          >
+            {bookParts.editions.content.length > 0 && (
+              <CompositionRender
+                document={bookParts.editions}
+                definitions={pageDefinitions}
+                components={pageComponents(framed)}
+                root={PageRoot}
+              />
+            )}
+          </BookDetails>
         ),
         body: (
           <>
@@ -1439,16 +1460,6 @@ export function SubjectPage({
               components={pageComponents(framed)}
               root={CompositionRoot}
             />
-            <BookDetailsDisclosure locale={locale} href={viewHref('details')}>
-              {bookParts.editions.content.length > 0 && (
-                <CompositionRender
-                  document={bookParts.editions}
-                  definitions={pageDefinitions}
-                  components={pageComponents(framed)}
-                  root={PageRoot}
-                />
-              )}
-            </BookDetailsDisclosure>
             {literaryDestinations}
             {read && <BookReadingStatus subjectId={read.subject.id} locale={locale} />}
           </>

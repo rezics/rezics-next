@@ -1,5 +1,5 @@
+import { ResourceDetails } from '../../resource-details';
 import { CreateSubjectActions } from './create-subject-layout';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { useId, useRef, useState, useLayoutEffect, type MouseEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -895,14 +895,11 @@ function CharacterProfileCreateLive({
                 ) : (
                   <>
                     <EditorFailure reason="stale" locale={locale} />
-                    <details className="min-w-0 text-sm">
-                      <NativeDisclosureSummary className="cursor-pointer">
-                        {m.catalogue_creation_technical_details({}, o)}
-                      </NativeDisclosureSummary>
+                    <ResourceDetails label={m.catalogue_creation_technical_details({}, o)} locale={locale}>
                       <pre className="whitespace-pre-wrap [overflow-wrap:anywhere]">
                         <code>{JSON.stringify(fact, null, 2)}</code>
                       </pre>
-                    </details>
+                    </ResourceDetails>
                   </>
                 )}
                 <DraftRemoval
@@ -982,17 +979,14 @@ function CharacterProfileCreateLive({
             </section>
           )}
           {!!failure.errors?.length && (
-            <details className="min-w-0 text-sm">
-              <NativeDisclosureSummary className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
-                {m.catalogue_creation_technical_details({}, o)}
-              </NativeDisclosureSummary>
+            <ResourceDetails label={m.catalogue_creation_technical_details({}, o)} locale={locale}>
               <pre
                 tabIndex={0}
                 className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <code className="select-all">{JSON.stringify(failure.errors, null, 2)}</code>
               </pre>
-            </details>
+            </ResourceDetails>
           )}
           {failure.reason === 'conflict' && (
             <Button

@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../../resource-details';
 import { Link2 } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
@@ -488,10 +488,7 @@ export function ValueExplanationPage({
             {!page.realm && <Link href={`${page.href}/changes`}>{m.changes_title({}, o)}</Link>}
             {page.reviewHref && <Link href={page.reviewHref}>{m.sources_compare({}, o)}</Link>}
           </nav>
-          <details className="min-w-0 border-t border-border pt-4 text-sm">
-            <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-              {m.catalogue_technical_details({}, o)}
-            </NativeDisclosureSummary>
+          <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
             <dl className="mt-4 space-y-3 [&_dd]:break-all [&_dd]:font-mono [&_dd]:text-xs">
               <div>
                 <dt>{m.creator_editions_subject({}, o)}</dt>
@@ -534,7 +531,7 @@ export function ValueExplanationPage({
                 </>
               )}
             </dl>
-          </details>
+          </ResourceDetails>
         </>
       )}
       {(onReload || onRetry) && (

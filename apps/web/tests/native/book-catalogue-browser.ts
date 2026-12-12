@@ -166,9 +166,9 @@ export async function openBookThroughEdition(
   observe?.('selected Edition', performance.now() - started);
   await search.close();
 
-  const details = edition.getByRole('main').locator('details[data-slot="book-details-disclosure"]');
-  await details.locator(':scope > summary').getByText('More details', { exact: true }).click();
-  await browserExpect(details).toHaveJSProperty('open', true);
+  await edition.locator('[data-slot="book-more-actions"] [data-slot="content-action-trigger"]').click();
+  await edition.locator('[data-slot="menu-entry-label"]').and(edition.getByText('Details', { exact: true })).click();
+  const details = edition.getByRole('dialog', { name: 'Details', exact: true });
   const workLink = details
     .getByRole('link', { name: book.label, exact: true })
     .and(edition.locator(`a[href^="${subjectPathPrefix(book.id)}"]`));

@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../../../resource-details';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { cn } from '@rezics/ui/utils';
 import { MusicListingRow } from '../music-listing-row';
@@ -669,10 +669,7 @@ function MusicReleaseWindowIdentity({
           )}
         </p>
       )}
-      <details className="text-muted-foreground">
-        <NativeDisclosureSummary className="cursor-pointer">
-          {m.catalogue_technical_details({}, o)}
-        </NativeDisclosureSummary>
+      <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
         <p>
           {page.stream.property} ·{' '}
           {page.stream.direction === 'forward' ? m.work_parts_order_forward({}, o) : m.work_parts_order_inverse({}, o)}
@@ -680,7 +677,7 @@ function MusicReleaseWindowIdentity({
         <p>
           {m.music_release_previous_windows({}, o)} · {previousCount}
         </p>
-      </details>
+      </ResourceDetails>
     </div>
   );
 }

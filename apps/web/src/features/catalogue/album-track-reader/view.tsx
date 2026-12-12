@@ -1,3 +1,4 @@
+import { ResourceDetails } from '../../../resource-details';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ExternalLink } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
@@ -369,10 +370,7 @@ export function AlbumTrackWindow({
         ) : (
           <p>{m.work_parts_assertion_unavailable({}, o)}</p>
         )}
-        <details className="min-w-0 border-t border-border pt-3">
-          <NativeDisclosureSummary className={`${action} cursor-pointer`}>
-            {m.catalogue_technical_details({}, o)}
-          </NativeDisclosureSummary>
+        <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
           <dl className="mt-3 space-y-2 text-sm [overflow-wrap:anywhere]">
             <div>
               <dt>{m.work_parts_holder({}, o)}</dt>
@@ -391,7 +389,7 @@ export function AlbumTrackWindow({
               <dd>{page.stream.property}</dd>
             </div>
           </dl>
-        </details>
+        </ResourceDetails>
         <a className={link} href={correction} target="_blank" rel="noopener" onClick={returnFocus}>
           {m.album_tracks_correction({}, o)}
         </a>
@@ -493,10 +491,7 @@ export function AlbumTrackWindow({
               );
             })}
           </ul>
-          <details className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-            <NativeDisclosureSummary className="cursor-pointer">
-              {m.catalogue_technical_details({}, o)}
-            </NativeDisclosureSummary>
+          <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
             <p>{page.album.id}</p>
             <p>
               {page.stream.property} ·{' '}
@@ -505,7 +500,7 @@ export function AlbumTrackWindow({
                 : m.work_parts_order_inverse({}, o)}
             </p>
             <p>{m.album_tracks_scope({}, o)}</p>
-          </details>
+          </ResourceDetails>
         </>
       ) : null}
       {page && !page.next && page.stream ? <p role="status">{m.album_tracks_complete({}, o)}</p> : null}

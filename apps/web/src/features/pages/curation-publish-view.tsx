@@ -1,3 +1,4 @@
+import { ResourceDetails } from '../../resource-details';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import {
   isView,
@@ -80,12 +81,11 @@ export function CurationFailureNotice({
                   {m.curation_correct({}, options)}
                 </Button>
               )}
-              <details className="break-all text-sm">
-                <DisclosureSummary>{m.curation_diagnostics({}, options)}</DisclosureSummary>
+              <ResourceDetails label={m.curation_diagnostics({}, options)} locale={locale}>
                 <code>
                   {pointer || '/'} — {code}
                 </code>
-              </details>
+              </ResourceDetails>
             </li>
           ))}
         </ul>
@@ -474,14 +474,11 @@ export function CurationPublicationRecovery({
               ? m.presentation_editor_published({}, options)
               : m.curation_published({ head: result.head }, options)}
           </p>
-          <details className="text-sm">
-            <DisclosureSummary className="cursor-pointer">
-              {m.presentation_editor_publication_details({}, options)}
-            </DisclosureSummary>
+          <ResourceDetails label={m.presentation_editor_publication_details({}, options)} locale={locale}>
             <p className="mt-2 break-all font-mono">
               {m.presentation_editor_version_reference({ head: result.head, digest: result.digest }, options)}
             </p>
-          </details>
+          </ResourceDetails>
         </>
       ) : (
         <h2 className="font-semibold">{m.curation_recovery({}, options)}</h2>
@@ -529,17 +526,14 @@ export function CurationPublicationRecovery({
           ) : (
             <p>{m.curation_resolve_first({}, options)}</p>
           )}
-          <details className="text-sm">
-            <DisclosureSummary className="cursor-pointer">
-              {m.presentation_editor_active_version_details({}, options)}
-            </DisclosureSummary>
+          <ResourceDetails label={m.presentation_editor_active_version_details({}, options)} locale={locale}>
             <p className="mt-2 break-all font-mono">
               {m.curation_actual_head({ head: active.head, digest: active.digest }, options)}
             </p>
             <pre className="mt-2 max-h-80 overflow-auto text-xs" tabIndex={0}>
               {JSON.stringify(active.profile, null, 2)}
             </pre>
-          </details>
+          </ResourceDetails>
         </div>
       ) : null}
       {intent ? (
@@ -583,10 +577,7 @@ export function CurationPublicationRecovery({
               </Button>
             </div>
           )}
-          <details className="min-w-0 space-y-3 text-sm">
-            <DisclosureSummary className="cursor-pointer">
-              {m.presentation_editor_publication_details({}, options)}
-            </DisclosureSummary>
+          <ResourceDetails label={m.presentation_editor_publication_details({}, options)} locale={locale} className="space-y-3">
             <section className="min-w-0 space-y-2">
               <h3 className="font-semibold">{m.curation_review_original({}, options)}</h3>
               {publishedDigest ? (
@@ -613,7 +604,7 @@ export function CurationPublicationRecovery({
                 {JSON.stringify(profile, null, 2)}
               </pre>
             </section>
-          </details>
+          </ResourceDetails>
         </>
       ) : null}
     </section>

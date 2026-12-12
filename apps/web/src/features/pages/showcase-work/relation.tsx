@@ -1,3 +1,4 @@
+import { ResourceDetails } from '../../../resource-details';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useId, useLayoutEffect, useRef } from 'react';
 import { m } from '../../../paraglide/messages.js';
@@ -212,12 +213,11 @@ export function WorkRelation({
           )}
           <p className="text-sm text-muted-foreground">{m.value_citation_scope({}, o)}</p>
         </section>
-        <details>
-          <DisclosureSummary className={action}>{m.catalogue_technical_details({}, o)}</DisclosureSummary>
+        <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={value.locale}>
           <p>
             <code>{relation.property}</code> · <code>{relation.statement.id}</code>
           </p>
-        </details>
+        </ResourceDetails>
         <nav className="flex min-w-0 flex-wrap gap-3" aria-labelledby={heading}>
           <Link href={subjectUrlForView(holder, 'details')} className={action}>
             {m.subject_details({}, o)}

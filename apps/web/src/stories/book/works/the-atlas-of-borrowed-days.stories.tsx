@@ -20,7 +20,7 @@ import { atlasShowcaseReviewer } from '../../../kernel/fake/book-review-fixtures
 import { subjectViewHref } from '../../../subject/subject-href';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
-import { BookStory, atView, bookReady, historyTo, tabs, visit } from '../../support/book-showcase-story';
+import { BookStory, atView, bookReady, historyTo, openBookDetails, tabs, visit } from '../../support/book-showcase-story';
 import { pageReady } from '../../page';
 
 const meta = {
@@ -91,13 +91,13 @@ export const CreditsAndReviewActions: Story = {
     await expect(await actions.findByText(bookRatingText(8.5, getLocale()))).toBeVisible();
     await expect(actions.queryByRole('link', { name: m.book_reader_open_books() })).toBeNull();
 
-    const details = lead.querySelector<HTMLDetailsElement>('[data-slot="book-details-disclosure"]')!;
-    await expect(details).not.toHaveAttribute('open');
-    await userEvent.click(within(details).getByText(m.subject_book_details_more(), { exact: true }));
+    const details = await openBookDetails(context);
     const editions = details.querySelector<HTMLElement>('[data-slot="subject-list"]')!;
     await expect(within(editions).getByRole('link', { name: bookEditions[0]!.labels.en! })).toBeVisible();
-    await userEvent.click(within(details).getByText(m.subject_book_details_fewer(), { exact: true }));
-    await expect(details).not.toHaveAttribute('open');
+    await expect(editions.querySelectorAll('article').length).toBeLessThanOrEqual(12);
+    await expect(editions.querySelector('a[rel="next"]')).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(lead.querySelector('[data-slot="book-more-actions"] button')).toHaveFocus());
     const bar = tabs(canvasElement);
     await expect(lead).not.toContainElement(bar);
     await expect(bar.querySelector('[data-view="overview"]')).toHaveAttribute('aria-selected', 'true');
@@ -229,20 +229,14 @@ async function openEditionWorkDetails(context: Context) {
   const canvas = within(context.canvasElement);
   const edition = bookSummary(bookEditions[2]!.id, getLocale());
   await expect(await canvas.findByRole('heading', { level: 1, name: edition.label.value })).toBeVisible();
-  const more = await canvas.findByText(m.subject_book_details_more(), { exact: true });
-  const disclosure = more.closest('details')!;
-  await expect(disclosure).not.toHaveAttribute('open');
-  await userEvent.click(more);
-  await expect(disclosure).toHaveAttribute('open');
-
-  const details = within(disclosure);
+  const details = within(await openBookDetails(context));
   const workTitle = bookSummary(book.id, getLocale()).label.value;
   const workLink = await details.findByRole('link', { name: workTitle });
   await expect(workLink).toBeVisible();
   const address = new URL(linkHref(workLink), window.location.origin);
   await expect(address.pathname.split('/')[3]).toBe(book.id);
   await expect(address.searchParams.get('realm')).toBe(bookRealm);
-  return { details, disclosure, workLink };
+  return { details, workLink };
 }
 
 export const EditionReturn: Story = {

@@ -1,3 +1,4 @@
+import { ResourceDetails } from '../../resource-details';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from './statement-reference-groups';
@@ -1993,14 +1994,11 @@ function RelationEditorLive({
                         </>
                       )}
                     </p>
-                    <details className="text-sm">
-                      <NativeDisclosureSummary className="min-h-11 py-3">
-                        {m.catalogue_technical_details({}, options)}
-                      </NativeDisclosureSummary>
+                    <ResourceDetails label={m.catalogue_technical_details({}, options)} locale={locale}>
                       <p className="break-all font-mono text-xs">
                         {id} · {slot.property} · {slot.target ?? slot.sameAs} {slot.key ?? ''}
                       </p>
-                    </details>
+                    </ResourceDetails>
                     {!current.page.candidates.length && (
                       <p
                         ref={candidatePageEmpty}

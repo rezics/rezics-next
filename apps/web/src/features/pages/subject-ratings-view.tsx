@@ -1,3 +1,4 @@
+import { ResourceDetails } from '../../resource-details';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import { createContext, useContext, useState, type ContextType, type ReactNode } from 'react';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
@@ -549,8 +550,7 @@ function ImportedRatingSources({
             <p className="text-xs text-muted-foreground">
               {m.subject_ratings_imported({ count: number(item.count), date: date(item.asOf) }, options)}
             </p>
-            <details className="text-xs text-muted-foreground">
-              <DisclosureSummary className={summaryClass}>{m.rating_source_details({}, options)}</DisclosureSummary>
+            <ResourceDetails label={m.rating_source_details({}, options)} locale={locale}>
               <div className="mt-4 space-y-2 pb-2">
                 {item.sourceRecordId &&
                   (href ? (
@@ -574,7 +574,7 @@ function ImportedRatingSources({
                 {item.licence && <p>{m.rating_import_licence({ licence: item.licence }, options)}</p>}
                 {item.attribution && <p>{m.rating_import_attribution({ attribution: item.attribution }, options)}</p>}
               </div>
-            </details>
+            </ResourceDetails>
           </li>
         );
       })}

@@ -268,14 +268,8 @@ test('the editions destination owns a single continuation and replaces the first
   if (preview.kind !== 'page') throw new Error('Expected the large-data fixture page.');
   const currentHref = `${subjectHref(continuationSubject, 'en').href}/editions`;
   const bounded = await renderPage(preview.page);
-  const details = bounded.querySelector('details[data-slot="book-details-disclosure"]')!;
-  expect(details.open).toBe(false);
-  const previewLinks = [...details.querySelectorAll('article a[href]')].filter((link) =>
-    link.textContent?.startsWith('First edition '),
-  );
-  expect(previewLinks.length).toBeGreaterThan(0);
-  expect(previewLinks.length).toBeLessThanOrEqual(12);
-  expect(details.querySelector('a[rel="next"]')).toBeNull();
+  expect(bounded.querySelector('[data-slot="book-more-actions"] [data-slot="resource-details"]')).not.toBeNull();
+  expect(bounded.querySelector('[data-slot="book-reading-lead"] [data-slot="subject-list"]')).toBeNull();
   expect(bounded.querySelector(`nav a[href="${currentHref}"]`)).not.toBeNull();
   const full = await loadViewPages(client, continuationSubject.id, 'editions');
   if (full.kind !== 'page') throw new Error('Expected the complete editions view.');

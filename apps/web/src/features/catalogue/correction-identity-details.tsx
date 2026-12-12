@@ -1,3 +1,4 @@
+import { ResourceDetails } from '../../resource-details';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { InitialSubject } from './create-subject';
 import { m } from '../../paraglide/messages.js';
@@ -45,10 +46,7 @@ export function CorrectionIdentityDetails({ subject, locale }: { subject: Editab
           ))}
         </dl>
       </details>
-      <details className="min-w-0 max-w-full whitespace-normal break-words [overflow-wrap:anywhere] space-y-3 border-t border-border pt-4">
-        <NativeDisclosureSummary className="min-h-7 cursor-pointer whitespace-normal break-words [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-          {m.specialist_identity_reference({}, o)}
-        </NativeDisclosureSummary>
+      <ResourceDetails label={m.specialist_identity_reference({}, o)} locale={locale}>
         <dl className="mt-3 min-w-0 space-y-3">
           <div className="min-w-0">
             <dt className="text-sm text-muted-foreground">{m.specialist_identity_subject_id({}, o)}</dt>
@@ -67,7 +65,7 @@ export function CorrectionIdentityDetails({ subject, locale }: { subject: Editab
             </dd>
           </div>
         </dl>
-      </details>
+      </ResourceDetails>
     </>
   );
 }

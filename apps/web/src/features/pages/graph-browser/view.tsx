@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../../../resource-details';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { pickText } from '@rezics/composition';
@@ -627,10 +627,7 @@ function GraphMeaning({
           </Button>
         </div>
       )}
-      <details className="min-w-0 border-t pt-2">
-        <DisclosureSummary className={`${linkClass} cursor-pointer`}>
-          {m.catalogue_technical_details({}, o)}
-        </DisclosureSummary>
+      <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
         <dl className="mt-2 space-y-3 text-sm">
           <div>
             <dt className="text-muted-foreground">{m.specialist_identity_subject_id({}, o)}</dt>
@@ -673,7 +670,7 @@ function GraphMeaning({
             </>
           )}
         </dl>
-      </details>
+      </ResourceDetails>
     </div>
   );
 }
@@ -706,10 +703,7 @@ function GraphBranches({
               {relationLabel(projection.relationById.get(branch.property), locale)} ·{' '}
               {branch.direction === 'in' ? m.graph_explore_in({}, o) : m.graph_explore_out({}, o)}
             </p>
-            <details>
-              <DisclosureSummary className={`${linkClass} cursor-pointer text-sm`}>
-                {m.catalogue_technical_details({}, o)}
-              </DisclosureSummary>
+            <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
               <dl className="space-y-2 text-sm">
                 <div>
                   <dt>{m.specialist_identity_subject_id({}, o)}</dt>
@@ -724,7 +718,7 @@ function GraphBranches({
                   </dd>
                 </div>
               </dl>
-            </details>
+            </ResourceDetails>
             <Button
               type="button"
               variant="outline"

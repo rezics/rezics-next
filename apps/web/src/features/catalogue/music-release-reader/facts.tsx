@@ -1,3 +1,4 @@
+import { ResourceDetails } from '../../../resource-details';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { ComponentProps, MouseEvent } from 'react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
@@ -189,10 +190,7 @@ export function MusicReleaseFacts({
             </p>
           )}
           {(additional.length > 0 || absent.length > 0 || page.unsupported.length > 0 || albumUnavailable) && (
-            <details className="space-y-3">
-              <NativeDisclosureSummary className="cursor-pointer font-medium">
-                {m.music_reader_details({}, o)}
-              </NativeDisclosureSummary>
+            <ResourceDetails label={m.music_reader_details({}, o)} locale={locale} className="space-y-3">
               {additional.length > 0 && renderFacts(additional)}
               {absent.length > 0 && (
                 <div className="space-y-1 text-sm text-muted-foreground">
@@ -214,7 +212,7 @@ export function MusicReleaseFacts({
               {albumUnavailable && (
                 <p className="text-sm text-muted-foreground">{m.music_release_album_unavailable({}, o)}</p>
               )}
-            </details>
+            </ResourceDetails>
           )}
           {sources.length > 0 && (
             <details className="space-y-2 text-sm">
@@ -435,10 +433,7 @@ export function MusicReleaseOccurrenceFacts({
       ) : (
         <p role="status">{m.work_parts_assertion_unavailable({}, o)}</p>
       )}
-      <details className="min-w-0 border-t border-border pt-3">
-        <NativeDisclosureSummary className={`${action} cursor-pointer`}>
-          {m.catalogue_technical_details({}, o)}
-        </NativeDisclosureSummary>
+      <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
         <dl className="mt-3 space-y-3 text-sm">
           <div>
             <dt className="text-muted-foreground">{m.music_release_edition({}, o)}</dt>
@@ -489,7 +484,7 @@ export function MusicReleaseOccurrenceFacts({
             </>
           ) : null}
         </dl>
-      </details>
+      </ResourceDetails>
       {correction === 'allowed' && row.holder === page.identity.id ? (
         <Link href={correctionHref}>{m.album_tracks_correction({}, o)}</Link>
       ) : (

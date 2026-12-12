@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../../../resource-details';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import {
@@ -231,12 +231,9 @@ export function FactInspectionEntry({ statement, reading }: { statement: PersonS
       >
         {m.value_why({}, o)}
       </a>
-      <details className="min-w-0 max-w-full">
-        <NativeDisclosureSummary className={factControl}>
-          {m.catalogue_technical_details({}, o)}
-        </NativeDisclosureSummary>
+      <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={reading.locale}>
         <code className="block break-all">{statement.id}</code>
-      </details>
+      </ResourceDetails>
     </>
   );
 }

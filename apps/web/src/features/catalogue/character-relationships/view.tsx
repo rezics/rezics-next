@@ -1,6 +1,6 @@
+import { ResourceDetails } from '../../../resource-details';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { RelationDraftNavigation } from '../relation-draft-navigation';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { catalogueEditor, useEditorLifetime } from '../editor-lifetime';
 import { cn } from '@rezics/ui/utils';
 import { useCatalogueLifetime } from '../../../subject/candidate-lifetime';
@@ -481,14 +481,11 @@ function CharacterRelationshipsLive({
                   {m.character_relationships_holder({}, o)} · {holder}
                 </p>
               ) : (
-                <details className="text-sm">
-                  <NativeDisclosureSummary className="cursor-pointer font-medium [overflow-wrap:anywhere]">
-                    {m.catalogue_technical_details({}, o)}
-                  </NativeDisclosureSummary>
+                <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
                   <p className="mt-3 break-all">
                     {m.character_relationships_holder({}, o)}: <code>{draft.id}</code>
                   </p>
-                </details>
+                </ResourceDetails>
               )}
               <RelationEditor
                 id={draft.id}

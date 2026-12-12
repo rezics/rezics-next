@@ -1,9 +1,9 @@
+import { ResourceDetails } from '../../resource-details';
 import { FormFields } from '@rezics/ui/form-layout';
 import { ArrowRight, LoaderCircle, Plus } from 'lucide-react';
 import { CreateSubjectChoices } from './create-subject-choices';
 import { CreateSubjectActions } from './create-subject-layout';
 import { useSpecialistLanguageAddFocus } from './specialist-language-add-focus';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { CreateSubjectLifetime, CreateSubjectProfileDraft, hasInitialDraft } from './create-subject-lifetime';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -1146,17 +1146,14 @@ function CreateSubjectFormLive({
                 </FieldDescription>
                 <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
                   {type ? (
-                    <details className="min-w-0 text-sm text-muted-foreground">
-                      <NativeDisclosureSummary className="cursor-pointer content-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                        {m.catalogue_creation_technical_details({}, options)}
-                      </NativeDisclosureSummary>
+                    <ResourceDetails label={m.catalogue_creation_technical_details({}, options)} locale={locale}>
                       <dl className="flex min-w-0 flex-col gap-1 py-2">
                         <dt>{m.catalogue_creation_type_id({}, options)}</dt>
                         <dd>
                           <code className="select-all break-all">{type}</code>
                         </dd>
                       </dl>
-                    </details>
+                    </ResourceDetails>
                   ) : null}
                   <DefinitionGuideLink locale={locale} address={{ type, returnTo: `/${locale}/catalogue/new` }} />
                 </div>
@@ -1416,10 +1413,7 @@ function CreateSubjectFormLive({
                             pointer={fieldErrors[0]!.pointer}
                             locale={locale}
                           />
-                          <details className="min-w-0 text-sm">
-                            <NativeDisclosureSummary className="cursor-pointer content-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                              {m.catalogue_creation_technical_details({}, options)}
-                            </NativeDisclosureSummary>
+                          <ResourceDetails label={m.catalogue_creation_technical_details({}, options)} locale={locale}>
                             {fieldErrors.map((error, index) => (
                               <dl key={index} className="flex min-w-0 flex-col gap-1 py-2">
                                 <dt>{m.catalogue_creation_pointer({}, options)}</dt>
@@ -1434,7 +1428,7 @@ function CreateSubjectFormLive({
                                 </dd>
                               </dl>
                             ))}
-                          </details>
+                          </ResourceDetails>
                         </li>
                       ))}
                     </ul>

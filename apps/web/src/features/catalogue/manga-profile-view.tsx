@@ -1,5 +1,5 @@
+import { ResourceDetails } from '../../resource-details';
 import { CreateSubjectActions } from './create-subject-layout';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { CreateTermsReview } from './create-terms-review';
 import { candidateContext } from '../pages/visit-host-port';
 import { subjectHref } from '../../subject/subject-href';
@@ -968,14 +968,11 @@ function MangaCreate({
                       {row.label?.text || m.correction_invalid_part({}, o)}
                     </ContentItemHeading>
                     <p role="alert">{m.correction_stale({}, o)}</p>
-                    <details>
-                      <NativeDisclosureSummary className="cursor-pointer">
-                        {m.catalogue_creation_technical_details({}, o)}
-                      </NativeDisclosureSummary>
+                    <ResourceDetails label={m.catalogue_creation_technical_details({}, o)} locale={locale}>
                       <pre className="mt-2 overflow-auto whitespace-pre-wrap break-all rounded bg-muted p-3 font-mono text-xs">
                         {mangaRetiredAssertionSnapshot(row)}
                       </pre>
-                    </details>
+                    </ResourceDetails>
                     <MangaRowRemove
                       row={row}
                       locale={locale}
@@ -1020,12 +1017,9 @@ function MangaCreate({
                     </a>
                     <p>{error.instruction}</p>
                     {error.instruction.includes(m.correction_error_uneditable({}, o)) && (
-                      <details>
-                        <NativeDisclosureSummary>
-                          {m.catalogue_creation_technical_details({}, o)}
-                        </NativeDisclosureSummary>
+                      <ResourceDetails label={m.catalogue_creation_technical_details({}, o)} locale={locale}>
                         <code>{failure.errors![index]!.pointer}</code>
-                      </details>
+                      </ResourceDetails>
                     )}
                   </li>
                 ))}
@@ -1173,14 +1167,11 @@ function MangaCreateReviewView({
                       : JSON.stringify(statement.value.content)}
                   </p>
                 )}
-                <details open>
-                  <NativeDisclosureSummary className="cursor-pointer content-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                    {m.catalogue_creation_technical_details({}, o)}
-                  </NativeDisclosureSummary>
+                <ResourceDetails label={m.catalogue_creation_technical_details({}, o)} locale={locale}>
                   <pre className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-all rounded bg-muted p-3 font-mono text-xs">
                     {JSON.stringify(statement, null, 2)}
                   </pre>
-                </details>
+                </ResourceDetails>
               </article>
             );
           }),

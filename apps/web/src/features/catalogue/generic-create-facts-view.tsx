@@ -1,5 +1,5 @@
+import { ResourceDetails } from '../../resource-details';
 import { ExternalLink } from 'lucide-react';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { EntityPicker } from '@rezics/ui/entity-picker';
@@ -758,10 +758,7 @@ export function GenericCreateFactsWorkspace({
                   </fieldset>
                 )}
                 {prefix && localErrors.length > 0 && (
-                  <details className="min-w-0 text-sm">
-                    <NativeDisclosureSummary className="cursor-pointer content-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-                      {m.catalogue_creation_technical_details({}, options)}
-                    </NativeDisclosureSummary>
+                  <ResourceDetails label={m.catalogue_creation_technical_details({}, options)} locale={locale}>
                     <ul className="list-disc break-all ps-5">
                       {localErrors.map((error, index) => (
                         <li key={index}>
@@ -769,7 +766,7 @@ export function GenericCreateFactsWorkspace({
                         </li>
                       ))}
                     </ul>
-                  </details>
+                  </ResourceDetails>
                 )}
                 <RemoveFact fact={fact} disabled={disabled} locale={locale} onRemove={() => remove(fact.holder)} />
               </fieldset>

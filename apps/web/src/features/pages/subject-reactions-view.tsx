@@ -1,6 +1,6 @@
 import type { MenuEntry } from '@rezics/ui/menu';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useContext, type ReactNode } from 'react';
+import { useContext, type ReactNode, type RefObject } from 'react';
 import { FootprintsIcon, Share2Icon, UserMinusIcon, UserPlusIcon } from 'lucide-react';
 import { BookShareDialog, type BookShareProps } from '../../media/book-share-dialog';
 import { ReadingDomainContext } from './reading-overview';
@@ -23,7 +23,11 @@ export function SubjectMoreActions({
   coverReport,
   placement = 'row',
   bookActions,
+  extraEntries = [],
+  triggerRef,
 }: {
+  extraEntries?: MenuEntry[];
+  triggerRef?: RefObject<HTMLButtonElement | null>;
   id: string;
   canonicalHref: string;
   verification?: VerificationConfig | undefined;
@@ -51,7 +55,7 @@ export function SubjectMoreActions({
     <FollowTargetControl
       targetId={id}
       renderAction={({ entry, following }) => {
-        const entries: MenuEntry[] = [];
+        const entries: MenuEntry[] = [...extraEntries];
         if (entry?.type === 'item') entries.push({ ...entry, icon: following ? <UserMinusIcon /> : <UserPlusIcon /> });
         if (openShare)
           entries.push({ type: 'item', label: m.book_share_open(), icon: <Share2Icon />, onSelect: openShare });
@@ -67,6 +71,7 @@ export function SubjectMoreActions({
             {...resource}
             shareTitle={openShare ? undefined : bookActions?.title}
             extraEntries={entries}
+            {...(triggerRef ? { triggerRef } : {})}
           />
         );
       }}

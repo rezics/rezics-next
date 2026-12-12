@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../../resource-details';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { ArrowUp, ExternalLink } from 'lucide-react';
@@ -260,8 +260,7 @@ function Inspection({
         locale={locale}
         returnTo={returnTo}
       />
-      <details>
-        <DisclosureSummary className={linkClass}>{m.catalogue_technical_details({}, o)}</DisclosureSummary>
+      <ResourceDetails label={m.catalogue_technical_details({}, o)} locale={locale}>
         <dl className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-x-3 gap-y-2 py-3 text-sm wrap-anywhere [&>dt]:text-muted-foreground">
           <dt>{m.concept_visit_holder({}, o)}</dt>
           <dd>{assertion.holder}</dd>
@@ -276,7 +275,7 @@ function Inspection({
           <dt>{m.concept_explore_source_release({}, o)}</dt>
           <dd>{assertion.release}</dd>
         </dl>
-      </details>
+      </ResourceDetails>
     </>
   );
 }

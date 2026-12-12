@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../../resource-details';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { platformRegistry, validateProfile, type CompositionDocument, type View } from '@rezics/composition';
 import { ClientOnly } from '@tanstack/react-router';
@@ -104,8 +104,6 @@ const PageEditor = lazy(() => import('./editor').then((module) => ({ default: mo
 const editorControlClass = 'ui-control';
 const editorSelectClass =
   'w-full min-w-0 max-w-full text-start whitespace-normal data-[size=default]:h-auto data-[size=default]:min-h-11 *:data-[slot=select-value]:min-w-0 *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:wrap-anywhere';
-const editorDisclosureClass =
-  'min-h-11 cursor-pointer content-center text-muted-foreground [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2';
 // Scope consumer styling to editor-owned recovery, leaving the supplied preview and Puck untouched.
 const editorRecoveryClass =
   'contents [&_button]:[overflow-wrap:anywhere] [&_summary]:cursor-pointer [&_summary]:[overflow-wrap:anywhere] [&_summary]:focus-visible:outline-none [&_summary]:focus-visible:ring-2 [&_summary]:focus-visible:ring-ring [&_summary]:focus-visible:ring-offset-2 [&_pre]:focus-visible:ring-2 [&_pre]:focus-visible:ring-ring';
@@ -1256,14 +1254,11 @@ function AdmittedPresentationViewEditor({
                 ? m.curation_unsaved({}, options)
                 : m.curation_saved({}, options)}
           </p>
-          <details className="text-sm">
-            <DisclosureSummary className={editorDisclosureClass}>
-              {m.presentation_editor_saved_version_details({}, options)}
-            </DisclosureSummary>
+          <ResourceDetails label={m.presentation_editor_saved_version_details({}, options)} locale={locale}>
             <p className="mt-2 break-all font-mono">
               {m.presentation_editor_version_reference({ head: saved.head, digest: saved.digest }, options)}
             </p>
-          </details>
+          </ResourceDetails>
         </div>
       </header>
       <section
@@ -1567,12 +1562,9 @@ function AdmittedPresentationViewEditor({
             onAdd={addCompanion}
             onReset={resetCompanion}
           />
-          <details className="text-sm">
-            <DisclosureSummary className={editorDisclosureClass}>
-              {m.presentation_editor_resolver_details({}, options)}
-            </DisclosureSummary>
+          <ResourceDetails label={m.presentation_editor_resolver_details({}, options)} locale={locale}>
             <p className="mt-2 text-muted-foreground">{m.curation_fallback({}, options)}</p>
-          </details>
+          </ResourceDetails>
         </section>
         <form className="min-w-0 space-y-3 border-t pt-5" onSubmit={addTemplate}>
           <h2 className="font-semibold">{m.curation_add({}, options)}</h2>

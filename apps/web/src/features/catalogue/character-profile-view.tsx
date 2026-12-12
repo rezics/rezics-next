@@ -1,3 +1,4 @@
+import { ResourceDetails } from '../../resource-details';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
@@ -413,17 +414,14 @@ function CharacterProfileLive({
                 className="min-w-0 space-y-3 py-3 [overflow-wrap:anywhere]"
               >
                 <p role="status">{m.character_created({}, o)}</p>
-                <details className="min-w-0 text-sm">
-                  <NativeDisclosureSummary className="cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
-                    {m.catalogue_creation_technical_details({}, o)}
-                  </NativeDisclosureSummary>
+                <ResourceDetails label={m.catalogue_creation_technical_details({}, o)} locale={locale}>
                   <dl className="min-w-0">
                     <dt>{m.specialist_identity_subject_id({}, o)}</dt>
                     <dd>
                       <code className="select-all [overflow-wrap:anywhere]">{created.id}</code>
                     </dd>
                   </dl>
-                </details>
+                </ResourceDetails>
                 {created.reader.state === 'ready' ? (
                   <div className="flex flex-wrap gap-2">
                     <a className={buttonVariants({ className: createActionClass })} href={created.reader.href}>

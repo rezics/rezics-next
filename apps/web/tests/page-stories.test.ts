@@ -617,14 +617,15 @@ test(
       const summary = statements['schema:abstract'].find(({ value }) => value.content.language === 'en')!;
       const text = documentText(parseDocument(summary.value.content.document));
       await main.locator('[data-slot="subject-summary"]').getByText(text, { exact: true }).waitFor();
-      const details = main.locator('[data-slot="book-details-disclosure"]');
-      await details.locator('summary').press('Enter');
       const author = statements['schema:author'][0]!.value.content;
       const related: Record<string, { labels: { en?: string } }> = recording.related;
       const byline = main.getByRole('link', { name: related[author]!.labels.en!, exact: true }).first();
       await byline.waitFor();
       expect(await byline.getAttribute('href')).toContain(`/en/subjects/${author}`);
 
+      await main.locator('[data-slot="book-more-actions"] [data-slot="content-action-trigger"]').press('Enter');
+      await page.locator('[data-slot="menu-entry-label"]').and(page.getByText('Details', { exact: true })).click();
+      const details = page.getByRole('dialog', { name: 'Details', exact: true });
       const editions = reads
         .flatMap((read) => ('links' in read ? read.links : []))
         .filter(({ property }) => property === 'schema:exampleOfWork');

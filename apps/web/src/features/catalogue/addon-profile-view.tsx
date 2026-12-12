@@ -1,3 +1,4 @@
+import { ResourceDetails } from '../../resource-details';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import {
   ProfileTask,
@@ -9,7 +10,6 @@ import {
 } from './specialist-profile';
 import { spoilerLevel } from '../pages/shared';
 import { SpoilerGate } from '../pages/values';
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from './statement-reference-groups';
 import { releaseDigest } from '@rezics/definitions';
 import { CatalogueCurrentReading, catalogueEditor, useEditorLifetime } from './editor-lifetime';
@@ -274,18 +274,11 @@ function AddonProfileLive({
                   </ContentItemFrame>
                 </section>
               )}
-              <details
-                className="min-w-0 max-w-full text-sm"
-                aria-label={`${m.addon_title({}, o)} · ${m.profile_work_reference_details({}, o)}`}
+              <ResourceDetails
+                label={m.profile_work_reference_details({}, o)}
+                locale={locale}
+                triggerLabel={`${m.addon_title({}, o)} · ${m.profile_work_reference_details({}, o)}`}
               >
-                <NativeDisclosureSummary
-                  className={
-                    addonActionTarget +
-                    ' cursor-pointer content-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring'
-                  }
-                >
-                  {m.profile_work_reference_details({}, o)}
-                </NativeDisclosureSummary>
                 <div className="space-y-2 py-2 text-sm text-muted-foreground">
                   {!id && profileLabel.text && <p lang={profileLabel.lang}>{profileLabel.text}</p>}
                   <p>{m.addon_intro({}, o)}</p>
@@ -330,7 +323,7 @@ function AddonProfileLive({
                     </div>
                   )}
                 </dl>
-              </details>
+              </ResourceDetails>
             </section>
             {!id && (
               <>

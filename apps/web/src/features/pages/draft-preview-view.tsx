@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
+import { ResourceDetails } from '../../resource-details';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { profileDigest, UI_LOCALES, VIEWS, type PresentationProfile, type View } from '@rezics/composition';
 import { useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -624,10 +624,7 @@ export function DraftPreviewPanel({
                   {currentProfileDigest !== active.digest && <p>{m.draft_preview_profile_changed({}, options)}</p>}
                 </div>
               )}
-              <details className="text-sm">
-                <DisclosureSummary className="cursor-pointer font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  {m.draft_preview_technical_details({}, options)}
-                </DisclosureSummary>
+              <ResourceDetails label={m.draft_preview_technical_details({}, options)} locale={locale}>
                 <dl className="grid min-w-0 gap-2 pt-2 sm:grid-cols-2">
                   <div className="min-w-0">
                     <dt className="text-muted-foreground">{m.draft_preview_digest_label({}, options)}</dt>
@@ -638,7 +635,7 @@ export function DraftPreviewPanel({
                     <dd className="break-all font-mono">{JSON.stringify(active.input.target)}</dd>
                   </div>
                 </dl>
-              </details>
+              </ResourceDetails>
             </section>
           )}
 

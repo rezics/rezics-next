@@ -122,7 +122,7 @@ export function ReadingOverviewTools({ children, locale }: { children?: ReactNod
   return (
     <details data-slot="reading-overview-tools" className="group min-w-0 border-t border-border pt-5">
       <NativeDisclosureSummary className="no-underline flex cursor-pointer items-center gap-2 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
-        {m.subject_details({}, { locale: locale as never })}
+        {m.rw_subject_nav_tools({}, { locale: locale as never })}
       </NativeDisclosureSummary>
       <div className="min-w-0 space-y-6 pt-5 [overflow-wrap:anywhere]">{children}</div>
     </details>

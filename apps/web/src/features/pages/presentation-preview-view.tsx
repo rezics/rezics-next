@@ -1,3 +1,4 @@
+import { ResourceDetails } from '../../resource-details';
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -334,10 +335,7 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
               result={result}
             />
           </div>
-          <details className="min-w-0 border-t border-border pt-3">
-            <DisclosureSummary className={`${summaryClassName} font-medium`}>
-              {m.presentation_editor_preview_details({}, o)}
-            </DisclosureSummary>
+          <ResourceDetails label={m.presentation_editor_preview_details({}, o)} locale={locale}>
             <dl className="mt-3 grid min-w-0 gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
               <dt id={headId} className="text-muted-foreground wrap-anywhere">
                 {m.presentation_preview_head({}, o)}
@@ -388,7 +386,7 @@ export function PresentationPreviewPanel({ locale, read, initial }: Presentation
             <p id={headHelpId} className="mt-3 text-sm text-muted-foreground wrap-anywhere">
               {m.presentation_preview_head_help({}, o)}
             </p>
-          </details>
+          </ResourceDetails>
           <details className="min-w-0 border-t border-border pt-3">
             <DisclosureSummary id={documentId} className={`${summaryClassName} font-medium`}>
               {m.presentation_preview_document({}, o)}
