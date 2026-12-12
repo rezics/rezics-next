@@ -1,7 +1,9 @@
 import { Button } from '@rezics/ui/shadcn/button';
+import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Link } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type MouseEvent, type Ref } from 'react';
 import type { OperationAdmission } from '../kernel/exposure';
 import { createAuthoringNavigationFocus } from '../editor/authoring-navigation-focus';
 import { m } from '../paraglide/messages.js';
@@ -18,8 +20,9 @@ import {
 import type { KnowledgeNavigationPage, KnowledgeNavigationResult, KnowledgeNotebookRow } from './navigation-read';
 import type { KnowledgePrivateAddress } from './private-knowledge';
 import { referenceCopy } from './reference-copy';
+import { referenceRoles, type KnowledgeReference } from './reference-model';
 import { rememberReferenceRepair, type ReferenceRepairSelection } from './reference-repair-selection';
-import { KnowledgeDetails, knowledgeControl, knowledgeLink } from './workspace';
+import { KnowledgeDetails, knowledgeActionLink, knowledgeControl } from './workspace';
 
 export type KnowledgeHistoryBacklinks = Readonly<{
   admission: OperationAdmission;
@@ -34,26 +37,51 @@ export type KnowledgeHistoryBacklinks = Readonly<{
 }>;
 
 type Selection = Pick<KnowledgeNotebookRow, 'notebookId' | 'title'>;
+type Ready = Extract<KnowledgeBacklinksRead, { state: 'ready' }>;
+type Relationship = 'all' | 'references' | 'copies' | KnowledgeReference['role'];
 type ReadView =
   | { state: 'idle' | 'loading' }
   | Exclude<KnowledgeBacklinksRead, { state: 'ready' | 'unavailable' }>
-  | (Extract<KnowledgeBacklinksRead, { state: 'ready' }> & { navigation: KnowledgeHistoryNavigation })
+  | (Ready & { navigation: KnowledgeHistoryNavigation; relationship: Relationship })
   | { state: 'unavailable'; navigation: KnowledgeHistoryNavigation };
 type NotebookRead =
   | Exclude<KnowledgeNavigationResult, { state: 'ready' }>
   | { state: 'ready'; page: Extract<KnowledgeNavigationPage, { kind: 'owned' }> };
 type NotebookView = ({ state: 'loading' } | NotebookRead) & { cursor: string | null };
 
+function sourceChoices(items: Ready['page']['items'], locale: string) {
+  const options = { locale: locale as never };
+  const copy = referenceCopy(locale);
+  const choices: { value: Relationship; label: string }[] = [
+    { value: 'all', label: m.rwkbsource_all({}, options) },
+  ];
+  const roles = new Set(items.flatMap((item) => item.references.map((reference) => reference.role)));
+  if (roles.size && items.some((item) => !item.references.length))
+    choices.push({ value: 'references', label: copy.title });
+  if (items.some((item) => item.copiedFromTarget) && items.some((item) => !item.copiedFromTarget))
+    choices.push({ value: 'copies', label: m.rwkbsource_copies({}, options) });
+  if (roles.size > 1) {
+    for (const role of referenceRoles) {
+      if (roles.has(role)) choices.push({ value: role, label: copy.roles[role] });
+    }
+  }
+  return choices;
+}
+
 function ReferenceRepairLink({
   selection,
   expected,
   locale,
   current,
+  describedBy,
+  linkRef,
 }: {
   selection: ReferenceRepairSelection;
   expected: { viewer: string; csrfToken: string };
   locale: string;
   current: () => boolean;
+  describedBy: string;
+  linkRef: Ref<HTMLAnchorElement>;
 }) {
   const client = useQueryClient();
   const [token] = useState(() => crypto.randomUUID());
@@ -63,7 +91,9 @@ function ReferenceRepairLink({
       params={selection.address}
       search={{ referenceRepair: token }}
       preload={false}
-      className={knowledgeLink}
+      ref={linkRef}
+      aria-describedby={describedBy}
+      className={`${knowledgeActionLink} scroll-mt-24`}
       onClick={(event) => {
         if (!current()) {
           event.preventDefault();
@@ -106,6 +136,10 @@ export function KnowledgeBacklinksPanel({
 }) {
   const heading = useId();
   const pickerHeading = useId();
+  const relationshipId = useId();
+  const chooser = useRef<HTMLButtonElement>(null);
+  const jump = useRef<HTMLButtonElement>(null);
+  const repair = useRef<HTMLAnchorElement>(null);
   const options = { locale: locale as never };
   const [view, setView] = useState<ReadView>({ state: 'idle' });
   const [notebooks, setNotebooks] = useState<NotebookView | null>(null);
@@ -184,7 +218,11 @@ export function KnowledgeBacklinksPanel({
     if (result.state === 'denied') setSelection(null);
     arrive.current = 'results';
     if (result.state === 'ready') {
-      setView({ ...result, navigation: retainKnowledgeHistoryNavigation(navigation, result.page.next) });
+      setView({
+        ...result,
+        navigation: retainKnowledgeHistoryNavigation(navigation, result.page.next),
+        relationship: 'all',
+      });
     } else if (result.state === 'unavailable') {
       setView({ state: 'unavailable', navigation });
     } else {
@@ -229,8 +267,35 @@ export function KnowledgeBacklinksPanel({
 
   const common = { type: 'button' as const, variant: 'outline' as const, className: knowledgeControl };
   const roleCopy = referenceCopy(locale);
-  const { page, navigation } = view.state === 'ready' ? view : { page: null, navigation: null };
+  const { page, navigation, relationship } =
+    view.state === 'ready' ? view : { page: null, navigation: null, relationship: 'all' };
   const next = page?.next ?? null;
+  const choices = page ? sourceChoices(page.items, locale) : [];
+  const hasFilter = choices.length > 1;
+  const role = referenceRoles.find((role) => role === relationship);
+  const rows = page?.items.map((item) => {
+    const references = role ? item.references.filter((ref) => ref.role === role) : item.references;
+    const visible =
+      relationship === 'all' || (relationship === 'copies' ? item.copiedFromTarget : references.length > 0);
+    return { item, references, visible };
+  }) ?? [];
+  const first =
+    operations.repairAdmission === 'available' && (rows.length > 1 || (rows[0]?.item.references.length ?? 0) > 1)
+      ? rows.find((row) => row.visible && row.references.length)?.references[0]
+      : undefined;
+  function moveTo(control: HTMLElement | null) {
+    if (!current() || running.current || !control?.isConnected) return;
+    focus.cancel();
+    control.focus();
+  }
+  function returnToSources() {
+    moveTo(chooser.current ?? jump.current);
+  }
+  const back = (
+    <Button {...common} variant="ghost" onClick={returnToSources}>
+      {m.rwkbsource_return({}, options)}
+    </Button>
+  );
   return (
     <section id={region} aria-labelledby={heading} className="min-w-0 space-y-4 border-t border-border pt-4">
       <h4 id={heading} className="font-semibold">
@@ -338,86 +403,178 @@ export function KnowledgeBacklinksPanel({
                 {page.items.length ? (
                   <>
                     <p className="text-sm text-muted-foreground">{m.knowledge_backlinks_source_current({}, options)}</p>
-                    <ul className="min-w-0 divide-y divide-border">
-                      {page.items.map((item) => (
-                        <li key={item.documentId} className="min-w-0 space-y-2 py-3">
-                          <Link
-                            to="/knowledge/notebooks/$notebookId/documents/$documentId"
-                            params={{ notebookId: sourceNotebookId, documentId: item.documentId }}
-                            preload={false}
-                            className={knowledgeLink}
+                    {(hasFilter || first) && (
+                      <div className="flex min-w-0 flex-wrap items-end gap-2">
+                        {hasFilter && (
+                          <Field className="min-w-0 sm:w-auto sm:min-w-52">
+                            <FieldLabel htmlFor={relationshipId}>{m.rwkbsource_filter({}, options)}</FieldLabel>
+                            <Select
+                              value={relationship}
+                              items={choices}
+                              onValueChange={(value) => {
+                                const choice = choices.find((choice) => choice.value === value);
+                                if (!choice || !current() || running.current) return;
+                                focus.cancel();
+                                setView((previous) =>
+                                  previous.state === 'ready' && previous.page === page
+                                    ? { ...previous, relationship: choice.value }
+                                    : previous,
+                                );
+                              }}
+                            >
+                              <SelectTrigger
+                                id={relationshipId}
+                                ref={chooser}
+                                className="min-h-11 w-full min-w-0 scroll-mt-24 whitespace-normal text-start [overflow-wrap:anywhere] *:data-[slot=select-value]:line-clamp-none"
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent align="start">
+                                {choices.map(({ value, label }) => (
+                                  <SelectItem key={value} value={value} className="min-h-11 whitespace-normal">
+                                    {label}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </Field>
+                        )}
+                        {first && (
+                          <Button
+                            {...common}
+                            ref={jump}
+                            className={`${knowledgeControl} scroll-mt-24`}
+                            onClick={() => moveTo(repair.current)}
                           >
-                            <bdi>{item.title}</bdi>
-                          </Link>
-                          {item.copiedFromTarget && (
-                            <p className="text-sm">{m.knowledge_backlinks_copy({}, options)}</p>
-                          )}
-                          {item.references.length > 0 && (
-                            <ul className="min-w-0 space-y-1 text-sm">
-                              {item.references.map((reference) => (
-                                <li key={reference.referenceId} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                                  <span>{roleCopy.roles[reference.role]}</span>
-                                  {item.references.length > 1 ? (
-                                    <bdi dir="ltr" className="font-mono [overflow-wrap:anywhere]">
-                                      {reference.referenceId}
-                                    </bdi>
-                                  ) : null}
-                                  {operations.repairAdmission === 'available' ? (
-                                    <ReferenceRepairLink
-                                      selection={{
-                                        address: { notebookId: sourceNotebookId, documentId: item.documentId },
-                                        sourceRevisionId: item.revisionId,
-                                        sourceSha256: item.sha256,
-                                        ...reference,
-                                        target: {
-                                          kind: 'revision',
-                                          documentId: address.documentId,
-                                          revisionId: target.revisionId,
-                                          sha256: target.sha256,
-                                        },
-                                      }}
-                                      expected={expected}
-                                      locale={locale}
-                                      current={current}
-                                    />
-                                  ) : null}
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                          <KnowledgeDetails label={m.knowledge_backlinks_source_revision({}, options)}>
-                            <dl className="min-w-0 space-y-2 text-sm">
-                              <div>
-                                <dt>{m.knowledge_private_revision({}, options)}</dt>
-                                <dd className="break-all">
-                                  <bdi dir="ltr">{item.revisionId}</bdi>
-                                </dd>
-                              </div>
-                              <div>
-                                <dt>{m.knowledge_history_digest({}, options)}</dt>
-                                <dd className="break-all">
-                                  <bdi dir="ltr">{item.sha256}</bdi>
-                                </dd>
-                              </div>
-                              {item.references.some((reference) => reference.sourceBlockId !== undefined) && (
-                                <div>
-                                  <dt>{roleCopy.sourceBlock}</dt>
-                                  {item.references.map(
-                                    (reference) =>
-                                      reference.sourceBlockId !== undefined && (
-                                        <dd key={reference.referenceId} className="break-all">
-                                          {roleCopy.roles[reference.role]}{' '}
-                                          <bdi dir="ltr">{reference.sourceBlockId}</bdi>
-                                        </dd>
-                                      ),
-                                  )}
-                                </div>
+                            {m.rwkbsource_first({}, options)}
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                    <ul
+                      className="min-w-0 divide-y divide-border [overflow-wrap:anywhere]"
+                      onKeyDown={(event) => {
+                        if (
+                          (hasFilter || first) &&
+                          event.key === 'Escape' &&
+                          !event.defaultPrevented &&
+                          !event.nativeEvent.isComposing
+                        ) {
+                          event.preventDefault();
+                          returnToSources();
+                        }
+                      }}
+                    >
+                      {rows.map(({ item, references, visible }, index) => {
+                        const id = `${relationshipId}-source-${index}`;
+                        const repeated = rows.some(
+                          (row) => row.item !== item && row.item.title.trim() === item.title.trim(),
+                        );
+                        // Keep each occurrence mounted so filtering does not issue a different repair token.
+                        return (
+                          <li key={item.documentId} hidden={!visible} className="min-w-0 space-y-1 py-2">
+                            <div id={id}>
+                              <Link
+                                to="/knowledge/notebooks/$notebookId/documents/$documentId"
+                                params={{ notebookId: sourceNotebookId, documentId: item.documentId }}
+                                preload={false}
+                                aria-describedby={repeated ? `${id}-document` : undefined}
+                                className={`${knowledgeActionLink} font-medium`}
+                              >
+                                <bdi>{item.title}</bdi>
+                              </Link>
+                              {repeated && (
+                                <p id={`${id}-document`} className="text-sm text-muted-foreground">
+                                  {roleCopy.documentId} <bdi dir="ltr" className="font-mono">{item.documentId}</bdi>
+                                </p>
                               )}
-                            </dl>
-                          </KnowledgeDetails>
-                        </li>
-                      ))}
+                            </div>
+                            {item.copiedFromTarget && (
+                              <p className="text-sm text-muted-foreground">{m.knowledge_backlinks_copy({}, options)}</p>
+                            )}
+                            {item.references.length > 0 && (
+                              <ul className="min-w-0 space-y-1 text-sm">
+                                {item.references.map((reference, position) => {
+                                  const occurrence = `${id}-reference-${position}`;
+                                  const isFirst = reference === first;
+                                  return (
+                                    <li key={reference.referenceId} hidden={!!role && role !== reference.role}>
+                                      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                                        <span id={occurrence} className="min-w-0">
+                                          {roleCopy.roles[reference.role]}
+                                          {item.references.length > 1 && (
+                                            <>
+                                              {' '}
+                                              <bdi dir="ltr" className="font-mono">{reference.referenceId}</bdi>
+                                            </>
+                                          )}
+                                        </span>
+                                        {operations.repairAdmission === 'available' && (
+                                          <ReferenceRepairLink
+                                            linkRef={isFirst ? repair : null}
+                                            describedBy={`${id} ${occurrence}`}
+                                            selection={{
+                                              address: { notebookId: sourceNotebookId, documentId: item.documentId },
+                                              sourceRevisionId: item.revisionId,
+                                              sourceSha256: item.sha256,
+                                              ...reference,
+                                              target: {
+                                                kind: 'revision',
+                                                documentId: address.documentId,
+                                                revisionId: target.revisionId,
+                                                sha256: target.sha256,
+                                              },
+                                            }}
+                                            expected={expected}
+                                            locale={locale}
+                                            current={current}
+                                          />
+                                        )}
+                                        {isFirst && back}
+                                      </div>
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            )}
+                            <KnowledgeDetails label={m.knowledge_backlinks_source_revision({}, options)}>
+                              <dl className="min-w-0 space-y-2 text-sm">
+                                <div>
+                                  <dt>{m.knowledge_private_revision({}, options)}</dt>
+                                  <dd className="break-all">
+                                    <bdi dir="ltr">{item.revisionId}</bdi>
+                                  </dd>
+                                </div>
+                                <div>
+                                  <dt>{m.knowledge_history_digest({}, options)}</dt>
+                                  <dd className="break-all">
+                                    <bdi dir="ltr">{item.sha256}</bdi>
+                                  </dd>
+                                </div>
+                                {references.some((reference) => reference.sourceBlockId !== undefined) && (
+                                  <div>
+                                    <dt>{roleCopy.sourceBlock}</dt>
+                                    {references.map(
+                                      (reference) =>
+                                        reference.sourceBlockId !== undefined && (
+                                          <dd key={reference.referenceId}>
+                                            {roleCopy.roles[reference.role]}{' '}
+                                            {item.references.length > 1 && (
+                                              <bdi dir="ltr" className="me-2 font-mono">{reference.referenceId}</bdi>
+                                            )}
+                                            <bdi dir="ltr">{reference.sourceBlockId}</bdi>
+                                          </dd>
+                                        ),
+                                    )}
+                                  </div>
+                                )}
+                              </dl>
+                            </KnowledgeDetails>
+                          </li>
+                        );
+                      })}
                     </ul>
+                    {hasFilter && !first && back}
                   </>
                 ) : (
                   <p role="status">
