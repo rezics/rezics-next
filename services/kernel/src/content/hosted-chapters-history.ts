@@ -2,13 +2,9 @@ import { AuthenticationError } from '../access/contract/authentication.ts';
 import { routeOf } from '../route/route.ts';
 import { accessCheck } from './access-port.ts';
 import type { AnchoredPosition, ReadContext } from './model.ts';
-import {
-  ContentNotFoundError,
-  readPostMetadata,
-  snapshot,
-  type NativePostMetadata,
-  type RetainContentRead,
-} from './reads.ts';
+import { ContentNotFoundError, snapshot } from './reads.ts';
+import { prepareManuscriptOpening } from './manuscript-disclosure.ts';
+import { prepareHostedPostOpening } from './hosted-chapters-disclosure.ts';
 import {
   HOSTED_PAGE_LIMIT,
   InvalidHostedCursorError,
@@ -26,8 +22,8 @@ import pageSql from './hosted-chapters-history-page.sql';
 
 export type { HostedHistoryInput, HostedHistoryItem, HostedHistoryPage } from './hosted-chapters-history-model.ts';
 
-/** The anchor Post remains the owner. A public release or a valid continuation
- * cannot stand in for current authorship, disclosure and post:revise authority. */
+/** History requires current authorship and revise authority on the opening,
+ * including when a continuation predates revocation. */
 async function historyAuthority(deps: HostedDependencies, catalogueId: string, context: ReadContext) {
   const actor = context.actor;
   if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
@@ -36,31 +32,28 @@ async function historyAuthority(deps: HostedDependencies, catalogueId: string, c
   const initial = await snapshot(deps, catalogueId, context, (client) => hostedCatalogue(client, catalogueId));
   const catalogue = initial.value;
   if (!catalogue) throw new ContentNotFoundError();
-  const observation: { current?: Parameters<RetainContentRead<NativePostMetadata>>[0] } = {};
-  const disclosed = await readPostMetadata(deps, catalogue.thread_id, catalogueId, context, undefined, (current) => {
-    observation.current = current;
-  });
-  if (
-    !disclosed.value ||
-    disclosed.value.authorId !== actor.accountId ||
-    disclosed.anchor.epoch !== initial.anchor.epoch ||
-    !observation.current
-  )
+  const opening =
+    catalogue.thread_id === null
+      ? await prepareManuscriptOpening(deps, catalogueId, context, true)
+      : await prepareHostedPostOpening(deps, catalogueId, catalogue.thread_id, context);
+  if (opening.value.authorId !== actor.accountId || opening.anchor.epoch !== initial.anchor.epoch)
     throw new ContentNotFoundError();
-  const revise = await accessCheck(
-    deps.access,
-    actor,
-    'post:revise',
-    { route, id: catalogueId },
-    { pool: deps.pool, deadline: context.deadline },
-  );
-  const retained = observation.current;
+  const revise =
+    catalogue.thread_id === null
+      ? null
+      : await accessCheck(
+          deps.access,
+          actor,
+          'post:revise',
+          { route, id: catalogueId },
+          { pool: deps.pool, deadline: context.deadline },
+        );
   // Close the original metadata observation and prepared native checks on each
   // pass. Admission and final flags must never load the anchor manuscript.
   const finish = async () => {
     const observation: { catalogue?: typeof catalogue } = {};
-    const result = await retained(async (client) => {
-      if (!(await revise(client))) throw new ContentNotFoundError();
+    const result = await opening.current(async (client) => {
+      if (revise && !(await revise(client))) throw new ContentNotFoundError();
       const current = await hostedCatalogue(client, catalogueId);
       if (!current || current.thread_id !== catalogue.thread_id) throw new ContentNotFoundError();
       observation.catalogue = current;
@@ -68,7 +61,7 @@ async function historyAuthority(deps: HostedDependencies, catalogueId: string, c
     if (
       !result.value ||
       result.value.authorId !== actor.accountId ||
-      result.value.threadId !== catalogue.thread_id ||
+      ('threadId' in result.value && result.value.threadId !== catalogue.thread_id) ||
       result.anchor.epoch !== initial.anchor.epoch ||
       !observation.catalogue
     )

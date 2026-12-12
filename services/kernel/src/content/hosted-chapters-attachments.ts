@@ -1,48 +1,8 @@
 import type { ReadContext } from './model.ts';
-import { ContentNotFoundError, readPostMetadata, type NativePostMetadata, type RetainContentRead } from './reads.ts';
+import { ContentNotFoundError } from './reads.ts';
+import { hostedTargetKey, validateHostedTarget } from './hosted-target.ts';
+import { prepareHostedTargetMetadata } from './hosted-chapters-disclosure.ts';
 import type { HostedChapterTarget, HostedDependencies, OrderedHostedPlacement } from './hosted-chapters-model.ts';
-
-function matches(value: NativePostMetadata | null, target: HostedChapterTarget): value is NativePostMetadata {
-  return (
-    value !== null &&
-    value.id === target.postId &&
-    value.threadId === target.threadId &&
-    value.revisionId === target.revisionId &&
-    value.sha256 === target.sha256
-  );
-}
-
-/** Validate an attachment's stored identity under native disclosure. The retained
- * check binds the original source observation and prepared ancestry/Access checks;
- * reading the head again would lose that observation. Neither check selects bytes.
- * This is write admission only, not proof of bytes delivered to a reader. */
-async function validateTarget(
-  deps: HostedDependencies,
-  target: HostedChapterTarget,
-  context: ReadContext,
-): Promise<NativePostMetadata> {
-  const observation: { current?: Parameters<RetainContentRead<NativePostMetadata>>[0] } = {};
-  const initial = await readPostMetadata(
-    deps,
-    target.threadId,
-    target.postId,
-    context,
-    target.revisionId,
-    (current) => {
-      observation.current = current;
-    },
-  );
-  if (!matches(initial.value, target) || !observation.current) throw new ContentNotFoundError();
-  const original = initial.value;
-  const final = await observation.current();
-  if (
-    !matches(final.value, target) ||
-    final.value.authorId !== original.authorId ||
-    final.value.licence !== original.licence
-  )
-    throw new ContentNotFoundError();
-  return final.value;
-}
 
 export type HostedChapterAttachmentObservation = Readonly<{
   target: HostedChapterTarget;
@@ -57,18 +17,20 @@ export async function observeHostedChapterAttachments(
   deps: HostedDependencies,
   placements: readonly OrderedHostedPlacement[],
   context: ReadContext,
+  catalogueId: string,
 ): Promise<readonly HostedChapterAttachmentObservation[]> {
   const targets = new Map<string, HostedChapterTarget>();
   for (const placement of placements) {
     if (placement.kind !== 'chapter') continue;
     const target = placement.target;
-    // A wrong-thread selection must not be shadowed by a later valid placement.
-    const key = `${target.threadId}/${target.postId}/${target.revisionId}/${target.sha256}`;
-    targets.set(key, target);
+    if ('documentId' in target) validateHostedTarget(target, catalogueId);
+    targets.set(hostedTargetKey(target), target);
   }
   const observations: HostedChapterAttachmentObservation[] = [];
   for (const target of targets.values()) {
-    const metadata = await validateTarget(deps, target, context);
+    const observation = await prepareHostedTargetMetadata(deps, target, context);
+    const metadata = await observation?.final();
+    if (!metadata) throw new ContentNotFoundError();
     observations.push({ target, authorId: metadata.authorId, licence: metadata.licence });
   }
   return observations;
@@ -80,6 +42,7 @@ export async function validateHostedChapterAttachments(
   deps: HostedDependencies,
   placements: readonly OrderedHostedPlacement[],
   context: ReadContext,
+  catalogueId: string,
 ): Promise<void> {
-  await observeHostedChapterAttachments(deps, placements, context);
+  await observeHostedChapterAttachments(deps, placements, context, catalogueId);
 }
