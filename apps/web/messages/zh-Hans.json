@@ -15523,6 +15523,8 @@
   "zone_recovery_write_unknown": "此更改尚未确认，可能已经生效。你的编辑还在。请先查看最新版本，再决定是否再次提交。",
   "zone_return": "返回此专区",
   "zone_search_no_pages": "找不到匹配的页面。",
+  "zone_statistic_applications": "应用程序",
+  "zone_statistic_label": "Zone 统计名称（选填）",
   "zone_subject_return": "返回{name}",
   "zone_unavailable_heading": "此专区页面暂时无法使用",
   "zone_unavailable_message": "暂时无法加载此专区页面，请稍后重试。",

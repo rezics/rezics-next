@@ -177,7 +177,7 @@ export function ZoneHeaderBrand({
       <Avatar
         aria-hidden="true"
         data-zone-header-mark
-        className={cn('shrink-0 rounded-lg after:hidden', compact ? 'size-7' : 'size-10 sm:size-12')}
+        className={cn('shrink-0 rounded-lg after:hidden', compact ? 'size-7 max-w-[32%]' : 'size-10 sm:size-12')}
       >
         {avatar && <AvatarImage src={avatar} alt="" className="rounded-lg" />}
         <AvatarFallback className="rounded-lg bg-muted text-foreground">
@@ -193,9 +193,7 @@ export function ZoneHeaderBrand({
       alt=""
       className={cn(
         'block h-auto shrink-0 select-none object-contain',
-        compact
-          ? 'max-h-10 w-11 max-[22.5rem]:w-8 sm:w-20 2xl:w-25'
-          : 'max-h-18 w-18 max-[22.5rem]:w-15 sm:w-36 lg:w-44',
+        compact ? 'max-h-10 w-20 max-w-[32%]' : 'max-h-18 w-[clamp(2.5rem,17cqi,11rem)]',
       )}
       onError={() => setFailedArtwork(artwork)}
     />

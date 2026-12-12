@@ -123,6 +123,7 @@ function homeDocument(copy: string): CompositionDocument {
               props: {
                 id: 'works',
                 title: allBooksLabels,
+                statisticLabel: bookLabels,
                 types: ['schema:Book'],
                 sort: 'name',
                 limit: 24,
@@ -320,7 +321,20 @@ function homeState(state: BookCandidateState): CandidateRead {
       [key]: {
         status: 200,
         body: {
-          subjects: subjects.map(({ id, labels, type }) => ({ id, labels, type, summary: null })),
+          zoneStatistic: { count: new Set(subjects.map(({ id }) => id)).size, relation: 'exact' },
+          subjects: subjects.map(({ id, labels, type }) => ({
+            id,
+            labels,
+            type,
+            summary: {
+              id,
+              type,
+              types: [type],
+              label: { language: 'en', value: labels.en },
+              creativeWork: true,
+              cover: null,
+            },
+          })),
           next: null,
         },
       },

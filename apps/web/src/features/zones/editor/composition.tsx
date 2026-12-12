@@ -103,7 +103,7 @@ export default function CompositionEditor({
 }) {
   const [data] = useState(() => fromComposition(document));
   const current = useRef(document);
-  const config = useMemo(() => editorConfiguration(platformRegistry, locale, () => current.current), [locale]);
+  const config = useMemo(() => editorConfiguration(platformRegistry, locale, () => current.current, 'zone'), [locale]);
   return (
     <EditorLocale.Provider value={locale}>
       <BlockRequest.Provider value={block}>

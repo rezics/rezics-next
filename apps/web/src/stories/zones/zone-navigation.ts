@@ -15,16 +15,22 @@ export async function followZoneMenu(
   }
 
   const body = within(canvasElement.ownerDocument.body);
-  const trigger = nav.queryByRole('button', { name: label });
-  if (trigger) {
-    trigger.focus();
-    await userEvent.keyboard('{Enter}');
+  const branch = nav.queryByRole('button', { name });
+  if (branch) {
+    await userEvent.click(branch);
+    const panel = within(await body.findByRole('dialog', { name }));
+    await activate(await panel.findByRole('link', { name }));
+    return;
   }
-  const menu = trigger ? within(await body.findByRole('dialog', { name: label })) : nav;
-  const branch = menu.queryByRole('button', { name });
-  if (branch) await userEvent.click(branch);
-  const destinations = branch ? within(await body.findByRole('dialog', { name })) : menu;
-  await activate(await destinations.findByRole('link', { name }));
+
+  const trigger = await nav.findByRole('button', { name: label });
+  trigger.focus();
+  await userEvent.keyboard('{Enter}');
+  // The same trailing entries open in a desktop dropdown or a phone sheet.
+  const item = await body.findByText(name, { selector: '[data-slot="menu-entry-label"]' });
+  if (!item.closest('a[href]')) await userEvent.click(item);
+  const link = await body.findByText(name, { selector: 'a[href] [data-slot="menu-entry-label"]' });
+  await activate(link.closest<HTMLAnchorElement>('a[href]')!);
 }
 
 export async function followZoneHome(

@@ -17,6 +17,7 @@ export type BookTypeList = {
   props: TypeListSearchOptions & {
     id: string;
     title: Title;
+    statisticLabel?: Title;
     types: ['schema:Book'];
     filter?: FilterDocument | string;
     paged?: boolean;

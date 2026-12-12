@@ -15523,6 +15523,8 @@
   "zone_recovery_write_unknown": "変更は未確認で、すでに反映されている可能性があります。編集内容は残っています。もう一度送信するか決める前に、最新の版を確認してください。",
   "zone_return": "このゾーンに戻る",
   "zone_search_no_pages": "一致するページがありません。",
+  "zone_statistic_applications": "アプリ",
+  "zone_statistic_label": "Zone の件数ラベル（任意）",
   "zone_subject_return": "{name}に戻る",
   "zone_unavailable_heading": "ゾーンのページを一時的に利用できません",
   "zone_unavailable_message": "ゾーンのページを読み込めませんでした。少し待ってからもう一度お試しください。",

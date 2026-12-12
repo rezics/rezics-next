@@ -56,7 +56,7 @@ export function secondarySearchLinks({
 }
 
 const rowControl =
-  'flex min-h-10 shrink-0 items-center gap-1 rounded-md px-2 text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:font-semibold aria-[current=page]:text-primary';
+  'flex min-h-10 shrink-0 items-center gap-1 rounded-md px-2 text-sm font-medium whitespace-nowrap hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:font-semibold aria-[current=page]:text-primary';
 const panelControl =
   'flex min-h-10 w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-start text-sm wrap-anywhere hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:font-semibold aria-[current=page]:text-primary';
 const panelChevron = 'size-4 shrink-0 text-muted-foreground rtl:rotate-180';
@@ -97,9 +97,9 @@ function ScriptFreeDestinations({ destinations }: { destinations: readonly Secon
 function DestinationColumns({ root, close }: { root: SecondaryBranch; close: () => void }) {
   const [selected, setSelected] = useState<SecondaryBranch[]>([]);
   return (
-    <div className="flex w-max max-w-none divide-x divide-border/70 rtl:divide-x-reverse">
+    <div className="flex w-max max-w-full flex-wrap divide-x divide-border/70 rtl:divide-x-reverse">
       {[root, ...selected].map((column, depth) => (
-        <section key={depth} className="w-44 shrink-0 px-2" aria-label={column.label}>
+        <section key={depth} className="w-44 max-w-full shrink-0 px-2" aria-label={column.label}>
           <h2 className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">{column.label}</h2>
           <ul>
             {branchDestinations(column).map((destination, index) => (
@@ -130,77 +130,177 @@ function DestinationColumns({ root, close }: { root: SecondaryBranch; close: () 
   );
 }
 
-function MenuBar({ label, destinations, compact }: SecondaryMenu & { compact: boolean }) {
-  const [open, setOpen] = useState<number | 'all' | null>(null);
+/** The last destination can fit in the space the overflow button would otherwise occupy. */
+export function zoneMenuPrefix(widths: readonly number[], available: number, overflow: number) {
+  if (widths.reduce((sum, width) => sum + width, 0) <= available) return widths.length;
+  let remaining = available - overflow;
+  for (const [index, width] of widths.entries()) {
+    if (width > remaining) return index;
+    remaining -= width;
+  }
+  return widths.length;
+}
+
+type MenuSlot = Pick<SecondaryMenu, 'destinations' | 'label'> & { headerRow: HTMLElement | null };
+type Panel = number | 'overflow';
+
+function MeasuredMenu({ destinations, label, headerRow }: MenuSlot) {
+  const row = useRef<HTMLElement>(null);
+  const target = useRef<HTMLSpanElement>(null);
+  const [count, setCount] = useState(0);
+  const [open, setOpen] = useState<Panel | null>(null);
+  const restore = useRef<Panel | null>(null);
   const close = () => setOpen(null);
+  const visible = Math.min(count, destinations.length);
+
+  useLayoutEffect(() => {
+    const bar = row.current!;
+    const reserve = target.current!;
+    const items = Array.from(bar.querySelectorAll<HTMLElement>('[data-zone-destination]'));
+    const overflow = bar.querySelector<HTMLButtonElement>('[data-zone-menu-overflow]');
+    if (restore.current !== null) {
+      const next =
+        restore.current === 'overflow' ? overflow : items[restore.current]?.querySelector<HTMLElement>('button, a');
+      restore.current = null;
+      next?.focus({ preventScroll: true });
+    }
+
+    // Measure the actual controls, including off-row entries, whenever fonts, labels or available space change.
+    // In the replacement bar the search icon has the same minimum target as the overflow control.
+    const fit = () => {
+      const trigger = reserve.getBoundingClientRect().width;
+      const space = headerRow
+        ? headerRow.getBoundingClientRect().width - parseFloat(getComputedStyle(headerRow).columnGap) - trigger
+        : bar.getBoundingClientRect().width;
+      const next = zoneMenuPrefix(
+        items.map((item) => item.getBoundingClientRect().width),
+        space,
+        trigger,
+      );
+      if (next === visible) return;
+      const focused = bar.ownerDocument.activeElement;
+      const displaced =
+        (typeof open === 'number' && open >= next) || items.slice(next, visible).some((item) => item.contains(focused));
+      if (displaced || open === 'overflow' || overflow?.contains(focused)) {
+        // A resized group can move into overflow or become a top-level control.
+        restore.current = next < items.length ? 'overflow' : visible;
+        close();
+      }
+      setCount(next);
+    };
+    const observer = new ResizeObserver(fit);
+    observer.observe(headerRow ?? bar);
+    observer.observe(reserve);
+    for (const item of items) observer.observe(item);
+    fit();
+    return () => observer.disconnect();
+  }, [headerRow, destinations.length, visible, open]);
+
+  const rest = destinations.slice(visible);
   return (
     <nav
+      ref={row}
       aria-label={label}
       data-shell-secondary-navigation
+      data-visible-count={visible}
+      data-destination-count={destinations.length}
       data-zone-panel-open={open === null ? undefined : ''}
-      className="@container relative flex min-h-10 w-full min-w-0 items-center justify-between gap-1"
+      className={cn(
+        'relative flex min-h-10 min-w-0 items-center overflow-clip',
+        headerRow ? 'w-max max-w-full' : 'w-full',
+      )}
     >
-      {destinations.length > 0 && (
-        <ClientOnly
-          fallback={
-            <details className="relative">
-              <summary className={cn(rowControl, 'cursor-pointer [&::-webkit-details-marker]:hidden')}>
-                {label} <ChevronDown aria-hidden="true" className="size-4" />
-              </summary>
-              <ul className="absolute start-0 z-10 max-h-[50svh] w-60 max-w-[70vw] overflow-y-auto rounded-md border border-border bg-popover p-2 shadow-md">
-                <ScriptFreeDestinations destinations={destinations} />
-              </ul>
-            </details>
-          }
+      <span aria-hidden className="invisible absolute start-0 top-0 size-0 overflow-clip">
+        <span ref={target} className="block size-10" />
+      </span>
+      {destinations.map((destination, index) => (
+        <div
+          key={index}
+          data-zone-menu-item={index < visible ? '' : undefined}
+          inert={index >= visible}
+          aria-hidden={index >= visible || undefined}
+          className={cn('shrink-0', index >= visible && 'invisible absolute start-0 top-0 size-0 overflow-clip')}
         >
-          <div className="hidden min-w-0 flex-1 items-center overflow-x-auto [scrollbar-width:none] @min-[30rem]:flex">
-            {destinations.map((destination, index) =>
-              'children' in destination ? (
-                <Popover
-                  key={index}
-                  open={open === index}
-                  onOpenChange={(next) => setOpen((prev) => (next ? index : prev === index ? null : prev))}
+          <div data-zone-destination={index} className="w-max">
+            {'children' in destination ? (
+              <Popover
+                open={open === index}
+                onOpenChange={(next) => setOpen((prev) => (next ? index : prev === index ? null : prev))}
+              >
+                <PopoverTrigger
+                  className={cn(
+                    rowControl,
+                    (containsCurrent(destination) || open === index) && 'bg-accent text-accent-foreground',
+                  )}
                 >
-                  <PopoverTrigger
-                    className={cn(
-                      rowControl,
-                      (containsCurrent(destination) || open === index) && 'bg-accent text-accent-foreground',
-                    )}
-                  >
-                    {destination.label} <ChevronDown aria-hidden="true" className="size-3.5 shrink-0" />
-                  </PopoverTrigger>
-                  <PopoverContent
-                    aria-label={destination.label}
-                    align="start"
-                    sideOffset={7}
-                    className="w-max max-w-[var(--available-width)] max-h-[min(55svh,var(--available-height))] gap-0 overflow-auto p-2"
-                  >
-                    {open === index && <DestinationColumns root={destination} close={close} />}
-                  </PopoverContent>
-                </Popover>
-              ) : (
-                <DestinationLink key={index} link={destination} className={rowControl} close={close} />
-              ),
+                  {destination.label}
+                  <ChevronDown aria-hidden="true" className="size-3.5 shrink-0" />
+                </PopoverTrigger>
+                <PopoverContent
+                  aria-label={destination.label}
+                  align="start"
+                  sideOffset={7}
+                  className="w-max max-w-[var(--available-width)] max-h-[min(55svh,var(--available-height))] gap-0 overflow-y-auto p-2"
+                >
+                  {open === index && <DestinationColumns root={destination} close={close} />}
+                </PopoverContent>
+              </Popover>
+            ) : (
+              <DestinationLink link={destination} className={rowControl} close={close} />
             )}
           </div>
-          <div className="min-w-0 @min-[30rem]:hidden">
-            <Menu
-              title={label}
-              entries={destinations.map(menuEntry)}
-              backLabel={m.zone_menu_back()}
-              closeOnNavigation
-              onOpenChange={(next) => setOpen((prev) => (next ? 'all' : prev === 'all' ? null : prev))}
-              trigger={
-                <Button variant="ghost" aria-label={label} className="min-h-10 max-w-full gap-1 px-2">
-                  <span className={cn('min-w-0 truncate', compact && 'max-sm:sr-only')}>{label}</span>
-                  <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
-                </Button>
-              }
-            />
-          </div>
-        </ClientOnly>
+        </div>
+      ))}
+      {rest.length > 0 && (
+        <Menu
+          key={visible}
+          title={label}
+          entries={rest.map(menuEntry)}
+          backLabel={m.zone_menu_back()}
+          closeOnNavigation
+          onOpenChange={(next) => setOpen((prev) => (next ? 'overflow' : prev === 'overflow' ? null : prev))}
+          trigger={
+            <Button
+              data-zone-menu-overflow
+              variant="ghost"
+              size="icon"
+              aria-label={label}
+              className={cn(
+                'size-10 shrink-0 focus-visible:outline-offset-[-2px]',
+                rest.some(containsCurrent) && 'text-primary',
+              )}
+            >
+              <ChevronDown aria-hidden="true" className="size-4" />
+            </Button>
+          }
+        />
       )}
     </nav>
+  );
+}
+
+function MenuBar({ label, destinations, headerRow }: MenuSlot) {
+  if (!destinations.length) return null;
+  return (
+    <ClientOnly
+      fallback={
+        <nav aria-label={label} data-shell-secondary-navigation className="relative flex min-h-10 min-w-0 items-center">
+          <details className="relative">
+            <summary
+              aria-label={label}
+              className={cn(rowControl, 'size-10 cursor-pointer justify-center [&::-webkit-details-marker]:hidden')}
+            >
+              <ChevronDown aria-hidden className="size-4" />
+            </summary>
+            <ul className="absolute start-0 z-10 max-h-[50svh] w-60 max-w-[70vw] overflow-y-auto rounded-md border border-border bg-popover p-2 shadow-md">
+              <ScriptFreeDestinations destinations={destinations} />
+            </ul>
+          </details>
+        </nav>
+      }
+    >
+      <MeasuredMenu label={label} destinations={destinations} headerRow={headerRow} />
+    </ClientOnly>
   );
 }
 
@@ -305,7 +405,7 @@ export function SecondaryNavigation({
     });
   }, [register, id, path, headerMode, label, href, lang, current, artwork, avatar, mark]);
 
-  const navigation = <MenuBar key={path} {...menu} compact={replaced} />;
+  const navigation = <MenuBar key={path} {...menu} headerRow={replaced ? slot.parentElement : null} />;
   return (
     <>
       <div
@@ -322,8 +422,8 @@ export function SecondaryNavigation({
       >
         <ZoneHeaderBrand artwork={artwork} avatar={avatar} mark={mark} />
         <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-start justify-between gap-2">
-            <div className="min-w-0 self-center">
+          <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-2 gap-y-1">
+            <div className="min-w-0 flex-[1_1_9rem] self-center">
               <ZoneHeaderTitle home={menu.home} />
             </div>
             {actions && (
@@ -331,14 +431,14 @@ export function SecondaryNavigation({
                 data-zone-toolbar
                 role="group"
                 aria-label={menu.home.label}
-                className="flex max-w-[50%] shrink-0 items-center justify-end gap-1 sm:gap-2 [&>*]:min-w-0"
+                className="ms-auto flex min-w-0 max-w-full flex-wrap items-start justify-end gap-1 sm:gap-2 [&>*]:min-w-0"
               >
                 {actions}
               </div>
             )}
           </div>
           {/* Keep the inline toolbar mounted. Only the navigation moves into the replacement header. */}
-          {replaced ? <div className="min-h-10" /> : navigation}
+          {replaced && menu.destinations.length ? <div className="min-h-10" /> : navigation}
         </div>
       </div>
       {replaced && createPortal(navigation, slot)}

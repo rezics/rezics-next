@@ -15523,6 +15523,8 @@
   "zone_recovery_write_unknown": "Die Änderung ist unbestätigt und könnte bereits wirksam sein. Deine Änderungen sind noch hier. Prüfe die neueste Version, bevor du entscheidest, ob du erneut sendest.",
   "zone_return": "Zurück zu dieser Zone",
   "zone_search_no_pages": "Keine passenden Seiten.",
+  "zone_statistic_applications": "Anwendungen",
+  "zone_statistic_label": "Beschriftung der Anzahl in der Zone (optional)",
   "zone_subject_return": "Zurück zu {name}",
   "zone_unavailable_heading": "Diese Zonenseite ist vorübergehend nicht verfügbar",
   "zone_unavailable_message": "Diese Zonenseite konnte nicht geladen werden. Versuchen Sie es gleich noch einmal.",

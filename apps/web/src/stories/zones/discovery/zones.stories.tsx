@@ -19,6 +19,7 @@ import { EditorialZoneSettings } from '../owner-workspace/editorial-settings';
 import { discoveryHomePlay, ZonePreview } from '../preview';
 import { installRoutedZoneFixture } from '../settings/routed-fixture';
 import { enableFixtureWriting } from '../settings/routed-settings';
+import { openPreviewCatalogue } from './preview-statistic';
 
 const path = `/zones/${directoryZoneFixtureIds.zones}`;
 const nextCursor = 'static-zone-sample-page-2';
@@ -101,7 +102,10 @@ export const Catalogue: Story = {
 export const EditorialBrowse: Story = {
   ...Home,
   tags: ['!dev', 'interaction'],
-  play: discoveryHomePlay('Zones', 'The reading room', 'Find your next Zone'),
+  play: async ({ canvasElement }) => {
+    await discoveryHomePlay('Zones', 'The reading room', 'Find your next Zone')({ canvasElement });
+    await openPreviewCatalogue(canvasElement, zonesPreview, 'directory', m.following_kind_zone());
+  },
 };
 
 export const AllZones: Story = {

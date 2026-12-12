@@ -15523,6 +15523,8 @@
   "zone_recovery_write_unknown": "No se ha confirmado el cambio y puede que ya haya surtido efecto. Tus cambios siguen aquí. Comprueba la versión más reciente antes de decidir si vuelves a enviarlo.",
   "zone_return": "Volver a esta zona",
   "zone_search_no_pages": "No hay páginas que coincidan.",
+  "zone_statistic_applications": "Aplicaciones",
+  "zone_statistic_label": "Etiqueta del recuento de la Zona (opcional)",
   "zone_subject_return": "Volver a {name}",
   "zone_unavailable_heading": "Esta página de zona no está disponible temporalmente",
   "zone_unavailable_message": "No se pudo cargar esta página de zona. Vuelve a intentarlo dentro de un momento.",

@@ -15523,6 +15523,8 @@
   "zone_recovery_write_unknown": "The change is unconfirmed and may already have taken effect. Your edits are still here. Check the latest version before deciding whether to submit again.",
   "zone_return": "Back to this Zone",
   "zone_search_no_pages": "No matching pages.",
+  "zone_statistic_applications": "Applications",
+  "zone_statistic_label": "Zone count label (optional)",
   "zone_subject_return": "Back to {name}",
   "zone_unavailable_heading": "This Zone page is temporarily unavailable",
   "zone_unavailable_message": "We could not load this Zone page. Try again after a moment.",

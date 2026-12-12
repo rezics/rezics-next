@@ -12,10 +12,10 @@ import { classicSummary } from '../../kernel/fixtures/classic-books';
 import { reviewCover, reviewId, type ReviewItem } from '../../kernel/fixtures/collection-showcase';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import { sampleHomeLink } from './address';
-import { latestChapter, zoneBookFixtures } from './books-fixtures';
+import { latestChapter, zoneBookFixtures as fixtures } from './books-fixtures';
 import { BookChapterActivity, BookTopicCarousel } from './books-home-sections';
 import { BrowseTabs, DiscoveryHome, rankedDiscoveryTabs, type DiscoveryHomeData } from './discovery-home';
-import { SampleCataloguePage, samplePageWindow, type SampleCatalogue } from './sample-catalogue';
+import { sampleCataloguePage, samplePageWindow, type SampleCatalogue } from './sample-catalogue';
 import {
   rememberSectionHeading,
   sampleEntries,
@@ -91,6 +91,7 @@ function reviewWork(entry: ReviewItem, intents: readonly string[]): SampleBookWo
   };
 }
 
+const zoneBookFixtures = fixtures.filter(({ entry }) => entry.type === 'schema:Book');
 const fictionalWorks = zoneBookFixtures.map(({ entry, topics }) => reviewWork(entry, topics));
 const works = [...classicWorks, ...fictionalWorks];
 const byId = new Map(works.map((work) => [work.id, work]));
@@ -724,20 +725,7 @@ export function createBooksPreview(renderOverview?: RenderBookOverview): SampleZ
         ),
       },
     ],
-    [
-      catalogue.path,
-      {
-        title: catalogue.title,
-        render: (visit) => (
-          <SampleCataloguePage
-            catalogue={catalogue}
-            visit={visit}
-            detailPath={bookDetailPath}
-            results={BookCatalogueResults}
-          />
-        ),
-      },
-    ],
+    [catalogue.path, sampleCataloguePage(catalogue, { detailPath: bookDetailPath, results: BookCatalogueResults })],
   ]);
   for (const work of works) {
     pages.set(bookDetailPath(work), {

@@ -159,6 +159,7 @@ export async function prepareCompleteBookWindow(
   menuRows.sort((a, b) => compareZoneKeys('id', a.key, b.key));
   const basis = { sources, window: window.basis };
   return {
+    key,
     list: windowMembership(
       input,
       zoneDigest({ ...basis, selected, order: 'name', keys: listRows.map(({ id }) => id) }),
@@ -186,6 +187,8 @@ export async function prepareCompleteBookWindow(
         return zoneUnavailable();
       }
       await work.run(async (allowance) => ({ work: await window.confirm(allowance) }));
+      // The selected, authorized set covers the complete canonical population, including later pages.
+      return listRows.length;
     },
   };
 }

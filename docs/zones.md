@@ -74,6 +74,35 @@ opening. Existing native grant administration handles the exact gate action; thi
 separate mounted operation in visibleOperations or OpenAPI. Static routes keep the ordinary platform
 filtering and original schemas. No public request switch or Source option selects a privilege.
 
+### Hero statistics
+
+A configured page is an authored document with one relative route. It may contain several lists.
+A Subject can appear in many lists, have multiple views and belong to more than one Zone. Neither
+the number of navigation links nor the number of URLs measures how much content a Zone offers.
+The management interface can count disclosed configured routes. The reader has no universal page total.
+
+Use one optional statistic beside the [Hero actions](../apps/web/src/shell/README.md#zone-navigation).
+The reader can open the list that accounts for the number. Navigation moves into the header on scroll.
+The statistic stays with the Hero. A static guide needs no statistic.
+
+In the Zone editor, set a TypeList's localized `statisticLabel` to the unit the reader will find, such
+as Books or Editions. Clearing the label removes the binding. The first labeled list in displayed order
+owns it. Inactive tabs and personal slots do not compete. A label supplies neither a number nor a URL.
+The same page read must carry an exact, currently authorized `zoneStatistic` on that list's search result.
+Use the [native proof](../services/kernel/src/zones/README.md) for the selected population. A known empty
+population displays zero. Omit missing, partial, stale or withheld observations, including an ordinary
+page of results without aggregate evidence. Never start a scan or add counts from other lists.
+
+The Books starter counts distinct works on Home and Works and counts editions on Editions. The Home count
+opens the paged Works route when its section, type, stored filter and order match the disclosed destination.
+Preserve that list's selected filters and start at the beginning. Without a confirmed matching route, link to
+the list's own heading on its first page. The destination checks current access again. The statistic does
+not become public Zone metadata or open a gated catalogue.
+
+A [preview](../apps/web/src/zones/previews/README.md#navigation) can own a complete local catalogue.
+The sample encyclopedia links Entries to the directory's unique articles and timeline events. Its guides,
+categories and separate series record stay outside the count.
+
 ### Geographic TypeLists
 
 A configured route can set a shared Search geographic window and order on its TypeList. After current Zone

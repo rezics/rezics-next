@@ -547,6 +547,7 @@ test.each([
       });
       const result = current.value.reads[slot]!.body as { subjects: { id: string }[]; next: string };
       expect(result.subjects.map((row) => row.id)).toEqual([first]);
+      expect(result).not.toHaveProperty('zoneStatistic');
       expect(result.next).toEqual(expect.any(String));
       const before = prefixes;
       for (const change of [
@@ -594,6 +595,8 @@ test.each([
       const next = await requestPage(result.next);
       if (!('reads' in next.value)) throw new Error('Expected the next selected window');
       expect(next.value.reads[slot]!.body).toMatchObject({ subjects: [{ id: second }] });
+      // Even a terminal mounted union has no independently certified population.
+      expect(next.value.reads[slot]!.body).not.toHaveProperty('zoneStatistic');
       const replay = await requestPage(result.next);
       expect(replay).toEqual(next);
       return;

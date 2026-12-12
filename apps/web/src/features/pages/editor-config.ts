@@ -359,6 +359,11 @@ function transformNode(
       if (Object.hasOwn(props, prop)) {
         props[prop] = transformValue(props[prop], propSchema, direction, [prop], localizedValues);
         if (optionalJsonInput(propSchema) && props[prop] === undefined) delete props[prop];
+        if (direction === 'to' && node.type === 'TypeList' && prop === 'statisticLabel') {
+          const label = props[prop];
+          const values = label && typeof label === 'object' ? Object.values(label) : [label];
+          if (values.every((text) => typeof text === 'string' && !text.trim())) delete props[prop];
+        }
       }
     }
   }
@@ -484,7 +489,11 @@ function bookTabs(locale: string): EditorComponent {
 /** Build Puck's editor fields and valid initial props directly from the platform schemas. */
 export function editorConfig(
   registry: CompositionRegistry,
-  { locale, currentDocument }: { locale: string; currentDocument?: () => CompositionDocument },
+  {
+    locale,
+    currentDocument,
+    surface,
+  }: { locale: string; currentDocument?: () => CompositionDocument; surface?: 'page' | 'zone' },
 ): Config {
   const components: Record<string, unknown> = {};
   for (const component of registry.components) {
@@ -497,6 +506,7 @@ export function editorConfig(
     const defaultProps: Record<string, unknown> = {};
 
     for (const [prop, propSchema] of Object.entries(schemaProperties(schema))) {
+      if (component.type === 'TypeList' && prop === 'statisticLabel' && surface !== 'zone') continue;
       fields[prop] = fieldFor(propSchema, component.type, prop, locale);
       // An optional prop starts absent, so a new node does not carry a filter or type nobody chose.
       if (schema.required?.includes(prop)) defaultProps[prop] = defaultFor(propSchema, component.type, prop, locale);
@@ -509,6 +519,8 @@ export function editorConfig(
     const config: EditorComponent = { fields: fields as Record<string, Field>, defaultProps, render: () => null };
     if (component.type === 'TypeList' && config.fields?.sort?.type === 'select') {
       const labels = listOrderLabels(locale);
+      if (config.fields.statisticLabel)
+        config.fields.statisticLabel.label = m.zone_statistic_label({}, presentationMessageOptions(locale));
       config.fields.sort.label = m.bd_order_sort({}, presentationMessageOptions(locale));
       config.fields.sort.options = config.fields.sort.options.map(({ value, label }) => ({
         value,

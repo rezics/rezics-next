@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from '@tanstack/react-router';
 import { Bell, LogIn, MessageCircle, Plus } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -16,6 +16,46 @@ import { searchOverlayAt } from '../search/search-overlay-address';
 import { useShellZoneHeader, ZoneHeaderBrand, ZoneHeaderTitle } from './zone-header';
 import { useMessagingAdmission } from '../messaging/admission';
 
+/** Reserve room for the scoped chip and editable text after the local menu has taken its share. */
+function useZoneSearchWidth(replaced: boolean) {
+  const space = useRef<HTMLDivElement>(null);
+  const [icon, setIcon] = useState(true);
+  const restoreFocus = useRef<Element | null>(null);
+  useLayoutEffect(() => {
+    const previous = restoreFocus.current;
+    restoreFocus.current = null;
+    if (!replaced || !icon || !previous) return;
+    const { activeElement, body } = previous.ownerDocument;
+    if (activeElement === previous || activeElement === body) {
+      space.current?.querySelector<HTMLButtonElement>('.header-search-trigger')?.focus({ preventScroll: true });
+    }
+  }, [replaced, icon]);
+  useLayoutEffect(() => {
+    const slot = space.current;
+    if (!replaced || !slot) return;
+    const resize = () => {
+      const minimum = parseFloat(getComputedStyle(slot).fontSize) * 15;
+      const collapse = slot.getBoundingClientRect().width < minimum;
+      // Keep a focused icon until the reader moves on or opens the composer.
+      if (!collapse && slot.querySelector('.header-search-trigger:focus')) return;
+      const active = slot.ownerDocument.activeElement;
+      if (collapse && slot.contains(active) && !slot.querySelector('[data-expanded="true"]')) {
+        restoreFocus.current = active;
+      }
+      setIcon(collapse);
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(slot);
+    slot.addEventListener('focusout', resize);
+    resize();
+    return () => {
+      observer.disconnect();
+      slot.removeEventListener('focusout', resize);
+    };
+  }, [replaced]);
+  return { space, icon: replaced && icon };
+}
+
 /** The full platform bar gives way to a compact Zone toolbar after its masthead passes. */
 export function TopBar({
   skipNavigation,
@@ -31,6 +71,8 @@ export function TopBar({
   const state = searchOpen && scrollState === 'hidden' ? 'normal' : scrollState;
   const compactZone = state === 'replaced' ? zone : null;
   const hidden = state === 'hidden';
+  const { space, icon } = useZoneSearchWidth(!!compactZone);
+  const searchPresentation = compactZone ? (icon ? 'icon' : 'field') : 'responsive';
   return (
     <header
       ref={zoneHeader?.setHeader}
@@ -47,10 +89,10 @@ export function TopBar({
       {skipNavigation}
       <div
         className={cn(
-          'grid min-h-[calc(4rem-1px)] w-full items-center py-2',
+          'min-h-[calc(4rem-1px)] w-full items-center py-2',
           compactZone
-            ? 'grid-cols-[minmax(0,1fr)_2.5rem_2.5rem_auto] gap-x-0.5 px-2 sm:grid-cols-[minmax(0,max-content)_minmax(0,1fr)_2.5rem_auto] sm:gap-x-2 sm:px-4 lg:gap-x-4'
-            : 'grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-1 px-3 lg:grid-cols-[minmax(0,1fr)_clamp(18rem,calc(100%_-_42rem),40rem)_minmax(0,1fr)] lg:gap-x-4',
+            ? 'flex gap-x-[clamp(.25rem,1vw,1rem)] px-[clamp(.375rem,1vw,1rem)]'
+            : 'grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-1 px-3 lg:grid-cols-[minmax(0,1fr)_clamp(18rem,calc(100%_-_42rem),40rem)_minmax(0,1fr)] lg:gap-x-4',
         )}
       >
         <div
@@ -58,10 +100,11 @@ export function TopBar({
           className="col-start-1 row-start-1 flex min-h-11 min-w-0 items-center gap-1 sm:gap-2 lg:min-h-10"
         >
           <div className="size-11 shrink-0 md:hidden">{navigation}</div>
-          {compactZone ? (
+          {logo}
+          {compactZone && (
             <div
               data-shell-zone-header-identity
-              className="flex min-w-0 items-center gap-1 sm:gap-2 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
+              className="flex min-w-0 max-w-64 items-center gap-1 sm:gap-2 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
             >
               <ZoneHeaderBrand
                 artwork={compactZone.artwork}
@@ -73,34 +116,45 @@ export function TopBar({
                 <ZoneHeaderTitle home={compactZone.home} compact />
               </div>
             </div>
-          ) : (
-            logo
           )}
         </div>
         <div
-          ref={zoneHeader?.setSlot}
-          data-shell-zone-header-slot
-          hidden={!compactZone}
-          className="col-start-2 row-start-1 min-w-0 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
-        />
-        <div
-          data-shell-header-search
-          className={cn(
-            'relative min-w-0',
-            compactZone
-              ? 'col-start-3 row-start-1 [&_.header-search-trigger]:size-10'
-              : 'col-span-2 col-start-1 row-start-2 min-h-10 w-full lg:col-span-1 lg:col-start-2 lg:row-start-1 [&>[data-header-search]]:min-h-10',
-          )}
+          data-shell-header-middle
+          className={compactZone ? 'flex min-w-0 flex-[1_0_5.25rem] items-center gap-1' : 'contents'}
         >
-          {search ?? <ShellSearch compact={!!compactZone} />}
+          <div
+            ref={zoneHeader?.setSlot}
+            data-shell-zone-header-slot
+            hidden={!compactZone}
+            className="min-w-0 max-w-[calc(100%_-_2.75rem)] motion-safe:animate-in motion-safe:fade-in motion-safe:duration-150"
+          />
+          <div ref={space} className={compactZone ? 'ms-auto min-w-10 max-w-lg flex-1' : 'contents'}>
+            <div
+              data-shell-header-search
+              data-search-presentation={searchPresentation}
+              className={cn(
+                'relative min-w-0',
+                compactZone
+                  ? icon
+                    ? 'ms-auto size-10 [&_.header-search-trigger]:size-10'
+                    : 'min-h-10 w-full'
+                  : 'col-span-2 col-start-1 row-start-2 min-h-10 w-full lg:col-span-1 lg:col-start-2 lg:row-start-1 [&>[data-header-search]]:min-h-10',
+              )}
+            >
+              {search ?? <ShellSearch presentation={searchPresentation} />}
+            </div>
+          </div>
         </div>
         <div
           data-shell-header-actions
           className={cn(
-            'row-start-1 flex min-w-0 flex-wrap items-center justify-end justify-self-end gap-1',
+            'row-start-1 flex min-w-0 items-center justify-end justify-self-end gap-1',
             compactZone
-              ? 'col-start-4 max-w-[35vw]'
-              : 'col-start-2 max-w-[calc(100vw-4.5rem)] md:max-w-80 lg:col-start-3',
+              ? 'shrink-0 [&_[data-account-unavailable]]:max-w-[min(35vw,18rem)]'
+              : cn(
+                  'col-start-2 flex-wrap md:max-w-80 lg:col-start-3',
+                  zone ? 'max-w-[calc(100vw-7rem)]' : 'max-w-[calc(100vw-4.5rem)]',
+                ),
           )}
         >
           {actions}
@@ -218,9 +272,14 @@ export function ShellTopActions({
             href={signIn}
             aria-label={m.account_sign_in()}
             data-shell-sign-in
-            className={cn(buttonVariants(), 'min-h-9 rounded-full max-sm:px-2.5', compact && 'max-sm:hidden')}
+            className={cn(
+              buttonVariants(),
+              'min-h-9 rounded-full max-sm:px-2.5',
+              compact && 'max-md:size-10 max-md:p-0',
+            )}
           >
-            {m.account_sign_in()}
+            {compact && <LogIn aria-hidden="true" className="md:hidden" />}
+            <span className={compact ? 'hidden md:inline' : undefined}>{m.account_sign_in()}</span>
           </a>
           {account}
         </div>

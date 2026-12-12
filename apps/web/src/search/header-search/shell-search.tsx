@@ -28,7 +28,10 @@ import {
 const Overlay = lazy(loadSearchOverlay);
 
 /** One responsive owner in AppShell. Route filters register their real controls through the provider. */
-export function ShellSearch({ scope, compact = false }: { scope?: SearchScope; compact?: boolean } = {}) {
+export function ShellSearch({
+  scope,
+  presentation = 'responsive',
+}: { scope?: SearchScope; presentation?: 'responsive' | 'icon' | 'field' } = {}) {
   const location = useLocation();
   const navigate = useNavigate();
   const router = useRouter();
@@ -100,8 +103,8 @@ export function ShellSearch({ scope, compact = false }: { scope?: SearchScope; c
   return (
     <HeaderSearch
       keyboardShortcut
-      nativeEntry={!compact && !hydrated && Boolean(headerSearchAction(getLocale(), activeScope))}
-      presentation={compact ? 'icon' : 'responsive'}
+      nativeEntry={presentation === 'responsive' && !hydrated && Boolean(headerSearchAction(getLocale(), activeScope))}
+      presentation={presentation}
       locale={getLocale()}
       history={history}
       loadScopedSuggestions={loadScopedHeaderSuggestions}

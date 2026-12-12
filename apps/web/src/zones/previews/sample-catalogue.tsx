@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react';
 import { sampleHomeLink } from './address';
+import { distinctWorks } from './catalogue-population';
 import { CatalogueFilterForm, type CatalogueSelectField } from '../../search/catalogue-filter-form';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import { PublicResultWindow } from '../../search/public-result-window';
@@ -94,19 +95,34 @@ function catalogueSelect(name: string, filter: Filter, value: string, id?: strin
   };
 }
 
-export function SampleCataloguePage({
-  catalogue,
-  visit,
-  back,
-  detailPath,
-  results: Results = SampleEntries,
-}: {
+/** Register the same complete population for the toolbar link and every catalogue result window. */
+export function sampleCataloguePage(
+  source: SampleCatalogue,
+  options: Pick<SampleCatalogueProps, 'detailPath' | 'results'> = {},
+): SamplePage {
+  const catalogue = { ...source, works: distinctWorks(source.works) };
+  return {
+    title: catalogue.title,
+    catalogue,
+    render: (visit) => <SampleCataloguePage catalogue={catalogue} visit={visit} {...options} />,
+  };
+}
+
+type SampleCatalogueProps = {
   catalogue: SampleCatalogue;
   visit: SampleVisit;
   back?: SampleLink;
   detailPath?: (work: SampleWork) => string;
   results?: ComponentType<{ entries: readonly SampleEntry[] }>;
-}) {
+};
+
+function SampleCataloguePage({
+  catalogue,
+  visit,
+  back,
+  detailPath,
+  results: Results = SampleEntries,
+}: SampleCatalogueProps) {
   const result = catalogueWindow(catalogue, visit.query);
   const origin = new URLSearchParams(visit.homeQuery);
   if (visit.homeAnchor) origin.set('shelf', visit.homeAnchor);

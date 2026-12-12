@@ -6,7 +6,9 @@ focus it, type and submit. A nonce-bound listener tracks whether composition is 
 text. On mount Search adopts the draft and focus on the same field and suppresses suggestions until the
 composition ends. Root hydration removes the listener. After mount below 64rem a compact trigger opens that
 field in a full-screen search surface. A replacement Zone header keeps the same search mount and draft.
-Its icon opens a right-aligned composer on desktop or the full-screen composer on phones. The header waits
+After the local menu fits, the header measures the remaining space. A fitting field shows the actual scoped input
+at every viewport width. A narrower slot gets an icon that opens a right-aligned composer on desktop. Either
+entry opens the full-screen composer on phones. The header waits
 for active search and keyboard focus to leave before switching layouts. Submitting opens results in the same panel
 over the current host page. The query form, the existing filter form and result controls occupy sibling regions.
 

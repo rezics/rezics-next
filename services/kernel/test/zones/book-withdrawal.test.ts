@@ -59,7 +59,7 @@ test('an exhaustive filtered Books window proves one settled withdrawal and refu
       );
       expect(hidden.status, JSON.stringify(hidden.body)).toBe(200);
     };
-    async function visible(expected: string[]) {
+    async function visible(expected: string[], count: number) {
       const read = await page();
       expect(read.status, JSON.stringify(read.body)).toBe(200);
       expect(read.body.classifications).toContainEqual({ ...filter, label: expect.any(String) });
@@ -69,6 +69,7 @@ test('an exhaustive filtered Books window proves one settled withdrawal and refu
         key
       ]!;
       expect(list.body.subjects.map(({ id }) => id)).toEqual(expected);
+      expect(list.body).toHaveProperty('zoneStatistic', { count, relation: 'exact' });
       return { cursor: list.body.next, body: JSON.stringify(read.body) };
     }
     await waitForBookRank(fixture, ids);
@@ -78,12 +79,12 @@ test('an exhaustive filtered Books window proves one settled withdrawal and refu
     const firstEdition = await editions();
     expect(firstEdition.status, JSON.stringify(firstEdition.body)).toBe(200);
     expect(JSON.stringify(firstEdition.body)).toContain(edition.id);
-    const first = await visible(ids.slice(0, 2));
+    const first = await visible(ids.slice(0, 2), 3);
     expect(first.body).toContain(genre.id);
     expect(first.cursor).toBeTruthy();
     await hide(ids[0]!);
     await waitForBookRank(fixture, ids.slice(1));
-    const current = await visible(ids.slice(1));
+    const current = await visible(ids.slice(1), 2);
     expect(current.cursor).toBeNull();
     expect(current.body).not.toContain(ids[0]!);
     expect(current.body).not.toContain(genre.id);

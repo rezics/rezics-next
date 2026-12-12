@@ -415,6 +415,40 @@
   grid-column: 1 / -1;
 }
 
+.siltglass-entry-index {
+  margin-top: 0.875rem;
+  columns: 17rem 3;
+  column-gap: 2rem;
+}
+
+.siltglass-entry-index li {
+  break-inside: avoid;
+  border-bottom: 1px solid var(--silt-line);
+}
+
+.siltglass-entry-index a {
+  display: flex;
+  min-height: 2.75rem;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-block: 0.625rem;
+  color: var(--silt-accent);
+  font-weight: 650;
+}
+
+.siltglass-entry-index a:hover span {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.siltglass-entry-index small {
+  flex-shrink: 0;
+  color: var(--silt-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
 .siltglass-index-sections p {
   margin-top: 0.25rem;
   color: var(--silt-muted);
