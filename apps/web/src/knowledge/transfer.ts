@@ -6,10 +6,16 @@ import {
   type KnowledgeDocumentReceipt,
   type KnowledgePrivateHead,
 } from './private-knowledge';
+import { parseReferenceManifest } from './reference-model';
 
 type CopyRoute = ReturnType<KernelClient['knowledge']['notebooks']>['documents']['$copy']['post'];
-export type KnowledgeCopyBody = Parameters<CopyRoute>[0];
-export type KnowledgeTransferSource = KnowledgeCopyBody['source'];
+type NativeCopy = Parameters<CopyRoute>[0];
+export type KnowledgeTransferSource = NonNullable<ReturnType<typeof parseKnowledgeTransferSource>>;
+export type KnowledgeCopyBody = {
+  source: KnowledgeTransferSource;
+  expectedStructureRevisionId: string;
+  parentPlacementId: string | null;
+};
 type ExportRoute = ReturnType<KernelClient['knowledge']['documents']>['export']['get'];
 export type KnowledgeExportEnvelope = NonNullable<Awaited<ReturnType<ExportRoute>>['data']>;
 export type KnowledgeTransferBinding = Readonly<{ viewer: string; csrfToken: string; credential: string }>;
@@ -27,29 +33,43 @@ export type KnowledgeCopyResult =
   | { state: 'conflict' | 'uncertain' }
   | KnowledgeTransferFailure;
 export type KnowledgeCopyReadback =
-  | { state: 'ready'; head: KnowledgePrivateHead; provenance: KnowledgeExportEnvelope['provenance'] }
+  | { state: 'ready'; head: KnowledgePrivateHead; provenance: NonNullable<ReturnType<typeof parseProvenance>> | null }
   | KnowledgeTransferFailure;
 const record = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const text = (v: unknown, max: number): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
-const digest = (v: unknown) => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
-const representation = (v: unknown) => v === 'public' || v === 'authoring';
+const digest = (v: unknown): v is string => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
 const closed = (v: Record<string, unknown>, keys: string[]) => Object.keys(v).every((key) => keys.includes(key));
-const provenance = (v: unknown): boolean =>
-  record(v) &&
-  closed(v, ['documentId', 'revisionId', 'representation', 'sha256', 'sourceSha256', 'publicationId']) &&
-  isKnowledgeId(v.documentId) &&
-  isKnowledgeId(v.revisionId) &&
-  representation(v.representation) &&
-  digest(v.sha256) &&
-  (v.representation === 'public'
-    ? isKnowledgeId(v.publicationId) && digest(v.sourceSha256)
-    : v.publicationId === undefined && v.sourceSha256 === undefined);
+
+function parseProvenance(value: unknown) {
+  if (!record(value) || !isKnowledgeId(value.documentId) || !isKnowledgeId(value.revisionId) || !digest(value.sha256))
+    return undefined;
+  const revision = { documentId: value.documentId, revisionId: value.revisionId, sha256: value.sha256 };
+  if (value.representation === 'authoring' && closed(value, ['documentId', 'revisionId', 'representation', 'sha256']))
+    return { ...revision, representation: 'authoring' } satisfies KnowledgeExportEnvelope['selection'];
+  if (
+    value.representation === 'public' &&
+    closed(value, ['documentId', 'revisionId', 'representation', 'sha256', 'sourceSha256', 'publicationId']) &&
+    isKnowledgeId(value.publicationId) &&
+    digest(value.sourceSha256)
+  )
+    return {
+      ...revision,
+      representation: 'public',
+      publicationId: value.publicationId,
+      sourceSha256: value.sourceSha256,
+    } satisfies KnowledgeExportEnvelope['selection'];
+  return undefined;
+}
 
 /** HTTP source union: no head/live shortcut, extra account operand or implicit representation upgrade. */
-export function parseKnowledgeTransferSource(value: unknown): KnowledgeTransferSource | null {
+export function parseKnowledgeTransferSource(value: unknown) {
   if (!record(value) || !isKnowledgeId(value.documentId) || !isKnowledgeId(value.revisionId)) return null;
   if (value.representation === 'public' && closed(value, ['representation', 'documentId', 'revisionId']))
-    return { representation: 'public', documentId: value.documentId, revisionId: value.revisionId };
+    return {
+      representation: 'public',
+      documentId: value.documentId,
+      revisionId: value.revisionId,
+    } satisfies NativeCopy['source'];
   if (
     value.representation === 'authoring' &&
     isKnowledgeId(value.accountId) &&
@@ -62,38 +82,15 @@ export function parseKnowledgeTransferSource(value: unknown): KnowledgeTransferS
       notebookId: value.notebookId,
       documentId: value.documentId,
       revisionId: value.revisionId,
-    };
+    } satisfies NativeCopy['source'];
   return null;
-}
-
-function reference(value: unknown): boolean {
-  if (
-    !record(value) ||
-    !closed(value, ['id', 'role', 'sourceBlockId', 'target']) ||
-    !text(value.id, 256) ||
-    !['about', 'cites', 'explains', 'uses', 'inspired-by'].includes(value.role as string) ||
-    (value.sourceBlockId !== undefined && !text(value.sourceBlockId, 256))
-  )
-    return false;
-  const target = value.target;
-  if (target === null) return true;
-  if (!record(target)) return false;
-  if (target.kind === 'subject') return closed(target, ['kind', 'subjectId']) && isKnowledgeId(target.subjectId);
-  if (!isKnowledgeId(target.documentId)) return false;
-  if (target.kind === 'document') return closed(target, ['kind', 'documentId']);
-  return (
-    target.kind === 'revision' &&
-    closed(target, ['kind', 'documentId', 'revisionId', 'sha256', 'blockId']) &&
-    isKnowledgeId(target.revisionId) &&
-    digest(target.sha256) &&
-    (target.blockId === undefined || text(target.blockId, 256))
-  );
 }
 
 /** Validate the HTTP envelope independently of Document, using the native field/cardinality/body limits. */
 export function admitKnowledgeExport(value: unknown, source: KnowledgeTransferSource): boolean {
+  if (!record(value)) return false;
+  const selection = parseProvenance(value.selection);
   if (
-    !record(value) ||
     !closed(value, [
       'version',
       'representation',
@@ -109,12 +106,10 @@ export function admitKnowledgeExport(value: unknown, source: KnowledgeTransferSo
     ]) ||
     value.version !== 'knowledge-document-export-v1' ||
     value.representation !== source.representation ||
-    !provenance(value.selection) ||
-    !record(value.selection) ||
-    value.selection.representation !== source.representation ||
-    value.selection.documentId !== source.documentId ||
-    value.selection.revisionId !== source.revisionId ||
-    (source.representation === 'public' && !isKnowledgeId(value.selection.publicationId)) ||
+    !selection ||
+    selection.representation !== source.representation ||
+    selection.documentId !== source.documentId ||
+    selection.revisionId !== source.revisionId ||
     !text(value.title, 512) ||
     !(value.language === null || text(value.language, 64)) ||
     !text(value.licence, 128) ||
@@ -122,9 +117,8 @@ export function admitKnowledgeExport(value: unknown, source: KnowledgeTransferSo
     value.subjectIds.length > 64 ||
     !value.subjectIds.every(isKnowledgeId) ||
     !Array.isArray(value.references) ||
-    value.references.length > 64 ||
-    !value.references.every(reference) ||
-    !(value.provenance === null || provenance(value.provenance)) ||
+    !parseReferenceManifest(value.references) ||
+    (value.provenance !== null && !parseProvenance(value.provenance)) ||
     !digest(value.sha256)
   )
     return false;
@@ -229,14 +223,10 @@ export async function readKnowledgeCopy(
     .get({ query: { revisionId: receipt.revisionId }, headers: { authorization }, fetch: fetchOptions });
   const read = await admitKnowledgePrivateHead(result.status, result.data, { ...receipt, accountId: viewer });
   if (read.state !== 'ready') return { state: read.state };
-  const document = result.data?.document;
-  if (
-    read.head.revisionId !== receipt.revisionId ||
-    !document ||
-    !(document.provenance === null || provenance(document.provenance))
-  )
-    return { state: 'unavailable' };
-  return { ...read, provenance: document.provenance };
+  const source = result.data?.document.provenance;
+  const provenance = source === null ? null : parseProvenance(source);
+  if (read.head.revisionId !== receipt.revisionId || provenance === undefined) return { state: 'unavailable' };
+  return { ...read, provenance };
 }
 
 export function sealKnowledgeCopy(input: Omit<KnowledgeCopyIntent, 'idempotencyKey'>): KnowledgeCopyIntent {

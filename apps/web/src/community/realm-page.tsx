@@ -714,7 +714,17 @@ function RealmHome({
       locale={locale}
       session={followSession}
       moreActions={homeActions}
-      discussionHref={showViews ? `/${locale}/discussions/new/${page.realm.id}` : undefined}
+      discussion={
+        showViews &&
+        currentReader &&
+        !waitingForReader &&
+        !frozen &&
+        !orphaned &&
+        nativeObservation &&
+        (nativeReader || (followSession === 'signed-out' && page.realm.credentialMode === 'anonymous'))
+          ? { observation: nativeObservation, current: discussionControls.isCurrent }
+          : null
+      }
       discussionWatch={
         showCommunity && page.realm && nativeObservation ? (
           <RealmDiscussionWatch
@@ -751,6 +761,7 @@ function RealmHome({
             participation={participation}
             management={management}
             showDetails={!showViews}
+            current={currentView === 'home'}
             renderName={
               navigation && navigation.view !== 'home'
                 ? (name) => (

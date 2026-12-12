@@ -1,5 +1,6 @@
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { act } from 'react';
+import { realmVisit } from '../src/community/realm-community/views';
 import { m } from '../src/paraglide/messages.js';
 import type { RealmPageNavigation } from '../src/community/realm-community/view-navigation';
 
@@ -114,6 +115,23 @@ for (const path of [named, id]) {
     expect(host.querySelector('a[href*="settings"]')).toBeNull();
   });
 }
+
+test('return addresses keep the selected public page and clear filters on Home', async () => {
+  reader = {};
+  for (const [suffix, view] of [
+    ['?view=tags&tag=translation', 'tags'],
+    ['?view=polls&pollStatus=closed', 'polls'],
+    ['#search-results', 'catalogue'],
+    ['?node=publications&cursor=older', 'publications'],
+    ['?node=characters&cursor=older', 'categories'],
+  ] as const) {
+    await render({ ...realmVisit(named + suffix), polls: true, current: () => true });
+    const selected = host.querySelectorAll('nav [aria-current="page"]');
+    expect(selected).toHaveLength(1);
+    expect(selected[0]!.getAttribute('href')).toBe(`${named}?view=${view}`);
+    expect(host.lastElementChild?.getAttribute('href')).toBe(named);
+  }
+});
 
 test('Polls requires the same live reader and all links recheck their visit before activation', async () => {
   let current = true;

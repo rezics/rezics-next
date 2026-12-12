@@ -181,11 +181,11 @@ the lifetime proof limits above.
 ## Public page composition
 
 On the ID and named routes, lead with the disclosed avatar, Realm name, member count and About link.
-The name is the page heading. On an interior page it links to this Realm's localized Home, clearing the
-previous selection. Starting a discussion, joining and managing a subscription stay in the header.
-Keep Report in the member's actions and authorized management links outside reader navigation. About
-holds the full artwork, introduction, rules and any admitted schedule. Other public destinations reserve
-no banner space.
+The name is the page heading and marks Home as current. On an interior page it links to this Realm's
+localized Home, clearing the previous selection. Starting a discussion, joining and managing a
+subscription stay in the header. Keep Report in the member's actions and authorized management links
+outside reader navigation. About holds the full artwork, introduction, rules and any admitted schedule.
+Other public destinations reserve no banner space.
 
 Following the [forum and reading references](../../../../ref/web/reference-structure.md), put Tags, any
 admitted Polls and, [when configured](realm-catalogue-navigation.md#a-community-visit), Categories
@@ -196,12 +196,21 @@ It may preview up to two published subjects already disclosed by Home. Each open
 Never infer catalogue membership, ordering or totals from that selection. Place reading and About beside
 the list when space permits and after it on a phone.
 
-Interior pages show peers as links with the current destination marked. A named menu opens the other
-group. Keep direct URLs and modified clicks. Recheck the visit before navigation and the same reader's
-poll admission before opening Polls. The Reading menu and its discussion counterpart confer no access.
+Interior pages mark the current destination among peer links, including after a filter change, a shelf
+continuation or a return from a catalogue result. A named menu opens the other group. Keep direct URLs
+and modified clicks. Recheck the visit before navigation and the same reader's poll admission before
+opening Polls. The Reading menu and its discussion counterpart confer no access.
 
-Show Join to visitors who can ask to join. An anonymous activation opens the shared account dialog with the
-current page as the return address. Follow is in the header's [More actions menu](../../../../docs/development/feature-design.md#shared-interface-components).
+A current signed-in reader with admitted participation gets a link to `/discussions/new/$placeId`.
+The composer and All discussions link back to Home by publication place ID, which can resolve to the
+Realm's name. For an anonymous reader, the discussion button opens the shared account dialog with the
+composer as its return address. Withhold the action for denied, unavailable or stale observations.
+
+Join uses its own current `realm:join` advice with the `realm.join` operation. A reader may participate
+without joining, so a denied Join must explain only that restriction. Anonymous Join opens the shared
+account dialog with the current page as its return address.
+
+Follow is in the header's [More actions menu](../../../../docs/development/feature-design.md#shared-interface-components).
 A confirmed follow shows a bell between the discussion and membership actions, with discussion notifications and
 Unfollow in its menu. A current join settles independently of the follow that the same workflow supplies. After join,
 refresh only the current reader's exact Realm follow with up to four point reads. Explicit unfollow

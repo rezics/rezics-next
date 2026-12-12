@@ -1,4 +1,6 @@
 import { useMemo } from 'react';
+import { expect, userEvent, within } from 'storybook/test';
+import { m } from '../paraglide/messages.js';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { PersonalMalImportPage } from '../library/personal-mal-import/page';
 import { MalImportPortContext } from '../library/personal-mal-import/port';
@@ -32,7 +34,7 @@ const question: MalQuestion = {
   scale: { min: 0, max: 20, displayStep: 1 },
 };
 const xml =
-  '<myanimelist><anime><series_animedb_id>42</series_animedb_id><series_title>Illustrative matched series</series_title><my_status>Watching</my_status><my_score>8</my_score><my_tags>A &amp; B,second</my_tags></anime><anime><series_animedb_id>43</series_animedb_id><series_title>Unmatched source title</series_title><my_status>Completed</my_status><my_score>0</my_score></anime></myanimelist>';
+  '<myanimelist><anime><series_animedb_id>42</series_animedb_id><series_title>A Place Further Than the Universe</series_title><my_status>Watching</my_status><my_score>8</my_score><my_tags>A &amp; B,second</my_tags></anime><anime><series_animedb_id>43</series_animedb_id><series_title>The Tatami Galaxy — festival screening with commentary and restored subtitles</series_title><my_status>Completed</my_status><my_score>0</my_score></anime></myanimelist>';
 
 function makePort(navigation?: NavigationState): MalImportPort {
   let lastAfter = 0;
@@ -42,7 +44,7 @@ function makePort(navigation?: NavigationState): MalImportPort {
   const rows: MalPreviewRow[] = [
     {
       ...structuredClone(labelReviewRow),
-      title: 'Illustrative matched series',
+      title: 'A Place Further Than the Universe',
       identifier: { namespace: 'mal_anime', source: 'mal_anime', value: '42' },
       score: { kind: 'value', raw: '8', value: 8, scale: { min: 1, max: 10, step: 1 } },
       role: 'active',
@@ -53,7 +55,7 @@ function makePort(navigation?: NavigationState): MalImportPort {
     {
       ...structuredClone(labelReviewRow),
       index: 1,
-      title: 'Unmatched source title',
+      title: 'The Tatami Galaxy — festival screening with commentary and restored subtitles',
       identifier: { namespace: 'mal_anime', source: 'mal_anime', value: '43' },
       target: null,
       candidates: [],
@@ -308,3 +310,23 @@ export const ScoreConsent: Story = {};
 export const ObservedPreviousAndFirst: Story = { args: { navigation: 'observed' } };
 export const FailedPreviousExactRetry: Story = { args: { navigation: 'failed-previous' } };
 export const RetainedEdgeFirst: Story = { args: { navigation: 'retained-edge' } };
+
+export const XmlIntakeAndReview: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const preview = await canvas.findByRole('button', { name: m.library_mal_upload() });
+    await userEvent.click(preview);
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.library_import_file_choose_or_drop());
+    await userEvent.upload(
+      canvas.getByLabelText(m.library_mal_file_label()),
+      new File([xml], 'animelist.xml', { type: 'text/xml' }),
+    );
+    await userEvent.click(preview);
+    await expect(await canvas.findByText(m.rw_portability_reviewed({ count: 0 }))).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.library_mal_continue_confirm() })).toBeDisabled();
+    await expect(canvas.getByRole('link', { name: m.library_anilist_return_library() })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/library$/),
+    );
+  },
+};

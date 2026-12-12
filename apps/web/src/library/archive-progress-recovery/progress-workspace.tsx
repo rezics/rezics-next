@@ -17,17 +17,25 @@ export function ProgressWorkspace({
   archiveActions: ReactNode;
 }) {
   return (
-    <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+    <div
+      className={
+        plan || operation
+          ? 'grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]'
+          : 'grid min-w-0 max-w-3xl gap-4'
+      }
+    >
       <div className="min-w-0 space-y-4">
         {sourceContext}
         {occurrenceBrowser}
       </div>
-      <div className="min-w-0 space-y-4">
-        {plan}
-        {operation}
-        {restoredSession}
-      </div>
-      {archiveActions ? <div className="min-w-0 lg:col-span-2">{archiveActions}</div> : null}
+      {plan || operation || restoredSession ? (
+        <div className="min-w-0 space-y-4 border-t pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
+          {plan}
+          {operation}
+          {restoredSession}
+        </div>
+      ) : null}
+      {archiveActions ? <div className="min-w-0 lg:col-span-full">{archiveActions}</div> : null}
     </div>
   );
 }

@@ -29,7 +29,7 @@ export { RelativeTime } from './logs-relative-time';
 
 const buttonClass = cn(
   buttonVariants({ variant: 'outline', size: 'sm' }),
-  'h-auto min-h-6 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]',
+  'h-auto min-h-11 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]',
 );
 
 // Private same-owner intent survives a retired read/operation view. This is never authority.
@@ -155,42 +155,40 @@ function PublishLog({
           </Link>
         </p>
       ) : (
-        <Exposure operation="published_log.create">
-          <form className="space-y-3" onSubmit={(event) => void submit(event)}>
-            <label className="block space-y-1">
-              <span className="text-sm font-medium">{m.library_logs_publish_note()}</span>
-              <Textarea
-                aria-label={m.library_logs_publish_note()}
-                maxLength={1000}
-                dir="auto"
-                className="min-h-40 text-base leading-relaxed"
-                readOnly={Boolean(lifetime.intent)}
-                value={lifetime.note}
-                onChange={(event) => {
-                  if (!canHandle()) return;
-                  editPublication(lifetime, event.target.value);
-                }}
-              />
-            </label>
-            {lifetime.failure ? (
-              <p role="alert" className="rounded-lg border border-border bg-card p-3">
-                {lifetime.failure === 'closed'
-                  ? m.platform_closed_message()
-                  : lifetime.failure === 'unavailable'
-                    ? m.library_publication_unknown()
-                    : m.library_logs_write_failed()}
-              </p>
-            ) : null}
-            <Button
-              type="submit"
-              disabled={!!lifetime.flight}
-              size="sm"
-              className="h-auto min-h-6 max-w-full whitespace-normal"
-            >
-              {m.library_logs_publish()}
-            </Button>
-          </form>
-        </Exposure>
+        <form className="max-w-prose space-y-3" onSubmit={(event) => void submit(event)}>
+          <label className="block space-y-1">
+            <span className="text-sm font-medium">{m.library_logs_publish_note()}</span>
+            <Textarea
+              aria-label={m.library_logs_publish_note()}
+              maxLength={1000}
+              dir="auto"
+              className="min-h-40 text-base leading-relaxed"
+              readOnly={Boolean(lifetime.intent)}
+              value={lifetime.note}
+              onChange={(event) => {
+                if (!canHandle()) return;
+                editPublication(lifetime, event.target.value);
+              }}
+            />
+          </label>
+          {lifetime.failure ? (
+            <p role="alert" className="rounded-lg border border-border bg-card p-3">
+              {lifetime.failure === 'closed'
+                ? m.platform_closed_message()
+                : lifetime.failure === 'unavailable'
+                  ? m.library_publication_unknown()
+                  : m.library_logs_write_failed()}
+            </p>
+          ) : null}
+          <Button
+            type="submit"
+            disabled={!!lifetime.flight}
+            size="sm"
+            className="h-auto min-h-11 max-w-full whitespace-normal"
+          >
+            {m.library_logs_publish()}
+          </Button>
+        </form>
       )}
     </details>
   );
@@ -212,7 +210,7 @@ function PublishedLogNote({ note }: { note: string }) {
         type="button"
         variant="ghost"
         size="sm"
-        className="h-auto min-h-6 max-w-full whitespace-normal text-start"
+        className="h-auto min-h-11 max-w-full whitespace-normal text-start"
         aria-expanded={expanded}
         aria-controls={noteId}
         onClick={() => setExpanded((value) => !value)}
@@ -254,11 +252,22 @@ function PublishedLogs({
 
   return (
     <section role="region" aria-labelledby={headingId} className="min-w-0 space-y-3">
-      <h2 id={headingId} className="text-xl font-semibold">
-        {m.library_logs_heading()}
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-x-4">
+        <h2 id={headingId} className="text-xl font-semibold">
+          {m.library_logs_heading()}
+        </h2>
+        <Exposure operation="published_log.list">
+          <Link
+            to="/library/logs"
+            onClick={guardNavigation}
+            className="inline-flex min-h-11 max-w-full items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
+          >
+            {m.library_my_logs_heading()}
+          </Link>
+        </Exposure>
+      </div>
       {page.logs.length ? (
-        <ol className="space-y-3">
+        <ol className="divide-y">
           {page.logs.map((log) => {
             const occurrence = occurrences.get(log.id) ?? 0;
             occurrences.set(log.id, occurrence + 1);
@@ -334,7 +343,9 @@ export function ProgressLogs({
   const page = progress as Extract<ProgressSessionPage, { signedIn: true }>;
   return (
     <>
-      <PublishLog page={page} originating={originating} />
+      <Exposure operation="published_log.create">
+        <PublishLog page={page} originating={originating} />
+      </Exposure>
       <PublishedLogs page={logs} sessionId={page.session.id} search={search} originating={originating} />
     </>
   );

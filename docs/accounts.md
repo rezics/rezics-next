@@ -224,6 +224,12 @@ The [Account Directory](../apps/web/src/stories/account/managed-accounts/account
 [Organization Management](../apps/web/src/stories/account/organizations/organization-management.stories.tsx) stories
 use those pages and their existing management fixtures.
 
+Organization management requires current membership and the exact organization target. Show the viewer's role,
+link back to the original directory window and keep roster and operator windows independent. Filter only the
+displayed roster. A denied roster exposes no rows, filter or cursor. Only a separately projected membership
+action for that organization can open Auth, which rechecks every command and protects the last owner.
+[Resource access](../apps/web/src/accounts/resource-access/README.md#review-and-return) checks its own grant authority.
+
 Settings show supplied name/handle and initials avatar, unnamed if neither exists, Identity unavailable if absent.
 Supplied target/operator/member/responsibility IDs stay selectable in closed detail disclosures. Localized
 back/recovery labels wrap with phone-sized targets. No authority or action-catalogue change.

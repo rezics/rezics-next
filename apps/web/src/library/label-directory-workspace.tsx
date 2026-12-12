@@ -1,7 +1,10 @@
 import type { ReactNode, Ref } from 'react';
+import { cn } from '@rezics/ui/utils';
+import { PersonalToolReturn } from './personal-tool-return';
 
 /** Layout for the private Labels route; page and action behavior stay with its caller. */
 export function LabelDirectoryWorkspace({
+  locale,
   heading,
   prelude,
   description,
@@ -14,6 +17,7 @@ export function LabelDirectoryWorkspace({
   articleRef,
   busy,
 }: {
+  locale: string;
   heading: ReactNode;
   prelude?: ReactNode;
   description?: ReactNode;
@@ -26,28 +30,43 @@ export function LabelDirectoryWorkspace({
   articleRef?: Ref<HTMLElement>;
   busy?: boolean;
 }) {
-  if (state !== undefined)
-    return (
-      <article className="min-w-0 max-w-3xl space-y-6">
-        {heading}
-        {state}
-      </article>
-    );
-
   return (
-    <article ref={articleRef} tabIndex={-1} className="min-w-0 max-w-6xl space-y-8 text-foreground" aria-busy={busy}>
+    <article
+      ref={articleRef}
+      tabIndex={-1}
+      className="mx-auto min-w-0 max-w-5xl space-y-5 text-foreground wrap-anywhere"
+      aria-busy={busy}
+    >
       {prelude}
-      <header className="space-y-3 border-b pb-6">
-        {heading}
+      <header className="space-y-2">
+        <PersonalToolReturn locale={locale} />
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
+          {heading}
+          {privacy}
+        </div>
         {description}
-        {privacy}
       </header>
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(17rem,0.72fr)] lg:gap-8">
-        {directoryTools ? <div className="min-w-0 lg:col-start-1 lg:row-start-1">{directoryTools}</div> : null}
-        {createForm ? <aside className="min-w-0 lg:col-start-2 lg:row-start-1">{createForm}</aside> : null}
-        {feedback ? <div className="min-w-0 space-y-4 lg:col-start-1">{feedback}</div> : null}
-        {catalogue ? <section className="min-w-0 space-y-6 lg:col-start-1">{catalogue}</section> : null}
-      </div>
+      {state !== undefined ? (
+        <div className="max-w-prose space-y-4">{state}</div>
+      ) : (
+        <div
+          className={cn(
+            'grid min-w-0 items-start gap-4',
+            createForm && 'lg:grid-cols-[minmax(0,1fr)_minmax(17rem,0.55fr)] lg:gap-x-8',
+          )}
+        >
+          {directoryTools}
+          {createForm ? (
+            <aside className="min-w-0 border-t pt-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:border-t-0 lg:border-s lg:ps-6 lg:pt-0">
+              {createForm}
+            </aside>
+          ) : null}
+          <section className="min-w-0 space-y-3 lg:col-start-1">
+            {feedback}
+            {catalogue}
+          </section>
+        </div>
+      )}
     </article>
   );
 }
