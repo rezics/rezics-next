@@ -16,7 +16,6 @@ import { pageContext } from '../src/features/pages/page-model';
 import { withComposedCommunity } from '../src/features/pages/subject-community';
 import { ratingsFixtures } from '../src/kernel/fake/ratings';
 import { BookShelfLink } from '../src/books/catalogue/shelf-link';
-import { hostedBookSubjectHref } from '../src/books/reader/address';
 import { LiteraryReader } from '../src/features/catalogue/literary-reader/view';
 import { LiteraryOverviewDestinations } from '../src/features/catalogue/literary-reader/overview';
 import { literaryWorkIdentity } from '../src/features/catalogue/literary-reader/model';
@@ -126,17 +125,6 @@ async function renderPage(
   }
 }
 
-function hostedWorkLink(fixture: ReadingOverviewExample) {
-  const origin = literaryAddress({
-    id: fixture.identity.id,
-    label: fixture.identity.title,
-    context: fixture.page.context,
-    view: 'overview',
-    locale: 'en',
-  });
-  return hostedBookSubjectHref(fixture.identity.id, 'en', undefined, origin).replaceAll('&', '&amp;');
-}
-
 for (const domain of ['book', 'game', 'anime'] as const) {
   test(`${domain} complete Overview leads with one identity, native actions, reading and a bounded review preview`, async () => {
     const { html, fixture } = await renderPage(domain);
@@ -164,7 +152,7 @@ for (const domain of ['book', 'game', 'anime'] as const) {
     expect(community.querySelector('a[href$="/questions"]')?.textContent).toContain(m.subject_questions());
     expect(community.querySelector('[data-view=reviews]')).toBeNull();
     expect(document.querySelectorAll('a[href$="/questions"]')).toHaveLength(1);
-    expect(document.querySelector('[data-slot=view-tabs] [aria-current=page]')).not.toBeNull();
+    expect(document.querySelector(domain === 'book' ? '[data-slot=view-tabs] [aria-selected=true]' : '[data-slot=view-tabs] [aria-current=page]')).not.toBeNull();
     expect(document.querySelector<HTMLDetailsElement>('details[data-slot=reading-overview-tools]')?.open).toBe(false);
     const offered = subjectTabs(fixture.page).map(({ view }) => view);
     expect(offered).toContain('relations');
@@ -180,7 +168,7 @@ for (const domain of ['book', 'game', 'anime'] as const) {
       expect(headline.querySelectorAll('[data-slot=book-rating-mark]')).toHaveLength(5);
       expect(document.querySelector('[data-slot=book-details-disclosure] [data-slot=subject-list]')).not.toBeNull();
       expect(html).toContain('data-slot="literary-overview-destinations"');
-      expect(html).toContain(`href="${hostedWorkLink(fixture)}"`);
+      expect(html).not.toContain('view=catalogues');
       expect(html).toContain('href="/en/library?type=schema%3ABook"');
     } else {
       expect(html).not.toContain('data-slot="subject-list"');
@@ -249,7 +237,7 @@ test('Book Overview keeps admitted bibliography and reading destinations after c
   });
   expect(html).toContain(fixture.identity.title);
   expect(html).toContain('Mira Chen');
-  expect(html).toContain(`href="${hostedWorkLink(fixture)}"`);
+  expect(html).not.toContain('view=catalogues');
   expect(html).toContain(`href="${editions}"`);
   expect(html).toContain(m.literary_grain_unavailable());
   expect(html).not.toContain(retiredLabel);
@@ -431,7 +419,6 @@ test('shelf links preserve admitted names and languages while both literary cons
       locale="en"
       subject={fixture.identity.id}
       label={fixture.identity.title}
-      hostedReader
       shelfType="schema:Book"
       views={[{ view: 'contents' }, { view: 'editions' }, { view: 'relations' }]}
     />,

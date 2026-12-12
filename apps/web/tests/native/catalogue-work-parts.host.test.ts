@@ -2,7 +2,7 @@ import { describe, expect } from 'bun:test';
 import { nativeSuite } from './native-suite.ts';
 import type { Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
-import { subjectHref } from '../../src/subject/subject-href.ts';
+import { subjectHref, subjectViewHref } from '../../src/subject/subject-href.ts';
 import { m } from '../../src/paraglide/messages.js';
 import { candidateContext } from '../../src/subject/candidates.ts';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
@@ -20,14 +20,12 @@ const test = nativeSuite(import.meta.filename, { setupMs: 600_000, testMs: 900_0
 });
 
 async function openWorkParts(page: Page, subject: WorkPartsSubject): Promise<void> {
-  const navigation = await page.goto(`${fixture.stack.web}${subjectHref(subject, 'en').href}`, {
+  const navigation = await page.goto(`${fixture.stack.web}${subjectViewHref(subject, 'en', 'contents')}`, {
     waitUntil: 'domcontentloaded',
   });
   expect(navigation?.status()).toBe(200);
   await hydrate(page);
-  const contents = page.getByRole('link', { name: m.subject_contents(), exact: true });
-  await playExpect(contents).toBeVisible();
-  await contents.click();
+  await page.locator('[data-slot="subject-tools"] > summary').click();
   const editor = page.getByRole('link', { name: m.work_parts_title(), exact: true });
   await playExpect(editor).toBeVisible();
   await editor.click();

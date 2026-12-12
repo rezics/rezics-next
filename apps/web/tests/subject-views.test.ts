@@ -105,12 +105,11 @@ test('the book leads with its reading, keeps secondary views and counts in More,
   expect(nav.getAttribute('aria-label')).toBe(labels.views);
   expect(more.open).toBe(false);
   expect(more.querySelector('summary')?.textContent?.trim()).toBeTruthy();
-  const primary = [...nav.querySelectorAll('a')].filter((link) => !more.contains(link));
-  expect(primary.map((link) => link.getAttribute('href'))).toEqual(
-    ['overview', 'contents', 'reviews'].map((view) => subjectViewHref(book, 'en', view)),
-  );
-  expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
-  expect(primary[0]?.getAttribute('aria-current')).toBe('page');
+  const primary = [...nav.querySelectorAll('[role="tab"]')];
+  expect(primary.map((tab) => tab.getAttribute('data-view'))).toEqual(['overview', 'contents', 'reviews']);
+  expect(primary.every((tab) => !tab.hasAttribute('href'))).toBe(true);
+  expect(nav.querySelectorAll('[aria-selected="true"]')).toHaveLength(1);
+  expect(primary[0]?.getAttribute('aria-selected')).toBe('true');
   for (const view of ['editions', 'relations', 'discussion', 'lists', 'details'] as const) {
     const destination = more.querySelector(`a[href="${subjectViewHref(book, 'en', view)}"]`)!;
     expect(destination.textContent).toContain(labels.names[view]);
@@ -164,7 +163,6 @@ test('incomplete edition counts, concealed community reads and a restricted temp
   }
   const links = restricted.querySelectorAll('nav[data-slot="view-tabs"] a');
   expect([...links].map((link) => link.getAttribute('href'))).toEqual([
-    subjectViewHref(book, 'en', 'overview'),
     subjectViewHref(book, 'en', 'details'),
   ]);
 });

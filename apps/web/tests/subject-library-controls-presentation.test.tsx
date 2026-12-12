@@ -115,6 +115,7 @@ const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider, notifyManager } = await import('@tanstack/react-query');
 const { createMemoryHistory, createRootRoute, createRouter, RouterProvider } = await import('@tanstack/react-router');
 const { SubjectLibrarySlot } = await import('../src/library/subject-slot-view');
+const { BookReadActionContext } = await import('../src/books/reader/book-read-action-context');
 const { m } = await import('../src/paraglide/messages.js');
 const { deLocalizeUrl, localizeUrl } = await import('../src/paraglide/runtime.js');
 const { subjectHref } = await import('../src/subject/subject-href');
@@ -185,11 +186,16 @@ let root: ReturnType<typeof createRoot>;
 let client: InstanceType<typeof QueryClient>;
 let router: ReturnType<typeof createRouter>;
 let props: ComponentProps<typeof SubjectLibrarySlot>;
+let reading: ComponentProps<typeof BookReadActionContext.Provider>['value'] = null;
 let renderProps: ((next: ComponentProps<typeof SubjectLibrarySlot>) => void) | undefined;
 function Journey() {
   const [current, setCurrent] = useState(props);
   renderProps = setCurrent;
-  return <SubjectLibrarySlot {...current} />;
+  return (
+    <BookReadActionContext.Provider value={reading}>
+      <SubjectLibrarySlot {...current} />
+    </BookReadActionContext.Provider>
+  );
 }
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 async function paint(data = props.data) {
@@ -260,6 +266,7 @@ async function openCollections() {
 beforeEach(async () => {
   entries.length = labels.length = pickers.length = prefixes.length = pages.length = restores.length = undos.length = 0;
   props = { subject, locale: 'en', data: baseline() };
+  reading = null;
   renderProps = undefined;
   exposureReads.length = 0;
   actualViewer = 'A';
@@ -346,6 +353,43 @@ async function resolveSearch(query = '') {
     }),
   );
 }
+
+test('Book reading follows the active role and stays separate from editing the shelf', async () => {
+  props = { ...props, presentation: 'book' };
+  const state = {
+    ...baseline(),
+    entry: { subjectId: subject.id, state: 'started', revision: 1, incarnationId: id(10) },
+    entryStateLabel: 'Started',
+    stateOptions: [{ id: 'started', role: 'active', label: { text: 'Started', lang: 'en' } }],
+  } satisfies SubjectLibrarySlotData;
+  const trigger = () => host.querySelector<HTMLButtonElement>('[data-entry-state-trigger]')!;
+  const read = () => host.querySelector<HTMLAnchorElement>('a[data-book-action="read"]');
+  await ready(state);
+  expect(read()).toBeNull();
+  expect(trigger().textContent).toContain('Started');
+  expect(host.querySelector('[data-library-subject-links], [data-public-collections]')).toBeNull();
+
+  let visits = 0;
+  reading = {
+    href: canonical + '/contents',
+    resume: false,
+    onClick(event) {
+      event.preventDefault();
+      visits++;
+    },
+  };
+  await paint();
+  expect(read()?.textContent).toBe(m.book_reader_checkpoint_resume());
+  expect(read()?.getAttribute('href')).toBe(reading.href);
+  await focusOnly([read()!, trigger()]);
+  await act(async () => read()!.click());
+  expect(visits).toBe(1);
+  expect(entries).toHaveLength(0);
+  expect(host.querySelector('[data-entry-state-review-card]')).toBeNull();
+  await act(async () => trigger().click());
+  expect(window.document.querySelector('[role="option"][aria-selected="true"]')?.textContent).toContain('Started');
+  expect(visits).toBe(1);
+});
 
 test.each(['uncertain save', 'lost permission', 'viewer replacement'] as const)(
   'Book shelf continuation retires after %s',

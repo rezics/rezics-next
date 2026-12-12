@@ -6,7 +6,6 @@ import type { SelectedContext } from '@rezics/composition';
 import { m } from '../../../paraglide/messages.js';
 import { literaryAddress } from './navigation';
 import { literaryStyle } from './style';
-import { HostedBookSubjectReaderLink } from '../../../books/reader/route';
 import { BookShelfLink } from '../../../books/catalogue/shelf-link';
 import { formatCount } from '../../count';
 import type { ViewTab } from '../../pages/views';
@@ -21,7 +20,6 @@ export function LiteraryOverviewDestinations({
   context,
   realm,
   anchor = false,
-  hostedReader = false,
   shelfType,
   source,
 }: {
@@ -33,7 +31,6 @@ export function LiteraryOverviewDestinations({
   context?: SelectedContext | null | undefined;
   realm?: string | undefined;
   anchor?: boolean;
-  hostedReader?: boolean;
   shelfType?: string | undefined;
   source?: object;
 }) {
@@ -61,7 +58,7 @@ export function LiteraryOverviewDestinations({
     const tab = views.find(({ view }) => view === destination.view);
     return tab ? [{ ...destination, count: formatCount(tab.count, locale) }] : [];
   });
-  if (!destinations.length && !requestedFocus && !hostedReader && !shelfType) return null;
+  if (!destinations.length && !requestedFocus && !shelfType) return null;
   return (
     <nav
       id={anchor ? 'literary-reader' : undefined}
@@ -83,16 +80,9 @@ export function LiteraryOverviewDestinations({
         </p>
       )}
       <ul className="divide-y divide-border">
-        {(hostedReader || shelfType) && (
+        {shelfType && (
           <li className="flex flex-wrap gap-x-6">
-            {hostedReader && (
-              <HostedBookSubjectReaderLink
-                subjectId={subject}
-                locale={locale}
-                workReturn={literaryAddress({ id: subject, label, locale, view: 'overview', realm, context })}
-              />
-            )}
-            {shelfType && <BookShelfLink locale={locale} type={shelfType} />}
+            <BookShelfLink locale={locale} type={shelfType} />
           </li>
         )}
         {destinations.map(({ view, title, count }) => (

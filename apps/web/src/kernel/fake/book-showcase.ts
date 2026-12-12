@@ -40,6 +40,7 @@ import {
 } from '../fixtures/book-showcase';
 import { atlasAuthorFollowerCount, atlasSimilarBooks } from '../fixtures/book-overview-atlas';
 import type { FakeRoute } from '../fake-modules';
+import { bookFollowRoutes } from './book-follows';
 import { isCatalogueStressSubject } from '../fixtures/book-catalogue-stress';
 import {
   communityCurrentEntry,
@@ -85,7 +86,7 @@ function createBookVisit(scenario: BookScenario) {
       votes.set(id, { units: 17, revision: 1 });
       libraryEntries.set(id, { state: recordedBookState(1)!, revision: 1 });
     }
-  return { scenario, failed: false, followingAtlasAuthor: false, votes, libraryEntries };
+  return { scenario, failed: false, follows: new Set<string>(), votes, libraryEntries };
 }
 type BookVisit = ReturnType<typeof createBookVisit>;
 let selected = createBookVisit('rich');
@@ -535,24 +536,7 @@ const voteAnswer: NonNullable<FakeRoute['story']> = async ({ request, match }) =
 };
 
 export const routes: FakeRoute[] = [
-  ...(['GET', 'PUT', 'DELETE'] as const).map((method): FakeRoute => ({
-    method,
-    path: `/v1/follows/${bookAuthor.id}`,
-    story: ({ request }) => {
-      if (!request.headers.has('authorization')) return { status: 401, code: 'unauthorized' };
-      if (method !== 'GET') selected.followingAtlasAuthor = method === 'PUT';
-      return {
-        status: 200,
-        follow: {
-          targetId: bookAuthor.id,
-          targetType: 'subject',
-          state: selected.followingAtlasAuthor ? 'following' : 'unfollowed',
-          reason: 'explicit',
-          updatedAt: '2026-11-01T00:00:00.000Z',
-        },
-      };
-    },
-  })),
+  ...bookFollowRoutes(isBookShowcase, () => selected.follows),
   {
     method: 'GET',
     path: `/v1/followCounts/subject/${bookAuthor.id}`,

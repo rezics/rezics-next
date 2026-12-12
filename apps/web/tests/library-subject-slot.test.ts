@@ -8,7 +8,8 @@ import { createFakeKernelFetch } from '../src/kernel/fake.ts';
 
 const timeout = 300_000;
 const scopes = ['openid'];
-const subject = fixtures.subjects[0]!;
+// Use a subject whose Library slot includes progress, copies and public collections.
+const subject = fixtures.subjects.find(({ type }) => type === 'schema:Movie')!;
 const subjectId = subject.id;
 const stamp = '2026-04-02T15:04:05.000Z';
 const shelfId = '0192f3a0-6c1e-7b2a-9d4e-000000000101';

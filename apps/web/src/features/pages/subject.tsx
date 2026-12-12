@@ -89,6 +89,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type ComponentProps,
   type ComponentType,
@@ -117,7 +118,8 @@ import { ReadingCommunity } from './reading-community';
 import { SubjectConceptTags, SubjectPurchaseSlot } from './subject-slots';
 import { SubjectGeographyEntry } from '../geography/subject-entry';
 import { BookContentsFormats } from './book-contents-formats';
-import { HostedBookSubjectReaderLink } from '../../books/reader/link';
+import { BookReadActionProvider } from '../../books/reader/subject-action';
+import { BookOverviewTabs, type BookSelection } from './book-overview-tabs';
 import { bookContentsChaptersFragment } from './subject-visit-return';
 import { boundedProfileRelations, profileRelationWindows, type ViewTab } from './views';
 import {
@@ -499,6 +501,7 @@ export function SubjectPage({
   messages,
   link,
   actions,
+  bookActions,
   accountActions,
   nonce,
   renderJsonLd = true,
@@ -560,6 +563,7 @@ export function SubjectPage({
   messages: PageMessages;
   link?: ComponentProps<typeof PageData>['link'];
   actions?: (subject: SubjectActionsInput) => ReactNode;
+  bookActions?: ComponentProps<typeof SubjectMoreActions>['bookActions'];
   accountActions?: ReactNode;
   nonce?: string;
   renderJsonLd?: boolean;
@@ -1227,23 +1231,6 @@ export function SubjectPage({
             ).href,
         }
       : undefined;
-  const bar = viewNavigation ? (
-    <ViewTabs
-      {...viewNavigation}
-      active={view}
-      account={!!page.account}
-      book={!!literarySubject || !!mangaSubject || read?.subject.type === 'schema:Book'}
-      {...(workLanguages.length > 1 && defaultWorkLanguage
-        ? {
-            workLanguage: {
-              choices: workLanguages,
-              current: contentLanguage ?? defaultWorkLanguage,
-              choose: (language: string) => setWorkLanguage({ scope: languageScope, language }),
-            },
-          }
-        : {})}
-    />
-  ) : null;
   const invite =
     overview && invitation && hasOnlyTitle(page) ? (
       <Empty data-slot="invitation" className="bg-muted/40 p-6">
@@ -1368,6 +1355,29 @@ export function SubjectPage({
     </>
   );
   const bookTop = bookOverview && !!composition.header && placesType(composition.header.content, 'SubjectHeader');
+  const [selection, setSelection] = useState<{ source: SubjectPageData; value: BookSelection }>();
+  const selected = selection?.source === page ? selection.value : 'overview';
+  const select = (value: BookSelection) => setSelection({ source: page, value });
+  const contentsTab = useRef<HTMLButtonElement>(null);
+  const bar = viewNavigation ? (
+    <ViewTabs
+      {...viewNavigation}
+      local={bookTop}
+      contentsTab={contentsTab}
+      active={view}
+      account={!!page.account}
+      book={!!literarySubject || !!mangaSubject || read?.subject.type === 'schema:Book'}
+      {...(workLanguages.length > 1 && defaultWorkLanguage
+        ? {
+            workLanguage: {
+              choices: workLanguages,
+              current: contentLanguage ?? defaultWorkLanguage,
+              choose: (language: string) => setWorkLanguage({ scope: languageScope, language }),
+            },
+          }
+        : {})}
+    />
+  ) : null;
   const bookEdition =
     !!read &&
     (literaryGrain(read.subject.type, literaryDefinitions) === 'edition' ||
@@ -1380,7 +1390,6 @@ export function SubjectPage({
     <LiteraryOverviewDestinations
       anchor
       source={page}
-      hostedReader={!bookTop}
       shelfType={literaryDefinitions ? literarySubject.type : undefined}
       subject={literarySubject.id}
       label={subjectPageTitle(page, locale)}
@@ -1393,12 +1402,10 @@ export function SubjectPage({
   const bookLead = bookParts
     ? {
         edition: bookEdition,
-        reader: literarySubject && (
-          <HostedBookSubjectReaderLink subjectId={literarySubject.id} locale={locale} workReturn={literaryReturn} />
-        ),
         menu: read && actions && (
           <SubjectMoreActions
             placement="book-lead"
+            bookActions={bookActions}
             id={read.subject.id}
             canonicalHref={subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale).href}
             verification={verification}
@@ -1671,6 +1678,7 @@ export function SubjectPage({
       {invite}
     </>
   ) : null;
+  const contents = bookTop && viewHref('contents');
   const surface = (
     <DefaultReaderProvider>
       <SubjectArtworkSession locale={locale}>
@@ -1755,7 +1763,22 @@ export function SubjectPage({
                 {...(!page.account && {
                   headerActions: (
                     <>
-                      {renderedActions}
+                      {contents && read && actions ? (
+                        <BookReadActionProvider
+                          subjectId={read.subject.id}
+                          locale={locale}
+                          workReturn={literaryReturn}
+                          contents={contents + bookContentsChaptersFragment}
+                          openContents={() => {
+                            select('chapters');
+                            const tab = contentsTab.current;
+                            tab?.focus({ preventScroll: true });
+                            tab?.scrollIntoView({ block: 'start' });
+                          }}
+                        >
+                          {renderedActions}
+                        </BookReadActionProvider>
+                      ) : renderedActions}
                       {!bookOverview && citationExport}
                     </>
                   ),
@@ -1779,7 +1802,28 @@ export function SubjectPage({
                   ) : (
                     overviewHeader
                   )}
-                  {bookTop && bar}
+                  <BookOverviewTabs
+                    overview={page}
+                    navigation={bookTop ? viewNavigation : undefined}
+                    bar={bar}
+                    selection={selected}
+                    select={select}
+                    render={(panel) => (
+                      <SubjectPage
+                        {...panel}
+                        framed
+                        locale={locale}
+                        messages={messages}
+                        reader={reader ?? defaultReader}
+                        readingAdmission={readingAdmission}
+                        subjectLabel={subjectPageTitle(page, locale)}
+                        {...(verification ? { verification } : {})}
+                        {...(link ? { link } : {})}
+                        {...(relations ? { relations } : {})}
+                        renderJsonLd={false}
+                      />
+                    )}
+                  >
                   {overview && !page.account && read && (
                     <div className="flex min-w-0 flex-wrap gap-2">
                       <a
@@ -1836,13 +1880,13 @@ export function SubjectPage({
                       subjectId={bookRead.subject.id}
                       locale={locale}
                       workReturn={bookContentsReturn}
-                      onlineFirst={
-                        returningToBookChapters ||
-                        ((bookRead.subject.type === 'schema:Book' ||
+                      onlineFirst={returningToBookChapters}
+                      onlineOnly={
+                        (bookRead.subject.type === 'schema:Book' ||
                           bookRead.subject.type === 'schema:PublicationVolume') &&
-                          profileRelationWindows(page).every(
-                            ({ status, rows, next }) => status === 200 && rows.length === 0 && !next,
-                          ))
+                        profileRelationWindows(page).every(
+                          ({ status, rows, next }) => status === 200 && rows.length === 0 && !next,
+                        )
                       }
                       kind={
                         mangaSubject
@@ -2193,6 +2237,7 @@ export function SubjectPage({
                       <SubjectSourcesLink />
                     </>
                   )}
+                  </BookOverviewTabs>
                 </div>
               </PageData>
             </PageHost>

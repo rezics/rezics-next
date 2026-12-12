@@ -82,9 +82,16 @@ export function tabs(element: HTMLElement) {
 }
 export async function atView(context: Context, view: View) {
   await pageReady(context);
-  await waitFor(() =>
-    expect(tabs(context.canvasElement).querySelector('[aria-current="page"]')).toHaveAttribute('data-view', view),
-  );
+  await waitFor(() => {
+    const frame = context.canvasElement.querySelector('[data-slot="subject-frame"]');
+    if (frame) return expect(frame).toHaveAttribute('data-view-page', view);
+    const bar = tabs(context.canvasElement);
+    expect(bar.querySelector('[role="tab"][aria-selected="true"], [aria-current="page"]')).toHaveAttribute('data-view', view);
+    if (bar.querySelector('[role="tab"]') && view !== 'overview') {
+      expect(context.canvasElement.querySelector(view === 'reviews' ? '[data-slot="review-list"]' :
+        '[data-slot="book-contents-formats"], [data-slot="hosted-subject-contents"]')).toBeVisible();
+    }
+  });
 }
 export async function bookReady(context: Context) {
   await atView(context, 'overview');
@@ -115,7 +122,9 @@ export async function bookReady(context: Context) {
 }
 
 export async function visit(context: Context, view: View) {
-  const link = tabs(context.canvasElement).querySelector<HTMLAnchorElement>(`a[data-view="${view}"]`)!;
+  const link = view === 'overview' && context.canvasElement.querySelector('[data-slot="subject-frame"]')
+    ? context.canvasElement.querySelector<HTMLElement>('#subject-heading a')!
+    : tabs(context.canvasElement).querySelector<HTMLElement>(`[data-view="${view}"]`)!;
   const overflow = link.closest('details');
   if (overflow && !overflow.open) await userEvent.click(overflow.querySelector('summary')!);
   await userEvent.click(link);

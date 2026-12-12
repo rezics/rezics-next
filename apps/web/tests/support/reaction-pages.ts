@@ -13,9 +13,13 @@ const clientId = 'rezics-website';
 export const session = '__Host-rezics_session';
 const login = '__Host-rezics_login';
 const resource = 'https://api.rezics.test';
-export const subjectId = fixtures.subjects[0]!.id;
+const subject = fixtures.subjects.find((item) => item.type === 'schema:TVSeries')!;
+const book = fixtures.subjects.find((item) => item.type === 'schema:Book')!;
+export const subjectId = subject.id;
+export const bookId = book.id;
+export const bookPath = `/en/subjects/${bookId}/${slug(book.labels.en!)}`;
 export const subjectReactionReader = 'alice';
-export const subjectPath = `/en/subjects/${subjectId}/${slug(fixtures.subjects[0]!.labels.en!)}`;
+export const subjectPath = `/en/subjects/${subjectId}/${slug(subject.labels.en!)}`;
 export type Call = { method: string; path: string; body: unknown; key: string | null; authorization: string | null };
 export type SubjectKind = 'like' | 'love' | 'laugh' | 'insightful' | 'sad';
 export type SubjectReactionState = {
@@ -255,7 +259,8 @@ export async function createSubjectReactionPages(state: SubjectReactionState = {
         authorization: request.headers.get('authorization'),
       });
       const subjectRead = createFakeKernelFetch(fixtures as never);
-      if (request.method === 'GET' && url.pathname === `/v1/subjects/${subjectId}`) return subjectRead(request);
+      if (request.method === 'GET' && [`/v1/subjects/${subjectId}`, `/v1/subjects/${bookId}`].includes(url.pathname))
+        return subjectRead(request);
       if (request.method === 'POST' && url.pathname === '/v1/pages:read') return subjectRead(request);
       if (url.pathname === `/v1/subjects/${subjectId}/reactions` && request.method === 'GET')
         return json({

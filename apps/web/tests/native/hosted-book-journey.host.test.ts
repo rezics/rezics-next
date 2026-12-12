@@ -224,7 +224,7 @@ async function hostedSignIn(persona: 'alice' | 'bob', returnTo?: string) {
   });
 }
 
-async function saveBookAndOpenChooser(
+async function saveBookAndFindReadAction(
   page: Page,
   control: Pick<HostedBookJourneySeed, 'subjectId' | 'subjectTitle' | 'author' | 'member'>,
   locale: Locale,
@@ -264,19 +264,22 @@ async function saveBookAndOpenChooser(
   expect(memberEntry.data?.libraryEntry).toMatchObject({ subjectId: control.subjectId, state: planned.id });
   expect(authorEntry.status).toBe(404);
 
-  await followHostedBooksLink(page, control.subjectId, locale);
+  return bookReadAction(page, control.subjectId, locale);
 }
 
-async function followHostedBooksLink(page: Page, subjectId: string, locale: Locale) {
-  const reader = page
+async function bookReadAction(page: Page, subjectId: string, locale: Locale) {
+  const link = page
     .locator('[data-slot="subject-primary-actions"]')
-    .getByRole('link', { name: m.book_reader_open_books({}, { locale }), exact: true });
-  const chooser = new URL((await reader.getAttribute('href')) ?? '', page.url());
-  expect(chooser.origin).toBe(new URL(stack.web).origin);
-  expect(chooser.pathname).toBe(`/${locale}/books/${subjectId}/read`);
-  expect(chooser.searchParams.get('view')).toBe('catalogues');
-  await reader.click();
-  await page.waitForURL(chooser.href, { waitUntil: 'domcontentloaded' });
+    .getByRole('link', { name: m.book_subject_read({}, { locale }), exact: true });
+  const chapter = new URL((await link.getAttribute('href')) ?? '', page.url());
+  expect(chapter.origin).toBe(new URL(stack.web).origin);
+  expect(chapter.searchParams.get('view')).toBe('chapter');
+  expect(chapter.searchParams.get('catalogueReturn')).toBe('1');
+  expect(chapter.searchParams.get('subject')).toBe(subjectId);
+  const workReturn = chapter.searchParams.get('workReturn');
+  expect(workReturn).toBeTruthy();
+  expect(new URL(workReturn!, page.url()).pathname).toBe(new URL(page.url()).pathname);
+  return link;
 }
 
 nativeTest(
@@ -298,7 +301,6 @@ nativeTest(
     const unrelatedId = unrelated.data.subject.id;
     const page = pageFrom(await hostedSignIn('bob'));
     const locale = 'zh-Hant';
-    const chapter = control.chapterTitle;
     const exactBody = page.getByText(documentText(control.chapter.body), { exact: true });
     const action = page.getByRole('button', { name: '討論', exact: true });
     const unavailable = page.getByRole('status').filter({ hasText: '來源目前無法提供此導覽資訊。' });
@@ -312,16 +314,13 @@ nativeTest(
         .map(({ url }) => url.split('?')[0])
         .filter((path) => path === `/v1/subjects/${id}` || path === `/v1/subjects/${id}/hostedCatalogues`);
     try {
-      await saveBookAndOpenChooser(page, control, locale);
+      const read = await saveBookAndFindReadAction(page, control, locale);
+      const overviewReads = (await trace()).length;
+      await read.click();
       await hydrate(page);
-      const book = page.getByRole('link', { name: control.opening.title, exact: true });
-      await book.waitFor({ state: 'visible' });
-      const chooserReads = (await trace()).length;
-      await book.click();
-      await page.getByRole('link', { name: `閱讀章節 · ${chapter}`, exact: true }).click();
       await exactBody.waitFor({ state: 'visible' });
       await action.waitFor({ state: 'visible' });
-      expect(subjectReads((await trace()).slice(chooserReads), control.subjectId)).toEqual([]);
+      expect(subjectReads((await trace()).slice(overviewReads), control.subjectId)).toEqual([]);
       const chapterUrl = new URL(page.url());
       expect(chapterUrl.pathname).toBe(`/${locale}/books/${control.catalogueId}/read`);
       expect(chapterUrl.searchParams.get('catalogueReturn')).toBe('1');
@@ -1329,8 +1328,6 @@ nativeTest(
         const href = subjectViewHref({ id: subjectId, label: subjectTitle }, locale, 'overview');
         await reader.goto(new URL(href, stack.web).href, { waitUntil: 'domcontentloaded' });
         await hydrate(reader);
-        await followHostedBooksLink(reader, subjectId, locale);
-        await hydrate(reader);
       };
       const listing = () => anonymous.subjects({ id: subjectId }).hostedCatalogues.get({ query: { limit: '20' } });
       const assertUnlisted = async () => {
@@ -1342,13 +1339,16 @@ nativeTest(
       await assertUnlisted();
       expect((await anonymous.posts({ id: catalogueId }).get()).status).toBe(404);
       await openSubjectBooks();
+      const overview = reader.url();
+      await reader.locator('[role="tab"][data-view="contents"]').click();
       await reader
-        .getByRole('heading', { name: m.book_reader_catalogues_heading({}, options), exact: true })
-        .waitFor({ state: 'visible' });
-      await reader
+        .locator('[data-slot="hosted-subject-contents"]')
         .getByRole('status')
         .filter({ hasText: m.book_reader_catalogues_empty({}, options) })
         .waitFor({ state: 'visible' });
+
+      expect(new URL(reader.url()).pathname).toBe(new URL(overview).pathname);
+      expect(await reader.locator('[data-book-action="read"]').count()).toBe(0);
 
       await addChapterFromPicker(page, chapterTitle, chapter.title);
       const structure = await readStructure(author, catalogueId);
@@ -1397,14 +1397,7 @@ nativeTest(
       await assertPublishedBody(anonymous, catalogueId, release, occurrenceId, chapter);
 
       await openSubjectBooks();
-      await reader
-        .getByRole('link', { name: title, exact: true })
-        .and(reader.locator(`[data-book-catalogue="${catalogueId}"]`))
-        .click();
-      await reader
-        .locator(`[data-occurrence="${occurrenceId}"]`)
-        .getByRole('link', { name: `Read chapter · ${chapterTitle}`, exact: true })
-        .click();
+      await (await bookReadAction(reader, subjectId, locale)).click();
       await reader.waitForURL((url) => url.searchParams.get('bodyRevision') === revisionId);
       await reader.getByRole('heading', { name: chapterTitle, exact: true }).waitFor({ state: 'visible' });
       await reader
@@ -2594,10 +2587,9 @@ nativeTest(
                 expect(title).toBe(seed!.opening.title);
                 const member = await hostedSignIn('bob');
                 const reader = pageFrom(member);
-                await saveBookAndOpenChooser(reader, seed!, 'en');
+                const read = await saveBookAndFindReadAction(reader, seed!, 'en');
+                await read.click();
                 await hydrate(reader);
-                await reader.getByRole('link', { name: title, exact: true }).click();
-                await reader.getByRole('link', { name: `Read chapter · ${chapterOneTitle}`, exact: true }).click();
                 await reader
                   .getByRole('heading', { name: chapterOneTitle!, exact: true })
                   .waitFor({ state: 'visible' });
@@ -3020,24 +3012,24 @@ nativeTest(
     }
 
     await ownerPage.close();
-    const discoveryPath = `/en/books/${encodeURIComponent(control.subjectId)}/read?view=catalogues`;
+    const discoveryPath = subjectViewHref({ id: control.subjectId, label: control.subjectTitle }, 'en', 'overview');
     const memberJourney = await hostedSignIn('bob', discoveryPath);
     const memberPage = pageFrom(memberJourney);
     await memberPage.setViewportSize({ width: 1280, height: 900 });
     const discovery = await journal.run(
       'member opens the control through current Book subject discovery',
       async () => {
-        const { index, title: catalogueTitle } = await findCurrentCatalogue(
+        const { index } = await findCurrentCatalogue(
           control!.member,
           control!.subjectId,
           control!.catalogueId,
           currentReleaseRevisionId!,
         );
-        // Auth may have rendered the chooser before native Subject discovery settled.
+        // Auth may have rendered the overview before native Subject discovery settled.
         await memberPage.goto(new URL(discoveryPath, stack.web).href, { waitUntil: 'domcontentloaded' });
         await hydrate(memberPage);
-        await memberPage.getByRole('link', { name: catalogueTitle, exact: true }).click();
-        await memberPage.getByRole('link', { name: `Read chapter · ${control.chapterTitle}`, exact: true }).click();
+        const read = await bookReadAction(memberPage, control.subjectId, 'en');
+        await read.click();
         await memberPage.getByRole('heading', { name: control.chapterTitle, exact: true }).waitFor({
           state: 'visible',
         });

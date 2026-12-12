@@ -162,8 +162,8 @@ Subject chooser for the same signed-in account needs no second fetch when the sh
 identity. A mounted reader binds a stricter credential lifetime. The first session observation retires a
 pending body or contents read and the shell reopens that visit with the observed session. Failures,
 anonymous reads and a different account always retain the refresh. Navigation and Retry use fresh disclosure.
-The default catalogue visit is the current public publication's root contents. Subject discovery uses the same
-route with `view=catalogues`; its path ID is then the Subject ID. It calls the generated
+The default catalogue visit is the current public publication's root contents. The standalone publication chooser uses
+the same route with `view=catalogues` and the Subject ID in the path. It calls the generated
 `subjects({id}).hostedCatalogues.get` once with `includeTitle=1`, `limit=20` and the original optional opaque cursor
 on initial, continuation and Retry reads. The subject chooser links back to the current work without a selection read
 or additional initial request. Published choices are full-width touch rows. Empty and sparse windows retain More
@@ -387,16 +387,22 @@ two chapters, Contents and the selected chapter again. A withdrawn earlier versi
 
 ### Chapter contents and publication selection
 
+Book Overview opens a readable saved chapter through **Continue reading** or the first unambiguous chapter
+through **Read**. When the reader needs to choose a publication or part, the action selects Web in the book’s
+Contents tab. A plain Book with an empty native outline shows its hosted list directly. Where both formats are
+available, Parts and Web switch between them.
+
 The reader outline and the Subject Contents tab use [ChapterContentsList](chapter-contents-list.tsx) for occurrence
-rows, unavailable states and branch disclosure. The shared control keeps keyboard focus on the trigger and follows
-text direction for the horizontal arrows. Enter and Space use ordinary button activation. A row can contain both a
-chapter destination and a separate branch trigger. Each caller supplies its own exact links, admitted text, selected
-occurrence and branch actions. Disclosure adds no requests of its own.
+rows and unavailable states. In the reader, a row can contain a chapter link and a separate disclosure that keeps
+focus on its trigger. In the Subject tab, entering a volume or part replaces the list in place and focuses the
+first available row. The parent and **All contents** controls restore the original window and focus the part just
+left. Each step retains only the parent title, occurrence ID and pagination position. Enter and Space activate
+buttons. The forward and back arrow keys follow text direction.
 
 | Priority | Reader task and production caller                                                             | Current contract and coverage                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | -------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1        | Find a chapter in `BookOutlineView` at `/books/$id/read`                                      | Keep the reader's selected occurrence, local windows, exact continuation and requester focus. [Hosted Book Reader stories](../../stories/book/reader/hosted-book-reader.stories.tsx) use the same reader.                                                                                                                                                                                                                                                   |
-| 1        | Browse Web chapters or expand Chapters under a published volume using `HostedSubjectContents` | `BookContentsFormats` routes Book, BookSeries and Manga to this component. Literary and Manga volume rows also reach it through `VolumeContents`. One child branch per level opens on demand. Each request replaces one at-most-20-row window, while depth stays bounded at 16. [The Meridian Register](../../stories/book/works/the-meridian-register.stories.tsx) covers a 1,000-chapter series, an inline published volume and its standalone Book page. |
+| 1        | Browse Web chapters or expand Chapters under a published volume using `HostedSubjectContents` | `BookContentsFormats` routes Book, BookSeries and Manga to this component. Literary and Manga volume rows also reach it through `VolumeContents`. Each step reads one window of up to 20 rows. Depth stays bounded at 16. [The Meridian Register](../../stories/book/works/the-meridian-register.stories.tsx) covers a 1,000-chapter series, an inline published volume and its standalone Book page. |
 | 2        | Choose a hosted publication from the reader route or inline on a Subject                      | [BookPublicationsList](book-publications-list.tsx) renders both discovery windows in source order. The reader route supplies canonical links and an exact chooser return. Inline choices expose their pressed state and load one root branch. A sole publication on an exhaustive first page opens inline automatically. Empty and sparse discovery windows still follow the supplied cursor.                                                               |
 | Retain   | Select a chapter language or reopen a saved position                                          | The reader's bounded language selector and exact Library checkpoint own separate actions. Changing language mints an exact body address. Resuming uses the saved publication, occurrence, body and private block position.                                                                                                                                                                                                                                  |
 | Retain   | Discover a bibliographic edition or open a purchased fixed document                           | The [literary catalogue](../../features/catalogue/literary-reader/README.md) owns semantic Editions windows and comparison. [ContentEditionReader](../../content-editions/edition-view.tsx) serves the exact protected document and Commerce return from `/editions/$id`. Its [Storybook states](../../stories/content/editions/content-edition.stories.tsx) use the same reader.                                                                           |
@@ -404,9 +410,9 @@ occurrence and branch actions. Disclosure adds no requests of its own.
 Inline chapter links carry the immutable publication, occurrence, exact source revision and digest plus the originating
 branch parent and cursor. A chapter shared across a series and a volume keeps two occurrence IDs. The volume's
 standalone and nested Contents callers use the same volume placement. The reader's Contents action returns to the
-exact branch window. Browser Back returns to the Subject page. For an explicit Back to work link, Subject Details
-supplies the admitted public visit address as `workReturn` on `BookContentsFormats`, `VolumeContents` and
-`HostedBookSubjectReaderLink`. An admitted online reader visit validates the address through the existing Subject
+exact branch window. Browser Back returns to the Subject page. For an explicit Back to work link, the book’s
+primary action, `BookContentsFormats` and `VolumeContents` supply the admitted public visit address as `workReturn`.
+An admitted online reader visit validates the address through the existing Subject
 return grammar and retains the originating locale, cursor and row focus across interface language changes. That
 address travels independently of `returnParent`, `returnCursor` and chooser return. The Subject route checks access
 again on return. An invalid work return is discarded and the exact chapter can still open. Studio supplies exact
@@ -414,7 +420,7 @@ public release links from its publication surface. The reader uses Shell context
 checkpoints through their installed ports.
 
 [ContentsPagination](contents-pagination.tsx) renders Previous, First, More and Retry for the reader outline,
-the inline Subject tree and both publication choosers. The route supplies links with exact continuation addresses.
+the inline Subject list and both publication choosers. The route supplies links with exact continuation addresses.
 Inline windows supply buttons and retain their existing load, retry and focus ownership. The reader outline keeps
 its requesting-row focus marker. The controls wrap and use a 44-pixel minimum target height on narrow screens.
 

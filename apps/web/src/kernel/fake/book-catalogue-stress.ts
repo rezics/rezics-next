@@ -12,11 +12,24 @@ import {
   type CatalogueStressSeries,
 } from '../fixtures/book-catalogue-stress';
 import { isBookShowcase } from '../fixtures/book-showcase';
-import { isClassicBookSubject } from '../fixtures/classic-books';
+import { classicBook, classicFixtureId, classicSummary, isClassicBookSubject } from '../fixtures/classic-books';
+import redChamberContents from '../../../../../fixtures/literature/red-chamber-contents.json';
+import accounts from '../recorded/accounts.json';
+import { storyAccountId } from './identities';
 import type { FakeRoute } from '../fake-modules';
 
+const chamberId = classicBook('dream-of-the-red-chamber').id;
+const chamber = {
+  id: chamberId,
+  kind: 'classic',
+  label: classicSummary(chamberId).label.value,
+  volumeCount: 1,
+  chaptersPerVolume: redChamberContents.chapters.length,
+} as const;
+const language = (request: Request) => request.headers.get('accept-language')?.split(',')[0]?.trim() ?? 'en';
+
 type Catalogue = {
-  series: CatalogueStressSeries;
+  series: CatalogueStressSeries | typeof chamber;
   volume: number | null;
   subject: string;
   revision: HostedRevision;
@@ -33,10 +46,10 @@ function range(start: number, length: number) {
   return Array.from({ length }, (_, index) => start + index);
 }
 
-const catalogues = catalogueStressSeries.flatMap((series, seriesIndex) =>
-  range(0, series.volumeCount + 1).map((volume): Catalogue => {
+const catalogues = [...catalogueStressSeries, chamber].flatMap((series, seriesIndex) =>
+  range(0, series.kind === 'classic' ? 1 : series.volumeCount + 1).map((volume): Catalogue => {
     const index = seriesIndex * 30 + volume;
-    const subject = volume ? catalogueStressVolumeSubject(series, volume) : series;
+    const subject = volume && series.kind !== 'classic' ? catalogueStressVolumeSubject(series, volume) : series;
     return {
       subject: subject.id,
       series,
@@ -128,13 +141,16 @@ type ChapterBody = {
 };
 const generatedChapters = new Map<string, Promise<ChapterBody>>();
 
-function chapterBody(series: CatalogueStressSeries, number: number): Promise<ChapterBody> {
+function chapterBody(series: Catalogue['series'], number: number): Promise<ChapterBody> {
   const key = `${series.kind}:${number}`;
   const existing = generatedChapters.get(key);
   if (existing) return existing;
   const create = async (): Promise<ChapterBody> => {
-    const offset = series.kind === 'novel' ? 0 : 2_000;
-    const text = `This is generated chapter ${number} of ${series.label}, a catalogue stress-test fixture.`;
+    const offset = { novel: 0, manga: 2_000, classic: 4_000 }[series.kind];
+    const text =
+      series.kind === 'classic'
+        ? `Reading sample for chapter ${number}. In the courtyard, a breeze turned the pages of an open book. A petal settled between the leaves and kept the reader’s place.`
+        : `This is generated chapter ${number} of ${series.label}, a catalogue stress-test fixture.`;
     const canonical = serializeDocument({
       version: documentVersion,
       profile: 'text',
@@ -173,14 +189,17 @@ function chapterBody(series: CatalogueStressSeries, number: number): Promise<Cha
   return generated;
 }
 
-async function occurrence(catalogue: Catalogue, placement: Placement): Promise<HostedOccurrence> {
+async function occurrence(catalogue: Catalogue, placement: Placement, request: Request): Promise<HostedOccurrence> {
   const slot = { occurrenceId: placement.id, parentId: placement.parent, position: placement.ordinal };
   return placement.kind === 'part'
     ? { ...slot, kind: 'part', title: placement.title, target: null, availability: 'available' }
     : {
         ...slot,
         kind: 'chapter',
-        title: catalogueStressChapterTitle(catalogue.series, placement.chapter),
+        title:
+          catalogue.series.kind === 'classic'
+            ? classicSummary(classicFixtureId(chamberId, 600 + placement.chapter - 1), language(request)).label.value
+            : catalogueStressChapterTitle(catalogue.series, placement.chapter),
         target: (await chapterBody(catalogue.series, placement.chapter)).target,
         availability: 'available',
       };
@@ -200,12 +219,18 @@ function publication(catalogue: Catalogue) {
   return identity;
 }
 
-const discovery: NonNullable<FakeRoute['story']> = ({ match }) => {
+function revisionFor(catalogue: Catalogue, request: Request) {
+  return catalogue.series.kind === 'classic'
+    ? { ...catalogue.revision, title: classicSummary(chamberId, language(request)).label.value }
+    : catalogue.revision;
+}
+
+const discovery: NonNullable<FakeRoute['story']> = ({ match, request }) => {
   const subjectId = match?.[1];
   if (!subjectId || (!isBookShowcase(subjectId) && !isClassicBookSubject(subjectId))) return;
   const catalogue = catalogueBySubject.get(subjectId);
   const items: HostedDiscoveryPage['items'] = catalogue
-    ? [{ ...catalogue.revision, kind: 'publication', threadId: catalogue.threadId }]
+    ? [{ ...revisionFor(catalogue, request), kind: 'publication', threadId: catalogue.threadId }]
     : [];
   return { status: 200, subjectId, items, nextCursor: null };
 };
@@ -242,7 +267,7 @@ const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request
   )
     return { status: 404, code: 'not_found' };
 
-  if (!path) return { status: 200, ...catalogue.revision };
+  if (!path) return { status: 200, ...revisionFor(catalogue, request) };
   const identity = publication(catalogue);
   const placed = cataloguePlacements(catalogue);
 
@@ -264,7 +289,9 @@ const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request
     return {
       status: 200,
       ...identity,
-      items: await Promise.all(branch.slice(start, start + limit).map((placement) => occurrence(catalogue, placement))),
+      items: await Promise.all(
+        branch.slice(start, start + limit).map((placement) => occurrence(catalogue, placement, request)),
+      ),
       nextCursor: start + limit < branch.length ? nextCursor(catalogue, parent, start + limit) : null,
     };
   }
@@ -277,12 +304,12 @@ const readPublication: NonNullable<FakeRoute['story']> = async ({ match, request
     return {
       status: 200,
       ...identity,
-      items: index >= 0 && adjacent ? [await occurrence(catalogue, adjacent)] : [],
+      items: index >= 0 && adjacent ? [await occurrence(catalogue, adjacent, request)] : [],
       nextCursor: null,
     };
   }
 
-  const row = await occurrence(catalogue, placement);
+  const row = await occurrence(catalogue, placement, request);
   if (operation === 'metadata') return { status: 200, ...identity, occurrence: row };
   if (operation === 'languages') return { status: 200, ...identity, occurrenceId, items: [], nextCursor: null };
   if (placement.kind !== 'chapter') return { status: 404, code: 'not_found' };
@@ -315,12 +342,14 @@ export function prepareStressCheckpoint() {
 }
 
 const readCheckpoint: NonNullable<FakeRoute['story']> = async ({ request }) => {
-  if (!checkpointFixture || request.headers.get('authorization') !== 'Bearer recorded-story-token') return;
+  if (request.headers.get('authorization') !== 'Bearer recorded-story-token') return;
   const subjectId = new URL(request.url).searchParams.get('subjectId');
-  if (subjectId !== novelCatalogueStress.id) return;
+  if (subjectId === chamberId) {
+    if (storyAccountId() !== accounts.accounts[0]!.id) return;
+  } else if (subjectId !== novelCatalogueStress.id || !checkpointFixture) return;
   const catalogue = catalogueBySubject.get(subjectId)!;
   const chapter = cataloguePlacements(catalogue).chapters[stressCheckpointChapter - 1]!;
-  const metadata = await occurrence(catalogue, chapter);
+  const metadata = await occurrence(catalogue, chapter, request);
   if (metadata.kind !== 'chapter' || metadata.availability !== 'available' || !('postId' in metadata.target)) return;
 
   return {

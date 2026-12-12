@@ -117,12 +117,15 @@ export function BookOverviewLead({
         )}
       >
         {identity}
+        {menu && (
+          <div
+            data-slot="book-more-actions"
+            className="contents [&_[data-slot=content-action-trigger]]:absolute [&_[data-slot=content-action-trigger]]:end-0 [&_[data-slot=content-action-trigger]]:top-0"
+          >
+            {menu}
+          </div>
+        )}
       </div>
-      {menu && (
-        <div data-slot="book-more-actions" className="absolute end-0 top-0">
-          {menu}
-        </div>
-      )}
       <div
         data-slot="book-cover-rail"
         className="contents lg:sticky lg:top-[calc(var(--shell-header-height,4rem)+1rem)] lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:grid lg:min-w-0 lg:items-start lg:gap-4 lg:self-start lg:has-[details[open]]:static"

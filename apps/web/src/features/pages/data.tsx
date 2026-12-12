@@ -152,7 +152,7 @@ type Options = {
   literaryOverview?: boolean;
   software?: SoftwareOverviewReading | undefined;
   gameLead?: ReturnType<typeof pageText> | undefined;
-  bookLead?: { body: ReactNode; edition: boolean; reader: ReactNode; menu: ReactNode } | undefined;
+  bookLead?: { body: ReactNode; edition: boolean; menu: ReactNode } | undefined;
   propertyLabels?: Record<string, { labels?: Record<string, string> }> | undefined;
   headerActions?: ReactNode;
   editionTranslator?: EditionTranslatorScope;
@@ -531,7 +531,6 @@ function subjectHeader(read: SubjectRead, creators: Creator[], date: ReactNode, 
         actions={
           <>
             {headerActions}
-            {options.bookLead.reader}
             <details className="group hidden min-w-0 has-[[data-slot=subject-purchase]:not(:empty)]:block">
               <NativeDisclosureSummary className="flex min-h-11 w-full cursor-pointer list-none items-center justify-center gap-2 rounded-md border px-3 py-2 text-center text-sm font-medium wrap-anywhere marker:content-none focus-visible:outline-2 focus-visible:outline-ring">
                 {m.subject_purchase_heading({}, { locale: options.locale as never })}

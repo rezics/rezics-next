@@ -10,6 +10,7 @@ export function BookContentsFormats({
   locale,
   kind,
   onlineFirst = false,
+  onlineOnly = false,
   workReturn,
   children,
 }: {
@@ -17,21 +18,24 @@ export function BookContentsFormats({
   locale: string;
   kind: BookContentsFormat;
   onlineFirst?: boolean;
+  onlineOnly?: boolean;
   workReturn?: string | undefined;
   children: ReactNode;
 }) {
+  const chapters = <HostedSubjectContents subjectId={subjectId} locale={locale} workReturn={workReturn} />;
+  if (onlineOnly && kind === 'book') return chapters;
   const options = { locale: locale as never };
   const published =
     kind === 'manga'
       ? m.book_contents_manga_volumes({}, options)
       : kind === 'series'
         ? m.book_contents_published_volumes({}, options)
-        : m.subject_contents({}, options);
+        : m.manga_reader_parts({}, options);
   const online = kind === 'manga' ? m.book_contents_manga_chapters({}, options) : m.book_contents_web({}, options);
 
   return (
     <section data-slot="book-contents-formats" className="min-w-0 space-y-5">
-      <Tabs defaultValue={onlineFirst ? 'chapters' : 'volumes'} className="min-w-0 gap-5">
+      <Tabs defaultValue={onlineFirst || onlineOnly ? 'chapters' : 'volumes'} className="min-w-0 gap-5">
         <TabsList
           aria-label={m.subject_contents({}, options)}
           className="h-auto max-w-full flex-wrap justify-start p-1"
@@ -47,7 +51,7 @@ export function BookContentsFormats({
           {children}
         </TabsContent>
         <TabsContent value="chapters" className="min-w-0">
-          <HostedSubjectContents subjectId={subjectId} locale={locale} workReturn={workReturn} />
+          {chapters}
         </TabsContent>
       </Tabs>
     </section>

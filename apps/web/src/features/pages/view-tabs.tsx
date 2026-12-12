@@ -1,6 +1,7 @@
+import { TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { View } from '@rezics/composition';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type Ref } from 'react';
 import { Check, ChevronDown, Languages } from 'lucide-react';
 import { languageName } from '../../subject/language';
 import { m } from '../../paraglide/messages.js';
@@ -110,12 +111,16 @@ function readerLinks(tabs: readonly ViewTab[], book: boolean) {
 
 export function ViewTabs({
   active,
+  local = false,
+  contentsTab,
   book = false,
   account = false,
   workLanguage,
   ...navigation
 }: ViewNavigation & {
   active: View;
+  local?: boolean;
+  contentsTab?: Ref<HTMLButtonElement>;
   book?: boolean;
   account?: boolean;
   workLanguage?: { choices: readonly string[]; current: string; choose(language: string): void };
@@ -143,9 +148,30 @@ export function ViewTabs({
     <nav aria-label={labels.views} data-slot="view-tabs" className={barClass}>
       <div className="flex min-w-0 items-stretch">
         <div ref={bar} className={account ? 'min-w-0 flex-1 overflow-x-auto overscroll-x-contain' : 'min-w-0 flex-1'}>
+          {local ? (
+            <TabsList
+              variant="line"
+              aria-label={labels.views}
+              className="min-h-11 w-full justify-start p-0 @lg:w-fit"
+            >
+              {primary.map(({ view, count }) => (
+                <TabsTrigger
+                  key={view}
+                  ref={view === 'contents' ? contentsTab : undefined}
+                  data-view={view}
+                  value={view}
+                  className="min-h-11 min-w-0 scroll-mt-[var(--shell-header-height,4rem)] flex-col gap-y-0.5 rounded-none px-1 text-center whitespace-normal wrap-anywhere after:bottom-0 @lg:flex-row @lg:px-3"
+                >
+                  {labels.names[view]}
+                  {count && <span data-slot="count" className="text-xs tabular-nums">{formatCount(count, locale)}</span>}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          ) : (
           <ul className={account ? 'flex w-max min-w-full flex-nowrap' : 'flex min-w-0 items-stretch'}>
             {primary.map((tab) => destination(navigation, active, tab, account ? 'account' : 'reader'))}
           </ul>
+          )}
         </div>
         {(secondary.length > 0 || workLanguage) && (
           <details

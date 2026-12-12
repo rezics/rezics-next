@@ -1,4 +1,4 @@
-import type { CompositionDocument, View } from '@rezics/composition';
+import { literaryReaderType, type CompositionDocument, type View } from '@rezics/composition';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { Map as MapIcon } from 'lucide-react';
@@ -794,7 +794,7 @@ export const loadZoneSubjectPersonal = createServerFn({ method: 'GET', strict: f
             data.subjectType,
           )
         : Promise.resolve<SubjectLibrarySlotData | undefined>(undefined),
-      data.overview
+      data.overview && !literaryReaderType(data.subjectType ?? '')
         ? loadSubjectReactions(client, request, sessionEnv, data.id, data.expectedReader)
         : Promise.resolve<SubjectReactions | undefined>(undefined),
     ]);
@@ -867,12 +867,13 @@ function ZoneSubjectPage({
     transport: ZoneSubjectPersonalTransport;
     active: boolean;
   } | null>(null);
+  const subjectType = common?.overview ? subjectPageType(common.overview) : undefined;
   const reactionReader = useSubjectReactionReader({
     subjectId: subjectId ?? '',
     locale,
     view,
     session: browserSession,
-    enabled: Boolean(subjectId && view === 'overview'),
+    enabled: Boolean(subjectId && view === 'overview' && !literaryReaderType(subjectType ?? '')),
   });
   const location = useLocation();
   const publicHref = location.publicHref.split(/[?#]/, 1)[0] ?? '';
@@ -888,7 +889,6 @@ function ZoneSubjectPage({
     return <SubjectLink {...props} href={href} />;
   };
   const nonce = useRouter().options.ssr?.nonce;
-  const subjectType = common?.overview ? subjectPageType(common.overview) : undefined;
 
   useEffect(() => {
     if (!subjectId) return;

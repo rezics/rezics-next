@@ -132,6 +132,10 @@ test('each named book view links back before its page heading and keeps dates, c
     expect(tools.querySelector('[lang="ja"]')?.textContent).toBe('借りた日々の地図帳');
     expect(tools.textContent).toContain('Book');
     expect(tools.textContent).toContain('2014-09-18');
+    if (view === 'contents' || view === 'reviews') {
+      expect(tools.querySelector('[data-slot="view-tabs"]')).toBeNull();
+      continue;
+    }
     const nav = tools.querySelector('nav[data-slot="view-tabs"]')!;
     expect(nav.getAttribute('aria-label')).toBe(labels.views);
     expect(nav.querySelectorAll('a')).toHaveLength(tabs.length);
