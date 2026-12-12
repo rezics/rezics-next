@@ -77,7 +77,7 @@ export function prepareWithdrawnRelease() {
 
 const read: NonNullable<FakeRoute['story']> = async ({ match, request }) => {
   const query = new URL(request.url).searchParams;
-  if (query.get('kind') !== 'publication') return { status: 404, code: 'not_found' };
+  if (query.get('kind') !== 'publication' || query.has('targetDocumentId')) return { status: 404, code: 'not_found' };
   const release = query.get('revisionId');
   const edition = release === editions.earlier.release ? 'earlier' : 'current';
   if (release !== null && release !== editions[edition].release) return { status: 404, code: 'not_found' };

@@ -12,7 +12,7 @@ import { TypeList, TypeListContext } from '../features/pages/type-list';
 import { OverviewContext } from '../features/pages/overview';
 import { SectionHeading } from '../library/section-heading';
 import { m } from '../paraglide/messages.js';
-import { BookChapterTarget, BookReviewTarget, type BookChapterDestination } from './book-targets';
+import { BookChapterTarget, BookReviewTarget, chapterSource, type BookChapterDestination } from './book-targets';
 import type { Locale } from '../paraglide/runtime.js';
 import { isZoneSubjectId } from './destinations';
 import type { ReceivedZonePage } from './receive';
@@ -389,6 +389,8 @@ function BookEditorial(props: Record<string, unknown>) {
 
 function chapterDestination(input: unknown): BookChapterDestination | undefined {
   if (!isRecord(input)) return;
+  const source = chapterSource(input);
+  if (!source) return;
   const {
     workId,
     title,
@@ -397,7 +399,6 @@ function chapterDestination(input: unknown): BookChapterDestination | undefined 
     releaseRevisionId,
     occurrenceId,
     language,
-    targetPostId,
     targetRevisionId,
     targetSha256,
   } = input;
@@ -410,7 +411,6 @@ function chapterDestination(input: unknown): BookChapterDestination | undefined 
     typeof releaseRevisionId !== 'string' ||
     typeof occurrenceId !== 'string' ||
     (language !== null && typeof language !== 'string') ||
-    typeof targetPostId !== 'string' ||
     typeof targetRevisionId !== 'string' ||
     typeof targetSha256 !== 'string'
   )
@@ -423,7 +423,7 @@ function chapterDestination(input: unknown): BookChapterDestination | undefined 
     releaseRevisionId,
     occurrenceId,
     language,
-    targetPostId,
+    ...source,
     targetRevisionId,
     targetSha256,
   };

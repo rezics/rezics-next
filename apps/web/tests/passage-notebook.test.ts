@@ -47,6 +47,23 @@ test('a local notebook preserves ordered exact passage identity and rejects malf
   expect(() => readPassageNotebook(new Uint8Array(passageNotebookBytes + 1))).toThrow();
 });
 
+test('a manuscript passage keeps its exact source and still requires a block boundary', () => {
+  const first = notebook.rows[0]!;
+  if (!('targetPostId' in first.address)) throw new Error('Expected Post fixture');
+  const { targetPostId, ...fields } = first.address;
+  const address = { ...fields, targetDocumentId: targetPostId };
+  const file = (source: unknown) => ({ ...notebook, rows: [{ ...first, address: source }] });
+  expect(parsePassageNotebook(file(address)).rows[0]?.address).toEqual(address);
+  for (const invalid of [
+    fields,
+    { ...address, targetPostId },
+    { ...address, targetDocumentId: fields.catalogueId },
+    { ...address, documentPosition: null },
+    { ...address, documentPosition: { blockId: 'opening', offset: 1 } },
+  ])
+    expect(() => parsePassageNotebook(file(invalid))).toThrow();
+});
+
 test('preview and restore results must describe exactly the selected notebook ordinals', () => {
   expect(validPassageNotebookOrdinals([2, 9], 10)).toBe(true);
   expect(validPassageNotebookOrdinals([2, 2], 10)).toBe(false);
