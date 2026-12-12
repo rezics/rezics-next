@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { fromPlainText } from '@rezics/document';
 import { threadTarget } from '../../src/content/commands.ts';
-import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { partitionOf } from '../../src/route/route.ts';
 import {
   createRankingWorld,
   plus,
@@ -17,12 +17,7 @@ test.serial('Subject cards keep public reply activity current through edits, rem
   let runtime: RankingRuntime | undefined;
   try {
     await world.time(world.start);
-    const boardId = await world.board();
-    const board = await world.pool.query<{ realm_id: string; subject_id: string }>(
-      'SELECT realm_id,subject_id FROM content.board WHERE route=$1 AND board_id=$2',
-      [routeOf(boardId), boardId],
-    );
-    const { realm_id: realmId, subject_id: subjectId } = board.rows[0]!;
+    const { conceptId: subjectId, mainTarget: { realmId, boardId } } = world.base;
     const idempotencyKey = randomUUID();
     const target = threadTarget(world.base.system.routeKey, world.base.author.accountId, idempotencyKey);
     const partition = partitionOf(target.route);
@@ -35,8 +30,9 @@ test.serial('Subject cards keep public reply activity current through edits, rem
           title: `Conversation activity ${idempotencyKey}`,
           body: fromPlainText('Opening contribution'),
           licence: 'CC0-1.0',
-          subjectIds: [subjectId],
-          boardId,
+          subjectId,
+          placeId: realmId,
+          visibility: 'published',
         },
         world.base.author,
         201,
@@ -89,6 +85,7 @@ test.serial('Subject cards keep public reply activity current through edits, rem
         `/v1/posts/${first.value.post.id}/revisions`,
         { body: fromPlainText('Earlier reply edited'), licence: 'CC0-1.0', subjectIds: [subjectId] },
         world.base.author,
+        200,
       ),
     );
     await runtime.consume(edit.envelopes);

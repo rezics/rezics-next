@@ -1,3 +1,4 @@
+import { seedDiscussionPlace, seedDiscussionPlaces } from './support/discussion-place-seed.ts';
 import { readTestRealmSubjectIdentityMappings } from './realm-identity-reader.ts';
 import { createHash } from 'node:crypto';
 import canonicalize from 'canonicalize';
@@ -343,18 +344,12 @@ async function makeReactionKeys(): Promise<{
   const content = await db.admin.connect();
   try {
     await content.query('BEGIN');
-    await content.query(
-      `INSERT INTO content.board
-         (route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-       VALUES ($1,$2,$3,'Reaction growth','published',1,$4)`,
-      [boardRoute, boardId, newId(boardRoute), fixture.managerId],
-    );
+    const [realmId] = await seedDiscussionPlaces(content, fixture.managerId, [boardId]);
     await content.query(
       `INSERT INTO content.thread
-         (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id, publication_place_id, publication_audience_id)
-       VALUES ($1,$2,$3,$4,'Reaction growth','published',1,$3,$5,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-      [fixture.targetRoute, threadId, fixture.managerId, boardId, rootPostId],
+         (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id, publication_place_id)
+       VALUES ($1,$2,$3,$4,'Reaction growth','published',1,$3,$5,$6)`,
+      [fixture.targetRoute, threadId, fixture.managerId, boardId, rootPostId, realmId],
     );
     await content.query(
       `INSERT INTO content.post
@@ -431,7 +426,7 @@ function reactionHistoryPopulation(): Population {
         const threadId = newId(contentRoute);
         const postId = newId(contentRoute);
         const revisionId = newId(contentRoute);
-        return { actorId, boardId, subjectId, threadId, postId, revisionId };
+        return { actorId, boardId, realmId: newId(contentRoute), subjectId, threadId, postId, revisionId };
       });
       return {
         'access.account': entries.map(({ actorId }) => ({
@@ -441,11 +436,11 @@ function reactionHistoryPopulation(): Population {
           state: 'active',
           transaction_id: actorId,
         })),
-        'access.membership_inverse': entries.map(({ actorId, boardId }) => ({
+        'access.membership_inverse': entries.map(({ actorId, realmId }) => ({
           route,
           account_id: actorId,
           kind: 'realm',
-          group_id: boardId,
+          group_id: realmId,
           reservation_id: actorId,
           transaction_id: actorId,
         })),
@@ -479,20 +474,21 @@ function reactionHistoryPopulation(): Population {
           valid: '(,)',
           transaction_id: actorId,
         })),
-        'content.board': entries.map(({ boardId, subjectId: boardSubject }) => ({
+        'content.publication_policy': entries.map(({ boardId, realmId }) => ({
           route: contentRoute,
           board_id: boardId,
-          subject_id: boardSubject,
+          realm_id: realmId,
           title: 'Unrelated reaction board',
           visibility: 'published',
           security_revision: 1,
           recorded_transaction_id: fixture.managerId,
         })),
-        'content.thread': entries.map(({ threadId, actorId, boardId, postId: firstPostId }) => ({
+        'content.thread': entries.map(({ threadId, actorId, boardId, realmId, postId: firstPostId }) => ({
           route: contentRoute,
           thread_id: threadId,
           author_account_id: actorId,
           board_id: boardId,
+          publication_place_id: realmId,
           title: 'Unrelated reaction thread',
           visibility: 'published',
           security_revision: 1,
@@ -659,14 +655,15 @@ function moderationPopulation(): Population {
         const postId = newId(contentRoute);
         const revisionId = newId(contentRoute);
         const id = newId(route);
-        return { threadId, postId, revisionId, id, contentRoute };
+        return { threadId, postId, revisionId, id, contentRoute, policyId: newId(boardRoute) };
       });
       return {
-        'content.thread': entries.map(({ threadId, postId, contentRoute }) => ({
+        'content.thread': entries.map(({ threadId, postId, contentRoute, policyId }) => ({
           route: contentRoute,
           thread_id: threadId,
           author_account_id: fixture.managerId,
-          board_id: newId(boardRoute),
+          board_id: policyId,
+          publication_place_id: newId(boardRoute),
           title: 'Historical moderated thread',
           visibility: 'taken_down',
           security_revision: 1,
@@ -683,7 +680,7 @@ function moderationPopulation(): Population {
           security_revision: 1,
           recorded_transaction_id: fixture.managerId,
         })),
-        'content.revision': entries.map(({ threadId, postId, revisionId, contentRoute }) => ({
+        'content.revision': entries.map(({ threadId, postId, revisionId, contentRoute, policyId }) => ({
           route: contentRoute,
           thread_id: threadId,
           post_id: postId,
@@ -693,7 +690,7 @@ function moderationPopulation(): Population {
           search_text: 'growth',
           licence: 'CC0-1.0',
           subject_ids: [],
-          board_id: newId(contentRoute),
+          board_id: policyId,
           availability: 'available',
           recorded_transaction_id: fixture.managerId,
         })),
@@ -737,13 +734,13 @@ async function makeTakedownTarget(kind: 'thread' | 'post') {
   const route = fixture.targetRoute;
   const id = newId(route);
   const transactionId = newId(route);
+  const { policyId, realmId } = await seedDiscussionPlace(fixture.db.admin, boardRoute, fixture.managerId);
   if (kind === 'thread') {
     await fixture.db.admin.query(
       `INSERT INTO content.thread
-         (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
-       VALUES ($1,$2,$3,$4,'Lift growth','taken_down',1,$5,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-      [route, id, fixture.managerId, newId(boardRoute), transactionId],
+         (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id)
+       VALUES ($1,$2,$3,$4,'Lift growth','taken_down',1,$5,$6)`,
+      [route, id, fixture.managerId, policyId, transactionId, realmId],
     );
   } else {
     const threadId = newId(route);
@@ -753,10 +750,9 @@ async function makeTakedownTarget(kind: 'thread' | 'post') {
       await client.query('BEGIN');
       await client.query(
         `INSERT INTO content.thread
-           (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id, publication_audience_id)
-         VALUES ($1,$2,$3,$4,'Lift growth','taken_down',1,$5,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-        [route, threadId, fixture.managerId, newId(boardRoute), transactionId],
+           (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id, publication_place_id)
+         VALUES ($1,$2,$3,$4,'Lift growth','taken_down',1,$5,$6)`,
+        [route, threadId, fixture.managerId, policyId, transactionId, realmId],
       );
       await client.query(
         `INSERT INTO content.post
@@ -768,7 +764,7 @@ async function makeTakedownTarget(kind: 'thread' | 'post') {
         `INSERT INTO content.revision
            (route,thread_id,post_id,revision_id,body,body_sha256,search_text,licence,subject_ids,board_id,availability,recorded_transaction_id)
          VALUES ($1,$2,$3,$4,$5,$6,'growth','CC0-1.0','{}',$7,'available',$8)`,
-        [route, threadId, id, revisionId, reactionBody, reactionBodyHash, newId(boardRoute), transactionId],
+        [route, threadId, id, revisionId, reactionBody, reactionBodyHash, policyId, transactionId],
       );
       await client.query('COMMIT');
     } catch (error) {
@@ -1056,17 +1052,12 @@ async function prepareErasureWork(position: bigint, epoch: number): Promise<Work
   const content = await fixture.db.admin.connect();
   try {
     await content.query('BEGIN');
-    await content.query(
-      `INSERT INTO content.board(route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-       VALUES ($1,$2,$3,'Work erasure','published',1,$4)`,
-      [workRoute, boardId, newId(workRoute), transactionId],
-    );
+    const [realmId] = await seedDiscussionPlaces(content, fixture.accountId, [boardId]);
     await content.query(
       `INSERT INTO content.thread
-         (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id, publication_place_id, publication_audience_id)
-       VALUES ($1,$2,$3,$4,'Work erasure','published',1,$5,$6,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-      [workRoute, threadId, fixture.accountId, boardId, transactionId, postIds[0]],
+         (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id, publication_place_id)
+       VALUES ($1,$2,$3,$4,'Work erasure','published',1,$5,$6,$7)`,
+      [workRoute, threadId, fixture.accountId, boardId, transactionId, postIds[0], realmId],
     );
     await content.query(
       `INSERT INTO content.post
@@ -1285,11 +1276,12 @@ function workHistoryPopulation(): Population {
         const merged: Record<string, Record<string, unknown>[]> = {};
         for (const workflowRows of historyWorkflowRows)
           for (const [table, values] of Object.entries(workflowRows)) (merged[table] ??= []).push(...values);
-        merged['content.board'] = [
+        const realmId = newId(route);
+        merged['content.publication_policy'] = [
           {
             route,
             board_id: boardId,
-            subject_id: newId(route),
+            realm_id: realmId,
             title: 'Historical workflow board',
             visibility: 'published',
             security_revision: 1,
@@ -1302,6 +1294,7 @@ function workHistoryPopulation(): Population {
             thread_id: threadId,
             author_account_id: fixture.managerId,
             board_id: boardId,
+            publication_place_id: realmId,
             title: 'Historical workflow thread',
             visibility: 'published',
             security_revision: 1,
