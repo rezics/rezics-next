@@ -39,8 +39,12 @@ for (const [key, value] of Object.entries(globals))
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { createRoot } = await import('react-dom/client');
 const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
-const { admitSavedQueryResultsWindow, savedQueryResultsWindowBase, stageSavedQueryResultsWindowMove } =
-  await import('../src/library/saved-query-results-windows');
+const {
+  admitSavedQueryResultsWindow,
+  readSavedQueryResultsWindow,
+  savedQueryResultsWindowBase,
+  stageSavedQueryResultsWindowMove,
+} = await import('../src/library/saved-query-results-windows');
 const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
   await import('@tanstack/react-router');
 const { DynamicCollectionPage } = await import('../src/library/dynamic-collection-page');
@@ -398,6 +402,59 @@ test('A saved result target is admitted only after its exact preparing reader be
     expect(h.host.textContent).toContain('Admitted member');
   } finally {
     await h.close();
+  }
+});
+
+test('rule return hands shell focus to the admitted owner heading without taking focus from another control', async () => {
+  const h = await mount();
+  const main = document.createElement('main');
+  main.id = 'main-content';
+  main.tabIndex = -1;
+  const other = document.createElement('button');
+  document.body.append(main, other);
+  main.append(h.host);
+  const results = page('saved', {
+    builtinKind: undefined,
+    curatorAccountId: 'alice',
+    cursor: 'saved/next+1',
+    preparing: false,
+    members: [
+      {
+        subject: { id: 'room', type: 'schema:Book', types: ['schema:Book'], label: 'A Room of One’s Own', cover: null },
+      },
+    ],
+  });
+  const reader = h.reader('saved');
+  let visit = 'first';
+  const navigation = (
+    mode: 'anonymous' | 'session',
+  ): NonNullable<Parameters<typeof DynamicCollectionPage>[0]['windowNavigation']> => ({
+    view: (current) => readSavedQueryResultsWindow(h.client, visit, mode, mode, current.cursor),
+    admit: (current) => admitSavedQueryResultsWindow(h.client, visit, mode, mode, current.cursor, false),
+    move: () => false,
+    fail: () => false,
+    retireReplacement: () => undefined,
+  });
+  try {
+    main.focus();
+    await h.render(results, reader, null, undefined, navigation('anonymous'));
+    expect(document.activeElement).toBe(main);
+    const loaderHeading = h.host.querySelector('h1')!;
+    await h.authorize('alice');
+    await h.render({ ...results }, reader, 'alice', undefined, navigation('session'));
+    expect(loaderHeading.isConnected).toBe(false);
+    expect(document.activeElement).toBe(h.host.querySelector('h1'));
+
+    await h.render(null);
+    visit = 'second';
+    await h.render(results, reader, null, undefined, navigation('anonymous'));
+    other.focus();
+    await h.render({ ...results }, reader, 'alice', undefined, navigation('session'));
+    expect(document.activeElement).toBe(other);
+  } finally {
+    await h.close();
+    main.remove();
+    other.remove();
   }
 });
 

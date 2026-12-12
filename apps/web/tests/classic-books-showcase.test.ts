@@ -10,6 +10,43 @@ import { classicBook, classicBooks, classicSubjectRead } from '../src/kernel/fix
 
 const client = () => createKernelClient('https://kernel.invalid', { fetch: createStoryRecordedKernelFetch() });
 
+test('the Questions page can open each distinct reader and return to the same question across windows', async () => {
+  const kernel = client();
+  const { id } = classicBook('dream-of-the-red-chamber');
+  const community = kernel.subjects({ id }).community;
+  const query = { kind: 'question', limit: '2' } as const;
+  const first = await community.get({ query });
+  expect(first.status).toBe(200);
+  expect(first.data!.entries).toHaveLength(2);
+  expect(first.data!.next).toBeTruthy();
+  const second = await community.get({ query: { ...query, cursor: first.data!.next! } });
+  expect(second.status).toBe(200);
+  expect(second.data!.next).toBeNull();
+  const entries = [...first.data!.entries, ...second.data!.entries];
+  expect(entries).toHaveLength(3);
+  const questions = entries.map((entry) => {
+    if (entry.kind !== 'question') throw new Error('Only questions belong in this window');
+    return entry.thread;
+  });
+  expect(new Set(questions.map((question) => question.id)).size).toBe(3);
+  expect(new Set(questions.map((question) => question.authorId)).size).toBe(3);
+  expect(questions[1]!.title).toBe('Which chapter introduces the Grand View Garden?');
+  for (const question of questions) {
+    const response = await kernel.threads({ id: question.id })['reading-page'].get();
+    expect(response.status).toBe(200);
+    expect(response.data).toMatchObject({
+      thread: {
+        id: question.id,
+        authorId: question.authorId,
+        subjectIds: [id],
+        title: question.title,
+        firstPost: { threadId: question.id, authorId: question.authorId, createdAt: question.createdAt },
+      },
+      authors: { items: [{ id: question.authorId }] },
+    });
+  }
+});
+
 test('the four classic subjects use the installed Book route and serve their sourced characters and synopsis', async () => {
   const kernel = client();
   for (const book of classicBooks) {

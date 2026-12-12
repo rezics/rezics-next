@@ -91,6 +91,11 @@ Public and session readings, current admission, locale, Collection definition re
 scope the coordinates. A direct later cursor has no inferred predecessor; full document returns start without saved
 history.
 
+On return from the rule editor, a public loader may appear before the authenticated results replace it.
+If focus remains on the shell main region, the newly admitted owner view moves it to the results heading
+without scrolling. A focused control, a stale cursor restart or a pending pagination handoff keeps its own
+focus behavior. Keyboard pagination focuses the heading only after the requested window is admitted.
+
 The finite Web retention is at most eight predecessor cursors plus current and one staged target: ten cursor strings
 at most, each bounded by the route's 4096-character limit (40,960 characters total). The current composed members
 reader requests at most 100 rows and replaces its one displayed page. Each destination uses the existing composed
