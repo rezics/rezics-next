@@ -7,6 +7,7 @@ import { decodeJwt, exportJWK, generateKeyPair, importJWK, SignJWT } from 'jose'
 import { createAuthService, type AuthService, type AuthServiceOptions } from '@rezics/auth';
 import { cloneAuthDatabase } from '../support/auth-database.ts';
 import { createPool } from '../../src/database/pool.ts';
+import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import { createAccess } from '../../src/access/index.ts';
 import { readAccount } from '../../src/access/account-data.ts';
 import { createDelegationCommands, readAssignment } from '../../src/access/delegation-commands.ts';
@@ -426,7 +427,7 @@ test('unproven bootstrap rows and unavailable proof reads cannot authenticate a 
   const bearer = await token(actorCookie, reference);
   await reader.query('ALTER TABLE access.principal_assignment RENAME TO unavailable_assignment');
   try {
-    await invalid(operation(bearer));
+    await expect(operation(bearer)).rejects.toBeInstanceOf(AccessUnavailableError);
     expect((await request('/token', { requested_by: reference }, actorCookie)).status).toBeGreaterThanOrEqual(400);
   } finally {
     await reader.query('ALTER TABLE access.unavailable_assignment RENAME TO principal_assignment');
@@ -463,6 +464,8 @@ test('principal changes and assignment revocation invalidate the next request wi
       principalId,
     ]);
   }
+  // Suspension advances the principal’s authentication epoch even after reinstatement.
+  principalCookie = await login(principalId);
   await assignments.revoke(await authenticated(principalCookie), {
     principalId,
     requestId: current.input.requestId,
