@@ -77,8 +77,11 @@ export function usePeriodQuestions(
     remember,
     rowsId,
     statusFor: (threadId: string) => (status ? undefined : questions.get(threadId)),
-    replyFor: (threadId: string) =>
-      status || !hasReplyFilter || questions.has(threadId) ? undefined : (replies.get(threadId) ?? 'unavailable'),
+    replyFor: (threadId: string) => {
+      if (status || !hasReplyFilter) return undefined;
+      const response = replies.get(threadId) ?? 'unavailable';
+      return questions.has(threadId) && response !== 'unavailable' ? undefined : response;
+    },
     rows: status ? selected.rows.filter((row) => matches(row.id, status)) : selected.rows,
     control: available.length > 0 && (
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pb-2">

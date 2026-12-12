@@ -1,13 +1,18 @@
+import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
+import { partitionOf, routeOf } from '../route/route.ts';
+import { readContentAnchors } from './partition-anchors.ts';
+import { watchReadOptions } from './watch-authority.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { ReadDecisions } from '../request/access.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import { createConversationActivityBatch, type ConversationActivitySelection } from './conversation-activity.ts';
-import type { AnchoredPosition, BoardView, ReadContext } from './model.ts';
+import type { AnchoredPosition, BoardRecord, ReadContext } from './model.ts';
 import {
   ContentNotFoundError,
   contentSourceWitness,
   discloseBoardPageThreads,
   prepareBoardPageDecisions,
+  readThreadPositionTargets,
   type ContentReadDependencies,
   type ThreadView,
 } from './reads.ts';
@@ -17,7 +22,7 @@ export type PublicReplyObservation = Readonly<{
   status: 'none' | 'present' | 'unavailable';
 }>;
 
-function eligible(thread: ThreadView, board: BoardView) {
+function eligible(thread: ThreadView, board: BoardRecord) {
   return (
     board.visibility === 'published' &&
     board.availability === 'available' &&
@@ -32,7 +37,7 @@ function eligible(thread: ThreadView, board: BoardView) {
 }
 
 function statusFor(
-  board: BoardView,
+  board: BoardRecord,
   thread: ThreadView,
   activity: ConversationActivitySelection | undefined,
   epoch: number,
@@ -55,10 +60,57 @@ function statusFor(
   return kind === 'exact' ? 'none' : 'unavailable';
 }
 
+/** Coverage may lag a reply restriction or a change to its parent. Check real public reply
+ * identities in a bounded window. A miss must never turn a positive count into zero. */
+async function publicReplyWitnesses(
+  dependencies: ContentReadDependencies,
+  selected: readonly ConversationActivitySelection[],
+  deadline: number,
+  anchors: AnchoredPosition[],
+) {
+  const keys = selected.flatMap((item) => {
+    if (item.status !== 'current') return [];
+    const route = routeOf(item.threadId);
+    if (route === null) throw new ProblemError('dependency_unavailable');
+    return [{ route, thread_id: item.threadId }];
+  });
+  if (!keys.length) return new Set<string>();
+  const positions = await withBoundedReadOnlyTransaction(
+    dependencies.pool,
+    deadline,
+    async (client) => {
+      const partitions = await readContentAnchors(client, [...new Set(keys.map((key) => partitionOf(key.route)))]);
+      for (const partition of partitions.values())
+        anchors.push({ partition, epoch: partition.epoch, position: partition.position });
+      const result = await client.query<{ threadId: string; postId: string }>(
+        `SELECT t.thread_id AS "threadId", p.post_id AS "postId"
+           FROM jsonb_to_recordset($1::jsonb) AS k(route int, thread_id uuid)
+           JOIN content.thread t USING (route, thread_id)
+           CROSS JOIN LATERAL (
+             SELECT reply.post_id FROM content.post reply
+              WHERE reply.route=k.route AND reply.thread_id=k.thread_id AND reply.post_id<>t.first_post_id
+                AND reply.visibility='published' AND reply.availability='available' AND NOT reply.author_erased
+              ORDER BY reply.created_at DESC, reply.post_id DESC LIMIT 2
+           ) p`,
+        [JSON.stringify(keys)],
+      );
+      return result.rows;
+    },
+    watchReadOptions,
+  );
+  if (!positions.length) return new Set<string>();
+  const disclosed = await readThreadPositionTargets(dependencies, positions, {
+    actor: { kind: 'anonymous' },
+    deadline,
+  });
+  for (const result of disclosed) anchors.push(result.anchor);
+  return new Set(disclosed.flatMap(({ item }) => (item.position.state === 'saved' ? [item.threadId] : [])));
+}
+
 /** One selection over the returned window. Candidate keys and the lookahead have no reply observation. */
 export async function selectBoardPublicReplies(
   dependencies: ContentReadDependencies,
-  board: BoardView,
+  board: BoardRecord,
   threads: readonly ThreadView[],
   context: ReadContext,
   anchors: AnchoredPosition[],
@@ -79,6 +131,7 @@ export async function selectBoardPublicReplies(
 
   return {
     async confirm() {
+      const replies = await publicReplyWitnesses(dependencies, selected, context.deadline, anchors);
       const confirmed = await activity.confirm(selected, context.deadline);
       const observations: PublicReplyObservation[] = [];
       const byThread = new Map(confirmed.map((item) => [item.threadId, item]));
@@ -116,12 +169,13 @@ export async function selectBoardPublicReplies(
         )
           throw new ProblemError('dependency_unavailable');
         const disclosed = visible.get(thread.id);
+        const status =
+          disclosed && disclosed.anchor.epoch === row.anchor.epoch && contentSourceWitness(disclosed.value) === witness
+            ? statusFor(board, thread, byThread.get(thread.id), row.anchor.epoch)
+            : 'unavailable';
         observations.push({
           threadId: thread.id,
-          status:
-            disclosed && disclosed.anchor.epoch === row.anchor.epoch && contentSourceWitness(disclosed.value) === witness
-              ? statusFor(board, thread, byThread.get(thread.id), row.anchor.epoch)
-              : 'unavailable',
+          status: (status === 'present') === replies.has(thread.id) ? status : 'unavailable',
         });
       }
       return { observations, decisions: current.decisions };
