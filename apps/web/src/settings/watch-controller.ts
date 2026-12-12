@@ -5,6 +5,7 @@ import type {
   NativeWatchProblem,
   StopWatchIntent,
   WatchActions,
+  WatchCommand,
   WatchKind,
   WatchManagementIO,
   WatchPage,
@@ -102,6 +103,11 @@ type WatchOwner = {
   credential(): string | null;
   subscribe(listener: () => void): () => void;
 };
+type WatchSequence = {
+  remaining: WatchCommand[];
+  current: () => boolean;
+};
+
 export type WatchState = Readonly<{
   kind: WatchKind;
   read: 'idle' | 'loading' | 'ready' | 'failed' | 'unavailable' | 'denied' | 'invalid_cursor';
@@ -116,6 +122,7 @@ export type WatchState = Readonly<{
   readRetryAt: number;
   writeRetryAt: number;
   command: StopWatchIntent | null;
+  batch: Readonly<{ total: number; attempted: number; confirmed: number }> | null;
   write: 'idle' | 'sending' | 'uncertain' | 'rejected' | 'removed' | 'removed_current' | 'conflict' | 'denied';
   returnOutcome: WatchReturnOutcome | null;
   returnFocus: (WatchReturnReceipt & { outcome: WatchReturnOutcome }) | null;
@@ -135,6 +142,7 @@ const initial: WatchState = {
   readRetryAt: 0,
   writeRetryAt: 0,
   command: null,
+  batch: null,
   write: 'idle',
   returnOutcome: null,
   returnFocus: null,
@@ -333,6 +341,7 @@ export class WatchController {
     // A failed refresh cannot lend its previous rows current read or command authority.
     this.update({
       read: 'loading',
+      ...(this.state.batch && !this.state.command ? { batch: null, write: 'idle' as const, writeProblem: null } : {}),
       rows: [],
       cursor: request.cursor,
       next: null,
@@ -407,24 +416,58 @@ export class WatchController {
     const row = this.state.rows.find((candidate) => candidate.subscriptionId === subscriptionId);
     const credential = this.owner.credential();
     if (!this.canRemove() || this.state.read !== 'ready' || this.state.command || !row || !credential) return;
-    const command = Object.freeze({
-      accountId: this.state.viewer?.accountId ?? this.owner.subject,
-      watchId: row.command.watchId,
-      kind: row.command.kind,
-      expectedRevision: row.command.expectedRevision,
+    const command = this.intent(row.command, credential);
+    this.update({ command, batch: null, write: 'sending' });
+    await this.send(command, false);
+  };
+
+  private intent(row: WatchCommand, credential: string): StopWatchIntent {
+    return Object.freeze({
+      accountId: this.owner.subject,
+      watchId: row.watchId,
+      kind: row.kind,
+      expectedRevision: row.expectedRevision,
       idempotencyKey: this.ambient.id(),
       credential,
     });
-    this.update({ command, write: 'sending' });
-    await this.send(command, false);
+  }
+
+  stopSelected = async (page: WatchState, selected: readonly ManagedWatch[], current: () => boolean) => {
+    const credential = this.owner.credential();
+    if (
+      !credential ||
+      !this.canRemove() ||
+      !current() ||
+      page !== this.state ||
+      page.command ||
+      page.read !== 'ready' ||
+      page.viewer?.accountId !== this.owner.subject ||
+      !selected.length ||
+      selected.length > page.rows.length
+    )
+      return;
+    // Accept only this page's actual rows, in page order. Carry no disclosure into the continuation.
+    const remaining = page.rows
+      .filter((row) => selected.includes(row) && row.remove === 'available')
+      .map((row) => ({ ...row.command }));
+    if (remaining.length !== selected.length) return;
+    const command = this.intent(remaining.shift()!, credential);
+    this.update({
+      command,
+      batch: { total: selected.length, attempted: 1, confirmed: 0 },
+      write: 'sending',
+      writeProblem: null,
+    });
+    await this.send(command, false, { remaining, current });
   };
+
   retryOriginal = async () => {
     if (!this.canRetryOriginal()) return;
     const command = this.state.command!;
     this.update({ write: 'sending' });
     await this.send(command, true);
   };
-  private async send(command: StopWatchIntent, replay: boolean) {
+  private async send(command: StopWatchIntent, replay: boolean, sequence?: WatchSequence): Promise<void> {
     if (!command.credential || !this.current()) return;
     try {
       // Bound waiting without claiming cancellation reversed a dispatched command.
@@ -442,18 +485,41 @@ export class WatchController {
             row.kind === command.kind &&
             row.revision !== command.expectedRevision,
         );
-        this.update({
-          rows: this.state.rows.filter(
+        const rows = this.state.rows.filter(
+          (row) =>
+            row.subscriptionId !== command.watchId ||
+            row.kind !== command.kind ||
+            row.revision !== command.expectedRevision,
+        );
+        const batch = this.state.batch;
+        // Only a first-attempt receipt can advance the selection. Recovery never restarts the queue.
+        const next = sequence?.remaining.shift();
+        const advance =
+          next &&
+          batch &&
+          sequence?.current() &&
+          this.canRemove() &&
+          this.owner.credential() === command.credential &&
+          rows.some(
             (row) =>
-              row.subscriptionId !== command.watchId ||
-              row.kind !== command.kind ||
-              row.revision !== command.expectedRevision,
-          ),
-          command: null,
-          write: currentRevisionRemains ? 'removed_current' : 'removed',
+              row.subscriptionId === next.watchId &&
+              row.kind === next.kind &&
+              row.revision === next.expectedRevision &&
+              row.remove === 'available',
+          );
+        if (this.state.retired) return;
+        const pending = next && advance ? this.intent(next, command.credential) : null;
+        this.update({
+          rows,
+          command: pending,
+          batch: batch
+            ? { ...batch, confirmed: batch.confirmed + 1, attempted: batch.attempted + (pending ? 1 : 0) }
+            : null,
+          write: pending ? 'sending' : currentRevisionRemains ? 'removed_current' : 'removed',
           writeProblem: null,
           writeRetryAt,
         });
+        if (pending) return this.send(pending, false, sequence);
       } else if (result.kind === 'uncertain') {
         this.update({ write: 'uncertain', writeProblem: result.problem, writeRetryAt });
       } else if (result.kind === 'denied') {

@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState, type MouseEvent, type Ref } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type Ref } from 'react';
 import { Bookmark, ChevronDown, LockKeyhole, MessageCircle, MessagesSquare, Unlink } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
 import { Input } from '@rezics/ui/shadcn/input';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
@@ -17,6 +18,7 @@ import {
   type FavoriteEntry,
   type FavoriteSort,
 } from './contract';
+import type { FavoriteMoveBatch } from './current';
 
 const controlClass = 'h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9';
 
@@ -24,6 +26,7 @@ export type FavoriteFilters = { text: string; kind: 'all' | 'discussion' | 'post
 const allEntries: FavoriteFilters = { text: '', kind: 'all' };
 
 export function FavoritesList({
+  moves,
   initialFilters,
   returnEntry,
   onVisit,
@@ -43,6 +46,12 @@ export function FavoritesList({
   onNext,
   onCommand,
 }: {
+  moves?: {
+    visit: object;
+    progress: FavoriteMoveBatch | null;
+    submit: (ids: string[], done: () => void) => void;
+    dismiss: () => void;
+  } | undefined;
   initialFilters?: FavoriteFilters | undefined;
   returnEntry?: string | undefined;
   onVisit?: (event: MouseEvent<HTMLAnchorElement>, id: string, filters: FavoriteFilters) => void;
@@ -78,6 +87,11 @@ export function FavoritesList({
     const kind = !target ? 'unavailable' : target.postId ? 'post' : 'discussion';
     return (filters.kind === 'all' || filters.kind === kind) && (!needle || (note && fold(note).includes(needle)));
   });
+  const [selected, setSelected] = useState<string[]>([]);
+  const progress = moves?.progress;
+  useLayoutEffect(() => {
+    setSelected((previous) => (previous.length ? [] : previous));
+  }, [moves?.visit, entries, filters, editing, updating]);
   const sortId = useId();
   const textId = useId();
   const kindId = useId();
@@ -218,6 +232,18 @@ export function FavoritesList({
               <FavoriteRow
                 key={entry.id}
                 entry={entry}
+                selection={
+                  moves && !progress
+                    ? {
+                        checked: selected.includes(entry.id),
+                        number: index + 1,
+                        toggle: () =>
+                          setSelected((ids) =>
+                            ids.includes(entry.id) ? ids.filter((id) => id !== entry.id) : [...ids, entry.id],
+                          ),
+                      }
+                    : undefined
+                }
                 rowRef={returnEntry === entry.id ? row : undefined}
                 onVisit={(event) => onVisit?.(event, entry.id, filters)}
                 onEdit={(open) => setEditor(open ? entry.id : null)}
@@ -266,6 +292,44 @@ export function FavoritesList({
           </p>
         )}
       </div>
+      {moves && (progress || selected.length > 0) && (
+        <div className="sticky bottom-[var(--bottom-nav-height,0px)] z-10 flex flex-wrap items-center gap-2 border-t border-border bg-background py-3 text-sm">
+          {progress && (
+            <p role={progress.phase === 'moving' ? 'status' : 'alert'}>
+              {m.favorites_batch_progress({ count: progress.confirmed, total: progress.ids.length })}{' '}
+              {progress.phase === 'uncertain' && m.favorites_batch_uncertain()}
+              {progress.phase === 'stopped' && m.favorites_batch_stopped()}
+            </p>
+          )}
+          {(!progress || progress.phase === 'uncertain') && (
+            <Button
+              type="button"
+              className={controlClass}
+              disabled={loading || editing}
+              onClick={() =>
+                moves.submit(selected, () => {
+                  moving.current = true;
+                })
+              }
+            >
+              {progress ? m.favorites_batch_resume() : m.favorites_batch_move({ count: selected.length })}
+            </Button>
+          )}
+          {progress?.phase !== 'moving' && (
+            <Button
+              type="button"
+              variant="outline"
+              className={controlClass}
+              onClick={() => {
+                if (progress) moves.dismiss();
+                else setSelected([]);
+              }}
+            >
+              {progress ? m.favorites_batch_finish() : m.action_cancel()}
+            </Button>
+          )}
+        </div>
+      )}
       {hasPrevious || hasNext ? (
         <div className="flex min-w-0 flex-wrap gap-2">
           <Button
@@ -299,6 +363,7 @@ export function FavoritesList({
 }
 
 function FavoriteRow({
+  selection,
   rowRef,
   onVisit,
   onEdit,
@@ -311,6 +376,7 @@ function FavoriteRow({
   canRemove,
   onCommand,
 }: {
+  selection: { checked: boolean; number: number; toggle: () => void } | undefined;
   rowRef: Ref<HTMLLIElement> | undefined;
   onVisit: (event: MouseEvent<HTMLAnchorElement>) => void;
   onEdit: (open: boolean) => void;
@@ -339,6 +405,7 @@ function FavoriteRow({
       if (document.activeElement === document.body) edit.current?.focus();
     }
   }, [busy, open]);
+  const selectId = useId();
   const noteId = useId();
   const note = draft?.trim() ? draft : null;
   useEffect(() => {
@@ -393,6 +460,15 @@ function FavoriteRow({
           }}
         >
           <div className="flex min-w-0 flex-wrap items-center gap-2">
+            {canMove && selection && (
+              <div className="inline-flex items-center gap-2">
+                <Checkbox id={selectId} checked={selection.checked} disabled={busy} onCheckedChange={selection.toggle} />
+                <label htmlFor={selectId} className="inline-flex min-h-11 items-center text-sm sm:min-h-9">
+                  {m.favorites_batch_select({ number: selection.number })}
+                  <span className="sr-only"> {target ? title : m.favorites_content_unavailable()}</span>
+                </label>
+              </div>
+            )}
             {canUpdate ? (
               <CollapsibleTrigger
                 className={controlClass}
