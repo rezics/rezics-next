@@ -42,6 +42,22 @@ export type ReviewDiscoveryHydration = Readonly<{
         revisionId: string;
     })[];
 }>;
+/** Internal ordering keys only. Keep PostgreSQL microseconds across ties and continuations. */
+export type RecentReviewKey = Readonly<{
+    publishedAt: string;
+    threadId: string;
+}>;
+export type RecentReviewCandidate = RecentReviewKey & Readonly<{
+    workId: string;
+}>;
+export type RecentReview = RecentReviewCandidate & Readonly<{
+    authorId: string;
+    excerpt: string;
+}>;
+export type RecentReviewSource = Readonly<{
+    recentCandidates(after: RecentReviewKey | null, limit: number): Promise<readonly RecentReviewCandidate[]>;
+    hydrateRecent(candidates: readonly RecentReviewCandidate[]): Promise<readonly RecentReview[]>;
+}>;
 export type ReviewDiscoveryPageKey = Readonly<{
     route: number;
     id: string;
@@ -135,4 +151,4 @@ export declare class ReviewDiscoverySourceError extends Error {
     constructor(state: 'changed' | 'unavailable' | 'preparing', missing: string, observation?: 'keyed-output' | 'empty-position' | undefined);
 }
 /** Public-only producer. Search owns the document union, writer, and query integration. */
-export declare function createReviewDiscoverySource(dependencies: ContentReadDependencies, makeAnonymousContext: () => ReadContext): NativeReviewDiscoverySource;
+export declare function createReviewDiscoverySource(dependencies: ContentReadDependencies, makeAnonymousContext: () => ReadContext): NativeReviewDiscoverySource & RecentReviewSource;

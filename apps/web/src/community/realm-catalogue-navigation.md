@@ -6,8 +6,14 @@ The [Search owner](../search/README.md) retains authority over Search controls. 
 
 ## A community visit
 
-The community identity and participation remain in `RealmHomeHeader`. Complete catalogue explains the
-population and offers Browse all works and Explore rating options in scoped Search. The shared top bar
+Home takes the catalogue choice from the current Realm head. A null Context leaves discussions,
+membership, Realm following, About, Tags and admitted Polls available under their own rules. Neither
+address mounts scoped Search, its header preset, the reading preview, Publications or Characters.
+A direct catalogue link explains the missing configuration. Managers can open Settings with the
+same public return address. An empty shelf alone says nothing about configuration.
+
+For a configured Realm, Complete catalogue explains the population and offers Browse all works and
+Explore rating options in scoped Search. The shared top bar
 opens the current Realm search with its readable name and Avatar. Both public addresses use
 [contextual links](realm-page-lifetime.md#public-page-composition) to open Catalogue, Categories and
 Publications. The embedded page retains in-page section links and independent shelf positions.
@@ -45,7 +51,7 @@ allowlist and cursor.
 
 Both Realm home addresses offer **All discussions** when the admitted preview is incomplete, including a
 sparse preview. The link opens `/realms/{id}/discussions` in the same locale. A complete, empty public home
-can still suggest Categories. An unavailable preview makes no claim about the list.
+can still suggest Categories when the Realm has a catalogue. An unavailable preview makes no claim about the list.
 
 The discussion page waits for the browser reader. It reads the active Realm identity and
 `/v1/publication-places/{id}/threads?kind=discussion` with the same credential. A signed-in request must
@@ -60,25 +66,40 @@ departure and locale changes retire the old result. Thread links use their canon
 Back reloads the same history entry and restores focus to the admitted opener or the list heading when
 that opener has disappeared. A reader change or a new focus choice cancels restoration.
 
-The Categories URL (`?view=categories`) opens Characters directly, the only native category. A Character
-opens its Subject discussion in the Realm. Each link carries the [supplying shelf](realm-page-lifetime.md#selected-shelf-return).
-The category follow control requires the shelf's own target. **Latest in this Realm** uses the independent
-Home preview, with public reply counts only. A narrow layout places it after Characters. An empty,
-expired or unavailable category leaves these discussions usable. Neither list hydrates individual rows.
+The discussion list uses the Realm identity read to decide whether to offer Characters. For a configured
+Realm, the Categories URL (`?view=categories`) opens Characters directly. A Character opens its Subject
+discussion in the Realm. Each link carries the [supplying shelf](realm-page-lifetime.md#selected-shelf-return).
+The category follow control requires the shelf's own target. Show the supplied Subjects in shelf order
+as compact rows. Explain the discussion destination once above the list and keep it in each link's
+accessible description. Give the name room to wrap. A supplied image keeps the shared cover's disclosure
+controls. Without a usable image, use a small character icon. Continuation and the return address focus
+the relevant row. Scrolling belongs to the page.
+
+**Latest in this Realm** uses the independent Home preview, with public reply counts only. A narrow layout
+places it after Characters. An empty, expired or unavailable category leaves these discussions usable.
+Neither list hydrates individual rows.
 
 ## Realm discussion tags
 
 The Tags URL (`?view=tags`) requires the current signed-in reader, the `realm.thread_tags` grant and
 a fresh [Realm tag read](../../../../services/kernel/src/content/README.md#realm-discussion-tags).
-The flat directory preserves native order and labels each disclosed count as a minimum. A window of up to
-six Concepts cannot establish a ranking across the directory. A tag selects up to twelve matching openings
-here. A separate link opens the Concept itself. Signed-out visitors can sign in and return to the same view.
+The flat directory preserves native order across each row. It uses at most two columns, dropping to one on
+a phone or beside results. Each link pairs the name with its localized minimum topic count. A window of
+up to six Concepts cannot establish a ranking across the directory. A tag selects up to twelve matching
+openings here. Show the selected discussions first, with the directory beside them or below on a phone.
+A separate link opens the Concept itself. Signed-out visitors can sign in and return to the same view.
+A reader without the grant sees neither a tag label nor any matching discussions.
 
 Choosing another `tag` preserves `tagCursor` and starts its discussions from the beginning. Directory paging
 keeps the selection and `threadCursor`, even when the selected Concept leaves the visible directory.
-Discussion paging preserves the directory window. The producer reports cursor expiry for the combined
-read. Explicit restart keeps the selected Concept and clears both cursors. An absent selection discloses
-no label or follow target. The Catalogue and its Search return are independent.
+Discussion paging preserves the directory window. **Back to tags** clears the selection and its results
+cursor while keeping the current directory page. Selection and paging focus the corresponding heading
+through a Realm refresh or remount. The exact history entry, locale and reader must still match. A new
+history entry cancels the request even at the same URL, as does a deliberate change of focus.
+
+The producer reports cursor expiry for the combined read. Explicit restart keeps the selected Concept
+and clears both cursors. An absent selection discloses no label or follow target. The Catalogue and
+its Search return are independent.
 
 ## Rating meaning and unavailable seams
 

@@ -187,12 +187,16 @@ export const FromManagement: Story = {
     const overview = within(await canvas.findByRole('main'));
     await overview.findByRole('heading', { level: 1, name: m.rw_realm_overview() });
     const entry = await overview.findByRole('link', { name: m.rw_activity_title() });
+    const origin = '/' + getLocale() + '/realms/by-address/' + interfaceRealmAddress + '?view=about';
+    await expect(new URL(entry.getAttribute('href')!, entry.baseURI).searchParams.get('from')).toBe(origin);
     await expect(overview.queryByRole('link', { name: m.rw_activity_reports() })).toBeNull();
     const navigation = await managementNavigation(canvasElement);
     await expect(navigation.queryByRole('link', { name: m.rw_activity_reports() })).toBeNull();
     const shortcut = navigation.getByRole('link', { name: m.rw_activity_title() });
     await expect(shortcut).toHaveAttribute('href', entry.getAttribute('href'));
+    const sheet = shortcut.closest('[role="dialog"]');
     await userEvent.click(shortcut);
+    if (sheet) await expect(sheet).not.toBeInTheDocument();
     const page = await activity(canvasElement);
     const source = loaded.source as Fixture;
     const reads = source.reads();

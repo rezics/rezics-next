@@ -20,7 +20,7 @@ import type { Access, AccessCheck, Actor } from '../request/access.ts';
 import { prepareRealmParticipationResult, type RealmParticipationCheck } from '../community/participation.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { REACTION_KINDS } from './events.ts';
-import { ENABLED_CONTENT_VOTES } from './contract/bounds.ts';
+import { isEnabledContentVote } from './contract/bounds.ts';
 import { ContentNotFoundError } from './commands.ts';
 import { subjectReadEligibility } from '../semantic/eligibility.ts';
 import { GLOBAL_CONTEXT } from '../semantic/definitions.ts';
@@ -41,7 +41,7 @@ export type ReactionKind = (typeof REACTION_KINDS)[number];
 
 /** The mounted product enables voting on discussions; retained storage kinds remain readable. */
 export function isReactionSetEnabled(targetKind: ReactionTarget['targetKind'], kind: ReactionKind): boolean {
-  return targetKind !== 'subject' && ENABLED_CONTENT_VOTES.some((vote) => vote === kind);
+  return (targetKind === 'thread' || targetKind === 'post') && isEnabledContentVote(kind);
 }
 export type ReactionDependencies = Readonly<{
   pool: Pool;

@@ -6329,6 +6329,13 @@ CREATE INDEX erasure_handle_unfinished ON access.lifecycle_handle_operation USIN
 
 
 --
+-- Name: erasure_late_item_by_locator; Type: INDEX; Schema: access; Owner: -
+--
+
+CREATE INDEX erasure_late_item_by_locator ON access.erasure_late_item USING btree (route, participant, locator) WHERE (resolved_at IS NULL);
+
+
+--
 -- Name: erasure_late_item_open; Type: INDEX; Schema: access; Owner: -
 --
 

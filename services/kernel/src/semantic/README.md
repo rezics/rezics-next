@@ -1544,7 +1544,7 @@ Decision: Copy-work, release-card, list-presentation and facet reads enter throu
 
 Decision: work-release card fields batch selected native facts through Semantic's canonical item resolver, preserving stored statement IDs, per-fact revision/release evidence and canonical reference hashes; fields with incomplete projection evidence are unavailable, and finite limits apply to projected public statements.
 
-Decision: work-release comparison scalar fields use the effective native slot selection: Global compact facts or current adoption only; Context inheritance filters that selection by current Context rejections and honors defaults, suppression and replacement, while ordinary reads retain rejected candidates.
+Work-release comparison scalar fields use the [effective slot selection](#context-slot-reads).
 
 Decision: release-card scalar fields resolve selected candidate provenance through Semantic's native Source readers; a taken tuple withholds the whole field, while incomplete provenance marks only that field unavailable.
 
@@ -1686,6 +1686,22 @@ snapshot/backend identity and checkout lifetime, and retains hidden/missing null
 native proof, not an executed pass in the implementation typing stage.
 
 Global and community Context subject reads return `summary` beside `subject`. Their related subject fills retain `labels` and any redirect and add `type`, `types` and `cover`. Property definitions retain their label-only shape. Cover summaries contain media ids and authored display metadata; variant URLs are built by clients through the media route.
+
+### Context slot reads
+
+An explicit Context choice takes precedence over the property default. Suppression returns
+`suppressed`. Replacement uses the local selection in its adopted order and rank. Compact slots
+have no local adoption, so the default determines whether their facts appear.
+
+When a Context inherits an expanded slot, [the slot reader](slots.ts) applies local rejections to
+the input for that read. Display can include recent Global rejections as deprecated history within
+the 32-candidate limit. Effective reads use the current Global selection alone and report retryable
+`contention` if a selected candidate is missing.
+
+Rejecting every candidate in a nonempty input yields `unresolved`. For example, if Global corrects
+a credit and rejects the original, a club that rejects the correction can still see the original
+in history while its effective credit is unresolved. An empty input stays empty. Both reads apply
+visibility after this decision and collect source evidence only for disclosed facts.
 
 ### Qualified relation display
 

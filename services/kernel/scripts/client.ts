@@ -246,6 +246,7 @@ export function committedDeclarations(): Map<string, string> {
  */
 export const CLIENT_RUNTIME_ENTRIES = [
   'access/launcher-preferences.ts',
+  'content/contract/bounds.ts',
   'rating/question-management-schemas.ts',
 ] as const;
 const RUNTIME_PACKAGES: ReadonlySet<string> = new Set(['elysia']);

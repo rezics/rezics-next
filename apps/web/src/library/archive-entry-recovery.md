@@ -52,6 +52,11 @@ The mounted visit captures the existing encrypted original-sender credential bef
 function admits the expected current viewer and credential epoch before opening that credential. The browser keeps
 it only with the mounted visit; an uncertain command never swaps to a newly captured sender.
 
+The chooser is present while the sender is being prepared. The file field and archive reuse share the mounted
+journey's upload eligibility. A pending file read or upload blocks replacement and parallel retry. When an upload
+receipt is uncertain, only the original upload can be retried, once per explicit action. A retired reader cannot
+retry. The routed Upload Ready story waits for the enabled field and checks keyboard access to recovery scope.
+
 The file control admits an original file up to 34 MiB before reading its bytes. Original canonical v1 bytes travel
 through a base64 server-function envelope and a JSON Blob to the generated native upload. Only the native decoder
 interprets JSON, with depth 32, 100,000 records, 32 MiB compact record bytes and 120,000 bytes per record. Browser

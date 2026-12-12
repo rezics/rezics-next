@@ -8204,7 +8204,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     address: string | null;
                                     state: "active";
                                     visibility: "protected" | "public";
-                                    contextId: string;
+                                    contextId: string | null;
                                     ownershipState: "orphaned" | "owned";
                                     orphanedAt: string | null;
                                     claimEligibleAt: string | null;
@@ -8452,7 +8452,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                     title: string;
                     summary?: string;
                     visibility: "protected" | "public";
-                    contextId: string;
+                    contextId?: string;
                     votes?: {
                         upvote?: -1 | 1;
                         downvote?: -1 | 1;
@@ -8475,7 +8475,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                             address: string | null;
                             state: 'active';
                             visibility: 'public' | 'protected';
-                            contextId: string;
+                            contextId: string | null;
                             ownershipState: "orphaned" | "owned";
                             orphanedAt: string | null;
                             claimEligibleAt: string | null;
@@ -8505,7 +8505,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                             address: string | null;
                             state: "active";
                             visibility: "protected" | "public";
-                            contextId: string;
+                            contextId: string | null;
                             ownershipState: "orphaned" | "owned";
                             orphanedAt: string | null;
                             claimEligibleAt: string | null;
@@ -8659,7 +8659,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 address: string | null;
                                 state: "active";
                                 visibility: "protected" | "public";
-                                contextId: string;
+                                contextId: string | null;
                                 ownershipState: "orphaned" | "owned";
                                 orphanedAt: string | null;
                                 claimEligibleAt: string | null;
@@ -8788,7 +8788,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     address: string | null;
                                     state: "active";
                                     visibility: "protected" | "public";
-                                    contextId: string;
+                                    contextId: string | null;
                                     ownershipState: "orphaned" | "owned";
                                     orphanedAt: string | null;
                                     claimEligibleAt: string | null;
@@ -8821,7 +8821,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 };
                                 presentation: {
                                     realmId: string;
-                                    contextId: string;
+                                    contextId: string | null;
                                     name: string;
                                     description: string;
                                     avatar: {
@@ -9237,7 +9237,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                     address: string | null;
                                     title: string;
                                     summary: string;
-                                    contextId: string;
+                                    contextId: string | null;
                                     visibility: "protected" | "public";
                                     state: "active";
                                     ownershipState: "orphaned" | "owned";
@@ -9623,7 +9623,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                             200: {
                                 community: {
                                     realmId: string;
-                                    contextId: string;
+                                    contextId: string | null;
                                     name: string;
                                     description: string;
                                     avatar: {
@@ -10797,7 +10797,7 @@ export declare function communityRoutes(app: ReturnType<typeof definitionRoutes>
                                 address: string | null;
                                 state: "active";
                                 visibility: "protected" | "public";
-                                contextId: string;
+                                contextId: string | null;
                                 ownershipState: "orphaned" | "owned";
                                 orphanedAt: string | null;
                                 claimEligibleAt: string | null;

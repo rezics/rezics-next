@@ -33,8 +33,10 @@ BEGIN
       ON v.route=h.route AND v.realm_id=h.realm_id AND v.revision_id=h.head_revision_id
     WHERE h.route=r AND h.realm_id=id;
   IF FOUND THEN
-    dependencies := array_append(dependencies,
-      jsonb_build_object('kind','context','id',carried.context_id));
+    IF carried.context_id IS NOT NULL THEN
+      dependencies := array_append(dependencies,
+        jsonb_build_object('kind','context','id',carried.context_id));
+    END IF;
     IF carried.presentation->>'avatarMediaId' IS NOT NULL THEN
       dependencies := array_append(dependencies,
         jsonb_build_object('kind','media','id',carried.presentation->>'avatarMediaId'));

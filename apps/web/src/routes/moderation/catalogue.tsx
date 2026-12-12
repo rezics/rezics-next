@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate, useRouter } from '@tanstack/react-router';
 import { useCallback, useState } from 'react';
 import { getLocale } from '../../paraglide/runtime.js';
-import { catalogueReportsSearch } from '../../moderation/catalogue-reports-address';
+import { catalogueReportFilter, catalogueReportsSearch } from '../../moderation/catalogue-reports-address';
 import { CatalogueReportsVisit, catalogueQueueReturn } from '../../moderation/catalogue-reports-page';
 import { catalogueReportsReadKey, type CatalogueReportKind } from '../../moderation/catalogue-reports-read';
 
@@ -22,8 +22,7 @@ function CatalogueReportsRoute() {
     [navigate],
   );
   const selectKind = useCallback(
-    (kind: CatalogueReportKind) =>
-      void navigate({ search: () => (kind === 'account' ? { targetKind: 'account' } : {}) }),
+    (kind: CatalogueReportKind) => void navigate({ search: () => catalogueReportFilter(kind) }),
     [navigate],
   );
   const restart = useCallback(() => selectKind(targetKind ?? 'subject'), [selectKind, targetKind]);

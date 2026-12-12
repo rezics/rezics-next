@@ -68,6 +68,7 @@ export type HostedPublicationStagedCandidate = Readonly<{
     kind: 'part' | 'chapter';
     title: string | null;
     target: HostedChapterTarget | null;
+    chapterRole?: import('./hosted-chapters-model.ts').HostedChapterRole;
     bodyLanguages?: HostedChapterLanguages;
 }>;
 export type HostedPublicationTargetObservation = Readonly<{
@@ -79,12 +80,7 @@ export type HostedPublicationTargetObservation = Readonly<{
 export type HostedPublicationActivationTarget = HostedPublicationTargetObservation & Readonly<{
     occurrenceId: string;
 }>;
-export type HostedPublicationTargetCursor = Readonly<{
-    threadId: string;
-    postId: string;
-    revisionId: string;
-    sha256: string;
-}>;
+export type HostedPublicationTargetCursor = HostedChapterTarget;
 export type HostedPublicationStagingPage<T, C = string> = Readonly<{
     items: readonly T[];
     next: C | null;

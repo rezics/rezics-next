@@ -184,19 +184,27 @@ export async function prepareRealmHeadRead(
   };
 }
 
-export const realmViewerActionResource: import('../access/viewer-actions.ts').ViewerActionResource = {
-  readAction: 'realm:read',
-  async read(client, ids, at, _time, work) {
+type RealmViewerResource = import('../access/viewer-actions.ts').ViewerActionResource;
+
+type RealmActionAvailability = Record<string, { 'realm:publish': boolean; 'realm:manage': boolean }>;
+
+function realmViewerRead(accounts: readonly string[], actions?: RealmActionAvailability): RealmViewerResource['read'] {
+  return async (client, ids, at, _time, work) => {
     const dispatch = async () => {
-      const result = await client.query<{ id: string; public: boolean }>(
+      // A false public floor still admits independent grants. A protected ban
+      // must remove the key itself, at the same instant as the exact head.
+      const result = await client.query<{ id: string; public: boolean; configured: boolean; writable: boolean }>(
         `SELECT row.* FROM unnest($1::integer[], $2::uuid[]) AS wanted(route,id)
        CROSS JOIN LATERAL (
          WITH identity AS MATERIALIZED (
-           SELECT h.* FROM community.realm h
+           SELECT h.route, h.realm_id, h.head_revision_id, h.visibility, h.context_id,
+                  h.ownership_state, h.state, h.created_at
+           FROM community.realm h
            WHERE h.route = wanted.route AND h.realm_id = wanted.id
            ORDER BY h.route, h.realm_id LIMIT 1
          )
-         SELECT h.realm_id AS id, h.visibility = 'public' AS public
+         SELECT h.realm_id AS id, h.visibility = 'public' AS public,
+                h.context_id IS NOT NULL AS configured, h.ownership_state = 'owned' AS writable
          FROM identity h
          CROSS JOIN LATERAL (
            SELECT r.created_at FROM community.realm_revision r
@@ -205,13 +213,47 @@ export const realmViewerActionResource: import('../access/viewer-actions.ts').Vi
          ) r
          WHERE h.state = 'active'
            AND h.created_at <= $3::timestamptz AND r.created_at <= $3::timestamptz
+           AND (h.visibility = 'public' OR NOT EXISTS (
+             SELECT 1 FROM unnest($4::uuid[]) AS reader(account_id)
+             CROSS JOIN LATERAL (
+               SELECT 1 FROM community.realm_ban b
+               WHERE b.route = h.route AND b.realm_id = h.realm_id
+                 AND b.account_id = reader.account_id AND b.valid @> $3::timestamptz
+               LIMIT 1
+             ) current_ban
+           ))
        ) row`,
-        [ids.map((id) => routeOf(id)!), ids, at],
+        [ids.map((id) => routeOf(id)!), ids, at, accounts],
       );
+      if (actions) {
+        for (const row of result.rows) {
+          actions[row.id] = {
+            'realm:manage': row.writable === true,
+            'realm:publish': row.writable === true && row.configured === true,
+          };
+        }
+      }
       return Object.fromEntries(result.rows.map((row) => [row.id, row.public]));
     };
     return work
-      ? work.run('community.realm.viewer-resource', viewerActionEligibilityWork(ids, at), dispatch)
+      ? work.run('community.realm.viewer-resource', viewerActionEligibilityWork(ids, at, accounts), dispatch)
       : dispatch();
+  };
+}
+
+export const realmViewerActionResource: RealmViewerResource = {
+  readAction: 'realm:read',
+  // Public discovery uses the anonymous floor directly. Viewer batches
+  // prepare the authenticated identities before acquiring their snapshot.
+  read: realmViewerRead([]),
+  async prepare({ actor }) {
+    const actions: RealmActionAvailability = {};
+    return {
+      readAction: 'realm:read',
+      read: realmViewerRead(realmReadBanAccounts(actor), actions),
+      async actionAvailability() {
+        return actions;
+      },
+    };
   },
 };

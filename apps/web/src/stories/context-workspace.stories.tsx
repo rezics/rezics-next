@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useLocation } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
 import { ContextCreateView, ContextDetailView, ContextDirectoryView } from '../features/contexts/view';
@@ -8,6 +9,7 @@ import type { SettingsRead } from '../features/contexts/settings';
 import { contextsNavigation } from '../features/contexts/navigation';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
+import { navigationPathname } from '../shell/navigation';
 import { AppShell } from '../shell/shell';
 import { PatternStory } from './page';
 
@@ -40,17 +42,70 @@ function WorkspaceStory({ scenario = 'directory' }: { scenario?: WorkspaceScenar
       contextFixture(
         scenario === 'directory-deleted'
           ? 'deleted'
-          : scenario === 'loading' || scenario === 'search-empty' || scenario === 'directory-multilingual'
-            ? 'directory'
-            : scenario,
+          : scenario === 'search-empty'
+            ? 'active'
+            : scenario === 'loading' || scenario === 'directory-multilingual'
+              ? 'directory'
+              : scenario,
       ),
     [scenario],
   );
+  const create = scenario === 'create' || scenario === 'create-denied';
+  const list = [
+    'directory',
+    'empty',
+    'search-empty',
+    'loading',
+    'unavailable',
+    'stale',
+    'directory-deleted',
+    'directory-multilingual',
+  ].includes(scenario);
+  const path = create
+    ? '/my/contexts/new'
+    : scenario === 'directory-deleted'
+      ? '/my/contexts?deleted=true'
+      : scenario === 'search-empty'
+        ? '/my/contexts?query=No%20matches'
+        : list
+          ? '/my/contexts'
+          : `/my/contexts/${fixture.id}`;
+  return (
+    <PatternStory path={path} visitor="Signed In">
+      <AppShell navigation={contextsNavigation}>
+        <WorkspaceVisit fixture={fixture} scenario={scenario} />
+      </AppShell>
+    </PatternStory>
+  );
+}
+
+function WorkspaceVisit({
+  fixture,
+  scenario,
+}: {
+  fixture: ReturnType<typeof contextFixture>;
+  scenario: WorkspaceScenario;
+}) {
+  const { pathname, searchStr } = useLocation();
   const locale = getLocale();
-  const input = directoryInput({
-    deleted: scenario === 'deleted' || scenario === 'directory-deleted',
-    query: scenario === 'search-empty' ? 'No matches' : '',
-  });
+  const path = navigationPathname({ locale, pathname });
+  if (path !== '/my/contexts' && path !== '/my/contexts/new' && path !== `/my/contexts/${fixture.id}`) return null;
+  const input = directoryInput(Object.fromEntries(new URLSearchParams(searchStr)));
+  return <WorkspacePage key={path + searchStr} fixture={fixture} scenario={scenario} input={input} path={path} />;
+}
+
+function WorkspacePage({
+  fixture,
+  scenario,
+  input,
+  path,
+}: {
+  fixture: ReturnType<typeof contextFixture>;
+  scenario: WorkspaceScenario;
+  input: ReturnType<typeof directoryInput>;
+  path: string;
+}) {
+  const locale = getLocale();
   const [directory, setDirectory] = useState(() => {
     const supplied = fixture.initialDirectory(input);
     if (scenario === 'directory-multilingual' && supplied.page.kind === 'ready') {
@@ -68,76 +123,46 @@ function WorkspaceStory({ scenario = 'directory' }: { scenario?: WorkspaceScenar
   });
   const [detail, setDetail] = useState<Result<Workspace>>(() => fixture.initialDetail());
   const [creation, setCreation] = useState(() => fixture.initialCreation());
-  const create = scenario === 'create' || scenario === 'create-denied';
-  const list = [
-    'directory',
-    'empty',
-    'search-empty',
-    'loading',
-    'unavailable',
-    'stale',
-    'directory-deleted',
-    'directory-multilingual',
-  ].includes(scenario);
   const readDetail = async () => setDetail(await fixture.api.detail(fixture.id));
-  return (
-    <PatternStory
-      path={
-        create
-          ? '/my/contexts/new'
-          : list
-            ? input.deleted
-              ? '/my/contexts?deleted=true'
-              : input.query
-                ? '/my/contexts?query=No%20matches'
-                : '/my/contexts'
-            : `/my/contexts/${fixture.id}`
-      }
-      visitor="Signed In"
-    >
-      <AppShell navigation={contextsNavigation}>
-        {create ? (
-          <ContextCreateView
-            locale={locale}
-            actions={creation}
-            settings={policies}
-            loadSettings={async () => policies}
-            reload={async () => setCreation(await fixture.api.creation())}
-            submit={fixture.api.submit}
-          />
-        ) : list ? (
-          <ContextDirectoryView
-            locale={locale}
-            input={input}
-            data={scenario === 'loading' ? null : directory}
-            reload={async () => setDirectory(await fixture.api.list(input))}
-          />
-        ) : (
-          <ContextDetailView
-            id={fixture.id}
-            locale={locale}
-            data={detail}
-            settings={policies}
-            reload={readDetail}
-            submit={async (command) => {
-              const result = await fixture.api.submit(command);
-              if (result.kind === 'confirmed') setDetail(result.current);
-              else await readDetail();
-              return result;
-            }}
-            search={async () => [
-              {
-                id: '018f1234-5678-7000-8000-000000000022',
-                title: 'Kokoro',
-                types: ['core:book'],
-                typeLabel: 'Book',
-                cover: null,
-              },
-            ]}
-          />
-        )}
-      </AppShell>
-    </PatternStory>
+  return path === '/my/contexts/new' ? (
+    <ContextCreateView
+      locale={locale}
+      actions={creation}
+      settings={policies}
+      loadSettings={async () => policies}
+      reload={async () => setCreation(await fixture.api.creation())}
+      submit={fixture.api.submit}
+    />
+  ) : path === '/my/contexts' ? (
+    <ContextDirectoryView
+      locale={locale}
+      input={input}
+      data={scenario === 'loading' ? null : directory}
+      reload={async () => setDirectory(await fixture.api.list(input))}
+    />
+  ) : (
+    <ContextDetailView
+      id={fixture.id}
+      locale={locale}
+      data={detail}
+      settings={policies}
+      reload={readDetail}
+      submit={async (command) => {
+        const result = await fixture.api.submit(command);
+        if (result.kind === 'confirmed') setDetail(result.current);
+        else await readDetail();
+        return result;
+      }}
+      search={async () => [
+        {
+          id: '018f1234-5678-7000-8000-000000000022',
+          title: 'Kokoro',
+          types: ['core:book'],
+          typeLabel: 'Book',
+          cover: null,
+        },
+      ]}
+    />
   );
 }
 const meta = {
@@ -158,20 +183,56 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const Directory: Story = {
   play: async ({ canvasElement }) => {
-    const list = within(canvasElement).getByRole('list', { name: m.ctxw_title() });
+    const list = await within(canvasElement).findByRole('list', { name: m.ctxw_title() });
     const heading = within(list).getByRole('heading', { level: 2 });
     const link = within(list).getByRole('link', { name: heading.textContent! });
     await expect(link).toHaveAttribute('aria-labelledby', heading.id);
+    await expect(link).toHaveAttribute('href', `/${getLocale()}/my/contexts/${fixtureId}`);
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('search', { name: m.ctxw_search() })).toHaveAttribute(
+      'action',
+      `/${getLocale()}/my/contexts`,
+    );
+    await expect(canvas.getByRole('link', { name: m.ctxw_active() })).toHaveAttribute('aria-current', 'page');
     link.focus();
     await expect(link).toHaveFocus();
     await userEvent.tab();
-    await expect(within(canvasElement).getByRole('link', { name: m.ctxw_next() })).toHaveFocus();
+    const next = canvas.getByRole('link', { name: m.ctxw_next() });
+    await expect(next).toHaveFocus();
+    await expect(next).toHaveAttribute('href', `/${getLocale()}/my/contexts?cursor=opaque%2B%2Fpage%3D%3D`);
   },
 };
+export const DirectoryReturn: Story = {
+  args: { scenario: 'empty' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const directory = `/${getLocale()}/my/contexts`;
+    await canvas.findByText(m.ctxw_empty());
+    const create = within(canvas.getByRole('main')).getByRole('link', { name: m.ctxw_create() });
+    await expect(create).toHaveAttribute('href', `${directory}/new`);
+    create.focus();
+    await userEvent.keyboard('{Enter}');
+    const title = 'Night Train · Editorial notes';
+    await userEvent.type(await canvas.findByRole('textbox', { name: m.ctxw_label() }), title);
+    await userEvent.click(canvas.getByRole('button', { name: m.ctxw_create() }));
+    const open = await canvas.findByRole('link', { name: m.ctxw_open() });
+    await expect(open).toHaveAttribute('href', `${directory}/${fixtureId}`);
+    await expect(canvas.getByRole('heading', { level: 1, name: title })).toBeVisible();
+    await userEvent.click(open);
+    await canvas.findByRole('combobox', { name: m.ctxw_choose_subject() });
+    await expect(canvas.getByRole('heading', { level: 1, name: title })).toBeVisible();
+    const back = within(canvas.getByRole('main')).getByRole('link', { name: m.ctxw_title() });
+    await expect(back).toHaveAttribute('href', directory);
+    await userEvent.click(back);
+    const list = await canvas.findByRole('list', { name: m.ctxw_title() });
+    await expect(within(list).getByRole('link', { name: title })).toHaveAttribute('href', `${directory}/${fixtureId}`);
+  },
+};
+
 export const MultilingualDirectory: Story = {
   args: { scenario: 'directory-multilingual' },
   play: async ({ canvasElement }) => {
-    const list = within(canvasElement).getByRole('list', { name: m.ctxw_title() });
+    const list = await within(canvasElement).findByRole('list', { name: m.ctxw_title() });
     const heading = within(list).getByRole('heading', { name: longContextTitle, level: 2 });
     await expect(heading).toHaveAttribute('lang', 'ja');
     const primary = within(list).getByRole('link', { name: longContextTitle });
@@ -185,7 +246,7 @@ export const MultilingualDirectory: Story = {
 export const DeletedDirectory: Story = {
   args: { scenario: 'directory-deleted' },
   play: async ({ canvasElement }) => {
-    const list = within(canvasElement).getByRole('list', { name: m.ctxw_title() });
+    const list = await within(canvasElement).findByRole('list', { name: m.ctxw_title() });
     await expect(within(list).getByRole('heading', { level: 2 })).toBeVisible();
     await expect(within(list).getByText(m.ctxw_community())).toBeVisible();
     await expect(list.querySelector('time')).toHaveAttribute('datetime', '2026-10-31T10:00:00Z');
@@ -199,7 +260,7 @@ export const Empty: Story = {
   args: { scenario: 'empty' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(m.ctxw_empty())).toBeVisible();
+    await expect(await canvas.findByText(m.ctxw_empty())).toBeVisible();
     await expect(canvas.queryByRole('list', { name: m.ctxw_title() })).toBeNull();
   },
 };
@@ -207,7 +268,7 @@ export const SearchEmpty: Story = {
   args: { scenario: 'search-empty' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText(m.ctxw_no_matches())).toBeVisible();
+    await expect(await canvas.findByText(m.ctxw_no_matches())).toBeVisible();
     await expect(canvas.getByRole('searchbox', { name: m.ctxw_search() })).toHaveValue('No matches');
     await expect(canvas.getByRole('link', { name: m.library_labels_address_clear() })).toHaveAttribute(
       'href',
@@ -245,7 +306,11 @@ export const CreateDenied: Story = {
   args: { scenario: 'create-denied' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.type(await canvas.findByRole('textbox', { name: m.ctxw_label() }), 'Workshop notes');
+    const main = within(await canvas.findByRole('main'));
+    const denied = await main.findByText(m.ctxw_denied());
+    const field = main.getByRole('textbox', { name: m.ctxw_label() });
+    await expect(denied.getBoundingClientRect().bottom).toBeLessThanOrEqual(field.getBoundingClientRect().top);
+    await userEvent.type(field, 'Workshop notes');
     await expect(canvas.getByRole('button', { name: m.ctxw_create() })).toBeDisabled();
     await expect(canvas.getByText(m.ctxw_denied())).toBeVisible();
   },
@@ -366,11 +431,6 @@ function ReaderExample({
                 index % 2 === 0 ? 'inherit' : 'suppress',
               ]),
             );
-      const global = contextFixture('global').initialDirectory(input);
-      if (global.page.kind === 'ready')
-        supplied.page.value.contexts.unshift(
-          ...global.page.value.contexts.map((entry) => ({ ...entry, labels: { en: 'Global catalogue' } })),
-        );
     }
     return supplied;
   }, [fixture, empty]);
@@ -402,7 +462,7 @@ function ReaderExample({
 }
 async function readTechnicalDetails({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement);
-  await expect(canvas.getAllByText(m.ctx_reader_settings_selected())[0]).toBeVisible();
+  await expect((await canvas.findAllByText(m.ctx_reader_settings_selected()))[0]).toBeVisible();
   const summary = canvas.getAllByText(m.ctx_reader_settings_details())[0]!;
   const details = summary.closest('details')!;
   await expect(details).not.toHaveAttribute('open');

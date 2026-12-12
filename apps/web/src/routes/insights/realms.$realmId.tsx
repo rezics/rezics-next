@@ -2,10 +2,10 @@ import { createFileRoute, notFound } from '@tanstack/react-router';
 import * as v from 'valibot';
 import { realmId } from '../../insights/contract';
 import { InsightsPage } from '../../insights/page';
-import { periodSearch, privateRoute } from '../../insights/route';
+import { activityRoute, periodSearch } from '../../insights/route';
 
 export const Route = createFileRoute('/insights/realms/$realmId')({
-  ...privateRoute,
+  ...activityRoute,
   validateSearch: periodSearch,
   component: function RealmInsights() {
     const { realmId: id } = Route.useParams();

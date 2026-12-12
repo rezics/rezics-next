@@ -1,11 +1,25 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
-import { useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
+import {
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+  type MouseEvent,
+} from 'react';
 import { Check, Search } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Field, FieldLabel, FieldDescription } from '@rezics/ui/shadcn/field';
 import { m } from '../paraglide/messages.js';
 import type { ContextResolution, SetupContextPicker } from './setup-context-picker';
+
+// A search or a pasted reference must never implicitly submit the surrounding Realm form.
+function preventPickerSubmit(event: KeyboardEvent<HTMLInputElement>) {
+  if (event.key === 'Enter' && !event.nativeEvent.isComposing) event.preventDefault();
+}
 
 function Resolution({ value, saved = false }: { value: ContextResolution; saved?: boolean }) {
   return (
@@ -323,6 +337,7 @@ export function SetupContextPickerField({ picker, disabled }: { picker: SetupCon
           ref={queryInput}
           id={`${id}-query`}
           type="search"
+          onKeyDown={preventPickerSubmit}
           value={state.query}
           maxLength={256}
           className="ps-9"
@@ -496,6 +511,7 @@ export function SetupContextPickerField({ picker, disabled }: { picker: SetupCon
               id={`${id}-reference`}
               dir="ltr"
               value={reference}
+              onKeyDown={preventPickerSubmit}
               maxLength={36}
               disabled={disabled || selected?.phase === 'loading'}
               aria-describedby={`${id}-reference-hint`}

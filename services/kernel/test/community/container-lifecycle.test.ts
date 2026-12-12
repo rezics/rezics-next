@@ -4,7 +4,7 @@ import { mintReadTime } from '../../src/command/command.ts';
 import { accessCheck } from '../../src/request/access.ts';
 import { ProblemError } from '../../src/http/problem.ts';
 import { routeOf } from '../../src/route/route.ts';
-import { bootstrapRelease } from '../../src/semantic/definitions.ts';
+import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { realmReadEligibility } from '../../src/community/realm-read.ts';
 import {
   readContainerBinding,
@@ -15,7 +15,11 @@ import {
   createNativeContentSystemWithWriteRateOverrides,
   type NativeContentSystem,
 } from '../content/support/native-system.ts';
-import { HIGH_RATE_OVERRIDES, seedGovernanceAuthority } from '../content/support/disclosure-fixtures.ts';
+import {
+  HIGH_RATE_OVERRIDES,
+  seedGovernanceAuthority,
+  seedResourceDenial,
+} from '../content/support/disclosure-fixtures.ts';
 import type { ContentCredential } from '../content/support/system.ts';
 
 let system: NativeContentSystem;
@@ -219,7 +223,8 @@ test('stale container binding discloses nothing, independent Context survives, r
   expect((await call(owner(), 'GET', `/v1/realms/${realm.realmId}`)).status).toBe(404);
   expect((await call(owner(), 'GET', `/v1/contexts/${context.id}`)).status).toBe(200);
   const removed = await lifecycle(owner(), 'realm', realm.realmId);
-  expect((await change(owner(), removed, 'restoration')).status).toBe(200);
+  const restoreKey = crypto.randomUUID();
+  expect((await change(owner(), removed, 'restoration', restoreKey)).status).toBe(200);
   // A remove/restore cycle invalidates the old preparation even though the Realm head survived.
   const allowed = await stale(system.database.pool, at).catch((error: unknown) => {
     expect(error).toBeInstanceOf(ProblemError);
@@ -238,6 +243,54 @@ test('stale container binding discloses nothing, independent Context survives, r
   expect((await call(owner(), 'DELETE', `/v1/contexts/${context.id}`)).status).toBe(200);
   const unavailable = await lifecycle(owner(), 'realm', realm.realmId);
   expect(unavailable.mayRestore).toBe(false);
+  expect((await change(owner(), removed, 'restoration', restoreKey)).status).toBe(403);
   expect((await change(owner(), unavailable, 'restoration')).status).toBe(403);
   expect(await readContainerBinding(system.database.pool, { realmId: realm.realmId, at })).toBeNull();
+});
+
+test('a workshop without a Context can be removed and restored while explicit Global selection is denied', async () => {
+  const now = new Date();
+  await system.clock.setCommandTime(now.toISOString());
+  const actor = peer();
+  const pool = system.database.pool;
+  await seedResourceDenial(pool, 0, GLOBAL_CONTEXT, actor.actor.accountId, ['context:read']);
+  const input = { title: 'Discussion workshop', visibility: 'protected' };
+  expect((await call(actor, 'POST', '/v1/realms', { ...input, contextId: GLOBAL_CONTEXT })).status).toBe(403);
+  const { realm } = await body<{ realm: { realmId: string; headRevisionId: string; contextId: string | null } }>(
+    await call(actor, 'POST', '/v1/realms', input),
+    201,
+  );
+  expect(realm.contextId).toBeNull();
+  const id = realm.realmId;
+  const path = `/v1/realms/${id}`;
+  const at = await mintReadTime(pool, () => now);
+  const original = await readContainerBinding(pool, { realmId: id, at });
+  if (!original) throw new Error('Workshop binding missing');
+  expect(original).toMatchObject({ contextId: null, publicationId: null, realmVersion: '0' });
+  expect((await call(actor, 'PATCH', path, { contextId: GLOBAL_CONTEXT }, realm.headRevisionId)).status).toBe(403);
+  const active = await lifecycle(actor, 'realm', id);
+  expect(active.mayRemove).toBe(true);
+  expect((await change(actor, active, 'removal')).status).toBe(200);
+  expect(await readContainerBinding(pool, { realmId: id, at })).toBeNull();
+  expect((await call(actor, 'GET', path)).status).toBe(404);
+  const removed = await lifecycle(actor, 'realm', id);
+  expect(removed).toMatchObject({ mayRestore: true, version: '1', headRevisionId: realm.headRevisionId });
+  const key = crypto.randomUUID();
+  expect((await change(actor, removed, 'restoration', key)).status).toBe(200);
+  expect((await change(actor, removed, 'restoration', key)).status).toBe(200);
+  expect(await revalidateContainerBinding(pool, original, at)).toBe(false);
+  expect(await readContainerBinding(pool, { realmId: id, at })).toEqual({ ...original, realmVersion: '2' });
+  expect(await body(await call(actor, 'GET', path), 200)).toEqual({ realm });
+});
+
+test('a deleted choice cannot be selected again, but an ordinary title edit preserves it', async () => {
+  await system.clock.setCommandTime(new Date().toISOString());
+  const { realm, context } = await create();
+  const path = `/v1/realms/${realm.realmId}`;
+  expect((await call(owner(), 'DELETE', `/v1/contexts/${context.id}`)).status).toBe(200);
+  expect((await call(owner(), 'PATCH', path, { contextId: context.id }, realm.headRevisionId)).status).toBe(403);
+  const edited = await call(owner(), 'PATCH', path, { title: 'Weekly meeting' }, realm.headRevisionId);
+  expect(await body(edited, 200)).toMatchObject({
+    realm: { title: 'Weekly meeting', contextId: context.id, predecessor: realm.headRevisionId },
+  });
 });

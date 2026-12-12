@@ -15,13 +15,14 @@ import {
 import { useContext, useId, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { currentPollDirectoryViewer } from './polls-admission';
-import { realmViewHref, type RealmView } from './views';
+import { isCatalogueView, realmViewHref, type RealmView } from './views';
 
 export type RealmPageNavigation = {
   view: RealmView;
   path: string;
   current: () => boolean;
   polls: boolean;
+  hasCatalogue: boolean;
 };
 
 export function RealmPageLink({
@@ -40,6 +41,7 @@ export function RealmPageLink({
   const navigate = useNavigate();
   const client = useContext(QueryClientContext);
   const pollViewer = to === 'polls' && navigation.polls ? currentPollDirectoryViewer(client) : undefined;
+  if (!navigation.hasCatalogue && isCatalogueView(to)) return null;
   if (to === 'polls' && !pollViewer) return null;
   const href = realmViewHref(navigation.path, to);
   function guard(event: MouseEvent<HTMLAnchorElement>) {
@@ -119,7 +121,7 @@ function PageLinks({
 
 /** Home places each group with its content. Interior pages keep the other group one menu away. */
 export function RealmViewNavigation({ navigation }: { navigation: RealmPageNavigation }) {
-  const reading = navigation.view === 'catalogue' || navigation.view === 'publications';
+  const reading = navigation.hasCatalogue && (navigation.view === 'catalogue' || navigation.view === 'publications');
   const otherGroup = reading ? m.board_threads_heading() : m.rw_realm_public_reading();
   return (
     <nav
@@ -127,7 +129,7 @@ export function RealmViewNavigation({ navigation }: { navigation: RealmPageNavig
       className="flex min-w-0 flex-wrap items-center gap-x-4 text-foreground sm:gap-x-5"
     >
       <PageLinks navigation={navigation} reading={reading} />
-      {navigation.view !== 'home' ? (
+      {navigation.hasCatalogue && navigation.view !== 'home' ? (
         <Menu
           title={otherGroup}
           closeOnNavigation
@@ -155,6 +157,7 @@ export function RealmViewNavigation({ navigation }: { navigation: RealmPageNavig
 
 export function RealmReadingLinks({ navigation, children }: { navigation: RealmPageNavigation; children: ReactNode }) {
   const heading = useId();
+  if (!navigation.hasCatalogue) return null;
   return (
     <nav aria-labelledby={heading} className="min-w-0 border-b border-border pb-4">
       <h2 id={heading} className="px-2 text-lg font-semibold leading-10">

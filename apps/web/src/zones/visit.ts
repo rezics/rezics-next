@@ -66,9 +66,11 @@ export function zoneReadSearch(search: ZonePageSearch) {
   };
 }
 
-export function zoneVisitSearch(search: ZonePageSearch) {
+export function zoneVisitSearch(search: ZonePageSearch, cursorRestarted = false) {
+  const request = zoneReadSearch(search);
+  if (cursorRestarted) delete request.cursor;
   return {
-    ...zoneReadSearch(search),
+    ...request,
     ...(search.focus ? { focus: search.focus } : {}),
   };
 }

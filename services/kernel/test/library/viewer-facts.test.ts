@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test as bunTest } from 'bun:test';
+import { actionCatalogue } from '../../src/http/request.ts';
 import { randomUUID } from 'node:crypto';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import {
@@ -36,7 +37,7 @@ const page = (ids: string[], actor = owner, question = STANDARD_QUESTION_ID) =>
 const actionClock = () => new Date();
 function personalDependencies(
   resources: ViewerActionResources = subjectViewerActionResources(),
-  bindings: ViewerActionBindings = compileViewerActionBindings(fixture.app.routes),
+  bindings: ViewerActionBindings = compileViewerActionBindings(fixture.app.routes, actionCatalogue(fixture.app)),
 ) {
   return {
     pool: fixture.database.pool,
@@ -329,7 +330,7 @@ bunTest.serial(
       rows: [{ actions: { state: 'current', allowed: [] } }],
     });
 
-    const bindings = new Map(compileViewerActionBindings(fixture.app.routes));
+    const bindings = new Map(compileViewerActionBindings(fixture.app.routes, actionCatalogue(fixture.app)));
     bindings.delete('schema:Book');
     const catalogueDenied = await personalPage(
       rows,
@@ -384,7 +385,7 @@ bunTest.serial(
       rows: [{ entry: { state: 'absent' }, actions: { state: 'unavailable', reason: 'dependency' } }],
     });
 
-    const originalBindings = compileViewerActionBindings(fixture.app.routes);
+    const originalBindings = compileViewerActionBindings(fixture.app.routes, actionCatalogue(fixture.app));
     const changedBindings = new Map(originalBindings);
     changedBindings.set(
       'semantic.subject',
@@ -511,7 +512,7 @@ bunTest.serial(
   async () => {
     const id = await fixture.createSubject();
     const writer = { ...owner, scopes: [...owner.scopes, 'library_entry:update'] };
-    const originalBindings = compileViewerActionBindings(fixture.app.routes);
+    const originalBindings = compileViewerActionBindings(fixture.app.routes, actionCatalogue(fixture.app));
     const bindings = new Map(originalBindings);
     const existing = [...(bindings.get('schema:Book') ?? [])];
     const update = existing.find((binding) => binding.action === 'library_entry:update')!;

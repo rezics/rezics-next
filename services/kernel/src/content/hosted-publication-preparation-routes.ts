@@ -6,13 +6,18 @@ import { AuthenticationError } from '../access/contract/authentication.ts';
 import { GrantDeniedError } from '../access/contract/index.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { problemSchema } from '../http/problem-schema.ts';
-import { customMethod, defineRateLimit } from '../http/route-metadata.ts';
+import { customMethod } from '../http/route-metadata.ts';
 import { idempotencyKeyOf } from '../http/idempotency-key.ts';
 import { contentRequestId } from './adapters/bind.ts';
 import type { contentRoutes } from './routes.ts';
 import { strictContentSchema } from './schema-validation.ts';
 import { HostedChapterTargetSchema, HostedIdSchema } from './hosted-chapters-schemas.ts';
-import { failures as readFailures, operation as readOperation } from './hosted-chapter-http.ts';
+import {
+  authorDetail,
+  writeDetail,
+  failures as readFailures,
+  operation as readOperation,
+} from './hosted-chapter-http.ts';
 import { readHostedPublicationComparison } from './hosted-publication-comparison.ts';
 import {
   ContentNotFoundError as CommandNotFoundError,
@@ -96,16 +101,6 @@ function params() {
 
 function stageParams() {
   return memoizedValue(stageParams, () => t.Object({ id: HostedIdSchema, stageId: HostedIdSchema }, closed));
-}
-
-function authorDetail() {
-  return memoizedValue(authorDetail, () => ({
-    'x-exposure': 'public',
-    'x-resource-types': ['content.post'],
-    'x-action': 'post:revise',
-    'x-rate-limit': defineRateLimit({ family: 'write', units: 1 }),
-    security: [{ bearerAuth: [] }],
-  }));
 }
 
 function failures() {
@@ -205,10 +200,7 @@ export function hostedPublicationPreparationRoutes(
         ),
         response: { 200: withHeaders(strictContentSchema(comparisonResponse), responseHeaders), ...readFailures() },
         detail: {
-          'x-exposure': 'public',
-          'x-resource-types': ['content.post'],
-          'x-action': 'post:revise',
-          security: [{ bearerAuth: [] }],
+          ...authorDetail,
           operationId: 'hosted_catalogue.prepare_release_comparison',
         },
       },
@@ -245,7 +237,7 @@ export function hostedPublicationPreparationRoutes(
           202: withHeaders(strictContentSchema(HostedPublicationPreparationProgressSchema()), responseHeaders),
           ...failures(),
         },
-        detail: { ...authorDetail(), operationId: 'hosted_catalogue.prepare_release' },
+        detail: { ...writeDetail(), operationId: 'hosted_catalogue.prepare_release' },
       },
       async ({ actor, params: { id }, body, request, admission, job, session, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
@@ -270,7 +262,7 @@ export function hostedPublicationPreparationRoutes(
           200: withHeaders(strictContentSchema(HostedPublicationPreparationProgressSchema()), responseHeaders),
           ...failures(),
         },
-        detail: { ...authorDetail(), operationId: 'hosted_catalogue.prepare_release_append_batch' },
+        detail: { ...writeDetail(), operationId: 'hosted_catalogue.prepare_release_append_batch' },
       },
       async ({ actor, params: { id, stageId }, body, request, admission, job, session, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
@@ -294,7 +286,7 @@ export function hostedPublicationPreparationRoutes(
           200: withHeaders(strictContentSchema(HostedPublicationPreparationProgressSchema()), responseHeaders),
           ...failures(),
         },
-        detail: { ...authorDetail(), operationId: 'hosted_catalogue.prepare_release_freeze_selection' },
+        detail: { ...writeDetail(), operationId: 'hosted_catalogue.prepare_release_freeze_selection' },
       },
       async ({ actor, params: { id, stageId }, request, admission, job, session, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
@@ -318,7 +310,7 @@ export function hostedPublicationPreparationRoutes(
           200: withHeaders(strictContentSchema(HostedPublicationPreparationProgressSchema()), responseHeaders),
           ...failures(),
         },
-        detail: { ...authorDetail(), operationId: 'hosted_catalogue.prepare_release_advance' },
+        detail: { ...writeDetail(), operationId: 'hosted_catalogue.prepare_release_advance' },
       },
       async ({ actor, params: { id, stageId }, body, request, admission, job, session, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
@@ -342,7 +334,7 @@ export function hostedPublicationPreparationRoutes(
           200: withHeaders(strictContentSchema(HostedPublicationPreparationProgressSchema()), responseHeaders),
           ...failures(),
         },
-        detail: { ...authorDetail(), operationId: 'hosted_catalogue.prepare_release_progress' },
+        detail: { ...writeDetail(), operationId: 'hosted_catalogue.prepare_release_progress' },
       },
       async ({ actor, params: { id, stageId }, request, admission, job, session, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
@@ -366,7 +358,7 @@ export function hostedPublicationPreparationRoutes(
           200: withHeaders(strictContentSchema(HostedPublicationPreparationProgressSchema()), responseHeaders),
           ...failures(),
         },
-        detail: { ...authorDetail(), operationId: 'hosted_catalogue.prepare_release_cancel' },
+        detail: { ...writeDetail(), operationId: 'hosted_catalogue.prepare_release_cancel' },
       },
       async ({ actor, params: { id, stageId }, request, admission, job, session, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
@@ -390,7 +382,7 @@ export function hostedPublicationPreparationRoutes(
           200: withHeaders(strictContentSchema(HostedPublicationPreparationProgressSchema()), responseHeaders),
           ...failures(),
         },
-        detail: { ...authorDetail(), operationId: 'hosted_catalogue.prepare_release_seal' },
+        detail: { ...writeDetail(), operationId: 'hosted_catalogue.prepare_release_seal' },
       },
       async ({ actor, params: { id, stageId }, request, admission, job, session, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
@@ -419,7 +411,7 @@ export function hostedPublicationActivationRoutes(
         headers,
         body: strictContentSchema(HostedPublicationActivationEmptySchema()),
         response: activationResponse(),
-        detail: { ...authorDetail(), operationId: 'hosted_catalogue.prepare_release_start_activation' },
+        detail: { ...writeDetail(), operationId: 'hosted_catalogue.prepare_release_start_activation' },
       },
       async ({ actor, params: { id, stageId }, request, admission, job, session, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
@@ -440,7 +432,7 @@ export function hostedPublicationActivationRoutes(
         headers,
         body: strictContentSchema(HostedPublicationActivationEmptySchema()),
         response: activationResponse(),
-        detail: { ...authorDetail(), operationId: 'hosted_catalogue.prepare_release_advance_activation' },
+        detail: { ...writeDetail(), operationId: 'hosted_catalogue.prepare_release_advance_activation' },
       },
       async ({ actor, params: { id, stageId }, request, admission, job, session, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');
@@ -461,7 +453,7 @@ export function hostedPublicationActivationRoutes(
         headers,
         body: strictContentSchema(HostedPublicationActivationEmptySchema()),
         response: activationResponse(),
-        detail: { ...authorDetail(), operationId: 'hosted_catalogue.prepare_release_activate' },
+        detail: { ...writeDetail(), operationId: 'hosted_catalogue.prepare_release_activate' },
       },
       async ({ actor, params: { id, stageId }, request, admission, job, session, set }) => {
         if (actor.kind !== 'account') throw new AuthenticationError(401, 'Bearer');

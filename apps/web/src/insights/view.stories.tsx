@@ -4,6 +4,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../.storybook/kernel-origin';
 import { prepareStoryServerRequests } from '../../.storybook/react-start';
 import { m } from '../paraglide/messages.js';
+import { localizeHref } from '../paraglide/runtime.js';
 import { AppShell } from '../shell/shell';
 import { PageStory, PatternStory, type PageStoryContext } from '../stories/page';
 import type { BookActivity, Days, RealmActivity } from './activity';
@@ -94,6 +95,19 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+async function checkBounds(article: HTMLElement) {
+  await expect(article.isConnected).toBe(true);
+  await expect(article.scrollWidth).toBeLessThanOrEqual(article.clientWidth + 1);
+  const timeline = within(article).queryByRole('toolbar', { name: m.rw_insights_daily() });
+  if (timeline) {
+    await expect(timeline.scrollWidth).toBeLessThanOrEqual(timeline.clientWidth + 1);
+    const ranges = within(article).getByRole('group', { name: m.rw_insights_range() });
+    for (const button of within(ranges).getAllByRole('button')) {
+      await expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth + 1);
+    }
+  }
+}
+
 export const DiscussionReports: Story = {
   tags: ['interaction'],
   play: async ({ canvasElement }) => {
@@ -106,6 +120,7 @@ export const DiscussionReports: Story = {
     const view = within(canvas.getByRole('article'));
     const dates = within(view.getByRole('toolbar', { name: m.rw_insights_daily() })).getAllByRole('button');
     await expect(dates).toHaveLength(28);
+    await checkBounds(canvas.getByRole('article'));
     await userEvent.click(dates[21]!);
     await expect(view.getByRole('link', { name: (name) => name.includes(id(5)) })).toHaveAttribute(
       'href',
@@ -134,7 +149,21 @@ export const SparsePendingQueue: Story = {
     await userEvent.click(view.getByRole('button', { name: m.rw_insights_all_dates() }));
   },
 };
-export const ReviewerAccessLost: Story = { args: { page: { kind: 'denied' } } };
+
+async function checkDenied(article: HTMLElement) {
+  const view = within(article);
+  await expect(await view.findByRole('alert')).toHaveTextContent(m.moderation_queue_read_denied());
+  await expect(view.queryByRole('toolbar')).toBeNull();
+  await expect(view.queryByRole('button')).toBeNull();
+  await expect(view.queryByText(realm.title)).toBeNull();
+  await expect(view.getByRole('link')).toHaveAttribute('href', localizeHref('/realms/' + realm.id));
+  await checkBounds(article);
+}
+
+export const ReviewerAccessLost: Story = {
+  args: { page: { kind: 'denied' } },
+  play: async ({ canvasElement }) => checkDenied(await within(canvasElement).findByRole('article')),
+};
 export const AuthorChoosingABook: Story = {
   args: {
     scope: { kind: 'inventory', page: null },
@@ -151,6 +180,14 @@ export const AuthorChoosingABook: Story = {
       next: null,
     },
   },
+  play: async ({ canvasElement }) => {
+    const article = await within(canvasElement).findByRole('article');
+    await expect(within(article).getByRole('link', { name: book.title! })).toHaveAttribute(
+      'href',
+      expect.stringContaining('catalogueId=' + book.id),
+    );
+    await checkBounds(article);
+  },
 };
 export const ReleaseAndWithdrawal: Story = {
   args: { scope: author, page: book },
@@ -164,6 +201,7 @@ export const ReleaseAndWithdrawal: Story = {
     await expect(dates[2]).toHaveFocus();
     await expect(dates[2]).toHaveAttribute('aria-pressed', 'true');
     await expect(view.getAllByRole('listitem')).toHaveLength(1);
+    await checkBounds(article);
     await expect(view.getByRole('link', { name: (name) => name.includes(id(10)) })).toHaveAttribute(
       'href',
       expect.stringContaining('revisionId=' + id(10)),
@@ -172,13 +210,16 @@ export const ReleaseAndWithdrawal: Story = {
     previous!.focus();
     await userEvent.keyboard('{Enter}');
     await expect(previous).toHaveFocus();
+    await expect(previous).toHaveAttribute('aria-pressed', 'true');
+    await expect(view.getByRole('button', { name: m.rw_insights_all_dates() })).toHaveAttribute('aria-pressed', 'true');
+    await checkBounds(article);
     await expect(view.getByRole('link', { name: (name) => name.includes(id(8)) })).toHaveAttribute(
       'href',
       expect.stringContaining('revisionId=' + id(8)),
     );
     await userEvent.click(current!);
     await expect(view.getAllByRole('listitem')).toHaveLength(3);
-    await expect(article.scrollWidth).toBeLessThanOrEqual(article.clientWidth + 1);
+    await checkBounds(article);
   },
 };
 export const OlderPublicationChanges: Story = {
@@ -201,7 +242,18 @@ export const OlderPublicationChanges: Story = {
   },
 };
 export const EmptyAuthorHistory: Story = { args: { scope: author, page: { ...book, changes: [] } } };
-export const AuthorRetry: Story = { args: { scope: author, page: { kind: 'unavailable' } } };
+export const AuthorRetry: Story = {
+  args: { scope: author, page: { kind: 'unavailable' } },
+  play: async ({ canvasElement }) => {
+    const view = within(await within(canvasElement).findByRole('article'));
+    await expect(view.getByRole('alert')).toHaveTextContent(m.rw_insights_unavailable());
+    const retry = view.getByRole('button', { name: m.moderation_queue_retry() });
+    retry.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await view.findByRole('toolbar')).toBeVisible();
+    await expect(view.getByRole('heading', { level: 1 })).toHaveFocus();
+  },
+};
 export const ExactOutline: Story = {
   args: {
     scope: { kind: 'version', id: book.id, revisionId: id(11), cursor: null },
@@ -224,6 +276,7 @@ export const ExactOutline: Story = {
 /** Exercise the real search transition, reader owner and application shell with authorized native responses. */
 function reportRoute() {
   let requests = 0;
+  let recheck: ReturnType<typeof Promise.withResolvers<void>> | undefined;
   let context: PageStoryContext | undefined;
   return {
     prepare() {
@@ -239,14 +292,19 @@ function reportRoute() {
         resolvedAt: row.resolvedAt && shift(row.resolvedAt),
       }));
       const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
-        const url = new URL(input instanceof Request ? input.url : String(input), location.href);
+        const request = typeof input === 'object' && 'url' in input ? input : undefined;
+        const url = new URL(request?.url ?? String(input), location.href);
         if (url.origin !== storyKernelOrigin) return original(input, init);
-        const request = new Request(input instanceof Request ? input.clone() : input, init);
-        if (!request.headers.has('authorization')) return original(input, init);
+        const headers = init?.headers === undefined ? request?.headers : new Headers(init.headers);
+        if (!headers?.has('authorization')) return original(input, init);
         if (url.pathname === '/v1/realms/' + realm.id)
           return Response.json({ realm: { realmId: realm.id, title: realm.title, state: 'active' } });
         if (url.pathname !== '/v1/publication-places/' + realm.id + '/reports') return original(input, init);
         requests++;
+        if (recheck) {
+          await recheck.promise;
+          return Response.json({ code: 'forbidden' }, { status: 403 });
+        }
         const pending = url.searchParams.get('status') === 'pending';
         return Response.json({
           reports: pending ? reports.filter((row) => !row.outcome).reverse() : reports,
@@ -255,6 +313,7 @@ function reportRoute() {
       }) as typeof fetch;
       globalThis.fetch = fetcher;
       return () => {
+        recheck?.resolve();
         if (globalThis.fetch === fetcher) globalThis.fetch = original;
         release();
       };
@@ -266,11 +325,15 @@ function reportRoute() {
       };
     },
     reads: () => requests,
+    hold() {
+      recheck = Promise.withResolvers<void>();
+    },
+    deny: () => recheck!.resolve(),
     back: () => context!.router.history.back(),
   };
 }
 
-export const RoutedPeriodSwitch: Story = {
+const routed = {
   tags: ['!dev', 'interaction'],
   loaders: [() => ({ source: reportRoute() })],
   render: (_, { loaded }) => {
@@ -285,22 +348,61 @@ export const RoutedPeriodSwitch: Story = {
       />
     );
   },
+} satisfies Story;
+
+export const RoutedPeriodSwitch: Story = {
+  ...routed,
   play: async ({ canvasElement, loaded }) => {
     const source = loaded.source as ReturnType<typeof reportRoute>;
     const view = within(canvasElement);
     const controls = await view.findByRole('group', { name: m.rw_insights_periods() });
     const [short, long] = within(controls).getAllByRole('button');
+    const live = () => within(view.getByRole('group', { name: m.rw_insights_periods() })).getAllByRole('button');
+    const chart = () => within(view.getByRole('toolbar', { name: m.rw_insights_daily() })).getAllByRole('button');
     const reads = source.reads();
     await expect(reads).toBeGreaterThanOrEqual(2);
     long!.focus();
     await userEvent.keyboard('{Enter}');
-    await waitFor(() => expect(long).toHaveAttribute('aria-pressed', 'true'));
+    await waitFor(() => expect(live()[1]).toHaveAttribute('aria-pressed', 'true'));
+    await expect(long!.isConnected).toBe(true);
     await expect(long).toHaveFocus();
-    await expect(
-      within(view.getByRole('toolbar', { name: m.rw_insights_daily() })).getAllByRole('button'),
-    ).toHaveLength(28);
-    source.back();
-    await waitFor(() => expect(short).toHaveAttribute('aria-pressed', 'true'));
+    await expect(chart()).toHaveLength(28);
+    await checkBounds(view.getByRole('article'));
     await expect(source.reads()).toBe(reads);
+    source.back();
+    await waitFor(() => expect(live()[0]).toHaveAttribute('aria-pressed', 'true'));
+    await expect(short!.isConnected).toBe(true);
+    await expect(long).toHaveFocus();
+    await expect(chart()).toHaveLength(7);
+    await expect(view.getByRole('link', { name: m.rw_insights_manage() })).toHaveAttribute(
+      'href',
+      localizeHref('/realms/' + realm.id + '/manage?section=moderation'),
+    );
+    await expect(source.reads()).toBe(reads);
+  },
+};
+
+export const RoutedAccessLost: Story = {
+  ...routed,
+  play: async ({ canvasElement, loaded }) => {
+    const source = loaded.source as ReturnType<typeof reportRoute>;
+    const canvas = within(canvasElement);
+    await canvas.findByRole('group', { name: m.rw_insights_periods() });
+    const article = canvas.getByRole('article');
+    const view = within(article);
+    const refresh = await view.findByRole('button', { name: m.managed_refresh() });
+    const reads = source.reads();
+    source.hold();
+    refresh.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(source.reads()).toBe(reads + 2));
+    await expect(article).toHaveAttribute('aria-busy', 'true');
+    await expect(refresh).toHaveFocus();
+    await expect(view.getByRole('link', { name: m.rw_insights_queue() })).toBeVisible();
+    await expect(view.getByRole('toolbar')).toBeVisible();
+    source.deny();
+    await checkDenied(article);
+    await expect(view.getByRole('heading', { level: 1 })).toHaveFocus();
+    await expect(canvas.queryByRole('link', { name: m.rw_insights_queue() })).toBeNull();
   },
 };

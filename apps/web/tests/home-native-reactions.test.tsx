@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeEach, expect, mock, spyOn, test } from 'bun:
 import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import type { ReactionKind } from '@rezics/ui/reactions';
 import type { FeedItem, FeedPage } from '../src/features/pages/home-feed-read';
 
 const { Window } = await import(
@@ -34,6 +35,7 @@ mock.module('cloudflare:workers', () => ({ env: {} }));
 const { createRoot } = await import('react-dom/client');
 const { readHomeFeedPage } = await import('../src/features/pages/home-feed-read');
 const { HomeFeed } = await import('../src/features/pages/home-feed');
+const { homeFeedReaction } = await import('../src/features/feed/home-feed-reaction');
 const { ThreadReactions } = await import('../src/threads/thread-reactions');
 const { HomeReactionRecovery, useHomeReactionRecovery } =
   await import('../src/features/feed/home-reaction-currentness-recovery');
@@ -172,24 +174,82 @@ test('signed-in Home keeps Content reaction facts visible but disables writes wi
   expect(nativeFetch).not.toHaveBeenCalled();
 });
 
+const advised = (allowed: readonly ReactionKind[]): FeedItem => ({
+  id: 'occurrence:advised',
+  source: 'following',
+  occurredAt: null,
+  key: { owner: 'content', kind: 'thread', route: 0, id },
+  summary: {
+    id,
+    kind: 'discussion',
+    title: 'Advised',
+    createdAt: '2026-11-04T00:00:00Z',
+    reactionTarget: { targetKind: 'thread', targetId: id },
+    reactions: { upvote: 2 },
+    viewerReaction: null,
+    reactionAdvice: { target: { targetKind: 'thread', targetId: id }, state: 'current', allowed },
+  },
+  destination: { kind: 'thread', id, title: 'Advised' },
+});
+
+const currentAdvice = (allowed: readonly ReactionKind[]) =>
+  homeFeedReaction(advised(allowed), { signedIn: true, hasReactionFreshness: true, reactionsAsOf: null });
+
+test('Home rejects the whole advice when any choice is unsupported by this client or repeated', async () => {
+  const { reactionKinds } = await import('@rezics/ui/reactions');
+  for (let mask = 0; mask < 2 ** reactionKinds.length; mask++) {
+    const allowed = reactionKinds.filter((_, index) => (mask & (1 << index)) !== 0);
+    const supported = allowed.every((kind) => kind === 'upvote' || kind === 'downvote');
+    const advice = currentAdvice(allowed);
+    expect(advice?.allowedKinds).toEqual(supported ? allowed : undefined);
+    expect(advice?.personalReady).toBe(supported && allowed.length > 0);
+  }
+  expect(currentAdvice(['upvote', 'upvote'])?.allowedKinds).toBeUndefined();
+});
+
+test('a test-only Content choice reaches the picker and sender without becoming a vote arrow', async () => {
+  const installed = { ...(await import('@rezics/client')) };
+  const choices = [...installed.ENABLED_CONTENT_VOTES, 'like'] as const;
+  expect(currentAdvice(choices)?.personalReady).toBe(false);
+  mock.module('@rezics/client', () => ({
+    ...installed,
+    ENABLED_CONTENT_VOTES: choices,
+    isEnabledContentVote: (value: unknown) => choices.some((kind) => kind === value),
+  }));
+  try {
+    const reaction = currentAdvice(['like'])!;
+    expect(reaction.personalReady).toBe(true);
+    const sent: (ReactionKind | null)[] = [];
+    const render = (likes: number) => (
+      <ThreadReactions
+        {...reaction}
+        counts={{ upvote: 2, downvote: 1, ...(likes ? { like: likes } : {}) }}
+        signedIn
+        returnTo="/en/"
+        preparedTransport={{
+          change: async ({ data }) => {
+            sent.push(data.kind);
+            return { ok: true };
+          },
+          read: async () => ({ ok: true, counts: {}, value: null }),
+        }}
+      />
+    );
+    await paint(render(0));
+    expect(host.querySelectorAll('[data-slot="reaction-vote-button"]:disabled')).toHaveLength(2);
+    expect(host.querySelector('[data-slot="vote-control"] output')?.textContent).toBe('1');
+    expect(host.querySelector('[data-slot="reaction-chip"]')).toBeNull();
+    expect([...host.querySelectorAll('button')].some((button) => button.textContent === m.reaction_react())).toBe(true);
+    await paint(render(3));
+    expect(host.querySelector('[data-slot="vote-control"] output')?.textContent).toBe('1');
+    await click(host.querySelector<HTMLButtonElement>('[data-slot="reaction-chip"]')!);
+    expect(sent).toEqual(['like']);
+  } finally {
+    mock.module('@rezics/client', () => installed);
+  }
+});
+
 test('native thread advice enables exactly the advised kinds, and an empty advice denies every Home write', async () => {
-  const advised = (allowed: ('upvote' | 'downvote')[]): FeedItem => ({
-    id: 'occurrence:advised',
-    source: 'following',
-    occurredAt: null,
-    key: { owner: 'content', kind: 'thread', route: 0, id },
-    summary: {
-      id,
-      kind: 'discussion',
-      title: 'Advised',
-      createdAt: '2026-11-04T00:00:00Z',
-      reactionTarget: { targetKind: 'thread', targetId: id },
-      reactions: { upvote: 2 },
-      viewerReaction: null,
-      reactionAdvice: { target: { targetKind: 'thread', targetId: id }, state: 'current', allowed },
-    },
-    destination: { kind: 'thread', id, title: 'Advised' },
-  });
   const pageWith = (item: FeedItem): FeedPage => ({
     ...result.page,
     feedItems: [item],

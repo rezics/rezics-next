@@ -107,11 +107,11 @@ function EventExplorer({
         listId={listId}
       />
       <section id={listId} className="space-y-2 border-t pt-4">
-        <h2 className="text-lg font-semibold" aria-live="polite" aria-atomic="true">
+        <h2 className="text-lg font-semibold break-keep wrap-anywhere" aria-live="polite" aria-atomic="true">
           {dates(range)} · UTC
         </h2>
         {events.length ? (
-          <ul>
+          <ul className="px-1">
             {events.map((event) => (
               <EventItem
                 key={event.kind + (event.kind === 'publication' ? event.revision.id : event.report.id)}
@@ -178,7 +178,7 @@ export function Comparison({ activity, days, onDays }: Props) {
             onClick={() => setWindow(key)}
           >
             <span>{windowLabel(key)}</span>
-            <span className="max-w-full text-base font-semibold tracking-tight tabular-nums sm:text-xl">
+            <span className="max-w-full text-sm font-semibold break-keep wrap-anywhere tabular-nums min-[360px]:text-base sm:text-xl">
               {dates(windows[key].period)}
             </span>
           </Button>

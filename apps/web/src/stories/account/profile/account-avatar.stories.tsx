@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import recording from '../../../kernel/recorded/agent-page.json';
-import { profileStoryValues } from '../../../kernel/fake/settings-profile';
+import { profileAvatarAdvice, profileStoryValues } from '../../../kernel/fake/settings-profile';
 import { m } from '../../../paraglide/messages.js';
 import { ProfileCard } from '../../../settings/profile';
 import type { AvatarResume, AvatarUpload } from '../../../settings/ports/content';
@@ -91,16 +91,7 @@ function Example({ scenario = 'complete' }: { scenario?: Scenario }) {
         resume: fixture.resume,
         readAdvice: async (_signal: AbortSignal) => ({
           ok: true,
-          body: {
-            viewerState: 'signed_in',
-            viewer: { accountId: fixture.accountId },
-            target: { containerId: fixture.accountId, purpose: 'avatar' },
-            constraints: {
-              mediaTypes: ['image/avif', 'image/gif', 'image/jpeg', 'image/png', 'image/webp'],
-              maxByteCount: 20_971_520,
-            },
-            allowedActions: ['upload'],
-          },
+          body: profileAvatarAdvice(fixture.accountId, ['upload']),
           responseTime: Date.now(),
         }),
       },

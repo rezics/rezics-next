@@ -5,7 +5,7 @@ export type HostedSubjectCatalogueItem = Readonly<{
     revisionId: string;
     kind: 'publication';
     sourceRevisionId: string | null;
-    threadId: string;
+    threadId: string | null;
     title?: string;
 }>;
 export type HostedSubjectCataloguePage = Readonly<{
@@ -21,9 +21,7 @@ export type HostedSubjectCatalogueQuery = Readonly<{
 export type HostedSubjectCatalogueRow = Readonly<{
     route: number;
     catalogue_id: string;
-    thread_id: string;
+    thread_id: string | null;
     publication_id: string;
 }>;
-/** A current public selection is a published catalogue Post with a non-empty publication. */
-export declare function isCurrentPublicCatalogueCandidate(row: HostedSubjectCatalogueRow): boolean;
 export declare function hostedSubjectPageLimit(limit: number | undefined): number;

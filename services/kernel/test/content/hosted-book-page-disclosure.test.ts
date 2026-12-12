@@ -127,6 +127,7 @@ test('published private selections appear in pages under their own consent and r
   });
 
   const movedPublicationId = await f.moveDraftAndPublish();
+  const movedPageStart = observer.records.length;
   const historical = await get(childrenPath(f.publicationId));
   expect(historical.value.items.map((item: { occurrenceId: string }) => item.occurrenceId)).toEqual([
     first!.occurrenceId,
@@ -135,7 +136,9 @@ test('published private selections appear in pages under their own consent and r
   ]);
   expect(historical.value.items[0]).toMatchObject({ title: first!.title, target: f.targetA });
   expect(historical.value.items[1]).toMatchObject({ title: duplicate!.title, target: f.targetA });
+  expect(historical.value.items[2]).toEqual(contents.value.items[2]);
   const moved = await get(childrenPath(movedPublicationId));
+  expect(moved.status).toBe(200);
   expect(moved.value.items.map((item: { occurrenceId: string }) => item.occurrenceId)).toEqual([
     unavailable!.occurrenceId,
     duplicate!.occurrenceId,
@@ -160,6 +163,20 @@ test('published private selections appear in pages under their own consent and r
     target: f.targetA,
     availability: 'available',
   });
+  const movedMetadata = await get(occurrencePath(unavailable!.occurrenceId, movedPublicationId, true));
+  expect(movedMetadata.status).toBe(200);
+  expect(movedMetadata.value.occurrence).toEqual(moved.value.items[0]);
+
+  const authorPage = await f.native.call('GET', childrenPath(movedPublicationId));
+  expect(authorPage.status).toBe(200);
+  expect(authorPage.value.items[0]).toMatchObject({
+    occurrenceId: unavailable!.occurrenceId,
+    position: 0,
+    availability: 'available',
+    title: 'Moved unconsented chapter',
+    target: f.targetB,
+  });
+  expect(bodyProbes(movedPageStart)).toHaveLength(0);
 
   const progressStart = observer.records.length;
   const firstPage = await get(childrenPath(f.publicationId, 1));

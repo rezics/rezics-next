@@ -27,7 +27,15 @@ export type ContentRankSort = (typeof CONTENT_RANK_SORTS)[number];
 export const CONTENT_REACTION_KINDS = ['upvote', 'downvote', 'like', 'love', 'laugh', 'insightful', 'sad'] as const;
 export type ContentReactionKind = (typeof CONTENT_REACTION_KINDS)[number];
 
-export const ENABLED_CONTENT_VOTES = ['upvote', 'downvote'] as const satisfies readonly ContentReactionKind[];
+/** Choices for new thread and post sets. Target access and historical slots are independent. */
+export const ENABLED_CONTENT_VOTES = Object.freeze([
+  'upvote',
+  'downvote',
+] as const satisfies readonly ContentReactionKind[]);
+
+export function isEnabledContentVote(value: unknown): value is (typeof ENABLED_CONTENT_VOTES)[number] {
+  return ENABLED_CONTENT_VOTES.some((kind) => kind === value);
+}
 
 export type ContentRealmVoteWeight = 1 | -1;
 export type ContentRealmVotes = Readonly<Partial<Record<ContentReactionKind, ContentRealmVoteWeight>>>;

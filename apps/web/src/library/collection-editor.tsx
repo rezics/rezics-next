@@ -397,6 +397,7 @@ export function CollectionMemberList({
             {editing && placement?.id === member.id && movable ? (
               <ListRowControl className="col-span-full">
                 <form
+                  method="post"
                   className="flex min-w-0 flex-wrap items-end gap-2 border-s-2 border-primary ps-3"
                   onKeyDown={(event) => {
                     if (event.key === 'Escape') {

@@ -1,0 +1,36 @@
+# Private manuscript operations in Studio
+
+The [browser port](manuscript-actions.ts) serves the author of an original Book. The opening uses the catalogue
+ID as its document ID. A chapter has its own document ID within that catalogue. A save acknowledges one exact
+revision. The author can recover a chapter from the chapter list even if placement failed. Updating a placement,
+changing opening visibility and releasing chapters each require a separate decision.
+
+## Current author
+
+Each request carries the account and authorization epoch captured when the author opened the workspace.
+The server function resolves the current Website session and compares both values with the account and epoch of
+the credential it sends to Kernel. Kernel authenticates that credential and checks current authority on each call,
+including retries. Writes also require the session's Origin and CSRF checks. Private responses use
+`Cache-Control: private, no-store`. Callers retire reads with the visit's abort signal and recheck that the same
+visit is active before displaying an answer.
+
+An admitted server caller such as chapter import can use the [native port](manuscript-native.ts) with its own
+freshly verified owner and authenticated client. Each caller retains its feature admission checks. Neither port
+reads discussion data. Reader access goes through Book release membership and source disclosure.
+
+## Reading and saving
+
+- Opening the current document requires a strong ETag matching the returned head. Opening a historical revision
+  requires that exact revision, even after another save. The port checks author, catalogue, document, route and
+  canonical body digest before exposing the result. A caller resolving a placement also compares its pinned digest.
+- Lists carry up to 20 headers. Continue with the returned opaque cursor in the same scope, including after an
+  empty page with a continuation. The chapter list excludes the opening. The history list covers one document.
+- Save and opening visibility commands use the expected **document** revision in `If-Match`. A stale head
+  requires a fresh read and review. Withdraw a published opening before editing it. Use the fresh revision
+  returned by the visibility change for the next edit.
+- Keep the same command, key, expected revision and bytes while a result is uncertain. A lost response or
+  mismatched receipt leaves the outcome uncertain. Retry that exact command under the current author's
+  session. A confirmed save returns only the catalogue, document, revision and digest.
+
+[Request and response shapes](manuscript-contract.ts) · [Session cases](manuscript-actions.test.ts) ·
+[Transport and recovery cases](manuscript-native.test.ts)

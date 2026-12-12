@@ -495,6 +495,7 @@ describe('Storybook catalogue', () => {
           'member-book-return',
           'empty-query',
           'no-results',
+          'member-no-results',
           'facets',
           'active-facet',
           'top-rated',

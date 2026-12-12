@@ -13,6 +13,7 @@ const { Window } = await import(
 const window = new Window({ url: 'https://context.invalid/en/my/contexts/new' });
 const globals = {
   window,
+  scrollTo: window.scrollTo.bind(window),
   document: window.document,
   navigator: window.navigator,
   HTMLElement: window.HTMLElement,
@@ -30,6 +31,7 @@ const globals = {
   MutationObserver: window.MutationObserver,
   ResizeObserver: window.ResizeObserver,
   Event: window.Event,
+  EventTarget: window.EventTarget,
   KeyboardEvent: window.KeyboardEvent,
   MouseEvent: window.MouseEvent,
   PointerEvent: window.PointerEvent,
@@ -46,6 +48,8 @@ const { userEvent } = await import('storybook/test');
 const { selectSharedOption } = await import('../src/stories/shared-select-interaction');
 const { ContextCreateView } = await import('../src/features/contexts/view');
 const { EditorialContextWorkspace } = await import('../src/features/catalogue/editorial-context-view');
+const { withPageVisitHost } = await import('../src/subject/page-visit-binding');
+const BoundEditorialContextWorkspace = withPageVisitHost(EditorialContextWorkspace);
 const { m } = await import('../src/paraglide/messages.js');
 const o = { locale: 'en' as const };
 const noop = async () => {};
@@ -245,7 +249,7 @@ test('both surfaces review multilingual labels, post the selected settings ID an
   const editorial = editorialContextFixture('create');
   const sent: Parameters<EditorialTransport['submit']>[0][] = [];
   const catalogue = await mount(
-    <EditorialContextWorkspace
+    <BoundEditorialContextWorkspace
       locale="en"
       transport={{
         read: editorial.transport.read,

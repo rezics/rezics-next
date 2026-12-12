@@ -60,25 +60,17 @@ existing entry points. Official Content schema and client declarations came from
 
 ### W32 · Follow a scoped Post report through decision and appeal · P0
 
-B `mx784m58-564617ab` on `541e57685648` reached the admitted Post and opened the report dialog. Its legacy label
-selector matched both the Additional details region and the textarea, before any submission. The witness now selects
-the exact textbox and submit action within the report dialog. Preserve the older evidence for native outsider and
-sibling Board refusals. The decision, private notice and appeal reversal still require the exact named Web case.
+The [native Post case](../../apps/web/tests/native/native-moderation.host.test.ts) matches the reporter's
+form, Website response, receipt link and native report ID. `290d54e438daf` bound the preview fixture key.
+`80b13f958398c` covered staff admission and cross-Realm refusal. The scoped Realm case passed on
+`d961896271e95`. The Post stopped when its author could no longer open the private decision after takedown.
+`443f7f94e5187` restored that link without exposing the withdrawn Post.
 
-B `mx78rcn2-449a5782` filled the corrected input and observed a Website POST response. The transient success
-announcement was absent. The old response filter admitted any same-origin POST, so that receipt does not
-establish the report result. The witness now correlates the form payload with the Website response, records
-the exact native report requests and requires the visible receipt link for the independently read native ID.
-
-B `mx79qw9k-ea3082d2` filled the report but timed out waiting for the payload-matched Website response.
-The timeout preceded the fixture's native request sample. Content and Moderation owns checking verification
-readiness and recording the browser action and native report acknowledgement even if the wait fails.
-
-B `mx7anhw5-2866691d` on `61e2e1f51e33` observed the exact production verification script request, an
-unexpected fixture site key, no token and a disabled Submit. There were no report requests. The bundled native
-fixture supplies a development binding overlay that the production preview does not use. The startup fix in
-`290d54e438daf` binds the fixture key for native preview. Moderation still needs the report receipt, decision
-and appeal witness.
+On `03593dab772de` the Post case reached the exact report, receipt, out-of-scope refusal, decision,
+private notice and first appeal (HTTP 201). The second form timed out before proving duplicate refusal.
+`69dc046b28030` prepares both drafts before either conflicts and uses the current workbench link.
+That change is untested. The remaining evidence covers duplicate refusal, independent reversal,
+restored visibility, queue removal and the reporter's limited final receipt.
 
 ### CI-READ-01 · Exact quotation return · verified
 
@@ -156,6 +148,36 @@ Next. The original public Collection URL still returned HTTP 200. Chromium repor
 on a script-initiated network response. The returned journal and cleanup were verified. The cold-return result
 passed those observations. The persisted-document case was inconclusive because Chromium restored neither original
 document. Profile Web owns the remaining persisted Back witness.
+
+The [prebuilt browser case](../../apps/web/tests/native/README.md#persisted-back-observation) on
+`3d0cbc0de7b65` completed 40 assertions on A. None of the three documents loaded Vite or opened a WebSocket.
+Back produced new documents again, with a 302 followed by a 200 for the named view and a 200 for the overview.
+The withdrawn row and Next were absent. The original public Collection still opened with HTTP 200. Both
+trusted `pageshow` events had `persisted === false`, so the case exited nonzero and remains **inconclusive**.
+Chromium reported no-store for the document and a script request, no browsing instance swap and cookie
+modification. The locale cookie expiry advanced on both navigations. Its causal role is unproven.
+
+Profile Web can repeat the native check when a supported internal environment can restore the original
+documents with the existing cookie, network and cache policies. The [mounted route checks](../../apps/web/tests/public-account-collection-windows.test.tsx)
+added in `02ebbe89b4988` cover withdrawal, late responses and retry under simulated transitions.
+They remain unexecuted and cannot establish browser eligibility or first-frame privacy.
+
+### BD · Browse and return in Books · P1
+
+The [Books inventory](../book-discovery.md#capability-inventory) separates the starter, saved
+configuration and visitor route. Composition passed 126 cases across 29 files. Eight synthetic
+readership cases passed on `2ca33dc73ffbd`. No live collection or public readership order is enabled.
+On `f0313bd59b44e` the editor's native configuration, conflict and disclosure case passed.
+That result covers configuration, independent of the reader's published page.
+
+The initial Kernel group on `36a6a4fd9887a` passed six of ten files. Four stopped at the Search
+fixture gate, language selection, Collection accounting and a short review batch. `1a270b57b8da9`
+includes the repairs, exact serial starts, a positive Edition case and sparse review preparation.
+The [Web cases](../../apps/web/tests/zone-book-page.test.tsx) now cover chart evidence, individual
+filter removal and persisted return. `66b5e74a987e6` drops an expired opening cursor from new return
+links. These latest changes are untested. A source review of the combined client and OpenAPI in
+`349aee5ff3812` found selection and classification fields. A complete mounted visitor journey,
+withdrawal and return remain unverified.
 
 ### CI-GROWTH-01 · Open Check-in for the current Space · verified
 
@@ -304,7 +326,15 @@ and Retry without the bookmark. Explicit grant denial removed the link and fence
 
 Host B `mx6v86i7-d85806dd` proved grant, sign-in and exact saved body on the earlier source, then waited for
 the device unlock control before going offline.
-Fixture fix `8a2eac60e16a8` explicitly drives browser connectivity and is ready for the mounted rerun.
+Fixture fix `8a2eac60e16a8` explicitly drives browser connectivity. On `e2ffe1946a48e` the mounted
+phone case recorded nine resources and 2,612,580 bytes. The existing encrypted draft opened during
+the interrupted update. The browser stopped at the retry control after reconnecting.
+`aa5004a70eaca` restores connectivity before returning focus to Studio. Replacement activation and
+the next offline reopening remain unverified on the revised journey.
+
+The separate [attachment retry case](../../apps/web/tests/native/publish-attachment-reply.host.test.ts)
+in that run stopped at an outdated status matcher. `11cc85c3fe5d6` uses the localized message and
+checks the original request and reserved destination. No new result is available.
 
 ### CI-STUDIO-03 · Verify draft authority when browser connectivity is wrong · verified
 
@@ -375,7 +405,15 @@ The native witness is on `dev` at `98b0250a98bd` and its worktree is retired.
 
 Board and Thread published the routed Storybook, exact answer return to the selected Board window, and
 announcement after confirmed selection in `4dbf1220c59b`. All eight locales have the completion messages in
-`8865a85f6064`. Verify desktop keyboard, phone and accessibility with the existing configured Board gate.
+`8865a85f6064`. The [Questions journey](../../apps/web/tests/native/first-public-community.host.test.ts)
+now preserves focus on the originating row and checks the selected revision. The mounted suite passed
+11 cases with 96 assertions. `53b787dcab5dc` accepts the Realm directory's current address field.
+
+On `b945ac8f5e80a` the desktop browser reached the Realm and the native read confirmed membership.
+The run stopped during the combined reload and joined-state check. Source review found the compact
+header places Leave inside Joined. `e8ce2fd677664` separates the stages, opens the menu or sheet
+and uses the same actions to restore nonmember standing before the independent phone visit.
+The correction is untested. The second case did not reach its assertions in that run.
 
 ### CI-QA-02 · Recover an unavailable accepted answer · verified
 
@@ -599,8 +637,11 @@ live deployment remains necessary for public qualification.
 Home Web published `4cbcbe930d1f5` in `b2b8beb7751cc`. With the browser session unresolved, Home
 keeps the prior Following selection and withholds private rows. When the same reader is admitted, it fetches the
 exact older window, and confirmed sign-out clears that selection. The mounted Home suite passed nine cases and
-1,027 assertions, including the exact older row and cursor. Physical browser Back and the separate W12
-Continue/account chronology still need their ordinary native evidence.
+1,027 assertions, including the exact older row and cursor.
+`444aed3aa6892` binds the cold return to the original reader. `7141bebd9ccda` updated Realm selectors.
+The [native journey](../../apps/web/tests/native/realm-following-feed.host.test.ts) stopped during
+preparation on the earlier attempts. Physical Back and the later reader-isolation cases remain
+unverified. W12 Continue and account chronology are separate outcomes.
 
 ### CI-LIBRARY-PROGRESS-BACK · Return to the selected reading record · routed verified
 

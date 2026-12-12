@@ -374,12 +374,18 @@ existing facts/correction controls available. A missing or mismatched release gi
 does not infer predicates or hydrate private or historical evidence. A bounded association page links to the ordinary
 Relations view, and a validated single-hop `via` address provides the return to the source page.
 
+Recording rows use the shared reading date at its supplied precision. Inspecting a fact keeps the full calendar
+and precision alongside the statement-specific value explanation. The bounded window notice and the final
+navigation share one Relations destination.
+
 Selection names an immutable statement id, independently of equal scalar values or repeated target Subject ids.
 Evidence always comes from the current visit. Correction and related destinations carry that exact statement's
 current localized address, retaining the admitted context and single-hop return intent. A deliberate return selects
 the same current statement in place; it locates the statement only while focus is otherwise unowned. A removed
 statement offers restart after admission succeeds. Pending, failed and unsupported reads retain no evidence body.
-Viewer, credential, locale and source observation replacement retire the old selection without replaying its locator.
+The first successful session lookup prepares the existing public reading without discarding its immutable release
+or rereading it. Subsequent session, credential, locale and source replacements retire the old selection without
+replaying its locator.
 
 The reader/recovery regressions and original Recording story IDs cover local placement in all three groups,
 keyboard/pointer opening, Close/Escape, repeated-target identity, exact correction/related return and retirement.

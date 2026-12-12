@@ -3,7 +3,7 @@ import { nativeGrantor } from './native-system.ts';
 import { fromPlainText } from '@rezics/document';
 import type { CloudEvent } from '../../../src/events/log.ts';
 import { createSubjectThreadEffect } from '../../../src/content/subject-thread-index.ts';
-import type { HostedChapterTarget } from '../../../src/content/hosted-chapters-model.ts';
+import type { HostedPostTarget } from '../../../src/content/hosted-chapters-model.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../../../src/route/route.ts';
 import { postPublicationFixture, type PublicationPost } from './post-publication-fixture.ts';
 import { retainedHostedData } from './hosted-retained-data.ts';
@@ -18,7 +18,7 @@ export async function hostedChaptersFixture() {
     const route = routeOf(catalogue.firstPost.id);
     if (route === null) throw new Error('Hosted fixture catalogue has no route');
 
-    const target = (thread: ThreadPost): HostedChapterTarget => {
+    const target = (thread: ThreadPost): HostedPostTarget => {
       const post = thread.firstPost as PublicationPost & { sha256: string };
       return { threadId: thread.id, postId: post.id, revisionId: post.revisionId, sha256: post.sha256 };
     };

@@ -1,4 +1,4 @@
-import { chooseSelect, selectTrigger, selectValue } from './support/select';
+import { chooseSelect, selectOptions, selectTrigger, selectValue } from './support/select';
 import { expect, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, createElement as h, StrictMode, useState, type ComponentProps, type ReactNode } from 'react';
@@ -118,6 +118,10 @@ async function mounted() {
     'navigator',
     'HTMLElement',
     'HTMLButtonElement',
+    'HTMLInputElement',
+    'ShadowRoot',
+    'NodeFilter',
+    'CSS',
     'Element',
     'Node',
     'Document',
@@ -171,6 +175,7 @@ async function mounted() {
   }
   async function close() {
     await act(async () => root.unmount());
+    await window.happyDOM.close();
     for (const key of keys) {
       const descriptor = saved.get(key);
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);
@@ -213,11 +218,17 @@ test('filter, reversed selections and one native truncated expansion keep only t
     );
     const relation = selectTrigger(ui.host);
     const originalTable = ui.host.querySelector('table');
-    await chooseSelect(relation, otherProperty);
-    await act(async () => {
-      ui.host.querySelector('form')!.dispatchEvent(new ui.window.Event('submit', { bubbles: true, cancelable: true }));
-      await Promise.resolve();
-    });
+    expect(selectValue(relation)).toBe(property);
+    const options = await selectOptions(relation);
+    expect(options.map((item) => item.textContent)).toEqual(['Influenced by', 'Field of work']);
+    expect(relation.getAttribute('aria-expanded')).toBe('false');
+    expect(selectValue(relation)).toBe(property);
+    await chooseSelect(relation, 'Field of work');
+    expect(selectValue(relation)).toBe(otherProperty);
+    expect(selectValue(selectTrigger(ui.host, 1))).toBe('both');
+    expect(selectValue(selectTrigger(ui.host, 2))).toBe('2');
+    expect(calls).toHaveLength(0);
+    await ui.click(ui.host.querySelector<HTMLButtonElement>('form button[type="submit"]'));
     await ui.flush();
     expect(calls[0]?.property).toBe(otherProperty);
     expect(ui.host.querySelector('table')).toBe(originalTable);

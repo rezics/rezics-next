@@ -16,7 +16,7 @@ import {
   accessCheck,
   accessCommandAuthorization,
 } from './domain-ports.ts';
-import type { MembershipBanFollowRemoval, MembershipWorkInput } from '@rezics/auth-contract';
+import type { MembershipWorkInput, MembershipWorkPublication } from '@rezics/auth-contract';
 import type { RealmMembershipTransition, RealmMembershipProof } from '../access/realm-membership-transition.ts';
 import proofRead from './membership-proof-read.sql';
 import proofWrite from './membership-proof-write.sql';
@@ -949,10 +949,9 @@ export function createRealmMembership(config: RealmMembershipDependencies) {
     return {
       ...publication,
       banFollowRemoval: {
-        realmId: publication.value.realmId,
         publicationTransactionId: publication.value.transactionId,
-      } satisfies MembershipBanFollowRemoval,
-    };
+      },
+    } satisfies MembershipWorkPublication;
   }
 
   /** Exact mechanical obligation, not a user-result command. The source lock

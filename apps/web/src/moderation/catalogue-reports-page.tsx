@@ -8,8 +8,13 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
 import { getLocale, localizeHref } from '../paraglide/runtime.js';
+import { ManuscriptAppeals } from './manuscript-appeals';
 import { accountHref } from '../subject/subject-href';
-import { actOnCatalogueReport, type CatalogueReportCommand } from './catalogue-reports-actions';
+import {
+  actOnCatalogueReport,
+  type CatalogueReportActionInput,
+  type CatalogueReportCommand,
+} from './catalogue-reports-actions';
 import {
   CATALOGUE_REPORTS_LIMIT,
   loadCatalogueReports,
@@ -44,12 +49,13 @@ export function catalogueQueueReturn(previous?: string) {
 const control = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere';
 
 export type CatalogueReportsViewProps = {
+  readerOrigin?: CatalogueReportsRead['readerOrigin'];
   queue?: WorkbenchSearch;
   exact?: boolean;
   page: CatalogueReportsPageState;
   onSelect: (reportId: string) => void;
   onReason: (reason: string) => void;
-  onAct: (action: 'dismiss' | 'hide' | 'restore', reportId: string) => void;
+  onAct: (action: CatalogueReportActionInput['action'], reportId: string) => void;
   onRetryAction: () => void;
   onRetryPage: () => void;
   onRetrySubject: () => void;
@@ -67,7 +73,8 @@ function outcomeLabel(report: CatalogueReport) {
   return m.reporter_status_pending();
 }
 
-function actionLabel(action: 'dismiss' | 'hide' | 'restore') {
+function actionLabel(action: CatalogueReportActionInput['action']) {
+  if (action === 'take-down') return m.catalogue_reports_take_down_manuscript();
   if (action === 'dismiss') return m.moderation_dismiss();
   if (action === 'hide') return m.catalogue_reports_hide_subject();
   return m.catalogue_reports_restore_subject();
@@ -123,6 +130,7 @@ type Loaded = Extract<CatalogueReportsPageState, { state: 'loaded' }>;
 
 function CatalogueReview({
   page,
+  readerOrigin,
   queue,
   exact,
   onSelect,
@@ -143,6 +151,7 @@ function CatalogueReview({
   const commandSource = useRef<HTMLButtonElement | null>(null);
   const receipt = useRef<HTMLDivElement>(null);
   const locked = ['sending', 'uncertain', 'confirmed', 'failed'].includes(page.action.state);
+  const [appealUnresolved, setAppealUnresolved] = useState(false);
   const unsettled = page.action.state === 'sending' || page.action.state === 'uncertain';
   const dirty = !locked && page.reason.length > 0;
   const departure = useAuthoringDeparture(
@@ -157,14 +166,22 @@ function CatalogueReview({
   );
   const href = localizeHref(workbenchQueueHref(queue ?? workbenchSearch({ scope: 'catalogue' })));
   const subjectSelected = selected?.target.kind === 'subject';
+  const manuscript =
+    selected?.target.kind === 'manuscript' && page.manuscript?.state === 'loaded' ? page.manuscript : undefined;
   const canDismiss =
-    selected?.outcome === null && (subjectSelected || (page.account?.state === 'loaded' && page.account.canDismiss));
+    selected?.outcome === null &&
+    (subjectSelected ||
+      (selected.target.kind === 'account' && page.account?.state === 'loaded' && page.account.canDismiss) ||
+      manuscript?.canDismiss);
+  const canTakeDown =
+    selected?.outcome === null && !!selected.revisionId && manuscript?.available && manuscript.canTakeDown;
   const canHide = subjectSelected && selected?.outcome === null && page.subject.state === 'loaded';
   const canRestore =
     subjectSelected &&
     (selected?.outcome === null || selected?.outcome === 'actioned') &&
     (page.subject.state === 'unavailable' ||
       (page.subject.state === 'changed' && page.subject.visibility !== 'visible'));
+  const visibilityAction = canTakeDown ? 'take-down' : canHide ? 'hide' : canRestore ? 'restore' : null;
 
   useLayoutEffect(() => {
     if (focusReport.current === null) return;
@@ -196,7 +213,7 @@ function CatalogueReview({
       type="button"
       className={control}
       variant="outline"
-      disabled={unsettled}
+      disabled={unsettled || appealUnresolved}
       onClick={() => onNext(continuation)}
     >
       {m.threads_next_page()}
@@ -236,19 +253,23 @@ function CatalogueReview({
           </h1>
           {onSelectKind && !exact ? (
             <div role="group" aria-label={m.moderation_scope_label()} className="flex min-w-0 flex-wrap gap-2">
-              {(['subject', 'account'] as const).map((kind) => (
+              {(['subject', 'account', 'manuscript'] as const).map((kind) => (
                 <Button
                   key={kind}
                   type="button"
                   variant={kind === targetKind ? 'secondary' : 'ghost'}
                   aria-pressed={kind === targetKind}
-                  disabled={unsettled}
+                  disabled={unsettled || appealUnresolved}
                   className={control}
                   onClick={() => {
                     if (kind !== targetKind) onSelectKind(kind);
                   }}
                 >
-                  {kind === 'subject' ? m.catalogue_reports_subject_reports() : m.catalogue_reports_account_reports()}
+                  {{
+                    subject: m.catalogue_reports_subject_reports,
+                    account: m.catalogue_reports_account_reports,
+                    manuscript: m.catalogue_reports_manuscript_reports,
+                  }[kind]()}
                 </Button>
               ))}
             </div>
@@ -281,6 +302,7 @@ function CatalogueReview({
                         ref={active ? selectedButton : undefined}
                         type="button"
                         variant="ghost"
+                        disabled={appealUnresolved}
                         aria-pressed={active}
                         aria-controls="catalogue-inspection"
                         onClick={() => inspect(report.id)}
@@ -358,6 +380,15 @@ function CatalogueReview({
                   </blockquote>
                 </section>
                 <CatalogueTarget page={page} selected={selected} onRetrySubject={onRetrySubject} />
+                {manuscript && readerOrigin && !locked ? (
+                  <ManuscriptAppeals
+                    key={selected.id}
+                    documentId={selected.target.id}
+                    reportId={selected.id}
+                    readerOrigin={readerOrigin}
+                    onUnresolvedChange={setAppealUnresolved}
+                  />
+                ) : null}
                 <dl className="grid min-w-0 gap-3 border-t pt-4 text-sm sm:grid-cols-2">
                   <div className="min-w-0">
                     <dt className="text-muted-foreground">{m.moderation_queue_details_report_id()}</dt>
@@ -365,7 +396,7 @@ function CatalogueReview({
                       {selected.id}
                     </dd>
                   </div>
-                  {subjectSelected ? (
+                  {selected.target.kind !== 'account' ? (
                     <div className="min-w-0">
                       <dt className="text-muted-foreground">{m.moderation_case_details_target_id()}</dt>
                       <dd dir="ltr" className="mt-1 font-mono text-xs leading-5 select-text break-all">
@@ -382,19 +413,20 @@ function CatalogueReview({
                     </div>
                   ) : null}
                 </dl>
-                {!locked && (canDismiss || canHide || canRestore) ? (
+                {!locked && (canDismiss || visibilityAction) ? (
                   <div className="space-y-4 border-t pt-5">
                     {canDismiss ? (
                       <Button
                         type="button"
                         variant="outline"
                         className={control}
+                        disabled={appealUnresolved}
                         onClick={() => onAct('dismiss', selected.id)}
                       >
                         {m.moderation_dismiss()}
                       </Button>
                     ) : null}
-                    {canHide || canRestore ? (
+                    {visibilityAction ? (
                       <Field className="min-w-0 gap-3">
                         <FieldLabel htmlFor="catalogue-reason">{m.moderation_reason_label()}</FieldLabel>
                         <Textarea
@@ -402,13 +434,20 @@ function CatalogueReview({
                           rows={3}
                           required
                           maxLength={1024}
+                          disabled={appealUnresolved}
                           value={page.reason}
                           aria-invalid={page.action.state === 'invalid'}
                           aria-describedby="catalogue-reason-hint"
                           onChange={(event) => onReason(event.currentTarget.value)}
                         />
                         <FieldDescription id="catalogue-reason-hint">
-                          {m.rw_casework_visibility_hint()}
+                          {canTakeDown ? (
+                            <>
+                              {m.catalogue_reports_manuscript_takedown_hint()} {m.rw_casework_visibility_hint()}
+                            </>
+                          ) : (
+                            m.rw_casework_visibility_hint()
+                          )}
                         </FieldDescription>
                         {page.action.state === 'invalid' ? (
                           <p role="alert" className="text-sm text-destructive">
@@ -417,11 +456,12 @@ function CatalogueReview({
                         ) : null}
                         <Button
                           type="button"
-                          variant={canHide ? 'destructive' : 'outline'}
+                          disabled={appealUnresolved}
+                          variant={canHide || canTakeDown ? 'destructive' : 'outline'}
                           className={`${control} self-start`}
-                          onClick={() => onAct(canHide ? 'hide' : 'restore', selected.id)}
+                          onClick={() => onAct(visibilityAction, selected.id)}
                         >
-                          {canHide ? m.catalogue_reports_hide_subject() : m.catalogue_reports_restore_subject()}
+                          {actionLabel(visibilityAction)}
                         </Button>
                       </Field>
                     ) : null}
@@ -456,6 +496,34 @@ function CatalogueTarget({
   selected: CatalogueReport;
   onRetrySubject: () => void;
 }) {
+  if (selected.target.kind === 'manuscript') {
+    const takenDown =
+      page.action.state === 'confirmed' &&
+      page.action.result.kind === 'taken-down' &&
+      page.action.result.documentId === selected.target.id;
+    return (
+      <section className="min-w-0 space-y-2 border-t pt-5">
+        <h3 className="font-semibold">{m.decision_manuscript()}</h3>
+        {takenDown ? (
+          <p className="text-sm text-muted-foreground">{m.moderation_target_taken_down()}</p>
+        ) : page.manuscript?.state === 'loaded' ? (
+          <p className="text-sm text-muted-foreground">
+            {page.manuscript.available ? m.catalogue_reports_manuscript_available() : m.moderation_target_unavailable()}
+          </p>
+        ) : page.manuscript?.state === 'error' ? (
+          <ModerationReadNotice message={m.report_unavailable()} role="alert">
+            <Button type="button" variant="outline" className={control} onClick={onRetrySubject}>
+              {m.moderation_queue_retry()}
+            </Button>
+          </ModerationReadNotice>
+        ) : (
+          <p role="status" className="text-sm text-muted-foreground">
+            {m.moderation_queue_loading()}
+          </p>
+        )}
+      </section>
+    );
+  }
   const subjectSelected = selected.target.kind === 'subject';
   return (
     <>
@@ -564,9 +632,11 @@ function CatalogueReceipt({
             </div>
             <div>
               <dt className="font-medium">
-                {page.command.report.target.kind === 'account'
-                  ? m.lifecycle_account_id()
-                  : m.catalogue_reports_current_subject()}
+                {{
+                  account: m.lifecycle_account_id,
+                  manuscript: m.decision_manuscript,
+                  subject: m.catalogue_reports_current_subject,
+                }[page.command.report.target.kind]()}
               </dt>
               <dd className="mt-1 break-all">{page.command.report.target.id}</dd>
             </div>
@@ -622,9 +692,11 @@ function CatalogueReceipt({
         <p role="status" className="text-sm font-medium">
           {page.action.result.kind === 'dismissed'
             ? m.moderation_dismissed()
-            : m.catalogue_reports_visibility_confirmed({
-                visibility: reportVisibilityLabel(page.action.result.visibility),
-              })}
+            : page.action.result.kind === 'taken-down'
+              ? m.moderation_queue_takedown_confirmed()
+              : m.catalogue_reports_visibility_confirmed({
+                  visibility: reportVisibilityLabel(page.action.result.visibility),
+                })}
         </p>
       ) : null}
       {page.action.state === 'confirmed' || page.action.state === 'failed' ? (
@@ -673,6 +745,7 @@ export function CatalogueReportsCurrent({
   return (
     <CatalogueReportsView
       page={page}
+      readerOrigin={initial.readerOrigin}
       exact={initial.reportId != null}
       {...(queue ? { queue } : {})}
       onSelect={(id) => void journey.select(id)}

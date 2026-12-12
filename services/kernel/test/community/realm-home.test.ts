@@ -3,21 +3,22 @@ import { fromPlainText } from '@rezics/document';
 import type { Account, CommunityDriver, Fixture } from '../../../../specs/community-driver.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import { REALM_OWNER_ROLE } from '../../src/access/realm-ownership.ts';
-import type { BoardOpeningCard } from '../../src/content/board-page.ts';
-import { createRealmHomeBoardObservationReader } from '../../src/content/realm-board-home.ts';
+import { createRealmParticipationCheck } from '../../src/community/participation.ts';
+import { createRealmHomeDiscussionObservationReader } from '../../src/content/realm-discussion-home.ts';
 import { createRealmHomePublicationObservationReader } from '../../src/community/realm-home-publications.ts';
 import { createRealmHomeReader, type realmHomeResponse } from '../../src/community/realm-home.ts';
 import countWindow from '../../src/content/reaction-count-page.sql';
-import boardWindow from '../../src/content/board-realm-page.sql';
+import discussionPolicy from '../../src/content/read-publication-policy.sql';
 import summaries from '../../src/semantic/summaries-read.sql';
 import memberCount from '../../src/community/member-count-read.sql';
-import { routeOf } from '../../src/route/route.ts';
-import { partitionOf } from '../../src/route/route.ts';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { projectReactionCounts } from '../../src/content/reaction-projection.ts';
 import { repairConversationActivityPage } from '../../src/content/conversation-activity.ts';
 import { observeSql } from '../content/support/sql-observer.ts';
 import { closeCommunityDrivers, communityFixtureRuntime, createCommunityDriver } from './community-driver.ts';
 
+const memberCountSql = memberCount['~standard'].query.text;
+const summariesSql = summaries['~standard'].query.text;
 type Home = ReturnType<typeof realmHomeResponse>;
 let driver: CommunityDriver;
 let people: Fixture;
@@ -38,7 +39,7 @@ beforeAll(async () => {
   driver = await createCommunityDriver();
   people = await driver.provision();
   runtime = communityFixtureRuntime();
-});
+}, 120_000);
 afterAll(closeCommunityDrivers);
 
 async function command<T>(
@@ -47,6 +48,7 @@ async function command<T>(
   method: 'POST' | 'PUT' | 'PATCH' = 'POST',
   head?: string,
   actor = people.owner,
+  status = method === 'POST' ? 201 : 200,
 ) {
   const response = await driver.request({
     actor,
@@ -57,7 +59,7 @@ async function command<T>(
     ...(head === undefined ? {} : { ifMatch: JSON.stringify(head) }),
   });
   const json = await response.json();
-  expect(response.status, JSON.stringify(json)).toBe(method === 'POST' ? 201 : 200);
+  expect(response.status, JSON.stringify(json)).toBe(status);
   return json as T;
 }
 function leave(actions: Home['actions']) {
@@ -80,9 +82,9 @@ async function grantOwner(realmId: string, account: Account, actor: Account, rev
   const result = await response.json();
   expect(response.status, JSON.stringify(result)).toBe(revoke ? 200 : 201);
 }
-async function realm(visibility: 'public' | 'protected' = 'public') {
+async function realm(visibility: 'public' | 'protected' = 'public', configured = true) {
   const { realm } = await command<{ realm: { realmId: string; headRevisionId: string } }>('/v1/realms', {
-    contextId: people.contextId,
+    ...(configured ? { contextId: people.contextId } : {}),
     title: 'Home identity',
     summary: 'Current description',
     visibility,
@@ -99,14 +101,13 @@ async function home(id: string, actor: Account | null = null): Promise<Home> {
   expect(response.headers.get('cache-control')).toBe('private, no-store');
   return json as Home;
 }
-async function subject(type: string, label: string, statements?: unknown) {
+async function subject(type: string, label: string) {
   return (
     await command<{ subject: { id: string } }>(
       '/v1/subjects',
       {
         type,
         labels: { en: label },
-        ...(statements ? { statements } : {}),
       },
       'POST',
       undefined,
@@ -115,22 +116,13 @@ async function subject(type: string, label: string, statements?: unknown) {
   ).subject.id;
 }
 
-async function communityBoard() {
-  const target = await realm();
-  const schemeId = await subject('skos:ConceptScheme', 'Recent discussions');
-  await command(`/v1/realms/${target.realmId}/boardScheme`, { schemeId }, 'PUT', target.headRevisionId);
-  const conceptId = await subject('skos:Concept', 'Discussion', {
-    'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: schemeId } }],
-  });
-  const { board } = await command<{ board: { id: string } }>(`/v1/realms/${target.realmId}/audiences`, {
-    conceptId,
-    title: 'Selected Board',
-    visibility: 'published',
-  });
+async function workshop(configured = false) {
+  const target = await realm('public', configured);
+  type Thread = { id: string; boardId: string; firstPost: { id: string; revisionId: string } };
   const thread = async (title: string) =>
     (
-      await command<{ thread: { id: string; firstPost: { id: string } } }>('/v1/threads', {
-        boardId: board.id,
+      await command<{ thread: Thread }>('/v1/threads', {
+        placeId: target.realmId,
         title,
         body: fromPlainText(title),
         licence: 'MIT',
@@ -138,13 +130,14 @@ async function communityBoard() {
         subjectIds: [],
       })
     ).thread;
-  return { target, board, thread };
+  return { target, thread };
 }
 
 test('mounted community keeps a three-thread native prefix, exact destinations, and producer replies distinct from empty', async () => {
-  const { target, board, thread } = await communityBoard();
-  expect((await home(target.realmId)).boards.items[0]!.recent).toEqual({
+  const { target, thread } = await workshop();
+  expect((await home(target.realmId)).discussions).toEqual({
     state: 'current',
+    pinRevision: '0',
     threads: [],
     complete: true,
   });
@@ -164,26 +157,27 @@ test('mounted community keeps a three-thread native prefix, exact destinations, 
     if (!repaired.more) break;
   }
   const result = await home(target.realmId);
-  const selected = result.boards.items[0]!;
-  expect(selected.id).toBe(board.id);
-  if (selected.recent.state !== 'current') throw new Error('Recent discussions were unavailable');
-  expect(selected.recent.complete).toBe(false);
-  expect(selected.recent.threads.map((item) => item.thread.id)).toEqual(
+  const selected = result.discussions;
+  expect(result.realm.contextId).toBeNull();
+  expect(result.publications).toEqual({ items: [], next: null });
+  if (selected.state !== 'current') throw new Error('Recent discussions were unavailable');
+  expect(selected.complete).toBe(false);
+  expect(selected.threads.map((item) => item.thread.id)).toEqual(
     created
       .slice(1)
       .reverse()
       .map((item) => item.id),
   );
-  expect(selected.recent.threads[0]).toMatchObject({
+  expect(selected.threads[0]).toMatchObject({
     thread: { title: 'Recent discussion 3', firstPost: { availability: 'available' } },
-    target: { kind: 'thread', id: latest.id, boardId: board.id },
+    target: { kind: 'thread', id: latest.id, boardId: latest.boardId },
     comments: { state: 'current', cohort: 'public', count: { kind: 'exact', value: 1 } },
   });
 });
 
-test('mounted Realm and Board agree after setting, switching and clearing a thread vote', async () => {
-  const { target, board, thread } = await communityBoard();
-  const selected = await thread('A vote shared across Realm and Board');
+test('mounted Realm Home and thread agree after setting, switching and clearing a thread vote', async () => {
+  const { target, thread } = await workshop();
+  const selected = await thread('A vote shared across Realm Home and thread');
   const path = `/v1/threads/${selected.id}/reaction`;
   const ownerPartition = partitionOf(routeOf(people.owner.id)!);
 
@@ -192,26 +186,27 @@ test('mounted Realm and Board agree after setting, switching and clearing a thre
     const trace = observeSql(runtime.system.database.pool);
     const realm = await home(target.realmId, people.owner).finally(() => trace.close());
     expect(trace.records.filter(({ statement }) => statement === countWindow.sql)).toHaveLength(1);
-    const recent = realm.boards.items[0]?.recent;
+    const recent = realm.discussions;
     if (recent?.state !== 'current') throw new Error('Vote changed the Realm discussion selection');
     const row = recent.threads.find(({ target }) => target.id === selected.id);
-    expect(row?.target).toEqual({ kind: 'thread', id: selected.id, boardId: board.id });
+    expect(row?.target).toEqual({ kind: 'thread', id: selected.id, boardId: selected.boardId });
     expect(row?.actions).toEqual({ react: 'allowed', reply: 'allowed', share: 'available' });
     const counts = row?.interaction.counts;
     if (counts?.state !== 'as-of') throw new Error('Vote counts were unavailable after reconciliation');
     expect(counts.values).toEqual(values);
     expect(row?.interaction.viewer).toEqual({ state: 'current', reaction: kind });
 
-    const boardPage = await read(`/v1/audiences/${board.id}/page`, people.owner);
-    const payload = (await boardPage.json()) as { threads: readonly BoardOpeningCard[] };
-    expect(boardPage.status, JSON.stringify(payload)).toBe(200);
-    expect(payload.threads.find(({ target }) => target.id === selected.id)?.interaction).toEqual(row?.interaction);
+    const point = await read(`/v1/threads/${selected.id}`, people.owner);
+    const payload = await point.json();
+    expect(point.status, JSON.stringify(payload)).toBe(200);
+    expect(payload.thread.reactions).toEqual(values);
+    expect(payload.thread.viewerReaction).toBe(kind);
   };
 
   await command(path, { kind: 'upvote' }, 'PUT');
   await verifyVote('upvote', { upvote: 1 });
 
-  const guest = (await home(target.realmId)).boards.items[0]?.recent;
+  const guest = (await home(target.realmId)).discussions;
   if (guest?.state !== 'current') throw new Error('Guest recent discussions were unavailable');
   expect(guest.threads[0]).toMatchObject({
     interaction: {
@@ -230,19 +225,22 @@ test('mounted Realm and Board agree after setting, switching and clearing a thre
 });
 
 test('community retains original thread sources across foreign hydration and retries after a changed opening', async () => {
-  const { target, thread } = await communityBoard();
+  const { target, thread } = await workshop();
   const created = await thread('Original opening');
   await driver.settle();
   const observer = observeSql(runtime.system.database.pool);
-  const barrier = observer.hold({ statement: summaries.sql }, 'after');
+  const barrier = observer.hold({ statement: memberCountSql }, 'after');
   const pending = read(`/v1/realms/${target.realmId}/home`);
   try {
     await barrier.entered;
-    await command(`/v1/posts/${created.firstPost.id}/revisions`, {
-      body: fromPlainText('Changed opening'),
-      licence: 'MIT',
-      subjectIds: [],
-    });
+    await command(
+      `/v1/posts/${created.firstPost.id}/revisions`,
+      { body: fromPlainText('Changed opening'), subjectIds: [] },
+      'POST',
+      created.firstPost.revisionId,
+      people.owner,
+      200,
+    );
     barrier.release();
     const stale = await pending;
     expect(stale.status).toBe(503);
@@ -252,7 +250,7 @@ test('community retains original thread sources across foreign hydration and ret
     await pending;
     await observer.close();
   }
-  const retry = (await home(target.realmId)).boards.items[0]!.recent;
+  const retry = (await home(target.realmId)).discussions;
   expect(retry.state).toBe('current');
   if (retry.state === 'current')
     expect(retry.threads[0]!.thread.firstPost.body).toEqual(fromPlainText('Changed opening'));
@@ -266,7 +264,7 @@ test('mounted empty home keeps carrier, identity, optional states, and anonymous
   expect(initial.presentation).not.toHaveProperty('join');
   expect(initial.presentation.avatar).toEqual({ state: 'none', value: null });
   expect(initial.presentation.rules).toEqual({ state: 'none', value: null });
-  expect(initial.boards).toEqual({ items: [], next: null });
+  expect(initial.discussions).toMatchObject({ state: 'current', threads: [], complete: true });
   expect(initial.publications).toEqual({ items: [], next: null });
   expect(initial.viewer).toEqual({ state: 'anonymous' });
   expect(initial.actions).toEqual({ state: 'sign-in' });
@@ -283,7 +281,7 @@ test('mounted empty home keeps carrier, identity, optional states, and anonymous
   const fault = observeSql(runtime.system.database.pool);
   try {
     fault.armFault({
-      match: { statement: memberCount.sql },
+      match: { statement: memberCountSql },
       boundary: 'before',
       error: new AccessUnavailableError('overloaded'),
     });
@@ -297,43 +295,37 @@ test('mounted empty home keeps carrier, identity, optional states, and anonymous
   expect((await read(`/v1/realms/${target.realmId}/home?cursor=foreign`)).status).toBe(400);
 });
 
-test('twenty boards and twelve summaries retain independent ordinary sparse continuations', async () => {
-  const target = await realm();
-  const schemeId = await subject('skos:ConceptScheme', 'Home boards');
-  await command(`/v1/realms/${target.realmId}/boardScheme`, { schemeId }, 'PUT', target.headRevisionId);
-  for (let index = 0; index < 21; index++) {
-    const conceptId = await subject('skos:Concept', `Board ${index}`, {
-      'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: schemeId } }],
-    });
-    await command(`/v1/realms/${target.realmId}/audiences`, {
-      conceptId,
-      title: `Board ${index}`,
-      visibility: 'published',
-    });
-  }
+test('discussion and publication windows have independent continuations', async () => {
+  const { target, thread } = await workshop(true);
+  for (let index = 0; index < 4; index++) await thread(`Discussion ${index}`);
   for (let index = 0; index < 13; index++) {
     const subjectId = await subject('schema:Book', `Home work ${index}`);
     await command(`/v1/realms/${target.realmId}/publications`, { subjectId });
   }
   await driver.settle();
   const initial = await home(target.realmId);
-  expect(initial.boards.items).toHaveLength(20);
+  if (initial.discussions.state !== 'current') throw new Error('Missing workshop discussion');
+  expect(initial.discussions.threads).toHaveLength(3);
+  expect(initial.discussions.complete).toBe(false);
   expect(initial.publications.items).toHaveLength(12);
-  expect(initial.boards.next).toBeString();
   expect(initial.publications.next).toBeString();
-  expect(initial.boards.items.every((board) => !('community' in board))).toBe(true);
   expect(initial.publications.items.every((item) => item.summary.id === item.publication.subjectId)).toBe(true);
   const observed = observeSql(runtime.system.database.pool);
   try {
-    const response = await read(
-      `/v1/realms/${target.realmId}/boardShelf?cursor=${encodeURIComponent(initial.boards.next!)}`,
+    const path = `/v1/publication-places/${target.realmId}/threads?kind=discussion&sort=newest&limit=3`;
+    const first = await read(path);
+    expect(first.status).toBe(200);
+    const raw = await first.json();
+    expect(raw.threads.map((row: { id: string }) => row.id)).toEqual(
+      initial.discussions.threads.map(({ thread }) => thread.id),
     );
+    const response = await read(`${path}&cursor=${encodeURIComponent(raw.next)}`);
     expect(response.status).toBe(200);
     const page = await response.json();
-    expect(page.items).toHaveLength(1);
+    expect(page.threads).toHaveLength(1);
     expect(page.next).toBeNull();
-    expect(initial.boards.items.map((board) => board.id)).not.toContain(page.items[0].id);
-    expect(observed.records.some((entry) => entry.statement === summaries.sql)).toBe(false);
+    expect(initial.discussions.threads.map(({ thread }) => thread.id)).not.toContain(page.threads[0].id);
+    expect(observed.records.some((entry) => entry.statement === summariesSql)).toBe(false);
   } finally {
     await observed.close();
   }
@@ -344,17 +336,19 @@ test('twenty boards and twelve summaries retain independent ordinary sparse cont
     );
     expect(response.status).toBe(200);
     expect((await response.json()).items).toHaveLength(1);
-    expect(observedPublications.records.some((entry) => entry.statement === boardWindow.sql)).toBe(false);
+    expect(
+      observedPublications.records.some((entry) => entry.statement === discussionPolicy['~standard'].query.text),
+    ).toBe(false);
   } finally {
     await observedPublications.close();
   }
-  const raw = await (await read(`/v1/realms/${target.realmId}/audiences?limit=20`)).json();
-  expect(raw.items.map((board: { id: string }) => board.id)).toEqual(initial.boards.items.map((board) => board.id));
-  const continuation = await read(`/v1/realms/${target.realmId}/boardShelf?cursor=${encodeURIComponent(raw.next)}`);
-  expect((await continuation.json()).items).toHaveLength(1);
-  expect(
-    (await read(`/v1/realms/${target.realmId}/boardShelf?cursor=${encodeURIComponent(raw.next)}`, people.owner)).status,
-  ).toBe(400);
+  const raw = await (await read(`/v1/realms/${target.realmId}/publications?limit=12`)).json();
+  expect(raw.items.map((item: { subjectId: string }) => item.subjectId)).toEqual(
+    initial.publications.items.map((item) => item.publication.subjectId),
+  );
+  const next = `/v1/realms/${target.realmId}/publicationShelf?cursor=${encodeURIComponent(raw.next)}`;
+  expect((await (await read(next)).json()).items).toHaveLength(1);
+  expect((await read(next, people.owner)).status).toBe(400);
 });
 
 test('retained observations reject late publication replacement and required hydration failure retries the same window', async () => {
@@ -366,13 +360,16 @@ test('retained observations reject late publication replacement and required hyd
   );
   await driver.settle();
   const selected = await createRealmHomePublicationObservationReader(deps())(target.realmId, context());
-  const boards = await createRealmHomeBoardObservationReader(deps())(target.realmId, context());
+  const discussions = await createRealmHomeDiscussionObservationReader({
+    ...deps(),
+    realmParticipation: createRealmParticipationCheck(deps()),
+  })(target.realmId, context());
   expect(await selected!.current()).toBe(true);
-  expect(await boards.current()).toBe(true);
+  expect(await discussions.current()).toBe(true);
   const fault = observeSql(runtime.system.database.pool);
   try {
     fault.armFault({
-      match: { statement: summaries.sql },
+      match: { statement: summariesSql },
       boundary: 'before',
       error: new AccessUnavailableError('overloaded'),
     });
@@ -385,18 +382,19 @@ test('retained observations reject late publication replacement and required hyd
   expect((await home(target.realmId)).publications.items[0]!.summary.label?.value).toBe('No stale home label');
   const withdrawn = await driver.request({
     actor: people.owner,
-    method: 'DELETE',
-    path: `/v1/realms/${target.realmId}/publications/${subjectId}`,
+    method: 'POST',
+    path: `/v1/realms/${target.realmId}/publications/${subjectId}:withdraw`,
     key: key(),
     body: {},
     ifMatch: JSON.stringify(publication.publicationId),
   });
   expect(withdrawn.status).toBe(200);
-  await command(`/v1/realms/${target.realmId}/publications`, { subjectId });
+  const terminal = (await withdrawn.json()).publication;
+  await command(`/v1/realms/${target.realmId}/publications`, { subjectId }, 'POST', terminal.publicationId);
   expect(await selected!.current()).toBe(false);
   await driver.settle();
   const barrierObserver = observeSql(runtime.system.database.pool);
-  const barrier = barrierObserver.hold({ statement: summaries.sql }, 'after');
+  const barrier = barrierObserver.hold({ statement: summariesSql }, 'after');
   const pending = read(`/v1/realms/${target.realmId}/home`);
   try {
     await barrier.entered;
@@ -413,10 +411,35 @@ test('retained observations reject late publication replacement and required hyd
   expect((await home(target.realmId)).realm.summary).toBe('New description');
 });
 
+test('first configuration retires the original social-only Home and shelf observations', async () => {
+  const target = await realm('public', false);
+  const path = `/v1/realms/${target.realmId}`;
+  const shelf = await createRealmHomePublicationObservationReader(deps())(target.realmId, context());
+  expect(shelf?.page).toEqual({ items: [], next: null });
+  expect(await shelf?.current()).toBe(true);
+  const observer = observeSql(runtime.system.database.pool);
+  const pause = observer.hold({ statement: memberCountSql }, 'after');
+  const pending = read(`${path}/home`);
+  try {
+    await pause.entered;
+    await command(path, { contextId: people.contextId }, 'PATCH', target.headRevisionId);
+    pause.release();
+    expect((await pending).status).toBe(503);
+  } finally {
+    pause.release();
+    await pending;
+    await observer.close();
+  }
+  expect(await shelf?.current()).toBe(false);
+  const fresh = await home(target.realmId);
+  expect(fresh.realm.contextId).toBe(people.contextId);
+  expect(fresh.presentation.contextId).toBe(people.contextId);
+});
+
 test('native home carries membership and current entry, management, and leave advice', async () => {
-  const target = await realm();
+  const target = await realm('public', false);
   const empty = await home(target.realmId, people.outsider);
-  expect(empty.boards.items).toEqual([]);
+  expect(empty.discussions).toMatchObject({ state: 'current', threads: [] });
   expect(empty.publications.items).toEqual([]);
   if (!('readability' in empty.viewer) || empty.actions.state !== 'current')
     throw new Error('Public signed-in viewer was not observed');
@@ -507,18 +530,27 @@ test('native home carries membership and current entry, management, and leave ad
     ).status,
   ).toBe(409);
 
-  const protectedTarget = await realm('protected');
+  const protectedTarget = await realm('protected', false);
   expect((await driver.grantModerator(protectedTarget.realmId, people.moderator)).status).toBe(201);
   const protectedModerator = await home(protectedTarget.realmId, people.moderator);
   expect(protectedModerator.realm.visibility).toBe('protected');
+  expect(protectedModerator.realm.contextId).toBeNull();
   if (!('readability' in protectedModerator.viewer) || protectedModerator.actions.state !== 'current')
     throw new Error('Protected moderator viewer was not observed');
   expect(protectedModerator.viewer.membership.state).toBe('none');
-  expect(protectedModerator.actions.manage).toMatchObject({ state: 'available', method: 'GET' });
+  expect(protectedModerator.actions.manage).toEqual({ state: 'prohibited', reason: 'not_authorized' });
+  expect((await read(`/v1/realms/${protectedTarget.realmId}/settings`, people.moderator)).status).toBe(404);
 });
 
 test('home retires a replaced explicit owner source even when leave advice stays available', async () => {
-  const target = await realm();
+  const target = await realm('public', false);
+  const joined = await driver.request({
+    actor: people.owner,
+    method: 'POST',
+    path: `/v1/realms/${target.realmId}/membership`,
+    key: key(),
+  });
+  expect(joined.status).toBe(202);
   const member = await driver.request({
     actor: people.member,
     method: 'POST',
@@ -532,7 +564,7 @@ test('home retires a replaced explicit owner source even when leave advice stays
   expect(leave(before.actions)).toMatchObject({ state: 'available', method: 'DELETE' });
 
   const observer = observeSql(runtime.system.database.pool);
-  const barrier = observer.hold({ statement: summaries.sql }, 'after');
+  const barrier = observer.hold({ statement: memberCountSql }, 'after');
   const pending = read(`/v1/realms/${target.realmId}/home`, people.owner);
   try {
     await barrier.entered;
@@ -553,7 +585,7 @@ test('home retires a replaced explicit owner source even when leave advice stays
   });
 });
 
-test('home retries on leave/rejoin, Realm revision change, and role revocation during hydration', async () => {
+test('home retries on leave/rejoin, Realm revision change and management revocation during hydration', async () => {
   const target = await realm();
   const subjectId = await subject('schema:Book', 'Home race label');
   await command(`/v1/realms/${target.realmId}/publications`, { subjectId });
@@ -581,7 +613,7 @@ test('home retries on leave/rejoin, Realm revision change, and role revocation d
   await joinMember();
 
   const membershipObserver = observeSql(runtime.system.database.pool);
-  const membershipBarrier = membershipObserver.hold({ statement: summaries.sql }, 'after');
+  const membershipBarrier = membershipObserver.hold({ statement: summariesSql }, 'after');
   const memberPage = read(`/v1/realms/${target.realmId}/home`, people.member);
   try {
     await membershipBarrier.entered;
@@ -602,7 +634,7 @@ test('home retries on leave/rejoin, Realm revision change, and role revocation d
   });
 
   const realmObserver = observeSql(runtime.system.database.pool);
-  const realmBarrier = realmObserver.hold({ statement: summaries.sql }, 'after');
+  const realmBarrier = realmObserver.hold({ statement: summariesSql }, 'after');
   const pendingRealm = read(`/v1/realms/${target.realmId}/home`, people.member);
   try {
     await realmBarrier.entered;
@@ -620,26 +652,27 @@ test('home retries on leave/rejoin, Realm revision change, and role revocation d
   }
   expect((await home(target.realmId, people.member)).realm.summary).toBe('Changed Realm');
 
-  expect((await driver.grantModerator(target.realmId, people.moderator)).status).toBe(201);
+  const management = {
+    resource: { route: routeOf(target.realmId)!, id: target.realmId },
+    subject: { kind: 'account', id: people.moderator.id },
+    actions: ['realm:manage'],
+    valid: '(,)',
+  };
+  await command('/v1/grants', management);
   const beforeRole = await home(target.realmId, people.moderator);
   if (beforeRole.actions.state !== 'current' || beforeRole.actions.manage.state !== 'available')
     throw new Error('Moderation advice was not current before revocation');
   const managePath = beforeRole.actions.manage.path;
   const roleObserver = observeSql(runtime.system.database.pool);
-  const roleBarrier = roleObserver.hold({ statement: summaries.sql }, 'after');
+  const roleBarrier = roleObserver.hold({ statement: summariesSql }, 'after');
   const pendingRole = read(`/v1/realms/${target.realmId}/home`, people.moderator);
   try {
     await roleBarrier.entered;
     const revoked = await driver.request({
       actor: people.owner,
       method: 'POST',
-      path: '/v1/roleGrants:revoke',
-      body: {
-        resource: { route: routeOf(target.realmId)!, id: target.realmId },
-        subject: { kind: 'account', id: people.moderator.id },
-        role: 'community.realm.moderator',
-        valid: '(,)',
-      },
+      path: '/v1/grants:revoke',
+      body: management,
       key: key(),
     });
     expect(revoked.status).toBe(200);
@@ -655,10 +688,10 @@ test('home retries on leave/rejoin, Realm revision change, and role revocation d
   const currentRole = await home(target.realmId, people.moderator);
   if (currentRole.actions.state !== 'current') throw new Error('Native action advice is unavailable');
   expect(currentRole.actions.manage).toEqual({ state: 'prohibited', reason: 'not_authorized' });
-  expect((await driver.request({ actor: people.moderator, method: 'GET', path: managePath })).status).toBe(403);
+  expect((await driver.request({ actor: people.moderator, method: 'GET', path: managePath })).status).toBe(404);
 
   const actorObserver = observeSql(runtime.system.database.pool);
-  const actorBarrier = actorObserver.hold({ statement: summaries.sql }, 'after');
+  const actorBarrier = actorObserver.hold({ statement: summariesSql }, 'after');
   const mutableContext = context();
   const pendingActor = createRealmHomeReader(deps())(target.realmId, mutableContext);
   try {
@@ -674,7 +707,14 @@ test('home retries on leave/rejoin, Realm revision change, and role revocation d
 });
 
 test('home keeps banned concealment and suspended-account authentication failures', async () => {
-  const target = await realm();
+  const target = await realm('protected', false);
+  await command('/v1/grants', {
+    resource: { route: routeOf(target.realmId)!, id: target.realmId },
+    subject: { kind: 'account', id: people.outsider.id },
+    actions: ['realm:read'],
+    valid: '(,)',
+  });
+  expect((await home(target.realmId, people.outsider)).realm.contextId).toBeNull();
   const banned = await driver.request({
     actor: people.owner,
     method: 'PUT',

@@ -1,18 +1,25 @@
-import { useRouter } from '@tanstack/react-router';
+import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useRef, type MouseEvent } from 'react';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
 
-type PendingFocus = { owner: string; href: string; target: string; dispose: () => void };
+type PendingFocus = { owner: string; href: string; target: string; entry?: string; dispose: () => void };
+
+// A tag query can replace the entire Realm host. Only a single activation crosses that remount.
+const tagArrivals = new WeakMap<AnyRouter, PendingFocus>();
 
 // The shell owns Back for this exact history entry. No cursor or return address enters a Thread link.
-export function useDiscoveryNavigation(owner: string, current: () => boolean, settled = true) {
+export function useDiscoveryNavigation(owner: string, current: () => boolean, settled = true, transfer?: 'tags') {
   const router = useRouter({ warn: false });
   const root = useRef<HTMLDivElement>(null);
   const pending = useRef<PendingFocus | null>(null);
   useLayoutEffect(() => () => pending.current?.dispose(), []);
   useLayoutEffect(() => {
-    const intent = pending.current;
-    if (intent && intent.owner !== owner) intent.dispose();
+    const intent = transfer && router ? tagArrivals.get(router) : pending.current;
+    if (intent && intent.owner !== owner) {
+      intent.dispose();
+      return;
+    }
+    if (intent && settled && !root.current) intent.dispose();
     if (!router || !settled || !current() || !root.current) return;
     const page = root.current;
     const heading = page.querySelector<HTMLElement>('[data-history-return-heading]');
@@ -33,10 +40,13 @@ export function useDiscoveryNavigation(owner: string, current: () => boolean, se
       if (active && page.contains(active)) active.scrollIntoView?.({ block: 'nearest' });
       return;
     }
-    if (!intent || intent !== pending.current || router.state.location.publicHref !== intent.href) return;
+    if (!intent || router.state.location.publicHref !== intent.href) return;
+    if (intent.entry && intent.entry !== router.state.location.state.__TSR_key) return;
     intent.dispose();
     const target = page.querySelector<HTMLElement>(`[data-discovery-heading="${intent.target}"]`);
-    (target ?? heading)?.focus();
+    const destination = target ?? heading;
+    destination?.focus();
+    if (transfer) destination?.scrollIntoView?.({ block: 'nearest' });
   });
 
   function guard(event: MouseEvent<HTMLElement>) {
@@ -53,20 +63,34 @@ export function useDiscoveryNavigation(owner: string, current: () => boolean, se
     const href = link.getAttribute('href')!;
     const target = link.dataset.discoveryFocus;
     pending.current?.dispose();
+    if (transfer) tagArrivals.get(router)?.dispose();
     if (target) {
       // Only the initiating activation may move focus when an asynchronous list replaces its controls.
       const document = link.ownerDocument;
+      const intent: PendingFocus = { owner, href, target, dispose };
       const stop = router.subscribe('onBeforeNavigate', ({ toLocation }) => {
-        if (toLocation.publicHref !== href) dispose();
+        if (toLocation.publicHref !== href) return dispose();
+        const entry = toLocation.state.__TSR_key;
+        // Realm readback can invalidate the route while its tag query is pending.
+        // Only a refresh of that same history entry belongs to this activation.
+        if (intent.entry && intent.entry !== entry) return dispose();
+        if (transfer && entry && !intent.entry) {
+          intent.entry = entry;
+          tagArrivals.set(router, intent);
+          pending.current = null;
+        }
       });
       function dispose() {
-        pending.current = null;
+        if (pending.current === intent) pending.current = null;
+        if (tagArrivals.get(router) === intent) tagArrivals.delete(router);
         stop();
+        document.defaultView?.removeEventListener('pagehide', dispose);
         document.removeEventListener('pointerdown', dispose, true);
         document.removeEventListener('keydown', dispose, true);
         document.removeEventListener('focusin', dispose, true);
       }
-      pending.current = { owner, href, target, dispose };
+      pending.current = intent;
+      document.defaultView?.addEventListener('pagehide', dispose);
       document.addEventListener('pointerdown', dispose, true);
       document.addEventListener('keydown', dispose, true);
       document.addEventListener('focusin', dispose, true);

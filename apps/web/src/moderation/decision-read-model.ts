@@ -12,8 +12,10 @@ export function decisionReadFailure(error: unknown): Exclude<DecisionReadState, 
   return isPlatformClosedError(error) ? 'platform-closed' : isNotFound(error) ? 'closed' : 'unavailable';
 }
 
-export function sameDecision(a: ModerationDecision, b: ModerationDecision): boolean {
-  return a.id === b.id && a.targetId === b.targetId && a.targetKind === b.targetKind;
+export type DecisionIdentity = Pick<ModerationDecision, 'id' | 'targetKind' | 'targetId' | 'revisionId'>;
+
+export function sameDecision(a: DecisionIdentity, b: DecisionIdentity): boolean {
+  return a.id === b.id && a.targetId === b.targetId && a.targetKind === b.targetKind && a.revisionId === b.revisionId;
 }
 
 /** A current native source replacement belongs to a new private visit. */

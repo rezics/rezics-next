@@ -13,9 +13,9 @@ import { pendingReview, reviewExample, reviewRequest } from '../src/stories/patt
 import { m } from '../src/paraglide/messages.js';
 import { getLocale, setLocale } from '../src/paraglide/runtime.js';
 
-// Authored, UNRUN. This mounts the actual page/controller; only supplied adapter responses are fixtures.
+// Mount the actual page and controller with supplied adapter responses.
 // DOM checks retain full text and responsive classes. The canonical story's browser assertions additionally
-// measure actual wrapping/44px targets and native keyboard disclosure activation at 390px and 1280px.
+// measure actual wrapping/44px targets and native disclosure activation at phone and desktop widths.
 const { Window } = await import(
   Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
 );
@@ -160,6 +160,7 @@ test('Realm claim review prioritizes the human request and preserves visible app
           await mount(example, width, direction);
           expect(host.querySelectorAll('h1')).toHaveLength(1);
           expect(host.querySelector('h1')?.textContent).toBe(m.realm_review_heading());
+          expect(host.querySelector('article')?.getAttribute('aria-labelledby')).toBe(host.querySelector('h1')?.id);
           const queue = host.querySelector('ul')!;
           const queueHeading = host.querySelector('h2')!;
           expect(queueHeading.textContent).toBe(m.realm_review_queue());
@@ -195,10 +196,20 @@ test('Realm claim review prioritizes the human request and preserves visible app
             expect(control.className).toContain('whitespace-normal');
             expect(control.className).toContain('focus-visible:');
           }
-          button(m.realm_review_review()).focus();
+          const opener = button(m.realm_review_review());
+          const description = opener
+            .getAttribute('aria-describedby')!
+            .split(' ')
+            .map((id) => host.ownerDocument.getElementById(id));
+          expect(description.every((element) => row.contains(element))).toBe(true);
+          expect(description[0]?.textContent).toBe(reviewRequest.claimant!.label);
+          expect(description[1]?.textContent).toContain(reviewRequest.claimantAccountId);
+          opener.focus();
           expect(window.document.activeElement).toBe(button(m.realm_review_review()));
           await click(m.realm_review_review());
-          expect(example.reads).toHaveLength(1);
+          expect(example.reads).toEqual([
+            { realmId: reviewRequest.realmId, inspectRequestId: reviewRequest.requestId },
+          ]);
           expect(example.approvals).toHaveLength(0);
           const confirmation = host.querySelector('section[aria-labelledby$="-confirm"]')!;
           expect(window.document.activeElement).toBe(confirmation);
@@ -216,6 +227,18 @@ test('Realm claim review prioritizes the human request and preserves visible app
         }
       }
     }
+    const { approvalAdvice: _advice, claimant: _claimant, ...displayOnly } = reviewRequest;
+    const unadvised = observed('pending');
+    await mount({ ...unadvised, initial: { kind: 'ready', page: { claimRequests: [displayOnly], next: null } } });
+    expect(button(m.realm_review_review()).disabled).toBe(true);
+    expect(host.textContent).not.toContain(m.realm_review_confirm_heading());
+    expect(unadvised.reads).toHaveLength(0);
+    expect(unadvised.approvals).toHaveLength(0);
+
+    const inspection = await reviewExample('pending').adapter.read({
+      realmId: reviewRequest.realmId,
+      inspectRequestId: reviewRequest.requestId,
+    });
     const delayedReview = deferred<RealmClaimReviewRead>();
     await mount({
       initial: pendingReview,
@@ -226,7 +249,7 @@ test('Realm claim review prioritizes the human request and preserves visible app
     const movedFocus = host.querySelector('h2')!;
     movedFocus.focus();
     await act(async () => {
-      delayedReview.resolve(pendingReview);
+      delayedReview.resolve(inspection);
       await tick();
     });
     expect(host.querySelector('section[aria-labelledby$="-confirm"]')).not.toBeNull();
@@ -361,6 +384,7 @@ test('Realm claim review prioritizes the human request and preserves visible app
     expect(success.reads).toHaveLength(2);
     const receipt = host.querySelector('article[role="status"]')!;
     expect(receipt.querySelector('h3')?.textContent).toContain(m.realm_review_success());
+    expect(receipt.classList.contains('before:inset-0')).toBe(true);
     identity(receipt);
     expect(receipt.querySelector(`time[datetime="${reviewRequest.orphanedAt}"]`)).not.toBeNull();
     expect(receipt.querySelector('time[datetime="2026-10-31T10:05:00.000Z"]')).not.toBeNull();
@@ -417,7 +441,7 @@ test('Realm claim review prioritizes the human request and preserves visible app
     await mount({
       initial: pendingReview,
       adapter: {
-        read: async () => (++receiptReads === 1 ? pendingReview : receiptReads === 2 ? { kind: 'unavailable' } : empty),
+        read: async () => (++receiptReads === 1 ? inspection : receiptReads === 2 ? { kind: 'unavailable' } : empty),
         approve: approved.adapter.approve,
       },
     });
@@ -439,7 +463,7 @@ test('Realm claim review prioritizes the human request and preserves visible app
       initial: pendingReview,
       lifetime: caller,
       adapter: {
-        read: async () => pendingReview,
+        read: async () => inspection,
         approve: (value) => {
           input = value;
           return settlement.promise;

@@ -4,8 +4,8 @@ Follow the [worktree lifecycle](../../CONTRIBUTING.md#worktree-lifecycle) and us
 [workflow skill](../../.agents/skills/rezics-workflow/SKILL.md) to find the procedure for your assignment.
 
 - Assign scope and acceptance from [Goal definitions](../goals/README.md) and [direct ownership](ownership.md).
-- [Design the feature](feature-design.md), [land independent increments on `dev`](delivery.md) and
-  [verify affected outcomes](verification.md). [Qualify and publish a pinned candidate](release.md) alongside development.
+- [Design the feature](feature-design.md) and [merge on `dev` in maximum efficiency mode](delivery.md#maximum-efficiency-mode).
+  [Qualify and publish a pinned candidate](release.md) separately.
 - [Assess costly work](efficiency.md#make-each-hour-useful), [investigate delays](efficiency.md#incident-method)
   and [maintain shared tools](maintenance.md).
 - Choose [new tasks](tasks/README.md) and check [prior acceptance](continuous-improvement.md) before assignment.
@@ -54,12 +54,13 @@ For `goal:cp-sync` and service tasks, follow scope and permissions in the [Goal 
 
 ## Interactive browser
 
-Use [BrowserOS Neo](https://www.browseros.com/download/) through its `browseros-neo` MCP server for interactive
-REZICS browsing and UI review, including local previews and Storybook. Connect your agent from Neo's MCP panel
-or register the displayed loopback URL as a streamable HTTP server. [Manual setup](https://docs.browseros.com/neo/mcp/manual)
+For local debugging, previews and Storybook, start with the reported error and existing logs. When interaction
+is necessary, use an isolated local Chromium or Playwright session. Keep local work out of the shared BrowserOS
+profile. Follow [maximum efficiency mode](delivery.md#maximum-efficiency-mode) when deciding whether to run checks.
 
-Create a separate Neo tab for your review and close it when finished. Run scripted browser and Storybook checks
-through the [verification workflow](verification.md).
+Reserve [BrowserOS Neo](https://www.browseros.com/download/) primarily for external platforms that need an
+interactive session, such as sites with anti-bot challenges. Use a task-owned tab, keep one challenge tab if
+human help is needed and close your own tabs when finished. [MCP setup](https://docs.browseros.com/neo/mcp/manual)
 
 ## Skill discovery
 

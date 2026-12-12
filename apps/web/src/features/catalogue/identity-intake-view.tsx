@@ -148,10 +148,14 @@ export function IdentityIntakePanel({
     if (confirmed) document.getElementById('create-subject-submit')?.focus();
   }, [confirmed]);
 
+  const query = intent ? normalizeIdentityQuery(intent.q) : null;
+  const language = intent?.language ?? '';
+  const termsReady = !!intent?.q.trim() && !!language.trim();
+  const validLanguage = validIdentityLanguage(language);
+  const validIntent = !!intentKey && typeCurrent && validLanguage;
+
   async function search() {
-    if (!intent || !intentKey || !typeCurrent || disabled || running.current) return;
-    const query = normalizeIdentityQuery(intent.q);
-    if (!query || !validIdentityLanguage(intent.language)) return;
+    if (!intent || !intentKey || !query || !validIntent || disabled || running.current) return;
     controller.current?.abort();
     const requestGeneration = ++generation.current;
     const requestController = new AbortController();
@@ -160,7 +164,7 @@ export function IdentityIntakePanel({
     setState({ intentKey, phase: 'loading' });
     try {
       const page = await read(
-        { ...intent, q: query, language: intent.language.trim() },
+        { ...intent, q: query, language: language.trim() },
         requestGeneration,
         requestController.signal,
       );
@@ -193,9 +197,6 @@ export function IdentityIntakePanel({
     document.getElementById(inputId)?.focus();
   }
 
-  const query = intent ? normalizeIdentityQuery(intent.q) : null;
-  const termsReady = !!intent?.q.trim() && !!intent.language.trim();
-  const validIntent = !!intentKey && typeCurrent;
   const page = currentState.phase === 'page' ? currentState.page : undefined;
   const loading = currentState.phase === 'loading';
   const failedLocally = currentState.phase === 'failure';
@@ -225,7 +226,7 @@ export function IdentityIntakePanel({
       {!hasType ? <p role="status">{m.identity_intake_choose_type({}, options)}</p> : null}
       {hasType && !typeCurrent ? <p role="alert">{m.identity_intake_changed({}, options)}</p> : null}
       {hasType && typeCurrent && !termsReady ? <p role="status">{m.identity_intake_enter_terms({}, options)}</p> : null}
-      {hasType && typeCurrent && termsReady && (!query || !validIdentityLanguage(intent.language)) ? (
+      {hasType && typeCurrent && termsReady && (!query || !validLanguage) ? (
         <p role="alert">{m.identity_intake_invalid({}, options)}</p>
       ) : null}
 

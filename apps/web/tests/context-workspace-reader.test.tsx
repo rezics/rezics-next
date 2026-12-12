@@ -37,6 +37,7 @@ const globals = {
   MutationObserver: window.MutationObserver,
   ResizeObserver: window.ResizeObserver,
   Event: window.Event,
+  EventTarget: window.EventTarget,
   KeyboardEvent: window.KeyboardEvent,
   MouseEvent: window.MouseEvent,
   PointerEvent: window.PointerEvent,
@@ -49,8 +50,7 @@ const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPr
 for (const [key, value] of Object.entries(globals))
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
 const { createRoot } = await import('react-dom/client');
-const { userEvent } = await import('storybook/test');
-const { selectSharedOption } = await import('../src/stories/shared-select-interaction');
+const { userEvent, within } = await import('storybook/test');
 const { ContextCreateView, ContextDetailView, ContextDirectoryView } = await import('../src/features/contexts/view');
 const { m } = await import('../src/paraglide/messages.js');
 const o = { locale: 'en' as const };
@@ -341,6 +341,7 @@ test('directory links preserve exact selection, cursor, native form and independ
       expect(article.querySelector('label')!.htmlFor).toBe(ids[index]);
       const form = article.querySelector('form')!;
       expect(form.getAttribute('action')).toBe(directoryHref('en'));
+      expect(form.getAttribute('aria-label')).toBe(m.ctxw_search({}, o));
       expect(form.getAttribute('method')).toBe('get');
       expect(form.querySelector<HTMLInputElement>('[name="query"]')!.value).toBe(input.query!);
       expect(form.querySelector<HTMLInputElement>('[name="deleted"]')!.value).toBe('true');
@@ -447,6 +448,10 @@ test('confirmed creation exposes an explicit exact detail return without automat
     await act(async () => userEvent.type(input, 'Supplied community name'));
     await act(async () => userEvent.click(button(panel.host, m.ctxw_create({}, o))));
     expect(visibleText(panel.host)).toContain(m.ctxw_confirmed({}, o));
+    const title = panel.host.querySelector('h1')!;
+    expect(title.textContent).toBe('Supplied community name');
+    expect(title.lang).toBe('en');
+    expect(visibleText(panel.host)).not.toContain(m.ctxw_create_help({}, o));
     const links = [...panel.host.querySelectorAll('a')];
     expect(links.map((link) => link.getAttribute('href'))).toEqual([directoryHref('en'), detailHref('en', fixtureId)]);
     recoveryTarget(links[1]!);
@@ -532,10 +537,21 @@ test('all eight catalogs supply the same additive reader messages with neutral n
     expect(catalog.ctx_reader_rule).toContain('{number}');
     expect(catalog.ctx_reader_rule_reference).toContain('{number}');
     const supplied = props('read-only');
+    // The ordinary word “editorial” also appears in translated headings and descriptions.
+    const settings = { id: 'reading-policy-021', release: 'sha256:reader-release-021' };
+    ready(supplied.data).context!.settings = settings;
     const panel = await mount(<ContextDetailView {...supplied} locale={locale} />);
     try {
-      expect(visibleText(panel.host)).toContain(catalog.ctx_reader_settings_selected);
-      expect(visibleText(panel.host)).not.toContain('editorial');
+      const text = visibleText(panel.host);
+      expect(text).toContain(catalog.ctx_reader_settings_selected);
+      expect(text).not.toContain(settings.id);
+      expect(text).not.toContain(settings.release);
+      const disclosure = summary(panel.host, catalog.ctx_reader_settings_details).closest('details')!;
+      expect(disclosure.open).toBe(false);
+      expect([...disclosure.querySelectorAll('dd')].map((node) => node.textContent)).toEqual([
+        settings.id,
+        settings.release,
+      ]);
       expect(panel.host.querySelectorAll('details')).toHaveLength(3);
     } finally {
       await panel.dispose();
@@ -616,21 +632,34 @@ test('personal Context departure keeps creation and delete recovery on Stay and 
     return event.defaultPrevented;
   };
   const complete = async (index: number, result: MutationResult) => act(async () => completions[index]!(result));
+  const chooseLanguage = async (language: 'en' | 'ja') => {
+    const trigger = within(panel.host).getByRole('combobox', { name: m.ctxw_language({}, o) });
+    const name = new Intl.DisplayNames(['en'], { type: 'language' }).of(language)!;
+    await act(async () => {
+      trigger.focus();
+      await userEvent.keyboard('{ArrowDown}');
+    });
+    const list = await within(trigger.ownerDocument.body).findByRole('listbox');
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(trigger.getAttribute('aria-controls')).toBe(list.id);
+    await act(async () => userEvent.click(within(list).getByRole('option', { name })));
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(trigger.textContent).toBe(name);
+    expect(panel.host.querySelector<HTMLInputElement>('input[id$="-text"]')?.lang).toBe(language);
+  };
   try {
-    let label = panel.host.querySelector('input[id$="-text"]') as HTMLInputElement;
-    let language = panel.host.querySelector('[role="combobox"]') as HTMLButtonElement;
+    let label = panel.host.querySelector<HTMLInputElement>('input[id$="-text"]')!;
     await act(async () => userEvent.type(label, 'temporary'));
     await act(async () => userEvent.clear(label));
-    await act(async () => selectSharedOption(language, 'Japanese'));
-    await act(async () => selectSharedOption(language, 'English'));
+    await chooseLanguage('ja');
+    await chooseLanguage('en');
     expect(unloadBlocked()).toBe(false);
     await go('/away');
     expect(router.state.location.pathname).toBe('/away');
     await go('/my/contexts/new');
-    label = panel.host.querySelector('input[id$="-text"]') as HTMLInputElement;
-    language = panel.host.querySelector('[role="combobox"]') as HTMLButtonElement;
+    label = panel.host.querySelector<HTMLInputElement>('input[id$="-text"]')!;
     await act(async () => userEvent.type(label, 'Private Context'));
-    await act(async () => selectSharedOption(language, 'Japanese'));
+    await chooseLanguage('ja');
     expect(unloadBlocked()).toBe(true);
     await go('/away');
     await click(window.document.body, m.thread_authoring_stay({}, o));

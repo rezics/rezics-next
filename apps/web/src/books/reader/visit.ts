@@ -1,12 +1,13 @@
+import type { VerificationConfig } from '../../report/contract/contribution-actions';
 import type { HostedDiscoveryPage } from './discovery';
 import type { HostedCatalogueApi, HostedFailure } from './native-api';
 import { bookPublicationFromNative, bookSelectionFromNative } from './native-mapper';
-import { nativeBookPreference } from './languages';
-import { bookPreferenceFromSearch, type HostedBookVisitInput } from './address';
+import { nativeBookPreference, nativeBookSelection } from './languages';
+import { bookPreferenceFromSearch, pinnedBookSelection, type HostedBookVisitInput } from './address';
 import type { HostedBookViewer } from './native-read';
 import type { NativeHostedBookAdmission } from './native-source';
 import { chapterPrintHref } from './chapter-print-offer';
-import type { BookAddress, BookContentsAddress, BookSelection } from './source';
+import { sameBookBody, type BookAddress, type BookContentsAddress, type BookSelection } from './source';
 
 export type HostedBookVisit =
   | HostedFailure
@@ -17,6 +18,7 @@ export type HostedBookVisit =
       epubExportHref?: string;
       narrataPlayHref?: string;
       printHref?: string;
+      reportVerification?: VerificationConfig;
       address: BookAddress;
       contentsReturn: BookContentsAddress | null;
       admission: Extract<NativeHostedBookAdmission, { state: 'current' }>;
@@ -54,17 +56,11 @@ export async function observeHostedBookVisit(
     return { state: 'unavailable' };
   let selection: BookSelection | null = null;
   if (search.occurrence) {
+    const pinned = pinnedBookSelection(search);
     const resolved = await api.metadata(catalogueId, search.occurrence, {
       kind: 'publication',
       revisionId: frozen.value.revisionId,
-      ...(search.bodyPost
-        ? {
-            ...(search.bodyLanguage ? { language: search.bodyLanguage } : {}),
-            targetPostId: search.bodyPost,
-            targetRevisionId: search.bodyRevision!,
-            targetSha256: search.bodySha256!,
-          }
-        : nativeBookPreference(preference)),
+      ...(pinned ? nativeBookSelection(pinned) : nativeBookPreference(preference)),
     });
     if (resolved.state !== 'ready') return resolved;
     const row = resolved.value.occurrence;
@@ -78,13 +74,11 @@ export async function observeHostedBookVisit(
       return { state: 'unavailable' };
     if (row.availability !== 'available') return { state: 'denied' };
     if (row.kind !== 'chapter') return { state: 'not-found' };
-    selection = bookSelectionFromNative(row);
+    selection = bookSelectionFromNative(row, catalogueId);
     if (!selection) return { state: 'unavailable' };
     if (
-      search.bodyPost &&
-      (search.bodyPost !== selection.body.postId ||
-        search.bodyRevision !== selection.body.revisionId ||
-        search.bodySha256 !== selection.body.sha256 ||
+      pinned &&
+      (!sameBookBody(pinned.body, selection.body) ||
         (search.bodyLanguage !== undefined && search.bodyLanguage !== selection.bodyLanguage))
     )
       return { state: 'changed' };

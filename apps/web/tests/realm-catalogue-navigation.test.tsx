@@ -1,3 +1,4 @@
+import { catalogueContext, realmContinuity } from './helpers/realm-continuity';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createContext, useContext, useMemo } from 'react';
@@ -92,6 +93,7 @@ function page(size = 1, realmId = id(2)): RealmPageData {
   return {
     realm: {
       id: realmId,
+      continuity: realmContinuity(realmId, catalogueContext),
       title: 'Reading community',
       summary: 'Read together',
       visibility: 'public',

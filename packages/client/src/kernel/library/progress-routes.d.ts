@@ -7714,9 +7714,17 @@ export declare function progressRoutes(app: ReturnType<typeof definitionRoutes>,
                         publicationRevisionId: string;
                         occurrenceId: string;
                         bodyLanguage?: string;
-                        targetPostId: string;
                         targetRevisionId: string;
                         targetSha256: string;
+                        targetPostId: string;
+                    } | {
+                        catalogueId: string;
+                        publicationRevisionId: string;
+                        occurrenceId: string;
+                        bodyLanguage?: string;
+                        targetRevisionId: string;
+                        targetSha256: string;
+                        targetDocumentId: string;
                     };
                     additionalMeasures?: {
                         unit: string;
@@ -8495,9 +8503,17 @@ export declare function progressRoutes(app: ReturnType<typeof definitionRoutes>,
                                     publicationRevisionId: string;
                                     occurrenceId: string;
                                     bodyLanguage?: string;
-                                    targetPostId: string;
                                     targetRevisionId: string;
                                     targetSha256: string;
+                                    targetPostId: string;
+                                } | {
+                                    catalogueId: string;
+                                    publicationRevisionId: string;
+                                    occurrenceId: string;
+                                    bodyLanguage?: string;
+                                    targetRevisionId: string;
+                                    targetSha256: string;
+                                    targetDocumentId: string;
                                 };
                             };
                         };

@@ -9,11 +9,12 @@ import {
   type NativePostMetadata,
   type RetainContentRead,
 } from './reads.ts';
-import type { HostedChapterTarget, HostedDependencies } from './hosted-chapters-model.ts';
+import { prepareManuscriptTarget } from './manuscript-disclosure.ts';
+import type { HostedChapterTarget, HostedDependencies, HostedPostTarget } from './hosted-chapters-model.ts';
 
 type TargetIdentity = Pick<NativePostMetadata, 'id' | 'threadId' | 'revisionId' | 'sha256'>;
 
-function matches(value: TargetIdentity | null, target: HostedChapterTarget): boolean {
+function matches(value: TargetIdentity | null, target: HostedPostTarget): boolean {
   return (
     value !== null &&
     value.id === target.postId &&
@@ -23,9 +24,20 @@ function matches(value: TargetIdentity | null, target: HostedChapterTarget): boo
   );
 }
 
-/** A different thread must never borrow a valid placement's disclosure. */
-export function hostedTargetKey(target: HostedChapterTarget): string {
-  return `${target.threadId}/${target.postId}/${target.revisionId}/${target.sha256}`;
+export { hostedTargetKey } from './hosted-target.ts';
+
+export async function prepareHostedPostOpening(
+  deps: HostedDependencies,
+  catalogueId: string,
+  threadId: string,
+  context: ReadContext,
+) {
+  const observation: { current?: Parameters<RetainContentRead<NativePostMetadata>>[0] } = {};
+  const initial = await readPostMetadata(deps, threadId, catalogueId, context, undefined, (current) => {
+    observation.current = current;
+  });
+  if (!initial.value || !observation.current) throw new ContentNotFoundError();
+  return { value: initial.value, anchor: initial.anchor, current: observation.current };
 }
 
 /** Retain the original native source and prepared ancestry/Access checks across
@@ -36,6 +48,7 @@ export async function prepareHostedTargetMetadata(
   target: HostedChapterTarget,
   context: ReadContext,
 ) {
+  if ('documentId' in target) return prepareManuscriptTarget(deps, target, context, false);
   const observation: { current?: Parameters<RetainContentRead<NativePostMetadata>>[0] } = {};
   try {
     const initial = await readPostMetadata(
@@ -80,6 +93,7 @@ export async function prepareHostedTargetMetadata(
  * authority after checking the bytes. The final projection is metadata only.
  */
 export async function prepareHostedTarget(deps: HostedDependencies, target: HostedChapterTarget, context: ReadContext) {
+  if ('documentId' in target) return prepareManuscriptTarget(deps, target, context, true);
   const observation: { current?: Parameters<RetainContentRead<NativePostMetadata>>[0] } = {};
   try {
     const opened = await readPost(deps, target.threadId, target.postId, context, target.revisionId, {

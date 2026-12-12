@@ -144,16 +144,18 @@ test('Following feed projects native counts and only the current viewer slot for
     });
 
     effects = await world.startEffects();
-    await effects.resume();
+    const writes = [];
     for (const [path, kind] of [
       [`/v1/threads/${world.mainTarget.threadId}/reaction`, 'upvote'],
       [`/v1/posts/${reply.post.id}/reaction`, 'downvote'],
     ] as const) {
       const capture = await effects.captureBeforeWrite(world.other.accountId);
       await world.command('PUT', path, { kind }, { bearer: world.other.bearer, expectedStatus: 200 });
-      const written = await capture.read();
-      await effects.waitForEffect(written.envelope, written.eventSeq);
+      writes.push(await capture.read());
     }
+    await effects.resume();
+    for (const written of writes) await effects.waitForEffect(written.envelope, written.eventSeq);
+    await effects.pause();
 
     const selected = await page(world.other.bearer);
     expect(selected.feedItems.find((item) => item.key.kind === 'thread')?.summary).toMatchObject({
@@ -193,7 +195,8 @@ test('Following feed projects native counts and only the current viewer slot for
     );
     expect(stale.response.status).toBe(400);
 
-    const card = switched.feedItems.find((item) => item.key.kind === 'post')!;
+    const thread = selected.feedItems.find((item) => item.key.kind === 'thread')!;
+    const card = selected.feedItems.find((item) => item.key.kind === 'post')!;
     const duplicate = { ...card, id: `${card.id}:duplicate` };
     const rebound = { ...card, destination: { ...card.destination, id: world.mainTarget.threadId } } as typeof card;
     await expect(
@@ -219,12 +222,21 @@ test('Following feed projects native counts and only the current viewer slot for
           tokens: world.system.tokenKeys,
         },
         { kind: 'anonymous' },
-        [card, duplicate],
+        [thread, card, duplicate],
         Date.now() + 30_000,
       );
-      expect(anonymous.items).toHaveLength(2);
-      expect(Object.hasOwn(anonymous.items[0]!.summary, 'viewerReaction')).toBe(false);
-      expect(anonymous.items[0]!.summary).toMatchObject({ reactions: { downvote: 1 } });
+      expect(anonymous.items).toHaveLength(3);
+      for (const item of anonymous.items) expect(Object.hasOwn(item.summary, 'viewerReaction')).toBe(false);
+      expect(anonymous.items[0]!.summary).toMatchObject({
+        reactionTarget: { targetKind: 'thread', targetId: world.mainTarget.threadId },
+        reactions: { upvote: 1 },
+      });
+      for (const item of anonymous.items.slice(1)) {
+        expect(item.summary).toMatchObject({
+          reactionTarget: { targetKind: 'post', targetId: reply.post.id },
+          reactions: { downvote: 1 },
+        });
+      }
       expect(trace.records.filter((row) => row.statement.includes('content.reaction_total'))).toHaveLength(1);
       expect(trace.records.filter((row) => row.statement.includes('content.reaction AS'))).toHaveLength(0);
     } finally {

@@ -60,11 +60,23 @@ export const PublicationSelection: Story = {
     await userEvent.click(
       await canvas.findByRole('link', { name: `${m.book_reader_open_chapter()} · ${chapterTitle(1)}` }),
     );
-    await expect(await canvas.findByText(chapterText(1))).toBeVisible();
+    const chapterReady = async (number: number) => {
+      const title = await canvas.findByRole('heading', { level: 1, name: chapterTitle(number) });
+      await expect(title).toBeVisible();
+      const trail = canvas.getByRole('navigation', { name: m.book_reader_context() });
+      const links = [...trail.querySelectorAll('a')];
+      await expect(links.map((link) => link.textContent)).toEqual([
+        m.book_reader_root(),
+        catalogueStressVolume(1),
+        catalogueStressPartLabel(1),
+      ]);
+      await expect(await canvas.findByText(chapterText(number))).toBeVisible();
+    };
+    await chapterReady(1);
 
     const next = await canvas.findAllByRole('link', { name: `${m.book_reader_next()} ${chapterTitle(2)}` });
     await userEvent.click(next[0]!);
-    await expect(await canvas.findByText(chapterText(2))).toBeVisible();
+    await chapterReady(2);
     await expect(canvas.queryByRole('button', { name: m.book_reader_checkpoint_save() })).toBeNull();
     await expect(canvas.queryByText(m.book_reader_bookmarks())).toBeNull();
     const contents = canvas.getByRole('link', { name: m.book_reader_contents() });
@@ -83,7 +95,7 @@ export const PublicationSelection: Story = {
       origin.searchParams.get('occurrence'),
     );
     await userEvent.click(selected);
-    await expect(await canvas.findByText(chapterText(2))).toBeVisible();
+    await chapterReady(2);
   },
 };
 

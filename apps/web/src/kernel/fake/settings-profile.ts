@@ -10,7 +10,8 @@ import {
   rebaseProfile,
 } from '../../settings/ports/profile-editor';
 import { createBrowserSettingsAmbient } from '../../settings/adapters/ambient';
-import { storyViewerId } from './identities';
+import type { AvatarUploadAdvice } from '../../settings/ports/content';
+import { storyAccountId, storyViewerId } from './identities';
 
 export type ProfileScenario =
   | 'normal'
@@ -78,6 +79,8 @@ export function createProfileStoryIO(scenario: ProfileScenario): ProfileEditorIO
 const profileVariants = new Set([
   '',
   'self',
+  'avatar-denied',
+  'avatar-unavailable',
   'normal',
   'empty',
   'organization',
@@ -216,7 +219,48 @@ const readEditable: NonNullable<FakeRoute['story']> = ({ request, match }) => {
   return { status: 200, ...officialProfileRead(profile) };
 };
 
+export function profileAvatarAdvice(
+  accountId: string,
+  allowedActions: AvatarUploadAdvice['allowedActions'],
+): AvatarUploadAdvice {
+  return {
+    viewerState: 'signed_in',
+    viewer: { accountId },
+    target: { containerId: accountId, purpose: 'avatar' },
+    constraints: {
+      mediaTypes: ['image/avif', 'image/gif', 'image/jpeg', 'image/png', 'image/webp'],
+      maxByteCount: 20_971_520,
+    },
+    allowedActions,
+  };
+}
+
+const readAvatarAdvice: NonNullable<FakeRoute['story']> = ({ request }) => {
+  const variant = settingsProfileVariant();
+  if (
+    variant === undefined ||
+    storyAccountId() !== storyViewerId ||
+    request.headers.get('authorization') !== 'Bearer recorded-story-token' ||
+    new URL(request.url).search
+  )
+    return;
+
+  const headers = { 'cache-control': 'private, no-store' };
+  if (variant === 'avatar-unavailable')
+    return {
+      status: 503,
+      type: 'https://rezics.com/problems/dependency_unavailable',
+      title: 'Dependency Unavailable',
+      code: 'dependency_unavailable',
+      headers: { ...headers, 'content-type': 'application/problem+json' },
+    };
+  if (variant === 'avatar-denied') return { status: 200, headers, ...profileAvatarAdvice(storyViewerId, []) };
+  if (!['', 'self', 'normal', 'extended'].includes(variant)) return;
+  return { status: 200, headers, ...profileAvatarAdvice(storyViewerId, ['upload']) };
+};
+
 export const routes: FakeRoute[] = [
+  { method: 'GET', path: '/v1/media/avatar-upload-advice', story: readAvatarAdvice },
   {
     method: 'GET',
     path: /^\/v1\/accounts\/([^/]+)\/profile$/,

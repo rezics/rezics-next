@@ -6,7 +6,6 @@ import realm from '../src/kernel/recorded/realm.json';
 import type { ContainerLifecycleAdapter, LifecycleIntent, LifecycleRead } from '../src/community/container-lifecycle';
 import type { RealmClaimAdapter, RealmClaimInput, RealmClaimRead } from '../src/community/realm-claim';
 
-// Authored actual-view regression. This file is intentionally UNRUN; no native or backend proof is claimed.
 mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -28,6 +27,7 @@ const globals = {
   DocumentFragment: testWindow.DocumentFragment,
   MutationObserver: testWindow.MutationObserver,
   ResizeObserver: testWindow.ResizeObserver,
+  scrollTo: testWindow.scrollTo.bind(testWindow),
   getComputedStyle: testWindow.getComputedStyle.bind(testWindow),
   requestAnimationFrame: testWindow.requestAnimationFrame.bind(testWindow),
   cancelAnimationFrame: testWindow.cancelAnimationFrame.bind(testWindow),
@@ -42,7 +42,7 @@ for (const [key, value] of Object.entries(globals))
 const { createRoot } = await import('react-dom/client');
 const { ContainerLifecycleControls } = await import('../src/community/container-lifecycle-controls');
 const { RealmClaimControls } = await import('../src/community/realm-claim-controls');
-const { exampleTarget } = await import('../src/stories/patterns/community-lifecycle/example');
+const exampleTarget = { kind: 'realm', id: realm.realm.realmId } as const;
 const { orphan, eligible, receipt } = await import('../src/stories/patterns/realm-claim/example');
 const { getLocale, localizeHref, setLocale } = await import('../src/paraglide/runtime.js');
 const { m } = await import('../src/paraglide/messages.js');
@@ -153,8 +153,8 @@ test('Realm claim keeps current gates, full dates, and independently reachable s
   expect(view.querySelector('section')?.getAttribute('aria-labelledby')).toBe(
     view.querySelector('h2')?.getAttribute('id'),
   );
-  expect(view.querySelector('[data-content-item-slot="title"]')).toBeDefined();
-  expect(view.querySelector('[data-slot="content-item-frame"]')).toBeDefined();
+  expect(view.querySelector('[data-content-item-slot="title"]')).not.toBeNull();
+  expect(view.querySelector('[data-slot="content-item-frame"]')).not.toBeNull();
   await click(m.realm_claim_request());
   expect(requests).toHaveLength(0);
 
@@ -169,12 +169,30 @@ test('Realm claim keeps current gates, full dates, and independently reachable s
   expect(reads).toBe(0);
   expect(view.textContent).toContain(m.realm_claim_pending());
 
-  const dates = [...view.querySelectorAll('time')];
-  expect(dates.map((date) => date.getAttribute('datetime'))).toEqual([
-    orphan.orphanedAt,
-    orphan.claimEligibleAt,
-    receipt.requestedAt,
+  const episode = [...view.querySelectorAll('section[aria-labelledby]')].find(
+    (region) =>
+      region.querySelector('h3')?.id === region.getAttribute('aria-labelledby') &&
+      region.querySelector('h3')?.textContent === m.realm_claim_orphaned(),
+  );
+  const confirmation = [...view.querySelectorAll('[role="status"]')].find(
+    (region) => region.querySelector('h3')?.textContent === m.realm_claim_pending(),
+  );
+  function labeledDates(region: Element) {
+    return [...region.querySelectorAll('time')].map((date) => [
+      date.closest('dd')?.previousElementSibling?.textContent,
+      date.getAttribute('datetime'),
+    ]);
+  }
+  expect(labeledDates(episode!)).toEqual([
+    [m.realm_claim_orphaned_at(), orphan.orphanedAt],
+    [m.realm_claim_eligible_at(), orphan.claimEligibleAt],
   ]);
+  expect(labeledDates(confirmation!)).toEqual([
+    [m.realm_claim_orphaned_at(), receipt.orphanedAt],
+    [m.realm_claim_requested_at(), receipt.requestedAt],
+  ]);
+  const dates = [...view.querySelectorAll('time')];
+  expect(dates).toHaveLength(4);
   expect(dates.every((date) => date.textContent?.includes('UTC'))).toBe(true);
 
   const details = [...view.querySelectorAll('details')].find(
@@ -268,7 +286,7 @@ test('lifecycle view retains complete reason and refusal details while keeping c
   expect(view.querySelector('section')?.getAttribute('aria-labelledby')).toBe(
     view.querySelector('h2')?.getAttribute('id'),
   );
-  expect(view.querySelector('[data-content-item-slot="title"]')).toBeDefined();
+  expect(view.querySelector('[data-content-item-slot="title"]')).not.toBeNull();
   expect(view.textContent).toContain(longRealmTitle);
   expect(view.querySelector('header p')?.className).toContain('[overflow-wrap:anywhere]');
 

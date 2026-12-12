@@ -282,6 +282,16 @@ export declare const EVENT_CLASSIFICATIONS: Readonly<{
     'com.rezics.content.knowledge.document.created.v1': EventClassification;
     'com.rezics.content.knowledge.document.revised.v1': EventClassification;
     'com.rezics.content.knowledge.publication.changed.v1': EventClassification;
+    'com.rezics.content.manuscript.changed.v1': EventClassification;
+    'com.rezics.content.manuscript.visibility.v1': EventClassification;
+    'com.rezics.content.manuscript.erased.v1': EventClassification;
+    'com.rezics.content.manuscript.erasure-requested.v1': EventClassification;
+    'com.rezics.content.manuscript.restricted.v1': EventClassification;
+    'com.rezics.content.manuscript.restored.v1': EventClassification;
+    'com.rezics.content.hosted-catalogue-subject.projected.v1': Readonly<{
+        kind: 'non-personal';
+        roles: readonly [];
+    }>;
     'com.rezics.content.authored-field.created.v1': EventClassification;
     'com.rezics.content.authored-field.erased.v1': EventClassification;
     'com.rezics.content.board-thread.projected.v1': Readonly<{

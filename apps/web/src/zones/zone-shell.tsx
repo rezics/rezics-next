@@ -214,9 +214,17 @@ function retryDelay(value: string): number {
 const maxAutomaticContinuations = 4;
 
 function continuationAfter(attempted: ZonePageInput, outcome: ZonePageRouteOutcome): ZonePageInput {
-  return outcome.kind === 'preparing' && outcome.cursor !== undefined
-    ? { ...attempted, cursor: outcome.cursor }
-    : attempted;
+  if (outcome.kind === 'preparing' && outcome.cursor !== undefined) return { ...attempted, cursor: outcome.cursor };
+  if (!outcome.cursorRestarted) return attempted;
+  const first = { ...attempted };
+  delete first.cursor;
+  return first;
+}
+
+// Never promote a preparation token to the address of the list a reader opened.
+function resumedRead(previous: ZoneReadBoundaryState, next: ZonePageRouteOutcome) {
+  const outcome: ZonePageRouteOutcome = previous.outcome.cursorRestarted ? { ...next, cursorRestarted: true } : next;
+  return { outcome, continuation: continuationAfter(previous.continuation, next) };
 }
 
 type ZoneRecoveryFocusCandidate = {
@@ -376,8 +384,7 @@ export function ZoneReadBoundary({
               previous.visit === visit
                 ? {
                     ...previous,
-                    outcome: next,
-                    continuation: continuationAfter(previous.continuation, next),
+                    ...resumedRead(previous, next),
                     automaticContinuations: previous.automaticContinuations + 1,
                   }
                 : previous,
@@ -385,7 +392,9 @@ export function ZoneReadBoundary({
           },
           () => {
             if (!active || activeVisit.current !== visit || retrySequence.current !== sequence) return;
-            setState((previous) => (previous.visit === visit ? { ...previous, outcome: { kind: 'error' } } : previous));
+            setState((previous) =>
+              previous.visit === visit ? { ...previous, ...resumedRead(previous, { kind: 'error' }) } : previous,
+            );
           },
         );
       },
@@ -462,8 +471,7 @@ export function ZoneReadBoundary({
           previous.visit === visit
             ? {
                 ...previous,
-                outcome: next,
-                continuation: continuationAfter(previous.continuation, next),
+                ...resumedRead(previous, next),
                 retrying: false,
               }
             : previous,
@@ -485,7 +493,9 @@ export function ZoneReadBoundary({
           keyboardRecovery.current = undefined;
         }
         setState((previous) =>
-          previous.visit === visit ? { ...previous, outcome: { kind: 'error' }, retrying: false } : previous,
+          previous.visit === visit
+            ? { ...previous, ...resumedRead(previous, { kind: 'error' }), retrying: false }
+            : previous,
         );
       },
     );

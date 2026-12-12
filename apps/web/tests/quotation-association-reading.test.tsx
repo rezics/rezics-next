@@ -204,8 +204,16 @@ test('each quotation assertion owns its evidence, language choice, inspection an
     );
     await act(async () => buttons[index]!.click());
   }
-  const language = (id: string) => chooseSelect(selectTrigger(host), id);
-  const compare = (id: string) => chooseSelect(selectTrigger(host, 1), id);
+  const englishChoice = m.quotation_language_choice({ number: 1, language: 'English' });
+  const japaneseChoice = m.quotation_language_choice({ number: 2, language: 'Japanese' });
+  async function compareJapanese() {
+    const compare = selectTrigger(host, 1);
+    expect(compare.getAttribute('aria-label')).toBe(m.rw_works_compare());
+    expect(compare.querySelector('[data-slot=select-value]')?.textContent).toBe(m.rw_works_single());
+    await chooseSelect(compare, japaneseChoice);
+    expect(selectValue(selectTrigger(host, 1))).toBe(japanese);
+    expect(selectValue(selectTrigger(host))).toBe(english);
+  }
   try {
     await mount();
     expect(host.innerHTML).not.toContain(source);
@@ -217,7 +225,7 @@ test('each quotation assertion owns its evidence, language choice, inspection an
     expect(host.querySelector('[data-action-state="unavailable"]')).toBeTruthy();
     expect(host.textContent).not.toContain(m.quotation_correct());
     expect(host.textContent).not.toContain(m.quotation_authoring());
-    await compare(japanese);
+    await compareJapanese();
     expect(host.querySelector(`[data-quotation-version="${japanese}"]`)?.textContent).toContain(
       m.quotation_unavailable(),
     );
@@ -247,14 +255,18 @@ test('each quotation assertion owns its evidence, language choice, inspection an
     expect(host.querySelector(`a[href="${contextSource}"]`)).toBeTruthy();
     expect(host.innerHTML).not.toContain(source);
     expect(host.querySelector(`a[href*="statement=${speakerStatement}"]`)).toBeTruthy();
-    await language(japanese);
+    const language = selectTrigger(host);
+    expect(language.getAttribute('aria-label')).toBe(m.quotation_language());
+    await chooseSelect(language, japaneseChoice);
+    expect(selectValue(selectTrigger(host))).toBe(japanese);
+    expect(selectValue(selectTrigger(host, 1))).toBe('');
     expect(host.textContent).toContain(m.quotation_unavailable());
     expect(host.textContent).not.toContain('The exact authored quotation');
     expect(calls).toBe(0); // Language is a local choice on the retained bounded response.
     expect(host.querySelectorAll('[data-quotation-version]')).toHaveLength(1);
     // A secondary inspection returns to its own language, without carrying bodies or reveals.
-    await language(english);
-    await compare(japanese);
+    await chooseSelect(selectTrigger(host), englishChoice);
+    await compareJapanese();
     expect(selectValue(selectTrigger(host))).toBe(english);
     const missingInspection = host.querySelector(`a[href*="statement=${japanese}"]`)! as HTMLAnchorElement;
     const missingReturn = new URL(missingInspection.href).searchParams.get('via')!;

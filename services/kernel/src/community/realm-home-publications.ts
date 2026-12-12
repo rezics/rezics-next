@@ -96,19 +96,22 @@ export function createRealmHomePublicationObservationReader(deps: PublicationDep
       categoryKey === undefined
         ? null
         : await readRealmCategoryIdentity(deps.pool, realmId, categoryKey, context.deadline);
+    if (categoryKey !== undefined && !category) return null;
     const ids = [...new Set(selection.page.items.map((item) => item.subjectId))];
-    const observation = await readSubjectSummaryObservation(
-      { pool: deps.pool, access: deps.access, routeKey: deps.routeKey, ...context },
-      ids,
-      { languages: query.languages ?? [] },
-    );
+    const observation = ids.length
+      ? await readSubjectSummaryObservation(
+          { pool: deps.pool, access: deps.access, routeKey: deps.routeKey, ...context },
+          ids,
+          { languages: query.languages ?? [] },
+        )
+      : null;
     // Semantic owns the source/label/media projection and each native home
     // witness. Publication owns exact selected heads and the container binding.
     // Both protocols release their connections before the other authority runs.
     const subjectType = categoryKey === undefined ? undefined : REALM_CATEGORY_SUBJECT_TYPES[categoryKey];
     const items: RealmHomePublication[] = [];
     for (const publication of selection.page.items) {
-      const summary = observation.summaries.get(publication.subjectId);
+      const summary = observation?.summaries.get(publication.subjectId);
       if (summary && (subjectType === undefined || summary.type === subjectType)) items.push({ publication, summary });
     }
     return {
@@ -119,7 +122,7 @@ export function createRealmHomePublicationObservationReader(deps: PublicationDep
       },
       async current() {
         requireAccessDeadline(context.deadline);
-        if (!(await observation.current())) return false;
+        if (observation && !(await observation.current())) return false;
         if (categoryKey !== undefined) {
           const latest = await readRealmCategoryIdentity(deps.pool, realmId, categoryKey, context.deadline);
           if (latest?.id !== category?.id) return false;

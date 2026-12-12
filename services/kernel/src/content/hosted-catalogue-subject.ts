@@ -1,30 +1,27 @@
-import { partitionOf, routeOf } from '../route/route.ts';
-import { readPartition } from '../partition/partition.ts';
-import { decodeCursor, encodeCursor, type CursorBinding } from '../tokens/cursor.ts';
+import { routeOf } from '../route/route.ts';
+import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import type { AnchoredPosition, ReadContext } from './model.ts';
+import { ContentNotFoundError, snapshot } from './reads.ts';
 import {
-  ContentNotFoundError,
-  readPostMetadata,
-  snapshot,
-  type NativePostMetadata,
-  type RetainContentRead,
-} from './reads.ts';
-import { hostedCatalogue, hostedRevision } from './hosted-chapters-store.ts';
-import {
+  HOSTED_PAGE_LIMIT,
   InvalidHostedCursorError,
   InvalidHostedStructureError,
   type HostedDependencies,
 } from './hosted-chapters-model.ts';
 import pageSql from './hosted-catalogue-subject-page.sql';
+import threadSql from './hosted-catalogue-subject-thread.sql';
 import { hostedSubjectCursorBinding } from './hosted-catalogue-subject-cursor.ts';
 import {
   hostedSubjectPageLimit,
-  isCurrentPublicCatalogueCandidate,
   type HostedSubjectCatalogueItem,
   type HostedSubjectCataloguePage,
   type HostedSubjectCatalogueQuery,
-  type HostedSubjectCatalogueRow,
 } from './hosted-catalogue-subject-model.ts';
+import {
+  currentHostedSubjectAssociation,
+  hostedSubjectCandidate,
+  type HostedSubjectCandidate,
+} from './hosted-reading-association.ts';
 
 export type {
   HostedSubjectCatalogueItem,
@@ -32,102 +29,51 @@ export type {
   HostedSubjectCatalogueQuery,
   HostedSubjectCatalogueRow,
 } from './hosted-catalogue-subject-model.ts';
-export { hostedSubjectPageLimit, isCurrentPublicCatalogueCandidate } from './hosted-catalogue-subject-model.ts';
+export { hostedSubjectPageLimit } from './hosted-catalogue-subject-model.ts';
 export { hostedSubjectCursorBinding } from './hosted-catalogue-subject-cursor.ts';
 
-function readSubjectCursor(
-  deps: HostedDependencies,
-  binding: CursorBinding,
-  subjectId: string,
-  token: string | undefined,
-): Readonly<{ afterId: string; issuedAt: number; epoch: number }> | null {
+const start = '00000000-0000-0000-0000-000000000000';
+// Source kind 0 names a manuscript Book, 1 names a Thread of Post catalogues.
+type Source = { source_id: string | null; source_kind: number | null; via_thread: boolean | null };
+type Frontier = { sourceId: string; kind: number; afterCatalogue: string };
+
+async function readSubjectCursor(deps: HostedDependencies, binding: ListCursorBinding, token: string | undefined) {
   if (token === undefined) return null;
-  const decoded = decodeCursor(deps.tokens, binding, token, deps.clock().getTime());
-  if (!decoded.ok || decoded.after.length !== 2) throw new InvalidHostedCursorError();
-  const [afterId, issuedAt] = decoded.after;
+  const now = deps.clock().getTime();
+  const decoded = await decodeListCursor(deps.tokens, binding, token, new Date(now));
+  if (!decoded.ok || decoded.after.length !== 4) throw new InvalidHostedCursorError();
+  const [sourceId, kind, afterCatalogue, issuedAt] = decoded.after;
   if (
-    typeof afterId !== 'string' ||
-    routeOf(afterId) === null ||
+    typeof sourceId !== 'string' ||
+    routeOf(sourceId) === null ||
+    (kind !== 0 && kind !== 1) ||
+    typeof afterCatalogue !== 'string' ||
+    (afterCatalogue !== start && (kind !== 1 || routeOf(afterCatalogue) !== routeOf(sourceId))) ||
     typeof issuedAt !== 'number' ||
     !Number.isSafeInteger(issuedAt) ||
-    issuedAt > deps.clock().getTime() + 60_000 ||
-    deps.clock().getTime() - issuedAt > 15 * 60_000
+    issuedAt > now + 60_000 ||
+    now - issuedAt > 15 * 60_000
   )
     throw new InvalidHostedCursorError();
-  return { afterId, issuedAt, epoch: decoded.epoch };
-}
-
-function writeSubjectCursor(
-  deps: HostedDependencies,
-  binding: CursorBinding,
-  state: Readonly<{ afterId: string; issuedAt: number; epoch: number }>,
-): string {
-  return encodeCursor(
-    deps.tokens,
-    binding,
-    { epoch: state.epoch, after: [state.afterId, state.issuedAt] },
-    state.issuedAt,
-  );
+  return { sourceId, kind, afterCatalogue, issuedAt, epoch: decoded.epoch };
 }
 
 async function discloseCatalogue(
   deps: HostedDependencies,
-  row: HostedSubjectCatalogueRow,
+  subjectId: string,
+  row: HostedSubjectCandidate,
   context: ReadContext,
   includeTitle: boolean,
 ): Promise<{ item: HostedSubjectCatalogueItem; anchor: AnchoredPosition } | null> {
-  if (!isCurrentPublicCatalogueCandidate(row) || routeOf(row.catalogue_id) !== row.route) return null;
-  const cataloguePartition = partitionOf(row.route);
-  const observation: { current?: Parameters<RetainContentRead<NativePostMetadata>>[0] } = {};
-  let initial: Awaited<ReturnType<typeof readPostMetadata>>;
   try {
-    initial = await readPostMetadata(deps, row.thread_id, row.catalogue_id, context, undefined, (current) => {
-      observation.current = current;
-    });
-    if (
-      !initial.value ||
-      initial.value.visibility !== 'published' ||
-      initial.anchor.partition.partitionNo !== cataloguePartition ||
-      !observation.current
-    )
-      return null;
-  } catch (error) {
-    if (error instanceof ContentNotFoundError) return null;
-    throw error;
-  }
-  const retained = observation.current;
-  if (!retained) return null;
-  const selected = await snapshot(deps, row.catalogue_id, context, (client) =>
-    hostedRevision(client, row.catalogue_id, row.publication_id),
-  );
-  if (
-    !selected.value ||
-    selected.value.kind !== 'publication' ||
-    selected.anchor.partition.partitionNo !== cataloguePartition ||
-    selected.anchor.partition.partitionNo !== initial.anchor.partition.partitionNo ||
-    selected.anchor.epoch !== initial.anchor.epoch
-  )
-    return null;
-  try {
-    const final = await retained(async (client) => {
-      const catalogue = await hostedCatalogue(client, row.catalogue_id);
-      if (!catalogue || catalogue.thread_id !== row.thread_id || catalogue.publication_id !== row.publication_id)
-        throw new ContentNotFoundError();
-    });
-    if (
-      !final.value ||
-      final.value.visibility !== 'published' ||
-      final.anchor.partition.partitionNo !== cataloguePartition ||
-      final.anchor.partition.partitionNo !== initial.anchor.partition.partitionNo ||
-      final.anchor.epoch !== initial.anchor.epoch
-    )
-      return null;
+    const final = await currentHostedSubjectAssociation(deps, row, context, subjectId);
+    if (!final?.value) return null;
     return {
       item: {
         catalogueId: row.catalogue_id,
         revisionId: row.publication_id,
         kind: 'publication',
-        sourceRevisionId: selected.value.source_revision_id,
+        sourceRevisionId: row.source_revision_id,
         threadId: row.thread_id,
         ...(includeTitle && final.value.title !== null ? { title: final.value.title } : {}),
       },
@@ -139,10 +85,53 @@ async function discloseCatalogue(
   }
 }
 
-/** Bounded current public hosted catalogues associated with an existing Subject.
- * Candidates come from indexed subject_thread rows and same-route published catalogue-post
- * subject references. TOC withdrawal (empty publication) removes a catalogue from this page.
- * Concealed rows consume a slot and are not refilled. */
+/** Select raw Book keys before disclosure. The frontier names the first
+ * unconsumed source, including the position inside a multi-Book Thread. */
+async function selectCandidates(
+  deps: HostedDependencies,
+  subjectId: string,
+  context: ReadContext,
+  sources: readonly Source[],
+  cursor: Frontier | null,
+  limit: number,
+) {
+  const candidates: HostedSubjectCandidate[] = [];
+  let inspected = 0;
+  for (const [index, source] of sources.entries()) {
+    const { source_id: sourceId, source_kind: kind } = source;
+    if (sourceId === null || (kind !== 0 && kind !== 1)) throw new Error('Invalid Subject catalogue source');
+    let afterCatalogue = cursor?.sourceId === sourceId && cursor.kind === kind ? cursor.afterCatalogue : start;
+    const route = routeOf(sourceId);
+    if (route === null) continue;
+    if (index === HOSTED_PAGE_LIMIT || inspected === HOSTED_PAGE_LIMIT)
+      return { candidates, next: { sourceId, kind, afterCatalogue } };
+    const keys =
+      kind === 0
+        ? [{ catalogue_id: sourceId }]
+        : (
+            await snapshot(deps, sourceId, context, (client) =>
+              threadSql.run(client, {
+                route,
+                thread_id: sourceId,
+                after_id: afterCatalogue,
+                limit: HOSTED_PAGE_LIMIT + 1 - inspected,
+              }),
+            )
+          ).value;
+    for (const { catalogue_id: catalogueId } of keys) {
+      if (inspected === HOSTED_PAGE_LIMIT) return { candidates, next: { sourceId, kind, afterCatalogue } };
+      inspected++;
+      const row = await hostedSubjectCandidate(deps, subjectId, catalogueId, context);
+      if (row && row.thread_id === (kind === 0 ? null : sourceId) && (row.direct || source.via_thread)) {
+        if (candidates.length === limit) return { candidates, next: { sourceId, kind, afterCatalogue } };
+        candidates.push(row);
+      }
+      afterCatalogue = catalogueId;
+    }
+  }
+  return { candidates, next: null };
+}
+
 export async function listHostedCataloguesForSubject(
   deps: HostedDependencies,
   subjectId: string,
@@ -155,43 +144,37 @@ export async function listHostedCataloguesForSubject(
   if (limit < 0) throw new InvalidHostedStructureError();
   const includeTitle = query.includeTitle === '1';
   const binding = hostedSubjectCursorBinding(subjectId, context, limit, includeTitle);
-  const cursor = readSubjectCursor(deps, binding, subjectId, query.cursor);
+  const cursor = await readSubjectCursor(deps, binding, query.cursor);
+  // Anonymous list tokens omit a timestamp. Carry the first issue time through every page.
   const issuedAt = cursor?.issuedAt ?? deps.clock().getTime();
-  const selected = await snapshot(deps, subjectId, context, async (client) => {
-    const partition = await readPartition(client, partitionOf(route));
-    if (!partition) throw new ContentNotFoundError();
-    if (cursor && cursor.epoch !== partition.epoch) throw new InvalidHostedCursorError();
-    const rows = await pageSql.run(client, {
+  const selected = await snapshot(deps, subjectId, context, (client) =>
+    pageSql.run(client, {
       route,
       subject_id: subjectId,
-      has_after: cursor !== null,
-      after_id: cursor?.afterId ?? '00000000-0000-0000-0000-000000000000',
-      limit: limit + 1,
-    });
-    return { rows: rows as HostedSubjectCatalogueRow[], epoch: partition.epoch, partition };
-  });
+      after_id: cursor?.sourceId ?? start,
+      after_kind: cursor?.kind ?? 0,
+      limit: HOSTED_PAGE_LIMIT + 1,
+    }),
+  );
+  if (cursor && cursor.epoch !== selected.anchor.epoch) throw new InvalidHostedCursorError();
   const anchors: AnchoredPosition[] = [selected.anchor];
-  const raw = selected.value.rows.slice(0, limit);
+  const { candidates, next } = await selectCandidates(deps, subjectId, context, selected.value, cursor, limit);
   const items: HostedSubjectCatalogueItem[] = [];
-  for (const row of raw) {
-    const disclosed = await discloseCatalogue(deps, row, context, includeTitle);
+  for (const row of candidates) {
+    const disclosed = await discloseCatalogue(deps, subjectId, row, context, includeTitle);
     if (!disclosed) continue;
     items.push(disclosed.item);
     anchors.push(disclosed.anchor);
   }
-  const last = raw.at(-1);
-  const nextCursor =
-    selected.value.rows.length > limit && last
-      ? writeSubjectCursor(deps, binding, {
-          afterId: last.catalogue_id,
-          issuedAt,
-          epoch: selected.value.epoch,
-        })
-      : null;
-  return {
-    value: { subjectId, items, nextCursor },
-    anchors,
-  };
+  const nextCursor = next
+    ? await encodeListCursor(
+        deps.tokens,
+        binding,
+        { epoch: selected.anchor.epoch, after: [next.sourceId, next.kind, next.afterCatalogue, issuedAt] },
+        new Date(issuedAt),
+      )
+    : null;
+  return { value: { subjectId, items, nextCursor }, anchors };
 }
 
 export { HOSTED_PAGE_LIMIT as HOSTED_SUBJECT_PAGE_LIMIT } from './hosted-chapters-limits.ts';

@@ -9,8 +9,8 @@ Start from the [agent instructions](AGENTS.md), assigned outcome and owning modu
    Shared writers need disjoint files and one integration writer. Track [temporary checkouts](#temporary-checkouts) with their parent task.
 2. **Review in the task worktree.** Review the handoff, relevant uncommitted work, local `dev` and live Origin.
    Review the combined behavior even after a clean merge. Coordinate shared conflicts with affected owners.
-3. **Verify and commit.** Reuse evidence and check only newly affected interactions or conflict resolutions.
-   Release the worktree from writers and checks. Follow-up acceptance can run on published `dev`.
+3. **Commit and hand off.** Follow [maximum efficiency mode](docs/development/delivery.md#maximum-efficiency-mode).
+   Give the manager the revision and any unresolved conflicts. Release the worktree from writers and checks.
 4. **Land on local `dev` and publish that commit.** Use the landing train for registered tasks. For other tasks,
    run `bun run worktree:finish <task-branch>` from the primary checkout or the nominated task worktree.
    The command waits for the dev lane within the configured directory lease deadline, then checks current local
@@ -26,7 +26,7 @@ Start from the [agent instructions](AGENTS.md), assigned outcome and owning modu
    [local pre-push guard](scripts/check-local-dev-push.sh) in the Git hooks directory to reject other dev tips.
    If the repository already has a pre-push hook, have it run both checks on the same ref updates.
    Goal control-plane releases use the [existing publication procedure](docs/development/delivery.md#checkout-and-landing-discipline).
-5. **Record completion.** Record the published commit, outcome and focused checks. Retire task-owned stashes,
+5. **Record completion.** Record the published commit, outcome and whether any checks ran. Retire task-owned stashes,
    tags, snapshots and recovery refs after verifying coverage and expected old values. Preserve unfinished work
    with its owner and source.
 

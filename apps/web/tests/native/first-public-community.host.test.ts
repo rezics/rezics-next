@@ -23,7 +23,7 @@ import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest, settl
 import { waitForRealmMembership } from './native-realms-spaces-fixture.ts';
 import type { AnsweredThreadEntry } from './question-answered-board.ts';
 import { runHiddenAnswerJourney } from './question-hidden-answer.ts';
-import { joinQuestionRealm, openQuestionFromRealm } from './question-realm-browser.ts';
+import { joinQuestionRealm, openJoinedRealmActions, openQuestionFromRealm } from './question-realm-browser.ts';
 import { answerQuestionAndReturn, type AnsweredBoardEntry } from './question-reply-return.ts';
 import type { ThreadRowActivationPhase } from './question-thread-tap-observation.ts';
 import { startNativeWebStack } from './stack.ts';
@@ -339,11 +339,15 @@ async function leaveQuestionRealm(
 ) {
   await page.goto(home, { waitUntil: 'domcontentloaded' });
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
-  const membership = page.getByRole('region', { name: 'Membership', exact: true });
-  await activate(membership.getByRole('button', { name: 'Leave', exact: true }));
+  const { leave } = await openJoinedRealmActions(page, activate);
+  await activate(leave);
   await waitForRealmMembership(stack, questionRealm.realmId, actor, 'none');
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
+  const membership = page
+    .locator('[data-slot="realm-home-presentation"]')
+    .getByRole('region', { name: 'Membership', exact: true })
+    .and(page.locator('[data-member-state="none"]'));
   await membership.getByRole('button', { name: 'Join', exact: true }).waitFor({ state: 'visible' });
 }
 

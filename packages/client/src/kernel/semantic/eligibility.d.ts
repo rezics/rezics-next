@@ -2,7 +2,7 @@ import readSubjectIdentity from './read-subject-identity.sql.d.ts';
 import { type ResourceEligibility } from '../access/eligibility.ts';
 import type { ResourceEligibilityVerifyContext } from '../access/public-eligibility.ts';
 import type { Pool, PoolClient } from 'pg';
-import { type Access, type AccessCheck, type AccessContext, type Actor, type ReadDecisionEligibility, type Resource } from '../request/access.ts';
+import { type Access, type AccessCheck, type AccessClient, type AccessContext, type Actor, type ReadDecisionEligibility, type Resource } from '../request/access.ts';
 import { type SubjectDetailPermissionClock } from '../access/subject-detail-permission-clock.ts';
 export declare function prepareSubjectReadDecisions(deps: {
     access: Access;
@@ -11,7 +11,7 @@ export declare function prepareSubjectReadDecisions(deps: {
     deadline: number;
 }): Promise<Readonly<{
     prepareAccountAuthority?(ids: readonly string[]): Promise<import("../request/access.ts").AccountAuthority>;
-    decide(client: import("../request/access.ts").AccessClient, input: import("../request/access.ts").ReadDecisionInput, time?: import("../command/command.ts").AuthoritativeTime): Promise<Readonly<Record<string, import("../request/access.ts").AccessDecision>>>;
+    decide(client: AccessClient, input: import("../request/access.ts").ReadDecisionInput, time?: import("../command/command.ts").AuthoritativeTime): Promise<Readonly<Record<string, import("../request/access.ts").AccessDecision>>>;
 }>>;
 type Identity = {
     route: number;

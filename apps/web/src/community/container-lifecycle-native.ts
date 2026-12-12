@@ -1,5 +1,6 @@
 import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';
+import { isRealmContextId } from './realm-context';
 import type {
   ContainerLifecycleAdapter,
   ContainerTarget,
@@ -35,7 +36,7 @@ type RealmEndpoint = ReturnType<KernelClient['realms']>;
 type NativeLifecycle = NonNullable<Awaited<ReturnType<RealmEndpoint['lifecycle']['get']>>['data']>['container'];
 type Observation = {
   head: string;
-  contextId: string;
+  contextId: string | null;
   realmId: string;
   orphaned: boolean;
 };
@@ -76,7 +77,13 @@ export function nativeContainerLifecycleAdapter(
   async function ordinary(anchor: ContainerTarget): Promise<Observation | null> {
     const read = await client.realms({ realmId: anchor.id }).get(auth);
     const realm = read.error ? undefined : read.data?.realm;
-    if (!realm || realm.realmId !== anchor.id || realm.state !== 'active') return null;
+    if (
+      !realm ||
+      realm.realmId !== anchor.id ||
+      realm.state !== 'active' ||
+      (realm.contextId !== null && !isRealmContextId(realm.contextId))
+    )
+      return null;
     return {
       head: realm.headRevisionId,
       contextId: realm.contextId,
@@ -194,11 +201,12 @@ export function nativeContainerLifecycleAdapter(
       };
     },
     async destination(anchor, contextId) {
-      if (!contextId) return { kind: 'unavailable' };
       const before = await destinationBinding(anchor);
       if (!before || before.contextId !== contextId) return { kind: 'unavailable' };
-      const context = await client.contexts({ id: contextId }).get(auth);
-      if (context.error || !context.data || context.data.context.id !== contextId) return { kind: 'unavailable' };
+      if (contextId !== null) {
+        const context = await client.contexts({ id: contextId }).get(auth);
+        if (context.error || context.data?.context.id !== contextId) return { kind: 'unavailable' };
+      }
       const final = await destinationBinding(anchor);
       if (!final || JSON.stringify(final) !== JSON.stringify(before)) return { kind: 'unavailable' };
       return {
@@ -223,9 +231,8 @@ export function nativeContainerRecoveryAdapter(
   async function ordinaryBinding(anchor: ContainerTarget, head: string) {
     const read = await client.realms({ realmId: anchor.id }).get(auth);
     const realm = read.error ? undefined : read.data?.realm;
-    return realm?.realmId === anchor.id && realm.state === 'active' && realm.headRevisionId === head
-      ? realm.contextId
-      : null;
+    if (realm?.realmId !== anchor.id || realm.state !== 'active' || realm.headRevisionId !== head) return;
+    if (realm.contextId === null || isRealmContextId(realm.contextId)) return realm.contextId;
   }
   return {
     async read(anchor) {
@@ -252,9 +259,11 @@ export function nativeContainerRecoveryAdapter(
     async destination(anchor, contextId, restored) {
       if (contextId !== null || !restored) return { kind: 'unavailable' };
       const binding = await ordinaryBinding(anchor, restored.head);
-      if (!binding) return { kind: 'unavailable' };
-      const context = await client.contexts({ id: binding }).get(auth);
-      if (context.error || context.data?.context.id !== binding) return { kind: 'unavailable' };
+      if (binding === undefined) return { kind: 'unavailable' };
+      if (binding !== null) {
+        const context = await client.contexts({ id: binding }).get(auth);
+        if (context.error || context.data?.context.id !== binding) return { kind: 'unavailable' };
+      }
       const final = await lifecycle(anchor);
       const container = final.error ? undefined : final.data?.container;
       if (

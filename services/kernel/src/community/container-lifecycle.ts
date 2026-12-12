@@ -167,7 +167,7 @@ export async function readContainerLifecycle(
   const platform = await platformRestoration(deps, actor, initial.time, accessContext);
   const contextRead =
     initial.row.state === 'removed' && initial.row.context_id !== null
-      ? await readableContext(deps, actor, initial.row.context_id, initial.time, accessContext)
+      ? await readableRealmContext(deps, actor, initial.row.context_id, initial.time, accessContext)
       : { allowed: true, deadline: context.deadline };
   // Release both independent anchors before final native role/version validation.
   return withBoundedReadConnection(
@@ -228,10 +228,11 @@ async function platformRestoration(
     context.deadline,
     async (client) => {
       const bounded = deadlineClient(client, context.deadline);
+      // Only an actual platform claim needs the independent Global anchor.
       const allowed =
         deps.deadlineNow() < deadline &&
-        (await globalContextAnchor.validate(bounded, time)) &&
-        (await installed.authorize(bounded, actor, action, globalContextAnchor.resource, evidence, time));
+        (await installed.authorize(bounded, actor, action, globalContextAnchor.resource, evidence, time)) &&
+        (await globalContextAnchor.validate(bounded, time));
       return { allowed, deadline };
     },
     {
@@ -246,22 +247,26 @@ async function platformRestoration(
   );
 }
 
-async function readableContext(
+/** Both catalogue selection and restoration require a live anchor even when
+ * an explicit grant could independently satisfy the Access formula. */
+export async function readableRealmContext(
   deps: { pool: RealmDependencies['pool']; access: Access; deadlineNow: () => number },
   actor: Actor,
   id: string,
   time: AuthoritativeTime,
   context: AccessContext,
+  authorityDeadline = context.deadline,
 ) {
   const anchor = editorialContextAnchor(id);
   const resource = { ...anchor.resource, eligibility: publicContextEligibility(anchor.resource) };
   const evidence = await deps.access.prepare?.(actor, 'context:read', resource, context);
-  const deadline = Math.min(context.deadline, permissionEvidenceDeadline(evidence) ?? -Infinity);
+  const deadline = Math.min(context.deadline, authorityDeadline, permissionEvidenceDeadline(evidence) ?? -Infinity);
+  if (!(deps.deadlineNow() < deadline)) return { allowed: false, deadline };
   return withBoundedReadConnection(
     deps.pool,
-    context.deadline,
+    deadline,
     async (client) => {
-      const bounded = deadlineClient(client, context.deadline);
+      const bounded = deadlineClient(client, deadline);
       try {
         const allowed =
           deps.deadlineNow() < deadline &&
@@ -275,7 +280,7 @@ async function readableContext(
     },
     {
       mapError(error) {
-        throwAccessUnavailable(error, context.deadline);
+        throwAccessUnavailable(error, deadline);
         return error;
       },
       isUncertainSettledQueryError(error) {
@@ -343,7 +348,14 @@ function transition(
         platform = decision.allowed;
         if (platform) deadline = Math.min(deadline, decision.deadline);
         if (row.context_id !== null) {
-          const contextRead = await readableContext(deps, preparedActor, row.context_id, attempt.time, accessContext);
+          const contextRead = await readableRealmContext(
+            deps,
+            preparedActor,
+            row.context_id,
+            attempt.time,
+            accessContext,
+            deadline,
+          );
           if (!contextRead.allowed) throw new GrantDeniedError();
           deadline = Math.min(deadline, contextRead.deadline);
         }
@@ -479,7 +491,7 @@ export const ContainerBindingSchema = Type.Object(
   {
     schemaVersion: Type.Literal(1),
     realmId: id,
-    contextId: id,
+    contextId: Type.Union([id, Type.Null()]),
     realmHead: id,
     realmVersion: version,
     subjectId: Type.Union([id, Type.Null()]),
@@ -490,7 +502,7 @@ export const ContainerBindingSchema = Type.Object(
 export type ContainerBinding = Readonly<{
   schemaVersion: 1;
   realmId: string;
-  contextId: string;
+  contextId: string | null;
   realmHead: string;
   realmVersion: string;
   subjectId: string | null;
@@ -498,7 +510,7 @@ export type ContainerBinding = Readonly<{
 }>;
 
 /** One Realm anchor and optional exact publication key. Callers independently authorize
- * the container and live Context on released source anchors, then reread this port before final disclosure.
+ * the container and any required live Context on released source anchors, then reread before disclosure.
  */
 export async function readContainerBinding(
   client: AccessClient,

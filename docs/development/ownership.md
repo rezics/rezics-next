@@ -10,7 +10,8 @@ with its own authority. Bounded research may use temporary native subagents dire
 ## Owner communication
 
 Send decisions, evidence and blockers to the affected owner. Include options and a recommendation for cross-owner
-conflicts. Keep routine progress and completion evidence in the owner record. The Supermanager reports project
+conflicts. Route [worker questions](delivery.md#worker-questions) through the dispatching manager.
+Keep routine progress and completion evidence in the owner record. The Supermanager reports project
 status on request. Pause only the operation that needs a decision, approval, dependency or clearance under an
 existing safety, tool, release or authority rule.
 
@@ -26,8 +27,8 @@ existing safety, tool, release or authority rule.
    target. If implementation misses a feasible bound, find the engineering cause and preserve correctness.
 4. Choose [effort by task](efficiency.md#operating-discipline). The owner may delegate bounded slices to native
    subagents with disjoint write paths in the unit worktree and remains responsible for integration.
-5. Verify through the actual entry point. Record the tested revision, observed results, remaining checks and next
-   owner action. Record the observed integration and publication revisions. [Acceptance phases](delivery.md#implementation-and-acceptance)
+5. Follow [maximum efficiency mode](delivery.md#maximum-efficiency-mode) for the handoff. Record the integration
+   and publication revisions and any observed blocker. [Acceptance phases](delivery.md#implementation-and-acceptance)
 
 ## Carry research forward
 
@@ -37,14 +38,14 @@ changed or remains open. Keep raw runs in local state. [Research records](docume
 
 ## Frontend previews
 
-Demonstrate the implemented project Storybook story with `go-task screenshots` or a verified preview link. Mark fixture
+When a preview is requested, demonstrate the implemented Storybook story with `go-task screenshots` or a verified preview link. Mark fixture
 data and check desktop and mobile states. Handle compatible Storybook upgrades independently of the demo.
 
 ## Reference browser hygiene
 
-Inspect relevant pages at target desktop and phone sizes. Distinguish observations from assumptions. For a blocked
-reference, tell the coordinator the site and exact browser tab so the maintainer can take over. Keep one necessary
-challenge tab and continue with accessible references. Close only task-owned tabs after use.
+Follow the [interactive browser setup](README.md#interactive-browser) for external references. Inspect relevant
+views at target desktop and phone sizes. Distinguish observations from assumptions. For a blocked reference,
+send the coordinator the site and exact tab for takeover and continue with accessible references.
 
 ## Continuation after a checkpoint
 

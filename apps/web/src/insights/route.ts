@@ -41,3 +41,9 @@ export const privateRoute = {
     );
   },
 };
+
+/** The shell can retain the same reader's observation only when the duration changes. */
+export const activityRoute = {
+  ...privateRoute,
+  staticData: { ...privateRoute.staticData, readingWindowSearch: /^days$/ },
+};

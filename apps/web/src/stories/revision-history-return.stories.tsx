@@ -14,9 +14,11 @@ import {
 } from '@tanstack/react-router';
 import { useLayoutEffect, useMemo, useState } from 'react';
 import { expect, userEvent, within } from 'storybook/test';
+import { ConversationInspection } from '../threads/conversation-presentation';
+import { threadLocation, threadSearch } from '../threads/thread-href';
 import { PostHistory } from '../threads/post-history';
 import { ExactRevisionView } from '../threads/exact-revision-view';
-import { exactRevisionRoute } from '../threads/exact-revision-href';
+import { exactRevisionHref, exactRevisionRoute } from '../threads/exact-revision-href';
 import { historicalReaderSource } from '../threads/historical-reader-provenance';
 import { parseHistoryReturnToken, resolveHistoryReturnTarget } from '../threads/revision-return/history-return';
 import { m } from '../paraglide/messages.js';
@@ -27,32 +29,33 @@ import { current, selected, exactRevisionViewports } from './exact-revision/fixt
 type RouterContext = { queryClient: QueryClient; credentialMode: 'anonymous' };
 const lostToken = '00000000-0000-4000-8000-000000000000';
 
+const historyPage = currentHistoryEnvelope(2, 'review');
+const firstRevision = historyPage.revisions[0]!;
+const placeReturn = (locale: string) => `/${locale}/discussions?sort=hot&cursor=notes%2Bnext`;
+
 function ThreadHistoryRoute() {
-  const location = useLocation();
+  const origin = new URL(useLocation().publicHref, 'https://site.test');
   const router = useRouter();
   return (
     <main className="mx-auto min-w-0 max-w-3xl space-y-4 p-4 sm:p-8">
-      <PostHistory
-        postId={selected.id}
-        threadId={selected.threadId}
-        review
-        returnOrigin={{
-          pathname: localizeUrl(
-            new URL(`/threads/${encodeURIComponent(selected.threadId)}/prepared`, 'https://site.test'),
-          ).pathname,
-          search: new URL(location.publicHref, 'https://site.test').search,
-        }}
-        navigateToExactRevision={(identity, historyReturn) => {
-          void router.navigate(exactRevisionRoute(identity, historyReturn));
-        }}
-      />
+      <ConversationInspection label={m.conversation_post_details()}>
+        <PostHistory
+          postId={selected.id}
+          threadId={selected.threadId}
+          review
+          returnOrigin={{ pathname: origin.pathname, search: origin.search }}
+          navigateToExactRevision={(identity, historyReturn) => {
+            void router.navigate(exactRevisionRoute(identity, historyReturn));
+          }}
+        />
+      </ConversationInspection>
     </main>
   );
 }
 
 function UnavailableExactRoute() {
-  const { id: postId, revisionId } = useParams({ strict: false }) as { id: string; revisionId: string };
-  const { historyReturn } = useSearch({ strict: false }) as { historyReturn?: string };
+  const { id: postId, revisionId } = useParams({ from: '/posts/$id/revisions/$revisionId' });
+  const { historyReturn } = useSearch({ from: '/posts/$id/revisions/$revisionId' });
   const client = useQueryClient();
   const returnTarget = resolveHistoryReturnTarget(
     historyReturn,
@@ -78,11 +81,13 @@ function ReturnJourney({ lostReceipt = false }: { lostReceipt?: boolean }) {
     value.setQueryData(['session'], { state: 'signed-out', subject: null, csrfToken: null });
     return value;
   });
+  const locale = getLocale();
   const router = useMemo(() => {
     const root = createRootRouteWithContext<RouterContext>()({ component: Outlet });
     const thread = createRoute({
       getParentRoute: () => root,
       path: 'threads/$id/$slug',
+      validateSearch: threadSearch,
       component: ThreadHistoryRoute,
     });
     const exact = createRoute({
@@ -95,8 +100,15 @@ function ReturnJourney({ lostReceipt = false }: { lostReceipt?: boolean }) {
       component: UnavailableExactRoute,
     });
     const initial = lostReceipt
-      ? `/en/posts/${selected.id}/revisions/${selected.revisionId}?historyReturn=${lostToken}`
-      : `/en/threads/${selected.threadId}/prepared?post=${selected.id}`;
+      ? `${exactRevisionHref({ postId: selected.id, revisionId: selected.revisionId }, locale)}?historyReturn=${lostToken}`
+      : threadLocation(
+          locale,
+          { id: selected.threadId, title: 'prepared' },
+          undefined,
+          selected.id,
+          undefined,
+          placeReturn(locale),
+        );
     return createRouter({
       routeTree: root.addChildren([thread, exact]),
       context: { queryClient: client, credentialMode: 'anonymous' },
@@ -106,14 +118,14 @@ function ReturnJourney({ lostReceipt = false }: { lostReceipt?: boolean }) {
         output: ({ url }) => localizeUrl(url).href,
       },
     });
-  }, [client, lostReceipt]);
+  }, [client, locale, lostReceipt]);
 
   useLayoutEffect(() => {
     const previous = globalThis.fetch;
     const transport = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = new Request(input, init);
       const path = new URL(request.url).pathname;
-      if (path === `/v1/posts/${selected.id}/revisions`) return Response.json(currentHistoryEnvelope(2, 'review'));
+      if (path === `/v1/posts/${selected.id}/revisions`) return Response.json(historyPage);
       if (path === `/v1/posts/${selected.id}/revisions/${selected.revisionId}`)
         return Response.json({ post: selected });
       if (path === `/v1/threads/${selected.threadId}`) return Response.json(current);
@@ -154,26 +166,62 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+async function inspectFirstRevision(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  await userEvent.click(await canvas.findByText(m.conversation_post_details()));
+  const show = await canvas.findByRole('button', { name: m.thread_history_show() });
+  show.focus();
+  await userEvent.keyboard('{Enter}');
+  await expect(show).toHaveAttribute('aria-expanded', 'true');
+  await expect(await canvas.findByText(m.prq_global())).toBeVisible();
+
+  const locale = getLocale();
+  const number = new Intl.NumberFormat(locale).format(1);
+  const version = m.thread_history_version({ number });
+  const link = await canvas.findByRole('link', { name: version });
+  await expect(link).toHaveAttribute(
+    'href',
+    exactRevisionHref({ postId: firstRevision.id, revisionId: firstRevision.revisionId }, locale),
+  );
+  await expect(link).toHaveAttribute('target', '_blank');
+  await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  const inspect = canvas.getByRole('button', { name: m.revision_history_inspect({ number }) });
+  await expect(inspect).toBeVisible();
+  inspect.focus();
+  await userEvent.keyboard('{Enter}');
+  const inspector = await canvas.findByRole('region', { name: m.revision_history_inspector({ number }) });
+  await expect(inspector).toBeVisible();
+  const openHere = within(inspector).getByRole('button', { name: m.revision_return_open_here() });
+  await expect(openHere).toBeVisible();
+  return { canvas, version, openHere };
+}
+
 export const CurrentSlice: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.thread_history_show() }));
-    await expect(await canvas.findByText(m.prq_global())).toBeVisible();
-    await expect(canvas.getByRole('button', { name: m.revision_history_inspect({ number: '1' }) })).toBeVisible();
+    await inspectFirstRevision(canvasElement);
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   },
 };
 
 export const UnavailableExactWithReturn: Story = {
   play: async ({ canvasElement }) => {
-    const canvas = within(canvasElement);
-    await userEvent.click(canvas.getByRole('button', { name: m.thread_history_show() }));
-    await userEvent.click(canvas.getByRole('button', { name: m.revision_history_inspect({ number: '1' }) }));
-    await userEvent.click(canvas.getByRole('button', { name: m.revision_return_open_here() }));
+    const { canvas, version, openHere } = await inspectFirstRevision(canvasElement);
+    await userEvent.click(openHere);
     await expect(await canvas.findByRole('heading', { name: m.exact_revision_heading() })).toBeVisible();
     await expect(canvas.getByRole('status', { name: m.exact_revision_unavailable() })).toBeVisible();
-    await expect(canvas.getByRole('link', { name: m.revision_return_to_history() })).toBeVisible();
-    await userEvent.click(canvas.getByRole('link', { name: m.revision_return_to_history() }));
+    const back = canvas.getByRole('link', { name: m.revision_return_to_history() });
+    await expect(back).toBeVisible();
+    const href = new URL(back.getAttribute('href') ?? '', 'https://site.test');
+    await expect(href.pathname).toBe(`/${getLocale()}/threads/${selected.threadId}/prepared`);
+    await expect(href.searchParams.get('post')).toBe(firstRevision.id);
+    await expect(href.searchParams.get('historyRevision')).toBe(firstRevision.revisionId);
+    await expect(href.searchParams.get('placeReturn')).toBe(placeReturn(getLocale()));
+    await expect(href.hash).toBe(`#post-${firstRevision.id}`);
+    back.focus();
+    await userEvent.keyboard('{Enter}');
     await expect(await canvas.findByText(m.revision_return_restored())).toBeVisible();
+    await expect(await canvas.findByRole('heading', { level: 4, name: version })).toHaveFocus();
+    await expect(canvas.getByRole('button', { name: m.revision_return_open_here() })).toBeVisible();
   },
 };
 

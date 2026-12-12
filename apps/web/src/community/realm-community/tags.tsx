@@ -2,9 +2,9 @@ import type { RealmThreadTagPage } from '@rezics/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { ContentItem } from '@rezics/ui/content-item';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { ArrowUpRight, Tag } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { useEffect, useId, useSyncExternalStore } from 'react';
 import { FeedRows } from '../../features/feed/feed-results';
 import { operationIsAdmitted, useOperationAdmission } from '../../kernel/exposure';
@@ -20,99 +20,12 @@ import type { RealmHome } from '../realm-page-model';
 import { useRealmPageLifetime } from '../realm-page-lifetime';
 import { useDiscoveryNavigation } from './discovery-navigation';
 import { readRealmTags } from './tag-transport';
-import { realmTagAddress, selectTag, tagsHref, type RealmTagAddress } from './tag-address';
+import { TagDirectory, tagPaging } from './tag-directory';
+import { realmTagAddress, tagsHref, type RealmTagAddress } from './tag-address';
 
 const standaloneSubscribe = () => () => {};
 const standaloneCurrent = () => true;
 const serverCurrent = () => false;
-const paging = buttonVariants({ variant: 'outline', size: 'sm', className: 'pointer-coarse:min-h-11' });
-
-function TagDirectory({ page, path, address }: { page: RealmThreadTagPage; path: string; address: RealmTagAddress }) {
-  const heading = useId();
-  const numbers = new Intl.NumberFormat(getLocale());
-  const { tagCursor, ...selection } = address;
-  return (
-    <section aria-labelledby={heading} className="min-w-0 space-y-4" data-slot="realm-tags-directory">
-      <div className="space-y-1">
-        <h2
-          id={heading}
-          tabIndex={-1}
-          data-history-return-heading
-          data-discovery-heading="tags"
-          className="font-heading text-2xl font-semibold"
-        >
-          {m.subject_tags()}
-        </h2>
-        <p className="text-sm text-muted-foreground">{m.rw_discover_tags()}</p>
-      </div>
-      {page.tags.length ? (
-        <ul
-          role="list"
-          className="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(100%,9.5rem),1fr))] gap-x-3 sm:gap-x-5"
-        >
-          {page.tags.map(({ id, name, minimumTopicCount }) => (
-            <li key={id} className="min-w-0 border-b border-border py-1">
-              <a
-                href={tagsHref(path, selectTag(address, id))}
-                aria-current={page.selection?.id === id ? 'true' : undefined}
-                data-history-return-key={id}
-                data-discovery-focus="results"
-                aria-labelledby={`${heading}-${id}`}
-                aria-describedby={minimumTopicCount ? `${heading}-count-${id}` : undefined}
-                className="group flex min-h-14 min-w-0 items-start gap-2.5 rounded-md p-2.5 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-[current=true]:bg-accent aria-[current=true]:text-accent-foreground"
-              >
-                <Tag aria-hidden="true" className="mt-1 size-4 shrink-0 text-primary" />
-                <span className="min-w-0 space-y-0.5">
-                  <span
-                    id={`${heading}-${id}`}
-                    className="block font-medium wrap-anywhere underline-offset-4 group-hover:underline group-aria-[current=true]:underline"
-                  >
-                    {name}
-                  </span>
-                  {minimumTopicCount ? (
-                    <span id={`${heading}-count-${id}`} className="block text-xs text-muted-foreground tabular-nums">
-                      {minimumTopicCount === 1
-                        ? m.rw_discover_one_topic()
-                        : m.realm_tags_minimum_topic_count({ count: numbers.format(minimumTopicCount) })}
-                    </span>
-                  ) : null}
-                </span>
-              </a>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p role="status" className="py-4 text-sm text-muted-foreground">
-          {m.realm_tags_empty()}
-        </p>
-      )}
-      {tagCursor || page.nextTagCursor ? (
-        <nav aria-label={m.subject_tags()} className="flex flex-wrap gap-2">
-          {tagCursor ? (
-            <a
-              className={paging}
-              data-history-return-key="tags-start"
-              data-discovery-focus="tags"
-              href={tagsHref(path, selection)}
-            >
-              {m.realms_first_page()}
-            </a>
-          ) : null}
-          {page.nextTagCursor ? (
-            <a
-              className={paging}
-              data-history-return-key="tags-next"
-              data-discovery-focus="tags"
-              href={tagsHref(path, { ...selection, tagCursor: page.nextTagCursor })}
-            >
-              {m.prq_next()}
-            </a>
-          ) : null}
-        </nav>
-      ) : null}
-    </section>
-  );
-}
 
 function TaggedDiscussions({
   selected,
@@ -136,12 +49,12 @@ function TaggedDiscussions({
             id={heading}
             tabIndex={-1}
             data-discovery-heading="results"
-            className="scroll-mt-20 text-xl font-semibold wrap-anywhere"
+            className="scroll-my-28 rounded-sm font-heading text-2xl font-semibold wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring"
           >
-            {selected.name}
+            <bdi>{selected.name}</bdi>
           </h2>
           <a
-            className="inline-flex min-h-8 items-center gap-1 text-sm underline underline-offset-4 pointer-coarse:min-h-11"
+            className="inline-flex min-h-11 items-center gap-1 rounded-sm text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
             href={subjectHref({ id: selected.id, label: selected.name }, locale).href}
             data-history-return-key="concept"
           >
@@ -172,17 +85,17 @@ function TaggedDiscussions({
         <nav aria-label={selected.name} className="flex flex-wrap gap-2">
           {threadCursor ? (
             <a
-              className={paging}
+              className={tagPaging}
               data-history-return-key="results-start"
               data-discovery-focus="results"
               href={tagsHref(path, first)}
             >
-              {m.realms_first_page()}
+              {m.subject_discussion_first_page()}
             </a>
           ) : null}
           {selected.nextThreadCursor ? (
             <a
-              className={paging}
+              className={tagPaging}
               data-history-return-key="results-next"
               data-discovery-focus="results"
               href={tagsHref(path, { ...first, threadCursor: selected.nextThreadCursor })}
@@ -285,9 +198,13 @@ export function RealmCommunityTags({ realm }: { realm: RealmHome }) {
 
   const page = enabled && loaded.isSuccess && !loaded.isFetching && result?.kind === 'ready' ? result.page : null;
   const navigation = useDiscoveryNavigation(
-    JSON.stringify([realmId, viewer?.subject, viewer?.id]),
+    JSON.stringify([realmId, locale, viewer?.subject, viewer?.id]),
     resultCurrent,
-    !!page,
+    admission === 'denied' ||
+      admission === 'unavailable' ||
+      !!address.expired ||
+      (enabled && !loaded.isPending && !loaded.isFetching),
+    'tags',
   );
   if (page) {
     return (
@@ -295,20 +212,38 @@ export function RealmCommunityTags({ realm }: { realm: RealmHome }) {
         <div
           className={cn(
             'grid min-w-0 items-start gap-8',
-            address.tag && '@3xl/discovery:grid-cols-[minmax(15rem,0.8fr)_minmax(0,1.2fr)]',
+            address.tag && '@3xl/discovery:grid-cols-[minmax(0,1.2fr)_minmax(19rem,0.8fr)]',
           )}
           onClick={navigation.visit}
           onAuxClick={navigation.guard}
           onContextMenu={navigation.guard}
         >
-          <TagDirectory page={page} path={path} address={address} />
-          {page.selection ? (
-            <TaggedDiscussions selected={page.selection} path={path} address={address} current={resultCurrent} />
-          ) : address.tag ? (
-            <p role="status" tabIndex={-1} data-discovery-heading="results" className="text-sm text-muted-foreground">
-              {m.board_discussion_search_empty()}
-            </p>
+          {address.tag ? (
+            <div className="min-w-0 space-y-2">
+              <a
+                href={tagsHref(path, address.tagCursor ? { tagCursor: address.tagCursor } : {})}
+                data-history-return-key="directory"
+                data-discovery-focus="tags"
+                className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
+                {m.rw_discovery_qa_back()}
+              </a>
+              {page.selection ? (
+                <TaggedDiscussions selected={page.selection} path={path} address={address} current={resultCurrent} />
+              ) : (
+                <p
+                  role="status"
+                  tabIndex={-1}
+                  data-discovery-heading="results"
+                  className="scroll-my-28 text-sm text-muted-foreground"
+                >
+                  {m.board_discussion_search_empty()}
+                </p>
+              )}
+            </div>
           ) : null}
+          <TagDirectory page={page} path={path} address={address} locale={locale} />
         </div>
       </div>
     );
@@ -316,9 +251,10 @@ export function RealmCommunityTags({ realm }: { realm: RealmHome }) {
   const stale = admitted && (address.expired || result?.kind === 'stale');
   const unavailable = enabled && (loaded.isError || result?.kind === 'unavailable');
   return (
-    <section aria-label={m.subject_tags()} className="space-y-3 py-4 text-sm text-muted-foreground">
+    <section aria-label={m.subject_tags()} className="space-y-3 text-sm text-muted-foreground">
+      <h2 className="font-heading text-2xl font-semibold text-foreground">{m.subject_tags()}</h2>
       {session.state === 'signed-out' ? (
-        <a className={paging} href={websiteSignInHref(origin)}>
+        <a className={tagPaging} href={websiteSignInHref(origin)}>
           {m.rw_discover_sign_in()}
         </a>
       ) : admission === 'unknown' || (enabled && (loaded.isPending || loaded.isFetching)) ? (
@@ -327,7 +263,7 @@ export function RealmCommunityTags({ realm }: { realm: RealmHome }) {
         <>
           <p role="status">{m.realm_shelf_stale()}</p>
           <a
-            className={paging}
+            className={tagPaging}
             href={tagsHref(path, address.tag ? { tag: address.tag } : {})}
             onClick={(event) => {
               if (!current()) event.preventDefault();

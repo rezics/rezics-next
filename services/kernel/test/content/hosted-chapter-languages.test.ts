@@ -373,3 +373,124 @@ test('prepared release ingests more than one page of language alternatives and a
       ?.title,
   ).toBe(`Authored ${translationLanguage}`);
 });
+
+test('a manuscript translation belongs to one Book and only a release changes its public pin', async () => {
+  const input = (title: string) => ({ title, body: fromPlainText(title), licence: 'MIT', subjectIds: [] });
+  const opening = await f.native.command('/v1/manuscripts', input('The night train'));
+  const other = await f.native.command('/v1/manuscripts', input('Another Book by the same author'));
+  const catalogueId = opening.catalogueId;
+  const path = `/v1/hostedCatalogues/${catalogueId}`;
+  const documents = `/v1/manuscripts/${catalogueId}/documents`;
+  const target = await f.native.command(documents, input('The train arrives.'));
+  const translation = await f.native.command(documents, input('French translation of the arrival.'));
+  const foreign = await f.native.command(
+    `/v1/manuscripts/${other.catalogueId}/documents`,
+    input('Private translation'),
+  );
+  expect(routeOf(foreign.catalogueId)).toBe(routeOf(catalogueId));
+  const occurrenceId = f.newOccurrenceIdFor(catalogueId);
+  const base = `${path}/occurrences/${occurrenceId}`;
+  const chapter = { occurrenceId, parentId: null, position: 0, kind: 'chapter', title: 'Arrival', target };
+  const draft = await f.native.command(
+    `${path}:revise`,
+    {
+      expectedRevisionId: (await f.native.call('GET', `${path}?kind=structure`)).value.revisionId,
+      placements: [chapter],
+    },
+    200,
+  );
+  const bind = `${base}:bindLanguage`;
+  const choice = {
+    expectedRevisionId: draft.revisionId,
+    language: 'fr',
+    title: 'Arrival in French',
+    target: translation,
+  };
+  for (const invalid of [opening, foreign, { ...translation, postId: translation.documentId }])
+    expect((await f.native.call('POST', bind, { ...choice, target: invalid })).status).toBe(400);
+  expect((await f.native.call('POST', bind, { ...choice, target: { ...foreign, catalogueId } })).status).toBe(404);
+  const swapped = { ...target, documentId: translation.documentId };
+  expect((await f.native.call('POST', bind, { ...choice, makeDefault: true, target: swapped })).status).toBe(400);
+  const bound = await f.native.command(bind, choice, 200);
+  const reused = f.target(await f.native.thread('published', fromPlainText('German translation of the arrival.')));
+  const mixed = await f.native.command(
+    bind,
+    { expectedRevisionId: bound.revisionId, language: 'de', title: 'Arrival in German', target: reused },
+    200,
+  );
+  const published = await f.native.command(
+    `/v1/manuscripts/${catalogueId}/visibility`,
+    { visibility: 'published' },
+    200,
+    'PUT',
+    opening.revisionId,
+  );
+  const release = await f.native.command(
+    `${path}:publish`,
+    { expectedRevisionId: mixed.revisionId, expectedPublicationId: null, occurrenceIds: [occurrenceId] },
+    200,
+  );
+  const read = (suffix: string) => f.native.call('GET', `${base}${suffix}`, undefined, { anonymous: true });
+  const historical = `kind=publication&revisionId=${release.revisionId}`;
+  const pin = `language=fr&targetDocumentId=${translation.documentId}&targetRevisionId=${translation.revisionId}&targetSha256=${translation.sha256}`;
+  const exact = `/body?${historical}&${pin}`;
+  expect((await read(`/languages?${historical}`)).value.items).toEqual([
+    { language: 'fr', title: choice.title, target: translation, isDefault: false },
+    { language: 'de', title: 'Arrival in German', target: reused, isDefault: false },
+  ]);
+  const first = await read(exact);
+  expect(first.value.document.sha256).toBe(translation.sha256);
+  expect((await read(`/metadata?${historical}&${pin}`)).value.occurrence.target).toEqual(translation);
+  expect((await read(`${exact}&targetPostId=${translation.documentId}`)).status).toBe(400);
+  expect((await read(`/body?${historical}&targetDocumentId=${translation.documentId}`)).status).toBe(400);
+  for (const wrong of [
+    pin.replace('targetDocumentId', 'targetPostId'),
+    pin.replace(translation.documentId, target.documentId),
+    pin.replace(translation.revisionId, target.revisionId),
+    pin.replace(translation.sha256, target.sha256),
+  ]) {
+    const result = await read(`/body?${historical}&${wrong}&preferredLanguages=de`);
+    expect(result.value.document).toBeNull();
+    expect(result.value.occurrence).not.toHaveProperty('title');
+    expect(result.value.selectedLanguage).toBeNull();
+  }
+
+  const revised = await f.native.command(
+    `${documents}/${translation.documentId}`,
+    input('Corrected French translation of the arrival.'),
+    200,
+    'PUT',
+    translation.revisionId,
+  );
+  const rebound = await f.native.command(
+    bind,
+    { ...choice, expectedRevisionId: mixed.revisionId, target: revised },
+    200,
+  );
+  const moved = await f.native.command(
+    `${path}:revise`,
+    { expectedRevisionId: rebound.revisionId, placements: [{ ...chapter, title: 'At the station' }] },
+    200,
+  );
+  expect((await f.native.call('GET', `${base}/metadata?kind=structure&language=fr`)).value.occurrence.target).toEqual(
+    revised,
+  );
+  expect((await read('/body?kind=publication&language=fr')).value.document).toEqual(first.value.document);
+  await f.native.command(
+    `${path}:replacePublishedChapter`,
+    { expectedRevisionId: moved.revisionId, expectedPublicationId: release.revisionId, occurrenceId, target },
+    200,
+  );
+  expect((await read('/body?kind=publication&preferredLanguages=fr,de')).value.occurrence.target).toEqual(revised);
+  expect((await read(`/body?kind=publication&${pin}`)).value.document).toBeNull();
+  expect((await read(exact)).value.document).toEqual(first.value.document);
+  await f.native.command(
+    `/v1/manuscripts/${catalogueId}/visibility`,
+    { visibility: 'draft' },
+    200,
+    'PUT',
+    published.revisionId,
+  );
+  expect((await read(exact)).status).toBe(404);
+  expect((await read(`/languages?${historical}`)).status).toBe(404);
+});

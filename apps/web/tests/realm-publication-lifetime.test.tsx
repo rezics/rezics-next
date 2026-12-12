@@ -1,3 +1,4 @@
+import { catalogueContext, realmContinuity } from './helpers/realm-continuity';
 import { preparationFixture } from './realm-publication-preparation-fixture';
 import { afterAll, afterEach, describe, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
@@ -496,6 +497,7 @@ describe('Complete Realm publication original caller lifetime', () => {
   const realm: RealmHome = {
     id: realmId,
     title: 'Atlas',
+    continuity: realmContinuity(realmId, catalogueContext),
     visibility: 'public',
     viewer: null,
     boards: [],

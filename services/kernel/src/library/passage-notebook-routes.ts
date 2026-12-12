@@ -1,3 +1,4 @@
+import { strict } from './collection-schema-validation.ts';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { IDEMPOTENCY_HEADER } from '@rezics/operations/protocol';
 import { t } from 'elysia';
@@ -100,7 +101,7 @@ export function passageNotebookRoutes(
     .get(
       '/v1/libraryPassageNotebook',
       {
-        response: { 200: passageNotebookSchema, ...failures },
+        response: { 200: strict(passageNotebookSchema), ...failures },
         detail: detail('passage_notebook.export', 'progress_session:list'),
       },
       ({ actor, admission, job, set }) => {
@@ -114,7 +115,7 @@ export function passageNotebookRoutes(
     .post(
       '/v1/libraryPassageNotebook/preview',
       {
-        body: batch,
+        body: strict(batch),
         response: { 200: preview, ...failures },
         detail: detail('passage_notebook.preview', 'progress_session:list', true),
       },
@@ -132,7 +133,7 @@ export function passageNotebookRoutes(
       '/v1/libraryPassageNotebook/restore',
       {
         headers: t.Object({ [IDEMPOTENCY_HEADER]: t.String({ minLength: 3, maxLength: 1024 }) }),
-        body: batch,
+        body: strict(batch),
         response: {
           200: restore,
           ...failures,

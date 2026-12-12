@@ -19,9 +19,11 @@ Visited panels stay mounted, hidden and inert for the same viewer. Back and Forw
 original commands and failed requests. Withdrawing admission removes the affected panel. A retired session removes
 the private navigation, identity and all its panels. The shell never receives account data for navigation state.
 
-Session recovery places Retry and any requested return to Accounts before browser preferences. Signed-out
-visitors see the sign-in action first. Display, editor and Search controls stay local. A current reader without
-a write credential sees the confirmed Reading choices disabled with read-only guidance.
+Session recovery places Retry and any requested return to Accounts before browser preferences. If the same
+account signs back in immediately, the return link and local controls remain available. Private drafts and
+commands from the retired session never pass to the new session. Signed-out visitors see the sign-in action
+first. Display, editor and Search controls stay local. A current reader without a write credential sees the
+confirmed Reading choices disabled with read-only guidance.
 
 The [Accounts directory](../accounts/management/pages.tsx) owns organization and responsibility lists.
 Personal Account opens no inventory. Direct `?managedAccount=` destinations still check their own target and
@@ -190,6 +192,12 @@ Save uses the adopted version and a new key. This retained intent is bounded by 
 ## Profile avatar
 
 Settings Profile reads Content `GET /v1/media/avatar-upload-advice` for current `media:create` admission, independently of profile-reference `account:update` advice. Missing, malformed or wrong-viewer advice hides upload while name, biography and avatar-reference edits stay usable. One in-memory reservation intent binds the original File, avatar purpose, self container, request body, CSRF credential and idempotency key; a lost first acknowledgement retries that exact intent, and a known media id resumes it. A changed file, crop export or target mints a new intent. Uncertain reservations are retained without automatic cleanup or account-update acknowledgement. Eden supplies the Content callable at runtime; the existing reflective transport seam trusts that callable while the official [Kernel client declaration publication](../../../../services/kernel/README.md#client-declaration-output-placement) is unavailable because of unrelated producer compilation errors. Advice bodies still pass the HTTP-boundary decoder.
+
+The routed Storybook profile checks `GET /media/avatar-upload-advice` through the site session and Media handler.
+The recorded kernel fixture binds its response to the signed-in example viewer and the personal Settings scene.
+The ordinary self profile can choose an image. The `avatar-denied` and `avatar-unavailable` profile scenes keep
+that control disabled while other admitted fields remain editable. This preview exercises the read only.
+The isolated avatar stories own simulated file transfers. The native reservation still requires current authorization.
 
 **Decision:** An exact reservation replay may already return uploaded or available media; transfer bytes only for a reserved result, retain rejected media as rejected, and continue processing with the original File and credential. The 256 KiB bound applies to PNG/JPEG crop headers; native upload admission retains five image types and 20 MiB. Focused regressions cover installed advice and settled replay; seeded browser/native acceptance is deferred to integration.
 

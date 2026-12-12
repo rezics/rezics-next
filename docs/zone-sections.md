@@ -61,8 +61,9 @@ what qualifies an item for each tab. The four familiar tab labels alone supply n
 The ten `packages/definitions/presentation/*/zone.json` starters are a separate inventory.
 Anime, Books, Character, City, Games, Manga, Recipe, Series and Visual Novel use name order
 on their home TypeList. [Music](../packages/definitions/presentation/music/zone.json) uses
-geographic distance. The [Anime](../packages/definitions/presentation/anime/zone.json) releases page and Books works
-page also declare name-ordered TypeLists. None of these declarations supplies ranked tags.
+geographic distance. The [Anime](../packages/definitions/presentation/anime/zone.json) releases page and the
+[Books](../packages/definitions/presentation/book/zone.json) works and editions pages also declare
+name-ordered TypeLists. None of these declarations supplies ranked tags.
 Keep geography, game compatibility and software release relationships as typed facts. Do not
 turn them into keywords to fill a shared control. No expansion of public scope follows from this inventory.
 

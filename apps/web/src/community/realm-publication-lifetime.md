@@ -1,5 +1,9 @@
 # Realm publication caller lifetime
 
+A Realm needs a configured catalogue before it can publish Subjects. A Book editor may supply a Realm ID
+or address for inspection. Address resolution identifies the destination only. A private preparation must
+supply a valid Context and current command advice before the editor can confirm a decision.
+
 Publication review extends the existing curation visit. Explicit selection reads one preparation for the original
 work and Realm. It distinguishes no decision from adopted, rejected and withdrawn current decisions, including the
 native timestamp. It keeps original and terminal work references and their independently disclosed presentations

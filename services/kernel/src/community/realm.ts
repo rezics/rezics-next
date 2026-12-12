@@ -20,8 +20,6 @@ import {
   parentCreationAuthorization,
   resourceAuthorization,
   accessCommandAttempt,
-  deadlineClient,
-  within,
   permissionEvidenceDeadline,
   platformRootAnchor,
   claimRealmPresentationMedia,
@@ -39,10 +37,9 @@ import {
   type CommandAuthorization,
   type CommandTransaction,
 } from '../command/command.ts';
-import { withConnection } from '../database/pool.ts';
-import { type Access, type Actor, type Resource } from '../request/access.ts';
+import type { Access, AccessContext, Actor, Resource } from '../request/access.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../route/route.ts';
-import { publicContextEligibility } from '../semantic/context.ts';
+import { readableRealmContext } from './container-lifecycle.ts';
 import { ensureRealmMemberGrant } from './participation.ts';
 import { realmGovernanceAuthorization, type RealmContinuity } from './realm-governance.ts';
 import type { RealmVotes } from './realm-votes.ts';
@@ -64,7 +61,7 @@ export type RealmInput = Readonly<{
   title: string;
   summary?: string;
   visibility: 'public' | 'protected';
-  contextId: string;
+  contextId?: string;
   votes?: RealmVotes;
 }>;
 export type RealmUpdate = Readonly<{
@@ -83,7 +80,7 @@ export type Realm = Readonly<{
   address: string | null;
   state: string;
   visibility: string;
-  contextId: string;
+  contextId: string | null;
   headRevisionId: string;
   createdAt: string;
   creator: string;
@@ -112,7 +109,7 @@ function account(actor: Actor) {
   if (actor.kind !== 'account') throw new GrantDeniedError();
   return actor;
 }
-function metadata(title: unknown, summary: unknown, visibility: unknown, contextId: string) {
+function metadata(title: unknown, summary: unknown, visibility: unknown) {
   if (
     typeof title !== 'string' ||
     [...title].length < 1 ||
@@ -121,8 +118,7 @@ function metadata(title: unknown, summary: unknown, visibility: unknown, context
     [...summary].length > 4096 ||
     title.includes('\0') ||
     summary.includes('\0') ||
-    (visibility !== 'public' && visibility !== 'protected') ||
-    routeOf(contextId) === null
+    (visibility !== 'public' && visibility !== 'protected')
   )
     throw new RealmInputError();
 }
@@ -149,40 +145,33 @@ function options(
     },
   };
 }
-type Requirement = { action: string; resource: Resource };
-/** Add independently anchored checks to the parent's exact trusted context.
- * Production Access caches its single admission observation by actor/live T.
- * Typed Global parent creation uses `preparePage`; extra Context checks
- * wrap that port too, or permission evidence has no deadline.
+/** A selection shares the parent or management command's exact attempt and
+ * admission evidence. The typed platform parent prepares through preparePage.
+ * An omitted selection uses the original authorization without another checkout.
  */
-function requirements(access: Access, extra: readonly Requirement[], deadlineNow: () => number) {
-  const preparedAttempts = new WeakMap<CommandAttempt, number>();
-  async function prepareAnchors(
-    actor: Parameters<NonNullable<Access['prepare']>>[0],
-    context: Parameters<NonNullable<Access['prepare']>>[3],
+function withContextChoice(deps: RealmDependencies & CommunityAmbient, contextId: string | undefined) {
+  const { access, deadlineNow } = deps;
+  if (contextId === undefined) return { access, bound: (authorization: CommandAuthorization) => authorization };
+  if (routeOf(contextId) === null) throw new RealmInputError();
+  const deadlines = new WeakMap<CommandAttempt, number>();
+  const prepareAnchors = async (
+    actor: Actor,
+    context: AccessContext,
     primaryPrepare: () => Promise<unknown> | undefined,
-  ) {
+  ) => {
     const attempt = accessCommandAttempt(context);
     if (!attempt) throw new GrantDeniedError();
     const primary = await primaryPrepare();
-    let deadline = Math.min(context.deadline, permissionEvidenceDeadline(primary) ?? -Infinity);
-    const checks: (Requirement & { evidence: unknown })[] = [];
-    for (const requirement of extra) {
-      const evidence = await access.prepare?.(actor, requirement.action, requirement.resource, context);
-      deadline = Math.min(deadline, permissionEvidenceDeadline(evidence) ?? -Infinity);
-      checks.push({ ...requirement, evidence });
-    }
-    if (deadlineNow() >= deadline) throw new GrantDeniedError();
-    await within(deadline, () =>
-      withConnection(context.pool, async (client) => {
-        const bounded = deadlineClient(client, deadline);
-        for (const check of checks)
-          if (!(await access.authorize(bounded, actor, check.action, check.resource, check.evidence, attempt.time)))
-            throw new GrantDeniedError();
-      }),
-    );
-    preparedAttempts.set(attempt, deadline);
+    const deadline = Math.min(context.deadline, permissionEvidenceDeadline(primary) ?? -Infinity);
+    if (!(deadlineNow() < deadline)) throw new GrantDeniedError();
+    const choice = await readableRealmContext(deps, actor, contextId, attempt.time, context, deadline);
+    if (!choice.allowed) throw new GrantDeniedError();
+    deadlines.set(attempt, choice.deadline);
     return primary;
+  };
+  function requireCurrentChoice(attempt: CommandAttempt) {
+    const deadline = deadlines.get(attempt);
+    if (deadline === undefined || !(deadlineNow() < deadline)) throw new GrantDeniedError();
   }
   const combined = deriveAccess(access, {
     async prepare(actor, action, resource, context) {
@@ -205,24 +194,16 @@ function requirements(access: Access, extra: readonly Requirement[], deadlineNow
         ...authorization,
         async prepare(attempt) {
           const proof = await authorization.prepare!(attempt);
-          if (preparedAttempts.get(attempt) === undefined) throw new GrantDeniedError();
+          requireCurrentChoice(attempt);
           return proof;
         },
         async authorize(tx, attempt, proof) {
-          // Extras already ran at prepare for this attempt. Access re-checks parent
-          // evidence TTL on the proof; a missing extras record is a grant denial.
-          if (preparedAttempts.get(attempt) === undefined) throw new GrantDeniedError();
+          requireCurrentChoice(attempt);
           return authorization.authorize(tx, attempt, proof);
         },
       };
     },
   };
-}
-function contextRequirement(id: string): Requirement {
-  const route = routeOf(id);
-  if (route === null) throw new RealmInputError();
-  const resource = { route, id };
-  return { action: 'context:read', resource: { ...resource, eligibility: publicContextEligibility(resource) } };
 }
 
 export async function createRealm(
@@ -245,7 +226,8 @@ export async function createRealm(
   const resource = { route, id: newId(route) },
     revision = newId(route);
   const inserted = new WeakSet<CommandTransaction>();
-  const combined = requirements(deps.access, [contextRequirement(body.contextId)], deps.deadlineNow);
+  const combined = withContextChoice(deps, body.contextId);
+  const contextId = body.contextId === undefined ? null : body.contextId;
   const creation = {
     async validate(tx: CommandTransaction, target: Readonly<Resource>, time: AuthoritativeTime) {
       if (!inserted.has(tx)) return false;
@@ -274,7 +256,7 @@ export async function createRealm(
     },
     async (tx, command) => {
       bindRealmDiscoveryCommand(tx);
-      metadata(body.title, body.summary, body.visibility, body.contextId);
+      metadata(body.title, body.summary, body.visibility);
       const at = authoritativeTimeValue(command.time);
       const storedVotes = votes ?? inheritedVotes;
       await insert.run(tx, {
@@ -284,7 +266,7 @@ export async function createRealm(
         at,
         creator,
         visibility: body.visibility,
-        context: body.contextId,
+        context: contextId,
         votes: storedVotes,
       });
       await append.run(tx, {
@@ -296,7 +278,7 @@ export async function createRealm(
         title: body.title,
         summary: body.summary,
         visibility: body.visibility,
-        context: body.contextId,
+        context: contextId,
         at,
         author: creator,
         votes: storedVotes,
@@ -306,7 +288,7 @@ export async function createRealm(
       inserted.add(tx);
       await initializeResourceGrants(tx, { resource, type: 'community.realm', creator });
       await createRealmPublicationPolicies(tx, resource, body.title);
-      await createRealmCategories(tx, resource);
+      if (contextId !== null) await createRealmCategories(tx, resource);
       return {
         value: { realmId: resource.id, revisionId: revision },
         events: [
@@ -350,11 +332,7 @@ export async function updateRealm(
   const route = routeOf(body.realmId);
   if (route === null) throw new RealmInputError();
   const current = new WeakMap<AuthoritativeTime, RealmView>();
-  const combined = requirements(
-    deps.access,
-    body.contextId === undefined ? [] : [contextRequirement(body.contextId)],
-    deps.deadlineNow,
-  );
+  const combined = withContextChoice(deps, body.contextId);
   const authorization = resourceAuthorization({
     access: combined.access,
     actor,
@@ -403,7 +381,7 @@ export async function updateRealm(
         summary = body.summary === undefined ? previous.summary : body.summary;
       const visibility = body.visibility === undefined ? previous.visibility : body.visibility,
         contextId = body.contextId === undefined ? previous.contextId : body.contextId;
-      metadata(title, summary, visibility, contextId);
+      metadata(title, summary, visibility);
       const selected = presentation ?? previous.presentation;
       const revision = newId(route);
       // No votes means the column default. The revision trigger then copies the predecessor.
@@ -434,6 +412,8 @@ export async function updateRealm(
         }))
       )
         throw new RealmConflictError();
+      if (previous.contextId === null && contextId !== null)
+        await createRealmCategories(tx, { route, id: body.realmId });
       if (presentation && (presentation.avatarMediaId !== null || presentation.bannerMediaId !== null))
         await claimRealmPresentationMedia(tx, {
           realmId: body.realmId,

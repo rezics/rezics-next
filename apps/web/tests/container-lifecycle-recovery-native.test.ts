@@ -1,7 +1,10 @@
 import { expect, test } from 'bun:test';
 import { createKernelClient } from '@rezics/client';
 import type { ContainerTarget, LifecycleIntent } from '../src/community/container-lifecycle';
-import { nativeContainerRecoveryAdapter } from '../src/community/container-lifecycle-native';
+import {
+  nativeContainerLifecycleAdapter,
+  nativeContainerRecoveryAdapter,
+} from '../src/community/container-lifecycle-native';
 import recordedRealm from '../src/kernel/recorded/realm.json';
 
 const realm: ContainerTarget = { kind: 'realm', id: recordedRealm.realm.realmId };
@@ -19,7 +22,11 @@ function adapter(authorization: string, respond: (request: Request, path: string
     return respond(request, path);
   }) as typeof fetch;
   const client = createKernelClient('https://kernel.test', { fetch: fetcher });
-  return { recovery: nativeContainerRecoveryAdapter(client, authorization, 'en'), calls };
+  return {
+    recovery: nativeContainerRecoveryAdapter(client, authorization, 'en'),
+    lifecycle: nativeContainerLifecycleAdapter(client, authorization, 'en'),
+    calls,
+  };
 }
 
 function removedRealm(mayRestore: boolean) {
@@ -132,6 +139,38 @@ test('a cold Realm restoration reopens the exact Realm', async () => {
   revokeAfterLifecycle = true;
   expect(await recovery.destination(realm, null, restored)).toEqual({ kind: 'unavailable' });
 });
+
+for (const mode of ['recovery', 'lifecycle'] as const) {
+  test(`${mode} reopens a social Realm only after two matching ordinary observations`, async () => {
+    const path = `/v1/realms/${realm.id}`;
+    const restored = { head: restoration.expectedHead, version: restoredVersion };
+    for (const change of ['none', 'denied', 'configured', 'missing'] as const) {
+      let ordinaryReads = 0;
+      const adapters = adapter('Bearer current-restorer', (_request, url) => {
+        if (url === `${path}/lifecycle`)
+          return Response.json({
+            container: { ...realm, state: 'active', headRevisionId: restored.head, version: restored.version },
+          });
+        if (url !== path) throw new Error(`Unexpected read ${url}`);
+        ordinaryReads++;
+        if (ordinaryReads === 2 && change === 'denied') return Response.json({ code: 'not_found' }, { status: 404 });
+        const contextId =
+          change === 'missing'
+            ? undefined
+            : ordinaryReads === 2 && change === 'configured'
+              ? recordedRealm.realm.contextId
+              : null;
+        return Response.json({ realm: { ...recordedRealm.realm, contextId } });
+      });
+      const result = await adapters[mode].destination(realm, null, restored);
+      if (change === 'none') {
+        expect(result).toEqual({ kind: 'available', target: realm, contextId: null, href: `/en/realms/${realm.id}` });
+        expect(ordinaryReads).toBe(2);
+      } else expect(result).toEqual({ kind: 'unavailable' });
+      expect(adapters.calls.some((call) => call.includes('/contexts/'))).toBe(false);
+    }
+  });
+}
 
 test('native read-only advice and a current restore refusal never grant the action', async () => {
   let mayRead = true;

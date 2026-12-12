@@ -196,17 +196,27 @@ export function participationEligibilityAccessWork<E extends object>(resource: P
   };
 }
 
-/** The actual batched viewer resource read: unnest, identity/head probes and
- * projection. SQL text and statements are a
- * separate transport surface; these are the native owner's six dimensions. */
-export function viewerActionEligibilityWork(ids: readonly string[], at: string): AccessWork {
-  const probes = 2;
+/** One batch dispatch. Each Realm reserves its unnest row, two point
+ * candidates and their limits, two subquery outputs and two joins.
+ * For each of at most two readers, reserve the unnest row, a temporal-key
+ * candidate, LIMIT output and lateral join row. A hit may short-circuit the
+ * remaining probes. Negative lookups still consume their full envelope. */
+export function viewerActionEligibilityWork(
+  ids: readonly string[],
+  at: string,
+  accounts: readonly string[],
+): AccessWork {
+  const banKeys = ids.length * accounts.length;
+  const keys = 2 * ids.length + banKeys;
   return Object.freeze({
-    keys: probes * ids.length,
-    points: probes * ids.length + 1,
-    rows: 7 * ids.length,
+    keys,
+    points: keys + 1,
+    rows: 9 * ids.length + 4 * banKeys,
     witnesses: 0,
-    emptySeeks: 1,
-    bytes: bytes([ids.map((id) => routeOf(id)!), ids, at]) + 2 + ids.length * (bytes({ id: uuid, public: false }) + 1),
+    emptySeeks: 1 + banKeys,
+    bytes:
+      bytes([ids.map((id) => routeOf(id)!), ids, at, accounts]) +
+      2 +
+      ids.length * (bytes({ id: uuid, public: false, configured: false, writable: false }) + 1),
   });
 }

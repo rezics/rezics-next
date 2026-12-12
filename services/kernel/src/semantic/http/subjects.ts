@@ -69,6 +69,7 @@ import { HistoryReceiptTooLargeError } from '../../history/contract/errors.ts';
 import { isImportCatalogueWalk, ProblemError, problemSchema } from '../../http/problem.ts';
 import {
   IDEMPOTENCY_HEADER,
+  actionCatalogue,
   idempotencyKeyOf,
   requestDigest,
   nativeWritePreflight,
@@ -1872,7 +1873,7 @@ function subjectRoutes(
                 {
                   pool,
                   access: access(),
-                  bindings: viewerActionBindings?.() ?? compileViewerActionBindings(app.routes),
+                  bindings: viewerActionBindings?.() ?? compileViewerActionBindings(app.routes, actionCatalogue(app)),
                   clock,
                   routeKey,
                 },

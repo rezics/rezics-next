@@ -6,7 +6,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ExactVersionDetails } from './revisions';
-import { sameExact, type ExactDocument, type StudioRevision } from './contract';
+import { sameBookDocument, sameExact, type ExactDocument, type StudioRevision } from './contract';
 import type { StudioController, StudioState } from './controller';
 import { HostedSourceConsentView } from './hosted-source-consent-view';
 import type { HostedSourceConsentVisit, SourceConsentState } from './hosted-source-consent';
@@ -138,7 +138,7 @@ export function BookChapterLanguageAssociation({
   const unresolved = controller.hasUnresolvedCommand();
   const busy = sending || state.operation !== null;
   const canonicalDefault = Boolean(
-    source && chapter?.target.kind === 'chapter' && sameExact(source.exact, chapter.target.document),
+    source && chapter?.target.kind === 'chapter' && sameBookDocument(source.exact, chapter.target.document),
   );
   const allowed =
     active &&

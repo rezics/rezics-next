@@ -3,7 +3,6 @@ types:
   wd:Q2620972: 'arco argumental'
   schema:Person: 'persona'
   schema:Organization: 'organización'
-  schema:SoftwareApplication: 'aplicación de software'
   schema:ProductModel: Modelo de dispositivo
   rezics:ReleaseGroup: 'grupo de publicación'
   schema:Place: 'lugar'
@@ -121,7 +120,6 @@ typeDescriptions:
   wd:Q2620972: 'Un tramo narrativo con nombre y orden dentro de una obra, delimitado por números de episodios o capítulos.'
   schema:Person: 'Una persona real identificada en el catálogo, por ejemplo un autor; los personajes ficticios tienen otro tipo.'
   schema:Organization: 'Una organización o grupo acreditado, como una editorial o un estudio.'
-  schema:SoftwareApplication: 'Una aplicación identificable, como un lector; las obras de videojuegos y sus lanzamientos tienen tipos propios.'
   rezics:ReleaseGroup: 'Un grupo de origen identificado por AniDB y vinculado a los archivos que publica. Su identidad se mantiene separada de cada archivo y de cada lanzamiento.'
   schema:Place: 'Un lugar geográfico o construido concreto, distinto de los eventos que se celebran allí.'
   schema:AdministrativeArea: 'Una región administrativa con nombre representada como lugar, distinta de un recinto situado en ella.'

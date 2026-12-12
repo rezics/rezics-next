@@ -286,12 +286,18 @@ export declare function readNativeCollectionScopeIdentity(pool: Pool, input: Ref
 } & {
     work: WorkReceipt;
 }>;
-export declare function authorizeNativeCollectionMetadata(pool: Pool, metadata: NativeCollectionMetadata, context: Options & {
+type CollectionAuthority = Options & {
     access: Access;
     actor: Actor;
     at: AuthoritativeTime;
-}): Promise<{
+};
+export declare function authorizeNativeCollectionMetadata(pool: Pool, metadata: NativeCollectionMetadata, context: CollectionAuthority): Promise<{
     authorized: boolean;
+    work: WorkReceipt;
+}>;
+/** Admission to the Collections surface alone grants no authority over a Collection or its members. */
+export declare function readCollectionGate(pool: Pool, context: CollectionAuthority): Promise<{
+    admitted: boolean;
     work: WorkReceipt;
 }>;
 /** Reduce a COMPLETE bounded canonical group supplied by the admitted Source, never a caller alias hint.

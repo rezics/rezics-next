@@ -82,8 +82,20 @@ function targets(nav: HTMLElement) {
 }
 
 for (const path of [named, id]) {
+  test(`social navigation keeps Tags and the home address without a reading menu at ${path}`, async () => {
+    const visit = { path, hasCatalogue: false, polls: false, current: () => true };
+    await render({ ...visit, view: 'home' });
+    expect(targets(host)).toEqual([`${path}?view=tags`]);
+    expect(host.textContent).not.toContain('Selected works');
+    for (const view of ['tags', 'categories', 'catalogue', 'publications'] as const) {
+      await render({ ...visit, view });
+      expect(targets(host)).toEqual([`${path}?view=tags`, path]);
+      expect(host.querySelector('button')).toBeNull();
+    }
+  });
+
   test(`discussion and reading links keep the scoped public address ${path}`, async () => {
-    const visit = { path, polls: false, current: () => true };
+    const visit = { path, hasCatalogue: true, polls: false, current: () => true };
     await render({ ...visit, view: 'home' });
     const [discussion, reading] = host.querySelectorAll('nav');
     expect(targets(discussion!)).toEqual([`${path}?view=categories`, `${path}?view=tags`]);
@@ -123,7 +135,7 @@ test('return addresses keep the selected public page and clear filters on Home',
 
 test('Polls requires the same live reader and all links recheck their visit before activation', async () => {
   let current = true;
-  const visit = { path: named, view: 'home' as const, polls: true, current: () => current };
+  const visit = { path: named, view: 'home' as const, hasCatalogue: true, polls: true, current: () => current };
   const polls = () => host.querySelector<HTMLAnchorElement>('a[href$="?view=polls"]');
   await render(visit);
   expect(polls()).toBeNull();

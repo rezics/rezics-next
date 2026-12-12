@@ -17,8 +17,10 @@ const { WORK_QUEUES } = await import('../../src/work/queues.ts');
 const { createMembershipWorkPorts, enqueueMembership } = await import('../../src/access/membership-work.ts');
 const { newId, routeOf } = await import('../../src/route/route.ts');
 const { KERNEL_WORK_MODULES } = await import('../support/default-work-modules.ts');
+const { configureTestReceiptKeys, testReceiptKeysEnv } = await import('../support/receipt-keys.ts');
 
 const pool = createPool(process.env.DATABASE_URL!);
+configureTestReceiptKeys(pool);
 const client = await createWorkClient(process.env.DATABASE_URL!);
 const proofs = new Map<
   string,
@@ -63,6 +65,7 @@ function spawnWorker(actor: string, stop = '', fail = false, registry = false, r
     cwd: `${import.meta.dir}/../..`,
     env: {
       ...process.env,
+      ...testReceiptKeysEnv(),
       MEMBERSHIP_ACTOR: actor,
       MEMBERSHIP_STOP: stop,
       MEMBERSHIP_FAIL: fail ? 'yes' : '',
@@ -496,7 +499,7 @@ test('realm membership work authorizes through the installed realm authorize por
       calls.push(context === request ? 'publish:request' : 'publish:other');
       if (input.kind !== 'membership' || input.principal.id !== realmId)
         throw new Error('unexpected realm publication');
-      return { published: true };
+      return { value: { published: true } };
     },
     async terminalize() {
       calls.push('terminalize');
@@ -540,7 +543,7 @@ test('realm membership work authorizes through the installed realm authorize por
   expect(await ports.authorize(realmInput.authorization, realmInput)).toBe(request);
   const held = (await ports.reserve({ accountId: actor, principal: realmInput.principal, key: key() })).value;
   const resolved: LifecycleRequest = await ports.authorize(realmInput.authorization, realmInput);
-  expect(await ports.publish(resolved, realmInput, held, key())).toEqual({ published: true });
+  expect(await ports.publish(resolved, realmInput, held, key())).toEqual({ value: { published: true } });
   expect(calls).toEqual(['authorize:realm-approval', 'authorize:realm-approval', 'publish:request']);
   expect(organizations).toBe(1);
   expect((await inverseRows(actor)).some((row) => row.group_id === realmId)).toBe(true);

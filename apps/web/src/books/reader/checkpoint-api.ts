@@ -1,6 +1,8 @@
 import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';
-import { hostedId, type HostedRead } from './native-api';
+import { chapterTargetInBook, hostedId, hostedTargetSchema, type HostedRead } from './native-api';
+import { nativeBodySource, type NativeBodyTarget } from './languages';
+import { sameBookBody, type BookBodySelection } from './source';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 
 const digest = v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/));
@@ -18,16 +20,39 @@ export const deviceCheckpointResponseSchema = v.strictObject({
   position: v.nullable(v.strictObject({ ...positionFields, revision: v.pipe(v.string(), v.uuid()) })),
 });
 export type DeviceCheckpoint = NonNullable<v.InferOutput<typeof deviceCheckpointResponseSchema>['position']>;
-export const checkpointAddressSchema = v.strictObject({
-  catalogueId: hostedId,
-  publicationRevisionId: hostedId,
-  occurrenceId: hostedId,
-  bodyLanguage: v.exactOptional(bodyLanguage),
-  targetPostId: hostedId,
-  targetRevisionId: hostedId,
-  targetSha256: digest,
-  documentPosition: v.nullable(position),
-});
+/** Checkpoints and both passage stores pin the same chapter with different position payloads. */
+export function readingAddressSchema<const T extends v.ObjectEntries>(extra: T) {
+  const fields = {
+    catalogueId: hostedId,
+    publicationRevisionId: hostedId,
+    occurrenceId: hostedId,
+    bodyLanguage: v.exactOptional(bodyLanguage),
+    targetRevisionId: hostedId,
+    targetSha256: digest,
+    ...extra,
+  };
+  return v.union([
+    v.strictObject({ ...fields, targetPostId: hostedId }),
+    v.pipe(
+      v.strictObject({ ...fields, targetDocumentId: hostedId }),
+      v.check((address) => address.targetDocumentId !== address.catalogueId),
+    ),
+  ]);
+}
+
+export function checkpointBody(address: NativeBodyTarget): BookBodySelection {
+  return {
+    ...('targetDocumentId' in address ? { documentId: address.targetDocumentId } : { postId: address.targetPostId }),
+    revisionId: address.targetRevisionId,
+    sha256: address.targetSha256,
+  };
+}
+
+export function sameReadingTarget(left: NativeBodyTarget, right: NativeBodyTarget) {
+  return sameBookBody(checkpointBody(left), checkpointBody(right));
+}
+
+export const checkpointAddressSchema = readingAddressSchema({ documentPosition: v.nullable(position) });
 const savedAddress = { subjectId: hostedId, revision, address: checkpointAddressSchema };
 const metadata = v.variant('availability', [
   v.strictObject({
@@ -43,7 +68,7 @@ const metadata = v.variant('availability', [
     kind: v.literal('chapter'),
     title: v.pipe(v.string(), v.minLength(1), v.maxLength(256)),
     bodyLanguage: v.exactOptional(bodyLanguage),
-    target: v.strictObject({ threadId: hostedId, postId: hostedId, revisionId: hostedId, sha256: digest }),
+    target: hostedTargetSchema,
   }),
 ]);
 const responseSchema = v.variant('state', [
@@ -65,7 +90,7 @@ export type CheckpointView =
       revision: string;
       address: CheckpointAddress;
       resume:
-        | { availability: 'available'; title: string; targetPostId: string }
+        | ({ availability: 'available'; title: string } & ReturnType<typeof nativeBodySource>)
         | { availability: 'unavailable'; publicContentsHref?: string };
     };
 export const checkpointCommandSchema = v.variant('kind', [
@@ -103,9 +128,8 @@ export async function readHostedCheckpoint(
     metadata.occurrenceId !== address.occurrenceId ||
     (metadata.availability === 'available' &&
       ((address.bodyLanguage !== undefined && metadata.bodyLanguage !== address.bodyLanguage) ||
-        metadata.target.postId !== address.targetPostId ||
-        metadata.target.revisionId !== address.targetRevisionId ||
-        metadata.target.sha256 !== address.targetSha256))
+        !chapterTargetInBook(metadata.target, address.catalogueId) ||
+        !sameBookBody(metadata.target, checkpointBody(address))))
   )
     return { state: 'unavailable' };
   return {
@@ -117,7 +141,7 @@ export async function readHostedCheckpoint(
       address,
       resume:
         metadata.availability === 'available'
-          ? { availability: 'available', title: metadata.title, targetPostId: metadata.target.postId }
+          ? { availability: 'available', title: metadata.title, ...nativeBodySource(metadata.target) }
           : { availability: 'unavailable' },
     },
   };

@@ -12,6 +12,7 @@ import realmRecording from '../kernel/recorded/realm.json';
 import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { subjectHref } from '../subject/subject-href';
+import { communityCurrentClaim } from './community-current-claim';
 import { PatternStory } from './page';
 import { PublicationControls, usePublicationControls } from '../community/publication-controls-view';
 import { pickText } from '@rezics/composition';
@@ -191,6 +192,7 @@ function Example({
   };
   const realm: RealmHome = {
     id: realmRecording.realm.realmId,
+    continuity: communityCurrentClaim,
     title: realmRecording.realm.title,
     visibility: 'public',
     viewer: null,

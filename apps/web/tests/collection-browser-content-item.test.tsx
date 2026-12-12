@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { act, type ReactNode } from 'react';
 import type { CollectionBrowseRecord } from '../src/library/collection-browser';
@@ -12,13 +11,16 @@ test('Collection browser shares item anatomy with honest preview states exact de
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
-  const window = new Window({ url: 'https://rezics.example/en' });
+  const window = new Window({ url: 'https://rezics.example/en', width: 1280, height: 900 });
   window.document.documentElement.lang = 'en';
   const globals = {
     window,
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
+    HTMLAnchorElement: window.HTMLAnchorElement,
+    HTMLDivElement: window.HTMLDivElement,
+    SVGElement: window.SVGElement,
     HTMLInputElement: window.HTMLInputElement,
     HTMLButtonElement: window.HTMLButtonElement,
     Element: window.Element,
@@ -47,38 +49,33 @@ test('Collection browser shares item anatomy with honest preview states exact de
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
   const { browseCollectionTitle, CollectionBrowseList, CollectionCopyMenu } =
     await import('../src/library/collection-browser');
-  const require = createRequire(import.meta.url);
-  const storybook = createRequire(require.resolve('storybook/test'));
-  const { default: userEvent } = await import(storybook.resolve('@testing-library/user-event'));
-  const user = userEvent.setup({ document: window.document });
+  const { within, waitFor } = await import('@testing-library/dom');
+  const { default: userEvent } = await import('@testing-library/user-event');
+  const user = userEvent.setup({ document });
   const { createRoot } = await import('react-dom/client');
   const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } =
     await import('@tanstack/react-router');
   const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() });
   await router.load();
-  const host = window.document.createElement('div');
-  window.document.body.append(host);
-  const root = createRoot(host as unknown as HTMLElement);
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
   const show = (node: ReactNode) =>
     act(async () => root.render(<RouterContextProvider router={router}>{node}</RouterContextProvider>));
   // The shared menu imports its panel on first use, then mounts the controls in a portal.
-  const chooseCopy = async () => {
-    const findCopy = () =>
-      [...window.document.querySelectorAll<HTMLElement>('[role="menuitem"], button')].find(
-        (control) => control.textContent === m.library_collection_copy(),
-      );
-    for (let count = 0; count < 100 && !findCopy(); count++) {
-      await act(async () => {
-        await Bun.sleep(10);
-      });
-    }
-    const copy = findCopy();
-    expect(copy).toBeDefined();
-    await act(async () => user.click(copy!));
+  const chooseCopy = async (trigger: HTMLElement) => {
+    const menu = await within(document.body).findByRole('menu');
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    const copy = within(menu).getByRole('menuitem', { name: m.library_collection_copy() });
+    await act(async () => user.click(copy));
+    await waitFor(() => {
+      expect(within(document.body).queryByRole('menu')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
+    });
   };
   const destinations: string[] = [];
   host.addEventListener('click', (event) => {
-    const anchor = (event.target as HTMLElement).closest('a');
+    const anchor = event.target instanceof Element && event.target.closest('a');
     if (anchor) {
       destinations.push(anchor.getAttribute('href')!);
       event.preventDefault();
@@ -105,7 +102,7 @@ test('Collection browser shares item anatomy with honest preview states exact de
   try {
     setLocale('en', { reload: false });
     await show(<CollectionBrowseList collections={[collection]} layout="rows" menuFor={menuFor} />);
-    const row = host.querySelector('[data-collection-row]')!;
+    const row = host.querySelector<HTMLElement>('[data-collection-row]')!;
     const heading = row.querySelector('h2[data-content-item-slot="title"]')!;
     const primary = row.querySelector('a[data-slot="list-row-link"]')!;
     expect(row.parentElement?.tagName).toBe('UL');
@@ -115,13 +112,15 @@ test('Collection browser shares item anatomy with honest preview states exact de
     expect(row.querySelectorAll('a')).toHaveLength(1);
     expect(row.querySelectorAll('[data-collection-member-count="40"]')).toHaveLength(1);
     expect(row.querySelectorAll('[data-collection-visibility="private"]')).toHaveLength(1);
-    const trigger = row.querySelector('button')!;
-    expect(trigger.getAttribute('aria-label')).toBe(`${m.library_collection_actions()}: ${collection.title}`);
+    const name = `${m.library_collection_actions()}: ${collection.title}`;
+    const trigger = within(row).getByRole('button', { name });
+    expect(trigger.getAttribute('aria-label')).toBe(name);
     expect(trigger.closest('[data-content-item-slot="actions"]')).not.toBeNull();
     expect(trigger.closest('a')).toBeNull();
-    trigger.focus();
+    await act(async () => trigger.focus());
+    expect(document.activeElement).toBe(trigger);
     await act(async () => user.keyboard('{Enter}'));
-    await chooseCopy();
+    await chooseCopy(trigger);
     expect(copied).toEqual([collection.id]);
     expect(destinations).toEqual([]);
 
@@ -144,7 +143,7 @@ test('Collection browser shares item anatomy with honest preview states exact de
     expect(unreadable.querySelector('[data-collection-member-count], [data-collection-visibility]')).toBeNull();
 
     await show(<CollectionBrowseList collections={[collection]} layout="previews" menuFor={menuFor} />);
-    const preview = host.querySelector('[data-collection-preview]')!;
+    const preview = host.querySelector<HTMLElement>('[data-collection-preview]')!;
     expect(preview.parentElement?.tagName).toBe('UL');
     expect(preview.tagName).toBe('LI');
     expect(preview.querySelector('h2')?.textContent).toBe(collection.title);
@@ -165,8 +164,9 @@ test('Collection browser shares item anatomy with honest preview states exact de
     expect(preview.querySelector('a a, a button, button a')).toBeNull();
     await act(async () => user.click(subjects[0]!));
     expect(destinations).toEqual([expectedSubjects[0]!]);
-    await act(async () => user.click(preview.querySelector('button')!));
-    await chooseCopy();
+    const previewTrigger = within(preview).getByRole('button', { name });
+    await act(async () => user.click(previewTrigger));
+    await chooseCopy(previewTrigger);
     expect(copied).toEqual([collection.id, collection.id]);
     expect(destinations).toEqual([expectedSubjects[0]!]);
 

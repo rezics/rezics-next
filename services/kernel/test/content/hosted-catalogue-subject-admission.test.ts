@@ -3,6 +3,7 @@ import { fromPlainText } from '@rezics/document';
 import * as reads from '../../src/content/reads.ts';
 import readChain from '../../src/content/read-chain.sql';
 import type { HostedSubjectCatalogueItem } from '../../src/content/hosted-catalogue-subject-model.ts';
+import { anchorRoute, routeOf } from '../../src/route/route.ts';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 import { observeSql } from './support/sql-observer.ts';
 
@@ -43,15 +44,33 @@ beforeAll(async () => {
     labels: { en: 'Hosted Books' },
   });
   const createBook = async (visibility: 'published' | 'protected'): Promise<Book> => {
-    const { thread } = await f.native.command('/v1/threads', {
-      title: `${visibility} Subject Book`,
-      body: fromPlainText('Catalogue opening'),
-      licence: 'MIT',
-      subjectIds: [subject],
-      placeId: f.native.realm.realmId,
-      visibility,
-    });
-    await f.projectSubjectThread(thread.id);
+    // Exercise same-route direct references without delivering any Thread projection.
+    const route = routeOf(subject);
+    let key: string | undefined;
+    for (let attempt = 0; attempt < 2_000_000; attempt++) {
+      const candidate = crypto.randomUUID();
+      const identity = `${f.native.author.actor.accountId}\ncontent.thread.create\n${candidate}`;
+      if (anchorRoute(f.native.system.routeKey, identity) === route) {
+        key = candidate;
+        break;
+      }
+    }
+    if (!key) throw new Error('Failed to select the direct Subject route');
+    const created = await f.native.call(
+      'POST',
+      '/v1/threads',
+      {
+        title: `${visibility} Subject Book`,
+        body: fromPlainText('Catalogue opening'),
+        licence: 'MIT',
+        subjectIds: [subject],
+        placeId: f.native.realm.realmId,
+        visibility,
+      },
+      { key },
+    );
+    expect(created.status, JSON.stringify(created.value)).toBe(201);
+    const { thread } = created.value;
     const occurrenceId = f.newOccurrenceIdFor(thread.firstPost.id);
     const structure = await f.native.command('/v1/hostedCatalogues', {
       postId: thread.firstPost.id,
@@ -93,7 +112,7 @@ beforeAll(async () => {
       sourceRevisionId: book.structureRevisionId,
       threadId: book.threadId,
     }))
-    .sort((left, right) => left.catalogueId.localeCompare(right.catalogueId));
+    .sort((left, right) => left.threadId.localeCompare(right.threadId));
   observer = observeSql(f.native.pool);
   getSubjectBooks = (query = '') =>
     f.native.call('GET', `/v1/subjects/${subject}/hostedCatalogues${query}`, undefined, { anonymous: true });

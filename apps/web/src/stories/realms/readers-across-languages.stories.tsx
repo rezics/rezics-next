@@ -3,6 +3,7 @@ import { pickText } from '@rezics/composition';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
+  interfaceCharacters,
   interfaceRealmId,
   interfaceRealmAddress,
   interfaceRealmTitle,
@@ -196,8 +197,30 @@ export const Categories: Story = {
     await expect(await view.findByRole('button', { name: m.board_start_thread() })).toBeVisible();
     await expect(view.getByRole('button', { name: m.rw_realm_public_reading() })).toBeVisible();
     const categories = within(await view.findByRole('region', { name: m.character_person_characters() }));
-    const character = await categories.findByRole('link', { name: 'The fox' });
-    await expect(character).toHaveAttribute('href', expect.stringContaining('/discussion'));
+    const list = await categories.findByRole('list', { name: m.character_person_characters() });
+    const links = within(list).getAllByRole('link');
+    const { items } = interfaceCharacters(getLocale());
+    await expect(links).toHaveLength(5);
+    for (const [index, { summary }] of items.entries()) {
+      const character = links[index]!;
+      const name = summary.label.value;
+      await expect(character).toHaveAccessibleName(name);
+      await expect(character).toHaveAccessibleDescription(m.subject_discussion());
+      await expect(within(list).getAllByText(name)).toHaveLength(1);
+      const destination = new URL(character.getAttribute('href')!, 'https://rezics.test');
+      await expect(destination.pathname).toContain(`/subjects/${summary.id}/`);
+      await expect(destination.pathname).toMatch(/\/discussion$/);
+      await expect(destination.searchParams.get('realm')).toBe(interfaceRealmId);
+      await expect(destination.searchParams.get('via')).toContain(`node=characters#realm-character-${summary.id}`);
+      await expect(character.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    }
+    await expect(list.querySelector('[data-slot="cover"]')).toBeNull();
+    await expect(getComputedStyle(list).overflowY).toBe('visible');
+    const bounds = list.getBoundingClientRect();
+    for (const title of within(list).getAllByRole('heading', { level: 3 })) {
+      await expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth + 1);
+      await expect(title.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right);
+    }
     const latest = within(view.getByRole('region', { name: m.rw_discover_latest() }));
     await expect(latest.getByRole('link', { name: interfaceThreadTitle })).toBeVisible();
     await expect(latest.getByRole('link', { name: m.rw_discover_all() })).toHaveAttribute(
@@ -208,6 +231,36 @@ export const Categories: Story = {
     await expect(view.queryByRole('region', { name: m.realm_published_heading() })).toBeNull();
     await expect(view.getByRole('link', { name: m.realm_view_categories() })).toHaveAttribute('aria-current', 'page');
     await expect(await view.findByRole('button', { name: m.realm_join() })).toBeVisible();
+  },
+};
+
+export const OpenCharacterDiscussion: Story = {
+  tags: ['!dev', 'interaction'],
+  render: () => <PageStory visitor="Signed Out" path={`${realmPath}?view=categories`} />,
+  play: async (context) => {
+    const view = await realmHome(context);
+    const list = await view.findByRole('list', { name: m.character_person_characters() });
+    const links = within(list).getAllByRole('link');
+    links[0]!.focus();
+    await expect(links[0]).toHaveFocus();
+    for (const link of links.slice(1, 4)) {
+      await userEvent.tab();
+      await expect(link).toHaveFocus();
+    }
+    const { summary } = interfaceCharacters(getLocale()).items[3]!;
+    await expect(links[3]).toHaveAccessibleName(summary.label.value);
+    await userEvent.keyboard('{Enter}');
+    const canvas = within(context.canvasElement);
+    const contextLine = await canvas.findByText(
+      m.subject_community_context_current({
+        subject: summary.label.value,
+        place: `${m.realm_resource_label()} · ${interfaceRealmTitle}`,
+      }),
+    );
+    await expect(contextLine).toHaveAttribute('data-context-subject-id', summary.id);
+    await expect(contextLine).toHaveAttribute('data-context-place-id', interfaceRealmId);
+    const overview = canvas.getByRole('link', { name: summary.label.value });
+    await expect(overview).toHaveAttribute('href', expect.stringContaining(`realm=${interfaceRealmId}`));
   },
 };
 
@@ -308,14 +361,21 @@ export const Member: Story = {
     const bell = await view.findByRole('button', { name: m.realm_follow_notifications() });
     const portal = within(context.canvasElement.ownerDocument.body);
     await userEvent.click(bell);
-    await userEvent.click(await portal.findByText(m.realm_follow_discussion_notifications(), { exact: true }));
+    const menu = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches
+      ? await portal.findByRole('dialog', { name: m.realm_follow_notifications() })
+      : await portal.findByRole('menu');
+    await userEvent.click(within(menu).getByText(m.realm_follow_discussion_notifications(), { exact: true }));
     const notifications = within(
       await portal.findByRole('dialog', { name: m.realm_follow_discussion_notifications() }),
     );
     await userEvent.click(await notifications.findByRole('button', { name: m.board_watch_start() }));
     await expect(await notifications.findByRole('button', { name: m.board_watch_stop() })).toBeEnabled();
+    await waitFor(() => expect(menu).not.toBeInTheDocument());
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(view.getByRole('button', { name: m.realm_follow_notifications() })).toHaveFocus());
+    await waitFor(() => {
+      expect(portal.queryByRole('dialog')).toBeNull();
+      expect(view.getByRole('button', { name: m.realm_follow_notifications() })).toHaveFocus();
+    });
   },
 };
 
@@ -556,7 +616,10 @@ export const DiscussionVisit: Story = {
   play: async (context) => {
     const canvas = within(context.canvasElement);
     const view = await realmHome(context);
-    await userEvent.click(view.getByRole('link', { name: interfaceThreadTitle }));
+    const thread = view.getByRole('link', { name: interfaceThreadTitle });
+    const home = `/${getLocale()}${realmPath}`;
+    await expect(new URL(thread.getAttribute('href')!, document.baseURI).searchParams.get('placeReturn')).toBe(home);
+    await userEvent.click(thread);
     await expect(await canvas.findByRole('heading', { level: 1, name: interfaceThreadTitle })).toBeVisible();
     const opening = context.canvasElement.querySelector('[data-block-id="translation-question"]');
     await expect(opening).toHaveTextContent('Which translation would you read again?');

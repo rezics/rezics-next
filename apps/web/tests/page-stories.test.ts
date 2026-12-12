@@ -23,6 +23,10 @@ const pages = ['home', 'subject', 'missing-subject', 'shell', 'thread', 'search'
 const visitors = ['Signed In', 'Signed Out'] as const;
 type StoryIndexEntry = { id: string; importPath: string; name: string; type: string };
 // Public story IDs survive catalogue moves and changes to reader-facing story names.
+const emptySearchStories = {
+  'Signed In': 'pages-discovery-search--member-no-results',
+  'Signed Out': 'pages-discovery-search--no-results',
+} satisfies Record<(typeof visitors)[number], string>;
 const pageStories: Record<string, Record<string, string>> = {
   home: { 'Signed In': 'pages-discovery-home--signed-in', 'Signed Out': 'pages-discovery-home--signed-out' },
   subject: { 'Signed In': 'pages-subjects-subject--signed-in', 'Signed Out': 'pages-subjects-subject--signed-out' },
@@ -36,7 +40,7 @@ const pageStories: Record<string, Record<string, string>> = {
     'Signed Out': 'pages-community-thread-conversation--signed-out-discussion',
   },
   search: { 'Signed In': 'pages-discovery-search--signed-in', 'Signed Out': 'pages-discovery-search--signed-out' },
-  'search-empty': { 'Signed Out': 'pages-discovery-search--no-results' },
+  'search-empty': emptySearchStories,
   offer: {
     'Signed In': 'pages-commerce-offer--signed-in',
     'Signed Out': 'pages-commerce-offer--signed-out',
@@ -190,7 +194,7 @@ function storyUrl(origin: string, storyId: string, locale: string) {
 }
 
 function pageNameFor(entry: StoryIndexEntry): string {
-  if (entry.id === 'pages-discovery-search--no-results') return 'search-empty';
+  if (Object.values(emptySearchStories).includes(entry.id)) return 'search-empty';
   const file = basename(entry.importPath, '.stories.tsx');
   if (file === 'home-feed') return 'home';
   if (file === 'thread-page') return 'thread';
@@ -251,6 +255,16 @@ async function englishTextHits(page: Page, story: string, locale: string, own: R
         (exception) => exception.story === story && exception.locale === locale && exception.text === text,
       ),
   );
+}
+
+async function expectEmptySearch(page: Page, story: string, own: Record<string, string>) {
+  const { query } = await Bun.file(join(recorded, 'search-empty.json')).json();
+  const dialog = page.getByRole('dialog', { name: own.search_label, exact: true });
+  const results = dialog.getByRole('region', { name: own.search_results, exact: true });
+  expect(await dialog.getByRole('combobox', { name: own.search_label, exact: true }).inputValue()).toBe(query);
+  await results.getByRole('status').getByRole('heading', { name: own.search_no_results, exact: true }).waitFor();
+  const recovery = results.getByRole('link', { name: own.search_empty_book_family, exact: true });
+  expect(await recovery.count()).toBe(story === emptySearchStories['Signed In'] ? 1 : 0);
 }
 
 async function expectHomeCardsWithoutTypeLines(page: Page, story: string, locale: string) {
@@ -705,6 +719,7 @@ test(
             expect(await page.evaluate(() => document.documentElement.lang)).toBe(locale);
             const own = await Bun.file(join(app, 'messages', `${locale}.json`)).json();
             if (name === 'home') await expectHomeCardsWithoutTypeLines(page, entry.id, locale);
+            if (name === 'search-empty') await expectEmptySearch(page, entry.id, own);
             expect(await page.getByRole('navigation', { name: own.shell_navigation, exact: true }).count()).toBe(1);
             const heading = main.getByRole('heading', { level: 1 }).first();
             await heading.waitFor();
@@ -800,6 +815,7 @@ test(
               const own = await Bun.file(join(app, 'messages', `${locale}.json`)).json();
               const hits = await englishTextHits(page, entry.id, locale, own);
               if (pageName === 'home') await expectHomeCardsWithoutTypeLines(page, entry.id, locale);
+              if (pageName === 'search-empty') await expectEmptySearch(page, entry.id, own);
               return hits.map((text) => `${entry.id}, ${locale}, ${text}`);
             } finally {
               await context.close();

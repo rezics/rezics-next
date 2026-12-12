@@ -112,6 +112,14 @@ test('installed preparation uses one authenticated generated GET and retains one
       kind: 'denied',
     });
   }
+  const source = await shape();
+  for (const contextId of [null, undefined, '']) {
+    const preparation = { ...source, realm: { ...source.realm, contextId } };
+    const unconfigured = nativeClient(() => Response.json({ preparation }));
+    expect(await readPublicationPreparation(unconfigured, 'Bearer curator', { realmId, subjectId })).toEqual({
+      kind: 'denied',
+    });
+  }
   status = 503;
   expect(await readPublicationPreparation(client, 'Bearer curator', { realmId, subjectId })).toEqual({
     kind: 'unavailable',

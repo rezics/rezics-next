@@ -71,13 +71,23 @@ BEGIN
       RAISE EXCEPTION 'Hosted ordered title tombstones require an existing title' USING ERRCODE='23514';
     END IF;
     -- Serialize all new payload rows against the native terminal marker.
-    PERFORM 1 FROM content.hosted_catalogue catalogue
-    JOIN content.post post
-      ON post.route=catalogue.route AND post.post_id=catalogue.catalogue_id AND post.thread_id=catalogue.thread_id
-    WHERE catalogue.route=NEW.route AND catalogue.catalogue_id=NEW.catalogue_id
-      AND NOT ((post.availability='erased' AND post.purge_started_at IS NOT NULL)
-        OR (post.availability='available' AND post.visibility='published' AND post.author_erased))
-    FOR SHARE OF post;
+    IF EXISTS (
+      SELECT FROM content.hosted_catalogue
+      WHERE route=NEW.route AND catalogue_id=NEW.catalogue_id AND thread_id IS NULL
+    ) THEN
+      PERFORM 1 FROM content.manuscript opening
+      WHERE opening.route=NEW.route AND opening.catalogue_id=NEW.catalogue_id
+        AND opening.document_id=NEW.catalogue_id AND opening.availability='available' AND NOT opening.author_erased AND opening.visibility<>'taken_down'
+      FOR SHARE OF opening;
+    ELSE
+      PERFORM 1 FROM content.hosted_catalogue catalogue
+      JOIN content.post post
+        ON post.route=catalogue.route AND post.post_id=catalogue.catalogue_id AND post.thread_id=catalogue.thread_id
+      WHERE catalogue.route=NEW.route AND catalogue.catalogue_id=NEW.catalogue_id
+        AND NOT ((post.availability='erased' AND post.purge_started_at IS NOT NULL)
+          OR (post.availability='available' AND post.visibility='published' AND post.author_erased))
+      FOR SHARE OF post;
+    END IF;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'Hosted ordered payload cannot be inserted after terminal authority' USING ERRCODE='23514';
     END IF;
@@ -102,13 +112,23 @@ BEGIN
         RAISE EXCEPTION 'Hosted ordered payload permits only one-way title redaction' USING ERRCODE='23514';
       END IF;
     END IF;
-    PERFORM 1 FROM content.hosted_catalogue catalogue
-    JOIN content.post post
-      ON post.route=catalogue.route AND post.post_id=catalogue.catalogue_id AND post.thread_id=catalogue.thread_id
-    WHERE catalogue.route=OLD.route AND catalogue.catalogue_id=OLD.catalogue_id
-      AND ((post.availability='erased' AND post.purge_started_at IS NOT NULL)
-        OR (post.availability='available' AND post.visibility='published' AND post.author_erased))
-    FOR UPDATE OF post;
+    IF EXISTS (
+      SELECT FROM content.hosted_catalogue
+      WHERE route=OLD.route AND catalogue_id=OLD.catalogue_id AND thread_id IS NULL
+    ) THEN
+      PERFORM 1 FROM content.manuscript opening
+      WHERE opening.route=OLD.route AND opening.catalogue_id=OLD.catalogue_id
+        AND opening.document_id=OLD.catalogue_id AND opening.availability='erased'
+      FOR UPDATE OF opening;
+    ELSE
+      PERFORM 1 FROM content.hosted_catalogue catalogue
+      JOIN content.post post
+        ON post.route=catalogue.route AND post.post_id=catalogue.catalogue_id AND post.thread_id=catalogue.thread_id
+      WHERE catalogue.route=OLD.route AND catalogue.catalogue_id=OLD.catalogue_id
+        AND ((post.availability='erased' AND post.purge_started_at IS NOT NULL)
+          OR (post.availability='available' AND post.visibility='published' AND post.author_erased))
+      FOR UPDATE OF post;
+    END IF;
     IF NOT FOUND THEN
       RAISE EXCEPTION 'Hosted ordered title disposition requires terminal native authority' USING ERRCODE='23514';
     END IF;

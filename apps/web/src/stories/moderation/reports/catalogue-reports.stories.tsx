@@ -8,6 +8,8 @@ import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
 import { queueViewports } from '../queues/fixtures';
 import { m } from '../../../paraglide/messages.js';
+import { localizeHref } from '../../../paraglide/runtime.js';
+import { workbenchQueueHref, workbenchSearch } from '../../../moderation/workbench-queue/scope';
 
 const subjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000301';
 const otherSubjectId = '0192f3a0-6c1e-7b2a-9d4e-000000000302';
@@ -66,15 +68,18 @@ function LoadedStory({ args }: { args: CatalogueReportsViewProps }) {
             : {
                 ...previous,
                 selectedId,
-                subject: {
-                  state: 'loaded',
-                  subject: {
-                    id: report.target.id,
-                    label: 'The bridges of the north coast',
-                    description: null,
-                    type: 'schema:Book',
-                  },
-                },
+                subject:
+                  report.target.id === subjectId
+                    ? loaded.subject
+                    : {
+                        state: 'loaded',
+                        subject: {
+                          id: report.target.id,
+                          label: 'The bridges of the north coast',
+                          description: null,
+                          type: 'schema:Book',
+                        },
+                      },
                 action: { state: 'idle' },
               },
         );
@@ -153,18 +158,28 @@ export const Loaded: Story = {
   tags: ['interaction'],
   render: (args) => <LoadedStory args={args} />,
   play: async ({ canvasElement, args }) => {
-    const view = within(canvasElement);
-    const selection = view.getByRole('button', { name: new RegExp(otherSubjectId) });
+    const main = await within(canvasElement).findByRole('main');
+    const view = within(main);
+    const list = within(await view.findByRole('navigation', { name: m.moderation_reports_tab() }));
+    await expect(view.getByRole('link', { name: m.moderation_workbench_catalogue() })).toHaveAttribute(
+      'href',
+      localizeHref(workbenchQueueHref(workbenchSearch({ scope: 'catalogue' }))),
+    );
+    const selection = list.getByRole('button', { name: new RegExp(otherSubjectId), pressed: false });
     selection.focus();
     await userEvent.keyboard('{Enter}');
     const submission = within(view.getByRole('article', { name: m.moderation_queue_submission() }));
     await expect(submission.getByRole('heading', { name: m.report_spam() })).toHaveFocus();
+    await expect(selection).toHaveAttribute('aria-pressed', 'true');
     await expect(submission.getByText('Repeated promotional content.')).toBeVisible();
+    await expect(submission.getByText('The bridges of the north coast')).toBeVisible();
     await expect(submission.queryByRole('textbox')).toBeNull();
     await userEvent.click(view.getByRole('button', { name: m.rw_casework_back_to_list() }));
     await expect(selection).toHaveFocus();
-    await userEvent.click(view.getByRole('button', { name: new RegExp(subjectId) }));
-    await userEvent.click(view.getByRole('button', { name: m.moderation_dismiss() }));
+    await userEvent.click(list.getByRole('button', { name: new RegExp(subjectId), pressed: false }));
+    await expect(submission.getByText('Night Train — illustrated edition')).toBeVisible();
+    await expect(submission.getByText(reports[0]!.evidence!)).toBeVisible();
+    await userEvent.click(submission.getByRole('button', { name: m.moderation_dismiss() }));
     await expect(view.getByRole('region', { name: m.decision_current_outcome() })).toHaveTextContent(
       m.moderation_dismissed(),
     );

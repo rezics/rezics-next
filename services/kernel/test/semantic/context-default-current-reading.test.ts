@@ -1434,10 +1434,13 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   expect(originalLink.type).toBe(LINKS_CHANGED);
   const locatorEffect = createSemanticLocatorEffect(f.pool);
   const canonicalEffect = createCanonicalGenerationWakeEffect(f.pool);
+  const canonicalInput = canonicalEffect.coordinateInput;
+  if (!canonicalEffect.types.includes(LINKS_CHANGED) || !canonicalInput?.types.includes(LINKS_CHANGED))
+    throw new Error('Canonical generation must accept link changes by coordinate');
   const effects = registerEffects(
     [
       { ...locatorEffect, types: [LINKS_CHANGED, SEMANTIC_LOCATOR_SCHEDULED] },
-      { ...canonicalEffect, types: [LINKS_CHANGED] },
+      { ...canonicalEffect, types: [LINKS_CHANGED], coordinateInput: { ...canonicalInput, types: [LINKS_CHANGED] } },
     ],
     f.pool,
   );

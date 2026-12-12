@@ -96,14 +96,16 @@ export function RealmDiscussions({ realmId, search }: { realmId: string; search:
               <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
               <span className="wrap-anywhere">{page.realmTitle}</span>
             </a>
-            <a
-              href={realmViewHref(home, 'categories')}
-              data-history-return-key="characters"
-              className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'pointer-coarse:min-h-11' })}
-            >
-              <UsersRound aria-hidden="true" />
-              {m.character_person_characters()}
-            </a>
+            {page.hasCatalogue ? (
+              <a
+                href={realmViewHref(home, 'categories')}
+                data-history-return-key="characters"
+                className={buttonVariants({ variant: 'ghost', size: 'sm', className: 'pointer-coarse:min-h-11' })}
+              >
+                <UsersRound aria-hidden="true" />
+                {m.character_person_characters()}
+              </a>
+            ) : null}
           </nav>
         ) : null}
         <div className="flex flex-wrap items-center justify-between gap-3">

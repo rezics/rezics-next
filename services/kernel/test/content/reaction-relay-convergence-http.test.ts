@@ -1,6 +1,8 @@
 import { afterAll, expect, test } from 'bun:test';
 import { partitionOf, routeOf, newId } from '../../src/route/route.ts';
+import { encodeReceiptKey, receiptKeysFor } from '../../src/command/receipt-key.ts';
 import { createReactionCountEffect } from '../../src/content/reaction-projection.ts';
+import { readCommittedProjectionEnvelope, type CloudEvent, type Envelope } from '../../src/events/log.ts';
 import { seedGovernanceAuthority } from './support/disclosure-fixtures.ts';
 import {
   comparePosition,
@@ -14,7 +16,6 @@ import {
   type ReactionRelayBase,
   type ReactionTarget,
   type ReactionWorkRuntime,
-  type ReactionEventCapture,
 } from './reaction-relay-convergence-fixture.ts';
 
 let base: ReactionRelayBase | undefined;
@@ -37,15 +38,11 @@ type PostsRead = {
   reactionsAsOf: Position | null;
 };
 type CommittedChange = Readonly<{
-  actor: NativePerson;
-  targetId: string;
   targetPartition: number;
   targetPosition: Position;
-  sourcePosition: Position;
-  relayBefore: Position | null;
-  capture: ReactionEventCapture;
-  envelope: Awaited<ReturnType<ReactionEventCapture['read']>>['envelope'];
-  event: Awaited<ReturnType<ReactionEventCapture['read']>>['event'];
+  receiptKey: string;
+  envelope: Envelope;
+  event: CloudEvent;
   eventSeq: number;
 }>;
 
@@ -124,15 +121,15 @@ async function commitWhilePaused(
   targetId: string,
   path: string,
   kind: 'like' | 'love' | null,
+  key: string = crypto.randomUUID(),
 ): Promise<CommittedChange> {
-  const capture = await runtime.captureBeforeWrite(actor.accountId);
   const targetRoute = routeOf(targetId);
   if (targetRoute === null) throw new Error('Reaction target is not routed');
   const targetPartition = partitionOf(targetRoute);
   const targetPosition = await runtime.partitionPosition(targetPartition);
   const sourcePartition = partitionOf(routeOf(actor.accountId)!);
   const relayBefore = await runtime.relayCheckpoint(sourcePartition);
-  const key = crypto.randomUUID();
+  const before = await runtime.partitionPosition(sourcePartition);
   const response = await base.call(kind === null ? 'DELETE' : 'PUT', path, {
     bearer: actor.bearer,
     key,
@@ -141,27 +138,42 @@ async function commitWhilePaused(
   expect(response.response.status).toBe(kind === null ? 204 : 200);
   if (kind !== null) expect(response.value).toEqual({ kind });
   else expect(response.text).toBe('');
-  const { envelope, event, eventSeq } = await capture.read();
+  const sourcePosition = await runtime.partitionPosition(sourcePartition);
+  // Previously enqueued work can still append to the actor partition while relay admission is paused.
+  const command = kind === null ? 'content.reaction.clear' : 'content.reaction.set';
+  const receiptKey = encodeReceiptKey(
+    receiptKeysFor(runtime.pool),
+    command,
+    { kind: 'account', id: actor.accountId },
+    key,
+  );
+  const { rows } = await runtime.pool.query<Position>(
+    `SELECT epoch, position::text AS position FROM core.receipt
+       WHERE partition_no=$1 AND principal_kind='account' AND principal_id=$2
+         AND command_kind=$3 AND idempotency_key=$4`,
+    [sourcePartition, actor.accountId, command, receiptKey],
+  );
+  expect(rows).toHaveLength(1);
+  const receipt = rows[0]!;
+  expect(comparePosition(receipt, before)).toBeGreaterThan(0);
+  const envelope = await readCommittedProjectionEnvelope(
+    runtime.pool,
+    { partition: sourcePartition, epoch: receipt.epoch, position: BigInt(receipt.position) },
+    1,
+  );
+  if (!envelope) throw new Error('Missing reaction envelope at the committed receipt position');
+  expect(envelope.events).toHaveLength(1);
+  const event = envelope.events[0]!;
+  expect(event.subject).toBe(targetId);
   expect(envelope.partition).toBe(sourcePartition);
   expect(event.type).toBe('com.rezics.content.reaction.changed.v1');
   expect(event.data).toMatchObject({ actorId: actor.accountId, targetId, kind });
-  const sourcePosition = await runtime.partitionPosition(sourcePartition);
-  expect(sourcePosition).toEqual({ epoch: envelope.epoch, position: envelope.position.toString() });
+  expect(receipt).toEqual({ epoch: envelope.epoch, position: envelope.position.toString() });
+  expect(sourcePosition).toEqual(receipt);
   expect(await runtime.relayCheckpoint(sourcePartition)).toEqual(relayBefore);
   expect(targetPartition).not.toBe(sourcePartition);
   expect(await runtime.partitionPosition(targetPartition)).toEqual(targetPosition);
-  return {
-    actor,
-    targetId,
-    targetPartition,
-    targetPosition,
-    sourcePosition,
-    relayBefore,
-    capture,
-    envelope,
-    event,
-    eventSeq,
-  };
+  return { targetPartition, targetPosition, receiptKey, envelope, event, eventSeq: 0 };
 }
 
 async function waitForChanges(runtime: ReactionWorkRuntime, changes: readonly CommittedChange[]): Promise<void> {
@@ -505,32 +517,21 @@ test.serial(
     // A changed semantic intent conflicts before changing the actor slot, receipt, event or public aggregate.
     const guardedPath = `/v1/threads/${guarded.threadId}/reaction`;
     const guardedKey = crypto.randomUUID();
-    const capture = await runtime.captureBeforeWrite(base.other.accountId);
-    const accepted = await base.call('PUT', guardedPath, {
-      bearer: base.other.bearer,
-      key: guardedKey,
-      body: { kind: 'like' },
-    });
-    expect(accepted.response.status).toBe(200);
-    const guardedEvent = await capture.read();
-    await waitForChanges(runtime, [
-      {
-        actor: base.other,
-        targetId: guarded.threadId,
-        targetPartition: partitionOf(guarded.threadRoute),
-        targetPosition: await runtime.partitionPosition(partitionOf(guarded.threadRoute)),
-        sourcePosition: await runtime.partitionPosition(guardedEvent.envelope.partition),
-        relayBefore: null,
-        capture,
-        ...guardedEvent,
-      },
-    ]);
-    const beforeConflict = await snapshotReactionOperation(
-      base.system.database.pool,
-      base.other.accountId,
+    const guardedEvent = await commitWhilePaused(
+      base,
+      runtime,
+      base.other,
       guarded.threadId,
+      guardedPath,
+      'like',
       guardedKey,
     );
+    await waitForChanges(runtime, [guardedEvent]);
+    const guardedActorId = base.other.accountId;
+    const snapshotGuarded = () =>
+      snapshotReactionOperation(pool, guardedActorId, guarded.threadId, guardedEvent.receiptKey);
+    const beforeConflict = await snapshotGuarded();
+    expect(beforeConflict.receipt).toHaveLength(1);
     const conflict = await base.call('PUT', guardedPath, {
       bearer: base.other.bearer,
       key: guardedKey,
@@ -538,9 +539,7 @@ test.serial(
     });
     expect(conflict.response.status).toBe(422);
     expect(conflict.value).toMatchObject({ code: 'idempotency_conflict', effect_status: 'not_applied' });
-    expect(
-      await snapshotReactionOperation(base.system.database.pool, base.other.accountId, guarded.threadId, guardedKey),
-    ).toEqual(beforeConflict);
+    expect(await snapshotGuarded()).toEqual(beforeConflict);
 
     const standing = await base.system.database.pool.query<{ valid: string }>(
       `SELECT valid::text AS valid FROM access.resource_role_grant
@@ -575,9 +574,7 @@ test.serial(
     expect(deniedReplay.response.status).toBe(403);
     expect(deniedReplay.value).toMatchObject({ code: 'forbidden', effect_status: 'not_applied' });
     expect(deniedReplay.text).not.toContain('"kind":"like"');
-    expect(
-      await snapshotReactionOperation(base.system.database.pool, base.other.accountId, guarded.threadId, guardedKey),
-    ).toEqual(beforeConflict);
+    expect(await snapshotGuarded()).toEqual(beforeConflict);
     await base.command('POST', '/v1/roleGrants', roleBody, {
       bearer: base.governance.bearer,
       expectedStatus: 201,
@@ -589,9 +586,7 @@ test.serial(
     });
     expect(restoredReplay.response.status).toBe(200);
     expect(restoredReplay.value).toEqual({ kind: 'like' });
-    expect(
-      await snapshotReactionOperation(base.system.database.pool, base.other.accountId, guarded.threadId, guardedKey),
-    ).toEqual(beforeConflict);
+    expect(await snapshotGuarded()).toEqual(beforeConflict);
     const guardedCounts = await getThread(base, guarded, base.other.bearer);
     expect(guardedCounts.response.status).toBe(200);
     expect((guardedCounts.value as ThreadRead).thread.reactions).toEqual({ like: 1 });

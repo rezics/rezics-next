@@ -1,8 +1,10 @@
 import { productionActions } from '../support/production-actions.ts';
+import { actionCatalogue } from '../../src/http/request.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { compileViewerActionBindings } from '../../src/access/viewer-actions.ts';
+import { routeOf } from '../../src/route/route.ts';
 import { readRealmDiscoveryEntryBatch } from '../../src/community/realm-discovery-entry.ts';
 import { realmViewerActionResource } from '../../src/community/realm-read.ts';
 import {
@@ -41,12 +43,11 @@ test('Realm discovery admits UUID entry before address claim and retires stale o
   const { realm } = await call('POST', '/v1/realms', {
     title: 'Native community',
     visibility: 'public',
-    contextId: GLOBAL_CONTEXT,
   });
   const path = `/v1/realms/${realm.realmId}`;
   const runtime = {
     resources: new Map([['community.realm', realmViewerActionResource]]),
-    bindings: compileViewerActionBindings(system.kernel.routes),
+    bindings: compileViewerActionBindings(system.kernel.routes, actionCatalogue(system.kernel)),
   };
   const read = () =>
     readRealmDiscoveryEntryBatch(
@@ -59,11 +60,25 @@ test('Realm discovery admits UUID entry before address claim and retires stale o
   const initial = (await read()).get(realm.realmId)!;
   expect(initial.presentation.identity).toEqual({ kind: 'realm', id: realm.realmId, name: realm.title });
   expect(initial.destination).toEqual({ kind: 'realm', realmId: realm.realmId, address: null });
+  expect(realm.contextId).toBeNull();
+  expect(initial.actions).toMatchObject({ status: 'available' });
+  if (initial.actions.status !== 'available') throw new Error('Missing native viewer advice');
+  expect(initial.actions.viewerActions.some(({ action }) => action === 'realm:publish')).toBe(false);
   const address = `entry_${crypto.randomUUID().replaceAll('-', '')}`;
   const { realm: addressed } = await call('PUT', `${path}/address`, { address }, realm.headRevisionId);
-  expect((await read()).get(realm.realmId)?.destination).toEqual({ kind: 'realm', realmId: realm.realmId, address });
+  const named = (await read()).get(realm.realmId)!;
+  expect(named.destination).toEqual({ kind: 'realm', realmId: realm.realmId, address });
+  expect(addressed.contextId).toBeNull();
+  const { realm: configured } = await call('PATCH', path, { contextId: GLOBAL_CONTEXT }, addressed.headRevisionId);
+  const enabled = (await read()).get(realm.realmId)!;
+  expect(enabled.binding).not.toBe(named.binding);
+  if (enabled.actions.status !== 'available') throw new Error('Missing configured viewer advice');
+  expect(enabled.actions.viewerActions).toContainEqual({
+    action: 'realm:publish',
+    operations: expect.arrayContaining(['publication.publish', 'publication.prepare']),
+  });
   const replacement = `${address}x`;
-  const { realm: renamed } = await call('PUT', `${path}/address`, { address: replacement }, addressed.headRevisionId);
+  const { realm: renamed } = await call('PUT', `${path}/address`, { address: replacement }, configured.headRevisionId);
   expect((await read()).get(realm.realmId)?.destination).toEqual({
     kind: 'realm',
     realmId: realm.realmId,
@@ -98,3 +113,55 @@ test('Realm discovery admits UUID entry before address claim and retires stale o
   );
   expect((await read()).has(realm.realmId)).toBe(false);
 }, 120000);
+
+test('viewer actions withhold governance on an orphaned Realm despite retained direct grants', async () => {
+  const { realm } = await call('POST', '/v1/realms', {
+    title: 'Independent manager',
+    visibility: 'public',
+    contextId: GLOBAL_CONTEXT,
+  });
+  const id = realm.realmId as string;
+  const route = routeOf(id)!;
+  const manager = system.actors.other;
+  await call('POST', '/v1/grants', {
+    resource: { route, id },
+    subject: { kind: 'account', id: manager.actor.accountId },
+    actions: ['realm:manage', 'realm:publish'],
+    valid: '(,)',
+  });
+  const advice = async () => {
+    const response = await system.kernel.handle(
+      new Request('https://content.test/v1/viewerActions', {
+        method: 'POST',
+        headers: { authorization: `Bearer ${manager.bearer}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ resources: [{ type: 'community.realm', id }] }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    const { resources } = await response.json();
+    const entries = resources[0].viewerActions as { action: string; operations: string[] }[];
+    expect(entries.find(({ action }) => action === 'realm:read')?.operations).toContain('realm.get');
+    return new Map(entries.map(({ action, operations }) => [action, operations] as const));
+  };
+  const writable = async () => {
+    const actions = await advice();
+    expect(actions.get('realm:manage')).toEqual(expect.arrayContaining(['realm.update', 'realm_address.change']));
+    expect(actions.get('realm:publish')).toContain('publication.publish');
+  };
+  await writable();
+  // Fixture only the governance outcome. Neither the grants nor the head change.
+  await system.database.pool.query(
+    `UPDATE community.realm SET ownership_state='orphaned', orphaned_at=now(), claim_eligible_at=now()+interval '720 hours'
+     WHERE route=$1 AND realm_id=$2`,
+    [route, id],
+  );
+  const restricted = await advice();
+  expect(restricted.has('realm:manage')).toBe(false);
+  expect(restricted.has('realm:publish')).toBe(false);
+  await system.database.pool.query(
+    `UPDATE community.realm SET ownership_state='owned', orphaned_at=NULL, claim_eligible_at=NULL
+     WHERE route=$1 AND realm_id=$2`,
+    [route, id],
+  );
+  await writable();
+});

@@ -15,7 +15,9 @@ import {
   type NativePostMetadata,
   type RetainContentRead,
 } from './reads.ts';
-import type { HostedChapterTarget, HostedDependencies } from './hosted-chapters-model.ts';
+import { prepareManuscriptTarget } from './manuscript-disclosure.ts';
+import { sameHostedTarget } from './hosted-target.ts';
+import type { HostedChapterTarget, HostedDependencies, HostedPostTarget } from './hosted-chapters-model.ts';
 import { MAX_DOCUMENT_BYTES } from './document.ts';
 import { prepareHostedTarget, prepareHostedTargetMetadata } from './hosted-chapters-disclosure.ts';
 
@@ -26,16 +28,7 @@ export type HostedBookTargetDocument = Readonly<{
   licence: string;
 }>;
 
-function sameTarget(left: HostedChapterTarget, right: HostedChapterTarget): boolean {
-  return (
-    left.threadId === right.threadId &&
-    left.postId === right.postId &&
-    left.revisionId === right.revisionId &&
-    left.sha256 === right.sha256
-  );
-}
-
-function metadataMatches(value: NativePostMetadata | null, target: HostedChapterTarget): value is NativePostMetadata {
+function metadataMatches(value: NativePostMetadata | null, target: HostedPostTarget): value is NativePostMetadata {
   return (
     value !== null &&
     value.id === target.postId &&
@@ -47,7 +40,7 @@ function metadataMatches(value: NativePostMetadata | null, target: HostedChapter
 
 async function issuedGate(
   deps: HostedDependencies,
-  target: HostedChapterTarget,
+  target: HostedPostTarget,
   membership: RevisionDisclosureMembership,
   context: ReadContext,
 ): Promise<RevisionDisclosureReaderGate | null> {
@@ -56,7 +49,7 @@ async function issuedGate(
     { catalogueId: membership.catalogueId, target },
     { deadline: context.deadline },
   );
-  if (!observation || !sameTarget(observation.target, target)) return null;
+  if (!observation || !sameHostedTarget(observation.target, target)) return null;
   return revisionDisclosureReaderGate(observation, membership);
 }
 
@@ -68,10 +61,13 @@ export async function discloseHostedBookTargetMetadata(
   target: HostedChapterTarget,
   membership: RevisionDisclosureMembership,
   context: ReadContext,
+  language: string | null = null,
 ) {
-  const ordinary = await prepareHostedTargetMetadata(deps, target, context);
-  if (ordinary) return await ordinary.final();
-  const scoped = await prepareHostedBookTargetMetadata(deps, target, membership, context);
+  if ('postId' in target) {
+    const ordinary = await prepareHostedTargetMetadata(deps, target, context);
+    if (ordinary) return await ordinary.final();
+  }
+  const scoped = await prepareHostedBookTargetMetadata(deps, target, membership, context, language);
   return (await scoped?.final()) ?? null;
 }
 
@@ -82,7 +78,9 @@ export async function prepareHostedBookTargetMetadata(
   target: HostedChapterTarget,
   membership: RevisionDisclosureMembership,
   context: ReadContext,
+  language: string | null = null,
 ) {
+  if ('documentId' in target) return prepareManuscriptTarget(deps, target, context, false, { membership, language });
   const gate = await issuedGate(deps, target, membership, context);
   if (!gate) return null;
   const observation: { current?: Parameters<RetainContentRead<NativePostMetadata>>[0] } = {};
@@ -118,10 +116,15 @@ export async function readHostedBookTarget(
   target: HostedChapterTarget,
   membership: RevisionDisclosureMembership,
   context: ReadContext,
+  language: string | null = null,
 ): Promise<HostedBookTargetDocument | null> {
-  const ordinary = await prepareHostedTarget(deps, target, context);
-  const publicOrAuthor = await ordinary?.final();
-  if (publicOrAuthor?.canonicalBytes) return publicOrAuthor;
+  const prepared =
+    'documentId' in target
+      ? await prepareManuscriptTarget(deps, target, context, true, { membership, language })
+      : await prepareHostedTarget(deps, target, context);
+  const document = await prepared?.final();
+  if (document?.canonicalBytes) return { ...document, canonicalBytes: document.canonicalBytes };
+  if ('documentId' in target) return null;
 
   const gate = await issuedGate(deps, target, membership, context);
   if (!gate) return null;

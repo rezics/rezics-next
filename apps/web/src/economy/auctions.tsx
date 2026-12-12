@@ -1,5 +1,5 @@
 import { Button } from '@rezics/ui/shadcn/button';
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { economyHref, marketPages, type MarketSearch } from './address';
 import { AuctionBidForm, AuctionClose, AuctionSellerForm, auctionAmount, type Auction } from './auction-forms';
@@ -157,67 +157,107 @@ export function AuctionView({
   submit: SubmitEconomyCommand;
   readAccepted: (auction: string) => void;
 }) {
-  const permissions = { 'list-auction': canList, 'bid-auction': canBid, 'cancel-auction': canCancel };
-  const [pending, setPending] = useState<AuctionCommand | null>(() => {
+  const permissions = useMemo(
+    () => ({
+      'list-auction': canList,
+      'bid-auction': canBid,
+      'cancel-auction': canCancel,
+    }),
+    [canList, canBid, canCancel],
+  );
+  const [attempt, setAttempt] = useState<{
+    command: AuctionCommand;
+    status: Parameters<typeof CommandStatus>[0]['status'];
+  } | null>(null);
+  const sending = attempt?.status === null;
+  const inFlight = useRef(false);
+  const currentReceipt = useRef<typeof readAccepted | null>(null);
+  useLayoutEffect(() => {
+    currentReceipt.current = readAccepted;
+    return () => {
+      currentReceipt.current = null;
+    };
+  }, [readAccepted]);
+
+  // A refresh can withdraw or restore one operation without changing the account or address.
+  const pending = useMemo(() => {
+    if (
+      attempt &&
+      permissions[attempt.command.kind] &&
+      (attempt.status === null || attempt.status === 'denied' || attempt.status === 'uncertain')
+    ) {
+      return attempt.command;
+    }
     for (const kind of commandKinds) {
       const intent = permissions[kind] ? pendingCommand(subject, kind).read() : null;
       if (intent) return intent;
     }
     return null;
-  });
-  const [status, setStatus] = useState<Parameters<typeof CommandStatus>[0]['status']>(pending ? 'uncertain' : null);
-  const [sending, setSending] = useState(false);
-  const inFlight = useRef(false);
+  }, [attempt, permissions, subject]);
+  const status =
+    attempt && permissions[attempt.command.kind] && (!pending || pending.key === attempt.command.key)
+      ? attempt.status
+      : pending
+        ? 'uncertain'
+        : null;
+  const disabled = sending || !!pending;
 
   async function send(command: AuctionCommand) {
     if (inFlight.current || !permissions[command.kind] || (pending && pending.key !== command.key)) return;
     const storage = pendingCommand(subject, command.kind);
     if (!storage.retain(command)) {
-      setStatus('storage-unavailable');
+      setAttempt({ command, status: 'storage-unavailable' });
       return;
     }
     inFlight.current = true;
-    setPending(command);
-    setSending(true);
+    setAttempt({ command, status: null });
     const result = await submit(command);
     inFlight.current = false;
-    setSending(false);
-    setStatus(result.kind);
-    if (result.kind === 'uncertain' || result.kind === 'denied') return;
-    storage.accept(command);
-    setPending(null);
-    if (result.kind === 'accepted') readAccepted(result.id);
+    if (result.kind !== 'uncertain' && result.kind !== 'denied') storage.accept(command);
+    setAttempt({ command, status: result.kind });
+    if (result.kind === 'accepted') currentReceipt.current?.(result.id);
   }
 
-  const { selected } = data;
-  const visiblePending = pending && permissions[pending.kind] ? pending : null;
+  const selected = canReadDetails && data.selected?.auctionId === search.auction ? data.selected : null;
+  const showBid = canBid && selected?.status === 'open' && selected.canBid && !selected.isSeller;
+  const showCancel = canCancel && selected?.status === 'open' && selected.canCancel && selected.isSeller;
+  const seller = canList && data.options && data.owned && (
+    <AuctionSellerForm
+      key={JSON.stringify([data.owned, data.options])}
+      owned={data.owned}
+      options={data.options}
+      locale={locale}
+      disabled={disabled}
+      findItem={findItem}
+      send={send}
+    />
+  );
+  const hasTools = !!seller || !!data.own;
   return (
     <div className="space-y-6">
-      {(visiblePending || status) && (
+      {(pending || status) && (
         <div className="space-y-3 border-s-2 ps-4">
-          {visiblePending && (
+          {pending && (
             <>
               <EconomyFacts
                 entries={
-                  visiblePending.kind === 'list-auction'
+                  pending.kind === 'list-auction'
                     ? [
-                        [m.economy_owned_item_id(), <code>{visiblePending.item}</code>],
-                        [m.economy_auction_generation(), visiblePending.generation],
-                        [m.economy_asset_minor_units({ asset: visiblePending.asset }), visiblePending.openingAmount],
-                        [m.economy_auction_closes(), <AuctionClose at={visiblePending.closesAt} locale={locale} />],
-                        [m.economy_spot_policy_version(), visiblePending.feePolicyVersion],
+                        [m.economy_owned_item_id(), <code>{pending.item}</code>],
+                        [m.economy_auction_generation(), pending.generation],
+                        [m.economy_asset_minor_units({ asset: pending.asset }), pending.openingAmount],
+                        [m.economy_auction_closes(), <AuctionClose at={pending.closesAt} locale={locale} />],
+                        [m.economy_spot_policy_version(), pending.feePolicyVersion],
                       ]
                     : [
-                        [m.economy_auction_id(), <code>{visiblePending.auction}</code>],
-                        ...(visiblePending.kind === 'bid-auction'
-                          ? ([
-                              [m.economy_asset_minor_units({ asset: visiblePending.asset }), visiblePending.amount],
-                            ] as const)
+                        [m.economy_auction_id(), <code>{pending.auction}</code>],
+                        ...(pending.kind === 'bid-auction'
+                          ? ([[m.economy_asset_minor_units({ asset: pending.asset }), pending.amount]] as const)
                           : []),
                       ]
                 }
               />
-              <Button size="sm" disabled={sending} onClick={() => void send(visiblePending)}>
+              <Button size="sm" disabled={sending} onClick={() => void send(pending)}>
                 {sending ? m.economy_sending() : m.economy_retry()}
               </Button>
             </>
@@ -227,7 +267,7 @@ export function AuctionView({
       )}
       {selected && (
         <EconomySection id="market-auction" title={m.economy_auction_detail()}>
-          <div className="grid gap-4 md:grid-cols-2">
+          <div className={showBid || showCancel ? 'grid gap-4 @4xl:grid-cols-2' : 'max-w-2xl'}>
             <div className="min-w-0 space-y-3">
               <EconomyFacts
                 entries={[
@@ -238,21 +278,21 @@ export function AuctionView({
               <AuctionFacts auction={selected} locale={locale} />
               <AuctionReceipt auction={selected} locale={locale} />
             </div>
-            {canBid && selected.canBid && selected.status === 'open' && !selected.isSeller && (
+            {showBid && (
               <AuctionBidForm
                 key={selected.ownBid?.bidId ?? selected.auctionId}
                 auction={selected}
                 locale={locale}
-                disabled={!!pending}
+                disabled={disabled}
                 send={send}
               />
             )}
-            {canCancel && selected.isSeller && selected.status === 'open' && selected.canCancel && (
+            {showCancel && (
               <div>
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={!!pending}
+                  disabled={disabled}
                   onClick={() =>
                     void send({ kind: 'cancel-auction', auction: selected.auctionId, key: crypto.randomUUID() })
                   }
@@ -264,13 +304,13 @@ export function AuctionView({
           </div>
         </EconomySection>
       )}
-      <div className="flex flex-wrap gap-x-5 text-sm [&_a]:inline-flex [&_a]:min-h-9 [&_a]:items-center @4xl:hidden">
-        {canList && data.options && data.owned && (
-          <EconomyLink href="#market-sell">{m.economy_auction_list()}</EconomyLink>
-        )}
-        {data.own && <EconomyLink href="#market-own">{m.economy_auction_mine()}</EconomyLink>}
-      </div>
-      <div className="grid items-start gap-8 @4xl:grid-cols-2">
+      {hasTools && (
+        <div className="flex flex-wrap gap-x-5 text-sm [&_a]:inline-flex [&_a]:min-h-9 [&_a]:items-center @4xl:hidden">
+          {seller && <EconomyLink href="#market-sell">{m.economy_auction_list()}</EconomyLink>}
+          {data.own && <EconomyLink href="#market-own">{m.economy_auction_mine()}</EconomyLink>}
+        </div>
+      )}
+      <div className={hasTools ? 'grid items-start gap-8 @4xl:grid-cols-2' : 'max-w-2xl'}>
         <AuctionList
           page={data.open}
           search={search}
@@ -280,30 +320,22 @@ export function AuctionView({
           locale={locale}
           canReadDetails={canReadDetails}
         />
-        <div className="min-w-0 space-y-8">
-          {canList && data.options && data.owned && (
-            <AuctionSellerForm
-              key={JSON.stringify([data.owned.ownedItem, data.options.feePolicyVersion])}
-              owned={data.owned}
-              options={data.options}
-              locale={locale}
-              disabled={!!pending}
-              findItem={findItem}
-              send={send}
-            />
-          )}
-          {data.own && (
-            <AuctionList
-              page={data.own}
-              search={search}
-              cursor="auctionReceipts"
-              title={m.economy_auction_mine()}
-              empty={m.economy_auction_no_own()}
-              locale={locale}
-              canReadDetails={canReadDetails}
-            />
-          )}
-        </div>
+        {hasTools && (
+          <div className="min-w-0 space-y-8">
+            {seller}
+            {data.own && (
+              <AuctionList
+                page={data.own}
+                search={search}
+                cursor="auctionReceipts"
+                title={m.economy_auction_mine()}
+                empty={m.economy_auction_no_own()}
+                locale={locale}
+                canReadDetails={canReadDetails}
+              />
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

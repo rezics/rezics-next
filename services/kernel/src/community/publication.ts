@@ -364,7 +364,7 @@ export async function readAdoptedRealm(
     },
     boundedReadOptions(),
   );
-  if (!before || before.publicationId === null) return null;
+  if (!before || before.contextId === null || before.publicationId === null) return null;
   const subjectCheck = await prepareSubject(deps, context.actor, subjectId, context.deadline);
   const result = await snapshot(deps.pool, context.deadline, async (client) => {
     if (!(await realmHead(client))) return null;
@@ -468,14 +468,18 @@ export async function preparePublicationPage(
     },
     boundedReadOptions(),
   );
-  if (!before) return null;
-  // One keyset seek chooses the window. Disclosure then revalidates each head at T.
-  const fetched = await withBoundedReadConnection(
-    deps.pool,
-    context.deadline,
-    (client) => page(client as AccessClient, route, realmId, afterAt, afterSubject, limit + 1),
-    boundedReadOptions(),
-  );
+  if (!before || (before.contextId === null && category !== undefined)) return null;
+  // A social-only Realm has no catalogue. Preserve Realm admission, cursor and
+  // final head checks even for an empty list, without selecting Subject keys.
+  const fetched =
+    before.contextId === null
+      ? []
+      : await withBoundedReadConnection(
+          deps.pool,
+          context.deadline,
+          (client) => page(client as AccessClient, route, realmId, afterAt, afterSubject, limit + 1),
+          boundedReadOptions(),
+        );
   const window = (fetched as PageRow[]).slice(0, limit);
   const more = fetched.length > limit;
   const subjects = new Map<string, AccessCheck>();

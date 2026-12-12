@@ -1,0 +1,27 @@
+# Original Book journey fixtures
+
+The [private author API](../../../src/content/manuscript.md) owns document heads and the
+[hosted catalogue](../../../src/content/hosted-chapters.md) owns placements and releases.
+These scenarios follow the same document from a private edit through a public link. They use
+independently generated text so each exact revision, digest and paragraph can be distinguished.
+
+Run the three selectors together from `services/kernel` on a migrated Kernel candidate.
+
+```sh
+bun scripts/check.ts --tests-only test/content/manuscript-journey.test.ts test/content/manuscript-journey-reuse.test.ts test/content/manuscript-journey-readers.test.ts
+```
+
+- [Authoring](../manuscript-journey.test.ts) uses a writer with only manuscript scopes. Its disposable
+  database clone lacks the forum policy, viewer reaction and reaction total tables during the journey.
+  A query observer checks for swallowed failures. A second case uses two Books in the same account home
+  to distinguish Book identity from routing and authorship.
+- [Publication and reuse](../manuscript-journey-reuse.test.ts) checks an unpublished opening and a
+  deliberately created private Post. Two occurrences share one grant. A second Book cannot use it.
+- [Reader return and moderation](../manuscript-journey-readers.test.ts) delivers the committed opening
+  event to the native Subject projection. The fixture has no background worker, so withdrawal can also
+  be checked while the discovery result is stale. The already admitted operator account exercises Library
+  separately from the author, leaving platform exposure unchanged. The moderation case checks a denied
+  account and a Global moderator against the same published chapter.
+
+Each case creates an isolated native Auth and Kernel system and disposes of both on failure or success.
+All Books, placements, grants of source consent and publication evidence come from mounted requests.

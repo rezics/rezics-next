@@ -16,6 +16,7 @@ import { bundledRelease } from '@rezics/definitions/bundled';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { dropTestDatabase } from '../support/drop-test-database.ts';
+import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 
 const issuer = 'https://publication-http.auth.test';
 const audience = 'https://publication-http.api.test';
@@ -199,6 +200,7 @@ beforeAll(async () => {
   if (!url) throw new Error('DATABASE_URL is required');
   admin = new Pool({ connectionString: url });
   pool = createPool(url);
+  configureTestReceiptKeys(pool);
   pool.options.max = 1;
   authDatabaseName = `publication_http_auth_${process.pid}`;
   await admin.query(`CREATE DATABASE ${authDatabaseName}`);

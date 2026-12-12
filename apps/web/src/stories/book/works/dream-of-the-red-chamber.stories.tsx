@@ -8,6 +8,7 @@ import { shelfHref } from '../../../library/shelf-params';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { languageName } from '../../../subject/language';
 import { m } from '../../../paraglide/messages.js';
+import { toggleSubjectDisclosure } from '../../subjects/open-view';
 import { chooseSelectOptionByName } from '../../select-option';
 import { ClassicBookStory, classicBookReady, frontPageClassic } from '../../support/classic-book-story';
 import { atView } from '../../support/book-showcase-story';
@@ -54,7 +55,13 @@ export const Home: Story = {
       'href',
       expect.stringMatching(/\/questions$/),
     );
-    await expect(context.canvasElement.querySelector('[data-slot="view-tabs"] a[href$="/questions"]')).toBeNull();
+    const bar = context.canvasElement.querySelector<HTMLElement>('[data-slot="view-tabs"]')!;
+    await expect(bar.querySelector('a[href$="/questions"]')).toBeNull();
+    await expect(bar.scrollWidth).toBeLessThanOrEqual(bar.clientWidth + 1);
+    for (const link of bar.querySelectorAll('ul > li > a[data-view]')) {
+      if (link.closest('details')) continue;
+      await expect(link.getBoundingClientRect().right).toBeLessThanOrEqual(bar.getBoundingClientRect().right + 1);
+    }
     const community = await canvas.findByRole('region', { name: m.subject_book_community_reviews() });
     const reviews = within(community);
     const articles = reviews.getAllByRole('article');
@@ -264,25 +271,52 @@ export const ReaderQuestions: Story = {
     const canvas = within(context.canvasElement);
     const community = canvas.getByRole('navigation', { name: m.subject_book_community_join() });
     const entry = within(community).getByRole('link', { name: m.subject_questions() });
+    const overviewHref = new URL(entry.getAttribute('href')!, document.baseURI);
+    overviewHref.pathname = overviewHref.pathname.replace(/\/questions$/, '');
     entry.focus();
     await userEvent.keyboard('{Enter}');
     const questions = await canvas.findByRole('region', { name: m.subject_questions() });
-    const filter = canvas.getByRole('navigation', { name: m.subject_community_views() });
-    await expect(within(filter).getByRole('link', { current: 'page' })).toHaveAccessibleName(m.subject_questions());
+    await expect(canvas.getByRole('heading', { level: 1, name: m.subject_questions() })).toBeVisible();
+    await expect(canvas.queryByRole('navigation', { name: m.subject_community_views() })).toBeNull();
+    const frame = context.canvasElement.querySelector<HTMLElement>('[data-slot="subject-frame"]')!;
+    const title = frame.querySelector<HTMLAnchorElement>('#subject-heading a')!;
+    const discussion = within(frame.querySelector('header')!).getByRole('link', { name: m.subject_discussion() });
+    await expect(discussion).toBeVisible();
+    await expect(title).toBeVisible();
+    // Router links may expose Unicode, while plain anchors serialize the same URL with escaped path segments.
+    await expect(title).toHaveProperty('href', overviewHref.href);
+    await expect(discussion).toHaveProperty('href', `${overviewHref.href}/discussion`);
+    await expect(frame.querySelector('[data-slot="view-tabs"]')).not.toBeVisible();
+    await expect(frame.scrollWidth).toBeLessThanOrEqual(frame.clientWidth + 1);
+    const tools = frame.querySelector<HTMLDetailsElement>('details[data-slot="subject-tools"]')!;
+    const toggle = tools.querySelector('summary')!;
+    await toggleSubjectDisclosure(toggle, true);
+    const views = within(frame).getByRole('navigation', { name: m.subject_views() });
+    await expect(within(views).queryByRole('link', { current: 'page' })).toBeNull();
+    await expect(views.querySelector('a[href$="/questions"]')).toBeNull();
+    await userEvent.tab();
+    await userEvent.keyboard('{Escape}');
+    await expect(toggle).toHaveFocus();
+    await expect(views).not.toBeVisible();
     await expect(canvas.getByRole('link', { name: m.subject_question_ask() })).toHaveAttribute(
       'href',
       expect.stringMatching(/\/publish\/[^/]+\/question\?/),
     );
     const name = 'Which chapter introduces the Grand View Garden?';
     const opening = within(questions).getByRole('link', { name });
+    const rows = questions.querySelectorAll('[data-feed-kind="question"]');
+    await expect(rows).toHaveLength(3);
+    await expect(rows[1]).toContainElement(opening);
     const origin = new URL(opening.getAttribute('href')!, document.baseURI).searchParams.get('subjectReturn')!;
     await expect(origin).toMatch(/\/questions#subject-question-/);
     await userEvent.click(opening);
     const back = await canvas.findByRole('link', { name: m.subject_connections_return() });
-    await expect(back).toHaveAttribute('href', origin);
+    await expect(back).toHaveProperty('href', new URL(origin, document.baseURI).href);
     await userEvent.click(back);
     const returned = await canvas.findByRole('region', { name: m.subject_questions() });
-    await expect(within(returned).getByRole('link', { name })).toBeVisible();
+    const originalRow = within(returned).getByRole('link', { name });
+    await expect(originalRow).toBeVisible();
+    await waitFor(() => expect(originalRow).toHaveFocus());
   },
 };
 
@@ -296,6 +330,11 @@ export const Discussion: Story = {
     const feed = canvas.getByRole('region', { name: m.subject_discussion_feed() });
     await expect(feed.compareDocumentPosition(realms) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const filters = canvas.getByRole('navigation', { name: m.subject_community_views() });
+    await expect(within(filters).queryByRole('link', { name: m.subject_discussion() })).toBeNull();
+    await expect(within(filters).getByRole('link', { name: m.quotation_title() })).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/quotations$/),
+    );
     await expect(within(filters).getByRole('link', { name: m.subject_questions() })).toHaveAttribute(
       'href',
       expect.stringMatching(/\/questions$/),

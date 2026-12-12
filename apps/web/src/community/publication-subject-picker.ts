@@ -1,5 +1,6 @@
 import {
   admittedPublicationCommand,
+  matchesPublicationSelection,
   unavailablePublicationPreparation,
   type PublicationPrepare,
   type PublicationPreparationResult,
@@ -130,10 +131,7 @@ export function createPublicationDraft(
       result = { kind: 'unavailable' };
     }
     if (!current(ticket) || read !== reading) return;
-    if (
-      result.kind === 'ready' &&
-      (result.preparation.realm.realmId !== realmId || result.preparation.subject.originalId !== target.id)
-    ) {
+    if (result.kind === 'ready' && !matchesPublicationSelection(result.preparation, realmId, target.id)) {
       result = { kind: 'denied' };
     }
     if (result.kind !== 'ready') {

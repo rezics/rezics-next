@@ -25,6 +25,7 @@ const globals = {
   DocumentFragment: browser.DocumentFragment,
   MutationObserver: browser.MutationObserver,
   ResizeObserver: browser.ResizeObserver,
+  scrollTo: browser.scrollTo.bind(browser),
   getComputedStyle: browser.getComputedStyle.bind(browser),
   requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
   cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),

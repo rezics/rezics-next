@@ -971,6 +971,11 @@ function NodeEditor({
         <EditorField context={context} pointer={pointer} label={m.condition_group({}, options)} exact>
           {(props) => (
             <Select
+              items={[
+                { value: 'and', label: m.condition_and({}, options) },
+                { value: 'or', label: m.condition_or({}, options) },
+                { value: 'not', label: m.condition_not({}, options) },
+              ]}
               value={operator === '' ? null : operator}
               onValueChange={(nextSelectValue) => {
                 const next = nextSelectValue ?? '';
@@ -984,7 +989,7 @@ function NodeEditor({
               }}
             >
               <SelectTrigger {...props} className="w-full min-w-0">
-                <SelectValue />
+                <SelectValue placeholder={m.condition_leaf({}, options)} />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
@@ -1930,13 +1935,14 @@ function ValueFields({
             {(props) =>
               closed && choices?.length ? (
                 <Select
+                  items={options}
                   value={value === '' ? null : value}
                   onValueChange={(nextSelectValue) =>
                     onChange(values.map((entry, at) => (at === index ? (nextSelectValue ?? '') : entry)))
                   }
                 >
                   <SelectTrigger {...props} className="w-full min-w-0">
-                    <SelectValue />
+                    <SelectValue placeholder={m.condition_choose_value({}, context.options)} />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>

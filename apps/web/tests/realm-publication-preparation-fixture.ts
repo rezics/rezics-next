@@ -1,3 +1,4 @@
+import { catalogueContext } from './helpers/realm-continuity';
 import type { PublicationPrepare, PublicationPresentation } from '../src/community/realm-publication-preparation';
 
 /** Generated-shape fixture, not a native producer recording. */
@@ -21,8 +22,7 @@ export function preparationFixture(
       preparation: {
         realm: {
           realmId,
-
-          contextId: realmId,
+          contextId: catalogueContext,
           title: { state: 'available', value: 'Selected Realm' },
         },
         subject: {

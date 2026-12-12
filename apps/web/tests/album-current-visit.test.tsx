@@ -157,10 +157,13 @@ test('the public Album entry waits for a deliberate Global choice before reading
     expect(host.querySelector('[data-slot="album-section-navigation"]')).toBeNull();
     expect(profileLoads).toBe(0);
     expect(evidenceReads).toBe(0);
-    await act(async () =>
-      user.click(canvas.getByRole('button', { name: m.album_current_global_choice({}, { locale: 'en' }) })),
-    );
+    const original = canvas.getByRole('link', { name: m.album_current_return_original({}, { locale: 'en' }) });
+    expect(original.getAttribute('href')).toBe(origin.address);
+    const choice = canvas.getByRole('button', { name: m.album_current_global_choice({}, { locale: 'en' }) });
+    await act(async () => user.click(choice));
     await canvas.findByRole('region', { name: m.album_identity({}, { locale: 'en' }) });
+    expect(window.document.activeElement).not.toBe(original);
+    expect(original.getAttribute('href')).toContain('#album-current-return=');
     const navigation = canvas.getByRole('navigation', { name: m.album_edit({}, { locale: 'en' }) });
     const credits = m.album_credits_parts({}, { locale: 'en' });
     await act(async () => user.click(within(navigation).getByRole('button', { name: credits })));

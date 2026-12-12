@@ -23,7 +23,9 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 
 function imageFields(fields: Record<string, unknown>) {
   if (
-    (!['post-image', 'knowledge-image', 'avatar', 'realm-icon', 'realm-banner'].includes(String(fields.purpose)) &&
+    (!['post-image', 'knowledge-image', 'manuscript-image', 'avatar', 'realm-icon', 'realm-banner'].includes(
+      String(fields.purpose),
+    ) &&
       !isZoneImagePurpose(fields.purpose)) ||
     typeof fields.mediaType !== 'string' ||
     !imageTypes.includes(fields.mediaType) ||
@@ -37,6 +39,7 @@ function imageFields(fields: Record<string, unknown>) {
     purpose: fields.purpose as
       | 'post-image'
       | 'knowledge-image'
+      | 'manuscript-image'
       | 'avatar'
       | 'realm-icon'
       | 'realm-banner'
@@ -144,7 +147,10 @@ async function reservationInput(request: Request): Promise<SiteReservation> {
   if ('realmId' in fields || hasContainer === hasFuture) throw invalidRequest();
   if (hasContainer) {
     if (typeof fields.containerId !== 'string') throw invalidRequest();
-    if ((shared.purpose === 'avatar' || shared.purpose === 'knowledge-image') && !contentId.test(fields.containerId))
+    if (
+      (shared.purpose === 'avatar' || shared.purpose === 'knowledge-image' || shared.purpose === 'manuscript-image') &&
+      !contentId.test(fields.containerId)
+    )
       throw invalidRequest();
     return { containerId: fields.containerId, ...shared, purpose: shared.purpose };
   }
@@ -195,7 +201,7 @@ export async function reserve(request: Request, env: MediaEnv): Promise<Response
   });
 }
 
-export async function avatarUploadAdvice(request: Request, env: MediaEnv): Promise<Response> {
+export async function avatarUploadAdvice(request: Request, env: Pick<MediaEnv, 'KERNEL_ORIGIN'>): Promise<Response> {
   if ([...new URL(request.url).searchParams.keys()].length) throw invalidRequest();
   const credential = viewerCredential(request);
   const viewerId = sessionSubject(request);

@@ -1,0 +1,397 @@
+import { expect, test } from 'bun:test';
+import { fromPlainText } from '@rezics/document';
+import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
+import type { HostedDraftPointRequest, HostedOwnedBook, HostedRootAppendRequest } from './hosted-contract';
+import type { ManuscriptNative, ManuscriptView } from './manuscript-contract';
+import { exactTarget, ManuscriptEditorVisit, type ManuscriptSelection } from './manuscript-editor-visit';
+
+const id = (n: number) => '00000000-0000-8000-8000-' + String(n).padStart(12, '0');
+const viewer = { accountId: id(1), authnEpoch: 3 };
+const catalogueId = id(2);
+const structure = id(3);
+const chapter: ManuscriptView = {
+  catalogueId,
+  documentId: id(4),
+  revisionId: id(5),
+  headRevisionId: id(5),
+  sha256: 'a'.repeat(64),
+  authorId: viewer.accountId,
+  title: 'Private title',
+  body: fromPlainText('Before dawn.', 'blocks'),
+  licence: 'LicenseRef-rezics-terms',
+  subjectIds: [],
+  visibility: 'draft',
+};
+const opening = { ...chapter, documentId: catalogueId };
+const owner: HostedOwnedBook = {
+  viewer,
+  scope: { kind: 'all-homes', route: 0, crossHome: 'complete' },
+  item: {
+    catalogueId,
+    threadId: null,
+    documentRevisionId: opening.revisionId,
+    visibility: 'draft',
+    title: opening.title,
+    headRevisionId: structure,
+    publicationId: null,
+    createdAt: '2026-09-01T00:00:00Z',
+  },
+};
+const placed = {
+  kind: 'chapter',
+  catalogueId,
+  documentId: chapter.documentId,
+  placement: { occurrenceId: id(6), title: 'Chapter one', revisionId: structure, target: exactTarget(chapter) },
+} as const;
+const updated = {
+  ...chapter,
+  revisionId: id(7),
+  headRevisionId: id(7),
+  sha256: 'b'.repeat(64),
+  body: fromPlainText('Daybreak.', 'blocks'),
+};
+const lost = { ok: false, error: { kind: 'uncertain', message: 'Lost response' } } as const;
+const offline = { ok: false, error: { kind: 'unavailable', message: 'Offline' } } as const;
+const ok = <T>(value: T) => ({ ok: true as const, value });
+
+function setup(
+  selection: ManuscriptSelection,
+  native: Partial<ManuscriptNative> = {},
+  books: Partial<ConstructorParameters<typeof ManuscriptEditorVisit>[2]['books']> = {},
+) {
+  let generation = 1;
+  const listeners = new Set<() => void>();
+  const source: HistoricalReaderSource = {
+    id: 'source',
+    read: () => ({
+      sourceId: 'source',
+      generation,
+      subject: viewer.accountId,
+      state: 'signed-in',
+      credentialMode: 'session',
+      healthy: true,
+      csrfReady: true,
+      dataUpdateCount: 1,
+      dataUpdatedAt: 1,
+    }),
+    revision: () => generation,
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  const unexpected: string[] = [];
+  const refuse = (call: string) => async () => {
+    unexpected.push(call);
+    return offline;
+  };
+  const visit = new ManuscriptEditorVisit(
+    selection,
+    { viewer, locale: 'en', csrfToken: 'csrf', source },
+    {
+      native: {
+        readDocument: async () => ok(chapter),
+        listDocuments: refuse('list'),
+        listRevisions: refuse('history'),
+        createBook: refuse('book'),
+        createDocument: refuse('new chapter'),
+        reviseDocument: refuse('revise'),
+        setVisibility: refuse('visibility'),
+        ...native,
+      },
+      books: {
+        readOwn: async () => ok(owner),
+        appendRootChapter: refuse('append'),
+        writeDraftPoint: refuse('update'),
+        ...books,
+      },
+    },
+    () => true,
+  );
+  return {
+    visit,
+    unexpected,
+    replaceSession() {
+      generation++;
+      for (const notify of listeners) notify();
+    },
+  };
+}
+
+test('uncertain creation reuses the original key and bytes, then retries only the owner read', async () => {
+  const calls: Parameters<ManuscriptNative['createBook']>[] = [];
+  let reads = 0;
+  const { visit, unexpected } = setup(
+    { kind: 'create' },
+    {
+      createBook: async (...args) => {
+        calls.push(args);
+        return calls.length === 1 ? lost : ok(exactTarget(opening));
+      },
+    },
+    { readOwn: async () => (++reads === 1 ? offline : ok(owner)) },
+  );
+  await visit.open();
+  visit.edit({ title: opening.title, body: opening.body, subjectIds: [id(10)] });
+  await visit.save();
+  expect(visit.snapshot().phase).toBe('uncertain');
+  visit.edit({ title: 'This must not replace the submitted title' });
+  await visit.save();
+  await visit.retry();
+  expect(visit.snapshot()).toMatchObject({ phase: 'failed-read', acknowledged: true });
+  await visit.retry();
+  expect(visit.snapshot().created).toEqual(owner);
+  expect(calls).toHaveLength(2);
+  expect(calls[0]).toEqual(calls[1]);
+  expect(calls[0]?.[0]).toMatchObject({ expectedViewer: viewer, body: { title: opening.title, subjectIds: [id(10)] } });
+  expect(calls[0]?.[2]).toBe('csrf');
+  expect(reads).toBe(2);
+  expect(unexpected).toEqual([]);
+});
+
+test('pending snapshots and uploads cannot save an older body, and saving leaves the chapter unplaced', async () => {
+  const appends: HostedRootAppendRequest[] = [];
+  let creates = 0;
+  const { visit, unexpected } = setup(
+    { kind: 'chapter', catalogueId },
+    {
+      createDocument: async () => {
+        creates++;
+        return ok(exactTarget(chapter));
+      },
+    },
+    {
+      appendRootChapter: async (data) => {
+        appends.push(data);
+        return appends.length === 1 ? lost : ok({ catalogueId, revisionId: id(12) });
+      },
+    },
+  );
+  await visit.open();
+  visit.edit({ title: chapter.title, body: chapter.body }, 'pending');
+  await visit.save();
+  visit.edit({}, 'invalid');
+  await visit.save();
+  visit.uploadState(true);
+  visit.edit({ body: chapter.body }, 'ready');
+  await visit.save();
+  expect(creates).toBe(0);
+  visit.uploadState(false);
+  await visit.save();
+  expect(visit.snapshot().saved).toEqual(chapter);
+  expect(appends).toHaveLength(0);
+  await visit.review('Chapter one');
+  const review = visit.snapshot().review;
+  visit.cancelReview();
+  await visit.confirm(review);
+  expect(appends).toHaveLength(0);
+  await visit.review('Chapter one');
+  await visit.confirm(visit.snapshot().review);
+  await visit.retry();
+  expect(appends).toHaveLength(2);
+  expect(appends[1]).toEqual(appends[0]);
+  expect(appends[0]?.body.target).toEqual(exactTarget(chapter));
+  expect(appends[0]?.body.expectedRevisionId).toBe(structure);
+  expect(visit.snapshot().phase).toBe('placed');
+  expect(creates).toBe(1);
+  expect(unexpected).toEqual([]);
+});
+
+test('saving an edited chapter leaves the old pin until the author confirms this exact occurrence', async () => {
+  let latest = chapter;
+  const edits: Parameters<ManuscriptNative['reviseDocument']>[] = [];
+  const updates: HostedDraftPointRequest[] = [];
+  const { visit, unexpected } = setup(
+    placed,
+    {
+      readDocument: async () => ok(latest),
+      reviseDocument: async (...args) => {
+        edits.push(args);
+        latest = updated;
+        return ok(exactTarget(latest));
+      },
+    },
+    {
+      writeDraftPoint: async (request) => {
+        updates.push(request);
+        return ok({ catalogueId, revisionId: id(12) });
+      },
+    },
+  );
+  await visit.open();
+  visit.edit({ body: updated.body });
+  await visit.save();
+  expect(edits[0]?.[0]).toMatchObject({
+    documentId: chapter.documentId,
+    expectedRevisionId: chapter.revisionId,
+    expectedViewer: viewer,
+  });
+  expect(updates).toHaveLength(0);
+  await visit.review(placed.placement.title);
+  expect(updates).toHaveLength(0);
+  await visit.confirm(visit.snapshot().review);
+  expect(updates).toHaveLength(1);
+  expect(updates[0]).toMatchObject({
+    kind: 'update',
+    catalogueId,
+    expectedViewer: viewer,
+    body: {
+      occurrenceId: placed.placement.occurrenceId,
+      expectedRevisionId: structure,
+      title: placed.placement.title,
+    },
+  });
+  expect(updates[0]?.body).toEqual({
+    occurrenceId: placed.placement.occurrenceId,
+    expectedRevisionId: structure,
+    target: exactTarget(updated),
+    title: placed.placement.title,
+  });
+  expect(unexpected).toEqual([]);
+});
+
+test('a changed chapter digest or structure invalidates the review and never updates the outline', async () => {
+  for (const changed of ['digest', 'structure']) {
+    let head = updated;
+    const { visit, unexpected } = setup(
+      placed,
+      {
+        readDocument: async () => ok(head),
+      },
+      {
+        readOwn: async () =>
+          ok(changed === 'structure' ? { ...owner, item: { ...owner.item, headRevisionId: id(14) } } : owner),
+      },
+    );
+    await visit.open();
+    await visit.review('Chapter one');
+    head = { ...updated, sha256: 'e'.repeat(64) };
+    await visit.confirm(visit.snapshot().review);
+    expect(visit.snapshot()).toMatchObject({ phase: 'editing', error: { kind: 'stale' }, review: null });
+    expect(unexpected).toEqual([]);
+  }
+});
+
+test('opening publication and withdrawal each require review and use the latest opening validator', async () => {
+  let latest = opening;
+  const choices: Parameters<ManuscriptNative['setVisibility']>[] = [];
+  const { visit, unexpected } = setup(
+    { kind: 'opening', catalogueId },
+    {
+      readDocument: async () => ok(latest),
+      setVisibility: async (...args) => {
+        choices.push(args);
+        const revisionId = id(20 + choices.length);
+        latest = { ...latest, revisionId, headRevisionId: revisionId, visibility: args[0].visibility };
+        return ok(exactTarget(latest));
+      },
+    },
+  );
+  await visit.open();
+  await visit.review();
+  expect(choices).toHaveLength(0);
+  await visit.confirm(visit.snapshot().review);
+  visit.edit({ title: 'Silent replacement' });
+  await visit.save();
+  expect(visit.snapshot().working.title).toBe(opening.title);
+  await visit.review();
+  await visit.confirm(visit.snapshot().review);
+  expect(choices.map(([request, , csrf]) => [request.expectedRevisionId, request.visibility, csrf])).toEqual([
+    [opening.revisionId, 'published', 'csrf'],
+    [id(21), 'draft', 'csrf'],
+  ]);
+  visit.edit({ title: 'New introduction' });
+  expect(visit.canSave()).toBe(true);
+  await visit.review();
+  expect(visit.snapshot().review).toBeNull();
+  expect(unexpected).toEqual([]);
+});
+
+test('a stale save retains the working text and cannot be replayed or pinned', async () => {
+  let revisions = 0;
+  const { visit, unexpected } = setup(placed, {
+    reviseDocument: async () => {
+      revisions++;
+      return { ok: false, error: { kind: 'stale', message: 'Head changed' } };
+    },
+  });
+  await visit.open();
+  visit.edit({ body: updated.body });
+  await visit.save();
+  await visit.retry();
+  await visit.save();
+  await visit.review('Chapter one');
+  expect(revisions).toBe(1);
+  expect(visit.snapshot()).toMatchObject({
+    working: { body: updated.body },
+    dirty: true,
+    error: { kind: 'stale' },
+    review: null,
+  });
+  expect(unexpected).toEqual([]);
+});
+
+test('same-account session replacement retires the draft and a late save cannot start a readback', async () => {
+  let request: AbortSignal | undefined;
+  const pending = Promise.withResolvers<{ ok: true; value: ReturnType<typeof exactTarget> }>();
+  const { visit, replaceSession, unexpected } = setup(
+    { kind: 'chapter', catalogueId },
+    {
+      createDocument: async (_, signal) => {
+        request = signal;
+        return pending.promise;
+      },
+      readDocument: async () => {
+        unexpected.push('readback');
+        return offline;
+      },
+    },
+  );
+  await visit.open();
+  visit.edit({ title: chapter.title, body: chapter.body });
+  const save = visit.save();
+  replaceSession();
+  expect(request?.aborted).toBe(true);
+  pending.resolve(ok(exactTarget(chapter)));
+  await save;
+  await visit.retry();
+  expect(visit.snapshot()).toMatchObject({ phase: 'ended', saved: null, working: { title: '' } });
+  expect(unexpected).toEqual([]);
+});
+
+test('an unreachable retry does not turn an unknown command into a fresh creation', async () => {
+  const writes: string[] = [];
+  const { visit } = setup(
+    { kind: 'chapter', catalogueId },
+    {
+      createDocument: async (request) => {
+        writes.push(request.idempotencyKey);
+        return writes.length === 1 ? lost : writes.length === 2 ? offline : ok(exactTarget(chapter));
+      },
+    },
+  );
+  await visit.open();
+  visit.edit({ title: chapter.title, body: chapter.body });
+  await visit.save();
+  await visit.retry();
+  expect(visit.snapshot().phase).toBe('uncertain');
+  await visit.save();
+  await visit.retry();
+  expect(writes).toHaveLength(3);
+  expect(new Set(writes).size).toBe(1);
+  expect(visit.snapshot().saved).toEqual(chapter);
+});
+
+test('a different authorization epoch cannot receive the newly created private book', async () => {
+  const { visit } = setup(
+    { kind: 'create' },
+    { createBook: async () => ok(exactTarget(opening)) },
+    {
+      readOwn: async () => ok({ ...owner, viewer: { ...viewer, authnEpoch: viewer.authnEpoch + 1 } }),
+    },
+  );
+  await visit.open();
+  visit.edit({ title: opening.title, body: opening.body });
+  await visit.save();
+  expect(visit.snapshot()).toMatchObject({ phase: 'ended', created: null, working: { title: '' } });
+});

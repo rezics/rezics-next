@@ -1,4 +1,5 @@
 import type { KernelClient } from '@rezics/client';
+import { isRealmContextId } from './realm-context';
 
 // The installed method owns both command advice and independent optional disclosure variants.
 type RealmRoute = ReturnType<KernelClient['realms']>;
@@ -99,6 +100,18 @@ function boundedJsonBytes(value: unknown, limit: number): number | null {
   return visit(value) ? bytes : null;
 }
 
+export function matchesPublicationSelection(
+  preparation: RealmPublicationPreparation,
+  realmId: string,
+  subjectId: string,
+) {
+  return (
+    isRealmContextId(preparation.realm.contextId) &&
+    preparation.realm.realmId === realmId &&
+    preparation.subject.originalId === subjectId
+  );
+}
+
 /** One private, authenticated generated read; never placed in a shared query cache. */
 export async function readPublicationPreparation(
   client: KernelClient,
@@ -120,8 +133,7 @@ export async function readPublicationPreparation(
     const preparation = result.data.preparation;
     if (boundedJsonBytes({ preparation }, PUBLICATION_PREPARATION_MAX_UTF8_BYTES) === null)
       return { kind: 'unavailable' };
-    if (preparation.realm.realmId !== input.realmId || preparation.subject.originalId !== input.subjectId)
-      return { kind: 'denied' };
+    if (!matchesPublicationSelection(preparation, input.realmId, input.subjectId)) return { kind: 'denied' };
     return { kind: 'ready', preparation };
   } catch {
     return { kind: 'unavailable' };
@@ -141,6 +153,7 @@ export function admittedPublicationCommand(
   const command = preparation.commands[action];
   const head = preparation.current?.publicationId ?? null;
   if (
+    !isRealmContextId(preparation.realm.contextId) ||
     !command ||
     command.method !== 'POST' ||
     command.subjectId !== preparation.subject.originalId ||

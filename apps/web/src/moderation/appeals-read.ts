@@ -87,10 +87,19 @@ export type AppealTargetReads = {
   thread: (id: string) => Promise<ModerationTarget['value']>;
 };
 
+// The installed response schema covers all appeal scopes. A document case
+// cannot enter a publication-place or thread queue, even on a malformed reply.
+function discussionScope(page: NativeAppealPage): page is NativeAppealPage & AppealPage {
+  const allowed = (row: NativeAppealPage['appeals'][number]) =>
+    ['board', 'thread', 'post'].includes(row?.decision?.target?.kind);
+  return page.appeals.every(allowed) && (!page.selectedAppeal || allowed(page.selectedAppeal));
+}
+
 function boundedAppealPage(page: NativeAppealPage | null | undefined): AppealPage {
   if (!page || !Array.isArray(page.appeals) || page.appeals.length > MODERATION_APPEALS_PAGE_SIZE)
     throw new Error('Invalid appeals page');
   if (page.next !== null && typeof page.next !== 'string') throw new Error('Invalid appeals continuation');
+  if (!discussionScope(page)) throw new AppealReadFailure('unavailable');
   return page;
 }
 
@@ -310,6 +319,26 @@ export function admitAppealInspection(
   origin: PrivateReaderOrigin | null | undefined,
   nativeSession: string | null,
 ) {
+  const token = admitAppealProof(page, inspect, authorization, viewerId, origin, nativeSession);
+  return { ...page, nativeSession: token };
+}
+
+type ProofRow = Pick<Appeal, 'id' | 'resolution' | 'resolutionCommand' | 'source'>;
+type ProofPage = Pick<AppealPage, 'next' | 'provenance'> & {
+  appeals: readonly ProofRow[];
+  selectedAppeal?: ProofRow;
+};
+
+/** The same authenticated source observations cover a bounded document list
+ * and an exact inspection. A list response cannot invent a selection. */
+export function admitAppealProof(
+  page: ProofPage,
+  inspect: string | undefined,
+  authorization: string,
+  viewerId: string,
+  origin: PrivateReaderOrigin | null | undefined,
+  nativeSession: string | null,
+) {
   // Comparison only: the successful native operation authenticates this same credential.
   // The opaque native session token is never decoded or used as authorization.
   const credential = decodeJwt(authorization.replace(/^Bearer /i, ''));
@@ -336,14 +365,16 @@ export function admitAppealInspection(
     !Number.isSafeInteger(provenance.session.authnEpoch) ||
     provenance.session.authnEpoch <= 0 ||
     !validSource(provenance.source) ||
-    !selected ||
-    selected.id !== inspect ||
-    !Object.hasOwn(selected, 'resolution') ||
-    (selected.resolution !== null &&
-      (!selected.resolution ||
-        !['upheld', 'reversed'].includes(selected.resolution.outcome) ||
-        typeof selected.resolution.statement !== 'string' ||
-        !Number.isFinite(Date.parse(selected.resolution.resolvedAt))))
+    (inspect === undefined
+      ? selected !== undefined
+      : !selected ||
+        selected.id !== inspect ||
+        !Object.hasOwn(selected, 'resolution') ||
+        (selected.resolution !== null &&
+          (!selected.resolution ||
+            !['upheld', 'reversed'].includes(selected.resolution.outcome) ||
+            typeof selected.resolution.statement !== 'string' ||
+            !Number.isFinite(Date.parse(selected.resolution.resolvedAt)))))
   )
     throw new AppealReadFailure('unavailable');
   // The publisher's generated declaration may lag the producer. Keep its provenance type intact;
@@ -354,7 +385,7 @@ export function admitAppealInspection(
     !Array.isArray(provenance.sourceObservations)
   )
     throw new AppealReadFailure('unavailable');
-  const retained = [...page.appeals, selected];
+  const retained = selected ? [...page.appeals, selected] : page.appeals;
   if (provenance.sourceObservations.length > retained.length) throw new AppealReadFailure('unavailable');
   const expected = new Set<string>();
   for (const appeal of retained) {
@@ -380,5 +411,5 @@ export function admitAppealInspection(
     )
       throw new AppealReadFailure('unavailable');
   }
-  return { ...page, nativeSession: nativeSession! };
+  return nativeSession;
 }

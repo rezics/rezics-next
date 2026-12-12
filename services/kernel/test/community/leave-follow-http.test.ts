@@ -9,7 +9,7 @@ setDefaultTimeout(180_000);
 let driver: Awaited<ReturnType<typeof createCommunityDriver>>;
 let fixture: Awaited<ReturnType<typeof driver.provision>>;
 type Account = typeof fixture.member;
-type Realm = { realmId: string; headRevisionId: string; title: string };
+type Realm = { realmId: string; title: string };
 let snapshotSql: string;
 
 async function request(
@@ -17,7 +17,7 @@ async function request(
   path: string,
   actor: Account | null,
   status: number,
-  options: { body?: unknown; key?: string; ifMatch?: string } = {},
+  options: { body?: unknown; key?: string } = {},
 ) {
   const response = await driver.request({
     method,
@@ -102,31 +102,10 @@ async function refusal(
 }
 
 async function protectedContent(target: Realm) {
-  const scheme = await request('POST', '/v1/subjects', fixture.owner, 201, {
-    body: { type: 'skos:ConceptScheme', labels: { en: `${target.title} boards` } },
-  });
-  const schemeId = (scheme.value.subject as { id: string }).id;
-  await request('PUT', `/v1/realms/${target.realmId}/boardScheme`, fixture.owner, 200, {
-    ifMatch: JSON.stringify(target.headRevisionId),
-    body: { schemeId },
-  });
-  const concept = await request('POST', '/v1/subjects', fixture.owner, 201, {
-    body: {
-      type: 'skos:Concept',
-      labels: { en: `${target.title} discussion` },
-      statements: {
-        'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: schemeId } }],
-      },
-    },
-  });
-  const board = await request('POST', `/v1/realms/${target.realmId}/audiences`, fixture.owner, 201, {
-    body: { conceptId: (concept.value.subject as { id: string }).id, title: target.title, visibility: 'published' },
-  });
-  const boardId = (board.value.board as { id: string }).id;
   const secret = `Confidential discussion in ${target.title}`;
   const created = await request('POST', '/v1/threads', fixture.owner, 201, {
     body: {
-      boardId,
+      placeId: target.realmId,
       title: target.title,
       body: fromPlainText(secret),
       licence: 'CC-BY-4.0',
@@ -135,13 +114,17 @@ async function protectedContent(target: Realm) {
     },
   });
   const thread = created.value.thread as { id: string; firstPost: { id: string; sha256: string } };
+  const discussions = (id: string, sort: string) => `/v1/publication-places/${id}/threads?kind=discussion&sort=${sort}`;
   return {
     paths: [
-      [`/v1/audiences/${boardId}`, `/v1/audiences/${fixture.unknown.board}`],
+      ...['newest', 'active', 'hot'].map((sort) => [
+        discussions(target.realmId, sort),
+        discussions(fixture.unknown.realm, sort),
+      ]),
       [`/v1/threads/${thread.id}`, `/v1/threads/${fixture.unknown.thread}`],
       [`/v1/posts/${thread.firstPost.id}`, `/v1/posts/${newId(routeOf(thread.id)!)}`],
     ],
-    secrets: [secret, boardId, thread.id, thread.firstPost.id, thread.firstPost.sha256],
+    secrets: [secret, thread.id, thread.firstPost.id, thread.firstPost.sha256],
   };
 }
 
@@ -239,7 +222,6 @@ test('departure revokes protected access before release and a ban clears only th
     const paths = [
       [`/v1/realms/${target.realmId}`, `/v1/realms/${fixture.unknown.realm}`],
       [`/v1/realms/${target.realmId}/members/me`, `/v1/realms/${fixture.unknown.realm}/members/me`],
-      [`/v1/realms/${target.realmId}/audiences`, `/v1/realms/${fixture.unknown.realm}/audiences`],
       ...content.paths,
     ];
     const secrets = [target.realmId, target.title, ...content.secrets];

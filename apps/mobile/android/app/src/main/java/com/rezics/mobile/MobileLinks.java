@@ -34,7 +34,8 @@ final class MobileLinks {
 
     String readerPath(String incoming) {
         URI uri = parse(incoming);
-        if (uri == null || !allowedOrigin(origin(uri)) || !READER_PATH.matcher(uri.getRawPath()).matches()) {
+        if (uri == null || !allowedOrigin(origin(uri)) || !READER_PATH.matcher(uri.getRawPath()).matches()
+            || !OfflineChapterStore.validReaderSelection(uri)) {
             return null;
         }
         // Preserve TanStack's serialized address. Web owns the route schema and publication admission.
