@@ -1,5 +1,5 @@
 import { cleanupSitemapExportSegment } from './workflow.ts';
-import { packShards, sitemapIndexXml, type SitemapFamily, type SitemapShard } from './pack.ts';
+import { maxIndexEntries, packShards, sitemapIndexXml, type SitemapFamily, type SitemapShard } from './pack.ts';
 
 export type SitemapExportFeed<Item> = {
   type: string;
@@ -330,21 +330,22 @@ export async function exportSitemapFeed<Item>(
       stepNumber += 1;
       continue;
     }
-    for (const file of result.files) files.set(file.key, file);
+    addProvisionalFiles(files, result.files);
     cursor = result.next;
     lastKey = result.lastKey;
     previousIds = result.previousIds;
     stepNumber += 1;
     if (cursor === null) break;
   }
-  const keptFiles = [...files.values()];
   try {
+    if (files.size > maxIndexEntries) throw indexOverflow();
+    const keptFiles = [...files.values()];
     await options.store.put(`runs/${runId}/${feed.type}.json`, JSON.stringify(keptFiles));
+    return keptFiles;
   } catch (error) {
     options.log?.({ message: 'sitemap export failed', feed: feed.type, step: lastStep, error });
     throw error;
   }
-  return keptFiles;
 }
 
 export type SitemapFeedSegmentState = {
@@ -354,6 +355,27 @@ export type SitemapFeedSegmentState = {
   lastKey?: string;
   previousIds?: string[];
 };
+
+function indexOverflow() {
+  return new Error(`A sitemap index holds at most ${maxIndexEntries.toLocaleString('en-US')} files`);
+}
+
+/** A rejected cursor discards this prefix. Until then keep one real excess key as proof of overflow. */
+function addProvisionalFiles(index: Map<string, ExportFile>, files: readonly ExportFile[]) {
+  if (index.size > maxIndexEntries) return;
+  for (const file of files) {
+    index.set(file.key, file);
+    if (index.size > maxIndexEntries) return;
+  }
+}
+
+/** A completed walk cannot shrink. Repeated keys still carry their last upload time. */
+function addCompletedFiles(index: Map<string, ExportFile>, files: Iterable<ExportFile>) {
+  for (const file of files) {
+    if (index.size === maxIndexEntries && !index.has(file.key)) throw indexOverflow();
+    index.set(file.key, file);
+  }
+}
 
 /** Runs no more than 4,990 feed steps, leaving room for checkpoint and continuation steps in the Workflow instance. */
 export async function exportSitemapFeedSegment<Item>(
@@ -406,7 +428,7 @@ export async function exportSitemapFeedSegment<Item>(
       for await (const part of listedObjects(options.store, partPrefix)) await options.store.delete(part.key!);
       continue;
     }
-    for (const file of result.files) files.set(file.key, file);
+    addProvisionalFiles(files, result.files);
     cursor = result.next;
     lastKey = result.lastKey;
     previousIds = result.previousIds;
@@ -414,9 +436,9 @@ export async function exportSitemapFeedSegment<Item>(
       const completed = new Map<string, ExportFile>();
       for await (const part of listedObjects(options.store, partPrefix)) {
         const values = jsonValue<ExportFile[]>(await options.store.get(part.key!), part.key!);
-        for (const file of values) completed.set(file.key, file);
+        addCompletedFiles(completed, values);
       }
-      for (const file of files.values()) completed.set(file.key, file);
+      addCompletedFiles(completed, files.values());
       const keptFiles = [...completed.values()];
       await options.store.put(`runs/${runId}/${feed.type}.json`, JSON.stringify(keptFiles));
       await options.store.delete(stateKey).catch(() => undefined);
@@ -475,13 +497,10 @@ export type SitemapPublicationOptions = {
 /** Validates the completed feed lists, then conditionally publishes the index after all shard writes. */
 export async function publishSitemapExport(options: SitemapPublicationOptions): Promise<void> {
   const feedKeys = [...options.filesByFeed.keys()];
-  const files = [...options.filesByFeed.values()].flat();
-  const uniqueFilesByKey = new Map<string, ExportFile>();
-  for (const file of files) uniqueFilesByKey.set(file.key, file);
-  const uniqueFiles = [...uniqueFilesByKey.values()];
   try {
-    if (uniqueFiles.length > 50_000)
-      throw new Error(`A sitemap index holds at most 50,000 files, got ${uniqueFiles.length}`);
+    const uniqueFilesByKey = new Map<string, ExportFile>();
+    for (const files of options.filesByFeed.values()) addCompletedFiles(uniqueFilesByKey, files);
+    const uniqueFiles = [...uniqueFilesByKey.values()];
     const entries = uniqueFiles.map((file) => ({
       path: filePath(file.key),
       lastmod: parseUploaded(file.uploaded, file.key),

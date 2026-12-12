@@ -17,7 +17,7 @@ export type SitemapShard = { digest: string; families: number; urls: number; byt
 
 const maxFamilies = 3_000;
 const maxBytes = 40_000_000;
-const maxIndexEntries = 50_000;
+export const maxIndexEntries = 50_000;
 const header = `${xmlDeclaration}<urlset xmlns="${sitemapNamespace}" xmlns:xhtml="http://www.w3.org/1999/xhtml">`;
 const footer = '</urlset>';
 const encoder = new TextEncoder();

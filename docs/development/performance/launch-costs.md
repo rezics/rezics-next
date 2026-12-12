@@ -58,3 +58,106 @@ admits up to 1,024 characters, while [storage](../../../services/kernel/db/comme
 allows 200 on the offer and captured order. Resolve with the seller form, command, wire
 schema and uncertain replay before enabling the feature. Test exact Unicode boundaries
 without truncation. Neither issue justifies opening the gate for a capacity experiment.
+
+## A reader follows a credit
+
+For a Person's works or a Character's voice credits, inspect the two directions
+separately. The [Global link reader](../../../services/kernel/src/semantic/links.ts)
+admits 20 incoming rows by default and at most 100. For page width `s` it
+requests up to `s+1` primary keys or `4s+1` with a type. The special qualifier
+path admits 20 with a sentinel. Forward relations require a property and
+default to 25. Neither limit prices pending changes, foreign disclosure,
+Context overlays or per-source authorization. The [measured credit
+prefix](character-journeys.md) still lacks the full three-scale physical proof.
+
+The [graph](../../../services/kernel/src/semantic/graph.ts) has a deliberate
+limit of eight properties, two directions, depth two and at most 25 entries
+per branch. With 400 different first neighbours the potential descriptors
+reach `16 + 400 × 16` before the shared limit of 500 selected edges. Keep
+the two summary chunks, current reachability, branch lookahead and terminal
+checks in the cost. See [relation cost](../../../services/kernel/src/semantic/current-relations-cost.md).
+One author panel requests a typed inverse row hoping for a total. The current
+route can omit it. Never replace a [missing total](../../../services/kernel/src/semantic/aggregate-disclosure.md)
+with the returned length or use the viewer's private follower count as proof.
+
+Global adoption uses one registry existence lookup and an origin in the
+same command. Subsequent repair of `d > 0` dirty keys takes at most
+`max(1, min(64, floor(64/d)))` Contexts per page. The [adoption evidence](audit-side-effects.md)
+does not cover [withdrawal and restoration](../../../services/kernel/src/semantic/contribution-lifecycle.ts),
+[moderation](../../../services/kernel/src/semantic/moderation.ts) or
+[disclosure](../../../services/kernel/src/semantic/statement-disclosure.ts).
+These still enumerate [all registered Contexts](../../../services/kernel/src/semantic/relation-context-list.sql)
+for an affected slot. Keep the current visibility cuts and compare a single
+withdrawal at fixed work width as registrations grow.
+
+### A credited creator changes
+
+The [outgoing credit projection](../../../services/kernel/src/semantic/credit-search.ts)
+has four raw windows of 32 plus lookahead and a closing seek of at most 129.
+Limits on names, bytes, witnesses and qualifiers can bind earlier. A role stays
+on its own statement. Preserve missing evidence. The [search gate](../../../services/kernel/src/search/request.ts)
+excludes qualifier queries from the narrow public Book exception. Keep the
+grant checks even where the Web can construct such a request.
+
+[Reverse publication](../../../services/kernel/src/search/account-discovery.ts)
+runs when a cited Subject changes even when advanced search is closed.
+For a stable population of `D_i` matching works per 256-creator chunk the
+ordinary nonempty path needs `Σ(floor(D_i / 500) + 1)` search requests plus
+mapping and any speculative [absence lookup](../../../services/kernel/src/search/credit-dependent-batch.ts).
+One creator with 4,096 works takes nine requests. At a million it takes
+2,001. The distinct works remain live through enumeration and the updates
+are serial within a home. Publishing each page during an unstable search
+can change later membership and reveal a partial walk after a shard error.
+An incremental design needs a stable cut or equivalent reconciliation,
+durable continuation work and the existing failure barrier. Keep N152 open.
+
+## Sitemap assembly
+
+The [SEO contract](../../seo.md) publishes a single index. Google's
+[index format](https://developers.google.com/search/docs/crawling-indexing/sitemaps/large-sitemaps)
+allows 50,000 locations per index. Each family occupies eight URL records
+with 64 alternate links. The [packer](../../../apps/web/src/sitemap/pack.ts)
+limits a file to 3,000 families and 40,000,000 uncompressed bytes. The
+[export](../../../apps/web/src/sitemap/export.ts) finishes a source page
+before testing its step limit of 2,000 families or 20 reads. At 1,000
+eligible items per page, one family each and no byte pressure, two pages
+fit one file and exhaust an otherwise empty index at 100 million items.
+At four families each, a page produces two files of 3,000 and 1,000 and
+the same index fits 25 million items. Other feeds and byte limits compete
+for that space. These are packing examples, not catalogue size forecasts.
+
+While the cursor can be rejected, keep at most 50,001 distinct file keys
+per accumulated feed or segment. One real excess key is sufficient proof.
+A restart clears it with the prefix. On completion a single feed is a
+subset of the final union, so its 50,001st distinct file already precludes
+publication. Bound both the completed-feed and final maps at 50,000 and
+avoid a flattened copy of every feed. Repetition retains the last upload
+time at the first key position. An overflow leaves the prior index live.
+[Regression cases](../../../apps/web/tests/sitemap-export.test.ts) cover
+restart, excess parts, duplicate keys, and refusal before shard verification.
+This bounds those maps only. Count page reads, uploads, metadata decoding,
+segment storage, verification and cleanup separately. A single flat index
+still cannot serve an arbitrary number of families.
+
+## Cited imports
+
+The [on-demand importer](../../../services/importer/src/on-demand/index.ts)
+acquires one record, can inspect up to nine distinct ISBN originals to admit
+eight possible editions, then [prepares a proposal](../../../services/importer/src/on-demand/proposal.ts).
+It validates the JSON including the newline within 1 MiB. A 201 records a
+candidate. Selection, public readback and dependent freshness are separate.
+
+| Finding | Reachable cost and boundary |
+| --- | --- |
+| M36, O18 | [Statement validation](../../../packages/definitions/src/validate.ts) admits 16 qualifiers, 16 reference groups and 16 parts per group. The [transport](../../../services/importer/src/api/import-fetch.ts) admits 1 MiB responses, up to five attempts, at most 30 seconds per wait, 60 seconds of waits and a 120-second deadline. Acquisition, lookup and proposal use one ordinary attempt. Count a renewed authenticated send after a 401 separately, preserving the command identity. |
+| M23, O16, O19 | Provider converters, alias registration and dump acquisition have separate input limits. The [registry](../../../services/importer/src/providers/source-registry.ts) selects Bangumi, VNDB, Wikidata or Open Library. A cited edit does not execute the dump reader. Its 256 KiB default and 1 MiB maximum chunks cannot establish the cost of that edit. |
+| O14, O15, O20, O27 | The operator's comparison truncates after 4,096 parts per record. Preview and comparison stores default to configurable 256 MiB quotas. Batch manifests admit 16 jobs and 64 KiB. Progress clamps at the largest safe integer. These are operator limits. Keep [imports](../../goals/imports.md) and public request capacity separate. |
+| O17 | The development Bangumi episode planner retains a gap for each otherwise valid row above 64. This grows linearly with fixture size. It is outside the [ordinary contributor path](../../../services/importer/tests/on-demand.test.ts). |
+| O28, O29 | [Goal operator defaults](../../../tools/goal/README.md) and [generated client types](../../../packages/client/README.md) describe different scopes. Charge real request bytes and parsing once at [ingress](../../../services/kernel/src/http/app.ts). |
+
+No reviewed input bound proves constant end-to-end work. Measure externally
+rejected, renewed, proposed, approved and withdrawn edits separately with
+fixed payloads as unrelated catalogue and revision history grow. Keep the
+[existing component decisions](neon-proposals.md) for N137–145 and N148.
+Their adoption does not authorize closed products or replace missing
+cross-owner receipts for N153.
