@@ -262,14 +262,12 @@ test('pending locators are preparing, bounded repair returns the draft, and late
 });
 
 test('missing locator coverage is unavailable and an exact cursor retry remains usable', async () => {
-  await f.pool.query(`UPDATE content.own_draft_progress SET complete=false,after_route=0,
-    after_thread='00000000-0000-0000-0000-000000000000',after_post='00000000-0000-0000-0000-000000000000'
-    WHERE singleton=0`);
-  await f.thread('draft');
-  await f.thread('draft');
-  let complete = false;
-  for (let page = 0; page < 20 && !complete; page++) complete = (await repairOwnDraftPage(f.pool)).complete;
-  expect(complete).toBe(true);
+  // Populate both locators through the committed event stream. Rewinding the
+  // repair frontier would reuse an earlier progress receipt with a new digest.
+  for (let index = 0; index < 2; index++) {
+    const thread = await f.thread('draft');
+    await deliver(thread.firstPost.id);
+  }
 
   await f.pool.query('UPDATE content.own_draft_progress SET complete=false WHERE singleton=0');
   const progress = await f.pool.query<{ after_route: number; after_thread: string; after_post: string }>(

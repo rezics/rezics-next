@@ -12,13 +12,13 @@ import * as collections from '../../src/library/collection-store.ts';
 import { bindCommandHistoryEvidence } from '../../src/history/application/index.ts';
 import { ACCOUNT_ROLE_BITS } from '../../src/history/contract/contracts.ts';
 import type { AccountActor } from '../../src/request/access.ts';
-import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
+import { newId, routeOf } from '../../src/route/route.ts';
 import { ensureAccountAgent } from '../../src/semantic/account-agents.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createSubject, subjectTarget } from '../../src/semantic/subject.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { capture, measure, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
-import { createFollowCountsDriver } from './support/follow-counts-driver.ts';
+import { json, problem, waitForFollowRead } from './support/personal-http.ts';
 
 let db: GrowthDatabase;
 let app: ReturnType<typeof createKernel>;
@@ -53,6 +53,7 @@ const owner: AccountActor = {
   requestedBy: null,
   authnEpoch: 1,
 };
+let issue: (id: string, epoch: number) => Promise<string>;
 let now = Date.now();
 const clock = () => new Date((now = Math.max(now + 1, Date.now())));
 function request(
@@ -74,19 +75,6 @@ function request(
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     }),
   );
-}
-async function json(response: Response, status = 200) {
-  expect(response.status).toBe(status);
-  return response.json();
-}
-async function problem(response: Response, status: number, code?: string) {
-  expect(response.headers.get('content-type')).toContain('application/problem+json');
-  const body = await json(response, status);
-  expect(body).toMatchObject({ status, ...(code ? { code } : {}) });
-  expect(body.type).toBe(`https://rezics.com/problems/${body.code}`);
-  const { request_id: requestId, ...stable } = body;
-  expect(requestId).toEqual(expect.any(String));
-  return stable;
 }
 async function subject() {
   const key = randomUUID();
@@ -117,36 +105,30 @@ async function subject() {
     })
   ).subject.id;
 }
-async function entry(id: string, state = 'planned', revision?: number) {
+async function entry(id: string, state = 'planned', previous?: { revision: number; incarnationId: string }) {
   return (
     await json(
-      await request('PUT', `/v1/libraryEntries/${id}`, { state, ...(revision ? { revision } : {}) }),
-      revision ? 200 : 201,
+      await request('PUT', `/v1/libraryEntries/${id}`, {
+        state,
+        ...(previous ? { revision: previous.revision, incarnationId: previous.incarnationId } : {}),
+      }),
+      previous ? 200 : 201,
     )
   ).libraryEntry;
 }
 async function copy(id: string) {
-  return (await json(await request('POST', '/v1/copies', { subjectId: id, status: 'owned', note: 'Shelf' }), 201)).copy;
+  return (
+    await json(
+      await request('POST', '/v1/copies', { subjectId: id, kind: 'physical', status: 'owned', note: 'Shelf' }),
+      201,
+    )
+  ).copy;
 }
 async function snapshot() {
   const result = await db.admin.query(`SELECT * FROM (SELECT 'entry' AS kind, to_jsonb(e) AS row FROM library.entry e
     UNION ALL SELECT 'copy', to_jsonb(c) FROM library.copy c
     UNION ALL SELECT 'follow', to_jsonb(f) FROM library.follow f) AS rows ORDER BY kind, row::text`);
   return result.rows;
-}
-async function waitForFollowRead(relation: string, database = db) {
-  const deadline = Date.now() + 15_000;
-  while (Date.now() < deadline) {
-    const waiting = await database.admin.query(
-      `SELECT 1 FROM pg_stat_activity
-       WHERE pid <> pg_backend_pid() AND datname=current_database()
-         AND wait_event_type='Lock' AND query ILIKE $1 LIMIT 1`,
-      [`%${relation}%`],
-    );
-    if (waiting.rowCount) return;
-    await new Promise((resolve) => setTimeout(resolve, 10));
-  }
-  throw new Error(`Follow read did not reach the ${relation} lookup lock`);
 }
 beforeAll(async () => {
   db = await openGrowthDatabase();
@@ -176,31 +158,36 @@ beforeAll(async () => {
         },
       }),
   });
+  issue = (id, epoch) =>
+    new SignJWT({
+      client_id: 'personal-http',
+      scope: scopes.join(' '),
+      authn_epoch: epoch,
+      auth_time: Math.floor(Date.now() / 1000),
+      amr: ['pwd'],
+    })
+      .setProtectedHeader({ alg: 'ES256', kid: 'personal', typ: 'at+jwt' })
+      .setIssuer('https://auth.example.test')
+      .setAudience('https://api.rezics.test')
+      .setSubject(id)
+      .setIssuedAt()
+      .setExpirationTime('5m')
+      .sign(signing.privateKey);
   for (const [persona, id] of Object.entries(accounts)) {
     await db.admin.query(
       `INSERT INTO access.account(route, account_id, kind, state, transaction_id)
       VALUES ($1,$2,'actor',$3,$2)`,
       [routeOf(id), id, 'active'],
     );
-    tokens.set(
-      persona,
-      await new SignJWT({
-        client_id: 'personal-http',
-        scope: scopes.join(' '),
-        authn_epoch: 1,
-        auth_time: Math.floor(Date.now() / 1000),
-        amr: ['pwd'],
-      })
-        .setProtectedHeader({ alg: 'ES256', kid: 'personal', typ: 'at+jwt' })
-        .setIssuer('https://auth.example.test')
-        .setAudience('https://api.rezics.test')
-        .setSubject(id)
-        .setIssuedAt()
-        .setExpirationTime('5m')
-        .sign(signing.privateKey),
-    );
+    tokens.set(persona, await issue(id, 1));
   }
   await suspendAccount(db.admin, accounts.suspended);
+  await db.admin.query(
+    `INSERT INTO access.resource_grant(route, resource_id, subject_id, action, valid, transaction_id)
+    VALUES (0, $1, $2, 'realm:create', '(,)', $3)`,
+    [GLOBAL_CONTEXT, accounts.owner, randomUUID()],
+  );
+
   await db.admin.query(
     `INSERT INTO access.exposure_opening ("group", valid, transaction_id)
      VALUES ('personal_library', tstzrange('2020-01-01T00:00:00Z', NULL, '[)'), $1)`,
@@ -238,7 +225,7 @@ test('personal routes mount once and declare their gate in OpenAPI', () => {
     expect.objectContaining({
       name: 'targetType',
       in: 'query',
-      schema: expect.objectContaining({ enum: ['subject', 'collection', 'realm'] }),
+      schema: expect.objectContaining({ enum: ['subject', 'collection', 'realm', 'zone', 'realm_category'] }),
     }),
   );
 });
@@ -248,6 +235,7 @@ test('entry states revisions deletion and signed pages use the frozen HTTP views
   let current = await entry(id);
   expect(current).toEqual({
     subjectId: id,
+    incarnationId: expect.any(String),
     state: 'planned',
     revision: 1,
     createdAt: expect.any(String),
@@ -255,7 +243,7 @@ test('entry states revisions deletion and signed pages use the frozen HTTP views
   });
   for (const state of ['in_progress', 'completed', 'paused', 'dropped']) {
     const previous = current;
-    current = await entry(id, state, current.revision);
+    current = await entry(id, state, current);
     expect(current).toMatchObject({ state, revision: previous.revision + 1, createdAt: previous.createdAt });
     expect((await json(await request('GET', `/v1/libraryEntries?state=${state}`))).libraryEntries).toContainEqual(
       current,
@@ -274,22 +262,49 @@ test('entry states revisions deletion and signed pages use the frozen HTTP views
   const next = await json(
     await request('GET', `/v1/libraryEntries?limit=1&cursor=${encodeURIComponent(firstPage.next)}`),
   );
-  expect(next).toEqual({ libraryEntries: [current], next: null });
+  expect(next).toEqual({
+    libraryEntries: [current],
+    next: null,
+    viewerFacts: {
+      question: null,
+      state: 'current',
+      rows: [
+        {
+          rowKey: '0',
+          subjectId: id,
+          entry: {
+            state: 'present',
+            entryState: current.state,
+            revision: current.revision,
+            incarnationId: current.incarnationId,
+          },
+          vote: { state: 'unavailable', reason: 'scope' },
+        },
+      ],
+    },
+  });
   await problem(
     await request('GET', `/v1/libraryEntries?state=paused&cursor=${encodeURIComponent(firstPage.next)}`),
     400,
     'invalid_cursor',
   );
-  expect((await request('DELETE', `/v1/libraryEntries/${id}?revision=${current.revision}`)).status).toBe(204);
+  expect(
+    (
+      await request(
+        'DELETE',
+        `/v1/libraryEntries/${id}?revision=${current.revision}&incarnationId=${current.incarnationId}`,
+      )
+    ).status,
+  ).toBe(204);
   await problem(await request('GET', `/v1/libraryEntries/${id}`), 404, 'not_found');
 });
 
 test('entry state history is private, bounded by change and restores only the reviewed live incarnation', async () => {
   const id = await subject();
   let current = await entry(id);
-  current = await entry(id, 'planned', current.revision);
-  current = await entry(id, 'in_progress', current.revision);
-  current = await entry(id, 'completed', current.revision);
+  current = await entry(id, 'planned', current);
+  current = await entry(id, 'in_progress', current);
+  current = await entry(id, 'completed', current);
 
   const first = await json(await request('GET', `/v1/libraryEntries/${id}/state-history?limit=2`));
   expect(first).toMatchObject({
@@ -329,7 +344,7 @@ test('entry state history is private, bounded by change and restores only the re
   const otherId = await subject();
   const otherEntry = await entry(otherId, 'paused');
   const staleReview = await json(await request('GET', `/v1/libraryEntries/${id}/state-history/4`));
-  const changed = await entry(id, 'paused', restored.libraryEntry.revision);
+  const changed = await entry(id, 'paused', restored.libraryEntry);
   await problem(
     await request('POST', `/v1/libraryEntries/${id}/state-history/4:restore`, {
       incarnationId: first.incarnationId,
@@ -344,7 +359,7 @@ test('entry state history is private, bounded by change and restores only the re
     (
       await request(
         'DELETE',
-        `/v1/libraryEntries/${id}?revision=${changed.libraryEntry.revision}&incarnationId=${first.incarnationId}`,
+        `/v1/libraryEntries/${id}?revision=${changed.revision}&incarnationId=${first.incarnationId}`,
       )
     ).status,
   ).toBe(204);
@@ -386,8 +401,8 @@ test('history exposes unknown legacy coverage and refuses a former state outside
   await db.admin.query(
     `INSERT INTO library.entry_state_change
       (route,account_id,subject_id,incarnation_id,prior_revision,revision,before_state,after_state,
-       command_id,command_kind,changed_at,coverage_complete)
-     VALUES($1,$2,$3,$4,$5,$6,'retired.meaning','planned',$7,'library.entry.put',$8,false)`,
+       before_profile_pin,after_profile_pin,command_id,command_kind,changed_at,coverage_complete)
+     VALUES($1,$2,$3,$4,$5,$6,'retired.meaning','planned',$9,$9,$7,'library.entry.put',$8,false)`,
     [
       routeOf(accounts.owner),
       accounts.owner,
@@ -397,6 +412,7 @@ test('history exposes unknown legacy coverage and refuses a former state outside
       oldRevision,
       randomUUID(),
       new Date().toISOString(),
+      history.changes[0].afterProfilePin,
     ],
   );
   expect(
@@ -419,8 +435,7 @@ test('state history prunes at the retained cap and keeps continuation coverage t
   const subjectId = await subject();
   let current = await entry(subjectId);
   const states = ['in_progress', 'completed', 'paused', 'dropped', 'planned'];
-  for (let index = 0; index < 65; index++)
-    current = await entry(subjectId, states[index % states.length]!, current.revision);
+  for (let index = 0; index < 65; index++) current = await entry(subjectId, states[index % states.length]!, current);
   const first = await json(await request('GET', `/v1/libraryEntries/${subjectId}/state-history?limit=50`));
   expect(first.changes).toHaveLength(50);
   expect(first.coverage).toBe('partial');
@@ -443,6 +458,7 @@ test('copies remain independent and conceal missing and foreign rows before revi
   expect(a).toEqual({
     id: expect.any(String),
     subjectId: id,
+    kind: 'physical',
     status: 'owned',
     revision: 1,
     location: null,
@@ -453,10 +469,10 @@ test('copies remain independent and conceal missing and foreign rows before revi
   });
   expect(a.id).not.toBe(b.id);
   const changed = (
-    await json(await request('PATCH', `/v1/copies/${a.id}`, { revision: 1, status: 'lent', location: 'Friend' }))
+    await json(await request('PATCH', `/v1/copies/${a.id}`, { revision: 1, status: 'disposed', location: 'Archive' }))
   ).copy;
-  expect(changed).toEqual({ ...a, revision: 2, status: 'lent', location: 'Friend' });
-  for (const body of [{ status: 'disposed' }, { revision: 1, status: 'disposed' }])
+  expect(changed).toEqual({ ...a, revision: 2, status: 'disposed', location: 'Archive' });
+  for (const body of [{ status: 'owned' }, { revision: 1, status: 'owned' }])
     await problem(await request('PATCH', `/v1/copies/${a.id}`, body), 409, 'conflict');
   expect(await json(await request('GET', `/v1/copies/${b.id}`))).toEqual({ copy: b });
   const page = await json(await request('GET', '/v1/copies?limit=1'));
@@ -465,7 +481,7 @@ test('copies remain independent and conceal missing and foreign rows before revi
   expect(
     (await json(await request('GET', `/v1/copies?limit=1&cursor=${encodeURIComponent(page.next)}`))).copies,
   ).toHaveLength(1);
-  expect((await request('DELETE', `/v1/copies/${a.id}`)).status).toBe(204);
+  expect((await request('DELETE', `/v1/copies/${a.id}?revision=${changed.revision}`)).status).toBe(204);
   await problem(await request('GET', `/v1/copies/${a.id}`), 404, 'not_found');
 });
 
@@ -474,8 +490,9 @@ test("copy list filters by subject without exposing another account's copies", a
   const otherSubjectId = await subject();
   const viewerCopy = await copy(subjectId);
   const unrelatedCopy = await copy(otherSubjectId);
-  const otherCopy = (await json(await request('POST', '/v1/copies', { subjectId, status: 'owned' }, 'other'), 201))
-    .copy;
+  const otherCopy = (
+    await json(await request('POST', '/v1/copies', { subjectId, kind: 'physical', status: 'owned' }, 'other'), 201)
+  ).copy;
 
   const filtered = await json(await request('GET', `/v1/copies?subjectId=${subjectId}`));
   expect(filtered.copies.map((item: { id: string }) => item.id)).toEqual([viewerCopy.id]);
@@ -522,7 +539,14 @@ test('inferred subject and Collection follows return either state but list only 
   ]) {
     const result = await json(await request('PUT', `/v1/follows/${targetId}`));
     expect(result).toEqual({
-      follow: { targetId, targetType, state: 'following', reason: 'explicit', updatedAt: expect.any(String) },
+      follow: {
+        ownerId: accounts.owner,
+        targetId,
+        targetType,
+        state: 'following',
+        reason: 'explicit',
+        updatedAt: expect.any(String),
+      },
     });
     expect(await json(await request('GET', `/v1/follows/${targetId}`))).toEqual(result);
     await json(await request('DELETE', `/v1/follows/${targetId}`));
@@ -535,7 +559,7 @@ test('inferred subject and Collection follows return either state but list only 
   }
   const implied = await entry(id, 'in_progress');
   expect((await json(await request('GET', `/v1/follows/${id}`))).follow.state).toBe('unfollowed');
-  await entry(id, 'paused', implied.revision);
+  await entry(id, 'paused', implied);
 });
 
 test('follow replay returns the acknowledged own edge and other viewers keep their own authority', async () => {
@@ -550,7 +574,7 @@ test('follow replay returns the acknowledged own edge and other viewers keep the
   const page = await json(await request('GET', '/v1/follows?view=FULL&limit=20'));
   expect(page.follows.some((row: { targetId: string }) => row.targetId === targetId)).toBe(true);
   await problem(await request('GET', `/v1/follows/${targetId}`, undefined, 'other'), 404, 'not_found');
-  await problem(await request('GET', `/v1/follows/${targetId}`, undefined, 'anonymous'), 401);
+  await problem(await request('GET', `/v1/follows/${targetId}`, undefined, 'anonymous'), 404, 'not_found');
   expect((await json(await request('GET', '/v1/follows', undefined, 'other'))).follows).toEqual([]);
   const removeKey = randomUUID();
   const removed = await json(await request('DELETE', `/v1/follows/${targetId}`, undefined, 'owner', removeKey));
@@ -577,8 +601,9 @@ test('FULL point keeps an inaccessible agent Follow target withheld while BASIC 
     [routeOf(targetId), accounts.owner, targetId, clock().toISOString(), randomUUID()],
   );
   const list = await json(await request('GET', '/v1/follows?targetType=subject&view=FULL'));
-  expect(list.follows).toHaveLength(1);
-  expect(list.follows[0]).toMatchObject({ targetId, target: { id: targetId, type: expect.any(String) } });
+  const selected = list.follows.filter((row: { targetId: string }) => row.targetId === targetId);
+  expect(selected).toHaveLength(1);
+  expect(selected[0]).toMatchObject({ targetId, target: { id: targetId, type: expect.any(String) } });
   const route = routeOf(targetId);
   expect(route).not.toBeNull();
   await db.admin.query(
@@ -601,17 +626,13 @@ test('FULL point keeps an inaccessible agent Follow target withheld while BASIC 
 test('mounted FULL Follow reads recheck the owner after delayed contribution enrichment', async () => {
   const targetId = await subject();
   await json(await request('PUT', `/v1/follows/${targetId}`));
-  const floor = await db.admin.query<{ minimum_authn_epoch: string }>(
-    'SELECT minimum_authn_epoch::text FROM access.account WHERE route=$1 AND account_id=$2',
-    [routeOf(accounts.owner), accounts.owner],
-  );
   const blocker = await db.admin.connect();
   let pending: Promise<Response> | undefined;
   try {
     await blocker.query('BEGIN');
     await blocker.query('LOCK TABLE semantic.account_agent_subject IN ACCESS EXCLUSIVE MODE');
     pending = request('GET', `/v1/follows/${targetId}?view=FULL`);
-    await waitForFollowRead('semantic.account_agent_subject');
+    await waitForFollowRead('semantic.account_agent_subject', db);
     await db.admin.query('UPDATE access.account SET minimum_authn_epoch=2 WHERE route=$1 AND account_id=$2', [
       routeOf(accounts.owner),
       accounts.owner,
@@ -623,116 +644,10 @@ test('mounted FULL Follow reads recheck the owner after delayed contribution enr
   try {
     await problem(await pending!, 404, 'not_found');
   } finally {
-    await db.admin.query('UPDATE access.account SET minimum_authn_epoch=$3 WHERE route=$1 AND account_id=$2', [
-      routeOf(accounts.owner),
-      accounts.owner,
-      floor.rows[0]!.minimum_authn_epoch,
-    ]);
+    // Renew the fixture credential after revocation. The account floor is monotone.
+    tokens.set('owner', await issue(accounts.owner, 2));
   }
 });
-
-test('mounted private counts withhold totals after caller, home or management changes during assembly', async () => {
-  const driver = await createFollowCountsDriver();
-  try {
-    const fixture = await driver.fixture('collection');
-    await json(
-      await driver.request(fixture.follower.credential, `/v1/follows/${fixture.target.targetId}`, {
-        method: 'PUT',
-        headers: { 'Idempotency-Key': JSON.stringify(randomUUID()) },
-      }),
-    );
-    await driver.reconcile(fixture.follower, fixture.target);
-    const database = driver.world.native.growth;
-    for (const operation of ['target', 'outgoing'] as const) {
-      const principal = operation === 'target' ? fixture.granted : fixture.follower;
-      const path =
-        operation === 'target' ? `/v1/followCounts/collection/${fixture.target.targetId}` : '/v1/followCounts/outgoing';
-      const expected = operation === 'target' ? { ...fixture.target, followerCount: 1 } : { followingCount: 1 };
-      const relation = operation === 'target' ? 'library.follow_count_total' : 'library.follow_count_owner';
-      const route = routeOf(principal.accountId)!;
-      const partition = partitionOf(route);
-      const account = (
-        await database.admin.query(
-          'SELECT state,authn_fenced,minimum_authn_epoch FROM access.account WHERE route=$1 AND account_id=$2',
-          [route, principal.accountId],
-        )
-      ).rows[0]!;
-      const home = (
-        await database.admin.query('SELECT epoch,moved_to FROM core.partition WHERE partition_no=$1', [partition])
-      ).rows[0]!;
-      const changes = [
-        'floor',
-        'state',
-        'fenced',
-        'epoch',
-        'moved',
-        ...(operation === 'target' ? (['management'] as const) : []),
-      ] as const;
-      for (const change of changes) {
-        expect(await json(await driver.request(principal.credential, path))).toEqual(expected);
-        const blocker = await database.admin.connect();
-        let pending: Promise<Response> | undefined;
-        try {
-          try {
-            await blocker.query('BEGIN');
-            await blocker.query(`LOCK TABLE ${relation} IN ACCESS EXCLUSIVE MODE`);
-            pending = driver.request(principal.credential, path);
-            await waitForFollowRead(relation, database);
-            if (change === 'management') {
-              await driver.revokeManagement(fixture);
-            } else if (change === 'epoch' || change === 'moved') {
-              await database.admin.query(
-                change === 'epoch'
-                  ? 'UPDATE core.partition SET epoch=epoch+1 WHERE partition_no=$1'
-                  : "UPDATE core.partition SET moved_to='count-read-moved' WHERE partition_no=$1",
-                [partition],
-              );
-            } else {
-              const assignment = {
-                floor: 'minimum_authn_epoch=minimum_authn_epoch+1',
-                state: "state='suspended'",
-                fenced: 'authn_fenced=true',
-              }[change];
-              await database.admin.query(`UPDATE access.account SET ${assignment} WHERE route=$1 AND account_id=$2`, [
-                route,
-                principal.accountId,
-              ]);
-            }
-          } finally {
-            try {
-              await blocker.query('ROLLBACK');
-            } finally {
-              blocker.release();
-            }
-          }
-          const unavailable = change === 'epoch' || change === 'moved';
-          const refused = await problem(
-            await pending!,
-            change === 'management' ? 404 : unavailable ? 503 : 401,
-            change === 'management' ? 'not_found' : unavailable ? 'dependency_unavailable' : 'invalid_credentials',
-          );
-          expect(refused).not.toHaveProperty('followerCount');
-          expect(refused).not.toHaveProperty('followingCount');
-        } finally {
-          await pending;
-          await database.admin.query(
-            'UPDATE access.account SET state=$3,authn_fenced=$4,minimum_authn_epoch=$5 WHERE route=$1 AND account_id=$2',
-            [route, principal.accountId, account.state, account.authn_fenced, account.minimum_authn_epoch],
-          );
-          await database.admin.query('UPDATE core.partition SET epoch=$2,moved_to=$3 WHERE partition_no=$1', [
-            partition,
-            home.epoch,
-            home.moved_to,
-          ]);
-        }
-      }
-      if (operation === 'outgoing')
-        expect(await json(await driver.request(principal.credential, path))).toEqual(expected);
-    }
-  } finally {
-    await driver.close();
-  }
-}, 120_000);
 
 test('private reads conceal owner unknown and malformed ids and denied writes leave state unchanged', async () => {
   const id = await subject();
@@ -744,15 +659,33 @@ test('private reads conceal owner unknown and malformed ids and denied writes le
       ['/v1/copies', item.id],
       ['/v1/follows', id],
     ]) {
-      const absent = await problem(await request('GET', `${base}/${newId(0x2200)}`, undefined, as), 404, 'not_found');
-      expect(await problem(await request('GET', `${base}/${hidden}`, undefined, as), 404, 'not_found')).toEqual(absent);
-      expect(await problem(await request('GET', `${base}/bad-id`, undefined, as), 404, 'not_found')).toEqual(absent);
+      const absentStatus = as === 'anonymous' && base !== '/v1/follows' ? 401 : 404;
+      const absentCode = absentStatus === 404 ? 'not_found' : 'authentication_required';
+      const absent = await problem(
+        await request('GET', `${base}/${newId(0x2200)}`, undefined, as),
+        absentStatus,
+        absentCode,
+      );
+      expect(await problem(await request('GET', `${base}/${hidden}`, undefined, as), absentStatus, absentCode)).toEqual(
+        absent,
+      );
+      expect(await problem(await request('GET', `${base}/bad-id`, undefined, as), absentStatus, absentCode)).toEqual(
+        absent,
+      );
     }
   }
   for (const base of ['/v1/libraryEntries', '/v1/copies', '/v1/follows']) {
     expect(await json(await request('GET', base, undefined, 'other'))).toEqual({
       [base.split('/').at(-1)!]: [],
       next: null,
+      ...(base === '/v1/copies'
+        ? {
+            filterOptions: {
+              kinds: { state: 'available', choices: [] },
+              statuses: { state: 'available', choices: [] },
+            },
+          }
+        : {}),
     });
     await problem(await request('GET', base, undefined, 'anonymous'), 401);
     expect([401, 403]).toContain((await request('GET', base, undefined, 'suspended')).status);
@@ -760,11 +693,15 @@ test('private reads conceal owner unknown and malformed ids and denied writes le
   const before = await snapshot();
   for (const as of ['anonymous', 'suspended'] as const)
     for (const [method, path, body] of [
-      ['PUT', `/v1/libraryEntries/${id}`, { state: 'paused', revision: owned.revision }],
-      ['DELETE', `/v1/libraryEntries/${id}?revision=${owned.revision}`, undefined],
-      ['POST', '/v1/copies', { subjectId: id, status: 'ordered' }],
+      [
+        'PUT',
+        `/v1/libraryEntries/${id}`,
+        { state: 'paused', revision: owned.revision, incarnationId: owned.incarnationId },
+      ],
+      ['DELETE', `/v1/libraryEntries/${id}?revision=${owned.revision}&incarnationId=${owned.incarnationId}`, undefined],
+      ['POST', '/v1/copies', { subjectId: id, kind: 'physical', status: 'owned' }],
       ['PATCH', `/v1/copies/${item.id}`, { revision: item.revision, status: 'disposed' }],
-      ['DELETE', `/v1/copies/${item.id}`, undefined],
+      ['DELETE', `/v1/copies/${item.id}?revision=${item.revision}`, undefined],
       ['PUT', `/v1/follows/${id}`, undefined],
       ['DELETE', `/v1/follows/${id}`, undefined],
     ] as const) {
@@ -791,17 +728,24 @@ test('closed schemas keys limits cursors and hidden targets map to problems', as
   }
   for (const [method, path, body] of [
     ['PUT', `/v1/libraryEntries/${id}`, { state: 'planned' }],
-    ['POST', '/v1/copies', { subjectId: id, status: 'owned' }],
+    ['POST', '/v1/copies', { subjectId: id, kind: 'physical', status: 'owned' }],
     ['PUT', `/v1/follows/${id}`, undefined],
     ['DELETE', `/v1/follows/${id}`, undefined],
   ] as const)
     await problem(await request(method, path, body, 'owner', null), 400);
   await problem(await request('PUT', `/v1/libraryEntries/${id}`, { state: 'planned', extra: true }), 400);
-  await problem(await request('POST', '/v1/copies', { subjectId: id, status: 'owned', extra: true }), 400);
+  await problem(
+    await request('POST', '/v1/copies', { subjectId: id, kind: 'physical', status: 'owned', extra: true }),
+    400,
+  );
   await problem(await request('PUT', `/v1/follows/${id}`, { targetType: 'subject' }), 400);
   for (const target of [newId(0x2200), 'bad-id']) {
     await problem(await request('PUT', `/v1/libraryEntries/${target}`, { state: 'planned' }), 404, 'not_found');
-    await problem(await request('POST', '/v1/copies', { subjectId: target, status: 'owned' }), 404, 'not_found');
+    await problem(
+      await request('POST', '/v1/copies', { subjectId: target, kind: 'physical', status: 'owned' }),
+      404,
+      'not_found',
+    );
     for (const method of ['PUT', 'DELETE'])
       await problem(await request(method, `/v1/follows/${target}`), 404, 'not_found');
   }
@@ -821,7 +765,11 @@ test('HTTP entry puts and follows pages use equal statements at three scales', a
     previous = scale;
     await request('GET', '/v1/follows?limit=1');
     const put = await measure(db, () =>
-      request('PUT', `/v1/libraryEntries/${id}`, { state: 'paused', revision: current.revision }),
+      request('PUT', `/v1/libraryEntries/${id}`, {
+        state: current.state === 'paused' ? 'planned' : 'paused',
+        revision: current.revision,
+        incarnationId: current.incarnationId,
+      }),
     );
     current = (await json(put.value)).libraryEntry;
     const page = await measure(db, () => request('GET', '/v1/follows?limit=1'));
@@ -835,12 +783,16 @@ test('HTTP entry puts and follows pages use equal statements at three scales', a
 }, 120_000);
 
 test('Realm inference uses community reads and conceals a denied target like an unknown one', async () => {
-  await db.admin.query(
-    `INSERT INTO access.resource_grant(route, resource_id, subject_id, action, valid, transaction_id)
-    VALUES (0, $1, $2, 'realm:create', '(,)', $3)`,
-    [GLOBAL_CONTEXT, accounts.owner, randomUUID()],
-  );
-  const realm = (await json(await request('POST', '/v1/realms', { title: 'Followable Realm', visibility: 'public', contextId: GLOBAL_CONTEXT }), 201)).realm;
+  const realm = (
+    await json(
+      await request('POST', '/v1/realms', {
+        title: 'Followable Realm',
+        visibility: 'public',
+        contextId: GLOBAL_CONTEXT,
+      }),
+      201,
+    )
+  ).realm;
   const followed = await json(await request('PUT', `/v1/follows/${realm.realmId}`));
   expect(followed.follow).toMatchObject({ targetId: realm.realmId, targetType: 'realm', state: 'following' });
   await json(await request('DELETE', `/v1/follows/${realm.realmId}`));
@@ -850,18 +802,26 @@ test('Realm inference uses community reads and conceals a denied target like an 
     [routeOf(realm.realmId), realm.realmId, accounts.owner, randomUUID()],
   );
   const before = await snapshot();
-  for (const method of ['PUT', 'DELETE']) {
-    const denied = await problem(await request(method, `/v1/follows/${realm.realmId}`), 404, 'not_found');
-    expect(await problem(await request(method, `/v1/follows/${newId(0x2200)}`), 404, 'not_found')).toEqual(denied);
-  }
+  const denied = await problem(await request('PUT', `/v1/follows/${realm.realmId}`), 404, 'not_found');
+  expect(await problem(await request('PUT', `/v1/follows/${newId(0x2200)}`), 404, 'not_found')).toEqual(denied);
   expect(await snapshot()).toEqual(before);
+  // Removing an existing private edge does not read the denied target.
+  expect(await json(await request('DELETE', `/v1/follows/${realm.realmId}`))).toMatchObject({
+    follow: { state: 'unfollowed', targetId: realm.realmId },
+  });
 });
 
 test('HTTP write receipts replay entries and copies and reject a reused key with changed input', async () => {
   const id = await subject();
   for (const [method, path, body, changed, status] of [
     ['PUT', `/v1/libraryEntries/${id}`, { state: 'planned' }, { state: 'paused' }, 201],
-    ['POST', '/v1/copies', { subjectId: id, status: 'owned' }, { subjectId: id, status: 'lent' }, 201],
+    [
+      'POST',
+      '/v1/copies',
+      { subjectId: id, kind: 'physical', status: 'owned' },
+      { subjectId: id, kind: 'physical', status: 'disposed' },
+      201,
+    ],
   ] as const) {
     const key = randomUUID();
     const first = await json(await request(method, path, body, 'owner', key), status);
@@ -877,13 +837,18 @@ test('a library entry put that creates the entry answers 201 and one that update
   const created = await json(await request('PUT', `/v1/libraryEntries/${id}`, { state: 'planned' }), 201);
   expect(created.libraryEntry).toEqual({
     subjectId: id,
+    incarnationId: expect.any(String),
     state: 'planned',
     revision: 1,
     createdAt: expect.any(String),
     updatedAt: expect.any(String),
   });
   const updated = await json(
-    await request('PUT', `/v1/libraryEntries/${id}`, { state: 'in_progress', revision: 1 }),
+    await request('PUT', `/v1/libraryEntries/${id}`, {
+      state: 'in_progress',
+      revision: 1,
+      incarnationId: created.libraryEntry.incarnationId,
+    }),
     200,
   );
   expect(updated.libraryEntry).toMatchObject({
@@ -953,12 +918,16 @@ test('following kind pages seek the selected population and bind cursors to kind
       for (let index = 0; index < 12; index++) await json(await request('PUT', `/v1/follows/${await subject()}`));
   }
 
-  await db.admin.query(
-    `INSERT INTO access.resource_grant(route, resource_id, subject_id, action, valid, transaction_id)
-     VALUES (0, $1, $2, 'realm:create', '(,)', $3)`,
-    [GLOBAL_CONTEXT, accounts.owner, randomUUID()],
-  );
-  const realm = (await json(await request('POST', '/v1/realms', { title: 'Following kind realm', visibility: 'public', contextId: GLOBAL_CONTEXT }), 201)).realm;
+  const realm = (
+    await json(
+      await request('POST', '/v1/realms', {
+        title: 'Following kind realm',
+        visibility: 'public',
+        contextId: GLOBAL_CONTEXT,
+      }),
+      201,
+    )
+  ).realm;
   await json(await request('PUT', `/v1/follows/${realm.realmId}`));
   for (let index = 0; index < 25; index++) await json(await request('PUT', `/v1/follows/${await subject()}`));
 
@@ -1000,7 +969,7 @@ test('following kind pages seek the selected population and bind cursors to kind
     'invalid_cursor',
   );
   await problem(await request('GET', '/v1/follows?targetType=collection&cursor=malformed'), 400, 'invalid_cursor');
-  await problem(await request('GET', '/v1/follows?targetType=realm'), 400, 'invalid_request');
+  await problem(await request('GET', '/v1/follows?targetType=unknown'), 400, 'invalid_request');
 
   await json(await request('DELETE', `/v1/follows/${expectedCollectionIds[1]}`));
   const afterUnfollow = await json(

@@ -451,6 +451,7 @@ test('logical Everything applies a sealed owner rekey and reconciles a lost resu
   const remaining = [removed.effectKey, added.effectKey, applied.effectKey].filter(
     (key) => key !== firstSelection.effectKey,
   );
+  if (!first.effectKey) throw new Error('Expected a committed owner rekey effect');
   expect(remaining).toContain(first.effectKey);
   loseResult = true;
   await expect(withSource((ctx) => receiver.step(job, ctx))).rejects.toThrow('Lost committed owner rekey result');
@@ -468,7 +469,9 @@ test('logical Everything applies a sealed owner rekey and reconciles a lost resu
     withSource((ctx) => receiver.prepareEffect({ ...next, capture: changedFrontier }, ctx)),
   ).rejects.toThrow();
   const resumed = await withSource((ctx) => receiver.step(job, ctx));
-  expect(resumed.effectKey).toBe(remaining.find((key) => key !== first.effectKey));
+  const expected = remaining.find((key) => key !== first.effectKey);
+  if (!expected) throw new Error('Expected a second owner rekey effect');
+  expect(resumed.effectKey).toBe(expected);
   expect((await read(next))?.applied?.receipt).toEqual(afterCommit?.applied?.receipt);
 
   const { rows: candidates } = await native.pool.query(

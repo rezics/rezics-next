@@ -319,6 +319,10 @@ export async function createLibraryDriver(options: NativeConformanceOptions = {}
     if (child) {
       const running = child;
       await attempt(() => running.kill('SIGCONT'));
+      // Release the IPC listener while the worker shuts down its registered modules.
+      await attempt(() => {
+        if (running.exitCode === null) running.disconnect();
+      });
       await attempt(() => running.kill('SIGTERM'));
       await attempt(() => running.exited);
       child = undefined;

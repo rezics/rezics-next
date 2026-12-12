@@ -55,7 +55,7 @@ test('a mounted passage notebook restores an admitted block once into the recipi
       targetPostId: target.postId,
       targetRevisionId: target.revisionId,
       targetSha256: target.sha256,
-      documentPosition: { blockId, offset: 0 },
+      documentPosition: { blockId, offset: 0 as const },
     };
     const name = 'First reading';
     await f.native.command(bookmarksPath, { name, address }, 200);
