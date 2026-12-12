@@ -1,4 +1,4 @@
-import { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import type { DocumentSnapshot } from '@rezics/document';
 import { QueryClientContext } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -39,6 +39,9 @@ function LinkChanges({ selected, target }: { selected: DocumentSnapshot; target:
   ) : null;
 }
 
+const noSubscription = () => () => {};
+const noRevision = () => 0;
+
 /** Read only the admitted immutable comparison address; no current-head or command read is added. */
 export function HistoryComparisonReader({
   comparison: { destination: comparison, selected },
@@ -49,7 +52,7 @@ export function HistoryComparisonReader({
 }) {
   const client = useContext(QueryClientContext);
   const locale = getLocale();
-  const destinationId = useId();
+  const pairId = useId();
   const [open, setOpen] = useState(false);
   const [visit, setVisit] = useState<ExactRevisionVisit>();
   const [fallback, setFallback] = useState<ExactRevisionState>({ state: 'loading' });
@@ -90,7 +93,9 @@ export function HistoryComparisonReader({
         readExactRevision({ data: { ...identity, locale, credentialMode, binding } }),
       );
       if (!live.current || !isCurrent() || ticket !== generation.current) return;
-      if (historicalBindingCurrent(source, result.admission.binding, result.provenance.actualReader)) setVisit(result);
+      // A superseded exact read can settle as loading. No other request will complete it here.
+      if (result.page.state === 'loading') setFallback({ state: 'problem', status: 503, code: null });
+      else if (historicalBindingCurrent(source, result.admission.binding, result.provenance.actualReader)) setVisit(result);
       else setFallback(result.page.state === 'problem' ? result.page : { state: 'unavailable', status: 404 });
     } catch {
       if (live.current && isCurrent() && ticket === generation.current)
@@ -107,13 +112,23 @@ export function HistoryComparisonReader({
     setOpen(false);
     setVisit(undefined);
   }
-  const admitted =
-    visit &&
-    client &&
-    historicalBindingCurrent(historicalReaderSource(client), visit.admission.binding, visit.provenance.actualReader);
-  const page = admitted ? visit.page : fallback;
+  const source = visit && client ? historicalReaderSource(client) : undefined;
+  useSyncExternalStore(source?.subscribe ?? noSubscription, source?.revision ?? noRevision, noRevision);
+  const comparisonCurrent = () =>
+    !!visit &&
+    !!source &&
+    visit.admission.locale === locale &&
+    visit.admission.identity.postId === identity.postId &&
+    visit.admission.identity.revisionId === identity.revisionId &&
+    historicalBindingCurrent(source, visit.admission.binding, visit.provenance.actualReader);
+  const page: ExactRevisionState = !visit
+    ? fallback
+    : comparisonCurrent()
+      ? visit.page
+      : { state: 'unavailable', status: 404 };
   const ready =
     page.state === 'ready' && page.revision.id === identity.postId && page.revision.revisionId === identity.revisionId;
+  if (selected.id !== comparison.postId || selected.revisionId !== comparison.fromRevisionId) return null;
   return (
     <div className="min-w-0 space-y-3" data-history-comparison="">
       <Button
@@ -134,25 +149,27 @@ export function HistoryComparisonReader({
           aria-label={m.post_history_compare()}
           className="space-y-3 border-t border-border pt-3"
         >
-          <p>
-            {m.post_history_comparison_from()}: <span dir="ltr">{comparison.fromRevisionId}</span>
-          </p>
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-            <p id={destinationId}>
-              {m.post_history_comparison_to()}: <span dir="ltr">{comparison.toRevisionId}</span>
-            </p>
-            {ready ? (
-              <a
-                href={exactRevisionHref(identity, locale)}
-                aria-describedby={destinationId}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-sm underline underline-offset-4"
-              >
-                {m.revision_history_open_exact()}
-              </a>
-            ) : null}
-          </div>
+          {[
+            { label: m.post_history_comparison_from(), revisionId: selected.revisionId, available: true },
+            { label: m.post_history_comparison_to(), revisionId: identity.revisionId, available: ready },
+          ].map(({ label, revisionId, available }, index) => (
+            <div key={revisionId} className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+              <p id={`${pairId}-${index}`}>
+                {label}: <span dir="ltr">{revisionId}</span>
+              </p>
+              {available ? (
+                <a
+                  href={exactRevisionHref({ postId: identity.postId, revisionId }, locale)}
+                  aria-describedby={`${pairId}-${index}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-sm underline underline-offset-4"
+                >
+                  {m.revision_history_open_exact()}
+                </a>
+              ) : null}
+            </div>
+          ))}
           {ready ? <LinkChanges selected={selected.body} target={page.revision.body} /> : null}
           <Button type="button" variant="outline" className="h-auto max-w-full whitespace-normal" onClick={close}>
             {m.post_history_comparison_close()}
@@ -160,7 +177,7 @@ export function HistoryComparisonReader({
           <ExactRevisionView
             identity={identity}
             page={page}
-            isReadingCurrent={isCurrent}
+            isReadingCurrent={() => isCurrent() && comparisonCurrent()}
             readingIdentity={comparison}
             onRetry={() => void read()}
           />

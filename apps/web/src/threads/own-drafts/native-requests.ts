@@ -1,5 +1,6 @@
 import type { KernelClient } from '@rezics/client';
 import { checkDocument } from '@rezics/document';
+import { threadTitleCodeUnitLimit } from '../authoring-limits';
 import type { OwnDraftReader, OwnDraftReadFailure } from './model';
 
 function failure(status: number, value: unknown): OwnDraftReadFailure {
@@ -12,6 +13,46 @@ function failure(status: number, value: unknown): OwnDraftReadFailure {
 
 function validAuthnEpoch(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+}
+
+// Questions share the discussion kind. Only the authenticated Thread identifies them and supplies the full title.
+async function openingTitle(
+  client: KernelClient,
+  accountId: string,
+  threadId: string,
+  postId: string,
+  revision: string,
+  signal: AbortSignal,
+): Promise<string | undefined> {
+  try {
+    const result = await client.threads({ id: threadId }).get({
+      fetch: { cache: 'no-store', redirect: 'manual', signal },
+    });
+    if (signal.aborted || result.error || result.status !== 200 || !result.data) return;
+    const thread = result.data.thread;
+    const opening = thread.firstPost;
+    if (
+      thread.id === threadId &&
+      thread.authorId === accountId &&
+      thread.availability === 'available' &&
+      thread.visibility === 'draft' &&
+      thread.kind === 'discussion' &&
+      thread.question === undefined &&
+      opening.id === postId &&
+      opening.threadId === threadId &&
+      opening.parentId === null &&
+      opening.availability === 'available' &&
+      'authorId' in opening &&
+      opening.authorId === accountId &&
+      opening.visibility === 'draft' &&
+      opening.revisionId === revision &&
+      typeof thread.title === 'string' &&
+      thread.title.length <= threadTitleCodeUnitLimit
+    )
+      return thread.title;
+  } catch {
+    // The separately admitted private Post can still be edited without a title.
+  }
 }
 
 /** The supplied client owns authentication and locale; advice strings are never transport destinations. */
@@ -67,8 +108,14 @@ export function nativeOwnDraftRequests(client: KernelClient): OwnDraftReader {
         )?.[1];
         if (!revision || !checkDocument(post.body)) return 'unavailable';
         if (post.revisionId !== revision) return 'stale';
+        const discussionTitle =
+          request.openingRevisionId === revision && post.parentId === null
+            ? await openingTitle(client, request.accountId, post.threadId, post.id, revision, signal)
+            : undefined;
+        if (signal.aborted) return 'unavailable';
         return {
           revision,
+          ...(discussionTitle === undefined ? {} : { discussionTitle }),
           post: {
             id: post.id,
             threadId: post.threadId,

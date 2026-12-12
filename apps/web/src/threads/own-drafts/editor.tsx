@@ -6,6 +6,7 @@ import { OwnDraftCurrentPost } from './body-preview';
 import { InlinePostEditor } from '../composer';
 import {
   admittedOwnDraftAction,
+  titleCandidate,
   type OwnDraftCommands,
   type OwnDraftEntry,
   type OwnDraftIdentity,
@@ -36,7 +37,7 @@ export function OwnDraftEditor({
   authority: object;
   current: () => boolean;
   onCancel: () => void;
-  onAcknowledged: (action: 'save' | 'publish') => void;
+  onAcknowledged: (action: 'save' | 'publish', title?: string) => void;
   onRevisionReplacement: () => void;
 }) {
   const key = useRef(crypto.randomUUID());
@@ -55,6 +56,17 @@ export function OwnDraftEditor({
   const body = source === 'browser' ? browserWriting?.payload.body : selection.post.body;
   if (!body) return null;
   const mediaIds = source === 'server' ? entry.mediaIds : [];
+  // The browser source chooses only the body. It cannot establish or replace a Thread title.
+  const initialTitle =
+    body.profile === 'blocks' &&
+    titleCandidate(entry, identity.accountId) &&
+    selection.revision === entry.revisionId &&
+    selection.post.id === entry.id &&
+    selection.post.threadId === entry.threadId &&
+    selection.post.parentId === null &&
+    selection.discussionTitle === entry.title
+      ? selection.discussionTitle
+      : undefined;
   // A current read never settles the editor's immutable request or changes its base revision.
   async function readCurrent() {
     if (!uncertain || uncertain.aborted || !current() || readback === 'reading') return;
@@ -74,11 +86,13 @@ export function OwnDraftEditor({
     (writeAction: 'save' | 'publish') =>
     async ({
       body: next,
+      title,
       revisionId,
       idempotencyKey,
       mediaIds: nextMedia,
     }: {
       body: DocumentSnapshot;
+      title?: string;
       revisionId: string;
       idempotencyKey: string;
       mediaIds: string[];
@@ -87,6 +101,8 @@ export function OwnDraftEditor({
         return { ok: false as const, reason: 'unavailable' as const };
       if (!admittedOwnDraftAction(entry, identity.accountId, writeAction === 'save' ? 'edit' : 'publish'))
         return { ok: false as const, reason: 'forbidden' as const };
+      if (title !== undefined && (initialTitle === undefined || next.profile !== 'blocks'))
+        return { ok: false as const, reason: 'invalid' as const };
       const request = new AbortController();
       controller.current?.abort();
       controller.current = request;
@@ -100,6 +116,7 @@ export function OwnDraftEditor({
             postId: entry.id,
             threadId: entry.threadId,
             body: next,
+            ...(title === undefined ? {} : { title }),
             revisionId,
             idempotencyKey,
             mediaIds: nextMedia,
@@ -134,10 +151,11 @@ export function OwnDraftEditor({
       </h2>
       <InlinePostEditor
         initialBody={body}
+        initialTitle={initialTitle}
         initialMediaIds={mediaIds}
         ownDraftContext={{
           previewContext: [
-            entry.title ?? m.own_drafts_no_title(),
+            ...(initialTitle === undefined ? [entry.title ?? m.own_drafts_no_title()] : []),
             entry.board.title ?? m.own_drafts_board_unavailable(),
             source === 'server' ? m.own_drafts_server_source() : m.own_drafts_browser_source(),
           ].join(' · '),
@@ -156,9 +174,9 @@ export function OwnDraftEditor({
         onRevisionReplacement={onRevisionReplacement}
         onSubmit={submit('save')}
         onPublish={submit('publish')}
-        onSuccess={() => {
+        onSuccess={(_post, submittedTitle) => {
           if (!current()) return;
-          onAcknowledged(lastAction.current);
+          onAcknowledged(lastAction.current, submittedTitle);
         }}
       />
       <div className="mt-3 min-w-0 space-y-3">

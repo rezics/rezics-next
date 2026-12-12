@@ -177,6 +177,17 @@ export function KnowledgeDocumentCaller({
         request={request}
         page={page}
         onRetry={retry}
+        readComparison={async (target) => {
+          const current = () =>
+            active.current?.visit === visit &&
+            !retiredVisits.has(visit) &&
+            source.publicReadSnapshot() === visit.sessionRevision &&
+            getLocale() === request.locale &&
+            sameKnowledgeRequest(visit.request, request);
+          if (!current()) return { state: 'unavailable', status: 409 };
+          const result = await readKnowledgeDocument({ data: target });
+          return current() ? result : { state: 'unavailable', status: 409 };
+        }}
         transfer={(document, onSourceLost) => {
           const exactAddress = knowledgeExactHref(request.locale, document.documentId, document.revisionId, {
             sha256: document.sourceSha256,

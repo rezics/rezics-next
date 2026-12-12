@@ -17,7 +17,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { readerSessionSource, useReaderVisit } from '../reader/lifetime/index';
 import { subjectViewHref } from '../subject/subject-href';
-import { searchContentSubjects } from './content-subject-search';
+import { ContentSubjectSearchError, searchContentSubjects } from './content-subject-search';
 import { publicationReturnForPlace } from './publication-return';
 import { isPublicationScopeId } from './publication-scope';
 
@@ -52,7 +52,6 @@ function QuestionLookup({
   const revision = useSyncExternalStore(session.subscribe, session.snapshot, session.serverSnapshot);
   const [origin] = useState({ visit, session, revision });
   const [selection, setSelection] = useState<EntityPickerSubject[]>([]);
-  const [failed, setFailed] = useState(false);
   const current = () =>
     origin.visit === visit && visit.isCurrent() && origin.session === session && origin.revision === session.snapshot();
   const retired = !current();
@@ -94,12 +93,13 @@ function QuestionLookup({
           {global ? m.thread_discussion_question_global() : m.thread_discussion_question_realm()}
         </DialogDescription>
       </DialogHeader>
-      {available && !failed ? (
+      {available ? (
         <>
           <EntityPicker
             label={m.wikidesk_find()}
             src={coverSrc}
             value={selection}
+            preserveSelectionOnSearch
             onValueChange={(items) => {
               if (current()) setSelection(items);
             }}
@@ -108,14 +108,32 @@ function QuestionLookup({
               try {
                 const items = await searchContentSubjects(text, signal);
                 return current() && !signal.aborted ? items : [];
-              } catch {
-                if (current() && !signal.aborted) setFailed(true);
-                return [];
+              } catch (error) {
+                if (!current() || signal.aborted) return [];
+                if (error instanceof ContentSubjectSearchError && error.reason !== 'unavailable') setSelection([]);
+                // The picker owns retry and retires superseded searches.
+                throw error;
               }
             }}
           />
-          {href && (
-            <div className="flex flex-wrap justify-end gap-2">
+          {subject && href && (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <div className="flex w-full min-w-0 flex-wrap items-center justify-between gap-2">
+                <p role="status" className="min-w-0 text-sm wrap-anywhere">
+                  {m.realm_publication_selected()} <bdi className="font-medium">{subject.title}</bdi>
+                </p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className={actionClass}
+                  onClick={() => {
+                    if (current()) setSelection([]);
+                  }}
+                >
+                  {m.subject_choice_clear()}
+                </Button>
+              </div>
               <a
                 className={buttonVariants({ variant: askHref ? 'outline' : 'default', className: actionClass })}
                 href={href}

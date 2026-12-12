@@ -93,6 +93,19 @@ export const ownDraftNativeCommandTransport: OwnDraftCommandTransport = {
       idempotencyKey: input.idempotencyKey,
       mediaIds: [...input.mediaIds],
     };
+    if (input.title !== undefined) {
+      return revisePost({
+        data: {
+          ...data,
+          title: input.title,
+          visibility: input.action === 'publish' ? 'published' : 'draft',
+          readCurrentDiscussionTitle: true,
+        },
+        headers: { 'X-CSRF-Token': csrfToken },
+        signal,
+        fetch: draftFetch(input.body),
+      });
+    }
     if (input.action === 'publish')
       return publishOwnDraft({
         data,
