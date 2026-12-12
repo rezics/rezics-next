@@ -11,7 +11,7 @@ import {
 import { CoverCreditLine } from './cover-credit.tsx';
 import { useIncarnationState } from './media-image-sources.ts';
 
-export type CoverViewerLabels = { title: string; via: string; close: string };
+export type CoverViewerLabels = { title: string; via: string; close: string; unavailable: string };
 
 export function CoverViewer({
   subject,
@@ -29,7 +29,7 @@ export function CoverViewer({
   onOpenChange: (open: boolean) => void;
 }) {
   const resolved = useMemo(() => resolveCoverVariants(cover, src), [cover, src]);
-  const incarnation = coverIncarnation(subject, cover, resolved);
+  const incarnation = `${open}:${coverIncarnation(subject, cover, resolved)}`;
   const variants = resolved.filter((variant) => variant.src.trim() !== '');
   const variant = variants.toSorted((a, b) => a.width - b.width).at(-1);
   const failed = useIncarnationState(incarnation, () => false);
@@ -70,6 +70,10 @@ export function CoverViewer({
             decoding="async"
             onError={() => failed.setValue(true)}
           />
+        ) : open ? (
+          <p role="status" className="text-sm text-muted-foreground">
+            {labels.unavailable}
+          </p>
         ) : null}
         {available && cover.credit ? <CoverCreditLine credit={cover.credit} via={labels.via} /> : null}
         <DialogClose render={<Button variant="outline" className="self-end" />}>{labels.close}</DialogClose>
