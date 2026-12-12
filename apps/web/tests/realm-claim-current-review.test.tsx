@@ -45,3 +45,30 @@ test('retry preserves an opaque cursor and a stale cursor restarts from the firs
   expect(reads).toEqual([cursor, cursor, undefined]);
   expect(control.getSnapshot().read).toEqual({ kind: 'ready', page: { claimRequests: [], next: null } });
 });
+
+test('the current queue stays visible during explicit paging and is withheld on denial or a fresh visit', async () => {
+  const first: RealmClaimReviewRead = { kind: 'ready', page: { claimRequests: [row], next: 'second-page' } };
+  const reads: (string | undefined)[] = [];
+  let settle!: (value: RealmClaimReviewRead) => void;
+  const adapter = {
+    read: ({ cursor }: { cursor?: string }) => {
+      reads.push(cursor);
+      return new Promise<RealmClaimReviewRead>((resolve) => (settle = resolve));
+    },
+    approve: async () => ({ kind: 'denied' as const }),
+  };
+  const control = createRealmClaimReview(realmId, first, adapter);
+  const next = control.next();
+  expect(control.getSnapshot()).toMatchObject({ read: first, busy: true });
+  await control.next();
+  expect(reads).toEqual(['second-page']);
+  settle({ kind: 'denied' });
+  await next;
+  expect(control.getSnapshot()).toMatchObject({ read: { kind: 'denied' }, busy: false });
+  const replacement = createRealmClaimReview(realmId, first, adapter);
+  const visit = replacement.loadInitial();
+  expect(replacement.getSnapshot()).toMatchObject({ read: { kind: 'unavailable' }, busy: true });
+  settle(first);
+  await visit;
+  expect(replacement.getSnapshot().read).toEqual(first);
+});

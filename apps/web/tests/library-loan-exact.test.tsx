@@ -300,3 +300,24 @@ test('the same exported reminder opens the renewed loan and its later return in 
     await reopened.close();
   }
 });
+
+test('only admitted loan predicates return to the list and the point read still sends just the loan ID', async () => {
+  const search = { filter: 'open', direction: 'lent', dueThrough: '2026-11-14', cursor: 'window/2+==' };
+  const page = await mount(`/library/loans/${loanId}?${new URLSearchParams(search)}&location=private`);
+  try {
+    expect(page.requests.map(({ data }) => data)).toEqual([{ id: loanId }]);
+    await page.settle(0, ready());
+    const back = page.host.querySelector<HTMLAnchorElement>('a[href^="/library/loans?"]')!;
+    expect(Object.fromEntries(new URL(back.href).searchParams)).toEqual(search);
+    await page.click(back);
+    expect(page.host.textContent).toContain('Returned to Loans');
+  } finally {
+    await page.close();
+  }
+  const invalid = await mount(`/library/loans/${loanId}?filter=history&dueThrough=2026-11-14&cursor=wrong`);
+  try {
+    expect(invalid.host.querySelector('a')?.getAttribute('href')).toBe('/library/loans');
+  } finally {
+    await invalid.close();
+  }
+});

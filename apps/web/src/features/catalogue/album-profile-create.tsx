@@ -1,3 +1,4 @@
+import { CreateSubjectActions } from './create-subject-layout';
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
 import { pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
@@ -812,27 +813,30 @@ function AlbumProfileCreateLive({
           }}
         />
       )}
-      <Button
-        className={actionClassName}
-        type="submit"
-        disabled={
-          busy ||
-          !enabled ||
-          (!pending.current && !metadataReady) ||
-          (!!pending.current && !!definiteFailure) ||
-          eligibilityBlocksNewCreate
-        }
-      >
-        {busy
-          ? m.catalogue_create_saving({}, o)
-          : admissionPending
-            ? m.identity_intake_authority_reading({}, o)
-            : pending.current
-              ? m.catalogue_create_retry({}, o)
-              : reviewReady
-                ? m.album_create({}, o)
-                : m.album_create_review({}, o)}
-      </Button>
+      <CreateSubjectActions name={reviewReady ? undefined : terms[0]?.label}>
+        <Button
+          className={actionClassName}
+          type="submit"
+          size="lg"
+          disabled={
+            busy ||
+            !enabled ||
+            (!pending.current && !metadataReady) ||
+            (!!pending.current && !!definiteFailure) ||
+            eligibilityBlocksNewCreate
+          }
+        >
+          {busy
+            ? m.catalogue_create_saving({}, o)
+            : admissionPending
+              ? m.identity_intake_authority_reading({}, o)
+              : pending.current
+                ? m.catalogue_create_retry({}, o)
+                : reviewReady
+                  ? m.album_create({}, o)
+                  : m.album_create_review({}, o)}
+        </Button>
+      </CreateSubjectActions>
     </form>
   );
 }
