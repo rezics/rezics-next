@@ -23,6 +23,13 @@ Spoiler layers start closed. Their names are public controls. Neither a search n
 reveals them. This is a reading preference. Anyone admitted to the document can inspect the payload
 and the base image. Keep restricted information in a separately protected source.
 
+A marker's **More actions** menu copies a link to the exact revision, block and marker position. Following
+a link into a closed spoiler layer invites the reader to reveal that layer. The link does not do so itself.
+Use **Visited** to check a location off. **Hide visited** and **Clear filters** leave those choices intact.
+Counts cover the enabled layers, independent of the search. Signed-in progress is local to the browser,
+Account and exact map revision. Only a bit per marker is saved under that key. A guest or a reader with
+unavailable storage keeps checks for this visit. Clearing the last check removes the saved entry.
+
 ## Ownership
 
 The [document contract](../../../../../packages/document/README.md) owns the closed payload and upload
@@ -31,6 +38,10 @@ no geographic location, canonical Subject relationship, catalogue membership or 
 [Geo annotations](../../../../../docs/geo-spatial-annotations.md) bind exact sources to independently
 versioned Frames. They keep their existing platform grant. [Narrata](../../narrata/README.md) owns story
 choices and the route already disclosed to each reader.
+
+The [reference survey](../../../../../docs/research/interactive-maps.md) compares map creation, navigation,
+progress and spoiler choices. The [Lantern Bay stories](../../stories/community/authoring/interactive-map.stories.tsx)
+cover reading, editing and a missing image.
 
 ## Acceptance
 

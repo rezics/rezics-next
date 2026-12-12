@@ -11,8 +11,6 @@ import {
   replacePreviewUploads,
   serializeDocument,
   subjectExtension,
-  type DocumentNode,
-  type DocumentSnapshot,
   type SubjectMap,
 } from '../src/index.ts';
 
@@ -30,19 +28,19 @@ const map: SubjectMap = {
     { key: 'c', layer: 'night', shape: 'area', label: 'Port', points: [a, b, { x: 0, y: 0 }] },
   ],
 };
-function snapshot(payload: unknown, type = 'extensionBlock'): DocumentSnapshot {
-  const node: DocumentNode = {
-    type,
+function snapshot<T>(payload: T) {
+  const node = {
+    type: 'extensionBlock',
     attrs: { id: 'drawing', definition: mapDefinition, version: '1', payload, fallback: map.title },
   };
-  return { version: documentVersion, profile: 'blocks', doc: { type: 'doc', content: [node] } };
+  return { version: documentVersion, profile: 'blocks' as const, doc: { type: 'doc', content: [node] } };
 }
 
 test('one Post attachment survives canonical storage and can be removed independently of the marker index', () => {
   const stored = parseStoredDocument(serializeDocument(snapshot(map)))!;
   const block = stored.doc.content![0]!;
   expect(subjectExtension(block)).toEqual(map);
-  expect([...documentPhotoAlts(stored.doc, false).keys()]).toEqual([upload]);
+  expect([...documentPhotoAlts(stored.doc, false)]).toEqual([[upload, map.title]]);
   const stripped = replacePreviewUploads(block, () => null);
   const { upload: _, ...layout } = map;
   expect(subjectExtension(stripped)).toEqual(layout);

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
-import { fromPlainText } from '@rezics/document';
+import { fromPlainText, mapDefinition, type SubjectMap } from '@rezics/document';
 import candidates from '../../src/content/media-presentation.sql';
 import {
   READING_PAGE_DOCUMENT_MEDIA_LIMIT,
@@ -27,11 +27,11 @@ test('the native page binds declared images to the current revision and rejects 
   const post = initial.value.replies.items.find((entry: any) => entry.mediaIds.includes(image.id));
   expect(post).toBeDefined();
 
-  const body = fromPlainText('The image keeps its readable text', 'blocks');
+  const body = structuredClone(fromPlainText('The image keeps its readable text', 'blocks'));
   body.doc.content ??= [];
   body.doc.content.push(
-    { type: 'image', attrs: { src: image.id, alt: 'Declared image' } },
-    { type: 'image', attrs: { src: id(900), alt: 'Undeclared image' } },
+    { type: 'image', attrs: { id: 'declared', src: image.id, alt: 'Declared image' } },
+    { type: 'image', attrs: { id: 'undeclared', src: id(900), alt: 'Undeclared image' } },
   );
   const revised = await fixture.checked(
     'POST',
@@ -65,6 +65,32 @@ test('the native page binds declared images to the current revision and rejects 
   expect(Object.keys(document.images[0].presentation.variants[0]).sort()).toEqual(['format', 'height', 'width']);
   expect(JSON.stringify(document.images[0].presentation)).not.toContain('"key"');
 
+  // The same attachment now appears only as the map image. A second map names an undeclared upload.
+  const maps = structuredClone(fromPlainText('Night train', 'blocks'));
+  for (const upload of [image.id, id(900)]) {
+    const payload: SubjectMap = {
+      title: 'Night train',
+      upload,
+      layers: [{ key: 'stops', label: 'Stations', color: '#047857', icon: 'pin', spoiler: false }],
+      markers: [{ key: 'end', layer: 'stops', shape: 'point', label: 'West Hill', points: [{ x: 2400, y: 3200 }] }],
+    };
+    maps.doc.content!.push({
+      type: 'extensionBlock',
+      attrs: { id: upload, definition: mapDefinition, version: '1', fallback: payload.title, payload },
+    });
+  }
+  const mapped = await fixture.checked(
+    'POST',
+    `/v1/posts/${post.id}/revisions`,
+    { body: maps, licence: 'MIT', subjectIds: [] },
+    200,
+    { headers: { 'if-match': JSON.stringify(revised.post.revisionId) } },
+  );
+  const reread = await fixture.call('GET', path);
+  const drawing = reread.value.documentMedia.documents.find((entry: any) => entry.postId === post.id);
+  expect(drawing.revisionId).toBe(mapped.post.revisionId);
+  expect(drawing.images.map((entry: any) => entry.id)).toEqual([image.id]);
+
   const observer = observeSql(fixture.db.pool);
   const barrier = observer.hold({ statement: candidates.sql }, 'after');
   let pending: ReturnType<typeof fixture.call> | undefined;
@@ -78,7 +104,7 @@ test('the native page binds declared images to the current revision and rejects 
       200,
       {
         kernel: fixture.mutationKernel,
-        headers: { 'if-match': JSON.stringify(revised.post.revisionId) },
+        headers: { 'if-match': JSON.stringify(mapped.post.revisionId) },
       },
     );
     barrier.release();
@@ -102,7 +128,7 @@ test('the native page binds declared images to the current revision and rejects 
 test('the native document image bound stays explicit on overflow', () => {
   const threadId = id(1);
   const mediaIds = Array.from({ length: READING_PAGE_DOCUMENT_MEDIA_LIMIT + 1 }, (_, index) => id(index + 10));
-  const body = fromPlainText('Overflow remains text', 'blocks');
+  const body = structuredClone(fromPlainText('Overflow remains text', 'blocks'));
   body.doc.content ??= [];
   body.doc.content.push(...mediaIds.map((src) => ({ type: 'image', attrs: { src } })));
   const post = {
