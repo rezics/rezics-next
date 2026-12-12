@@ -128,8 +128,21 @@ export const WithdrawAndRestore: Story = {
     expect(await region.findByText(m.contribution_deleted())).toBeTruthy();
     expect(canvas.queryByTestId('contribution-private-value')).toBeNull();
     expect(region.getByText(m.contribution_subject_available())).toBeTruthy();
+    const settings = await region.findByRole('link', { name: m.rwproposallife_settings() });
+    await expect(settings).toHaveAttribute('href', `/${getLocale()}/settings#account`);
+    const guidance = m.rwproposallife_deadline({ action: m.proposal_recovery_find() });
+    await expect(region.getByText(guidance, { normalizer: (text) => text })).toBeVisible();
+    const reference = region.getByText(m.catalogue_statement_id());
+    await userEvent.click(reference);
+    const statementId = region.getByRole('code');
+    await expect(statementId).toBeVisible();
+    statementId.focus();
+    await expect(statementId).toHaveFocus();
+    await userEvent.tab();
+    await expect(settings).toHaveFocus();
     await restore(canvasElement, region);
     expect(await region.findByText(m.contribution_restored())).toBeTruthy();
+    expect(region.queryByRole('link', { name: m.rwproposallife_settings() })).toBeNull();
     expect(region.getByText(m.contribution_unselected())).toBeTruthy();
     expect(canvas.queryByTestId('contribution-private-value')).toBeNull();
   },

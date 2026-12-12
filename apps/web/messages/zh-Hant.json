@@ -12102,6 +12102,8 @@
   "rwprofileedits_read_discussion": "查看討論",
   "rwprofileedits_read_reply": "查看回覆",
   "rwprofileedits_read_review": "查看評論",
+  "rwproposallife_deadline": "若要查看還原期限，請在設定中選擇「{action}」，再尋找陳述 ID 相同的提案。",
+  "rwproposallife_settings": "開啟帳戶設定",
   "rwrealmrevision_address": "修訂版本網址",
   "rwrealmrevision_return": "使用瀏覽器的「上一頁」按鈕，返回已儲存的 Realm 外觀與規則。",
   "rwshelfspot_page_links": "跳到翻頁列",

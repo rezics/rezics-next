@@ -12102,6 +12102,8 @@
   "rwprofileedits_read_discussion": "Lire la discussion",
   "rwprofileedits_read_reply": "Lire la réponse",
   "rwprofileedits_read_review": "Lire l’avis",
+  "rwproposallife_deadline": "Pour connaître la date limite de restauration, choisissez « {action} » dans les paramètres et repérez l’identifiant de l’énoncé.",
+  "rwproposallife_settings": "Ouvrir les paramètres du compte",
   "rwrealmrevision_address": "Adresse de la révision",
   "rwrealmrevision_return": "Utilisez le bouton Précédent du navigateur pour retrouver l’apparence et les règles enregistrées du Realm.",
   "rwshelfspot_page_links": "Aller à la pagination",

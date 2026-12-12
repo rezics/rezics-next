@@ -12102,6 +12102,8 @@
   "rwprofileedits_read_discussion": "Read discussion",
   "rwprofileedits_read_reply": "Read reply",
   "rwprofileedits_read_review": "Read review",
+  "rwproposallife_deadline": "To check the restore deadline, choose “{action}” in Settings and match the statement ID.",
+  "rwproposallife_settings": "Open account settings",
   "rwrealmrevision_address": "Revision address",
   "rwrealmrevision_return": "Use your browser’s Back button to return to the saved Realm appearance and rules.",
   "rwshelfspot_page_links": "Page links",
