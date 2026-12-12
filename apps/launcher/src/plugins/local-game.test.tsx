@@ -193,6 +193,7 @@ test('a failed edit keeps the name and selected folders for correction and retry
     await click('Choose working folder');
     props.api.pickPath.mockResolvedValueOnce('/Moved');
     await click('Choose save folder');
+    expect(text()).toContain('Protected play requires the saves folder beside the game executable.');
     await click('Save settings');
     expect(text()).toContain('Choose a dedicated save folder.');
     expect(props.refresh).not.toHaveBeenCalled();
@@ -241,6 +242,8 @@ test('Settings offers offline discovery, ignore, review and explicit approval th
     expect(props.api.previewProviderSave).toHaveBeenCalledWith(suggestion.selection);
     expect(text()).toContain('Current · /Orbit/saves');
     expect(text()).toContain('Suggested · /Orbit/save');
+    expect(text()).toContain('Using this folder prevents protected play');
+    expect(text()).toContain('Changing this setting does not move your progress.');
     await input('name', 'Draft');
     expect(button('Use save folder')).toBeUndefined();
     await click('Discard draft');
@@ -252,6 +255,8 @@ test('Settings offers offline discovery, ignore, review and explicit approval th
     expect(props.refresh).toHaveBeenCalledTimes(1);
     expect(button('Review folder')).toBeUndefined();
     expect(button('Clear save folder')).toBeDefined();
+    expect(text()).toContain('Protected play requires the saves folder beside the game executable.');
+    expect(text()).toContain('Changing this setting does not move your progress.');
     expect(text()).toContain('Settings saved.');
   }));
 

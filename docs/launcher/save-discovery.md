@@ -14,6 +14,10 @@ location stays in effect until you approve a change.
    Approval never uploads a save. Backup history stays with the installation. Clear the override to
    restore a backup made in default mode.
 
+[Protected play](player-services.md#installed-games) requires the `saves` folder directly beside the
+executable. The suggestions below use other locations. Accepting one prevents protected play while
+that choice is active. Changing or clearing this setting never moves progress or redirects the game.
+
 A custom folder takes precedence. To change it, choose a different folder manually or clear it and
 choose **Save settings**. Finish or discard pending edits before reviewing a suggestion. If the
 installation changes during review, check again and review the new evidence.
