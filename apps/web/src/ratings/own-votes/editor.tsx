@@ -30,8 +30,7 @@ export type OwnVoteFeedback =
         | 'review-failed';
     }
   | { kind: 'review-current'; value: number }
-  | { kind: 'review-pending'; value: number }
-  | { kind: 'review-cleared' };
+  | { kind: 'review-pending'; value: number };
 
 export function OwnVoteEditor({
   entry,
@@ -263,7 +262,6 @@ function Feedback({ feedback, locale }: { feedback: OwnVoteFeedback; locale: str
       case 'saved':
         return m.library_my_ratings_saved();
       case 'cleared':
-      case 'review-cleared':
         return m.library_my_ratings_cleared();
       case 'rejected':
         return m.library_my_ratings_rejected();

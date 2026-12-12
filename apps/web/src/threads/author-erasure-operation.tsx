@@ -349,6 +349,8 @@ export function AuthorErasureOperationPage({
     };
   }, [visit, operation, automatic, remaining, pending]);
 
+  const canManuallyRead = browser.current() && (!sessionBound || authorErasureSessionIsAuthenticated(source.read()));
+  const checking = !available && canManuallyRead && (visit.needsRead || pending);
   const title =
     stage === 'completed'
       ? m.author_erasure_completed()
@@ -358,18 +360,19 @@ export function AuthorErasureOperationPage({
           ? m.author_erasure_running()
           : stage === 'queued'
             ? m.author_erasure_queued()
-            : m.author_erasure_status_unavailable();
+            : checking
+              ? m.author_erasure_checking()
+              : m.author_erasure_status_unavailable();
   const Icon =
     stage === 'completed'
       ? CheckCircle2
-      : stage === 'failed' || !operation
-        ? ShieldAlert
-        : stage === 'running'
-          ? LoaderCircle
+      : stage === 'running' || checking
+        ? LoaderCircle
+        : stage === 'failed' || !operation
+          ? ShieldAlert
           : Clock3;
   const counters = operation?.done && operation.response ? operation.response : operation?.metadata;
   const manual = !automatic || remaining === 0 || !operation;
-  const canManuallyRead = browser.current() && (!sessionBound || authorErasureSessionIsAuthenticated(source.read()));
   return (
     <article className="mx-auto w-full min-w-0 max-w-3xl space-y-6" data-slot="author-erasure-operation">
       <header className="space-y-2">
@@ -385,7 +388,7 @@ export function AuthorErasureOperationPage({
               {title}
             </ContentItemHeading>
           </div>
-          {!available ? (
+          {!available && !checking ? (
             <p role="alert" className="max-w-prose break-words leading-relaxed">
               {erasureRefusal(state.kind)}
             </p>
@@ -434,7 +437,7 @@ export function AuthorErasureOperationPage({
             <Button
               variant="outline"
               className="h-auto min-h-7 max-w-full whitespace-normal text-left"
-              disabled={pending || !canManuallyRead}
+              disabled={pending || checking || !canManuallyRead}
               onClick={() => {
                 visit.stopAutomatic();
                 void visit.refresh('manual');

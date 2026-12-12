@@ -136,7 +136,7 @@ function HistoryDisclosure({
   const [continuationStatus, setContinuationStatus] = useState<string | null>(null);
   const [additionStatus, setAdditionStatus] = useState<string | null>(null);
   const [returnState, setReturnState] = useState<
-    'none' | 'loading' | 'failed' | 'lost' | 'missing' | 'restored' | 'unsupported'
+    'none' | 'loading' | 'failed' | 'lost' | 'missing' | 'unsupported'
   >('none');
   const [returnSelection, setReturnSelection] = useState<{
     postId: string;
@@ -413,7 +413,7 @@ function HistoryDisclosure({
             pageGeneration: request.read,
             focusOwned: () => returnFocusOwned.current,
           });
-          setReturnState('restored');
+          setReturnState('none');
         }
       }
     } catch {
@@ -558,11 +558,6 @@ function HistoryDisclosure({
         {returnState === 'loading' ? (
           <p role="status" className="text-sm text-muted-foreground">
             {m.revision_return_loading()}
-          </p>
-        ) : null}
-        {returnState === 'restored' ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            {m.revision_return_restored()}
           </p>
         ) : null}
         {returnState === 'failed' ? (

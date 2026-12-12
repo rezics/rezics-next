@@ -2,7 +2,7 @@ import { BottomSheet } from '@rezics/ui/bottom-sheet';
 import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { ReadingOutline } from './post-reading-outline';
 import type { PostReadingPosition } from './post-reading-position';
@@ -10,6 +10,25 @@ import type { PostReadingPosition } from './post-reading-position';
 // Per document, one active visit. The registration holds no document text and is removed on retirement.
 const activeOutlines = new WeakMap<Document, () => void>();
 const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]';
+
+// Count only displayed labels, including collisions after truncation. Source positions can skip hidden headings.
+function repeatedSectionContext(entries: ReadingOutline['entries']) {
+  const counts = new Map<string, number>();
+  for (const { label } of entries) counts.set(label, (counts.get(label) ?? 0) + 1);
+
+  const seen = new Map<string, number>();
+  const parents: string[] = [];
+  return entries.map(({ depth, label }) => {
+    parents.length = depth;
+    const parent = parents.at(-1);
+    parents.push(label);
+    const total = counts.get(label)!;
+    if (total === 1) return null;
+    const occurrence = (seen.get(label) ?? 0) + 1;
+    seen.set(label, occurrence);
+    return { parent, occurrence, total };
+  });
+}
 
 function moveSectionFocus(event: KeyboardEvent<HTMLOListElement>) {
   const { key } = event;
@@ -58,6 +77,7 @@ export function PostReadingOutlineView({
   const transferFocus = useRef(false);
   const mobile = useIsMobile();
   const id = `post-sections-${useId().replaceAll(':', '')}`;
+  const contexts = useMemo(() => repeatedSectionContext(outline.entries), [outline.entries]);
   const options = { locale: locale as never };
   const title = m.post_sections_title({}, options);
   const closeLabel = m.post_sections_close({}, options);
@@ -140,21 +160,39 @@ export function PostReadingOutlineView({
           if (position.isCurrent()) moveSectionFocus(event);
         }}
       >
-        {outline.entries.map((entry) => (
-          <li key={entry.position} data-heading-level={entry.level} style={{ paddingInlineStart: `${entry.depth}rem` }}>
-            <Button
-              variant="ghost"
-              className={`${control} w-full justify-start py-2`}
-              data-section-position={entry.position}
-              aria-label={m.post_sections_entry({ level: entry.level, label: entry.label }, options)}
-              onClick={() => choose(entry.position)}
-            >
-              <bdi dir="auto" className="min-w-0 whitespace-normal">
-                {entry.label}
-              </bdi>
-            </Button>
-          </li>
-        ))}
+        {outline.entries.map((entry, index) => {
+          const context = contexts[index];
+          const descriptionId = context ? `${id}-context-${index}` : undefined;
+          return (
+            <li key={entry.position} data-heading-level={entry.level} style={{ paddingInlineStart: `${entry.depth}rem` }}>
+              <Button
+                variant="ghost"
+                className={`${control} w-full justify-start py-2`}
+                data-section-position={entry.position}
+                aria-label={m.post_sections_entry({ level: entry.level, label: entry.label }, options)}
+                aria-describedby={descriptionId}
+                onClick={() => choose(entry.position)}
+              >
+                <span className="min-w-0 whitespace-normal">
+                  <bdi dir="auto">{entry.label}</bdi>
+                  {context ? (
+                    <span id={descriptionId} className="block text-xs font-normal text-muted-foreground">
+                      <bdi dir="ltr">
+                        {context.occurrence} / {context.total}
+                      </bdi>
+                      {context.parent ? (
+                        <>
+                          {' · '}
+                          <bdi dir="auto">{context.parent}</bdi>
+                        </>
+                      ) : null}
+                    </span>
+                  ) : null}
+                </span>
+              </Button>
+            </li>
+          );
+        })}
       </ol>
       {outline.overflow ? (
         <p className="text-sm text-muted-foreground">

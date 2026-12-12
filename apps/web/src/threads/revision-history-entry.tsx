@@ -144,6 +144,7 @@ export function RevisionSummaryRow({
   summary,
   entry,
   expanded,
+  restored,
   active,
   triggerId,
   inspectorId,
@@ -164,6 +165,7 @@ export function RevisionSummaryRow({
   summary: RevisionSummary;
   entry: { revision: Revision; documentMedia: HistoryPage['documentMedia']; native?: HistoryRevisionContext };
   expanded: boolean;
+  restored: boolean;
   active: boolean;
   triggerId: string;
   inspectorId: string;
@@ -313,6 +315,23 @@ export function RevisionSummaryRow({
                 {m.revision_history_close_inspector()}
               </Button>
             </div>
+            {restored ? (
+              <p role="status" className="text-sm text-muted-foreground">
+                {m.revision_return_restored()}
+              </p>
+            ) : null}
+            {bodyAvailable ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-auto max-w-full whitespace-normal"
+                onClick={() => {
+                  if (isCurrent()) document.getElementById(`${inspectorId}-actions`)?.focus();
+                }}
+              >
+                {m.revision_history_jump_actions()}
+              </Button>
+            ) : null}
             {!bodyAvailable ? (
               <p role="note" className="text-sm text-muted-foreground">
                 {summary.availability === 'erased'
@@ -348,10 +367,14 @@ export function RevisionSummaryRow({
               review={entry.native ? false : review}
             />
             {entry.native ? <HistoryNativeProvenance native={entry.native} review={review} /> : null}
-            {entry.native?.comparison ? (
-              <HistoryComparisonReader comparison={entry.native.comparison} isCurrent={isCurrent} />
-            ) : null}
-            <footer className="space-y-2 border-t border-border/60 pt-3">
+            <footer
+              id={`${inspectorId}-actions`}
+              tabIndex={-1}
+              className="scroll-mt-6 space-y-2 border-t border-border/60 pt-3"
+            >
+              <p className="text-sm font-medium">
+                {m.post_history_comparison_from()}: <span dir="ltr">{summary.revisionId}</span>
+              </p>
               <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
                 {openExactRevision ? (
                   <ExactRevisionInHistoryButton
@@ -373,6 +396,9 @@ export function RevisionSummaryRow({
                 </Button>
               </div>
             </footer>
+            {entry.native?.comparison ? (
+              <HistoryComparisonReader comparison={entry.native.comparison} isCurrent={isCurrent} />
+            ) : null}
           </section>
         ) : null}
       </ContentItemFrame>
