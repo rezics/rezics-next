@@ -251,7 +251,8 @@ export const Ready: StoryType = {
     details.focus();
     await userEvent.keyboard('{Enter}');
     await expect(details).toHaveFocus();
-    await expect(canvas.getByText(m.subject_classification_assessment_provenance())).toBeVisible();
+    await expect(within(region).getByText(m.own_classifications_original())).toBeVisible();
+    await expect(details.closest('details')).toHaveTextContent(subjectId);
     await expect(canvas.getByRole('button', { name: m.subject_classification_assessment_withdraw() })).toBeVisible();
   },
 };

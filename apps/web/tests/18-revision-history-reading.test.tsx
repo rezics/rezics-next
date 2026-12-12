@@ -141,6 +141,12 @@ test('1/10/100 supplied revisions project once per row without touching bodies, 
     for (const count of [1, 10, 100]) {
       let work = 0;
       const supplied = entries(count);
+      const first = supplied[0]!;
+      first.revision = {
+        ...first.revision,
+        voteCitation: null,
+        voteCitations: [selected.voteCitation!, { ...selected.voteCitation!, questionId: id(41), units: 0 }],
+      };
       const poisoned = supplied.map(({ revision, documentMedia }) => ({
         documentMedia,
         revision: {
@@ -161,6 +167,7 @@ test('1/10/100 supplied revisions project once per row without touching bodies, 
       );
       expect(work).toBe(count);
       expect(projected).toHaveLength(count);
+      expect(projected[0]!.scored).toBe(true);
       for (const summary of projected) {
         expect([...summary.author, ...summary.licence].length).toBeLessThanOrEqual(240);
         expect('body' in summary).toBe(false);

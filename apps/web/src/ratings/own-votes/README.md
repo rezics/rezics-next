@@ -60,7 +60,8 @@ Decision: during an eligible My ratings visit, retain up to eight admitted prede
 Decision: lead each row with its supplied Subject identity and exact original question, show native units including
 zero, and mount editing, clear confirmation and exact readback inside that selected row. Show the scale once and
 keep original identifiers in answer details. Selection mounts a fresh editor, so confirmation never moves to another
-pair. Order guidance follows the inventory; no page count becomes an inventory total. Ordinary review entries
+pair. Show order guidance below populated pages with a frontier. Reopening Details for the selected answer
+focuses its first available control and retains any unsaved value. Ordinary review entries
 remain manually editable. The [Subject rating presentation](../../features/pages/README.md#rating-presentation)
 keeps public measurements and imported evidence separate from these private answers.
 

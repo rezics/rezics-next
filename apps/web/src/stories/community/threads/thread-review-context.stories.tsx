@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, within } from 'storybook/test';
+import { m } from '../../../paraglide/messages.js';
 import { fromPlainText } from '@rezics/document';
 import { ThreadReviewContext, type ThreadReviewContextValue } from '../../../threads/thread-review-context';
-import { threadLocation } from '../../../threads/thread-href';
 import { getLocale } from '../../../paraglide/runtime.js';
 
 const threadId = '11111111-1111-4111-8111-111111111111';
@@ -67,9 +68,7 @@ function ReviewContextStory({ state }: { state: 'available' | 'withheld' | 'unav
   const thread = { id: threadId, title: 'A careful review' };
   return (
     <main className="mx-auto max-w-3xl space-y-4 p-6">
-      <p className="text-sm text-muted-foreground">
-        The review target and publication-time citation come from the admitted thread page.
-      </p>
+      <h1 className="text-2xl font-semibold">{thread.title}</h1>
       <ThreadReviewContext
         context={context(state)}
         thread={thread}
@@ -78,9 +77,6 @@ function ReviewContextStory({ state }: { state: 'available' | 'withheld' | 'unav
         placeReturn={`/${locale}/realms/77777777-7777-4777-8777-777777777777`}
         locale={locale}
       />
-      <a className="underline" href={threadLocation(locale, thread, 'opaque-thread-page', postId)}>
-        Return to the selected post
-      </a>
     </main>
   );
 }
@@ -95,6 +91,18 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const AvailableCitation: Story = { args: { state: 'available' } };
+export const AvailableCitation: Story = {
+  args: { state: 'available' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText(m.home_feed_review_cited_units({ units: '0' }))).toBeVisible();
+    await userEvent.click(canvas.getByText(m.conversation_inspect_citation()));
+    await expect(canvas.getByText(m.thread_review_vote_revision({ revision: '3' }))).toBeVisible();
+    await expect(canvas.getByRole('link', { name: m.exact_revision_heading() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/posts/${postId}/revisions/${revisionId}`,
+    );
+  },
+};
 export const WithheldTarget: Story = { args: { state: 'withheld' } };
 export const UnavailableTarget: Story = { args: { state: 'unavailable' } };
