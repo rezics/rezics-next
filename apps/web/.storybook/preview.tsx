@@ -1,7 +1,7 @@
 import type { Preview } from '@storybook/react-vite';
 import { useEffect, type ReactNode } from 'react';
 import { configure, sb } from 'storybook/test';
-import { setLocale } from '../src/paraglide/runtime.js';
+import { isLocale, overwriteGetLocale, overwriteSetLocale, setLocale, type Locale } from '../src/paraglide/runtime.js';
 import './preview.css';
 import { setFakeAdmitted } from '../src/kernel/fake-admissions';
 import { connectedStoryProviders } from '../src/stories/connected-story';
@@ -16,6 +16,18 @@ configure({ asyncUtilTimeout: 15_000 });
 installSemanticRenderPort(pageRenderBinding);
 
 const locales = ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'] as const;
+
+// Previews can share an origin while exercising different languages. Keep each renderer independent.
+let previewLocale: Locale = 'en';
+overwriteGetLocale(() => previewLocale);
+overwriteSetLocale((next) => {
+  previewLocale = next;
+  document.documentElement.lang = next;
+});
+
+function setPreviewLocale(locale: unknown) {
+  setLocale(isLocale(locale) ? locale : 'en', { reload: false });
+}
 
 function HydrationMarker({ storyId, children }: { storyId: string; children: ReactNode }) {
   useEffect(() => {
@@ -34,6 +46,13 @@ const preview: Preview = {
     locale: { description: 'Locale', toolbar: { title: 'Locale', items: [...locales] } },
   },
   initialGlobals: { theme: 'light', locale: 'en' },
+  // Story loaders can build localized return URLs before any decorator renders.
+  loaders: [
+    ({ globals }) => {
+      setPreviewLocale(globals.locale);
+      return {};
+    },
+  ],
   parameters: {
     a11y: { test: 'error' },
     backgrounds: { disable: true },
@@ -65,9 +84,7 @@ const preview: Preview = {
         ],
       );
       const theme = context.globals.theme === 'dark' ? 'dark' : 'light';
-      const locale = String(context.globals.locale ?? 'en');
-      setLocale(locale as (typeof locales)[number], { reload: false });
-      document.documentElement.lang = locale;
+      setPreviewLocale(context.globals.locale);
       document.documentElement.classList.remove('light', 'dark');
       document.documentElement.classList.add(theme);
       document.cookie = `rezics_theme=${theme}; Path=/; SameSite=Lax`;

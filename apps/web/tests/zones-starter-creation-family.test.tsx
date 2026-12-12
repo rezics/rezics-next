@@ -24,6 +24,7 @@ const window = new Window({ url: 'https://site.test/en/my/zones/new' });
 const frames: FrameRequestCallback[] = [];
 const globals = {
   window,
+  scrollTo: window.scrollTo.bind(window),
   document: window.document,
   navigator: window.navigator,
   HTMLElement: window.HTMLElement,
@@ -34,6 +35,7 @@ const globals = {
   Document: window.Document,
   ShadowRoot: window.ShadowRoot,
   Event: window.Event,
+  EventTarget: window.EventTarget,
   KeyboardEvent: window.KeyboardEvent,
   FocusEvent: window.FocusEvent,
   MouseEvent: window.MouseEvent,
