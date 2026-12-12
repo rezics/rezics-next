@@ -3,8 +3,16 @@ import { partitionOf, routeOf } from '../route/route.ts';
 import type { HostedDependencies } from './hosted-chapters-model.ts';
 import type { HostedSubjectCatalogueRow } from './hosted-catalogue-subject-model.ts';
 import type { ReadContext } from './model.ts';
+import { prepareHostedPostOpening } from './hosted-chapters-disclosure.ts';
+import { hostedCatalogue } from './hosted-chapters-store.ts';
 import { prepareManuscriptOpening } from './manuscript-disclosure.ts';
-import { ContentNotFoundError, snapshot } from './reads.ts';
+import {
+  ContentNotFoundError,
+  readThreadOpeningMetadata,
+  snapshot,
+  type NativePostMetadata,
+  type RetainContentRead,
+} from './reads.ts';
 import associationSql from './hosted-reading-association.sql';
 import projectedSql from './hosted-catalogue-subject-association.sql';
 import postSql from './hosted-catalogue-subject-post.sql';
@@ -61,7 +69,53 @@ export async function hostedSubjectCandidate(
   return { ...selected.value, epoch: selected.anchor.epoch };
 }
 
-export async function currentManuscriptAssociation(
+export async function currentHostedSubjectAssociation(
+  deps: HostedDependencies,
+  row: HostedSubjectCandidate,
+  context: ReadContext,
+  subjectId: string,
+) {
+  if (row.thread_id === null) return currentManuscriptAssociation(deps, row, context, subjectId);
+  const threadId = row.thread_id;
+  const post = await prepareHostedPostOpening(deps, row.catalogue_id, threadId, context);
+  if (
+    post.value.visibility !== 'published' ||
+    post.value.revisionId !== row.opening_revision_id ||
+    post.anchor.partition.partitionNo !== partitionOf(row.route) ||
+    post.anchor.epoch !== row.epoch
+  )
+    return null;
+
+  // A projected Thread can outlive a removed reference. A reply inherits only
+  // the readable opening's current Subjects, unless it qualified directly.
+  let retained: Parameters<RetainContentRead<NativePostMetadata>>[0] | undefined;
+  if (!row.direct && post.value.documentKind === 'reply') {
+    const opening = await readThreadOpeningMetadata(deps, threadId, context, (current) => {
+      retained = current;
+    });
+    if (!retained || !opening?.subjectIds.includes(subjectId)) return null;
+  } else if (!post.value.subjectIds.includes(subjectId)) return null;
+
+  const final = await post.current(async (client) => {
+    const current = await hostedCatalogue(client, row.catalogue_id);
+    if (current?.thread_id !== threadId || current.publication_id !== row.publication_id)
+      throw new ContentNotFoundError();
+  });
+  if (
+    final.value?.visibility !== 'published' ||
+    final.value.revisionId !== row.opening_revision_id ||
+    final.anchor.partition.partitionNo !== partitionOf(row.route) ||
+    final.anchor.epoch !== row.epoch
+  )
+    return null;
+  if (retained) {
+    const opening = await retained();
+    if (opening.anchor.epoch !== row.epoch || !opening.value?.subjectIds.includes(subjectId)) return null;
+  }
+  return final;
+}
+
+async function currentManuscriptAssociation(
   deps: HostedDependencies,
   row: HostedSubjectCandidate,
   context: ReadContext,
@@ -98,23 +152,22 @@ export async function hasHostedReadingSubjectAssociation(
   const context = { actor, deadline };
   const row = await hostedSubjectCandidate(deps, subjectId, catalogueId, context);
   if (!row) return false;
-  if (row.thread_id === null) {
-    try {
-      return (await currentManuscriptAssociation(deps, row, context, subjectId)) !== null;
-    } catch (error) {
-      if (error instanceof ContentNotFoundError) return false;
-      throw error;
-    }
+  if (!row.direct && row.thread_id !== null) {
+    const threadId = row.thread_id;
+    const projected = await snapshot(deps, subjectId, context, (client) =>
+      projectedSql.run(client, {
+        route: routeOf(subjectId)!,
+        subject_id: subjectId,
+        thread_route: row.route,
+        thread_id: threadId,
+      }),
+    );
+    if (projected.value?.thread_id !== threadId) return false;
   }
-  if (row.direct) return true;
-  const threadId = row.thread_id;
-  const projected = await snapshot(deps, subjectId, context, (client) =>
-    projectedSql.run(client, {
-      route: routeOf(subjectId)!,
-      subject_id: subjectId,
-      thread_route: row.route,
-      thread_id: threadId,
-    }),
-  );
-  return projected.value?.thread_id === threadId;
+  try {
+    return (await currentHostedSubjectAssociation(deps, row, context, subjectId)) !== null;
+  } catch (error) {
+    if (error instanceof ContentNotFoundError) return false;
+    throw error;
+  }
 }

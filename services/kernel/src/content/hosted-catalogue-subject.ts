@@ -1,14 +1,7 @@
-import { partitionOf, routeOf } from '../route/route.ts';
+import { routeOf } from '../route/route.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import type { AnchoredPosition, ReadContext } from './model.ts';
-import {
-  ContentNotFoundError,
-  readPostMetadata,
-  snapshot,
-  type NativePostMetadata,
-  type RetainContentRead,
-} from './reads.ts';
-import { hostedCatalogue } from './hosted-chapters-store.ts';
+import { ContentNotFoundError, snapshot } from './reads.ts';
 import {
   HOSTED_PAGE_LIMIT,
   InvalidHostedCursorError,
@@ -25,7 +18,7 @@ import {
   type HostedSubjectCatalogueQuery,
 } from './hosted-catalogue-subject-model.ts';
 import {
-  currentManuscriptAssociation,
+  currentHostedSubjectAssociation,
   hostedSubjectCandidate,
   type HostedSubjectCandidate,
 } from './hosted-reading-association.ts';
@@ -65,30 +58,6 @@ async function readSubjectCursor(deps: HostedDependencies, binding: ListCursorBi
   return { sourceId, kind, afterCatalogue, issuedAt, epoch: decoded.epoch };
 }
 
-async function currentPost(
-  deps: HostedDependencies,
-  row: HostedSubjectCandidate,
-  context: ReadContext,
-  threadId: string,
-) {
-  const observation: { current?: Parameters<RetainContentRead<NativePostMetadata>>[0] } = {};
-  const initial = await readPostMetadata(deps, threadId, row.catalogue_id, context, undefined, (current) => {
-    observation.current = current;
-  });
-  const matches = ({ value, anchor }: typeof initial) =>
-    value?.visibility === 'published' &&
-    value.revisionId === row.opening_revision_id &&
-    anchor.partition.partitionNo === partitionOf(row.route) &&
-    anchor.epoch === row.epoch;
-  if (!observation.current || !matches(initial)) return null;
-  const final = await observation.current(async (client) => {
-    const current = await hostedCatalogue(client, row.catalogue_id);
-    if (current?.thread_id !== threadId || current.publication_id !== row.publication_id)
-      throw new ContentNotFoundError();
-  });
-  return matches(final) ? final : null;
-}
-
 async function discloseCatalogue(
   deps: HostedDependencies,
   subjectId: string,
@@ -97,10 +66,7 @@ async function discloseCatalogue(
   includeTitle: boolean,
 ): Promise<{ item: HostedSubjectCatalogueItem; anchor: AnchoredPosition } | null> {
   try {
-    const final =
-      row.thread_id === null
-        ? await currentManuscriptAssociation(deps, row, context, subjectId)
-        : await currentPost(deps, row, context, row.thread_id);
+    const final = await currentHostedSubjectAssociation(deps, row, context, subjectId);
     if (!final?.value) return null;
     return {
       item: {
