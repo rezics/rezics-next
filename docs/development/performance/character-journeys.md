@@ -145,6 +145,36 @@ seconds. The combined change missed its whole-page condition and was withdrawn. 
 The next intervention must explain both the roughly 220 ms first-use premium and the
 remaining warm composition cost. An incoming list alone cannot establish either improvement.
 
+### Which part is paid at first use?
+
+A `mxk4mz4m-4df9710d` repeated that schedule in three arms. The second reused only
+[verified Presentation bodies](../../../services/kernel/src/presentation/profiles.ts)
+and current release-bound type metadata. The third also checked seven fixed generated patterns
+once in the [native validator](../../../packages/definitions/src/adapters/compiler-host.ts).
+All other input still passes the original checker. The 361.86 ms initialization was outside
+the requests. At the observed 173 ms difference between the second and third cold incoming
+medians, three such reads in one process would cover that price. A cold release body here
+means eviction before the visit. It does not measure listener startup.
+
+| Request | Offers per arm | Correct in all three | Reference ms | Presentation ms | Plus checker ms | Within 100 ms by arm |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Incoming credits, cold | 36 | 36 | 273/345/375 | 271/343/354 | 98/134/137 | 0 / 0 / 20 |
+| Incoming credits, warm | 216 | 216 | 33/48/60 | 32/48/54 | 33/49/59 | 216 / 216 / 216 |
+| Overview, cold | 36 | 32 | 379/561/1,006 | 371/447/463 | 195/233/250 | 0 / 0 / 0 |
+| Overview, warm | 216 | 193 | 141/201/251 | 110/163/253 | 108/160/242 | 16 / 70 / 83 |
+
+Latencies are p50/p95/p99 on the common successes only. Every one of the 36 cold credit
+lists and 32 matched cold pages was faster in the third arm than the first. Across all 216 warm
+pages, including failures, process CPU was 23.15 / 14.85 / 14.82 seconds. The [route ledger](models/composition_route.csv)
+keeps every offer, elapsed cost, SQL and failed durations. Inspect [width](models/composition_width.csv),
+[order](models/composition_direction.csv) and [viewer and language](models/composition_cell.csv)
+with `character_overview.py --composition --losses`.
+
+The run failed. Of 1,575 originals, 1,539 met their correctness checks, including all 63 controls.
+A 200 page concealed a 503 on 9 / 14 / 13 visits, all at one credit. Even with the expected
+403 on a closed product, this leaves a required child missing. Isolate that prefix with
+per-child identity, proof differences and duration before qualifying any Overview.
+
 ## What does an approved correction cost?
 
 The [editor race](../../../services/kernel/test/community/character-edit-race-http.test.ts) offers
@@ -263,6 +293,31 @@ includes fixture work and excludes the database. These are extrapolations from s
 From the models directory run `python3 -B character_reach.py character-reach.jsonl TABLE` on
 the private ledger, choosing `audit`, `visits`, `reach`, `costs`, `updates` or `exposure`.
 Keep the audit with any subset. A partial sweep cannot establish reach.
+
+### Eight Realms on the same selected fact
+
+A `mxk4mz4m-4df9710d` paired the original authorization sequence with a receiver read
+that joins four checks on the same bounded snapshot. Both arms recheck current publication
+and revocation. The plan crosses Global and eight Realms, two languages, a guest and a
+member, two orders and both sides of editorial selection. Two local pins kept the old citation.
+The six other Realms and Global changed only after selection.
+
+All 288 detail reads matched within 100 ms. Reference and candidate p50/p95/p99 were
+17.7/40.0/48.6 and 18.1/41.0/51.7 ms. The changed query belongs to the page path, so
+this is a control. All 288 page requests ran. The first oracle accepted only 15 initial
+values and zero complete pairs. It rejected 256 scoped pages with one synthetic 503,
+16 Global comparisons with a 403 in each and one Global response with an additional 503.
+Keep the failed receipt. The [page owner](../../../services/kernel/src/presentation/page-application.ts)
+deliberately withholds scoped collections. A Global refusal also carries its own correlation ID.
+Compare by exact descriptor and wire outcome and validate freshness before removing the one
+ID from comparison. Preserve every other field, status and ordering. Reject any other 503.
+
+The [full ledger](models/context_arm.csv) charges 73,314 versus 68,182 page submissions.
+The candidate issued 1,280 composed reads across 128 scoped pages. Ten per page replacing
+five statements each predicts 40 fewer submissions per scoped visit. That count alone
+cannot qualify the result. The [reducer](models/context_snapshots.py) retains the
+[scope](models/context_scope.csv), [phase](models/context_phase.csv), [order](models/context_order.csv)
+and [viewer and language](models/context_cell.csv) even for incomplete comparisons.
 
 ## What belongs to the links receiver?
 

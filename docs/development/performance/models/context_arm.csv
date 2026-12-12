@@ -1,0 +1,5 @@
+surface,arm,complete,offered,unissued,unfinished,failed,correct,timely,priced,paired,identical,changed,p50_ms,p95_ms,p99_ms,sql,combined,custody,receiver,late_sql,outside_sql,cpu_ms,sql_p50,cpu_p50_ms,signed_ms,paired_p50_ms,paired_sql,faster
+detail,combined,0,144,0,0,0,144,144,144,144,144,56,18.128,40.964,51.712,5932,0,256,128,0,0,1472.738,40,8.314,102.249,0.281,-4,62
+detail,reference,0,144,0,0,0,144,144,144,144,144,56,17.71,39.954,48.562,5936,0,256,128,0,0,1346.54,40,7.913,-102.249,-0.342,4,82
+page,combined,0,144,0,0,137,7,3,144,0,0,56,,,,68182,1280,2688,2260,0,0,13927.218,442,90.882,0,,0,0
+page,reference,0,144,0,0,136,8,4,144,0,0,56,,,,73314,0,2688,2260,0,0,15069.243,482,98.126,0,,0,0
