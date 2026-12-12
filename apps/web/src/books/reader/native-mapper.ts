@@ -222,7 +222,7 @@ export async function readHostedBook(
 ): Promise<BookReadResult> {
   try {
     requireCondition(
-      nativeBookRequestWithinBounds(request) && publicationTitle.length > 0 && publicationTitle.length <= 256,
+      nativeBookRequestWithinBounds(request) && publicationTitle.length > 0 && publicationTitle.length <= 512,
     );
     const address = request.address;
     const publication = address.publication;
