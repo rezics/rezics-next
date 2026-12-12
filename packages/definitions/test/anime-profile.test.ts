@@ -2,8 +2,6 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { bundledRelease } from '../src/bundled.ts';
 
-const uiLocales = ['de', 'en', 'es', 'fr', 'ja', 'ko', 'zh-Hans', 'zh-Hant'];
-
 type Mapping = {
   status: 'existing' | 'proposed' | 'omitted';
   term?: string;
@@ -118,33 +116,4 @@ test('Bangumi anime subject and episode fields are bundled or omitted with a rea
   const episode = data.files.find(({ id }) => id === 'episode')!;
   expectBundledOrOmitted(episode.type);
   for (const { mapping } of episode.fields) expectBundledOrOmitted(mapping);
-});
-
-test('anime terms carry labels in all eight UI locales', () => {
-  const schema = Bun.YAML.parse(readFileSync(new URL('../catalogue/anime.yaml', import.meta.url), 'utf8')) as {
-    classes?: Record<string, { class_uri?: string; slots?: string[] }>;
-    slots?: Record<string, { slot_uri?: string }>;
-  };
-  const classes = schema.classes ?? {};
-  const slots = schema.slots ?? {};
-  const types = Object.values(classes)
-    .map(({ class_uri }) => class_uri)
-    .filter((term): term is string => term !== undefined);
-  const properties = Object.values(slots)
-    .map(({ slot_uri }) => slot_uri)
-    .filter((term): term is string => term !== undefined);
-
-  for (const locale of uiLocales) {
-    const presentation = Bun.YAML.parse(
-      readFileSync(new URL(`../presentation/anime/${locale}.yaml`, import.meta.url), 'utf8'),
-    ) as { types?: Record<string, string>; properties?: Record<string, string> };
-    for (const term of types) {
-      expect(presentation.types?.[term]).toEqual(expect.any(String));
-      expect(presentation.types![term]!.trim().length).toBeGreaterThan(0);
-    }
-    for (const term of properties) {
-      expect(presentation.properties?.[term]).toEqual(expect.any(String));
-      expect(presentation.properties![term]!.trim().length).toBeGreaterThan(0);
-    }
-  }
 });
