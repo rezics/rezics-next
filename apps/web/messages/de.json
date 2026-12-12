@@ -530,6 +530,8 @@
   "av_verified": "Verifizierte Vertretung von {subject}",
   "av_withdraw": "Antrag zurückziehen",
   "av_withdrawn": "Antrag zurückgezogen",
+  "bd_chips_limit": "Alle {limit} Filter für diese Seite sind belegt. Entferne einen Filter, um einen anderen hinzuzufügen.",
+  "bd_chips_review": "Filter in „{title}“ ansehen",
   "bd_collection_browse": "Öffentliche Buch-Collections durchsuchen",
   "bd_collection_close": "Auswahl schließen",
   "bd_collection_next": "Nächste Seite",

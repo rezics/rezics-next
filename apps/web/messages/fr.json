@@ -530,6 +530,8 @@
   "av_verified": "Représentant vérifié de {subject}",
   "av_withdraw": "Retirer la demande",
   "av_withdrawn": "Demande retirée",
+  "bd_chips_limit": "La limite de {limit} filtres par page est atteinte. Retirez un filtre pour en ajouter un autre.",
+  "bd_chips_review": "Voir les filtres de « {title} »",
   "bd_collection_browse": "Parcourir les collections publiques de livres",
   "bd_collection_close": "Fermer la sélection",
   "bd_collection_next": "Page suivante",

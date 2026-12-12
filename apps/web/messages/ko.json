@@ -530,6 +530,8 @@
   "av_verified": "{subject}의 인증된 대표자",
   "av_withdraw": "신청 철회",
   "av_withdrawn": "신청 철회됨",
+  "bd_chips_limit": "페이지당 필터 한도인 {limit}개를 모두 선택했습니다. 다른 필터를 추가하려면 하나를 해제하세요.",
+  "bd_chips_review": "‘{title}’ 필터 확인",
   "bd_collection_browse": "공개 도서 컬렉션 둘러보기",
   "bd_collection_close": "선택 창 닫기",
   "bd_collection_next": "다음 페이지",
