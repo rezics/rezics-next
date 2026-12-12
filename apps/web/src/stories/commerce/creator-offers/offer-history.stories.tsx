@@ -131,9 +131,10 @@ export const LaterEmpty: Story = {
   render: () => render('later-empty'),
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await expect(await view.findByRole('button', { name: m.account_menu() })).toBeVisible();
-
-    const firstPageNext = view.getByRole('link', { name: m.creator_offers_next() });
+    const firstPageNext = await view.findByRole('link', { name: m.creator_offers_next() });
+    const account =
+      view.queryByRole('button', { name: m.shell_you() }) ?? view.getByRole('button', { name: m.account_menu() });
+    await expect(account).toBeVisible();
     await expect(firstPageNext).toHaveAttribute('href', creatorOffersHref(getLocale(), creatorOffersLaterEmptyCursor));
     await userEvent.click(firstPageNext);
 

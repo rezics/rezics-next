@@ -8,7 +8,6 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';
 import { PageStory, PatternStory, pageReady } from '../../page';
-import { Button } from '@rezics/ui/shadcn/button';
 
 const meta = {
   title: 'Commerce/Creator Earnings/Sales History',
@@ -53,7 +52,9 @@ async function checkWorkspace(canvasElement: HTMLElement, selling: boolean) {
   const phone = canvas.queryByRole('button', { name: m.shell_open_navigation() });
   const expand = canvas.queryByRole('button', { name: m.shell_expand_navigation() });
   if (phone || expand) await userEvent.click((phone ?? expand)!);
-  const region = await within(document.body).findByRole('region', { name: m.creator_sales_navigation() });
+  const document = canvasElement.ownerDocument;
+  const body = within(document.body);
+  const region = await body.findByRole('region', { name: m.creator_sales_navigation() });
   const links = within(region);
   await expect(links.getByRole('link', { name: m.studio_title() })).toHaveAttribute('href', `/${getLocale()}/studio`);
   await expect(links.getByRole('link', { name: m.creator_sales_heading() })).toHaveAttribute('aria-current', 'page');
@@ -62,8 +63,15 @@ async function checkWorkspace(canvasElement: HTMLElement, selling: boolean) {
     else await expect(links.queryByRole('link', { name })).toBeNull();
   }
   if (phone) {
+    const drawer = await body.findByRole('dialog', { name: m.shell_navigation() });
+    await expect(drawer).toContainElement(region);
+    // Opening the portal and moving focus into it are separate steps.
+    await waitFor(() => expect(drawer.contains(document.activeElement)).toBe(true));
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(phone).toHaveFocus());
+    await waitFor(() => {
+      expect(drawer).not.toBeInTheDocument();
+      expect(phone).toHaveFocus();
+    });
   }
 }
 
@@ -75,7 +83,9 @@ export const History: Story = {
     const view = await salesMain(canvasElement);
     await expect(view.getByRole('heading', { level: 1, name: m.creator_sales_heading() })).toBeVisible();
     await checkWorkspace(canvasElement, true);
-    const sale = within(view.getByRole('list', { name: m.creator_review_rows() }).querySelector('li')!);
+    const rows = within(await view.findByRole('list', { name: m.creator_review_rows() }));
+    await expect(rows.getAllByRole('listitem')).toHaveLength(4);
+    const sale = within(rows.getAllByRole('listitem')[0]!);
     await expect(sale.getByText(m.creator_sales_paid(), { exact: true })).toBeVisible();
     const search = view.getByRole('searchbox', { name: m.creator_review_search() });
     await userEvent.type(search, 'quiet places');
@@ -103,12 +113,23 @@ export const History: Story = {
     const opener = view.getAllByRole('button', { name: m.creator_sale_inspect() })[0]!;
     await userEvent.click(opener);
     await expect(view.getByRole('heading', { name: m.creator_sale_inspection() })).toHaveFocus();
-    await expect(view.getByRole('link', { name: m.creator_sale_open_offer() })).toBeVisible();
-    await expect(view.getByRole('link', { name: m.statements_heading() })).toHaveAttribute(
+    const destinations = within(view.getByRole('navigation', { name: m.creator_sale_destinations() }));
+    const offer = destinations.getByRole('link', { name: m.creator_sale_open_offer() });
+    await expect(offer).toBeVisible();
+    await expect(offer).toHaveAttribute('href', `/${getLocale()}/offers/${creatorSaleFixture.offerId}`);
+    await expect(destinations.getByRole('link', { name: m.statements_heading() })).toHaveAttribute(
       'href',
       `/${getLocale()}/creator/statements`,
     );
-    await expect(view.getByRole('link', { name: m.creator_sale_open_work() })).toBeVisible();
+    const work = destinations.getByRole('link', { name: m.creator_sale_open_work() });
+    await expect(work).toBeVisible();
+    await expect(work).toHaveAttribute(
+      'href',
+      expect.stringContaining(`/${getLocale()}/subjects/${creatorSaleFixture.targetSubjectId}/`),
+    );
+    offer.focus();
+    await userEvent.tab();
+    await expect(work).toHaveFocus();
     await userEvent.keyboard('{Escape}');
     await expect(opener).toHaveFocus();
   },
@@ -208,10 +229,20 @@ export const LongTitle: Story = {
     if (page.kind !== 'ready') throw new globalThis.Error('Expected illustrative sales');
     const view = await salesMain(canvasElement);
     await expect(view.getByRole('heading', { level: 1, name: m.creator_sales_heading() })).toBeVisible();
-    await expect(view.getByRole('heading', { level: 2, name: page.sales[0]!.title })).toBeVisible();
+    const title = page.sales[0]!.title;
+    const heading = view.getByRole('heading', { level: 2, name: title.trim() });
+    await expect(heading).toBeVisible();
+    await expect(heading.textContent).toBe(title);
     await userEvent.click(view.getAllByRole('button', { name: m.creator_sale_inspect() })[0]!);
-    await expect(view.getByText(page.sales[0]!.title, { selector: 'p' })).toBeVisible();
+    const captured = view.getByText(title, { selector: 'p', normalizer: (value) => value });
+    await expect(captured).toBeVisible();
+    await expect(captured.scrollWidth).toBeLessThanOrEqual(captured.clientWidth + 1);
     await expect(view.getByText(creatorSaleFixture.createdAt)).toBeVisible();
+    await userEvent.tab();
+    const close = view.getByRole('button', { name: m.creator_sale_close() });
+    await expect(close).toHaveFocus();
+    await userEvent.click(close);
+    await expect(view.getAllByRole('button', { name: m.creator_sale_inspect() })[0]).toHaveFocus();
     await expect(canvasElement.querySelector('a[href*="/orders/"]')).toBeNull();
   },
 };
@@ -226,10 +257,7 @@ function ReplacementReading() {
   return (
     <PatternStory visitor="Signed In" path="/creator/sales">
       <AppShell>
-        <Button type="button" variant="outline" size="sm" onClick={() => replace(creatorSalesStoryPage('history'))}>
-          {m.statements_refresh()}
-        </Button>
-        <CreatorSalesPage page={page} locale={getLocale()} />
+        <CreatorSalesPage page={page} locale={getLocale()} refresh={() => replace(creatorSalesStoryPage('history'))} />
       </AppShell>
     </PatternStory>
   );

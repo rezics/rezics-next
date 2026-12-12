@@ -82,7 +82,10 @@ export function contextFixture(scenario: Scenario = 'directory') {
     return {
       kind: 'ready',
       value: {
-        contexts: scenario === 'empty' || !matches || input.deleted !== deleted || !!input.cursor ? [] : [entry()],
+        contexts:
+          (scenario === 'empty' && !createdPolicy) || !matches || input.deleted !== deleted || !!input.cursor
+            ? []
+            : [entry()],
         next: scenario === 'directory' && !input.cursor ? 'opaque+/page==' : null,
       },
     };

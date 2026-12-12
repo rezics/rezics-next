@@ -77,6 +77,7 @@ function BoundEditor({ data, retired = false }: { data: CreatorEditorPageData; r
 
 async function frameHtml(path: string, data: CreatorEditorPageData, extra?: ReactNode, retired = false) {
   const { AppShell } = await import('../src/shell/shell');
+  const { performanceAmbientTree } = await import('./performance-ambient');
   start.setStoryRequestContext({ visitor: 'Signed In', url: path });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
   const router = createRouter({
@@ -89,7 +90,9 @@ async function frameHtml(path: string, data: CreatorEditorPageData, extra?: Reac
   });
   await router.load();
   return renderToStaticMarkup(
-    createElement(QueryClientProvider, { client: queryClient }, createElement(RouterProvider, { router })),
+    performanceAmbientTree(
+      createElement(QueryClientProvider, { client: queryClient }, createElement(RouterProvider, { router })),
+    ),
   );
 }
 

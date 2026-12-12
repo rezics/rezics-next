@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useCallback } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { PageStory, PatternStory, libraryCollectionReady, pagePaths, pageReady } from '../../page';
 import { pickText } from '@rezics/composition';
@@ -10,7 +11,11 @@ import memberRecording from '../../../kernel/recorded/library-collection-members
 import subjectRecording from '../../../kernel/recorded/subject.json';
 import definitionsRecording from '../../../kernel/recorded/definitions-release.json';
 import { collectionStoryMembers, collectionStoryPaths } from '../../../kernel/fake/collection-stories';
-import { collectionLongNotesSparse, setCollectionStoryMode } from '../../../kernel/fake/collection-page-stories';
+import {
+  collectionLongNotesSparse,
+  setCollectionStoryMode,
+  type CollectionStoryMode,
+} from '../../../kernel/fake/collection-page-stories';
 import { collectionReadStoryIds } from '../../../kernel/fake/collection-read-stories';
 import { m } from '../../../paraglide/messages.js';
 import { CollectionVisit } from './collection-visit-fixture';
@@ -319,36 +324,39 @@ export const PageOrderAndReturn: Story = {
   play: async (context) => {
     await variantReady(context, variants.ReaderPublicMany.title);
     const canvas = within(context.canvasElement);
-    const order = await canvas.findByRole('combobox', { name: m.rw_collections_page_order() });
+    const order = () => canvas.findByRole('combobox', { name: m.rw_collections_page_order() });
+    await expect(await order()).toBeVisible();
     const rows = () => [
       ...context.canvasElement.querySelectorAll<HTMLElement>('[data-collection-occurrence-availability]'),
     ];
-    const original = rows();
-    const next = canvas.getByRole('link', { name: m.library_collection_more() });
-    const continuation = next.getAttribute('href')!;
+    const original = rows().map((row) => row.id);
+    await expect(original).toHaveLength(variants.ReaderPublicMany.memberCount);
+    const next = () => canvas.getByRole('link', { name: m.library_collection_more() });
+    const continuation = next().getAttribute('href')!;
     const params = new URL(continuation, 'https://rezics.invalid').searchParams;
     await expect(params.get('cursor')).toBe('next-page');
     await expect(params.get('returnTo')).toBe(`/${getLocale()}/library/collections?cursor=reading-club&layout=rows`);
     const choose = async (label: string) => {
-      await userEvent.click(order);
+      await userEvent.click(await order());
       const options = await within(context.canvasElement.ownerDocument.body).findByRole('listbox');
       await userEvent.click(within(options).getByRole('option', { name: label }));
     };
     await choose(m.rw_collections_title());
     await expect(rows()[0]).toHaveTextContent('Kokoro');
     await expect(rows()[0]).toHaveTextContent(m.library_collection_position_on_page({ position: 4 }));
-    await expect(next).toHaveAttribute('href', continuation);
+    await expect(next()).toHaveAttribute('href', continuation);
     await userEvent.click(canvas.getByRole('button', { name: m.rw_collections_find() }));
     const body = within(context.canvasElement.ownerDocument.body);
     const dialog = await body.findByRole('dialog', { name: m.rw_collections_find() });
-    await userEvent.type(within(dialog).getByRole('searchbox'), '1{Enter}');
-    await waitFor(() => expect(original[0]).toHaveFocus());
+    await userEvent.type(within(dialog).getByRole('searchbox', { name: m.rw_collections_query() }), '1{Enter}');
+    await waitFor(() => expect(rows().find((row) => row.id === original[0])).toHaveFocus());
     await userEvent.click(canvas.getByRole('button', { name: m.rw_collections_start() }));
-    await expect(context.canvasElement.querySelector('[data-slot="collection-toolbar"]')).toContainElement(
-      context.canvasElement.ownerDocument.activeElement,
-    );
+    await expect(
+      context.canvasElement.querySelector('[data-slot="collection-toolbar"] button:not(:disabled)'),
+    ).toHaveFocus();
     await choose(m.rw_collections_original());
-    await expect(rows().map((row) => row.id)).toEqual(original.map((row) => row.id));
+    await expect(rows().map((row) => row.id)).toEqual(original);
+    await expect(next()).toHaveAttribute('href', continuation);
   },
 };
 
@@ -597,13 +605,29 @@ export const SuppliedBookFactsIllustrative: Story = {
   },
 };
 
+function CollectionPageFixture({
+  mode,
+  visitor,
+  path,
+}: {
+  mode: CollectionStoryMode;
+  visitor: 'Signed In' | 'Signed Out';
+  path: string;
+}) {
+  const prepareFixture = useCallback(() => {
+    setCollectionStoryMode(mode);
+    return () => setCollectionStoryMode('many');
+  }, [mode]);
+  const credentialMode = visitor === 'Signed In' ? 'session' : 'anonymous';
+  return <PageStory visitor={visitor} path={path} credentialMode={credentialMode} prepareFixture={prepareFixture} />;
+}
+
 function render(
-  mode: Parameters<typeof setCollectionStoryMode>[0],
+  mode: CollectionStoryMode,
   visitor: 'Signed In' | 'Signed Out' = 'Signed In',
   path = pagePaths['library-collection'],
 ) {
-  setCollectionStoryMode(mode);
-  return <PageStory visitor={visitor} path={path} credentialMode={visitor === 'Signed In' ? 'session' : 'anonymous'} />;
+  return <CollectionPageFixture mode={mode} visitor={visitor} path={path} />;
 }
 
 async function detailReady(context: { canvasElement: HTMLElement }) {
