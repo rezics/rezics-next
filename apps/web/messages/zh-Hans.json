@@ -15030,6 +15030,7 @@
   "thread_write_send": "发送",
   "thread_write_unavailable": "无法获取响应，请求结果未知。",
   "thread_write_uncertain_changed": "当前编辑内容与已提交版本相互独立。修改当前内容不会改变原始请求。",
+  "thread_write_wait": "帖子尚未发出，请稍后再试。",
   "threads_next_page": "下一页",
   "threads_sign_in_to_reply": "登录后回复",
   "threads_untitled": "无标题",

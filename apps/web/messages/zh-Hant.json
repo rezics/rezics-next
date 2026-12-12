@@ -15030,6 +15030,7 @@
   "thread_write_send": "送出",
   "thread_write_unavailable": "無法取得回應，請求結果未知。",
   "thread_write_uncertain_changed": "目前編輯內容與已提交版本相互獨立。修改目前內容不會改變原始請求。",
+  "thread_write_wait": "帖子尚未送出，請稍候再試。",
   "threads_next_page": "下一頁",
   "threads_sign_in_to_reply": "登入後回覆",
   "threads_untitled": "未命名",

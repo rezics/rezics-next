@@ -167,6 +167,7 @@ export function useBoardPinPage(input: {
   cursor?: string;
   questionStatus?: BoardQuestionStatus;
   adviceSelection?: BoardPinAdviceSelection;
+  adviceGeneration?: number;
   producer?: BoardPinProducer;
   visit: BoardPinVisit;
   sourceCurrent?: () => boolean;
@@ -266,6 +267,8 @@ export function useBoardPinPage(input: {
     input.boardId,
     input.visit.key,
     producerId(producer),
+    // An identical Home selection can have new permissions. Keep uncertain commands on their original key.
+    input.adviceGeneration,
     selectedForInspection ?? null,
   ]);
   const commandScopeKey = JSON.stringify([

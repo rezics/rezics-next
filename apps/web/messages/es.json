@@ -15030,6 +15030,7 @@
   "thread_write_send": "Enviar",
   "thread_write_unavailable": "La respuesta no está disponible; se desconoce el resultado de la solicitud.",
   "thread_write_uncertain_changed": "El contenido actual está separado de la versión enviada. Editarlo no cambia la solicitud original.",
+  "thread_write_wait": "No se envió tu publicación. Espera antes de volver a intentarlo.",
   "threads_next_page": "Página siguiente",
   "threads_sign_in_to_reply": "Inicia sesión para responder",
   "threads_untitled": "Sin título",

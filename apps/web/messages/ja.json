@@ -15030,6 +15030,7 @@
   "thread_write_send": "送信",
   "thread_write_unavailable": "応答を取得できず、リクエストの結果は不明です。",
   "thread_write_uncertain_changed": "編集中の内容と送信済みの版は別です。編集しても元のリクエストは変わりません。",
+  "thread_write_wait": "投稿を送信できませんでした。少し待ってからもう一度お試しください。",
   "threads_next_page": "次のページ",
   "threads_sign_in_to_reply": "ログインして返信",
   "threads_untitled": "無題",

@@ -15030,6 +15030,7 @@
   "thread_write_send": "Send",
   "thread_write_unavailable": "The response is unavailable; the request’s outcome is unknown.",
   "thread_write_uncertain_changed": "Current working content is separate from the submitted version. Editing it does not change the original request.",
+  "thread_write_wait": "Your post wasn’t sent. Wait before trying again.",
   "threads_next_page": "Next page",
   "threads_sign_in_to_reply": "Sign in to reply",
   "threads_untitled": "Untitled",

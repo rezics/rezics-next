@@ -15030,6 +15030,7 @@
   "thread_write_send": "Senden",
   "thread_write_unavailable": "Die Antwort ist nicht verfügbar; das Ergebnis der Anfrage ist unbekannt.",
   "thread_write_uncertain_changed": "Der aktuelle Entwurf ist von der gesendeten Version getrennt. Änderungen daran verändern die ursprüngliche Anfrage nicht.",
+  "thread_write_wait": "Dein Beitrag wurde nicht gesendet. Bitte warte, bevor du es erneut versuchst.",
   "threads_next_page": "Nächste Seite",
   "threads_sign_in_to_reply": "Anmelden, um zu antworten",
   "threads_untitled": "Ohne Titel",
