@@ -1,6 +1,7 @@
 import { NativeDisclosureSummary as DisclosureSummary } from '@rezics/ui/native-disclosure';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { pageLanguageName } from './locale-presentation';
 import { correctionProposalAvailability } from '../catalogue/statement-edit-application';
 import { ValueExplanationEntry } from '../catalogue/value-explanation-entry';
@@ -21,13 +22,14 @@ import type {
   QuotationRow,
   QuotationText,
 } from '../catalogue/quotation';
+import { workSelectClass } from '../catalogue/work-sections';
 import { ViewHeading } from './view-heading';
 import { SpoilerGate } from './values';
 import { webUrl } from './shared';
 
-const actionClass = 'h-auto max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const actionClass = 'h-auto min-h-11 md:pointer-fine:min-h-8 max-w-full whitespace-normal wrap-anywhere';
 const linkClass =
-  'inline-flex max-w-full items-center whitespace-normal underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'inline-flex min-h-11 md:pointer-fine:min-h-8 max-w-full items-center whitespace-normal underline decoration-border underline-offset-4 hover:decoration-current [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 export type QuotationTransport = {
   read: (input: {
@@ -173,7 +175,7 @@ function SourcePart({
   const externalHref = part.status === 'current' && part.href && webUrl(part.href) ? part.href : undefined;
   const internalReturnHref = internalHref && contextualVisitHref(internalHref, context, returnTo, locale);
   return (
-    <li className="min-w-0 break-words">
+    <li className="min-w-0 text-sm leading-relaxed wrap-anywhere">
       <span className="me-2 text-muted-foreground">{part.label}:</span>
       {status ? (
         <span>{status}</span>
@@ -236,7 +238,7 @@ function Inspection({
       />
       <details>
         <DisclosureSummary className={linkClass}>{m.catalogue_technical_details({}, o)}</DisclosureSummary>
-        <dl className="break-all">
+        <dl className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-x-3 gap-y-2 py-3 text-sm wrap-anywhere [&>dt]:text-muted-foreground">
           <dt>{m.concept_visit_holder({}, o)}</dt>
           <dd>{assertion.holder}</dd>
           <dt>{m.concept_visit_property({}, o)}</dt>
@@ -270,7 +272,7 @@ function Evidence({
 }) {
   const o = option(locale);
   return (
-    <div className="space-y-3">
+    <div className="min-w-0 space-y-3 text-sm">
       {qualifiers.length > 0 && (
         <ul className="space-y-2 text-sm">
           {qualifiers.map((part, index) => (
@@ -279,7 +281,7 @@ function Evidence({
         </ul>
       )}
       <section aria-label={m.quotation_source({}, o)} className="space-y-2">
-        <h4 className="text-sm font-medium">{m.quotation_source({}, o)}</h4>
+        <h4 className="text-sm font-semibold">{m.quotation_source({}, o)}</h4>
         {references.length === 0 ? (
           <p className="text-sm text-muted-foreground">{m.quotation_unknown_context({}, o)}</p>
         ) : (
@@ -287,11 +289,11 @@ function Evidence({
             {references.map((reference, index) => (
               <li
                 key={`${reference.hash}:${index}`}
-                className="min-w-0 break-words"
+                className="min-w-0 space-y-1 border-s-2 border-border ps-3 wrap-anywhere"
                 data-source-reference-hash={reference.hash}
                 data-statement-id={reference.statementId}
               >
-                <p className="text-sm text-muted-foreground">
+                <p className="text-xs text-muted-foreground wrap-anywhere">
                   {m.quotation_source_reference({ hash: reference.hash }, o)}
                 </p>
                 {reference.parts.length ? (
@@ -337,19 +339,31 @@ function QuotationStatement({
       className="min-w-0 space-y-3 border-t border-border pt-4 [overflow-wrap:anywhere]"
       aria-label={`${m.quotation_text({}, o)}${text.language ? ` (${text.language})` : ''}`}
     >
-      <h3 className="font-medium">{m.quotation_text({}, o)}</h3>
+      <h3 className="text-sm font-medium text-muted-foreground">
+        {text.language ? (pageLanguageName(text.language, locale) ?? text.language) : m.quotation_text({}, o)}
+      </h3>
       <AssertionGate spoiler={text.spoiler} locale={locale}>
-        <div className="space-y-3" data-statement-id={text.statementId}>
+        <div
+          className="min-w-0 space-y-4"
+          data-statement-id={text.statementId}
+          data-quotation-version={text.statementId}
+        >
           {unavailable ? (
             <p role="status">{unavailable}</p>
           ) : document?.availability === 'available' && document.body ? (
-            <div lang={document.language} className="max-w-prose">
+            <blockquote
+              lang={document.language}
+              className="min-w-0 max-w-prose font-serif text-xl leading-relaxed sm:text-2xl"
+            >
               <DocumentBody document={document.body} locale={locale} />
-            </div>
+            </blockquote>
           ) : text.text !== undefined ? (
-            <p lang={text.language} className="max-w-prose whitespace-pre-wrap">
+            <blockquote
+              lang={text.language}
+              className="max-w-prose whitespace-pre-wrap font-serif text-xl leading-relaxed sm:text-2xl"
+            >
               {text.text}
-            </p>
+            </blockquote>
           ) : null}
           <Evidence
             qualifiers={text.qualifiers}
@@ -377,8 +391,8 @@ function ContextAssertion({
   readingContext: string;
 }) {
   return (
-    <li className="min-w-0 break-words">
-      <span className="me-2 font-medium">{contextRole(context.kind, locale)}:</span>
+    <li className="grid min-w-0 items-baseline gap-x-5 gap-y-1 py-3 wrap-anywhere sm:grid-cols-[minmax(0,10rem)_minmax(0,1fr)]">
+      <h3 className="text-sm font-medium text-muted-foreground">{contextRole(context.kind, locale)}</h3>
       <AssertionGate spoiler={context.spoiler} locale={locale}>
         <div className="space-y-2" data-statement-id={context.statementId}>
           {context.status === 'current' && context.id && context.label ? (
@@ -416,6 +430,39 @@ function ContextAssertion({
   );
 }
 
+function LanguageChoice({
+  label,
+  items,
+  selected,
+  choose,
+}: {
+  label: string;
+  items: { value: string | null; label: string }[];
+  selected: string | null;
+  choose: (value: string | null) => void;
+}) {
+  const id = useId();
+  return (
+    <Field className="min-w-0">
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <SharedSelect.Select value={selected} items={items} onValueChange={choose}>
+        <SharedSelect.SelectTrigger id={id} aria-label={label} className={workSelectClass}>
+          <SharedSelect.SelectValue />
+        </SharedSelect.SelectTrigger>
+        <SharedSelect.SelectContent>
+          <SharedSelect.SelectGroup>
+            {items.map(({ value, label }, index) => (
+              <SharedSelect.SelectItem key={value ?? index} value={value}>
+                {label}
+              </SharedSelect.SelectItem>
+            ))}
+          </SharedSelect.SelectGroup>
+        </SharedSelect.SelectContent>
+      </SharedSelect.Select>
+    </Field>
+  );
+}
+
 function SelectedText({
   selected,
   locale,
@@ -432,63 +479,71 @@ function SelectedText({
   context: string;
 }) {
   const o = option(locale);
+  const [comparison, setComparison] = useState<string | null>(null);
   const text = chosen
     ? selected.statements.find((text) => text.statementId === chosen)
     : (selected.statements.find((text) => text.language === locale) ?? selected.statements[0]);
+  const items = selected.statements.map((statement, index) => ({
+    value: statement.statementId ?? null,
+    label: m.quotation_language_choice(
+      {
+        number: index + 1,
+        language: statement.language
+          ? (pageLanguageName(statement.language, locale) ?? statement.language)
+          : m.quotation_unknown_context({}, o),
+      },
+      o,
+    ),
+  }));
+  const alternatives = items.filter((item) => item.value !== null && item.value !== text?.statementId);
+  const other =
+    comparison && alternatives.some((item) => item.value === comparison)
+      ? selected.statements.find((statement) => statement.statementId === comparison)
+      : undefined;
   return (
-    <>
+    <div className="@container min-w-0 space-y-4">
       {selected.statements.length > 1 && (
-        <label className="block space-y-2">
-          <span>{m.quotation_language({}, o)}</span>
-          <SharedSelect.Select
-            value={text?.statementId ?? null}
-            items={selected.statements.map((statement, index) => ({
-              value: statement.statementId ?? null,
-              label: m.quotation_language_choice(
-                {
-                  number: index + 1,
-                  language: statement.language
-                    ? (pageLanguageName(statement.language, locale) ?? statement.language)
-                    : m.quotation_unknown_context({}, o),
-                },
-                o,
-              ),
-            }))}
-            onValueChange={(value) => choose(value ?? undefined)}
-          >
-            <SharedSelect.SelectTrigger className="w-full max-w-full">
-              <SharedSelect.SelectValue />
-            </SharedSelect.SelectTrigger>
-            <SharedSelect.SelectContent>
-              <SharedSelect.SelectGroup>
-                {selected.statements.map((statement, index) => (
-                  <SharedSelect.SelectItem key={statement.statementId ?? index} value={statement.statementId ?? null}>
-                    {m.quotation_language_choice(
-                      {
-                        number: index + 1,
-                        language: statement.language
-                          ? (pageLanguageName(statement.language, locale) ?? statement.language)
-                          : m.quotation_unknown_context({}, o),
-                      },
-                      o,
-                    )}
-                  </SharedSelect.SelectItem>
-                ))}
-              </SharedSelect.SelectGroup>
-            </SharedSelect.SelectContent>
-          </SharedSelect.Select>
-        </label>
+        <div className="grid min-w-0 gap-3 @xl:grid-cols-2">
+          <LanguageChoice
+            label={m.quotation_language({}, o)}
+            items={items}
+            selected={text?.statementId ?? null}
+            choose={(value) => {
+              setComparison(null);
+              choose(value ?? undefined);
+            }}
+          />
+          {alternatives.length > 0 && (
+            <LanguageChoice
+              label={m.rw_works_compare({}, o)}
+              items={[{ value: null, label: m.rw_works_single({}, o) }, ...alternatives]}
+              selected={other?.statementId ?? null}
+              choose={setComparison}
+            />
+          )}
+        </div>
       )}
-      {text && (
-        <QuotationStatement
-          key={text.statementId ?? text.property}
-          text={text}
-          locale={locale}
-          returnTo={returnTo}
-          context={context}
-        />
-      )}
-    </>
+      <div className={other ? 'grid min-w-0 gap-x-7 gap-y-4 @2xl:grid-cols-2' : 'min-w-0'}>
+        {text && (
+          <QuotationStatement
+            key={text.statementId ?? text.property}
+            text={text}
+            locale={locale}
+            returnTo={returnTo}
+            context={context}
+          />
+        )}
+        {other && (
+          <QuotationStatement
+            key={'comparison-' + other.statementId}
+            text={other}
+            locale={locale}
+            returnTo={returnTo}
+            context={context}
+          />
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -532,8 +587,30 @@ function QuotationVisitView({
 
   return (
     <article className="mx-auto w-full min-w-0 max-w-4xl space-y-6 [overflow-wrap:anywhere]" aria-busy={loading}>
-      <ViewHeading label={m.quotation_title({}, o)} headingClassName="font-sans" />
-      <p className="max-w-prose text-muted-foreground">{m.quotation_intro({}, o)}</p>
+      <header className="min-w-0 space-y-2">
+        <nav aria-label={m.quotation_return({}, o)} className="flex min-w-0 flex-wrap gap-x-5 gap-y-1 text-sm">
+          <a className={linkClass} href={origin}>
+            {m.quotation_return({}, o)}
+          </a>
+          {(!read || !read.admitted) && (
+            <a className={linkClass} href={factsHref}>
+              {m.quotation_facts({}, o)}
+            </a>
+          )}
+        </nav>
+        <ViewHeading
+          label={m.quotation_title({}, o)}
+          headingClassName="font-sans"
+          count={
+            read?.admitted && title.text ? (
+              <span lang={title.lang ?? undefined} className="min-w-0 text-lg text-muted-foreground wrap-anywhere">
+                {title.text}
+              </span>
+            ) : null
+          }
+        />
+        <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">{m.quotation_intro({}, o)}</p>
+      </header>
       {loading && <p role="status">{m.quotation_loading({}, o)}</p>}
       {error && (
         <p ref={errorRef} role="alert" tabIndex={-1}>
@@ -565,50 +642,43 @@ function QuotationVisitView({
         <div className="space-y-4">
           {read.rows.length === 0 && read.unsupportedCount === 0 && <p role="status">{m.quotation_empty({}, o)}</p>}
           {read.unsupportedCount > 0 && <p role="status">{m.quotation_unsupported({}, o)}</p>}
-          {read.rows.length > 0 && (
-            <nav aria-label={m.quotation_title({}, o)}>
-              <ol className="space-y-2">
+          <nav className="flex min-w-0 flex-wrap items-center gap-2" aria-label={m.quotation_title({}, o)}>
+            {visit.hasPrevious && (
+              <Button type="button" variant="outline" className={actionClass} onClick={() => void visit.previous()}>
+                {m.quotation_previous({}, o)}
+              </Button>
+            )}
+            {read.rows.length > 0 && (
+              <ol className="flex min-w-0 flex-wrap gap-1">
                 {read.rows.map((row, index) => (
                   <li key={`${row.id}:${index}`}>
                     <Button
                       type="button"
-                      variant={selected?.id === row.id ? 'default' : 'outline'}
-                      className={actionClass}
+                      variant={selected?.id === row.id ? 'default' : 'ghost'}
+                      className="h-auto min-h-11 min-w-11 px-2 tabular-nums md:pointer-fine:min-h-8 md:pointer-fine:min-w-8"
+                      aria-label={m.quotation_open({ number: index + 1 }, o)}
                       aria-pressed={selected?.id === row.id}
                       disabled={loading}
                       onClick={() => void visit.select(row.id)}
                     >
-                      {m.quotation_open({ number: index + 1 }, o)}
+                      {index + 1}
                     </Button>
                   </li>
                 ))}
               </ol>
-            </nav>
-          )}
-          {read.next && (
-            <Button
-              type="button"
-              variant="outline"
-              className={actionClass}
-              disabled={loading}
-              onClick={() => void visit.more()}
-            >
-              {m.quotation_more({}, o)}
-            </Button>
-          )}
-          <div className="flex flex-wrap gap-3">
-            {visit.hasPrevious && (
-              <Button variant="outline" className={actionClass} onClick={() => void visit.previous()}>
-                {m.quotation_previous({}, o)}
+            )}
+            {read.next && (
+              <Button
+                type="button"
+                variant="outline"
+                className={actionClass}
+                disabled={loading}
+                onClick={() => void visit.more()}
+              >
+                {m.quotation_more({}, o)}
               </Button>
             )}
-            <Button variant="outline" className={actionClass} onClick={() => void visit.refresh()}>
-              {m.quotation_refresh({}, o)}
-            </Button>
-            <Button variant="outline" className={actionClass} onClick={() => void visit.restart()}>
-              {m.quotation_restart({}, o)}
-            </Button>
-          </div>
+          </nav>
           {selected && (
             <section
               key={`${visit.observation}:${selected.id}:${selected.observation}`}
@@ -619,7 +689,11 @@ function QuotationVisitView({
               data-quotation-id={selected.id}
               data-source-observation={selected.observation}
             >
-              <h2 ref={selectedRef} tabIndex={-1} className="font-semibold">
+              <h2
+                ref={selectedRef}
+                tabIndex={-1}
+                className="scroll-mt-24 text-lg font-semibold focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+              >
                 {m.quotation_selected({ id: String(read.rows.findIndex((row) => row.id === selected.id) + 1) }, o)}
               </h2>
               {selected.statements.length === 0 && <p role="status">{m.quotation_unavailable({}, o)}</p>}
@@ -636,7 +710,7 @@ function QuotationVisitView({
                 choose={visit.chooseText}
                 context={readingContext}
               />
-              <ul className="space-y-2">
+              <ul className="min-w-0 divide-y divide-border border-y border-border">
                 {selected.contexts.map((context, index) => (
                   <ContextAssertion
                     key={`${context.kind}:${context.statementId ?? index}:${context.property ?? ''}`}
@@ -650,20 +724,16 @@ function QuotationVisitView({
               {correctionControl(read, selected, locale, visit.returnHref, title.text, readingContext)}
             </section>
           )}
+          <div className="flex flex-wrap gap-3 border-t border-border pt-3">
+            <Button type="button" variant="outline" className={actionClass} onClick={() => void visit.refresh()}>
+              {m.quotation_refresh({}, o)}
+            </Button>
+            <Button type="button" variant="ghost" className={actionClass} onClick={() => void visit.restart()}>
+              {m.quotation_restart({}, o)}
+            </Button>
+          </div>
         </div>
       )}
-      {
-        <nav aria-label={m.quotation_return({}, o)} className="flex flex-wrap gap-3">
-          <a className={linkClass} href={origin}>
-            {m.quotation_return({}, o)}
-          </a>
-          {(!read || !read.admitted) && (
-            <a className={linkClass} href={factsHref}>
-              {m.quotation_facts({}, o)}
-            </a>
-          )}
-        </nav>
-      }
     </article>
   );
 }

@@ -2837,6 +2837,34 @@ notice add zero native requests. A chosen Global graph visit or public Subject r
 bounded current reads. Missing native bounds stay unavailable. Growth acceptance is
 `apps/web/tests/subject-graph-browser.test.tsx`.
 
+## Specialist reading and correction
+
+The [2026-10-31 comparison](research/subject-page-ia-current.md#comparative-product-evidence) and
+[2026-12-12 browser review](../ref/web/reference-structure.md#outside-references) inform these routes.
+Goodreads keeps the work identifiable while readers open separate details. Douban puts compact facts near
+the work and gives quotations their own destination. Keep the released title, type and way back in reach.
+Put source details beside the assertion they explain. Let long names and citations wrap on phones.
+
+- Literary and manga corrections separate bibliography, membership and credits from relation and authored
+  work. A literary inspection still requires a fresh match for the selected assertion. A story arc has its
+  own facts, classifications and relations. The selected work owns its order.
+- Section buttons focus the current heading or disclosure without changing history, loading a closed editor
+  or resetting drafts. They retire with the owning reading. A private recovery holder supplies no navigation,
+  permission or public identity.
+- A recipe keeps each current occurrence with its qualifiers and citations inside the same spoiler boundary.
+  Selecting a correction keeps that occurrence distinct from equal values. Review pairs current and proposed
+  details side by side when both fit and in reading order on narrow screens.
+- A concept separates direct genre and keyword memberships from filtered discovery. Each membership keeps
+  its own continuation and distinguishes exact zero, unknown totals, hidden works and partial pages. Return
+  focuses a matching work link only when unique, otherwise the list heading. Search keeps controls with the
+  results. During continuation or recoverable failure only public rows from the same selection can remain.
+- Quotation comparison uses two versions already supplied for one selected quotation. Each retains its own
+  language, availability, spoiler gate, attribution and inspection. Following an inspection from either version
+  resumes that exact statement through the existing one-use return. Comparison and reveals expire on reread.
+
+Section focus, version comparison and citation disclosure add no requests or stored route payloads. All
+correction actions retain the applicable reader, Context, current observation and proposal checks.
+
 ## Read an admitted quotation
 
 Native admission: `schema:Quotation` is a released Thing with a document-valued `schema:text`, `schema:inLanguage`, a
