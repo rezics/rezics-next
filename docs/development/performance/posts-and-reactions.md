@@ -596,6 +596,34 @@ idealized owner sees about 0.91/s on this one key. An additional visible delay o
 W stacks on top of projection lag. Neither a cache nor a new freshness guarantee is
 introduced here.
 
+#### How much of a public count could be reused?
+
+[Replay](models/forum_totals.py) the [active count schedule](#r1-active-public-counts)
+with one cold total per target at the start of each window. Require all 624 calls,
+all 96 private confirmations and all 288 exact, stable guest observations. Require
+each first wave around +250 ms to include all acknowledged changes to its target
+before considering the second wave around +700 ms. No third party changes the
+tally in between. A hit never extends its expiry. Charge commands, projections
+and visits at their original times. No permission, body or personal choice is reused.
+
+| Hold after response | Possible hits / 288 | Of which on inactive targets | Different totals | First wave behind / 72 changed target rounds | Both waves behind |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 250 ms | 0 | 0 | 0 | 0 | 0 |
+| 500 ms | 144 | 72 | 0 | 0 | 0 |
+| 1,000 ms | 192 | 96 | 72 | 48 | 24 |
+| 2,000 ms | 216 | 114 | 80 | 50 | 30 |
+| 5,000 ms | 248 | 126 | 94 | 52 | 50 |
+
+The final row conceals eight more old events whose numbers happen to agree.
+[Moving the clock](models/forum_totals.csv) to request start changes the one-second
+result to 167 hits and 45 different totals. The half-second result depends on this
+specific cadence and assumes one cache and immutable eligibility within a target.
+Hits count potential single-target lookups. A batch still issues its statement if
+any target misses. On the member discussion below, even perfect public coverage
+would remove at most one statement. Retain the aggregate read. Reconsider a bounded
+public snapshot if a hot total consumes material time under independent arrivals,
+including cold starts, changes of allowed kinds, isolation and relay disruption.
+
 ### Two independent page disclosures
 
 In the combined member trace above, removing **all** vote reading would free just
