@@ -176,7 +176,8 @@ function postWithParent(parent: unknown): FeedItem {
   } as FeedItem;
 }
 
-function reviewWithCitation(citation: unknown): FeedItem {
+type ReviewSummary = Extract<FeedItem['summary'], { reviewContext?: unknown }>;
+function reviewWithCitation(citation: NonNullable<ReviewSummary['reviewContext']>['citation']): FeedItem {
   const item = reviewRow();
   return {
     ...item,
@@ -271,6 +272,7 @@ test('Home review and reply cards keep current citation and immediate-parent ide
   const absentHtml = renderToStaticMarkup(
     <ContentItem {...homeFeedItemPresentation(reviewWithCitation({ state: 'absent' }), 'en')} />,
   );
+  expect(absentHtml).toContain(m.thread_review_citation_absent({}, { locale: 'en' }));
   expect(absentHtml).not.toContain(questionId);
 
   const withheldHtml = renderToStaticMarkup(
@@ -278,12 +280,6 @@ test('Home review and reply cards keep current citation and immediate-parent ide
   );
   expect(withheldHtml).toContain(m.post_history_score_concealed({}, { locale: 'en' }));
   expect(withheldHtml).not.toContain(questionId);
-
-  const failedHtml = renderToStaticMarkup(
-    <ContentItem {...homeFeedItemPresentation(reviewWithCitation({ state: 'failed' }), 'en')} />,
-  );
-  expect(failedHtml).toContain(m.post_history_score_failed({}, { locale: 'en' }));
-  expect(failedHtml).not.toContain(questionId);
 
   const threadId = '12345678-1234-1234-1234-123456789abc';
   const thread = { id: threadId, title: 'A discussion' };
@@ -308,7 +304,8 @@ test('Home review and reply cards keep current citation and immediate-parent ide
   expect(available).toContain(`href="${exactRevisionHref({ postId: parentId, revisionId: parentRevisionId }, 'en')}"`);
   expect(available).toContain('Current Parent');
   expect(available).toContain('/en/@parent');
-  expect(available).toContain('data-feed-parent-language="ja"');
+  expect(available).toContain('Japanese');
+  expect(available).toContain(`data-feed-card-parent-revision="${parentRevisionId}"`);
   expect(available).not.toContain('Hidden parent spoiler');
 
   const removed = renderToStaticMarkup(
