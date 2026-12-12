@@ -3,7 +3,7 @@ import { ThreadPublicationPin } from '../community/realm-community/publication-c
 import { subjectPublicationReturn } from '../features/pages/subject-community-navigation';
 import { FavoriteButton, ThreadFavoriteProvider } from '../favorites/entry';
 import { RemovedPost } from './post-removed';
-import { ReplyContext, type ReplyParentReader, type ReplyParents } from './reply-context';
+import { OpeningPostReply, ReplyContext, type ReplyParentReader, type ReplyParents } from './reply-context';
 import { draftFetch, InlinePostEditor, SignInPrompt } from './composer';
 import { erasePost, restorePost as restorePostAction, revisePost, type WriteFailure } from './actions';
 import type { ThreadSubject } from './subjects';
@@ -13,7 +13,6 @@ import { RevisionProvenance } from './revision-provenance-view';
 import { ReviewRatingSelection } from './review-rating-selection';
 import { exactRevisionHref, exactRevisionRoute } from './exact-revision-href';
 import { PostHistory } from './post-history';
-import { ReplyIcon } from 'lucide-react';
 import { FeedActionBar } from '../features/feed/action-bar';
 import { Byline } from './byline';
 import type { VerificationConfig } from '../report/turnstile';
@@ -1466,18 +1465,12 @@ export function ThreadReadingPost({
           }
         >
           {target.kind === 'thread' && signedIn && !editing ? (
-            <Button
-              type="button"
-              size="icon-sm"
-              variant="ghost"
-              aria-label={m.thread_reply_to_post()}
+            <OpeningPostReply
               disabled={replyPending || !personalReady}
-              onClick={() => {
+              onReply={() => {
                 if (current()) onReply();
               }}
-            >
-              <ReplyIcon aria-hidden className="size-4" />
-            </Button>
+            />
           ) : null}
           {editing ? null : acceptedAnswerAction}
           {editing ? null : <FavoriteButton postId={post.id} />}
