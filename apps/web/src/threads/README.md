@@ -111,6 +111,11 @@ identity, and canonical navigation keeps the cursor, linked post, history and pu
 the existing Studio save. [Browser coverage](../../tests/post-editing.test.ts) ·
 [Studio coverage](../../tests/studio-native-source.test.ts)
 
+## Reply moderation
+
+A discussion can remain readable after its moderators stop new replies. See the
+[reply controls](reply-lock.md) for the public reason, review, reopening and draft recovery.
+
 ## Publication pins
 
 Pin advice and writes use the current publication place. The [publication controls](../community/realm-community/publication-controls.tsx) bind the selected thread and admitted pin generation to the exact Realm visit.

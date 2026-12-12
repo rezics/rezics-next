@@ -993,6 +993,31 @@ chain's final check. A changed source or permission withholds the item. A protec
 current bans of the acting account and any delegating principal during authorization. The same admission
 applies to exact revisions and media.
 
+### Discussion reply locks
+
+The [thread reader](../../../../apps/web/src/threads/reply-lock.md) uses the private, uncached
+`GET /v1/threads/{id}/reply-lock`. On a readable, published discussion it returns the current
+`version`, optional public `reason` and viewer-specific `canManage`. The reason is `off_topic`,
+`safety` or `concluded`. A null reason means open. The initial version is null.
+
+`PUT /v1/threads/{id}/reply-lock` takes `expectedVersion`, `reason` and the ordinary idempotency header.
+The caller needs existing `moderation:takedown` authority at the exact Realm or Global Context.
+The command checks the current place, policy, discussion and opening even on a receipt replay.
+It returns 204 for a confirmed change or current no-op. A stale version returns 409. Every change
+replaces the opaque version, including a reopening. The corresponding Content event names the thread
+and carries no statement, moderator identity or reason.
+
+Lock changes take an exclusive lock on the thread row. A fresh reply (including a new draft or a
+protected reply) and the first publication of a saved reply take a shared lock there, inside the
+serializable command after receipt replay. A closed discussion refuses those effects with
+`409 thread_locked`. Existing posts and their edits, grants, voting, read positions, question status
+and answer selection retain their own rules. Reviews have no reply lock.
+
+The policy read uses the exact opening, publication policy and place keys, then rechecks their
+authority and reads one thread record. Board and reading projections check the disclosed thread
+keys in one bounded batch (at most 100). Only the `post.create` suggestion is suppressed.
+The command remains responsible for a lock that changed since the reader opened the page.
+
 ### Publication pins
 
 `PUT /v1/publication-places/{placeId}/pins/{threadId}?kind=discussion|review` accepts `{ pinned: boolean }` with an `Idempotency-Key` and returns
