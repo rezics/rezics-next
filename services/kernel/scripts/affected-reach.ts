@@ -30,11 +30,6 @@ export const REACH: ReachEntry[] = [
     globs: ['services/kernel/src/**/*.sql'],
   },
   {
-    module: 'services/kernel/test/semantic/support/sql-guard.ts',
-    site: 'pathToFileURL(path).href',
-    globs: ['services/kernel/src/semantic/**/*.sql'],
-  },
-  {
     module: 'services/kernel/test/content/board-projection.test.ts',
     site: '`../../src/content/${name}.sql`',
     globs: ['services/kernel/src/content/*.sql'],
