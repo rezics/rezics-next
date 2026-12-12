@@ -1,4 +1,6 @@
 import { useSyncExternalStore } from 'react';
+import { Input } from '@rezics/ui/shadcn/input';
+import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowRight, Search } from 'lucide-react';
@@ -49,7 +51,6 @@ export function RealmAuthorSearchPage({
     staleTime: 0,
   });
   const options = { locale };
-  const fieldClass = 'mt-1 block h-11 w-full rounded-md border border-input bg-background px-3 text-base';
   const showError =
     active && (session.state === 'unavailable' || (owner && (rows.isError || rows.data?.state === 'unavailable')));
   return (
@@ -62,8 +63,8 @@ export function RealmAuthorSearchPage({
       >
         <label className="text-sm font-medium">
           {m.search_realm_author_realm({}, options)}
-          <input
-            className={fieldClass}
+          <Input
+            className="ui-touch-target mt-1 block"
             required
             name="realm"
             maxLength={64}
@@ -74,8 +75,8 @@ export function RealmAuthorSearchPage({
         </label>
         <label className="text-sm font-medium">
           {m.draft_preview_account({}, options)}
-          <input
-            className={fieldClass}
+          <Input
+            className="ui-touch-target mt-1 block"
             required
             name="author"
             maxLength={65}
@@ -86,13 +87,13 @@ export function RealmAuthorSearchPage({
         </label>
         <label className="text-sm font-medium">
           {m.search_result_kind({}, options)}
-          <select className={fieldClass} name="kind" defaultValue={fields.kind}>
-            <option value="discussion">{m.board_directory_discussion({}, options)}</option>
-            <option value="review">{m.board_directory_reviews({}, options)}</option>
-            <option value="reply">{m.search_realm_author_replies({}, options)}</option>
-          </select>
+          <NativeSelect className="mt-1 w-full [&>select]:ui-touch-target" name="kind" defaultValue={fields.kind}>
+            <NativeSelectOption value="discussion">{m.board_directory_discussion({}, options)}</NativeSelectOption>
+            <NativeSelectOption value="review">{m.board_directory_reviews({}, options)}</NativeSelectOption>
+            <NativeSelectOption value="reply">{m.search_realm_author_replies({}, options)}</NativeSelectOption>
+          </NativeSelect>
         </label>
-        <Button type="submit" className="self-end">
+        <Button type="submit" className="ui-touch-target self-end">
           <Search className="size-4" aria-hidden="true" />
           {m.search_submit({}, options)}
         </Button>
@@ -102,9 +103,9 @@ export function RealmAuthorSearchPage({
         <div role="status">
           <p>{m.search_reader_results_unavailable({}, options)}</p>
           {owner && (
-            <button className="min-h-11 text-primary underline" onClick={() => void rows.refetch()}>
+            <Button type="button" variant="link" className="ui-touch-target px-0" onClick={() => void rows.refetch()}>
               {m.public_account_retry({}, options)}
-            </button>
+            </Button>
           )}
         </div>
       ) : (
