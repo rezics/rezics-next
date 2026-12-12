@@ -13302,8 +13302,6 @@
   "slow_mode_interval_off": "끄기",
   "slow_mode_interval_seconds": "{seconds}초",
   "slow_mode_next_at": "다음 허용 시도: {time}",
-  "slow_mode_next_now": "이제 게시를 시도할 수 있습니다. 전송할 때 권한을 확인합니다.",
-  "slow_mode_next_unavailable": "다음에 게시할 수 있는 시각을 확인할 수 없습니다.",
   "slow_mode_preparing": "게시할 수 있는 시각을 확인하는 중…",
   "slow_mode_remaining": "예상 남은 대기 시간(초): {seconds}",
   "slow_mode_resend": "동일한 게시 간격 변경 요청 다시 보내기",

@@ -13302,8 +13302,6 @@
   "slow_mode_interval_off": "關閉",
   "slow_mode_interval_seconds": "{seconds} 秒",
   "slow_mode_next_at": "下次允許嘗試：{time}",
-  "slow_mode_next_now": "你現在可以嘗試發文。送出時會確認權限。",
-  "slow_mode_next_unavailable": "無法得知你下次可以發文的時間。",
   "slow_mode_preparing": "正在確認你何時可以發文…",
   "slow_mode_remaining": "預估還需等待 {seconds} 秒",
   "slow_mode_resend": "重新送出相同的發文間隔變更要求",

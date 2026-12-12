@@ -113,7 +113,7 @@ function Journey({
             initialBody={body}
             onSubmit={async () =>
               refuse
-                ? { ok: false as const, reason: 'rate-limited' as const, retryAfter: 0 }
+                ? { ok: false as const, reason: 'rate-limited' as const, retryAfter: 30 }
                 : { ok: false as const, reason: 'unavailable' as const }
             }
             onSuccess={() => undefined}
@@ -159,9 +159,9 @@ export const UnavailableEligibility: Story = {
   render: () => <Journey initial={{ kind: 'unavailable' }} />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await view.findByText(m.slow_mode_next_unavailable());
     await view.findByText(m.slow_mode_unavailable());
-    await expect(view.getAllByRole('button', { name: m.slow_mode_retry() }).length).toBeGreaterThan(0);
+    await expect(view.getByRole('button', { name: m.slow_mode_retry() })).toBeEnabled();
+    await expect(canvasElement.querySelector('[data-slot="board-slow-mode"]')).toBeNull();
   },
 };
 
@@ -211,8 +211,8 @@ export const PendingWriter: Story = {
   render: () => <Journey initial={policy(300, null, { admissionState: 'pending' })} />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await view.findByText(m.slow_mode_preparing());
-    await expect(view.queryByText(m.slow_mode_next_now())).not.toBeInTheDocument();
+    await view.findByRole('button', { name: m.slow_mode_retry() });
+    await expect(view.getByText(m.slow_mode_preparing())).toBeVisible();
   },
 };
 

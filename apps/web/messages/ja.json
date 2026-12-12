@@ -13302,8 +13302,6 @@
   "slow_mode_interval_off": "オフ",
   "slow_mode_interval_seconds": "{seconds}秒",
   "slow_mode_next_at": "次に投稿できる時刻: {time}",
-  "slow_mode_next_now": "投稿を試せます。送信時に権限が確認されます。",
-  "slow_mode_next_unavailable": "次に投稿できる時刻は利用できません。",
   "slow_mode_preparing": "投稿できる時刻を確認しています…",
   "slow_mode_remaining": "残りの待ち時間の目安（秒）：{seconds}",
   "slow_mode_resend": "同じ投稿間隔の変更を再送信",

@@ -143,7 +143,7 @@ test('mounted visits retire on equal session replacement, invalidation and fetch
   }
 });
 
-test('setting and composer keep drafts through cooldown, update policy, recover unavailable eligibility and retire private work', async () => {
+test('setting and composer keep drafts through cooldown, update policy, omit missing advice and retire private work', async () => {
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://site.test/en/compose', width: 390, height: 844 });
   const globals = {
@@ -263,6 +263,7 @@ test('setting and composer keep drafts through cooldown, update policy, recover 
                   parents={new Map([[parentId, { id: parentId, availability: 'available' as const }]])}
                   pending={false}
                   focusRequest={1}
+                  slowModeAdvice={{ state: 'unavailable', retryable: true }}
                   slowModeSource={slowModeSource}
                   slowModeSelection={slowModeSelection}
                   onPendingChange={() => undefined}
@@ -299,7 +300,7 @@ test('setting and composer keep drafts through cooldown, update policy, recover 
   };
   try {
     await appeared(m.slow_mode_unavailable());
-    expect(host.textContent).toContain(m.slow_mode_next_unavailable());
+    expect(host.querySelector('[data-slot="board-slow-mode"]')).toBeNull();
     read = {
       kind: 'available',
       policy: {
@@ -313,13 +314,12 @@ test('setting and composer keep drafts through cooldown, update policy, recover 
       },
     };
     const reloads = [...host.querySelectorAll('button')].filter((button) => button.textContent === m.slow_mode_retry());
-    expect(reloads.length).toBeGreaterThan(0);
+    expect(reloads).toHaveLength(1);
     await act(async () => {
       await user.click(reloads[0]!);
     });
     await appeared(m.slow_mode_setting_legend());
     expect(host.textContent).toContain(m.slow_mode_interval_seconds({ seconds: 45 }));
-    expect(host.textContent).not.toContain(m.slow_mode_next_now());
     const thirty = [...host.querySelectorAll('label')].find(
       (label) => label.textContent === m.slow_mode_interval_seconds({ seconds: 30 }),
     );
@@ -334,7 +334,7 @@ test('setting and composer keep drafts through cooldown, update policy, recover 
     });
     await appeared(m.slow_mode_unknown());
     const sameKeyRetry = [...host.querySelectorAll('button')].find(
-      (button) => button.textContent === m.slow_mode_retry(),
+      (button) => button.textContent === m.slow_mode_resend(),
     );
     const readsBeforeAcknowledgement = readCalls;
     await act(async () => {

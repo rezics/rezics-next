@@ -13302,8 +13302,6 @@
   "slow_mode_interval_off": "关闭",
   "slow_mode_interval_seconds": "{seconds} 秒",
   "slow_mode_next_at": "下次允许尝试：{time}",
-  "slow_mode_next_now": "你现在可以尝试发帖。提交时会检查权限。",
-  "slow_mode_next_unavailable": "下次可以发帖的时间不可用。",
   "slow_mode_preparing": "正在确认你何时可以发帖…",
   "slow_mode_remaining": "预计还需等待 {seconds} 秒",
   "slow_mode_resend": "重新发送相同的发帖间隔更改请求",

@@ -13302,8 +13302,6 @@
   "slow_mode_interval_off": "Desactivado",
   "slow_mode_interval_seconds": "{seconds} segundos",
   "slow_mode_next_at": "Próximo intento permitido: {time}",
-  "slow_mode_next_now": "Ya puedes intentar publicar. Los permisos se comprueban al enviar.",
-  "slow_mode_next_unavailable": "No está disponible cuándo puedes publicar de nuevo.",
   "slow_mode_preparing": "Comprobando cuándo puedes publicar…",
   "slow_mode_remaining": "Tiempo de espera restante estimado en segundos: {seconds}",
   "slow_mode_resend": "Volver a enviar el mismo cambio de intervalo",

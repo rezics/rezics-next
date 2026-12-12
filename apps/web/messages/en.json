@@ -13302,8 +13302,6 @@
   "slow_mode_interval_off": "Off",
   "slow_mode_interval_seconds": "{seconds} seconds",
   "slow_mode_next_at": "Next permitted attempt: {time}",
-  "slow_mode_next_now": "You can try to post now. Permission is checked when you submit.",
-  "slow_mode_next_unavailable": "The next time you may post is unavailable.",
   "slow_mode_preparing": "Checking when you may post…",
   "slow_mode_remaining": "Estimated wait remaining in seconds: {seconds}",
   "slow_mode_resend": "Resend the same interval change",

@@ -13302,8 +13302,6 @@
   "slow_mode_interval_off": "Aus",
   "slow_mode_interval_seconds": "{seconds} Sekunden",
   "slow_mode_next_at": "Nächster zulässiger Versuch: {time}",
-  "slow_mode_next_now": "Du kannst jetzt versuchen zu posten. Deine Berechtigung wird beim Absenden geprüft.",
-  "slow_mode_next_unavailable": "Der nächste Zeitpunkt, zu dem du posten darfst, ist nicht verfügbar.",
   "slow_mode_preparing": "Es wird geprüft, wann du posten darfst…",
   "slow_mode_remaining": "Geschätzte Restwartezeit in Sekunden: {seconds}",
   "slow_mode_resend": "Dieselbe Intervalländerung erneut senden",
