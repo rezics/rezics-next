@@ -263,7 +263,6 @@ export class HostedReleaseActivationVisit {
       state.kind !== 'active' ||
       state.phase !== 'blocked' ||
       state.error?.kind !== 'stale' ||
-      state.error.reason !== 'catalogue_not_public' ||
       !state.review.manuscriptOpening ||
       owner.item.threadId !== null ||
       owner.item.catalogueId !== state.review.catalogueId ||
@@ -271,6 +270,11 @@ export class HostedReleaseActivationVisit {
       !this.isCurrent()
     )
       return null;
+    // Later pages reuse the checked opening, but each manuscript still requires it to be public.
+    // A subsequent withdrawal can therefore surface as a chapter refusal.
+    const laterPage = state.progress?.state === 'checking' && state.progress.checkedTargetCount !== '0';
+    const { reason } = state.error;
+    if (reason !== 'catalogue_not_public' && !(laterPage && reason === 'chapter_not_eligible')) return null;
     return hostedOwnerBookHref(owner.item, owner.viewer);
   }
 
