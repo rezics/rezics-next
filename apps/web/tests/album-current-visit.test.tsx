@@ -245,7 +245,26 @@ test('public return waits for fresh admission and cancels focus when the person 
     await act(async () => queued?.(0));
     expect(window.location.hash).toBe('#connections');
     expect(window.document.activeElement?.textContent).toBe('Current Album reading');
-    expect(host.textContent).not.toContain(m.album_current_return_changed({}, { locale: 'en' }));
+    expect(host.querySelector('[role="status"]')).toBeNull();
+    window.history.replaceState({}, '', returnHref);
+    queued = undefined;
+    await act(async () =>
+      root.render(
+        <>
+          <AlbumCurrentVisitReturn
+            locale="en"
+            current={{ ...current, reader: 'different-reader' }}
+            validateAddress={validateAddress}
+          />
+          <h1 tabIndex={-1}>Current Album reading</h1>
+        </>,
+      ),
+    );
+    await act(async () => queued?.(0));
+    expect(window.location.hash).toBe('');
+    expect(host.querySelector('[role="status"]')?.textContent).toBe(
+      m.album_current_return_changed({}, { locale: 'en' }),
+    );
   } finally {
     await act(async () => root.unmount());
     sentinel.remove();
