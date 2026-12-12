@@ -1,5 +1,15 @@
 # Copy inventory windows
 
+The inventory keeps label lookup beside the results. Filters open for applied predicates or unavailable
+choices. Closing them keeps the applied scope and reset link visible. The native GET keeps the edition
+and resets the cursor. Location matching preserves exact text, including an empty string, separately from
+an unassigned location. Private locations and their cursors stay out of Subject return links.
+
+A row distinguishes the holding ID and recorded labels before location, source, dates and notes. A two-line
+preview offers expansion when text overflows or cannot yet be measured. Resizing keeps a focused toggle
+available. Comparison uses the same readers and stays compact until the owner selects holdings or opens it.
+[Loan review](loans-reading.md) owns the direct review and return actions for an exact holding.
+
 Decision: Keep admitted cursor history in the mounted routed CopiesCurrent visit; carry at most eight opaque predecessors, the current coordinate and one staged destination across a deliberate cursor move, and admit the destination only after its exact successful native read.
 
 The visit retains cursor coordinates only. It does not retain Copy rows, labels, credentials, editor state, comparison selection, command keys or deletion receipts. Direct cursor entry has no inferred predecessor. Changing the subject, filters or locale, replacing the reader or leaving the route retires the path. A new runtime cannot restore it.

@@ -11,6 +11,7 @@ import { BookOpen } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useId, useState, type FormEvent } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../renderer/actions';
 import { InstanceNameField, PathField } from '../renderer/instance-fields';
+import { useOfflineMode } from '../renderer/launcher-mode';
 import type { DesktopApi, Picker } from '../shared/desktop';
 import { visualNovelImport, VisualNovelSubjectPicker } from './visual-novel-import';
 import { InspectionSummary } from './visual-novel-inspection';
@@ -128,11 +129,12 @@ function VisualNovelForm({
       ? (settings.metadata?.detectedSaveDirectory ?? settings.metadata?.gameSaveDirectory)
       : undefined;
   const subject = edited(patch.subjectId, settings.subjectId) ?? '';
+  const offline = useOfflineMode();
   const savedSubject = settings.subjectId;
   const linked = useRemote(
     useCallback(
-      () => (savedSubject ? api.readLinkedVisualNovelSubject(instance) : Promise.resolve(null)),
-      [api, instance, savedSubject],
+      () => (!offline && savedSubject ? api.readLinkedVisualNovelSubject(instance) : Promise.resolve(null)),
+      [api, instance, savedSubject, offline],
     ),
   );
 
@@ -225,17 +227,20 @@ function VisualNovelForm({
         <p className="muted">
           Future backups and restores use these save settings. Earlier backups stay in Save history.
         </p>
-        <Suspense fallback={<Pending>Loading REZICS search…</Pending>}>
-          <VisualNovelSubjectPicker
-            api={api}
-            subjectId={subject}
-            linkedSubject={linked.data ?? undefined}
-            detectedTitle={settings.metadata?.title}
-            change={(value) => update({ subjectId: value || null })}
-            disabled={locked}
-          />
-        </Suspense>
-        {subject && subject === savedSubject && (
+        {offline && subject && <p className="muted">Linked REZICS Subject · {subject}</p>}
+        {!offline && (
+          <Suspense fallback={<Pending>Loading REZICS search…</Pending>}>
+            <VisualNovelSubjectPicker
+              api={api}
+              subjectId={subject}
+              linkedSubject={linked.data ?? undefined}
+              detectedTitle={settings.metadata?.title}
+              change={(value) => update({ subjectId: value || null })}
+              disabled={locked}
+            />
+          </Suspense>
+        )}
+        {!offline && subject && subject === savedSubject && (
           <>
             <Failure error={linked.error} retry={linked.reload} />
             {!linked.pending && linked.data === null && !linked.error && (

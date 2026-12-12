@@ -127,8 +127,8 @@ test('mounted menu and production relation route gate unsupported origins before
       value: name === 'window' ? window : name === 'IS_REACT_ACT_ENVIRONMENT' ? true : Reflect.get(window, name),
     });
 
-  const subjectPages = await import('../src/features/pages/subject');
-  const subjectFrame = await import('../src/features/pages/subject-frame');
+  const subjectPages = await import('../src/features/pages/subject-page-load');
+  const subjectFrame = await import('../src/features/pages/subject-frame-model');
   const routeSupport = await import('../src/features/pages/route-support');
   const views = await import('../src/features/pages/views');
   const kernel = await import('../src/kernel/client');
@@ -151,7 +151,7 @@ test('mounted menu and production relation route gate unsupported origins before
   let canonicalSlug = slug;
   let pageContext = candidateContext;
 
-  mock.module('../src/features/pages/subject', () => ({
+  mock.module('../src/features/pages/subject-page-load', () => ({
     ...subjectPages,
     loadSubjectPage: async (
       _client: unknown,
@@ -173,10 +173,9 @@ test('mounted menu and production relation route gate unsupported origins before
       };
     },
   }));
-  mock.module('../src/features/pages/subject-frame', () => ({
+  mock.module('../src/features/pages/subject-frame-model', () => ({
     ...subjectFrame,
     subjectFrame: (page: { subject: string }) => ({ id: page.subject, title: { text: label }, summary: null }),
-    SubjectFrame: () => <h1>Subject heading</h1>,
   }));
   mock.module('../src/features/pages/route-support', () => ({
     ...routeSupport,
@@ -291,7 +290,9 @@ test('mounted menu and production relation route gate unsupported origins before
     );
     expect(menuRelation.getAttribute('href')).toBe(originHref);
     await navigate(menuRelation.getAttribute('href')!);
-    await waitFor(() => expect(host.textContent).toContain('Subject heading'));
+    await waitFor(() => expect(host.querySelector('[data-slot="relation-subject"]')?.textContent).toContain(label));
+    expect(host.querySelector('[data-slot="relation-subject"]')?.getAttribute('href')).toBe(subjectPath);
+    expect(within(host).getByRole('heading', { level: 1, name: m.relation_title() })).toBeTruthy();
     const menuButton = within(host).getByRole('button', { name: m.relation_open() });
     expect(menuButton).toBeTruthy();
 

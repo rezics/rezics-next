@@ -6,7 +6,14 @@ import {
   type LocalInstanceInput,
 } from '@rezics/launcher-contract';
 import { clipboard, dialog, shell, type BrowserWindow } from 'electron';
-import { installedChangedChannel, packageInstallProgressChannel, type Picker } from '../shared/desktop';
+import {
+  extensionsChangedChannel,
+  modFolderChangedChannel,
+  installedChangedChannel,
+  packageInstallProgressChannel,
+  type Picker,
+} from '../shared/desktop';
+import { workbenchRpc } from './workbench-rpc';
 import { hostDesktopCommands } from '../shared/desktop-commands';
 import type { LauncherHost } from './host';
 import { createPackageInstallations } from './package-installations';
@@ -100,7 +107,20 @@ export function createDesktopRpc(
     return instance;
   }
 
+  const workbench = workbenchRpc(
+    core.workbench,
+    pick,
+    () => {
+      const contents = getWindow()?.webContents;
+      if (contents && !contents.isDestroyed()) contents.send(extensionsChangedChannel);
+    },
+    (id) => {
+      const contents = getWindow()?.webContents;
+      if (contents && !contents.isDestroyed()) contents.send(modFolderChangedChannel, id);
+    },
+  );
   const host: HostRpcHandlers = {
+    ...workbench.handlers,
     listInstances: () => core.listInstances(),
     listArchivedInstances: () => core.listArchivedInstances(),
     setLocalGameArchived(id, archived) {
@@ -263,6 +283,7 @@ export function createDesktopRpc(
   return {
     handlers: Object.fromEntries(commands) as DesktopRpcHandlers,
     abandonRendererRequests() {
+      workbench.abandon();
       for (const id of pluginIds) plugins[id].abandonRendererRequests?.();
       return packageInstalls.abandon();
     },

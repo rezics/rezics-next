@@ -1,13 +1,23 @@
+import type { ReactionsProps } from '@rezics/ui/reactions';
 import { useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import type {
   ContributionReactionKind,
+  ContributionReactionMount,
   ContributionReactionTransport,
 } from '../../../features/pages/account-profile-port';
 import { contributionOperationLeaseId } from './current';
 import { contributionOperationAdvice, originalContributionReference } from './advice';
 import { useContributionActionCapabilities } from './host';
 import { ContributionAdvicePresentation, type ContributionPresentation } from './presentation';
+
+// One admitted selection stays pending through the native readback, including a refresh of its advice.
+const reactionPolicy = {
+  optimistic: false,
+  queueChanges: false,
+  settleWithRead: true,
+} satisfies Required<Pick<ReactionsProps, 'optimistic' | 'queueChanges'>> &
+  Pick<ContributionReactionMount, 'settleWithRead'>;
 
 /** Prepared native composition. Only the official contribution adapter may supply production slots. */
 export function ContributionReaction({
@@ -53,16 +63,12 @@ export function ContributionReaction({
   );
   const state = states.find((state) => state !== 'available') ?? 'available';
   const lease = isCurrent() ? presentation.operation('reaction') : undefined;
-  const ready =
-    state === 'available' &&
-    !!reader &&
-    !!lease &&
-    lease.reader === reader &&
-    lease.operation === 'reaction' &&
-    lease.current();
+  const currentLease =
+    !!reader && !!lease && lease.reader === reader && lease.operation === 'reaction' && lease.current();
+  const ready = state === 'available' && currentLease;
   const [admitted, setAdmitted] = useState(ready ? lease : undefined);
   if (ready && admitted !== lease) setAdmitted(lease);
-  const retaining = (ready || admitted === lease) && isCurrent() && !!lease && lease.current();
+  const retaining = currentLease && (ready || admitted === lease);
   // The mounted aggregate may advance while the original native command is unresolved.
   const [discardedVisit, setDiscardedVisit] = useState(0);
   return (
@@ -87,9 +93,7 @@ export function ContributionReaction({
           allowDiscard
           returnTo={returnTo}
           locale={locale}
-          optimistic={false}
-          queueChanges={false}
-          settleWithRead
+          {...reactionPolicy}
           reactionOrigin={{
             key: JSON.stringify([input.accountId, input.view, input.cursor, input.proof, reference]),
             reader,

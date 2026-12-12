@@ -25,12 +25,15 @@ import type { GeoMapCamera, GeoMapViewport } from './map-canvas';
 import { GeoResultList, layerLabel } from './results';
 import {
   cameraForGeometry,
+  changeGeoFilters,
   defaultGeoCamera,
   encodeGeoBox,
   geoAddress,
   geoLayers,
   geoSearch,
   queryForSearch,
+  withoutGeoCursor,
+  type GeoFilterChange,
   type GeoLayer,
   type GeoPage,
   type GeoPoint,
@@ -95,10 +98,12 @@ export function GeographyWorkspace({
   const { q, subject, area, zone, layer, bounds, cursor, searchVisit } = search;
   const [draft, setDraft] = useState(q ?? '');
   useLayoutEffect(() => setDraft(q ?? ''), [q]);
-  const query = useMemo(
-    () => queryForSearch({ q, subject, area, zone, layer, bounds, cursor, ...(searchVisit ? { searchVisit } : {}) }),
-    [q, subject, area, zone, layer, bounds, cursor, searchVisit],
+  // Camera and selection changes must not restart a read or replace a nearby search.
+  const firstPage = useMemo(
+    () => queryForSearch(geoSearch({ q, subject, area, zone, layer, bounds, searchVisit })),
+    [q, subject, area, zone, layer, bounds, searchVisit],
   );
+  const query = useMemo(() => (cursor ? { ...firstPage, cursor } : firstPage), [firstPage, cursor]);
   const queryKey = JSON.stringify(query);
   const [result, setResult] = useState<Result>();
   const scope = JSON.stringify([locale, subject, area, zone, searchVisit]);
@@ -127,13 +132,8 @@ export function GeographyWorkspace({
   const cursorTrail = useRef<readonly string[]>([]);
   const activeGeolocation = useRef<object | undefined>(undefined);
   const localized = { locale };
-  const clusterQuery = useMemo(
-    () =>
-      !subject && !zone && (searchVisit || q || area || (layer && layer !== 'all'))
-        ? queryForSearch({ q, area, layer, bounds, ...(searchVisit ? { searchVisit } : {}) })
-        : undefined,
-    [area, bounds, layer, q, searchVisit, subject, zone],
-  );
+  const clusterQuery =
+    !subject && !zone && (searchVisit || q || area || (layer && layer !== 'all')) ? firstPage : undefined;
   const clusterPort = port.clusters;
   const canShowClusters = !busy && !replacing && page !== undefined && !visible?.nearby;
   const loadClusters = useMemo(
@@ -265,13 +265,13 @@ export function GeographyWorkspace({
     onSearch(geoSearch({ lon: search.lon, lat: search.lat, z: search.z }));
   }
 
-  function changeFilters(next: GeoSearch) {
-    if (searchVisit) return;
+  function changeFilters(next: GeoFilterChange) {
+    const filter = changeGeoFilters(search, next, fixedScope);
+    if (!filter) return;
     activeGeolocation.current = undefined;
     setTemporaryCamera(undefined);
     setClipboard(undefined);
-    if ('q' in next) setDraft(next.q?.trim() ?? '');
-    const filter = geoSearch({ ...search, ...next, selected: undefined, cursor: undefined });
+    if (next === 'clear' || 'q' in next || 'area' in next) setDraft(filter.q ?? '');
     if (JSON.stringify(queryForSearch(filter)) === queryKey) defaultVisit();
     onSearch(filter);
   }
@@ -327,7 +327,7 @@ export function GeographyWorkspace({
     if (searchVisit || fixedScope) return;
     setClipboard(undefined);
     const request: GeoQuery = {
-      search: { q, layer },
+      search: geoSearch({ q, layer }),
       window: { kind: 'radius', center, radiusMeters: radius * 1_000 },
     };
     void load(request, { key: queryKey, scope, applied: query, nearby: true, cursors: [] });
@@ -368,7 +368,7 @@ export function GeographyWorkspace({
   async function copyMapLink() {
     try {
       await navigator.clipboard.writeText(
-        new URL(geoAddress({ ...search, cursor: undefined }, locale), window.location.origin).href,
+        new URL(geoAddress(withoutGeoCursor(search), locale), window.location.origin).href,
       );
       setClipboard('copied');
     } catch {
@@ -480,15 +480,7 @@ export function GeographyWorkspace({
               type="button"
               variant="ghost"
               className="h-auto min-h-10 max-w-full whitespace-normal"
-              onClick={() =>
-                changeFilters({
-                  subject: fixedScope ? subject : undefined,
-                  area: undefined,
-                  q: undefined,
-                  layer: undefined,
-                  bounds: undefined,
-                })
-              }
+              onClick={() => changeFilters('clear')}
             >
               {m.geography_clear({}, localized)}
             </Button>
@@ -554,11 +546,7 @@ export function GeographyWorkspace({
                 onClick={() => {
                   if (!viewport) return;
                   const { west, south, east, north } = viewport.bounds;
-                  changeFilters({
-                    bounds: encodeGeoBox([west, south, east, north]),
-                    subject: undefined,
-                    area: undefined,
-                  });
+                  changeFilters({ bounds: encodeGeoBox([west, south, east, north]) });
                 }}
               >
                 <MapPinnedIcon aria-hidden="true" />
@@ -640,7 +628,7 @@ export function GeographyWorkspace({
           zone={zone}
           onDenied={onDenied}
           onDefault={() => {
-            if (visible?.state === 'unavailable' && cursor) onSearch({ ...search, cursor: undefined }, true);
+            if (visible?.state === 'unavailable' && cursor) onSearch(withoutGeoCursor(search), true);
             else defaultVisit();
           }}
           onSelect={(id) => {
@@ -654,21 +642,7 @@ export function GeographyWorkspace({
             const { longitude: lon, latitude: lat, zoom: z } = cameraForGeometry([row.geometry]);
             onSearch(geoSearch({ ...search, selected: id, lon, lat, z }), true);
           }}
-          onArea={
-            searchVisit || fixedScope
-              ? undefined
-              : (id) =>
-                  changeFilters({
-                    area: id,
-                    subject: undefined,
-                    bounds: undefined,
-                    q: undefined,
-                    layer: undefined,
-                    lon: undefined,
-                    lat: undefined,
-                    z: undefined,
-                  })
-          }
+          onArea={searchVisit || fixedScope ? undefined : (id) => changeFilters({ area: id })}
           onPage={(next) => {
             cursorTrail.current = next;
             onSearch(geoSearch({ ...search, cursor: next.at(-1), selected: undefined }));

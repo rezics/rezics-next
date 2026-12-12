@@ -25,7 +25,7 @@ import {
   Upload,
   Wrench,
 } from 'lucide-react';
-import { StrictMode, useCallback, useEffect, useRef, useState } from 'react';
+import { StrictMode, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import logo from '../../assets/rezics.png';
 import {
@@ -41,12 +41,18 @@ import { ArchivedInstances } from './archived-instances';
 import { ConfirmAction } from './confirm-action';
 import { ImportGame } from './create-instance';
 import { GameIcon, InstalledGames, instanceMetadata } from './installed-games';
+import { LauncherMode, useOfflineMode } from './launcher-mode';
 import { OverlayControls, OverlayPreferencePanel } from './overlay-controls';
 import { OpenSourceGames, Packages } from './packages';
 import { ReleaseActivation } from './release-activation';
 import { Saves, useAutomaticBackup } from './saves';
 import { StopGame } from './stop-game';
+import { WorkbenchExtensions } from './workbench-extensions';
+import { WorkbenchGame, hasGameContributions } from './workbench-game';
+import { WorkbenchLibrary, useContributions } from './workbench-library';
 import './styles.css';
+
+declare const __REZICS_MOCK_LOGIN__: boolean;
 
 type CreateKind = 'local' | (typeof bundledInstanceCreators)[number]['id'];
 type GameNavigation = { panel: string; focusId?: string };
@@ -60,8 +66,10 @@ type View =
   | { type: 'game'; instance: Instance; navigation?: GameNavigation }
   | { type: 'create'; kind: CreateKind };
 
-function Launcher() {
-  const [view, setView] = useState<View>({ type: 'library' });
+function Launcher({ account }: { account: ReactNode }) {
+  const offline = useOfflineMode();
+  const [view, setView] = useState<View>({ type: 'installed' });
+  if (offline && (view.type === 'library' || view.type === 'open-source')) setView({ type: 'installed' });
   const [installedQuery, setInstalledQuery] = useState('');
   const returnGame = useRef<string | null>(null);
   const lastView = useRef(view);
@@ -181,7 +189,7 @@ function Launcher() {
           <Button
             variant={view.type !== 'extensions' ? 'secondary' : 'ghost'}
             aria-current={isLibraryView(view.type) ? 'page' : view.type !== 'extensions' ? 'location' : undefined}
-            onClick={openLibrary}
+            onClick={openInstalled}
           >
             <LibraryBig aria-hidden="true" data-icon="inline-start" /> Library
           </Button>
@@ -209,60 +217,66 @@ function Launcher() {
               </Badge>
               <strong>{session.title}</strong>
               <OverlayControls key={session.sessionId} api={api} sessionId={session.sessionId} />
-              {session.destinations.map((target) => (
-                <Button
-                  key={target.id}
-                  variant="ghost"
-                  disabled={sessionAction.pending}
-                  onClick={() => void sessionAction.run(() => api.openDestination(session.sessionId, target.id))}
-                >
-                  {target.label}
-                </Button>
-              ))}
+              {!offline &&
+                session.destinations.map((target) => (
+                  <Button
+                    key={target.id}
+                    variant="ghost"
+                    disabled={sessionAction.pending}
+                    onClick={() => void sessionAction.run(() => api.openDestination(session.sessionId, target.id))}
+                  >
+                    {target.label}
+                  </Button>
+                ))}
               <Failure error={sessionAction.error} />
             </section>
           )}
         </div>
+        {account}
       </aside>
       <main className="content" ref={content}>
         {isLibraryView(view.type) && (
           <header className="section-heading page-heading">
             <h1>Library</h1>
-            <div className="actions" role="group" aria-label="Library view">
-              <Button
-                variant={view.type === 'library' ? 'secondary' : 'ghost'}
-                aria-pressed={view.type === 'library'}
-                onClick={openLibrary}
-              >
-                REZICS online
-              </Button>
-              <Button
-                variant={view.type === 'installed' ? 'secondary' : 'ghost'}
-                aria-pressed={view.type === 'installed'}
-                onClick={openInstalled}
-              >
-                Installed
-              </Button>
-              <Button
-                variant={view.type === 'open-source' ? 'secondary' : 'ghost'}
-                aria-pressed={view.type === 'open-source'}
-                onClick={() => setView({ type: 'open-source' })}
-              >
-                Open-source games
-              </Button>
-            </div>
+            {!offline && (
+              <div className="actions" role="group" aria-label="Library view">
+                <Button
+                  variant={view.type === 'installed' ? 'secondary' : 'ghost'}
+                  aria-pressed={view.type === 'installed'}
+                  onClick={openInstalled}
+                >
+                  Installed
+                </Button>
+                <Button
+                  variant={view.type === 'library' ? 'secondary' : 'ghost'}
+                  aria-pressed={view.type === 'library'}
+                  onClick={openLibrary}
+                >
+                  REZICS online
+                </Button>
+                <Button
+                  variant={view.type === 'open-source' ? 'secondary' : 'ghost'}
+                  aria-pressed={view.type === 'open-source'}
+                  onClick={() => setView({ type: 'open-source' })}
+                >
+                  Open-source games
+                </Button>
+              </div>
+            )}
           </header>
         )}
         {view.type === 'extensions' ? (
           <>
             <h1>Extensions</h1>
             <div className="stack">
+              {typeof api.listWorkbenchExtensions === 'function' && <WorkbenchExtensions api={api} offline={offline} />}
               <OverlayPreferencePanel api={api} />
               <Packages api={api} />
             </div>
           </>
         ) : view.type === 'library' ? (
           <div className="stack">
+            <p className="muted">Your browser handles sign-in and online collections separately from this device.</p>
             <Button
               className="self-start"
               disabled={libraryAction.pending}
@@ -328,7 +342,7 @@ function Launcher() {
             {instances.data?.length === 0 && (
               <EmptyState
                 icon={<Gamepad2 />}
-                title="No games installed here"
+                title="Your local library is empty"
                 description="Import an installed game or create a Minecraft instance to get started."
               />
             )}
@@ -337,15 +351,21 @@ function Launcher() {
                 <Component key={key} api={api} />
               ))}
             </div>
-            {instances.data && instances.data.length > 0 && (
-              <InstalledGames
-                instances={instances.data}
-                playing={session?.instanceId}
-                query={installedQuery}
-                setQuery={setInstalledQuery}
-                open={openGame}
-              />
-            )}
+            <WorkbenchLibrary api={api}>
+              {(libraries) =>
+                instances.data &&
+                instances.data.length > 0 && (
+                  <InstalledGames
+                    libraries={libraries}
+                    instances={instances.data}
+                    playing={session?.instanceId}
+                    query={installedQuery}
+                    setQuery={setInstalledQuery}
+                    open={openGame}
+                  />
+                )
+              }
+            </WorkbenchLibrary>
           </>
         )}
       </main>
@@ -382,6 +402,7 @@ function Game({
   initialNavigation: GameNavigation | undefined;
 }) {
   const api = window.launcher;
+  const offline = useOfflineMode();
   const action = useAction();
   const repair = useAction();
   const [repaired, setRepaired] = useState(false);
@@ -397,6 +418,7 @@ function Game({
   const canLaunch = bundledInstancePresentation(instance)?.canLaunch(instance) ?? true;
   const panels = bundledGamePanels(instance);
   const overview = panels.find(({ placement }) => placement === 'overview');
+  const extensions = useContributions(api, instance.id);
   const [navigation, setNavigation] = useState(initialNavigation);
   useEffect(() => {
     if (initialNavigation) setNavigation(initialNavigation);
@@ -442,6 +464,24 @@ function Game({
         label,
         content: <Component {...panelProps} />,
       })),
+    ...(!extensions.error && hasGameContributions(extensions.previous)
+      ? [
+          {
+            id: 'workbench',
+            label: 'Game extensions',
+            content: extensions.context ? (
+              <WorkbenchGame
+                api={api}
+                instance={instance}
+                running={activeSession !== null}
+                context={extensions.context}
+              />
+            ) : (
+              <Pending>Refreshing extensions…</Pending>
+            ),
+          },
+        ]
+      : []),
     {
       id: 'saves',
       label: 'Saves',
@@ -465,6 +505,10 @@ function Game({
       })),
   ];
   const selectedPanel = sections.find(({ id }) => id === navigation?.panel)?.id ?? sections[0]?.id ?? 'saves';
+  useEffect(() => {
+    // Remember the initial section so installing an extension never steals a current tab.
+    if (!extensions.pending && navigation?.panel !== selectedPanel) setNavigation({ panel: selectedPanel });
+  }, [extensions.pending, navigation?.panel, selectedPanel]);
   const backingUp = automaticBackup.status?.state === 'running';
 
   return (
@@ -482,7 +526,7 @@ function Game({
           <h1>{instance.name}</h1>
           <div className="game-subtitle">
             <MetaLine className="muted" items={instanceMetadata(instance)} />
-            {instance.subjectId && (
+            {!offline && instance.subjectId && (
               <Button
                 variant="link"
                 size="sm"
@@ -495,7 +539,7 @@ function Game({
           </div>
         </div>
         <div className="actions">
-          {instance.openSource && (
+          {!offline && instance.openSource && (
             <Button variant="outline" onClick={openCatalogue}>
               View release in catalogue
             </Button>
@@ -560,6 +604,15 @@ function Game({
         </div>
       </header>
       <Failure error={subjectAction.error} />
+      <Failure error={extensions.error} retry={extensions.reload} />
+      {offline && instance.minecraft?.prepared && (
+        <p className="muted">Minecraft may need to renew your Microsoft sign-in when you play.</p>
+      )}
+      {offline && instance.openSource && (
+        <p className="muted">
+          Repair uses a local copy first. If it is missing or damaged, Launcher checks REZICS for the same release.
+        </p>
+      )}
       {action.pending && <Pending>Preparing game…</Pending>}
       {repair.pending && <Pending>Verifying and repairing game files…</Pending>}
       <Failure error={repair.error} />
@@ -599,7 +652,12 @@ function Game({
           ))}
         </TabsList>
         {sections.map(({ id, content }) => (
-          <TabsContent key={id} className={id === 'overview' ? 'stack' : undefined} value={id}>
+          <TabsContent
+            key={id}
+            className={id === 'overview' ? 'stack' : undefined}
+            value={id}
+            keepMounted={id === 'workbench'}
+          >
             {content}
           </TabsContent>
         ))}
@@ -615,7 +673,9 @@ createRoot(root).render(
     <CSPProvider disableStyleElements>
       {window.launcher ? (
         <LoadingFeedbackProvider label="Loading">
-          <Launcher />
+          <LauncherMode api={window.launcher} development={__REZICS_MOCK_LOGIN__}>
+            {(account) => <Launcher account={account} />}
+          </LauncherMode>
         </LoadingFeedbackProvider>
       ) : (
         <p role="alert">Open this page in the REZICS Launcher desktop app.</p>

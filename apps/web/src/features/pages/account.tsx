@@ -5,6 +5,7 @@ import { ContentItem } from '@rezics/ui/content-item';
 import { useId, useSyncExternalStore, type SyntheticEvent } from 'react';
 import { coverSrc } from '../../media/cover-src';
 import { m } from '../../paraglide/messages.js';
+import { isLocale, type Locale } from '../../paraglide/runtime.js';
 import { accountOf } from './account-profile-reading';
 import { accountOperationAllowed, readAccountViewerActions } from './account-read';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -22,6 +23,11 @@ import { accountHref } from '../../subject/subject-href';
 import { AccountFollow } from '../../accounts/public-profile/follow';
 import { privateFollowCountsHref } from '../../library/private-follow-counts-link';
 import { ProfileMessagingActions } from '../../messaging/entry';
+
+function accountMessages(locale: string): { locale: Locale } {
+  return { locale: isLocale(locale) ? locale : 'en' };
+}
+
 /** Private controls start after hydration and disappear throughout every refresh. */
 function AccountManagementLinks({ id, value }: { id: string; value: OverviewValue }) {
   const session = useSession();
@@ -49,7 +55,7 @@ function AccountManagementLinks({ id, value }: { id: string; value: OverviewValu
     refetchOnReconnect: 'always',
   });
   if (!currentReader() || query.isPending || query.fetchStatus !== 'idle') return null;
-  const options = { locale: value.locale as never };
+  const options = accountMessages(value.locale);
   if (query.isError || query.data?.state === 'unavailable')
     return (
       <p role="status" className="text-sm text-muted-foreground">
@@ -76,11 +82,11 @@ function AccountManagementLinks({ id, value }: { id: string; value: OverviewValu
   const verification = ['account:read', 'account:manage'].some((action) =>
     allowed(action, 'account.read_verification_request'),
   );
-  const prefix = `/${encodeURIComponent(value.locale)}`;
+  const prefix = `/${encodeURIComponent(options.locale)}`;
   const securityHref = settings && query.data?.state === 'ready' ? query.data.securityHref : null;
   const countsHref =
     query.data?.state === 'ready' && query.data.viewerState === 'signed-in' && query.data.followCountsTarget
-      ? privateFollowCountsHref(query.data.followCountsTarget, value.locale)
+      ? privateFollowCountsHref(query.data.followCountsTarget, options.locale)
       : null;
   if (!profile && !settings && !verification && !countsHref) return null;
   const guardNavigation = (event: SyntheticEvent) => {
@@ -99,7 +105,7 @@ function AccountManagementLinks({ id, value }: { id: string; value: OverviewValu
     <nav
       aria-label={m.av_accounts({}, options)}
       data-slot="account-management-links"
-      className="flex flex-wrap gap-x-4 gap-y-2 text-sm"
+      className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-3 text-sm [&_a]:inline-flex [&_a]:min-h-8 [&_a]:items-center pointer-coarse:[&_a]:min-h-11"
       onClickCapture={guardNavigation}
       onAuxClickCapture={guardNavigation}
     >
@@ -139,6 +145,7 @@ export function AccountIdentity(props: Record<string, unknown>) {
   const { value } = state;
   const profile = accountOf(state.section.body);
   if (!profile) return null;
+  const options = accountMessages(value.locale);
   const name = profile.displayName ?? (profile.handle ? `@${profile.handle}` : value.unlabelled);
   const subject = {
     id: profile.id,
@@ -182,8 +189,8 @@ export function AccountIdentity(props: Record<string, unknown>) {
           )}
           <p data-slot="agent-kind" className="text-sm text-muted-foreground">
             {profile.kind === 'organization'
-              ? m.settings_verification_organization({}, { locale: value.locale as never })
-              : m.settings_verification_person({}, { locale: value.locale as never })}
+              ? m.settings_verification_organization({}, options)
+              : m.settings_verification_person({}, options)}
           </p>
         </header>
         <div data-slot="agent-description" className="col-span-full min-w-0 wrap-anywhere sm:col-span-1 sm:col-start-2">
@@ -204,8 +211,8 @@ export function AccountIdentity(props: Record<string, unknown>) {
               />
             ) : null}
             {profile.kind === 'actor' && profile.handle && <ProfileMessagingActions accountId={profile.id} />}
-            <AccountManagementLinks key={profile.id} id={profile.id} value={value} />
           </div>
+          <AccountManagementLinks key={profile.id} id={profile.id} value={value} />
           {hasSecondaryDetails && (
             <div data-slot="agent-secondary" className="mt-5 space-y-3 border-t border-border/60 pt-4">
               {profile.verified && profile.subject && (
@@ -213,36 +220,33 @@ export function AccountIdentity(props: Record<string, unknown>) {
                   <value.link
                     href={subjectHref({ id: profile.subject.id, label: profile.subject.label }, value.locale).href}
                   >
-                    {m.public_account_verified({ name: profile.subject.label }, { locale: value.locale as never })}
+                    {m.public_account_verified({ name: profile.subject.label }, options)}
                   </value.link>
                 </p>
               )}
               {profile.automated && (
                 <p data-slot="agent-automation" className="text-sm font-medium">
-                  {m.public_account_automated({}, { locale: value.locale as never })}
+                  {m.public_account_automated({}, options)}
                 </p>
               )}
               {profile.operated && (
                 <p data-slot="agent-operator" className="text-sm text-muted-foreground">
-                  {m.agent_operated_by({}, { locale: value.locale as never })}{' '}
+                  {m.agent_operated_by({}, options)}{' '}
                   {value.operator?.handle ? (
                     <value.link
-                      href={`/${encodeURIComponent(value.locale)}/@${encodeURIComponent(value.operator.handle)}`}
+                      href={`/${encodeURIComponent(options.locale)}/@${encodeURIComponent(value.operator.handle)}`}
                     >
                       {value.operator.displayName || value.operator.handle}
                     </value.link>
                   ) : (
-                    <span>
-                      {value.operator?.displayName ||
-                        m.public_account_operator_unavailable({}, { locale: value.locale as never })}
-                    </span>
+                    <span>{value.operator?.displayName || m.public_account_operator_unavailable({}, options)}</span>
                   )}
                 </p>
               )}
               {links.length > 0 && (
                 <section data-slot="agent-links" aria-labelledby={linksHeadingId} className="min-w-0 space-y-2">
                   <h2 id={linksHeadingId} className="text-sm font-medium">
-                    {m.agent_links({}, { locale: value.locale as never })}
+                    {m.agent_links({}, options)}
                   </h2>
                   <ul className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-sm">
                     {links.map((link) => (
@@ -277,7 +281,7 @@ export function AccountPosts(props: Record<string, unknown>) {
         view: 'posts',
         kind: 'accountPosts',
         recovery: (rows, locale) => <ContributionReturnRecovery rows={rows} locale={locale} />,
-        title: (locale) => m.subject_posts({}, { locale: locale as never }),
+        title: (locale) => m.subject_posts({}, accountMessages(locale)),
         items: (body) => body.posts,
         row: (post, value, index) => (
           <ContributionRow key={typeof post.id === 'string' ? post.id : index} item={post} kind="reply" value={value} />
@@ -299,8 +303,8 @@ export function AccountThreads(props: Record<string, unknown>) {
         recovery: (rows, locale) => <ContributionReturnRecovery rows={rows} locale={locale} />,
         title: (locale) =>
           props.threadKind === 'review'
-            ? m.subject_reviews({}, { locale: locale as never })
-            : m.subject_discussion({}, { locale: locale as never }),
+            ? m.subject_reviews({}, accountMessages(locale))
+            : m.subject_discussion({}, accountMessages(locale)),
         items: (body) => body.threads,
         row: (thread, value, index) => (
           <ContributionRow
@@ -325,13 +329,13 @@ export function AccountCollections(props: Record<string, unknown>) {
         slot: 'account-collections',
         view: 'collections',
         kind: 'accountCollections',
-        title: (locale) => m.subject_collections({}, { locale: locale as never }),
+        title: (locale) => m.subject_collections({}, accountMessages(locale)),
         items: (body) => body.collections,
         row: (collection, value, index) => {
-          const options = { locale: value.locale as never };
+          const options = accountMessages(value.locale);
           const members = typeof collection.memberCount === 'number' ? collection.memberCount : undefined;
           const title = typeof collection.title === 'string' && collection.title ? collection.title : value.unlabelled;
-          const href = `/${encodeURIComponent(value.locale)}/collections/${encodeURIComponent(String(collection.id))}`;
+          const href = `/${encodeURIComponent(options.locale)}/collections/${encodeURIComponent(String(collection.id))}`;
           return (
             <ContentItem
               key={typeof collection.id === 'string' ? collection.id : index}
