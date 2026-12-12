@@ -1,31 +1,19 @@
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
-import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
+import { expect } from 'bun:test';
 import type { Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
 import {
+  creationJson,
   creationPosts,
   expectExactCreationRetry,
   failNextCreationCheck,
   loseCreationResponse,
   withCreationRevoked,
 } from './catalogue-creation-fixture.ts';
-import { startAuthStack } from './auth-stack.ts';
-import { startNativeWebStack } from './stack.ts';
+import { catalogueCreationSuite } from './catalogue-creation-suite.ts';
 
-setDefaultTimeout(900_000);
-let stack: Awaited<ReturnType<typeof startNativeWebStack>>;
-let auth: Awaited<ReturnType<typeof startAuthStack>>;
-
-beforeAll(async () => {
-  stack = await startNativeWebStack();
-  auth = await startAuthStack(stack);
-}, 300_000);
-
-afterAll(async () => {
-  await auth?.stop();
-  await stack?.stop();
-}, 180_000);
+const suite = catalogueCreationSuite('catalogue-file-create');
 
 async function nameRecord(page: Page, type: string, label: string) {
   await chooseBrowserSelect(page.getByLabel(m.catalogue_create_type(), { exact: true }), type);
@@ -41,7 +29,7 @@ async function confirmCreate(page: Page, grain: string) {
   await submit.click();
 }
 
-test('File creation reviews grouped evidence, copies a reference, and retries unknown delivery with the same key', async () => {
+suite.test('File creation reviews grouped evidence, copies a reference, and retries unknown delivery with the same key', async ({ stack, auth }) => {
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/file' });
   expect(journey.url).toBe(`${stack.web}/en/catalogue/file`);
   const page = journey.context.pages().at(-1)!;
@@ -101,7 +89,7 @@ test('File creation reviews grouped evidence, copies a reference, and retries un
   }
   const createdId = new URL(page.url()).pathname.match(/^\/en\/subjects\/([^/]+)/)?.[1];
   expect(createdId).toBeTruthy();
-  const native = await json<{ subject: { id: string; type: string } }>(
+  const native = await creationJson<{ subject: { id: string; type: string } }>(
     await stack.kernel(`/v1/subjects/${createdId}`),
     'read created File',
   );
@@ -109,13 +97,7 @@ test('File creation reviews grouped evidence, copies a reference, and retries un
   expect(native.subject.type).toBe(body.type);
 });
 
-async function json<T>(response: Response, action: string): Promise<T> {
-  const text = await response.text();
-  if (!response.ok) throw new Error(`${action} returned ${response.status}: ${text}`);
-  return (text ? JSON.parse(text) : {}) as T;
-}
-
-test('FileGroup creation reviews the group grain and is independently readable', async () => {
+suite.test('FileGroup creation reviews the group grain and is independently readable', async ({ stack, auth }) => {
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/file' });
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(60_000);
@@ -131,7 +113,7 @@ test('FileGroup creation reviews the group grain and is independently readable',
   const created = await creationPosts(stack, label);
   expect(created).toHaveLength(1);
   expect(JSON.parse(created[0]!.body!).type).toBe('rezics:ReleaseGroup');
-  const native = await json<{ subject: { id: string; type: string } }>(
+  const native = await creationJson<{ subject: { id: string; type: string } }>(
     await stack.kernel(`/v1/subjects/${createdId}`),
     'read created FileGroup',
   );
@@ -139,7 +121,7 @@ test('FileGroup creation reviews the group grain and is independently readable',
   expect(native.subject.type).toBe('rezics:ReleaseGroup');
 });
 
-test('guest, unavailable observation, revoked grant, and a stale sealed command stay distinct', async () => {
+suite.test('guest, unavailable observation, revoked grant, and a stale sealed command stay distinct', async ({ stack, auth }) => {
   const guest = await (await auth.context('anonymous')).newPage();
   guest.setDefaultTimeout(30_000);
   await guest.goto(`${stack.web}/en/catalogue/file`, { waitUntil: 'domcontentloaded' });

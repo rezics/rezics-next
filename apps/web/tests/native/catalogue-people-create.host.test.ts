@@ -1,22 +1,10 @@
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { expect } from 'bun:test';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
-import { startAuthStack } from './auth-stack.ts';
-import { startNativeWebStack } from './stack.ts';
+import { catalogueCreationSuite } from './catalogue-creation-suite.ts';
 
-let stack: Awaited<ReturnType<typeof startNativeWebStack>>;
-let auth: Awaited<ReturnType<typeof startAuthStack>>;
+const suite = catalogueCreationSuite('catalogue-people-create');
 
-beforeAll(async () => {
-  stack = await startNativeWebStack();
-  auth = await startAuthStack(stack);
-}, 300_000);
-
-afterAll(async () => {
-  await auth?.stop();
-  await stack?.stop();
-}, 180_000);
-
-test('the ordinary People route creates and independently reads an Organization from released metadata', async () => {
+suite.test('the ordinary People route creates and independently reads an Organization from released metadata', async ({ stack, auth }) => {
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/people' });
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(30_000);
@@ -49,4 +37,4 @@ test('the ordinary People route creates and independently reads an Organization 
     ),
   ).toBe(true);
   await page.close();
-}, 900_000);
+});
