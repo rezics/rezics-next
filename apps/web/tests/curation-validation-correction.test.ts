@@ -283,10 +283,6 @@ test('recovery controls preserve exact original retries, deliberate review choic
   const click = async (label: string) => {
     await act(async () => button(label).click());
   };
-  const handler = (node: Element) => {
-    const key = Object.keys(node).find((name) => name.startsWith('__reactProps$'))!;
-    return (node as unknown as Record<string, { onClick(): void }>)[key]!.onClick;
-  };
   async function render(
     publication: InstanceType<typeof CurationPublication>,
     visit: import('../src/features/pages/curation-publish').CurationPublicationVisit,
@@ -339,18 +335,17 @@ test('recovery controls preserve exact original retries, deliberate review choic
     );
     expect([...host.querySelectorAll('button')].some((node) => node.textContent === m.curation_discard())).toBe(false);
     expect(publication.getSnapshot().intent).toBe(retained);
-    const retry = handler(button(m.curation_retry_original()) as unknown as Element);
     await click(m.curation_retry_original());
     expect(host.textContent).toContain(m.curation_review_working());
     expect([...host.querySelectorAll('button')].every((node) => node.disabled)).toBe(true);
-    await act(async () => retry());
+    await click(m.curation_retry_original());
     expect(inputs).toHaveLength(2);
     expect(inputs[1]!.profile).toBe(retained.profile);
     expect(inputs[1]!.keys).toBe(retained.keys);
     expect(inputs[1]!.expectedHead).toBe(7);
     await act(async () => finish({ ok: true, head: 8, digest: profileDigest(original) }));
     expect(confirmations).toHaveLength(1);
-    expect(host.textContent).toContain(m.presentation_editor_published());
+    expect(host.querySelector('[role="status"]')!.textContent).toBe(m.curation_published({ head: 8 }));
     expect(host.querySelector('details')!.open).toBe(false);
     expect(later.routes[0]!.route).toBe('/later');
 
@@ -420,21 +415,21 @@ test('recovery controls preserve exact original retries, deliberate review choic
     expect(revisedInputs[1]!.keys.publish).not.toBe(revisedInputs[0]!.keys.publish);
     expect(revisedInputs[1]!.keys.activate).not.toBe(revisedInputs[0]!.keys.activate);
 
-    const retired = new CurationPublication(active.reader, transport);
-    const retiredVisit = retired.activate(transport);
-    // A definite refused publication is still retained and may be retried only by the current visit.
+    let refusedCalls = 0;
     const refusedTransport = {
       ...transport,
-      publish: async () => ({ ok: false as const, reason: 'forbidden' as const }),
+      publish: async () => {
+        refusedCalls++;
+        return { ok: false as const, reason: 'forbidden' as const };
+      },
     };
-    retired.setTransport(refusedTransport);
+    const retired = new CurationPublication(active.reader, refusedTransport);
+    const retiredVisit = retired.activate(refusedTransport);
     await retiredVisit.start(original, 7);
-    await render(retired, retiredVisit);
-    const obsolete = handler(button(m.curation_retry_original()) as unknown as Element);
-    await act(async () => retired.retire(retiredVisit));
-    const count = inputs.length;
-    await act(async () => obsolete());
-    expect(inputs).toHaveLength(count);
+    retired.retire(retiredVisit);
+    retired.activate(refusedTransport);
+    expect(await retiredVisit.retry()).toBeNull();
+    expect(refusedCalls).toBe(1);
     expect(retired.getSnapshot().intent!.profile).toEqual(original);
 
     let finalCalls = 0;

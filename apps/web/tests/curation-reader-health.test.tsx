@@ -22,14 +22,15 @@ function deferred<T>(): Deferred<T> {
   return { promise, resolve, reject };
 }
 
-function clickHandler(element: Element): (() => void) | undefined {
+// Retired visits must reject callbacks even after React has disconnected their controls.
+function clickHandler(element: Element): () => void {
   const reactPropsKey = Object.keys(element).find((key) => key.startsWith('__reactProps$'));
-  if (!reactPropsKey) return undefined;
+  if (!reactPropsKey) throw new Error('Cannot capture retired control');
   const props = (element as unknown as Record<string, unknown>)[reactPropsKey] as
     | { onClick?: (event: MouseEvent) => void }
     | undefined;
   const handler = props?.onClick;
-  if (!handler) return;
+  if (!handler) throw new Error('Missing recovery control handler');
   return () => {
     const event = new element.ownerDocument.defaultView!.MouseEvent('click', { bubbles: true, cancelable: true });
     Object.defineProperty(event, 'currentTarget', { value: element });
@@ -319,8 +320,8 @@ test('mounted curation retires every stale cache owner and recovers only an expl
     await act(async () => {
       activeClient.setQueryData(session.sessionQuery.queryKey, signedIn(readerB, 'csrf-b'));
       activeClient.setQueryData(session.sessionQuery.queryKey, signedIn(readerA, null));
-      oldRetry?.();
-      oldInspect?.();
+      oldRetry();
+      oldInspect();
     });
     expect(publishes).toHaveLength(2);
     expect(reads).toHaveLength(1);
@@ -332,13 +333,13 @@ test('mounted curation retires every stale cache owner and recovers only an expl
     const recoveredASelect = templateControl(m.curation_template())!;
     recoveredASelect.focus();
     const recoveredAStatuses = [...host.querySelectorAll('[role="status"]')].map((node) => node.textContent);
-    oldRetry?.();
+    oldRetry();
     await act(async () => publishes[1]!.work.resolve({ ok: true, digest: profileDigest(original.profile), head: 8 }));
     await flush();
     expect(publishes).toHaveLength(2);
     expect(window.document.activeElement).toBe(recoveredASelect);
     expect([...host.querySelectorAll('[role="status"]')].map((node) => node.textContent)).toEqual(recoveredAStatuses);
-    expect(host.textContent).not.toContain(m.presentation_editor_published());
+    expect(host.textContent).not.toContain(m.curation_published({ head: 8 }));
 
     // A fresh A visit can explicitly retry only the original profile, head and both original keys.
     await click(m.curation_retry_original());
@@ -362,8 +363,8 @@ test('mounted curation retires every stale cache owner and recovers only an expl
       } catch {
         // The error status with retained A data is the cache event under test.
       }
-      errorRetry?.();
-      errorInspect?.();
+      errorRetry();
+      errorInspect();
     });
     expect(activeClient.getQueryState(session.sessionQuery.queryKey)?.status).toBe('error');
     expect(activeClient.getQueryData(session.sessionQuery.queryKey)).toEqual(signedIn(readerA, null));
@@ -390,8 +391,8 @@ test('mounted curation retires every stale cache owner and recovers only an expl
     await act(async () => {
       activeClient.removeQueries({ queryKey: session.sessionQuery.queryKey, exact: true });
       activeClient.setQueryData(session.sessionQuery.queryKey, signedIn(readerA, null));
-      removedRetry?.();
-      removedInspect?.();
+      removedRetry();
+      removedInspect();
     });
     expect(publishes).toHaveLength(4);
     await settle(() => reads.length === 3, 'fresh A admission after removal and recreation');
@@ -420,8 +421,8 @@ test('mounted curation retires every stale cache owner and recovers only an expl
         subject: null,
         csrfToken: null,
       } as never);
-      unknownInspect?.();
-      unknownRetry?.();
+      unknownInspect();
+      unknownRetry();
     });
     expect(publishes).toHaveLength(4);
     expect(reads).toHaveLength(4);
@@ -483,7 +484,7 @@ test('mounted curation retires every stale cache owner and recovers only an expl
     await act(async () => {
       root?.unmount();
       root = null;
-      unmountRetry?.();
+      unmountRetry();
     });
     expect(publishes).toHaveLength(6);
 
