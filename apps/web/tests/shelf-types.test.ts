@@ -1,3 +1,5 @@
+import { chooseSelect } from './support/select';
+import { within } from '@testing-library/dom';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement, StrictMode } from 'react';
@@ -14,9 +16,25 @@ test('a reader chooses an indexed Type absent from loaded entries, retains the n
     document: window.document,
     navigator: window.navigator,
     HTMLElement: window.HTMLElement,
+    HTMLButtonElement: window.HTMLButtonElement,
+    HTMLInputElement: window.HTMLInputElement,
+    ShadowRoot: window.ShadowRoot,
     Element: window.Element,
     Node: window.Node,
+    NodeFilter: window.NodeFilter,
+    Document: window.Document,
+    DocumentFragment: window.DocumentFragment,
+    MutationObserver: window.MutationObserver,
+    ResizeObserver: window.ResizeObserver,
+    PointerEvent: window.PointerEvent,
+    MouseEvent: window.MouseEvent,
+    KeyboardEvent: window.KeyboardEvent,
+    Event: window.Event,
+    FocusEvent: window.FocusEvent,
+    FormData: window.FormData,
+    getComputedStyle: window.getComputedStyle.bind(window),
     requestAnimationFrame: window.requestAnimationFrame.bind(window),
+    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
   const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -225,15 +243,18 @@ test('a reader chooses an indexed Type absent from loaded entries, retains the n
     expect(new URL(address, 'https://site.test').searchParams.get('cursor')).toBe('entry-movies');
     expect(counts()).toEqual([3, 2]);
     // Submit the actual ordinary GET form: it contains the Type but no old cursor.
-    const form = host.querySelector<HTMLFormElement>('form[method="get"]')!;
-    expect(form.querySelector('input[name="type"]')?.getAttribute('value')).toBe('schema:Movie');
-    expect(form.querySelector('[name="cursor"]')).toBeNull();
-    form.querySelector<HTMLSelectElement>('select[name="orderBy"]')!.value = 'finishedAt';
-    form.querySelector<HTMLSelectElement>('select[name="direction"]')!.value = 'asc';
+    const form = host.querySelector<HTMLFormElement>('[data-shelf-sort] form')!;
+    await act(async () => form.closest('details')!.querySelector('summary')!.click());
+    await chooseSelect(within(form).getByRole('combobox', { name: m.library_sort_by() }), m.library_sort_finished());
+    await chooseSelect(
+      within(form).getByRole('combobox', { name: m.library_sort_direction() }),
+      m.library_sort_oldest(),
+    );
     const formSearch = new URLSearchParams();
-    for (const input of Array.from(form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input,select')))
-      formSearch.set(input.name, input.value);
-    await go(`/en/library?${formSearch}`);
+    for (const [name, value] of new window.FormData(form as never)) formSearch.set(name, String(value));
+    expect(formSearch.get('type')).toBe('schema:Movie');
+    expect(formSearch.has('cursor')).toBe(false);
+    await go(`${form.getAttribute('action')}?${formSearch}`);
     expect(latest()).toMatchObject({ type: 'schema:Movie', state: 'planned', orderBy: 'finishedAt', direction: 'asc' });
     expect(latest().cursor).toBeUndefined();
     expect(counts()).toEqual([4, 2]);
@@ -271,7 +292,9 @@ test('a reader chooses an indexed Type absent from loaded entries, retains the n
     typesFailure = false;
     await click(m.library_types_retry());
     expect(counts()).toEqual([8, 5]);
-    expect(window.document.querySelector('[role="dialog"]')!.textContent).toContain('Type: Film');
+    expect(window.document.querySelector('[role="dialog"]')!.textContent).toContain(
+      m.library_type_action({ type: 'Film' }),
+    );
     expect(window.document.querySelector('[role="dialog"]')!.textContent).toContain('Book');
     await go(link(m.library_types_all()).getAttribute('href')!);
     expect(counts()).toEqual([9, 5]);
