@@ -27,6 +27,7 @@ import { hostedOwnerBookHref } from './hosted-inventory';
 import { manuscriptNative } from './manuscript-actions';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { ManuscriptList, ManuscriptReadOnly, ManuscriptVersions } from './manuscript-editor-history';
+import { ManuscriptRecovery } from './manuscript-editor-recovery';
 import { manuscriptImagesAvailable, manuscriptUploader, useManuscriptImages } from './manuscript-editor-media';
 import {
   ManuscriptEditorVisit,
@@ -196,6 +197,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
   const loading = phase === 'opening' || (phase === 'confirming' && !state.acknowledged);
   const done = phase === 'created' || phase === 'placed';
   const editable = !published && !done && !loading && phase !== 'failed-read';
+  const recover = editable && !busy && dirty && stale && visit.isCurrent();
   const canReview = saved && !dirty && !uploading && !stale && !alreadyPinned && !done;
   const destination = state.created ?? owner;
   const reviewLabel = opening ? copy.visibility : placement ? copy.reviewPin : m.studio_root_append_review({}, options);
@@ -296,7 +298,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
             {...(upload ? { upload } : {})}
             onUploadState={(value) => visit.uploadState(value !== 'ready')}
             onSnapshotPending={() => visit.edit({}, 'pending')}
-            onSnapshotError={() => visit.edit({}, 'invalid')}
+            onSnapshotError={(raw) => visit.edit({}, 'invalid', raw)}
             onChange={(body) => visit.edit({ body }, 'ready')}
             onSave={() => form.current?.requestSubmit()}
           />
@@ -354,6 +356,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
                           : m.studio_workspace_private_draft({}, options)}
             </p>
           </div>
+          {recover ? <ManuscriptRecovery visit={visit} state={state} locale={locale} /> : null}
         </form>
       ) : null}
       {published && !review && !done && saved && phase !== 'failed-read' ? (
@@ -535,7 +538,7 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
                     : m.studio_workspace_saving({}, options)}
         </p>
       ) : null}
-      {error ? (
+      {error && !recover ? (
         <div role="alert" className="studio-stack">
           {phase === 'failed-read' && state.acknowledged ? <p>{copy.readback}</p> : null}
           <p>
