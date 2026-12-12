@@ -12114,6 +12114,7 @@
   "rwclaimvisit_reference_help": "Wenn du Hilfe brauchst, gib die Anfragereferenz und das Einreichungsdatum an. Behalte den Link zur Bestätigung für dich.",
   "rwcriteria_active_questions": "Aktive Fragen",
   "rwcriteria_back_to_definition": "Zurück zur Definition",
+  "rwctxsubject_return": "Zurück zur Themenauswahl im Kontext",
   "rwdecisionpath_context": "Diese Version betrifft einen bestimmten Context. Die Links führen zu den aktuellen globalen Quellen und zur allgemeinen Diskussion über diesen Eintrag.",
   "rwdecisionpath_current": "Die Quellen und die Diskussion zum Eintrag können sich seit dieser Version geändert haben. Hier findest du den aktuellen Stand.",
   "rwdiaryspot_back": "Zurück zum {date} (UTC)",

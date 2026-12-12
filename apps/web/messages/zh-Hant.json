@@ -12114,6 +12114,7 @@
   "rwclaimvisit_reference_help": "如需協助，請提供申請編號和提交日期。請勿分享回執連結。",
   "rwcriteria_active_questions": "使用中的問題",
   "rwcriteria_back_to_definition": "返回問題定義",
+  "rwctxsubject_return": "返回語境選擇主題",
   "rwdecisionpath_context": "這次修訂涉及特定的 Context。以下連結會開啟目前的全域來源和整個條目的討論。",
   "rwdecisionpath_current": "自這次修訂以來，條目的來源和討論可能已有變化。可在下方查看目前的內容。",
   "rwdiaryspot_back": "返回 {date}（UTC）",
