@@ -19,11 +19,13 @@ WITH input AS MATERIALIZED (
   SELECT route, resource_id, ballot_role_at, ballot_role_revoked FROM access.resource_initialization
 ), facts AS MATERIALIZED (
   SELECT i.*,
-  EXISTS (
-    SELECT FROM access.resource_denial d
+  -- A scalar correlated lookup cannot turn into a hashed scan of unrelated denials.
+  COALESCE((
+    SELECT true FROM access.resource_denial d
     WHERE d.route=i.route AND d.resource_id=i.id AND d.subject_id=i.actor_id
       AND d.subject_role='' AND d.action=i.action AND d.valid @> i.at
-  ) AS denied,
+    LIMIT 1
+  ), false) AS denied,
   COALESCE(i.action='post:read' AND i.benefit='content-post' AND i.benefit_id=i.id
            AND i.actor_id=ANY(i.buyers), false) AS buyer,
   EXISTS (
