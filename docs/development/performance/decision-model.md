@@ -131,3 +131,29 @@ From this directory's models folder, supply the later A offer to
 `python3 forum_disclosure.py PATH/f2-costs.jsonl --admission`.
 `python3 forum_budget.py` and `python3 mixed_prediction.py` use the retained summaries.
 All output is aggregate CSV. A missing or failed ledger cannot be substituted with successful samples.
+
+### Choose the limiting operation for each offer
+
+Use the original window and the target proportions. For counts D, S and C completed
+correctly by the end of a 20 s offer, the largest rate supported in all three
+proportions is min(D/15, S/3, C/2). Count a Search only after both pages and
+the linked Detail. Keep the actual sum of successes separately. For a generous
+outcome substitution give one operation every arrival at its original cost,
+holding the other two counts fixed. No resources move to a different operation.
+This identifies where results are missing. It cannot predict demand after a change.
+
+| Original offer/s | Supported in proportion/s | If every Search succeeds | Limiting outcome |
+| ---: | ---: | ---: | --- |
+| 20 | 16.00 | 20.00 | Search |
+| 60 | 16.33 | 52.00 | Search |
+| 120 | 21.50 | 21.50 | Create |
+| 1,000 in three full controls | 8.50–14.00 | 8.50–14.00 | Create |
+
+In the [30 observations](models/mix_limit.csv) all 19 at 60/s were limited by Search,
+including the four [newer enrollment observations](search-service.md#can-later-enrollment-protect-both-ranked-pages).
+At 1,000/s the separate fixed-permit process experiment had an exception. Search
+limited the first one-process arm and Create limited the other five. In the
+[actual 20 s mask](models/single_a_demand.csv) omitting Search entirely, Detail
+still delivered 4,809 of 15,000 in time and Create only 73 of 2,000. A cheaper Search
+alone is a poor bet for the full mix. Keep publication active and model the Create
+path independently. Run `python3 mix_limit.py` in the models directory.
