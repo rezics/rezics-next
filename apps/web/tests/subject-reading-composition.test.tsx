@@ -221,7 +221,7 @@ test('a failed public overview retries only the same anonymous page read and res
   }
 });
 
-test('the editions destination owns the first complete native window and its single continuation', async () => {
+test('the editions destination owns a single continuation and replaces the first window at the terminal URL', async () => {
   const client = createKernelClient('https://kernel.invalid', { fetch: createRecordedKernelFetch() });
   const preview = await loadSubjectPage(client, continuationSubject.id);
   if (preview.kind !== 'page') throw new Error('Expected the large-data fixture page.');
@@ -241,33 +241,37 @@ test('the editions destination owns the first complete native window and its sin
   expect(full.next).toBe('continuation-next');
   const frame = subjectFrame(full.overview, 'en');
   if (!frame) throw new Error('Expected the subject identity from the existing overview read.');
-  const complete = renderedDocument(
-    await renderSubject(
-      <SubjectViewPage
-        page={full.page}
-        detailIdentity={subjectBody(full.overview)}
-        subjectLabel={continuationSubject.label}
-        currentHref={currentHref}
-        locale="en"
-        messages={messages}
-        view="editions"
-        label={labels.names.editions}
-        nextHref={`${currentHref}?cursor=${full.next}`}
-        frame={
-          <SubjectFrame
-            frame={frame}
-            locale="en"
-            unlabelled={messages.unlabelled}
-            tabs={subjectTabs(full.overview)}
-            tabLabels={labels}
-            view="editions"
-          />
-        }
-        renderJsonLd={false}
-      />,
-      currentHref,
-    ),
-  );
+  const renderWindow = async (visit: typeof full, href: string) =>
+    renderedDocument(
+      await renderSubject(
+        <SubjectViewPage
+          page={visit.page}
+          detailIdentity={subjectBody(visit.overview)}
+          subjectLabel={continuationSubject.label}
+          currentHref={href}
+          selectedNode={visit.page.continuation?.node}
+          selectedCursor={visit.page.continuation?.cursor}
+          locale="en"
+          messages={messages}
+          view="editions"
+          label={labels.names.editions}
+          {...(visit.next ? { nextHref: `${currentHref}?node=${visit.node}&cursor=${visit.next}` } : {})}
+          frame={
+            <SubjectFrame
+              frame={frame}
+              locale="en"
+              unlabelled={messages.unlabelled}
+              tabs={subjectTabs(visit.overview)}
+              tabLabels={labels}
+              view="editions"
+            />
+          }
+          renderJsonLd={false}
+        />,
+        href,
+      ),
+    );
+  const complete = await renderWindow(full, currentHref);
   expect(complete.querySelectorAll('[data-slot="subject-header"]')).toHaveLength(1);
   expect([...complete.querySelectorAll('h1')].map((heading) => heading.textContent)).toEqual([labels.names.editions]);
   const editions = [...complete.querySelectorAll('[data-node="editions"] article a[href]')];
@@ -281,4 +285,15 @@ test('the editions destination owns the first complete native window and its sin
   expect(url.searchParams.get('cursor')).toBe('continuation-next');
   expect(url.searchParams.get('node')).toBe('editions');
   expect(complete.querySelector('nav [aria-current="page"]')?.getAttribute('href')).toBe(currentHref);
+
+  const cursor = url.searchParams.get('cursor')!;
+  const node = url.searchParams.get('node')!;
+  const continued = await loadViewPages(client, continuationSubject.id, 'editions', 'en', cursor, { node });
+  if (continued.kind !== 'page') throw new Error('Expected the next native edition window');
+  expect(continued.page.continuation).toEqual({ node, cursor });
+  const end = await renderWindow(continued, url.pathname + url.search);
+  const later = [...end.querySelectorAll('[data-node="editions"] article a[href]')];
+  expect(later).toHaveLength(3);
+  expect(later.every((link) => link.textContent?.startsWith('Later edition '))).toBe(true);
+  expect(end.querySelector('a[rel="next"]')).toBeNull();
 });
