@@ -681,6 +681,34 @@ member retires. The last owner needs the actual native deletion receipt. An ambi
 commit or deletion stays with an inventoried owner. Never reclaim a valid cursor to make
 the offer fit.
 
+#### Retirement while cursors are still young
+
+One occupied engine context can still hold hundreds of independent obligations. Let `N`
+members retire together with no use references outstanding. A per-observation close can
+submit a fence, inventory, five transaction commands and a settlement. The last owner
+must also obtain a positive native deletion receipt. An already closed observation needs
+only the fence lookup. Price both kinds separately.
+
+Consider a synchronized wave of transaction checkouts after inventory. If all `P`
+clients serialize on one reader, each lock holder keeps the client for at least `s` ms
+while exclusive, and there is no other work, the last of `N > P` checkouts waits at least
+`(N − P)s` before entry. The [pool](https://node-postgres.com/apis/pool) queues a full
+checkout FIFO and the [transaction lock](https://www.postgresql.org/docs/19/explicit-locking.html#ADVISORY-LOCKS)
+lasts through commit. At 724 fresh members and 40 clients, a 2,000 ms checkout allowance
+breaks above 2.924 ms per holder. The ordinary 200 ms default would break above 0.292 ms.
+Spread-out arrivals, other readers and competing work change those bounds. The observed
+inventory and a generic owner error alone cannot identify the failing statement.
+
+The [retirement window](../../../services/kernel/src/search/observation-retirement.ts)
+limits whole concurrent attempts across consumers on one pool. It can prevent the
+checkout wave, but still owes all 5,792 commands for this shape. Even if each observation
+does only one serial transaction, the 10 s retirement deadline requires its mean
+exclusive cost below 13.812 ms before the other work. Measure the first and last
+dispatch, peak in flight, outcome and checkout phase, complete process exit and both
+inventories with [the shutdown reducer](models/observation_retirement.py). Reject a
+hidden failure, wider deadline, missing observation, residual owned member, double
+delete or successful claim without the corresponding transfer or receipt.
+
 ### Which Discovery stages can close the latency gap?
 
 The [phase reducer](models/discovery_phases.py) prices individual HTTP legs. Let each
