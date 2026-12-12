@@ -276,8 +276,8 @@ function Backups({ api, instance, openGame, refresh }: CloudProps & { instance: 
                 </p>
               ) : (
                 <p role="status">
-                  Open game details and choose a dedicated Save folder in Settings, even if you use the default
-                  saves folder. Check that the game is available and no other installation uses that folder.
+                  In game Settings, select a dedicated Save folder even if you already use <code>saves</code> or{' '}
+                  <code>game/saves</code> for ordinary or protected play. Check that no other installation uses it.
                 </p>
               )}
               <p className="muted">

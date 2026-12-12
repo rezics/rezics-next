@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { lstat, mkdir, open, readdir, readFile, writeFile, type FileHandle } from 'node:fs/promises';
 import { join } from 'node:path';
-import { checkLocalSaveEntry, inspectLocalSaveBytes, readLocalSaveFile } from './local-cloud-save.ts';
+import { inspectLocalSaveBytes, LocalSaveGuard, readLocalSaveFile } from './local-cloud-save.ts';
 import { validateManifest } from './save-bundles.ts';
 import { isPortableSaveName } from './saved-worlds.ts';
 import { portableSaveLimits } from './save-tree.ts';
@@ -78,7 +78,12 @@ export async function encodeCloudSave(folder: string, scope: Scope, signal: Abor
   if (metadata.length > maxHeader) throw new Error(invalid);
   const length = Buffer.alloc(4);
   length.writeUInt32BE(metadata.length);
-  async function* tree(path: string, depth: number, prefix = ''): AsyncGenerator<Buffer> {
+  async function* tree(
+    path: string,
+    depth: number,
+    guard: LocalSaveGuard | undefined,
+    prefix = '',
+  ): AsyncGenerator<Buffer> {
     signal.throwIfAborted();
     if (depth > portableSaveLimits.depth || !(await lstat(path)).isDirectory()) throw new Error(invalid);
     const names = new Set<string>();
@@ -91,7 +96,7 @@ export async function encodeCloudSave(folder: string, scope: Scope, signal: Abor
       const child = join(path, name);
       const stat = await lstat(child);
       if (!stat.isDirectory() && (!stat.isFile() || stat.size > maxBytes)) throw new Error(invalid);
-      if (local) checkLocalSaveEntry(name, stat.isDirectory(), depth, entries);
+      guard?.entry(name, stat.isDirectory(), depth, stat.size);
       const frame = Buffer.alloc(Buffer.byteLength(name) + 5);
       frame[0] = frame.write(name, 1);
       frame.writeUInt32BE(stat.isDirectory() ? directory : stat.size, frame.length - 4);
@@ -99,7 +104,7 @@ export async function encodeCloudSave(folder: string, scope: Scope, signal: Abor
       if (stat.isDirectory()) {
         const nested = prefix + name + '/';
         if (local) files.push({ name: nested, bytes: 0 });
-        yield* tree(child, depth + 1, nested);
+        yield* tree(child, depth + 1, guard, nested);
       } else if (local) {
         files.push({ name: prefix + name, bytes: stat.size });
         yield* readLocalSaveFile(child, stat, signal);
@@ -113,7 +118,9 @@ export async function encodeCloudSave(folder: string, scope: Scope, signal: Abor
     files.length = 0;
     yield length;
     yield metadata;
-    for (const { id } of manifest.roots) yield* tree(join(folder, 'data', id), 0);
+    const guard = local ? new LocalSaveGuard() : undefined;
+    for (const { id } of manifest.roots) yield* tree(join(folder, 'data', id), 0, guard);
+    guard?.finish();
   }
   return { roots: manifest.roots, files, content };
 }
@@ -151,6 +158,7 @@ export async function decodeCloudSave(
   if (header?.version !== 1 || header.profileId !== scope.profileId || header.kind !== (local ? scope.kind : undefined))
     throw new Error(invalid);
   const manifest = portableManifest(header.manifest, scope);
+  const guard = local ? new LocalSaveGuard() : undefined;
   const decoder = new TextDecoder('utf8', { fatal: true, ignoreBOM: true });
   let entries = 0;
   async function tree(path: string, depth: number) {
@@ -167,7 +175,7 @@ export async function decodeCloudSave(
       names.add(key);
       const child = join(path, name);
       let remaining = (await take(4)).readUInt32BE();
-      if (local) checkLocalSaveEntry(name, remaining === directory, depth, entries);
+      guard?.entry(name, remaining === directory, depth, remaining);
       if (remaining === directory) await tree(child, depth + 1);
       else {
         const inspect = local ? inspectLocalSaveBytes() : undefined;
@@ -187,6 +195,7 @@ export async function decodeCloudSave(
   }
   await mkdir(join(folder, 'data'), { mode: 0o700 });
   for (const root of manifest.roots) await tree(join(folder, 'data', root.id), 0);
+  guard?.finish();
   if (offset !== size) throw new Error(invalid);
   const snapshot = { ...manifest.snapshot, label: 'REZICS backup #' + generation };
   await writeFile(join(folder, 'backup.json'), JSON.stringify({ ...manifest, snapshot }), { flag: 'wx', mode: 0o600 });

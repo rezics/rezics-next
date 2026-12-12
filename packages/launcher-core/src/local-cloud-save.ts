@@ -4,6 +4,7 @@ import { lstat, open, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative } from 'node:path';
 import { pathOverlaps, type LocalInstance, type StoredInstance } from './instances.ts';
+import { localSaveNames } from './local-save-names.ts';
 import { checkSaveLocation } from './plugins/local-game-plugin.ts';
 import { storagePath } from './storage.ts';
 
@@ -76,14 +77,15 @@ function ordinarySaveFile(info: Stats) {
   return info.isFile() && info.nlink === 1 && (process.platform === 'win32' || !(info.mode & 0o111));
 }
 
+const nativeLayouts = Object.values(localSaveNames);
 const saveFile =
-  /(?:\.(?:sav|save|dat|slot|srm|sl2|rpgsave|rmmzsave|rvdata2?|rxdata|es3|gci|dsv)|^(?:auto|quick)?(?:save|slot|progress|checkpoint)[\w -]*(?:\.json)?)$/iu;
+  /(?:\.(?:sav|save|dat|slot|srm|sl2|rvdata2?|rxdata|es3|gci|dsv)|^(?:auto|quick)?(?:save|slot|progress|checkpoint)[\w -]*(?:\.json)?)$/iu;
 const program = /\.(?:exe|dll|com|bat|cmd|msi|lnk|ps1|vbs|jar|sh|app|so|dylib|js|py|lua|wasm)(?:\.|$)/iu;
 const unsafe =
   'Use a folder containing only game saves. Linked files, programs, credentials and unsupported files cannot transfer.';
 
 // Reject the whole copy instead of silently omitting a file the game may need.
-export function checkLocalSaveEntry(name: string, directory: boolean, depth: number, entries: number) {
+function checkLocalSaveEntry(name: string, directory: boolean, depth: number, entries: number) {
   if (
     entries > 2048 ||
     depth + Number(directory) > 12 ||
@@ -91,15 +93,14 @@ export function checkLocalSaveEntry(name: string, directory: boolean, depth: num
     name.startsWith('.') ||
     /[\u202a-\u202e\u2066-\u2069]/u.test(name) ||
     sensitive.test(name) ||
-    program.test(name) ||
-    (!directory && !saveFile.test(name))
+    program.test(name)
   )
     throw new LocalSaveProblem(unsafe);
 }
 
 const secretField =
   /-----BEGIN [A-Z ]*PRIVATE KEY-----|(?:password|passwd|secret|token|credential|authorization|api[-_ ]?key)["']?\s{0,16}[:=]|bearer [a-z0-9_.-]{8}/iu;
-const binary = /^(?:MZ|#!|\x7fELF|\x00asm|\xfe\xed\xfa[\xce\xcf]|[\xce\xcf]\xfa\xed\xfe|\xca\xfe\xba\xbe|PK\x03\x04)/u;
+const binary = /^(?:MZ|#!|\x7fELF|\x00asm|\xfe\xed\xfa[\xce\xcf]|[\xce\xcf]\xfa\xed\xfe|\xca\xfe\xba\xbe)/u;
 
 // Save formats are opaque. Catch common misnamed programs and credential fields, including split chunks.
 export function inspectLocalSaveBytes() {
@@ -109,6 +110,8 @@ export function inspectLocalSaveBytes() {
     const text = chunk.toString('latin1');
     if (prefix.length < 4) prefix += text.slice(0, 4 - prefix.length);
     const sample = tail + text;
+    if (prefix.startsWith('PK\x03\x04'))
+      throw new LocalSaveProblem('ZIP-based saves stay in local Save history. Launcher cannot inspect the files inside.');
     if (binary.test(prefix) || secretField.test(sample)) throw new LocalSaveProblem(unsafe);
     tail = sample.slice(-96);
   };
@@ -157,8 +160,39 @@ export class LocalSaveGuard {
   private entries = 0;
   private bytes = 0;
   private device?: number;
+  private native = false;
+  private readonly rootFiles: string[] = [];
 
   constructor(private readonly strict = true) {}
+
+  entry(name: string, directory: boolean, depth: number, size: number) {
+    checkLocalSaveEntry(name, directory, depth, ++this.entries);
+    if (directory) return;
+    if (!saveFile.test(name)) {
+      if (!nativeLayouts.some(({ slot, companion }) => slot.test(name) || companion.test(name)))
+        throw new LocalSaveProblem(unsafe);
+      this.native = true;
+    }
+    if (!depth && size > 0) this.rootFiles.push(name);
+    this.bytes += size;
+    if (this.bytes > 2 * 1024 ** 3) throw new LocalSaveProblem('Choose a backup smaller than 2 GiB.');
+  }
+
+  // A companion can sort before the slot. Admit it only in a flat, nonempty set of one native format.
+  finish() {
+    if (!this.native || !this.eligible) return;
+    if (
+      this.rootFiles.length === this.entries &&
+      nativeLayouts.some(
+        ({ slot, companion }) =>
+          this.rootFiles.some((name) => slot.test(name)) &&
+          this.rootFiles.every((name) => slot.test(name) || companion.test(name)),
+      )
+    )
+      return;
+    if (this.strict) throw new LocalSaveProblem(unsafe);
+    this.eligible = false;
+  }
 
   check(info: Stats, depth: number, name?: string) {
     if (!this.eligible) return;
@@ -166,9 +200,7 @@ export class LocalSaveGuard {
     try {
       if (info.dev !== this.device || (!info.isDirectory() && !ordinarySaveFile(info)))
         throw new LocalSaveProblem(unsafe);
-      if (name) checkLocalSaveEntry(name, info.isDirectory(), depth, ++this.entries);
-      if (info.isFile()) this.bytes += info.size;
-      if (this.bytes > 2 * 1024 ** 3) throw new LocalSaveProblem('Choose a backup smaller than 2 GiB.');
+      if (name) this.entry(name, info.isDirectory(), depth, info.size);
     } catch (error) {
       if (this.strict) throw error;
       this.eligible = false;

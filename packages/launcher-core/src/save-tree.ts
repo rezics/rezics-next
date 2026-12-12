@@ -121,6 +121,7 @@ async function readSaveTree(source: string, target: string | undefined, { portab
     }
   }
   await walk(source, target, '', 0);
+  local?.finish();
   return { ...counts, sha256: hash.digest('hex') };
 }
 
