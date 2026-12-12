@@ -1,3 +1,5 @@
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { fromPlainText, serializeDocument } from '@rezics/document';
@@ -134,20 +136,20 @@ async function observedActor(pool: Pool): Promise<AccountActor> {
 
 async function resetCase(purpose: 'discussion' | 'reviews' = 'discussion'): Promise<void> {
   await db.admin.query(
-    `TRUNCATE content.board, content.thread, content.post, content.revision,
+    `TRUNCATE content.thread, content.post, content.revision,
       core.receipt, core.outbox, editorial.write_basis, access.resource_initialization,
       access.resource_grant, access.resource_role_grant, access.resource_denial CASCADE`,
   );
   await fixture.reset();
   actor = await observedActor(db.pool);
-  board = { route: homePartition * 16 + 3, id: newId(homePartition * 16 + 3) };
-  await db.admin.query(
-    `INSERT INTO content.board
-      (route, board_id, subject_id, title, visibility, security_revision, recorded_transaction_id, created_at, purpose)
-     VALUES ($1, $2, $3, 'Growth board', 'published', 1, $4, $5, $6)`,
-    [board.route, board.id, newId(board.route), randomUUID(), baseTime, purpose],
+  const policyId = await readPublicationPolicy(
+    db.pool,
+    { placeId: GLOBAL_CONTEXT, kind: purpose === 'reviews' ? 'review' : 'discussion' },
+    Date.now() + 10_000,
   );
-  await fixture.grant(actor.accountId, 'thread:create', board);
+  if (!policyId) throw new Error('Missing global publication policy');
+  board = { route: routeOf(policyId)!, id: policyId };
+  await fixture.grant(actor.accountId, 'thread:create', { route: 0, id: GLOBAL_CONTEXT });
 }
 
 async function keyForHome(label: string): Promise<string> {
@@ -168,7 +170,7 @@ async function createAnchor(label: string): Promise<Anchor> {
       body,
       licence: 'MIT',
       subjectIds: [],
-      boardId: board.id,
+      placeId: GLOBAL_CONTEXT,
       visibility: 'published',
     },
     requestContext(await keyForHome(label)),
@@ -217,12 +219,12 @@ function growthPopulation(name: string, mode: GrowthMode, anchor: Anchor | null,
       const standardValue = { threadId, itemId: postId, revisionId };
       const standardPosition = positionBase + ordinal * 100;
       const resultRows: Record<string, readonly Record<string, unknown>[]> = {
-        'content.board': [
+        'content.publication_policy': [
           {
             route,
             board_id: newId(route),
-            subject_id: newId(route),
-            title: 'Growth neighbour board',
+            realm_id: newId(route),
+            title: 'Growth neighbour publication policy',
             visibility: 'published',
             security_revision: 1,
             recorded_transaction_id: transactionId,
@@ -235,6 +237,7 @@ function growthPopulation(name: string, mode: GrowthMode, anchor: Anchor | null,
             thread_id: threadId,
             author_account_id: actor.accountId,
             board_id: board.id,
+            publication_place_id: GLOBAL_CONTEXT,
             kind: mode === 'reviews' ? 'review' : 'discussion',
             review_subject_id: reviewSubjectId,
             review_live: true,
@@ -588,7 +591,7 @@ function growthPopulation(name: string, mode: GrowthMode, anchor: Anchor | null,
 
 async function assertAnchorRelations(growthDb: GrowthDatabase): Promise<void> {
   const relations = [
-    ['content.board', 'route'],
+    ['content.publication_policy', 'route'],
     ['content.thread', 'route'],
     ['content.post', 'route'],
     ['content.revision', 'route'],
@@ -721,8 +724,8 @@ test('Review creation stays within its bound as the reviews board grows', async 
         title: 'Fixed growth review',
         body,
         licence: 'MIT',
-        subjectIds: [input.subjectId],
-        boardId: board.id,
+        subjectId: input.subjectId,
+        placeId: GLOBAL_CONTEXT,
         visibility: 'published',
         voteCitation: { questionId: STANDARD_QUESTION_ID, units: 5, revision: 1 },
       },
@@ -778,7 +781,7 @@ test('Thread creation with first post stays within its bound as T grows', async 
         body,
         licence: 'MIT',
         subjectIds: [],
-        boardId: board.id,
+        placeId: GLOBAL_CONTEXT,
         visibility: 'published',
       },
       requestContext(keys[index++]!),

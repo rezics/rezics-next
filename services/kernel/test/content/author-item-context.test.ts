@@ -131,7 +131,7 @@ test('author page refuses publication revoked after selection without returning 
     });
     expect(reply.response.status, reply.text).toBe(201);
     await deliverAuthorItems(reply.value.post.id, f.system.database.pool);
-    const gate = observer.hold({ statement: views.sql }, 'after');
+    const gate = observer.hold({ statement: views['~standard'].query.text }, 'after');
     const pending = listAuthorPosts(
       {
         cursorNow: () => Date.now(),

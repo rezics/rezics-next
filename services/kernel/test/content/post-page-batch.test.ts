@@ -205,11 +205,11 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
     // after its aggregation cannot leave either its text or controls visible.
     for (const signed of [true, false]) {
       const separate = await world.createThread(world.mainBoardId, 'Withdraw while reading');
-      const { post } = await world.command<{ post: { id: string } }>(
-        'POST',
-        `/v1/threads/${separate.threadId}/posts`,
-        { body: fromPlainText('Temporary reply'), subjectIds: [], licence: 'CC0-1.0' },
-      );
+      const { post } = await world.command<{ post: { id: string } }>('POST', `/v1/threads/${separate.threadId}/posts`, {
+        body: fromPlainText('Temporary reply'),
+        subjectIds: [],
+        licence: 'CC0-1.0',
+      });
       const observation = observeSql(pool);
       const paused = observation.hold({ statement: counts.sql }, 'after');
       const pending = world.call('GET', `/v1/threads/${separate.threadId}/reading-page`, signed ? member : {});
@@ -317,7 +317,9 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
       expect(hydration).toBeGreaterThan(0);
       const postDecisions = trace.records.flatMap((record, index) => {
         // Direct and general decisions bind the same resource and action at different positions.
-        const query = [permission, discussionPermission].find(({ sql }) => record.statement === sql);
+        const query = [permission, discussionPermission].find(
+          (query) => record.statement === query.sql || record.statement === query['~standard'].query.text,
+        );
         if (!query || record.parameters[query.params.indexOf('action')] !== 'post:read') return [];
         return [{ id: permissionResourceId(record, query.params), beforeHydration: index < hydration }];
       });
