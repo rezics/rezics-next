@@ -33,7 +33,7 @@ import { loadReader } from '../subject/load-reader';
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { StatusPage } from '../shell/shell';
 import { RouteState } from '../shell/route-state';
-import { selectionRecovery } from './selection-recovery';
+import { selectionRecovery, ZoneSubjectMissing } from './selection-recovery';
 import {
   SecondaryNavigation,
   secondarySearchLinks,
@@ -55,6 +55,7 @@ import {
   type ZoneVisit,
 } from './visit';
 import type { ReceivedZonePage } from './receive';
+import { useZoneWithdrawal } from './use-zone-withdrawal';
 import { BookPage, bookPageComponents, bookPageContext } from './book-page';
 import { projectZoneSlots } from './slots';
 import { kernelClient } from '../kernel/client';
@@ -270,6 +271,7 @@ export function ZoneReadBoundary({
     callback.key,
     request.credentialMode ?? null,
     request.cursor ?? null,
+    request.returnRoute ?? null,
     request.directoryCursor ?? null,
     request.directoryPrimaryLanguage ?? null,
   ]);
@@ -554,7 +556,14 @@ export function ZoneReadBoundary({
     );
   const resetSelection = selectionRecovery(!!request.selection && 'route' in request.target);
   if (outcome.kind === 'missing')
-    return recoveryRegion(m.not_found_heading(), <RouteState kind="missing" recovery={resetSelection} />);
+    return recoveryRegion(
+      m.not_found_heading(),
+      'subject' in request.target && outcome.listOrigin ? (
+        <ZoneSubjectMissing id={request.id} data={outcome.listOrigin} />
+      ) : (
+        <RouteState kind="missing" recovery={resetSelection} />
+      ),
+    );
   return recoveryRegion(
     m.error_heading(),
     <RouteState
@@ -974,6 +983,7 @@ function ZoneSubjectPage({
                 tabs={tabs}
                 tabLabels={tabLabels}
                 base={base}
+                zoneListReturn={listReturn?.href}
                 geographyZone={zone.id}
                 invitation={m.subject_empty()}
                 {...(personal?.library ? { actions } : {})}
@@ -1017,6 +1027,7 @@ function ZoneSubjectPage({
                   tabLabels={tabLabels}
                   view={view}
                   base={base}
+                  zoneListReturn={listReturn?.href}
                   geographyZone={zone.id}
                 />
               }
@@ -1047,6 +1058,16 @@ export function ZoneSubjectRoute({
   credentialMode?: ReadCredentialMode;
   view?: View;
 }) {
+  const { returnRoute } = data;
+  const withdrawn = useZoneWithdrawal(data.outcome);
+  if (withdrawn)
+    return (
+      <RouteState
+        heading={m.zone_preparing_heading()}
+        message={m.zone_preparing_message()}
+        onRetry={() => window.location.reload()}
+      />
+    );
   const pageView = view ?? 'overview';
   const target: ZonePageInput['target'] = {
     subject: subjectId,
@@ -1055,7 +1076,13 @@ export function ZoneSubjectRoute({
   return (
     <ZoneReadBoundary
       initial={data.outcome}
-      request={{ id, locale, target, ...(credentialMode === undefined ? {} : { credentialMode }) }}
+      request={{
+        id,
+        locale,
+        target,
+        ...(returnRoute === undefined ? {} : { returnRoute }),
+        ...(credentialMode === undefined ? {} : { credentialMode }),
+      }}
     >
       {(outcome) => <ZoneSubjectPage outcome={outcome} locale={locale} view={pageView} />}
     </ZoneReadBoundary>

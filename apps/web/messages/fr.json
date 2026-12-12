@@ -917,6 +917,7 @@
   "book_reader_show_controls": "Épingler les commandes de lecture",
   "book_reader_title": "Lecteur de livres",
   "book_reader_unavailable": "Cette lecture est indisponible. Réessayez.",
+  "book_return_missing": "L’élément d’origine ne figure pas sur cette page.",
   "book_share_copied": "Lien copié.",
   "book_share_copy": "Copier le lien",
   "book_share_create": "Créer une affiche",

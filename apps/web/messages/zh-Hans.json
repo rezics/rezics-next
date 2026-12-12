@@ -917,6 +917,7 @@
   "book_reader_show_controls": "固定阅读控件",
   "book_reader_title": "书籍阅读器",
   "book_reader_unavailable": "当前无法阅读，请重试。",
+  "book_return_missing": "原来的条目不在这一页。",
   "book_share_copied": "链接已复制。",
   "book_share_copy": "复制链接",
   "book_share_create": "生成海报",

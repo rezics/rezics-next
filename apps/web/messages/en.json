@@ -917,6 +917,7 @@
   "book_reader_show_controls": "Pin reading controls",
   "book_reader_title": "Book reader",
   "book_reader_unavailable": "This reading is unavailable. Try again.",
+  "book_return_missing": "The original item isn’t on this page.",
   "book_share_copied": "Link copied.",
   "book_share_copy": "Copy link",
   "book_share_create": "Create poster",

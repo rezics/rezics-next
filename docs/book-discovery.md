@@ -389,6 +389,25 @@ not grant a wire field or permission to publish.
    The hint carries no title, body or permission. Other tabs and copied links keep the normal
    public address, including the explicit Work return when available.
 
+   The overview, details and other tabs of a Zone Subject carry the same issuing list through
+   one `via` value. The [Zone reader](../apps/web/src/zones/zone-read.ts) accepts one same-language,
+   same-Zone configured route. After a missing member it checks that route against freshly
+   disclosed navigation with the original credential mode. The response remains a missing page.
+   It can offer a return to the list without naming the missing member or trusting its old contents.
+   If the reader cannot establish that navigation, the page offers only ordinary recovery.
+   A persisted Subject departure hides the previous member until a fresh read completes.
+
+   The [Books list](../apps/web/src/zones/book-page.tsx) uses the opening occurrence when returning
+   to a new serial. A completed list that lacks the original item shows a visible notice. On a
+   later page the reader can reopen the first window with the same filters. A pending or failed
+   section keeps its own retry state. Rechecking a mounted list leaves the reader's focus in place.
+
+[Classification shortcuts](../services/kernel/src/zones/book-classification.ts) keep witness
+identities during preparation. The page verifies their current membership, statements, labels and
+generation after the other page reads, within the original work allocation. When a retained
+window loses a confirmed row, the reader restarts from the first window with the same selection.
+A missing summary or undecided membership alone cannot establish withdrawal.
+
 Use the [Zone page outcomes](zone-membership.md#native-routes-and-disclosure) as a unit.
 A complete empty result is meaningful. A source-free section, an optional decoration and a required
 ordered list have different dependencies. A progressing preparation returns 202 with continuation.

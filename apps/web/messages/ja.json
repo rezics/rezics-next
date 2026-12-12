@@ -917,6 +917,7 @@
   "book_reader_show_controls": "読書操作を固定",
   "book_reader_title": "ブックリーダー",
   "book_reader_unavailable": "この閲覧は利用できません。もう一度お試しください。",
+  "book_return_missing": "元の項目はこのページにありません。",
   "book_share_copied": "リンクをコピーしました。",
   "book_share_copy": "リンクをコピー",
   "book_share_create": "ポスターを作成",

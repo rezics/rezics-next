@@ -7,18 +7,26 @@ import { getLocale, locales } from '../paraglide/runtime.js';
 import type { ReadCredentialMode } from '../session/reader';
 import type { PagePaths } from '../shell/head';
 import { subjectHref, subjectViewPaths } from '../subject/subject-href';
+import { zoneListOriginRoute } from './visit';
 import { readZonePageRequest, type ZonePageInput, type ZonePageRouteOutcome } from './zone-read';
 
-export type ZoneSubjectRouteData = { outcome: ZonePageRouteOutcome; paths: PagePaths; view: View };
+export type ZoneSubjectRouteData = {
+  outcome: ZonePageRouteOutcome;
+  paths: PagePaths;
+  view: View;
+  returnRoute?: string;
+};
 
 export async function readZoneSubjectRoute(input: {
   id: string;
   subjectId: string;
   locale?: string;
+  search?: string;
   credentialMode?: ReadCredentialMode;
   view?: View;
 }) {
   const locale = input.locale ?? getLocale();
+  const returnRoute = zoneListOriginRoute(input.search ?? '', locale, input.id);
   const target: ZonePageInput['target'] = {
     subject: input.subjectId,
     ...(input.view && input.view !== 'overview' ? { view: input.view } : {}),
@@ -28,6 +36,7 @@ export async function readZoneSubjectRoute(input: {
       id: input.id,
       locale,
       target,
+      ...(returnRoute === undefined ? {} : { returnRoute }),
       ...(input.credentialMode === undefined ? {} : { credentialMode: input.credentialMode }),
     },
   });
@@ -42,7 +51,12 @@ export async function readZoneSubjectRoute(input: {
       return [language, path.slice(`/${encodeURIComponent(language)}`.length)];
     }),
   ) as PagePaths;
-  return { outcome, paths: subjectViewPaths(basePaths, view), view };
+  return {
+    outcome,
+    paths: subjectViewPaths(basePaths, view),
+    view,
+    ...(returnRoute === undefined ? {} : { returnRoute }),
+  };
 }
 
 export function zoneSubjectHead(data: ZoneSubjectRouteData | undefined, view: View = data?.view ?? 'overview') {
