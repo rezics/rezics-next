@@ -12,7 +12,10 @@ import type {
   Subject,
 } from '../../../../specs/community-driver.ts';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
+import fence from '../../src/command/fence.sql';
+import noEffectFence from '../../src/command/no-effect-fence.sql';
 import readReceipt from '../../src/command/read-receipt.sql';
+import { nativeReceiptKeyCandidates } from '../../src/command/receipt-key.ts';
 import { refreshBoardRankBatch } from '../../src/content/board-rank.ts';
 import { createCurrentConsentReader } from '../../../auth/src/current-consent.ts';
 import type { QueryResultRow } from 'pg';
@@ -59,7 +62,10 @@ function workerStream(stream: ReadableStream<Uint8Array> | number | undefined): 
 }
 
 const workerIdentities = new WeakMap<ContentSystem, string>();
-async function startWorker(system: ContentSystem, phase: 'initial' | 'restart'): Promise<{
+async function startWorker(
+  system: ContentSystem,
+  phase: 'initial' | 'restart',
+): Promise<{
   child: Bun.Subprocess;
   failure(): string | undefined;
   output(): string;
@@ -712,7 +718,16 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
       while ((await refreshBoardRankBatch(system.database.pool, at)) > 0) {}
     },
     async commandEvidence(actor, commandKey) {
-      const storedKey = parsedKey(scopedKey(commandKey));
+      // The driver accepts any command. Discover its possible kinds from this account's
+      // committed receipts, independently of whether the last attempt reached receipt lookup.
+      const rawKey = parsedKey(scopedKey(commandKey));
+      const kinds = await system.database.pool.query<{ command_kind: string }>(
+        `SELECT DISTINCT command_kind FROM core.receipt WHERE principal_kind='account' AND principal_id=$1`,
+        [actor.id],
+      );
+      const storedKeys = kinds.rows.flatMap(({ command_kind }) =>
+        nativeReceiptKeyCandidates(system.database.pool, command_kind, actor.id, rawKey),
+      );
       const receipts = await system.database.pool.query<{
         key: string;
         response: unknown;
@@ -720,9 +735,9 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
       }>(
         `SELECT idempotency_key AS key, response, transaction_id::text AS "transactionId"
            FROM core.receipt
-          WHERE principal_kind='account' AND principal_id=$1 AND idempotency_key=$2
+          WHERE principal_kind='account' AND principal_id=$1 AND idempotency_key=ANY($2::text[])
           ORDER BY partition_no, command_kind`,
-        [actor.id, storedKey],
+        [actor.id, storedKeys],
       );
       const transactions = receipts.rows.map((row) => row.transactionId);
       const posts =
@@ -736,9 +751,10 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
                 [transactions],
               )
             ).rows.map((row) => row.id);
-      const receiptRead = trace.some((record) => record.statement === readReceipt.sql);
+      const receiptRead = trace.some((record) => record.statement === readReceipt['~standard'].query.text);
       const committed = trace.some(
-        (record) => record.statement.startsWith('WITH input AS') && record.statement.includes('receipt_write'),
+        ({ statement }) =>
+          statement === fence['~standard'].query.text || statement === noEffectFence['~standard'].query.text,
       );
       return {
         posts,
