@@ -4029,6 +4029,8 @@
   "favorites_checking_content": "正在确认内容是否可查看…",
   "favorites_content_unavailable": "内容无法查看",
   "favorites_discussion": "讨论",
+  "favorites_draft_detached": "此页暂时无法显示这条收藏。请重试以重新打开编辑器，或在关闭前复制尚未保存的文字。",
+  "favorites_draft_discard": "放弃草稿",
   "favorites_edit_note": "编辑备注",
   "favorites_empty": "目前还没有收藏。",
   "favorites_filter_all": "全部",

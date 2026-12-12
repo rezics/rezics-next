@@ -4029,6 +4029,8 @@
   "favorites_checking_content": "正在確認內容是否可查看…",
   "favorites_content_unavailable": "內容無法查看",
   "favorites_discussion": "討論",
+  "favorites_draft_detached": "此頁暫時無法顯示這筆收藏。請重試以重新開啟編輯器，或在關閉前複製尚未儲存的文字。",
+  "favorites_draft_discard": "捨棄草稿",
   "favorites_edit_note": "編輯備註",
   "favorites_empty": "目前還沒有收藏。",
   "favorites_filter_all": "全部",

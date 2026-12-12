@@ -4029,6 +4029,8 @@
   "favorites_checking_content": "Comprobando la disponibilidad…",
   "favorites_content_unavailable": "Contenido no disponible",
   "favorites_discussion": "la discusión",
+  "favorites_draft_detached": "Este favorito no está disponible en esta página. Vuelve a intentarlo para abrir el editor o copia el texto sin guardar antes de cerrarlo.",
+  "favorites_draft_discard": "Descartar borrador",
   "favorites_edit_note": "Editar nota",
   "favorites_empty": "Aún no tienes favoritos.",
   "favorites_filter_all": "Todos",

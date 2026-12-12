@@ -4029,6 +4029,8 @@
   "favorites_checking_content": "コンテンツを確認しています…",
   "favorites_content_unavailable": "コンテンツを閲覧できません",
   "favorites_discussion": "ディスカッション",
+  "favorites_draft_detached": "このページではこのお気に入りを表示できません。再試行してエディターを開き直すか、閉じる前に未保存のテキストをコピーしてください。",
+  "favorites_draft_discard": "下書きを破棄",
   "favorites_edit_note": "メモを編集",
   "favorites_empty": "お気に入りはまだありません。",
   "favorites_filter_all": "すべて",

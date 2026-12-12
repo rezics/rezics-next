@@ -4029,6 +4029,8 @@
   "favorites_checking_content": "Checking content availability…",
   "favorites_content_unavailable": "Content unavailable",
   "favorites_discussion": "discussion",
+  "favorites_draft_detached": "This favorite is unavailable on this page. Retry to reopen the editor, or copy any unsaved text before closing it.",
+  "favorites_draft_discard": "Discard draft",
   "favorites_edit_note": "Edit note",
   "favorites_empty": "You have no favorites yet.",
   "favorites_filter_all": "All items",

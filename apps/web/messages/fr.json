@@ -4029,6 +4029,8 @@
   "favorites_checking_content": "Vérification de la disponibilité…",
   "favorites_content_unavailable": "Contenu indisponible",
   "favorites_discussion": "la discussion",
+  "favorites_draft_detached": "Ce favori est indisponible sur cette page. Réessayez pour rouvrir l’éditeur ou copiez le texte non enregistré avant de le fermer.",
+  "favorites_draft_discard": "Abandonner le brouillon",
   "favorites_edit_note": "Modifier la note",
   "favorites_empty": "Vous n’avez pas encore de favoris.",
   "favorites_filter_all": "Tous les éléments",
