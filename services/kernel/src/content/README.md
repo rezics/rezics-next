@@ -3889,6 +3889,12 @@ check uses scales [256, 1024, 4096] with the series rule.
 
 ### Mention notices
 
+Reply and mention delivery check both the current post and the exact revision that triggered the notice.
+An edit cannot make a withheld first publication eligible again. For each otherwise readable recipient,
+probe that revision once using the routed post and thread. A public-only restriction requires an independent
+post grant and a second revision probe after the permission read. Hard restrictions and erased revisions
+suppress delivery. No extra revision body is fetched. These checks do not modify earlier deliveries.
+
 - **Touches:** One thread-route first-revision body read (at most 2 MiB), one independent board point read, and, for up to ten recipients, one preference check, one current Access read check and one notice row.
 - **Bound:** Constant source rows and statements plus a bounded board point and bounded thread/board/Realm read checks per recipient; logarithmic blocks in their indexed histories.
 - **Growth check:** `test/content/growth-mention-notices.test.ts`; mention nodes per post at scales [16, 64, 256], with at most ten notices and constant database rows beyond ten. `test/content/mention-notices.test.ts` proves native first-publication delivery when board and thread routes differ.
@@ -3932,7 +3938,8 @@ Limits: board candidates <= 200, collection <= 100, public pages <= 100 results 
 ### Reply notices
 
 - Touches: per post, at most two parent or thread primary-key reads and, per recipient, one `notificationAllowed`,
-  one complete post read check (including board, Realm and bounded ancestors), and one notice row.
+  one complete post read check (including board, Realm and bounded ancestors), the same
+  [first-publication checks](#mention-notices) as a mention, and one notice row.
 - Bound: constant rows and statements per post at fixed reply depth; logarithmic blocks in thread history.
 - Growth check: `test/content/growth-reply-notices.test.ts`, posts per thread at scales [64, 256, 1024], with
   constant rows per post.
