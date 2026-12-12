@@ -92,7 +92,7 @@ test('an author moves, repins and restores an original chapter beside a reused P
       title: 'Part',
       placement: { kind: 'part' },
     });
-    await mutate('insertDraftPoint', {
+    const beforeMove = await mutate('insertDraftPoint', {
       occurrenceId: reusedId,
       parentId: partId,
       beforeOccurrenceId: null,
@@ -100,6 +100,8 @@ test('an author moves, repins and restores an original chapter beside a reused P
       placement: { kind: 'chapter', target: reused },
     });
     await mutate('moveDraftPoint', { occurrenceId, parentId: partId, beforeOccurrenceId: reusedId });
+    expect(await read(partId, beforeMove)).toMatchObject({ parentId: null, position: 1 });
+    expect(await read(partId)).toMatchObject({ parentId: null, position: 0 });
     expect(await read(occurrenceId)).toMatchObject({ parentId: partId, position: 0, target: original });
     expect(await read(reusedId)).toMatchObject({ parentId: partId, position: 1, target: reused });
 
