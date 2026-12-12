@@ -1,12 +1,16 @@
 import * as v from 'valibot';
 import { bookTocRows } from './book-toc';
 import type { BookPlacement, BookStructure } from './contract';
-import { hostedId, hostedPlacement, type HostedBook, type HostedPlacement } from './hosted-contract';
+import {
+  hostedBookDocument,
+  hostedChapterFor,
+  hostedRoute,
+  hostedPlacement,
+  type HostedBook,
+  type HostedPlacement,
+} from './hosted-contract';
 
-export function hostedRoute(id: string): string {
-  v.parse(hostedId, id);
-  return id.slice(24, 28);
-}
+export { hostedRoute };
 
 /** Preserve occurrence identity and sibling position while adapting the native, body-free outline. */
 export function hostedBookStructure(book: HostedBook): BookStructure {
@@ -26,14 +30,8 @@ export function hostedBookStructure(book: HostedBook): BookStructure {
       !placement.title.trim()
     )
       throw new Error('Invalid hosted occurrence address');
-    if (placement.kind === 'chapter') {
-      const targetRoute = hostedRoute(placement.target.postId);
-      if (
-        hostedRoute(placement.target.threadId) !== targetRoute ||
-        hostedRoute(placement.target.revisionId) !== targetRoute
-      )
-        throw new Error('Invalid hosted chapter address');
-    }
+    if (placement.kind === 'chapter' && !hostedChapterFor(book.revision.catalogueId, placement.target))
+      throw new Error('Invalid hosted chapter address');
     const siblings = children.get(placement.parentId) ?? [];
     siblings.push(placement);
     children.set(placement.parentId, siblings);
@@ -55,11 +53,7 @@ export function hostedBookStructure(book: HostedBook): BookStructure {
             ? { kind: 'part' }
             : {
                 kind: 'chapter',
-                document: {
-                  postId: entry.target.postId,
-                  revisionId: entry.target.revisionId,
-                  sha256: entry.target.sha256,
-                },
+                document: hostedBookDocument(entry.target),
               },
       });
     });

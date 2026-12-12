@@ -778,6 +778,24 @@ verification is changed-file formatting and diff review; compiler, acceptance, b
 
 ## Native author outline
 
+A Book can start with its own private manuscript opening or an explicitly selected discussion Post. Studio
+compares the opening kind, revision and visibility as well as the outline and release heads when it opens the
+workspace. An original has no opening Post. Authors edit it and its chapter drafts in the manuscript tools.
+The shared outline still offers moves, titles, language associations, removal and release selection. Only a
+deliberately chosen Post opens the discussion editor or supplies Post disclosure consent.
+
+A chapter pins either a Book and document or a Thread and Post, plus the revision and SHA-256 digest. Manuscripts
+must belong to this Book and cannot use its opening as a chapter. Moving or renaming a chapter preserves all
+four operands. Repinning changes only the exact version of the same source. A private save leaves placements
+and releases unchanged. An author can reuse the same source in several occurrences and mix both kinds in one Book.
+
+The author publishes the original opening separately before reviewing a chapter release. Review identifies the
+selected manuscript versions that will become readable with the release. Publishing a Book leaves reused Posts
+at their existing visibility. Each full-outline edit and publication uses the current owner account and
+authentication epoch, CSRF protection, expected heads and a stable command key. Studio compares the returned
+occurrences and exact source identities with the submitted selection, including on recovery. An unconfirmed
+readback keeps the original command available for retry.
+
 Decision: Book Studio reads the installed private author outline stream, with one bounded request per page,
 including nested and empty parts. It first admits the requested current or exact draft/release revision, then sends
 the same catalogue, kind, pinned revision and limit with every opaque continuation. The existing credential-bearing

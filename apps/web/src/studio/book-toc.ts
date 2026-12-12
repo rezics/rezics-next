@@ -1,4 +1,4 @@
-import type { BookPlacement, BookStructure, BookStructureChange, ExactDocument, PublicationTarget } from './contract';
+import type { BookPlacement, BookStructure, BookStructureChange, BookDocument, PublicationTarget } from './contract';
 
 export type BookTocRow = Readonly<{
   placement: BookPlacement;
@@ -8,7 +8,7 @@ export type BookTocRow = Readonly<{
   index: number;
 }>;
 
-/** Adapt an admitted bounded ordered placement set; preserve occurrence IDs and exact Post addresses. */
+/** Adapt an admitted bounded ordered placement set; preserve occurrence IDs and exact source addresses. */
 export function bookTocRows(structure: BookStructure): readonly BookTocRow[] {
   const { placements, limits } = structure;
   if (
@@ -172,7 +172,7 @@ export function moveBookOccurrence(
   return { kind: 'move', occurrenceId: placement.occurrenceId, parentOccurrenceId, beforeOccurrenceId };
 }
 
-export function selectedChapter(structure: BookStructure, occurrenceId: string): ExactDocument | null {
+export function selectedChapter(structure: BookStructure, occurrenceId: string): BookDocument | null {
   const placement = structure.placements.find((entry) => entry.occurrenceId === occurrenceId);
   return placement?.target.kind === 'chapter' ? placement.target.document : null;
 }

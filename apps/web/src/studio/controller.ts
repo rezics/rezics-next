@@ -6,6 +6,7 @@ import type { DeviceDraft } from './device-draft';
 import { bookChapterOccurrences, bookPublicationTarget, bookTocIndex, bookTocRows } from './book-toc';
 import {
   sameExact,
+  sameBookDocument,
   type BookOrganizerPort,
   type BookStructure,
   type BookStructureChange,
@@ -92,7 +93,7 @@ function sameTarget(a: PublicationTarget, b: PublicationTarget): boolean {
     a.chapters.length === b.chapters.length &&
     a.chapters.every((chapter, index) => {
       const other = b.chapters[index];
-      return other?.occurrenceId === chapter.occurrenceId && sameExact(chapter.document, other.document);
+      return other?.occurrenceId === chapter.occurrenceId && sameBookDocument(chapter.document, other.document);
     })
   );
 }
@@ -122,6 +123,7 @@ function reviewMatches(review: PublicationReview, target: PublicationTarget, sou
       !!review.articleSnapshot.licence &&
       review.entries.length === 1 &&
       review.entries[0]?.occurrenceId === null &&
+      'postId' in review.entries[0].document &&
       sameExact(review.entries[0].document, target.document)
     );
   if (!review.reviewId || !Number.isFinite(Date.parse(review.expiresAt)) || review.authority === 'local') return false;
@@ -130,6 +132,7 @@ function reviewMatches(review: PublicationReview, target: PublicationTarget, sou
       review.bookOutline === null &&
       review.entries.length === 1 &&
       review.entries[0]?.occurrenceId === null &&
+      'postId' in review.entries[0].document &&
       sameExact(review.entries[0].document, target.document)
     );
   const outline = review.bookOutline;
@@ -149,7 +152,7 @@ function reviewMatches(review: PublicationReview, target: PublicationTarget, sou
       return (
         chapter?.occurrenceId === row.placement.occurrenceId &&
         row.placement.target.kind === 'chapter' &&
-        sameExact(chapter.document, row.placement.target.document)
+        sameBookDocument(chapter.document, row.placement.target.document)
       );
     })
   )
@@ -189,7 +192,7 @@ function reviewMatches(review: PublicationReview, target: PublicationTarget, sou
     review.entries.length === target.chapters.length &&
     target.chapters.every((chapter, index) => {
       const entry = review.entries[index];
-      return entry?.occurrenceId === chapter.occurrenceId && sameExact(entry.document, chapter.document);
+      return entry?.occurrenceId === chapter.occurrenceId && sameBookDocument(entry.document, chapter.document);
     })
   );
 }
@@ -399,9 +402,11 @@ export class StudioController {
     structure = this.state.structure,
   ): readonly StudioDocument[] {
     if (!this.boundedBookCandidates || !structure) return items;
-    const retained = new Set([this.input.projectId, selectedPost]);
+    const retained = new Set([selectedPost]);
+    if (this.input.profile.kind === 'book' && !this.input.profile.manuscript) retained.add(this.input.projectId);
     for (const placement of structure.placements)
-      if (placement.target.kind === 'chapter') retained.add(placement.target.document.postId);
+      if (placement.target.kind === 'chapter' && 'postId' in placement.target.document)
+        retained.add(placement.target.document.postId);
     return items.filter((row) => retained.has(row.postId));
   }
   private edit(patch: Partial<WorkingDocument>) {
@@ -1108,7 +1113,7 @@ export class StudioController {
   };
   reviewPublication = () => this.prepareReview(false);
   reviewWithdrawal = () => this.prepareReview(true);
-  private prepareReview = async (withdrawal: boolean) => {
+  private prepareReview = async (withdrawal: boolean): Promise<boolean> => {
     const selected = this.state.selected;
     if (
       !this.canMutate() ||
@@ -1118,12 +1123,12 @@ export class StudioController {
       selected?.invalid ||
       selected?.uploading
     )
-      return;
+      return false;
     const target = withdrawal ? this.withdrawalTarget() : this.publicationTarget();
     const release = this.state.currentBookPublication;
-    if (!target || (withdrawal && !release)) return;
+    if (!target || (withdrawal && !release)) return false;
     this.patch({ review: null, published: null });
-    await this.run<PublicationReview>(
+    const prepared = await this.run<PublicationReview>(
       withdrawal ? 'withdraw-review' : 'review',
       async (signal) => {
         const result =
@@ -1153,6 +1158,7 @@ export class StudioController {
         if (current && sameTarget(current, target) && !this.state.selected?.dirty) this.patch({ review });
       },
     );
+    return prepared && this.state.review !== null;
   };
   cancelReview = () => {
     if (!this.canMutate()) return;
@@ -1208,7 +1214,8 @@ export class StudioController {
           ? entries.length === 1 &&
             entries[0]?.occurrenceId === null &&
             entries[0]?.title === attempt.review.entries[0]?.title &&
-            entries[0]?.document.postId === localTarget.postId &&
+            'postId' in entries[0].document &&
+            entries[0].document.postId === localTarget.postId &&
             !!result.value.readbackSelection &&
             result.value.readbackSelection.visibility === 'published' &&
             sameExact(entries[0].document, result.value.readbackSelection.revision.exact) &&
@@ -1219,7 +1226,7 @@ export class StudioController {
               return (
                 reviewed?.occurrenceId === entry.occurrenceId &&
                 reviewed.title === entry.title &&
-                sameExact(entry.document, reviewed.document)
+                sameBookDocument(entry.document, reviewed.document)
               );
             });
         if (result.value.state !== (attempt.review.withdrawal ? 'withdrawn' : 'published') || !validLocalReadback)
@@ -1228,7 +1235,8 @@ export class StudioController {
       },
       (published) => {
         this.publishAttempt = null;
-        const ids = new Set(published.entries.map((entry) => entry.document.postId));
+        // A Book release does not change the visibility of a reused discussion draft.
+        const publishedPost = attempt.review.target.kind === 'article' ? attempt.review.target.document.postId : null;
         this.complete(
           attempt.review.withdrawal
             ? 'withdrawn'
@@ -1245,7 +1253,7 @@ export class StudioController {
             documents: {
               ...this.state.documents,
               items: this.state.documents.items.map((row) =>
-                ids.has(row.postId) ? { ...row, state: 'published' } : row,
+                row.postId === publishedPost ? { ...row, state: 'published' } : row,
               ),
             },
             publications: {
