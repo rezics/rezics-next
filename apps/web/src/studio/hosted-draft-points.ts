@@ -41,7 +41,7 @@ export type HostedDraftPointState = HostedDraftCommandState<HostedDraftPointRequ
 export type DraftPointTransport = DraftCommandTransport & HostedDraftPointNative;
 type Options = Omit<
   DraftCommandOptions<HostedDraftPointRequest, DraftPointChoices>,
-  'choice' | 'prepare' | 'send' | 'refreshed' | 'selected' | 'native'
+  'choice' | 'prepare' | 'send' | 'refreshed' | 'selected' | 'keepPlacementTitle' | 'native'
 > &
   PointVersionReader & {
     native: DraftPointTransport;
@@ -99,6 +99,8 @@ export class HostedDraftPointVisit extends HostedDraftCommandVisit<HostedDraftPo
         versionHead: null,
         manuscript: null,
       },
+      // A repin changes the body. Its placement title may be localized independently of the Post.
+      keepPlacementTitle: (choice) => choice.kind === 'update',
       selected: (choice, _selection, head) => ({ ...choice, versionHead: head }),
       refreshed: (choice) => ({
         ...choice,
@@ -180,13 +182,17 @@ export class HostedDraftPointVisit extends HostedDraftCommandVisit<HostedDraftPo
     const placement = choice.kind === 'part' || choice.kind === 'chapter' || choice.kind === 'move';
     const manuscript =
       choice.update?.item.kind === 'chapter' && 'documentId' in choice.update.item.target && choice.kind === 'update';
+    const previous = this.state.choice.update?.item;
     const keepPost =
       choice.kind === this.state.choice.kind &&
       (choice.kind === 'chapter' ||
         (choice.kind === 'update' &&
           choice.update?.item.kind === 'chapter' &&
           !manuscript &&
-          choice.update.item.occurrenceId === this.state.choice.update?.item.occurrenceId));
+          previous?.kind === 'chapter' &&
+          choice.update.item.occurrenceId === previous.occurrenceId &&
+          choice.update.item.selectedLanguage === previous.selectedLanguage &&
+          sameHostedTarget(choice.update.item.target, previous.target)));
     if (!keepPost) {
       this.picker.close();
       this.picker.retainSelection(null);
