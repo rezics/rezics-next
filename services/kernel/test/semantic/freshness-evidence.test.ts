@@ -21,7 +21,7 @@ import {
   type SubjectRelationsPage,
 } from '../../src/semantic/links.ts';
 import { subjectReadEligibility } from '../../src/semantic/eligibility.ts';
-import { pendingMergeSources } from '../../src/semantic/link-freshness.ts';
+import { pendingMergeSources, waitForReleaseCardLinks } from '../../src/semantic/link-freshness.ts';
 import { mergeSubjects } from '../../src/semantic/merges.ts';
 import { moveMergePage } from '../../src/semantic/merge-moves.ts';
 import { createSubject } from '../../src/semantic/subject.ts';
@@ -253,12 +253,15 @@ for (const kind of ['links', 'relations'] as const) {
     const as = await actor('moderator');
     const observer = observeSql(pool);
     try {
+      // A two-second request reserves at most one second for this wait.
+      // Use the mounted test request budget so the real one-second proof
+      // expires before the query is released, inside the normal poll ceiling.
+      const deadline = Date.now() + TEST_REQUEST_DEADLINE_MS;
       const result = await held(
         observer,
         coverageSql,
         () =>
-          withRequestDeadline(Date.now() + DEFAULT_REQUEST_DEADLINE_MS, async () => {
-            const deadline = Date.now() + DEFAULT_REQUEST_DEADLINE_MS;
+          withRequestDeadline(deadline, async () => {
             const prepareAuthorization = () =>
               accessCheck(
                 access,
@@ -275,6 +278,7 @@ for (const kind of ['links', 'relations'] as const) {
                 property,
                 limit: 20,
                 release: bundledRelease,
+                deadline,
                 authorize: check,
                 prepareAuthorization,
                 seen: [holder.component],
@@ -358,6 +362,11 @@ test('pending inbound merge member retry prepares fresh primary and audience evi
     const members = [elsewhere.id, survivor, merged, merged, newId(elsewhere.route), 'invalid'];
     expect(await pendingMergeSources(pool, members)).toEqual([merged]);
     expect(observer.records.filter(({ statement }) => statement === pendingSql)).toHaveLength(1);
+    const releases = [elsewhere.id, survivor];
+    const seen = [target.component, elsewhere.component];
+    expect(await waitForReleaseCardLinks(pool, seen, releases, Date.now() + 300)).toBe(false);
+    await catchUp(part + 1);
+    expect(await waitForReleaseCardLinks(pool, seen, releases, Date.now() + 500)).toBe(true);
     const offset = observer.records.length;
     const result = await held(
       observer,
@@ -365,6 +374,8 @@ test('pending inbound merge member retry prepares fresh primary and audience evi
       () => call(`${target.id}/links?property=${encodeURIComponent(property)}`, 'moderator', target.component),
       async () => {
         await moveMergePage(pool, merged, survivor);
+        // The survivor has a pending outbound move even on an empty session.
+        expect(await waitForReleaseCardLinks(pool, [], releases, Date.now() + 300)).toBe(false);
         await catchUp(part);
       },
     );
@@ -609,12 +620,12 @@ test('a native relations retry cannot reuse a formerly allowed moderator audienc
   const as = await actor('moderator');
   const observer = observeSql(pool);
   try {
+    const deadline = Date.now() + TEST_REQUEST_DEADLINE_MS;
     const result = await held(
       observer,
       coverageSql,
       () =>
-        withRequestDeadline(Date.now() + DEFAULT_REQUEST_DEADLINE_MS, async () => {
-          const deadline = Date.now() + DEFAULT_REQUEST_DEADLINE_MS;
+        withRequestDeadline(deadline, async () => {
           const prepareAuthorization = () =>
             accessCheck(
               access,
@@ -631,6 +642,7 @@ test('a native relations retry cannot reuse a formerly allowed moderator audienc
               property,
               limit: 20,
               release: bundledRelease,
+              deadline,
               authorize: check,
               prepareAuthorization,
               seen: [holder.component],
@@ -643,7 +655,8 @@ test('a native relations retry cannot reuse a formerly allowed moderator audienc
       },
     );
     expect(result.relations).toHaveLength(0);
-    expect(result.count).toEqual({ value: 0, exact: true });
+    expect(result).not.toHaveProperty('count');
+    expect(result.next).toBeNull();
   } finally {
     await real.grant({ route: 0, id: GLOBAL_CONTEXT }, 'moderator', 'moderation:hide');
     await observer.close();

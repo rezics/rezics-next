@@ -3,6 +3,7 @@ import { bundledDigest } from '@rezics/definitions/bundled';
 import type { HttpResponse, StatementInput } from '../../../../specs/semantic-driver.ts';
 import {
   createReleasedDiscoveryFixture,
+  discoveryKey,
   discoveryStatement,
   type CreatedSubject,
   type ReleasedDiscoveryFixture,
@@ -45,7 +46,11 @@ test('native comparison composes exact public work membership, current release e
   const sparseMembership = await selected(sparse, named('schema:exampleOfWork', work.id));
   await selected(release, named('schema:gamePlatform', platform.id));
   await selected(release, named('schema:inLanguage', 'ja'));
-  const dateInput = named('schema:datePublished', { time: '+2004-10-00T00:00:00Z', precision: 10 });
+  const dateInput = named('schema:datePublished', {
+    time: '+2004-10-00T00:00:00Z',
+    precision: 10,
+    calendarmodel: 'http://www.wikidata.org/entity/Q1985727',
+  });
   const date = await selected(release, dateInput);
   await selected(release, named('schema:creativeWorkStatus', status.id));
   const producerInput = named('schema:producer', producer.id);
@@ -74,7 +79,17 @@ test('native comparison composes exact public work membership, current release e
   expect(card.membership.id).toBe(membership.candidate);
   expect(card.membership.property.id).toBe('schema:exampleOfWork');
   expect(card.membership.value.content).toBe(work.id);
-  expect(card.membership.references).toEqual(membershipInput.references);
+  expect(card.membership.references).toEqual([
+    {
+      hash: 'ea95ee58649fa1465e87b1c6a5946826a1a81067c1776aa38488d54ddcab73f8',
+      parts: [
+        {
+          property: { id: 'schema:url', data_type: 'url' },
+          value: membershipInput.references![0]!.parts[0]!.value,
+        },
+      ],
+    },
+  ]);
   expect(card.membership.rezics).toMatchObject({ release: bundledDigest });
   expect(card.fields['schema:gamePlatform']).toMatchObject({
     state: 'available',
@@ -84,7 +99,14 @@ test('native comparison composes exact public work membership, current release e
   expect(card.fields['schema:inLanguage'].statements[0].value.content).toBe('ja');
   expect(card.fields['schema:datePublished'].statements[0]).toMatchObject({
     id: date.candidate,
-    value: { type: 'value', content: { time: '+2004-10-00T00:00:00Z', precision: 10 } },
+    value: {
+      type: 'value',
+      content: {
+        time: '+2004-10-00T00:00:00Z',
+        precision: 10,
+        calendarmodel: 'http://www.wikidata.org/entity/Q1985727',
+      },
+    },
     references: dateInput.references,
   });
   expect(card.fields['schema:creativeWorkStatus'].statements[0].value.content).toBe(status.id);
@@ -126,7 +148,15 @@ test('native comparison composes exact public work membership, current release e
   expect(JSON.stringify(advice.viewerActions)).not.toMatch(/publish/i);
 
   await fixture.grant('steward', ['moderation:hide'], developer.id);
-  body(await fixture.request('steward', 'POST', `/v1/subjects/${developer.id}:hide`, { reason: 'Conceal target' }));
+  body(
+    await fixture.request(
+      'steward',
+      'POST',
+      `/v1/subjects/${developer.id}:hide`,
+      { reason: 'Conceal target' },
+      discoveryKey(),
+    ),
+  );
   await fixture.catchUp([developer]);
   const hidden = body(
     await fixture.request(

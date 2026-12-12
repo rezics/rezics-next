@@ -25,7 +25,7 @@ import { linkPageBinding } from './link-page-binding.ts';
 import { activeRelease, readRelease } from './definition-release-read.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { readItemTypes, readLinkTargetNames } from './public-subject-facts.ts';
-import { readRelated } from './related-subject-read.ts';
+import { loadRelatedIdentities } from './related-subject-read.ts';
 import { languageRanges } from './language.ts';
 import { holderFacts, holderKeys, labelOrderKey, readHolderKeys } from './link-keys.ts';
 import { factDataTypes, resolveItem, type Statement, type FactRow } from './item.ts';
@@ -1519,14 +1519,31 @@ async function currentRelationStatements(
 }
 
 /** Visible merged originals and the survivor each one redirects to; a hidden original names nothing. */
-async function relatedSurvivors(pool: Pool, ids: readonly string[]): Promise<Map<string, string>> {
+async function relatedSurvivors(pool: Pool, ids: readonly string[], deadline: number): Promise<Map<string, string>> {
   const subjects = ids.filter((id) => routeOf(id) !== null);
   const survivors = new Map<string, string>();
   if (subjects.length === 0) return survivors;
-  // The related resolver owns redirect reads: one batched read per call, through the same pool path as labels.
-  for (const [id, related] of Object.entries(await readRelated(pool, subjects)))
-    if (related.redirect) survivors.set(id, related.redirect);
-  return survivors;
+  // Keep both ends of a redirect on one snapshot. The authorized Summary
+  // reader owns the requested labels, so this probe only needs identity.
+  return withReadTransaction(
+    pool,
+    async (client) => {
+      const originals = await loadRelatedIdentities(client, subjects);
+      const pending = new Set<string>();
+      for (const { visibility, redirect } of originals.values())
+        if (visibility === 'visible' && redirect && !originals.has(redirect)) pending.add(redirect);
+      const targets = pending.size ? await loadRelatedIdentities(client, [...pending]) : originals;
+      for (const [id, { visibility, redirect }] of originals)
+        if (
+          visibility === 'visible' &&
+          redirect &&
+          (originals.get(redirect) ?? targets.get(redirect))?.visibility === 'visible'
+        )
+          survivors.set(id, redirect);
+      return survivors;
+    },
+    deadline,
+  );
 }
 
 function relationDateEligible(release: Release, property: string | null, context: string): boolean {
@@ -1954,7 +1971,7 @@ export async function listSubjectLinks(
         : []),
     ]),
   ].slice(0, 256);
-  const survivors = await relatedSurvivors(pool, relatedIds);
+  const survivors = await relatedSurvivors(pool, relatedIds, deadline);
   const summaryIds = [...new Set(relatedIds.map((id) => survivors.get(id) ?? id))];
   const summaries = summaryRelease
     ? await readSubjectSummaries(
@@ -2331,7 +2348,7 @@ export async function listSubjectRelations(
       ...currentRelations.flatMap((entry) => statementItems(entry.statement)),
     ]),
   ].slice(0, 256);
-  const survivors = await relatedSurvivors(pool, relatedIds);
+  const survivors = await relatedSurvivors(pool, relatedIds, deadline);
   const summaryIds = [...new Set(relatedIds.map((id) => survivors.get(id) ?? id))];
   const summaries = await readSubjectSummaries(
     {

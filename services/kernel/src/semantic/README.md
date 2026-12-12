@@ -287,7 +287,16 @@ Decision: compact relation facts use route, Subject, slot and statement key seek
 
 Decision: relation-growth fixtures validate full subjects against released Definitions with pointer-rich failures, pass statement-only fragments to `itemFacts`, and create their anchor through real Access authorization so native command-history evidence is bound; relation counts, read budgets and disclosure assertions stay unchanged.
 
-Related link and relation summaries retain the statement's original item key while using the authorized survivor summary and a one-hop `redirect` for visible merged subjects. The reader uses Semantic's existing `loadRelated` resolver; concealed and missing originals disclose no redirect.
+Related link and relation summaries retain the statement's original item key while using the authorized survivor
+summary and a one-hop `redirect` for visible merged Subjects. One `loadRelatedIdentities` read probes the requested
+keys. A second read on the same snapshot fetches only unseen redirect targets. A missing or concealed Subject at
+either end discloses no redirect. The summary reader alone loads display labels for the current audience.
+
+Graph links and ordinary lists use [one continuation binding](link-page-binding.ts). The signature covers the
+direction, Subject, Context, selected release, languages, property, type, filter and inverse qualifier selection.
+The next request rechecks live access. [Graph Context](../../test/semantic/graph-context.test.ts) tests accepted
+continuations and rejects a changed language. [Graph summaries](../../test/semantic/graph-summaries.test.ts)
+compare the native batch with the wrapped authorization path on the same 501 nodes and 500 edges.
 
 The derived read budget, SQL controls, byte inputs, partition checkouts and plan-evidence case are documented in
 [current-relations-cost.md](current-relations-cost.md). This source-level declaration does not claim native plan
@@ -1539,6 +1548,30 @@ Decision: work-release comparison scalar fields use the effective native slot se
 
 Decision: release-card scalar fields resolve selected candidate provenance through Semantic's native Source readers; a taken tuple withholds the whole field, while incomplete provenance marks only that field unavailable.
 
+For `GET /v1/subjects/{work}/links?property=schema:exampleOfWork`, readers compare up to 20 editions in
+the order returned by the authorized inverse page. A wider request still returns memberships and summaries,
+with `workReleaseCards.state` set to `unavailable`. Every card must match its current membership ID, property,
+work and summary. A pending merge in any selected edition or an uncovered caller checkpoint prevents the
+comparison from claiming freshness. The [poll](work-release-cards-coverage.sql) checks the common session
+cut once and probes each exact holder under the original request deadline.
+
+After binding the distinct holder homes on one native snapshot, Global comparisons address up to 20 × 12
+approved fields. Scalar slots use the selected Global batch, including compact and adopted facts. The
+[ordered relation lookup](work-release-card-relations.sql) keeps a separate 32-statement window and one
+lookahead per field. In a local Context the pending-range check, per-slot inheritance, suppression, rejection
+and replacement rules still apply. The projection is a locator only. Exact current relations are verified in
+batches of 500, scalar provenance in batches of 256, and target summaries with their own current authorization
+in batches of 256. A concealed target withholds its field. The 2 MiB response budget and evidence limits
+apply after canonical projection.
+
+[Mounted comparison visits](../../test/semantic/relation-page-summaries.test.ts) check 4, 16, 20, 21 and
+64 visible editions plus the direct work read. The growth checks use all 64 edition holders across four
+homes, first as ordinary inverse summaries at 4/16/64, then as available comparisons at 1/4/16. Both
+require constant statement count and at most linear row and block growth. The mixed 4/16/64 series retains
+raw costs and its classification separately because the API switches responses at 21.
+[Source withdrawal](../../test/semantic/work-release-cards-source-fence-native.test.ts) removes two fields
+while keeping the membership and allows independent evidence against the actual selection head.
+
 The pure copy-work request and result vocabulary lives in `copy-work-disclosure-contract.ts`; native dependencies and the Search evidence contract live in `copy-work-reader-port.ts`. `copy-work-application.ts` owns the reading operation and exposes compatibility facades for the existing read entry points. `composition/semantic-copy-work.ts` binds the Semantic native readers and Search evidence adapter, and `runtime-defaults.ts` installs that binding before serving requests. Native current relation, release, list, facet and work accounting implementations remain their owning producers. Direct tests of those public readers install the same application as the process runtime.
 
 `readCopyWorkDisclosure(deps, {identities, languages?})` is the native batch for
@@ -2598,7 +2631,11 @@ The global Context is inserted once by migration; native Context reads and disco
 
 - Touches: one index range on the anchor's partition (`s + 1` rows, or at most `4s + 1` under a type filter), one pending-merge index probe for the scanned holder ids, one counter probe, and the shared subject-summary reads for holders on the page. Type counts add a separate sample of at most 1,000 index rows.
 - Bound: rows O(s) (O(s + 1,000) with type counts), blocks O(s + log N), summary statements O(partitions touched), independent of in-degree. For i ≤ s returned holders, the summary fill adds O(i × (labels + 65)) rows and O(i × (labels + 65) log N) blocks in bounded per-partition reads; selected-cover costs are derived below. Access authorization retains its existing per-related-subject cost. Subjects without a visible summary are omitted without changing counts.
-- Growth check: `test/semantic/growth-inverse-pages.test.ts`: `an inverse page examines the same rows whatever the anchor's in-degree`.
+- [Incoming-credit checks](../../test/semantic/growth-current-credit-pages.test.ts) hold the unrelated catalogue
+  fixed while credited holders grow from 64 to 512 to 4,096. The [joint growth check](../../test/semantic/growth-inverse-pages.test.ts)
+  also adds 500 unrelated Books per holder. Both follow signed continuations to a 25-credit window and
+  compare canonical ids, order, current statement ids, roles and parts. One checks the first author page
+  and the other opens the translator midpoint at each scale.
 
 Each pending-merge poll addresses the distinct scanned holder IDs by their own route and partition in one
 bounded snapshot. The pending set is read again after a wait. It never supplies an authorization decision
@@ -2631,7 +2668,7 @@ Access and disclosure checks. See the [Global graph continuation test](../../tes
 
 - Touches: per changed statement, `1 + distinct values across both filter qualifiers` rows and their counters in the target partition. The stable row identity includes the filter value; the partial present-row index orders `(route, subject_id, context_id, property, filter_value, order_key, source_subject_id, statement_id)`.
 - Bound: O(changed statements × (1 + values of both qualifiers)) per event. Key changes enqueue paged re-emission, with O(page) work per relay step and O(degree) work spread across steps. Tombstones retain source revision and security revision so replay cannot resurrect removed rows or double-count them. Merge pages carry all keys and resume through the filter value and Context. Global adoption reconciles the Contexts registered for that slot in the holder command. It pages native defaults and overlay intent by 64 keys, shares both disclosed Global views, and deduplicates replacement candidate reads within each page. Contexts inheriting both views without rejection produce no sparse diff. The command still emits and enrolls actual affected link and Source records.
-- Growth check: `test/semantic/growth-inverse-pages.test.ts`: `links projection work grows with changed links and stays flat in in-degree`, three projection rows per changed statement (base, role and arc), a measured loop over 10, 100 and 500 changed links and an in-degree check at scales `[64, 512, 4096]`.
+- Growth check: `test/semantic/growth-inverse-projection.test.ts`: `links projection work grows with changed links and stays flat in in-degree`, three projection rows per changed statement (base, role and arc), a measured loop over 10, 100 and 500 changed links and an in-degree check at scales `[64, 512, 4096]`.
 
 ### Adopted contribution evidence
 

@@ -1,5 +1,8 @@
 import { afterAll, expect, test } from 'bun:test';
+import { createPool } from '../../src/database/pool.ts';
+import provenance from '../../src/semantic/scope-leaf-selection-provenance.sql';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { observeSql } from '../content/support/sql-observer.ts';
 import type { HttpResponse, StatementInput } from '../../../../specs/semantic-driver.ts';
 import {
   createReleasedDiscoveryFixture,
@@ -9,7 +12,14 @@ import {
   type ReleasedDiscoveryFixture,
 } from '../support/released-discovery.ts';
 
-const fixturePromise = createReleasedDiscoveryFixture({ version: 1 });
+let pool: ReturnType<typeof createPool>;
+const fixturePromise = createReleasedDiscoveryFixture({
+  version: 1,
+  kernelPool(url) {
+    pool = createPool(url);
+    return pool;
+  },
+});
 let fixture: ReleasedDiscoveryFixture;
 type Fact = Parameters<ReleasedDiscoveryFixture['adopt']>[1];
 type Decision = 'accept' | 'reject';
@@ -81,7 +91,7 @@ async function adopt(
     ),
   );
 }
-async function card(work: CreatedSubject, edition: CreatedSubject, context?: string) {
+async function comparisons(work: CreatedSubject, context?: string) {
   const query = new URLSearchParams({
     property: 'schema:exampleOfWork',
     limit: '20',
@@ -90,7 +100,10 @@ async function card(work: CreatedSubject, edition: CreatedSubject, context?: str
   });
   const result = body(await fixture.request('anonymous', 'GET', `/v1/subjects/${work.id}/links?${query}`));
   expect(result.workReleaseCards.state).toBe('available');
-  return (result.workReleaseCards.cards as Record<string, any>[]).find(({ subject }) => subject === edition.id)!;
+  return result.workReleaseCards.cards as Record<string, any>[];
+}
+async function card(work: CreatedSubject, edition: CreatedSubject, context?: string) {
+  return (await comparisons(work, context)).find(({ subject }) => subject === edition.id)!;
 }
 
 afterAll(async () => {
@@ -117,7 +130,31 @@ test('native edition cards use adopted scalars across rejection, replacement and
   await decide(edition, rejectedLanguage, GLOBAL_CONTEXT, 'reject', null);
   await fixture.catchUp([work, edition, compact]);
 
-  const rejected = await card(work, edition);
+  const observer = observeSql(pool);
+  const cards = await comparisons(work).finally(() => observer.close());
+  const rejected = cards.find(({ subject }) => subject === edition.id)!;
+  const compactCard = cards.find(({ subject }) => subject === compact.id)!;
+  const evidence = cards.flatMap(({ fields }) =>
+    ['schema:inLanguage', 'schema:datePublished'].map((property) => fields[property].statements[0].id as string),
+  );
+  expect(new Set(evidence).size).toBe(4);
+  const probes = observer.records.flatMap(({ statement, parameters }) => {
+    if (statement !== provenance.sql) return [];
+    const keys = parameters[provenance.params.indexOf('candidates')];
+    if (!Array.isArray(keys)) throw new Error('Expected exact provenance keys');
+    return keys.some((id) => evidence.includes(id)) ? [keys] : [];
+  });
+  console.info(
+    'character-cardproof',
+    JSON.stringify({ statements: observer.records.length, batches: probes.map((keys) => keys.length) }),
+  );
+  // Summary dates and complete cards are assembled on separate authorized
+  // snapshots. Each proves exactly its own keys, including the shared dates.
+  const dates = cards.map(({ fields }) => fields['schema:datePublished'].statements[0].id as string);
+  expect(probes).toHaveLength(2);
+  expect(probes[0]!.toSorted()).toEqual(dates.toSorted());
+  expect(probes[1]!.toSorted()).toEqual(evidence.toSorted());
+  expect(compactCard.fields['schema:inLanguage'].statements[0].value.content).toBe('fr');
   expect(rejected.membership.id).toBe(membership.candidate);
   expect(rejected.fields['schema:datePublished'].statements.map(({ id, rank }: any) => [id, rank])).toEqual([
     [selectedDate.candidate, 'normal'],
