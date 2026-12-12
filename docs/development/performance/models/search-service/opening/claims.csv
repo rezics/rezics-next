@@ -1,0 +1,10 @@
+sample,outcome,starts,normal_s,lease_s,calls
+low,other_200,5,3.4373,7.2023,3006
+low,retained,54,11.1397,9.4947,2463
+low,failed,8,1.5567,1.2741,326
+full,retained,163,186.2709,148.4698,7869
+full,failed,48,49.0897,34.0124,1713
+full,other_200,3,2.8746,2.8068,158
+roles,retained,377,109.8153,108.5411,18164
+roles,failed,284,58.1054,45.0469,11245
+roles,other_200,12,5.9004,6.3597,1107

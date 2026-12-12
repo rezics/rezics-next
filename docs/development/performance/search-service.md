@@ -41,6 +41,33 @@ Use the larger lower bound. This grants perfectly compatible actors, cursors and
 free followers, fixed arrivals and no replays. At the low price, 352/572 of 18.30
 still costs 11.26 slots. Sharing one execution cannot fund the proposed second page.
 
+## How much time remains after opening a Search page?
+
+In the four archived A writer-role controls, [673 listener attempts](models/search-service/opening/claims.csv)
+registered the first-page claim statement. Of these, 377 retained a completed first window,
+284 failed and 12 returned 200 outside that cohort. The two excluded groups still consumed
+58.11 and 5.90 Normal permit-seconds. The [enrollment record](models/search-service/opening/rosters.csv)
+shows 457 enrolled first uses in those 377 windows. Score complete visits at the issuer,
+including all failures and unissued work. The following question concerns only the price
+of a retained leader.
+
+| Listener clock on 377 retained starts | Min ms | p50 / p95 / p99 ms | Within 100 ms |
+| --- | ---: | --- | ---: |
+| Entry to confirmation | 92 | 282 / 800 / 1,146 | 5 |
+| Set capture and query intervals to zero | 36 | 140 / 485 / 870 | 138 |
+| Keep only the time after the cards open | 29 | 117 / 349 / 510 | 165 |
+
+The five [wall-clock markers](models/search-service/opening/wall.csv) identify the same
+attempt by unique listener timestamp. For charged work intersect the corresponding
+[stages](models/search-service/opening/stages.csv) with the actual permit intervals.
+Exclude 28 mixed-clock inversions from that calculation alone. On 268 first-attempt
+grants, the post-card cost was at least 30.11 ms, median 119.91. On 81 retried grants
+it was at least 30.63 ms, median 96.33. None could fit 26 ms even with a free opening
+and fixed remaining costs. The low-offer [statement breakdown](models/search-service/opening/statements.csv)
+independently shows at least 43 submissions per retained leader. Measure the closing
+owner checks and final retention together. Do not reuse an old presentation, a missing
+hit, a previous viewer's answer or an opening snapshot as closing evidence.
+
 ## A price to reject before building
 
 Charge 0.90 Detail, 0.15 Search and 0.10 Create per offered original including linked
@@ -85,6 +112,53 @@ per birth instead of two exhaust the device allowance. Another 0.25% of visits a
 the slow continuation price exhausts Normal capacity. Group fill, queue tails and the
 final completion boundary can break the offer even inside this screen.
 
+### When a faster opening produces more groups
+
+For a compatible scoped rank with one visible card, a stable first page and m members,
+charge the following partial reservations. These are logical owner units. They omit
+other history, hit and keyword verification, parts of START and FINAL, retries, workers
+and retirement. They cannot be converted to database reads or commits one for one.
+
+| Reservation | Points | Input keys | Writes |
+| --- | ---: | ---: | ---: |
+| [Attachment and claim](../../../services/kernel/src/semantic/public-filter-source-binding.ts) | 58 + 19 | 80 + 26 | 2 + 1 |
+| [Single adoption](../../../services/kernel/src/search/public-filter-custody.ts) | 27 | 44 | 5 |
+| [Plan and engine](../../../services/kernel/src/search/public-filter-consumer.ts) | 8 + 13 | 18 + 31 | 1 + 4 |
+| Current disclosure, stable cut, complete window and retention | 5m + 35 | 5m + 57 + (m − 1) | 5 |
+
+For G groups and S originals per second this costs 160G + 5S points, 255G + 6S
+input keys and 18G writes. At 150 originals/s even groups of eight pay 3,750 points
+and 337.5 write units per second before omitted work. Only identical current requests
+can enroll. A private response never serves a different reader. Compare the general
+[duplicate-call model](https://pkg.go.dev/golang.org/x/sync/singleflight) with the
+[privacy boundary on collapsed requests](https://www.fastly.com/documentation/guides/concepts/edge-state/cache/request-collapsing/).
+Our [enrollment](../../../services/kernel/src/search/http/stock-book-rank-openings.ts)
+still needs each reader's deadline, native preparation and cursor.
+
+Use the same exact slots and listener split as above. A founder can cover an arrival
+only while the enrollment window is open and no more than six other matches intervened.
+Possible covering founders are mutually exclusive. Sum their probabilities, including
+the conditional binomial count of intervening matches, then charge each uncovered
+arrival as a new founder. Use 26 ms of active work and charge any full wait separately.
+
+| Search/s | Window ms | Compatible shapes | Expected groups/s | Device demand | Maximum active ms |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 150 | 0 | 1 | 150.00 | 95.39% | 24.90 |
+| 150 | 40 | 1 | 42.80 | 76.59% | 50.54 |
+| 150 | 40 | 2 equal | 66.54 | 80.75% | 17.72 |
+| 157.5 | 26 | 1 | 55.48 | 81.95% | 25.66 |
+| 157.5 | 40 | 1 | 39.31 | 79.11% | 33.32 |
+| 157.5 | 40 | 2 equal | 62.86 | 83.24% | 5.57 |
+
+The [resource calculation](models/search-service/opening/frontier.csv) charges each
+extra group 1,599 µs of lifecycle I/O plus 155.23 µs of foreground misses and renewal.
+At 157.5/s the 80% ceiling permits only 44.37 groups/s. A 40 ms span can tolerate about
+[3.43% isolated queries](models/search-service/opening/fragmentation.csv) if all
+others have one shape. This is a workload sensitivity. There is no 40 ms delay in
+production. No extension of a sealed roster, delay beyond an original deadline or
+weaker withdrawal check is permitted. First reduce the cost of serving and closing
+one current group. Then price grouping and publication against the same physical budget.
+
 ## Publication and freshness can reject the design
 
 The [416 ordinary intervals](models/search-service/first/publication.csv) at six
@@ -106,4 +180,6 @@ originals, weaker authorization or an exhausted independent allowance.
 To reproduce from `models/search-service`, run `python3 first/price.py CONTROL` and
 `python3 continuation/cohorts.py CONTROL` on the retained `32c29d0` archives. Run
 `python3 first/screen.py` before `python3 continuation/hurdles.py` for the conditional
-tables. These reductions write only aggregates beside the scripts.
+tables. Run `python3 opening/ledger.py CONTROL` for the archived intervals and
+`python3 opening/frontier.py` for the group calculation. These reductions write only
+aggregates beside the scripts.

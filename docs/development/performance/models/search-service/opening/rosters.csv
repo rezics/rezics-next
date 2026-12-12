@@ -1,0 +1,9 @@
+arm,first_starts,inventory,enrolled,mean_seats,issuer_first
+low,54,54,54,1.0,54
+candidate,56,56,413,7.375,413
+control,57,57,444,7.7895,444
+control2,50,50,386,7.72,386
+writerA,85,85,101,1.1882,101
+writerB,107,107,125,1.1682,125
+writerBr,90,90,118,1.3111,118
+writerAr,95,95,113,1.1895,113
