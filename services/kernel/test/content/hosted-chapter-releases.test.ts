@@ -252,11 +252,8 @@ test('only activation releases a prepared language and exact reader authorizatio
     },
     200,
   );
-  const consent = await f.native.command(
-    '/v1/posts/' + target.postId + ':issueRevisionDisclosure',
-    { catalogueId: a.work.catalogueId, target },
-    200,
-  );
+  const grant = { catalogueId: a.work.catalogueId, target };
+  const consent = await f.native.command('/v1/posts/' + target.postId + ':issueRevisionDisclosure', grant, 200);
   const stageId = a.nextId();
   const stage = a.path + '/publicationPreparations/' + stageId;
   let preparation = await f.native.command(
@@ -309,7 +306,7 @@ test('only activation releases a prepared language and exact reader authorizatio
   })();
   await f.native.command(
     '/v1/posts/' + target.postId + ':revokeRevisionDisclosure',
-    { disclosureId: consent.disclosureId },
+    { ...grant, disclosureId: consent.disclosureId },
     200,
   );
   expect((await page([work])).items).toEqual([]);

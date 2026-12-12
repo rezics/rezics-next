@@ -550,11 +550,8 @@ test('mixed authority pages resume after a manuscript and restart if exact Post 
   }
   const source = await f.native.thread('draft');
   const target = f.target(source);
-  const consent = await f.native.command(
-    `/v1/posts/${source.firstPost.id}:issueRevisionDisclosure`,
-    { catalogueId, target },
-    200,
-  );
+  const grant = { catalogueId, target };
+  const consent = await f.native.command(`/v1/posts/${target.postId}:issueRevisionDisclosure`, grant, 200);
   placements.push({
     occurrenceId: book.newId(),
     parentId: null,
@@ -592,8 +589,8 @@ test('mixed authority pages resume after a manuscript and restart if exact Post 
   });
   expect(await step('advanceActivation')).toMatchObject({ state: 'ready', checkedTargetCount: '21' });
   await f.native.command(
-    `/v1/posts/${source.firstPost.id}:revokeRevisionDisclosure`,
-    { disclosureId: consent.disclosureId },
+    `/v1/posts/${target.postId}:revokeRevisionDisclosure`,
+    { ...grant, disclosureId: consent.disclosureId },
     200,
   );
   expect((await step('activate')).state).toBe('restart');
@@ -602,7 +599,7 @@ test('mixed authority pages resume after a manuscript and restart if exact Post 
   expect(refused.status).toBe(412);
   expect(refused.value.reason).toBe('chapter_not_eligible');
   expect(await selectedRelease(catalogueId)).toBe(published.revisionId);
-  await f.native.command(`/v1/posts/${source.firstPost.id}:issueRevisionDisclosure`, { catalogueId, target }, 200);
+  await f.native.command(`/v1/posts/${target.postId}:issueRevisionDisclosure`, grant, 200);
   expect((await step('advanceActivation')).state).toBe('ready');
   // Consent renewal invalidated the pass vector. The next complete pass can publish.
   expect((await step('activate')).state).toBe('restart');

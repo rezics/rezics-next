@@ -65,25 +65,26 @@ async function draft(source: 'manuscript' | 'post', count: number) {
     'PUT',
     opening.revisionId,
   );
+  const grant = { catalogueId, target: hidden };
   const consent =
-    'postId' in hidden
-      ? await native.command(`/v1/posts/${hidden.postId}:issueRevisionDisclosure`, { catalogueId, target: hidden }, 200)
-      : null;
+    'postId' in hidden ? await native.command(`/v1/posts/${hidden.postId}:issueRevisionDisclosure`, grant, 200) : null;
   async function deny(mode: 'public' | 'hard') {
     if ('postId' in hidden) {
       await native.command(
         `/v1/posts/${hidden.postId}:revokeRevisionDisclosure`,
-        { disclosureId: consent!.disclosureId },
+        { ...grant, disclosureId: consent!.disclosureId },
         200,
       );
       return;
     }
     const { pool, system } = native;
+    const deadline = Date.now() + 10_000;
+    const moderator = await native.authenticate('moderator', deadline);
     await restrictManuscript(
       { pool, access: system.access, routeKey: system.routeKey, clock: () => new Date() },
-      system.actors.moderator.actor,
+      moderator,
       { documentId: hidden.documentId, revisionId: hidden.revisionId, mode, reason: 'Withhold this translation' },
-      { idempotencyKey: crypto.randomUUID(), requestId: crypto.randomUUID(), deadline: Date.now() + 10_000 },
+      { idempotencyKey: crypto.randomUUID(), requestId: crypto.randomUUID(), deadline },
     );
   }
   return { path, newId, base, occurrenceId, head: second.revisionId, visible, deny };
@@ -192,11 +193,8 @@ test('Updated hides the last revoked occurrence in an empty release window witho
       target: position === 0 ? visible : hidden,
     })),
   });
-  const grant = await native.command(
-    `/v1/posts/${hidden.postId}:issueRevisionDisclosure`,
-    { catalogueId, target: hidden },
-    200,
-  );
+  const grant = { catalogueId, target: hidden };
+  const consent = await native.command(`/v1/posts/${hidden.postId}:issueRevisionDisclosure`, grant, 200);
   await native.command(
     `/v1/hostedCatalogues/${catalogueId}:publish`,
     { expectedRevisionId: created.revisionId, expectedPublicationId: null, occurrenceIds: ids },
@@ -204,7 +202,7 @@ test('Updated hides the last revoked occurrence in an empty release window witho
   );
   await native.command(
     `/v1/posts/${hidden.postId}:revokeRevisionDisclosure`,
-    { disclosureId: grant.disclosureId },
+    { ...grant, disclosureId: consent.disclosureId },
     200,
   );
   const works = [{ workId: subject.id, catalogueId, editionId: null, language: null }];

@@ -284,12 +284,12 @@ test('native point HTTP publishes, replaces and reads only exact ordered Book se
     routeKey: f.native.system.routeKey,
     clock: () => new Date(),
   };
-  const issue = commandContext();
+  const issueContext = commandContext();
   const consent = await issueRevisionDisclosure(
     contentDependencies,
-    await f.native.authenticate('author', issue.deadline),
+    await f.native.authenticate('author', issueContext.deadline),
     { catalogueId: f.catalogueId, target: privateTarget },
-    issue,
+    issueContext,
   );
   const privateAfterConsent = await f.native.call(
     'GET',
@@ -445,12 +445,12 @@ test('native point HTTP publishes, replaces and reads only exact ordered Book se
   });
   expect(otherBookRead.value.document).toBeNull();
 
-  const revoke = commandContext();
+  const revokeContext = commandContext();
   await revokeRevisionDisclosure(
     contentDependencies,
-    await f.native.authenticate('author', revoke.deadline),
+    await f.native.authenticate('author', revokeContext.deadline),
     { disclosureId: consent.value.disclosureId },
-    revoke,
+    revokeContext,
   );
   for (const occurrenceId of [privateC.occurrenceId, privateC2.occurrenceId]) {
     const revoked = await f.native.call(
