@@ -76,6 +76,10 @@ self-review were refused. An independent authorized reviewer reversed the decisi
 became readable again and the resolved appeal left the active queue. The reporter's final receipt matched
 the original report and kept the private decision and appeal statements hidden.
 
+That case restored a published Post. Subsequent changes in `8455a66801ef3` and `885a9cd011ffe` preserve the
+prior visibility and independent holds for a whole Post or Thread. Their draft, protected and overlapping
+decision paths have source review only.
+
 ### CI-READ-01 · Exact quotation return · verified
 
 Phone touch and desktop keyboard passed the second of two identical phrases across chapters on published
@@ -184,9 +188,20 @@ fixture gate, language selection, Collection accounting and a short review batch
 includes the repairs, exact serial starts, a positive Edition case and sparse review preparation.
 The [Web cases](../../apps/web/tests/zone-book-page.test.tsx) now cover chart evidence, individual
 filter removal and persisted return. `66b5e74a987e6` drops an expired opening cursor from new return
-links. These latest changes are untested. A source review of the combined client and OpenAPI in
-`349aee5ff3812` found selection and classification fields. A complete mounted visitor journey,
-withdrawal and return remain unverified.
+links. The combined client and OpenAPI in `349aee5ff3812` include selection and classification fields.
+
+On `9907c8ea50720`, managed A `mxkb8yl7-1f11170f` passed the [configured Books
+case](../../apps/web/tests/native/books-zone-catalogue.host.test.ts) in 60.655 seconds. The owner saved a
+private Zone. Anonymous access returned 404 and the owner without source admission received 403. Once the two
+Books reached the current type publication, the admitted owner opened Works. At 390 × 844, a shared keyword
+returned both Books and adding the genre narrowed the list to one. The page matched both native selections.
+An out-of-scope Subject was refused. The selected Book opened in a second tab with its canonical Subject
+address. The owner returned to the filtered list with focus on the same Book, reloaded and cleared the
+filters to recover both rows.
+
+The result covers this owner and configuration. An independent visitor, withdrawal between reads and a sparse
+continuation still need their own observations. The subsequent shared filter observation and spillover
+handling in `f39978693156b` have source review only.
 
 ### CI-GROWTH-01 · Open Check-in for the current Space · verified
 
