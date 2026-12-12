@@ -94,9 +94,12 @@ const Route = getRouteApi('/threads/$id_/$slug');
 export function ThreadRouteError(props: ErrorComponentProps) {
   const { id } = Route.useParams();
   const { placeReturn } = Route.useSearch();
+  // A replacement credential can retire the first load before any page has been admitted.
+  const loaded = Route.useLoaderData();
   if (
-    props.error instanceof ThreadPageCallerRetired ||
-    (props.error instanceof Error && props.error.name === 'CancelledError')
+    loaded &&
+    (props.error instanceof ThreadPageCallerRetired ||
+      (props.error instanceof Error && props.error.name === 'CancelledError'))
   )
     return <ThreadPage />;
   return isThreadPageCursorError(props.error) ? (

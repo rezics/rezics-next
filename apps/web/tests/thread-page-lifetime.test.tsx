@@ -648,6 +648,8 @@ test('an original pending private route read cannot publish after same-account c
         .find({ queryKey: threadPageQuery(threadId, undefined, 'session', slug).queryKey, exact: true }),
     ).toBeUndefined();
     expectPrivatePageHidden(page.host);
+    expect(page.host.textContent).toContain(m.error_heading());
+    expect(page.host.textContent).not.toContain('TypeError');
   } finally {
     await page.dispose();
   }
