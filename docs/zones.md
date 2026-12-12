@@ -152,11 +152,13 @@ continuation says only that this page has no visible Zones. This list does not e
 grants or act as public discovery. Open links to the independently authorized current `/zones/{id}` reader.
 The active title and Configure open the same editor. Each active row shows visibility and counts only the
 pages in the disclosed navigation. A page in navigation can still depend on an unavailable source.
-On narrow screens row actions follow the name. Trash omits reader and editor links. Creation and
-configuration both link back to My Zones through the existing departure guards.
+On narrow screens row actions follow the name. Trash omits reader and editor links. Signed-in owners can
+open My Zones from Account tools and Create Zone from the shell’s Create menu or the owner directory.
+Only Create Zone is current on the creation route. Creation and configuration both link back to My Zones
+through the existing departure guards. Staying keeps the draft and returns focus to the initiating control.
 
-Before creation the starter picker shows Home and the selected starter’s exact page paths in order, using only
-the bundled definitions. These paths are an outline. Opening saved pages still requires a confirmed creation
+Before the name fields, the starter picker announces Home and the selected starter’s exact page paths in order,
+using only the bundled definitions. These paths are an outline. Opening saved pages still requires a confirmed creation
 and an independent reader check. Changing starters keeps authored names and translations. Duplicating an
 owned layout keeps its source revision and starts with empty names, without a starter choice.
 

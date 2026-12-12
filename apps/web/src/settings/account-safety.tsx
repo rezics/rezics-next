@@ -30,6 +30,7 @@ import {
   useManagedSessionReader,
   type ManagedReaderCurrent,
 } from './managed-session-reader';
+import { useSettingsNavigationOwner } from './reading-navigation';
 import { useSettingsAmbient } from './adapters/ambient-view.tsx';
 import { preferenceRetryDeadline, usePreferenceRetry } from './preference-failure-retry';
 import { useAccounts } from './managed-account-capabilities';
@@ -229,6 +230,7 @@ function AccountSignOut({
   id: string;
   actionClass: string;
 }) {
+  const navigation = useSettingsNavigationOwner();
   const [phase, setPhase] = useState<'idle' | 'csrf' | 'failed' | 'uncertain'>('idle');
   const [recovering, setRecovering] = useState(false);
   const locked = useRef(false);
@@ -241,6 +243,7 @@ function AccountSignOut({
   const unavailable = !props.csrfToken || phase === 'csrf';
   const recover = async () => {
     if (recovering || !isCurrent()) return;
+    navigation?.cancelSignOut();
     const token = ++attempt.current;
     setRecovering(true);
     try {
@@ -290,8 +293,10 @@ function AccountSignOut({
           setPhase('uncertain');
           try {
             // Keep the browser's ordinary POST/redirect, including the no-JavaScript fallback.
+            navigation?.beginSignOut();
             HTMLFormElement.prototype.submit.call(event.currentTarget);
           } catch {
+            navigation?.cancelSignOut();
             setPhase('failed');
           }
         }}

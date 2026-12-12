@@ -21,30 +21,66 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+// The server shows the decision before the current visitor and order.create admission resolve.
+// A change of viewer can replace the button, so always operate on the live decision.
+async function readyToBuy(view: ReturnType<typeof within>) {
+  return waitFor(async () => {
+    const buy = view.getByRole('button', { name: m.offer_buy() });
+    await expect(buy).toBeVisible();
+    await expect(buy).toBeEnabled();
+    await expect(buy).not.toHaveStyle({ pointerEvents: 'none' });
+    return buy;
+  });
+}
+
+async function reviewOffer(context: { canvasElement: HTMLElement }, verify = offerPageReady) {
+  const view = within(await within(context.canvasElement).findByRole('main'));
+  const buy = await readyToBuy(view);
+  await verify(context);
+  const subject = view.getByRole('link', { name: m.order_open_subject() });
+  const title = view.getByRole('heading', { level: 1 });
+  const cover = view.getByRole('link', { name: title.textContent! });
+  await expect(subject).toHaveAttribute('href', cover.getAttribute('href'));
+  const terms = view.getByRole('heading', { name: m.benefit_heading() });
+  await expect(Boolean(terms.compareDocumentPosition(buy) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+  return view;
+}
+
 export const SignedIn: Story = {
   beforeEach: prepareMappedOffer,
   name: 'Buyer',
-  play: offerPageReady,
+  async play(context) {
+    await reviewOffer(context);
+  },
   render: () => <PageStory visitor="Signed In" path={pagePaths['offer']} />,
 };
 export const SignedOut: Story = {
   beforeEach: prepareMappedOffer,
   name: 'Signed out',
-  play: offerPageReady,
+  async play(context) {
+    await reviewOffer(context);
+  },
   render: () => <PageStory visitor="Signed Out" path={pagePaths['offer']} />,
 };
 export const LongCjkTitle: Story = {
   name: 'Long CJK Title',
   beforeEach: prepareMappedOffer,
   play: async (context) => {
-    await offerCjkReady(context);
-    const view = within(await within(context.canvasElement).findByRole('main'));
+    const view = await reviewOffer(context, offerCjkReady);
     const opener = view.getByRole('button', { name: m.offer_full_titles() });
     opener.focus();
     await userEvent.keyboard('{Enter}');
     const titles = await view.findByRole('dialog', { name: m.offer_full_titles() });
     await expect(within(titles).getByText(longOffer.offer.title, { exact: false })).toBeVisible();
-    await userEvent.keyboard('{Escape}');
+    const close = within(titles).getByRole('button', { name: m.library_destination_close() });
+    await expect(close).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(opener).toHaveFocus());
+    // Exercise the same native cancel event as Escape. An untrusted key cannot dismiss a modal.
+    await userEvent.keyboard('{Enter}');
+    const reopened = await view.findByRole('dialog', { name: m.offer_full_titles() });
+    (reopened as HTMLDialogElement).requestClose();
     await waitFor(() => expect(opener).toHaveFocus());
     await expect(view.getByRole('button', { name: m.offer_buy() })).toBeEnabled();
   },
@@ -72,8 +108,7 @@ export const KernelUnavailable: Story = {
     try {
       const main = await within(canvasElement).findByRole('main');
       const view = within(main);
-      const buy = await view.findByRole('button', { name: m.offer_buy() });
-      await waitFor(() => expect(buy).toBeEnabled());
+      const buy = await readyToBuy(view);
       await userEvent.click(buy);
       await view.findByText(m.offer_retry_note());
       await view.findByRole('button', { name: m.offer_retry() });
@@ -105,8 +140,7 @@ export const TermsChanged: Story = {
     }) as typeof window.fetch;
     try {
       const view = within(await within(canvasElement).findByRole('main'));
-      const buy = await view.findByRole('button', { name: m.offer_buy() });
-      await waitFor(() => expect(buy).toBeEnabled());
+      const buy = await readyToBuy(view);
       buy.focus();
       await userEvent.keyboard('{Enter}');
       const message = await view.findByText(m.offer_terms_changed());
@@ -134,14 +168,23 @@ export const MappedFixedEdition: Story = {
     await canvas.findByRole('heading', { name: m.benefit_heading() });
     await canvas.findByText('CC-BY-SA-4.0');
     await expect(canvas.queryByRole('link', { name: m.benefit_open_reader() })).toBeNull();
-    const buy = await canvas.findByRole('button', { name: m.offer_buy() });
-    await waitFor(async () => expect(buy).toBeEnabled());
+    const buy = await readyToBuy(canvas);
     const decision = within(buy.closest('section')!);
     await expect(decision.getByText(m.offer_price())).toBeVisible();
     await expect(canvas.getByText(m.benefit_acquisition())).toBeVisible();
     await expect(canvas.getByText(m.benefit_fixed_version())).toBeVisible();
     const terms = canvas.getByRole('heading', { name: m.benefit_heading() });
     await expect(Boolean(terms.compareDocumentPosition(buy) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    const amounts = decision.getByText(m.subject_choice_money_references(), { selector: 'summary' });
+    buy.focus();
+    await userEvent.tab();
+    await expect(amounts).toHaveFocus();
+    await userEvent.click(amounts);
+    await expect(amounts.closest('details')).toHaveAttribute('open');
+    await userEvent.click(amounts);
+    await expect(amounts.closest('details')).not.toHaveAttribute('open');
+    await userEvent.tab({ shift: true });
+    await expect(buy).toHaveFocus();
   },
 };
 
@@ -167,13 +210,7 @@ function recoveryStory(problem: (typeof acquisitionProblems)[keyof typeof acquis
           async () => {
             await pageReady({ canvasElement });
             const view = within(within(canvasElement).getByRole('main'));
-            const buy = await view.findByRole('button', { name: m.offer_buy() });
-            // Presence precedes session/exposure hydration; the real control owns readiness.
-            await waitFor(async () => {
-              await expect(buy).toBeVisible();
-              await expect(buy).toBeEnabled();
-              await expect(buy).not.toHaveStyle({ pointerEvents: 'none' });
-            });
+            const buy = await readyToBuy(view);
             await expect(starts).toBe(0);
             await userEvent.click(buy);
             const owned = problem.code === 'benefit_already_owned';

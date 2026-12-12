@@ -66,7 +66,7 @@ function UnavailableExactRoute() {
       <ExactRevisionView
         identity={{ postId, revisionId }}
         page={{ state: 'unavailable', status: 404 }}
-        {...(returnTarget ? { historyReturn: returnTarget } : {})}
+        {...(historyReturn ? { historyReturn: returnTarget ?? null } : {})}
       />
     </main>
   );

@@ -479,7 +479,9 @@ export const SwitchReaders: Story = {
     await userEvent.click(await page.findByRole('link', { name: /^Tuesday readers/ }));
     await userEvent.click(await page.findByRole('button', { name: m.messaging_chat_retry_message() }));
     await waitFor(() => expect(page.queryByRole('button', { name: m.messaging_chat_retry_message() })).toBeNull());
+    const reader = page.getByRole('group', { name: 'Tuesday readers' });
     const panel = page.getByRole('region', { name: m.messaging_chat_history_label() });
+    await expect(reader).toContainElement(panel);
     await within(panel).findByText(retryBody);
   },
 };
@@ -499,6 +501,7 @@ export const NoMembership: Story = {
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
     await page.findByRole('heading', { name: m.messaging_page_denied() });
+    await expect(page.queryByRole('region', { name: m.messaging_chat_history_label() })).toBeNull();
     await expect(page.queryByRole('textbox')).toBeNull();
     await expect(page.queryByRole('button', { name: m.messaging_page_leave() })).toBeNull();
   },

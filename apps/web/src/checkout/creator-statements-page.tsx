@@ -118,7 +118,11 @@ export function StatementNotice({
 export function StatementPayment({ statement, locale }: { statement: CreatorStatement; locale: string }) {
   return (
     <section className="min-w-0 space-y-3 border-t border-border pt-5" aria-labelledby="statement-payment">
-      <h2 id="statement-payment" tabIndex={-1} className="scroll-mt-24 text-lg font-semibold">
+      <h2
+        id="statement-payment"
+        tabIndex={-1}
+        className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] text-lg font-semibold"
+      >
         {m.statements_payment_heading()}
       </h2>
       <p>{statement.state === 'paid' ? m.statements_paid() : m.statements_open()}</p>

@@ -208,6 +208,7 @@ async function readSearch(
     languages,
     hasSearch,
     body,
+    bookRequest,
     filteredBookRequest,
     kernel,
     sendSearch,
@@ -249,6 +250,7 @@ async function assemblePage(
     languages,
     hasSearch,
     body,
+    bookRequest,
     filteredBookRequest,
     kernel,
     sendSearch,
@@ -260,6 +262,7 @@ async function assemblePage(
     languages: string[];
     hasSearch: boolean;
     body: ReturnType<typeof scopedRefinementRequests>['search'] | undefined;
+    bookRequest: ReturnType<typeof bookCatalogueSearchRequest>;
     filteredBookRequest?: ReturnType<typeof scopedRefinementRequests>['search'] | undefined;
     kernel: () => KernelClient;
     sendSearch: Parameters<typeof readSearchOutcome>[1];
@@ -334,10 +337,14 @@ async function assemblePage(
   const outcome = await searchPromise;
   const result = hasSearch && outcome && 'result' in outcome ? outcome.result : undefined;
   const discovery = outcome && 'discovery' in outcome ? outcome.discovery : undefined;
+  // A successful exact catalogue read is Subject-only. Expose its released fields for on-demand
+  // refinement without an extra read on entry or inferring coverage for mixed discovery.
+  const bookCatalogue = Boolean(bookRequest && result && knownType);
+  const executedFilter = bookRequest?.filter ?? body?.filter;
   const applicability =
     discovery?.status === 'ready'
       ? discovery.page.applicability
-      : (realmCatalogue || data.geo) && outcome?.recovery.status === 'ready'
+      : (bookCatalogue || realmCatalogue || data.geo) && outcome?.recovery.status === 'ready'
         ? ({ type: 'all', statement: 'all' } satisfies RefinementApplicability)
         : undefined;
   const requestedFacets = applicableRefinementProperties(orderedFacets, applicability)
@@ -436,7 +443,7 @@ async function assemblePage(
               source: data.resourceScope ? `${data.resourceScope.kind}:${data.resourceScope.id}` : 'public-global',
               text: data.query,
               ...(data.syntax ? { syntax: data.syntax } : {}),
-              ...(body?.filter ? { filter: body.filter } : {}),
+              ...(executedFilter ? { filter: executedFilter } : {}),
               ...(data.resourceScope ? { scope: data.resourceScope } : {}),
               ...(data.ratingPopulation ? { ratingPopulation: data.ratingPopulation } : {}),
               sort: data.sort ?? 'relevance',
