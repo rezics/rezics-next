@@ -183,7 +183,7 @@ test('discovers a newly added host file and routes every selected file exactly o
   mkdirSync(join(directory, 'other'), { recursive: true });
   const selected = [
     'tests/auth-binding.host.test.ts',
-    'tests/check-fresh.host.test.ts',
+    'tests/example.host.test.ts',
     'tests/native/deeper/stack.host.test.ts',
     'tests/native/native-purchases.host.test.ts',
   ];
@@ -214,7 +214,7 @@ test('discovers a newly added host file and routes every selected file exactly o
   expect(nativeEnvironments).toEqual(['preserved']);
   expect(nativeRuns).toEqual([
     [
-      'tests/check-fresh.host.test.ts',
+      'tests/example.host.test.ts',
       'tests/native/deeper/stack.host.test.ts',
       'tests/native/native-purchases.host.test.ts',
     ],

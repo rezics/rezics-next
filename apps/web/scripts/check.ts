@@ -54,8 +54,6 @@ import {
   type WebTestSelectionContext,
 } from './selection.ts';
 
-export { ensureLocalWorkerVars };
-
 const app = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const root = resolve(app, '../..');
 const defaultTimingsFile = join(app, '.cache', 'check-timings.json');
