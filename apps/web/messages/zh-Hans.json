@@ -641,6 +641,8 @@
   "book_share_send_failed": "无法分享图片，你可以保存 PNG。",
   "book_share_title": "分享书籍",
   "book_share_unavailable": "暂时无法生成海报，请重试。",
+  "rw_reader_account_scope": "将本章的段落书签保存到你的账号。",
+  "rw_reader_device_scope": "本书的书签只保存在这台设备上。",
   "book_reader_bookmarks": "段落书签",
   "book_reader_bookmarks_device_only": "仅保存在此设备。",
   "book_reader_bookmarks_empty": "暂无段落书签。",
