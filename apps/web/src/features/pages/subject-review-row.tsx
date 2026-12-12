@@ -4,6 +4,7 @@ import { ListRowControl } from '@rezics/ui/list-row';
 import { cn } from '@rezics/ui/utils';
 import { createPortal } from 'react-dom';
 import { Button } from '@rezics/ui/shadcn/button';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@rezics/ui/shadcn/tooltip';
 import { ChevronUp, Star } from 'lucide-react';
 import { NativeTextDisclosure } from '@rezics/ui/native-disclosure';
 import { DocumentBody } from '../../document-body';
@@ -110,20 +111,23 @@ function ReviewPassage({
       </div>
       {collapseTarget &&
         createPortal(
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label={collapseLabel}
-            onClick={() => {
-              const details = fullRef.current?.closest('details');
-              if (!details) return;
-              details.open = false;
-              details.querySelector('summary')?.focus();
-            }}
-          >
-            <ChevronUp aria-hidden="true" />
-          </Button>,
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger
+                render={<Button type="button" variant="ghost" size="icon-sm" />}
+                aria-label={collapseLabel}
+                onClick={() => {
+                  const details = fullRef.current?.closest('details');
+                  if (!details) return;
+                  details.open = false;
+                  details.querySelector('summary')?.focus();
+                }}
+              >
+                <ChevronUp aria-hidden="true" />
+              </TooltipTrigger>
+              <TooltipContent>{collapseLabel}</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>,
           collapseTarget,
         )}
     </NativeTextDisclosure>

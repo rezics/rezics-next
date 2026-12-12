@@ -172,7 +172,7 @@ export const ReviewActions: Story = {
       await waitFor(() => expect(menu).toHaveFocus());
     };
     const save = within(review).getByRole('button', { name: m.favorites_save() });
-    await expect(menu.compareDocumentPosition(save) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await expect(save.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     const openPicker = async () => {
       await userEvent.click(save);
       const picker = within(await portal.findByRole('dialog', { name: m.favorites_save_to() }));
