@@ -129,6 +129,10 @@ Global keeps the committed rows and selection together while loading. Its anonym
 first-page pins and twenty ordinary results with one batched identity read. Ranking time belongs to Active and
 Hot. Reply counts belong to the admitted Thread activity read.
 
+Both lists and the Thread header identify a readable question from the opening's explicit question flag.
+A question can belong to a place without answer selection. Only the configured place's separate status
+observation supplies the answer badge and filter.
+
 Opening a row carries its locale, publication place, order, filters and opaque cursor through the admitted
 return. The breadcrumb focuses the returning thread link or the results if that row disappeared. An expired
 cursor offers a restart with the same criteria. Copy and Share omit return operands. Reply links keep the
