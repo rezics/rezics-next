@@ -34,8 +34,21 @@ type LooseRoutes<Tree, Path extends string = ''> = {
 }[keyof Tree & string];
 type Routes = TypedRoutes<Kernel['~Routes']>;
 const testFundingRoutes = [
+  'GET /v1/economy/test-funding/asset',
   'POST /v1/economy/test-funding/intents',
   'GET /v1/economy/test-funding/intents/:intentId',
+] as const;
+
+const participantRoutes = [
+  'GET /v1/economy/market/auctions',
+  'GET /v1/economy/market/auctions/:auctionId',
+  'GET /v1/economy/market/auctions/mine',
+  'GET /v1/economy/market/auctions/options',
+  'GET /v1/economy/prediction/:marketId',
+  'POST /v1/economy/market/auctions',
+  'POST /v1/economy/market/auctions/:auctionId/bids',
+  'POST /v1/economy/market/auctions/:auctionId/cancel',
+  'POST /v1/economy/prediction/:marketId/orders',
 ] as const;
 
 // Type-checking proves that each entry is a typed route, that no typed route is missing, and that every success
@@ -272,6 +285,7 @@ const typed = [
   'GET /v1/economy/market/trades/:tradeId',
   'POST /v1/economy/market/trades/:tradeId/$repair',
   ...testFundingRoutes,
+  ...participantRoutes,
   'POST /v1/subjects/:id/candidates',
   'DELETE /v1/subjects/:id/candidates/:candidate',
   'POST /v1/subjects/:id/candidates/:candidate/$restoreDeleted',
@@ -679,13 +693,7 @@ const typed = [
   'GET /v1/contentFavorites/states',
   'GET /v1/copy-loans/:loanId',
   'GET /v1/definitionTypes/:typeId/frame',
-  'GET /v1/economy/market/auctions',
-  'GET /v1/economy/market/auctions/:auctionId',
-  'GET /v1/economy/market/auctions/mine',
-  'GET /v1/economy/market/auctions/options',
   'GET /v1/economy/market/items/:itemId',
-  'GET /v1/economy/prediction/:marketId',
-  'GET /v1/economy/test-funding/asset',
   'GET /v1/economy/transfer-recipient',
   'GET /v1/economy/wallets/:assetId/statement/:transactionId',
   'GET /v1/footprintProviderTotals',
@@ -746,10 +754,6 @@ const typed = [
   'POST /v1/achievements/visibility',
   'POST /v1/collections/:collectionId/copy-preview',
   'POST /v1/copy-loans/:loanId/void',
-  'POST /v1/economy/market/auctions',
-  'POST /v1/economy/market/auctions/:auctionId/bids',
-  'POST /v1/economy/market/auctions/:auctionId/cancel',
-  'POST /v1/economy/prediction/:marketId/orders',
   'POST /v1/footprintSteamPreview',
   'POST /v1/footprints',
   'POST /v1/footprints/:id/$retire',
@@ -923,7 +927,11 @@ test('the Eden contract covers all supported routes and the default kernel omits
     security: [{ bearerAuth: [] }],
   });
   expect([complete, precise]).toEqual([true, true]);
-  const optionalRoutes = new Set<string>([...testFundingRoutes, 'POST /v1/economy/market/trades/:tradeId/$repair']);
+  const optionalRoutes = new Set<string>([
+    ...testFundingRoutes,
+    ...participantRoutes,
+    'POST /v1/economy/market/trades/:tradeId/$repair',
+  ]);
   expect(served.sort()).toEqual(typed.filter((route) => !optionalRoutes.has(route)).sort());
 });
 

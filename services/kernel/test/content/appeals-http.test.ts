@@ -330,7 +330,7 @@ describe('minimal appeals through HTTP and committed effects', () => {
     const badCursor = await call('GET', `${path}&cursor=invalid`, undefined, undefined, fixture.recipient);
     expect(badCursor.response.status).toBe(400);
   });
-  test('board and thread appeal reads expose current context and exact resolved readback without disclosing the decider', async () => {
+  test('publication place and thread appeal reads expose current context and exact resolved readback without disclosing the decider', async () => {
     const cases: Array<{
       kind: 'thread' | 'post';
       id: string;
@@ -362,7 +362,9 @@ describe('minimal appeals through HTTP and committed effects', () => {
     expect(reviewerBoard.response.status).toBe(200);
     expect(deciderBoard.response.status).toBe(200);
     expect(reviewerBoard.response.headers.get('cache-control')).toBe('private, no-store');
-    const rawResponses = [JSON.stringify(reviewerBoard.body), JSON.stringify(deciderBoard.body)];
+    const { actorId, ...provenance } = deciderBoard.body.provenance;
+    expect(actorId).toBe(fixture.principal);
+    const rawResponses = [JSON.stringify(reviewerBoard.body), JSON.stringify({ ...deciderBoard.body, provenance })];
     for (const [index, item] of cases.entries()) {
       expect(routeOf(item.thread.id)).not.toBe(routeOf(placeId));
       const projected = {
@@ -424,6 +426,7 @@ describe('minimal appeals through HTTP and committed effects', () => {
         fixture.recipient,
       );
       expect(exact.response.status).toBe(200);
+      rawResponses.push(JSON.stringify(exact.body));
       expect(exact.body.appeals).toEqual(pageBeforeSelection.body.appeals);
       expect(Boolean(exact.body.next)).toBe(Boolean(pageBeforeSelection.body.next));
       if (exact.body.next) {
