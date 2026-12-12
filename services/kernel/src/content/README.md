@@ -5236,12 +5236,19 @@ follows each distinct parent once per depth and requires a terminal null parent.
 moderated, erased, protected, draft or oversized initial paths use the original exact reader. Metered callers
 retain their existing exact work accounting.
 
-The initial and retained phases each prepare independent Access and Realm evidence for the same exact discussion.
-For authenticated readers, every selected Post keeps its own buyer probe at the live read time for that phase.
-An ancestor's ordinary check is independent even when that Post is also selected. Guests have no personal buyer
-facts. Each phase checks the exact Thread and its Realm binding on the reopened snapshot. For guests the
-ordinary Access page reader decides the distinct selected and ancestor Post IDs on that same snapshot. An
-ineligible ancestor removes every path through it. Each phase reopens all native paths and checks
+Each phase prepares independent Access and Realm evidence for the same exact discussion. The mounted, unmetered
+reading page can decide all distinct Posts and ancestors in one Access batch for a direct member as well as a
+guest. The [ordinary formula](../../../../packages/access/src/policy-evaluate.ts) permits a published, available,
+unrestricted Post through its public floor. A purchase adds a possible grant behind the same denial, so looking
+up a purchase cannot change this decision. The signed batch still uses the reader's actual identity, scopes,
+memberships, denials and live authorization time. Recheck the active account home, account state, creation time,
+authentication fence and epoch before each signed disclosure. Read the exact Thread and verify its Realm binding
+and access again on the reopened snapshot. Only matching chains supply eligibility there. An ineligible ancestor
+removes every path through it. Any failed required read stops disclosure.
+
+A protected or restricted path still uses the exact reader. Standalone signed lists, delegated readers and
+compositions without the signed batch keep independent buyer probes for each selected Post and ordinary checks
+for its ancestors. A purchase never qualifies an ancestor or the enclosing Thread. Each phase checks
 the original fingerprints in its own snapshot, withholds changed entries and rechecks publication before releasing
 bytes to the caller. The reader loads bodies only for authorized keys. It retains the original candidate interval
 and cursor through reactions and the last disclosure. The enclosing reading page still reopens the raw selection
@@ -5260,8 +5267,9 @@ Post lists retain the separate check of the initial survivors. No permission or
 personal choice is cached between the observations.
 
 The [native reply-page check](../../test/content/post-page-batch.test.ts) exercises two children sharing off-page
-ancestors, an independent sibling and a Commerce failure. It changes client, account and authentication epoch,
-withdraws an ancestor during guest and member reads, and inserts an invisible draft during hydration.
+ancestors, an independent sibling and a Commerce failure on a protected reply. It checks both signed batches,
+denies a reader during hydration and retains the guest's independent result. It also changes client, account and
+authentication epoch, withdraws an ancestor during guest and member reads, and inserts an invisible draft during hydration.
 Withdrawn and erased slots must withhold personal votes and controls, even when adjacent replies remain votable.
 The [discussion journey](../../test/content/discussion-vote-journey.test.ts) records a full guest and member
 page and the exact return cursor under `REZICS_DISCUSSION_TIMING=1`. Its SQL trace and repeated handler timings
@@ -5274,7 +5282,10 @@ run separately.
   interval reads at most 100 distinct Post metadata keys across at most 33 ancestry batches per observation,
   plus one thread probe and one head batch. Charge the initial metadata check, the disclosure snapshot and
   retained recheck independently when present. Each successful disclosure phase adds a body batch, fresh selected Post and
-  ancestor authorization, the actor's Commerce facts and current Realm confirmation. Ineligible intervals pay
+  ancestor authorization and current Realm confirmation. For a direct member on an eligible interval, charge one
+  viewer-home snapshot (partition and account points) and one [Access preparation and decision](../access/README.md#read-decisions-prepare)
+  over at most 100 distinct Posts per phase. A complete opening and 20 unrestricted replies require two such
+  observations and zero Commerce lookups. Count the fallback's exact buyer facts separately. Ineligible intervals pay
   for the reached metadata and exact reader work. The four root disclosures load four opening bodies;
   the two account-only outer erasure-admission confirmations add two more. Count additional native source reads
   inside Accounts, Semantic/citations, watch, slow-mode, actions and reactions separately, across their own homes.

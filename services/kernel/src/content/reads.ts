@@ -23,6 +23,7 @@ import {
   commandAccessContext,
   accountStandingCheck,
   createResourcePublicEligibility,
+  readAccount,
   readNativeAccessTime,
   withDeadlineClientOrigin,
   withDiscussionReadSnapshot,
@@ -3389,13 +3390,15 @@ async function publishedPostChains(
   return result;
 }
 
-/** Guests have no personal benefit. The ordinary Access page formula can
- * decide every distinct Post on the authorized Thread snapshot. */
-async function guestPublishedPosts(
+/** A purchase can add a grant, but cannot override a denial. Every Post in
+ * these reopened chains already supplies the public floor. Keep the actual
+ * viewer, including all identity and group denials, in the page formula. */
+async function authorizePublishedPosts(
   client: AccessClient,
   actor: Actor,
   decisions: ReadDecisions,
   chains: readonly PublishedPostChain[],
+  time?: AuthoritativeTime,
 ): Promise<PublishedPostChain[]> {
   if (!chains.length) return [];
   const posts = new Map<string, Row>();
@@ -3403,29 +3406,62 @@ async function guestPublishedPosts(
   const eligible = new Map(
     [...posts].map(([id, row]) => [id, contentFloor(row, false, false, false, row.revision_restriction)]),
   );
-  const current = await decisions.decide(client, {
-    action: 'post:read',
-    resourceType: 'content.post',
-    ids: [...posts.keys()],
-    eligibility: async (_client, ids) => Object.fromEntries(ids.map((id) => [id, eligible.get(id) === true])),
-  });
+  const current = await decisions.decide(
+    client,
+    {
+      action: 'post:read',
+      resourceType: 'content.post',
+      ids: [...posts.keys()],
+      eligibility: async (_client, ids) => Object.fromEntries(ids.map((id) => [id, eligible.get(id) === true])),
+    },
+    time,
+  );
   const permitted = new Set(
     [...posts].filter(([id, row]) => decisionAllowed(row, current[id], actor, false)).map(([id]) => id),
   );
   return chains.filter((chain) => chain.posts.every((row) => permitted.has(row.id)));
 }
 
-/**
- * Only the native read of one exact, published discussion can share an
- * observation. Each pass prepares fresh evidence, including the buyer's own
- * Post benefit, and finishes in its own released snapshot. A selected ancestor
- * must pass its ordinary check even if the buyer also owns that Post.
- */
+/** Keep the buyer reader's independent account and home checks even when
+ * the discussion needs no Commerce grant. Release before opening the Thread
+ * snapshot and repeat for every new disclosure, including the final one. */
+async function requirePublishedPageViewer(
+  dependencies: ContentReadDependencies,
+  actor: Extract<Actor, { kind: 'account' }>,
+  deadline: number,
+  time: AuthoritativeTime,
+) {
+  const accountRoute = route(actor.accountId);
+  const { value: account, anchor } = await snapshot(dependencies, actor.accountId, { deadline }, (client) =>
+    readAccount(client, accountRoute, actor.accountId),
+  );
+  if (anchor.partition.writeState !== 'active') throw new ProblemError('partition_unavailable');
+  if (
+    !account ||
+    account.accountId !== actor.accountId ||
+    account.route !== accountRoute ||
+    account.kind !== 'actor' ||
+    account.state !== 'active' ||
+    account.fenced ||
+    !Number.isSafeInteger(actor.authnEpoch) ||
+    account.minimumAuthnEpoch < 1n ||
+    account.minimumAuthnEpoch > BigInt(actor.authnEpoch) ||
+    typeof account.createdAt !== 'number' ||
+    !Number.isFinite(account.createdAt) ||
+    account.createdAt > Date.parse(authoritativeTimeValue(time))
+  )
+    throw new ProblemError('dependency_unavailable');
+}
+
+/** Each pass through one exact, published discussion prepares fresh evidence.
+ * Outside the mounted public-floor path, selected buyer benefits and ordinary
+ * ancestor checks stay separate, even when the ancestor is also selected. */
 async function publishedPostPage(
   dependencies: ContentReadDependencies,
   context: RealmSubjectReadContext,
   threadId: string,
   keys: readonly Key[],
+  owner: 'reading-page' | 'list',
 ) {
   if (keys.length < 2 || keys.length > 21 || context.work) return null;
   const ids = keys.map(({ id }) => id);
@@ -3472,18 +3508,27 @@ async function publishedPostPage(
         // All paths share this exact thread. Its ordinary point check also
         // verifies the Realm association and access inside the source snapshot.
         const root = await prepareCheck(thread);
-        const guest =
-          context.actor.kind === 'anonymous' && dependencies.access.prepareReadDecisions
+        const realm = currentRealmDisclosureScope();
+        const pageDecisions =
+          dependencies.access.prepareReadDecisions &&
+          (context.actor.kind === 'anonymous' ||
+            (owner === 'reading-page' &&
+              readingPagePlans.getStore() &&
+              context.actor.requestedBy === null &&
+              realm &&
+              realm.realmId === publication.realmId &&
+              (realm.realmId === null || realm.realmEvidencePrepared)))
             ? await prepareReadDecisions(dependencies.access, {
                 actor: context.actor,
                 actions: new Set(['post:read']),
                 context: access,
+                ...(time ? { time } : {}),
               })
             : null;
         const targets = new Map<string, AccessCheck>();
         const parents = new Map<string, AccessCheck>();
-        const realm = currentRealmDisclosureScope();
         if (
+          !pageDecisions &&
           time &&
           context.actor.kind === 'account' &&
           context.actor.requestedBy === null &&
@@ -3498,7 +3543,7 @@ async function publishedPostPage(
           const checks =
             readingPagePlans.getStore() && !context.work ? await withPostListingBuyerPlan(time, siblings) : await siblings();
           for (const [index, id] of selected.entries()) targets.set(id, checks[index]!);
-        } else if (!guest) {
+        } else if (!pageDecisions) {
           for (const id of selected) {
             const { posts } = source.get(id)!;
             targets.set(id, await prepareCheck(posts[0]!, time ? contentPostBenefitForPost(id) : undefined));
@@ -3508,6 +3553,8 @@ async function publishedPostPage(
         }
         if (initial && dependencies.disclosureBarrier)
           for (const postId of selected) await dependencies.disclosureBarrier({ threadId, postId });
+        if (pageDecisions && time && context.actor.kind === 'account')
+          await requirePublishedPageViewer(dependencies, context.actor, context.deadline, time);
         const current = await snapshot(dependencies, threadId, context, async (client) => {
           const reopened = await publishedPostChains(client, threadId, selected);
           const chains = selected.flatMap((id) => {
@@ -3516,8 +3563,10 @@ async function publishedPostPage(
           });
           const evaluate = (check: AccessCheck) => measureHistory('access_check', () => check(client, time));
           if (!chains.length || !(await evaluate(root))) return [];
-          const passed = guest ? await guestPublishedPosts(client, context.actor, guest, chains) : [];
-          if (!guest) {
+          const passed = pageDecisions
+            ? await authorizePublishedPosts(client, context.actor, pageDecisions, chains, time)
+            : [];
+          if (!pageDecisions) {
             const checkPosts = async () => {
               const allowed = new Map<string, boolean>();
               for (const chain of chains) {
@@ -3697,7 +3746,7 @@ async function list(
       root.value.kind === 'discussion' &&
       root.value.visibility === 'published' &&
       root.value.availability === 'available'
-        ? await publishedPostPage(dependencies, context, threadId, keys)
+        ? await publishedPostPage(dependencies, context, threadId, keys, owner)
         : null;
     if (batch) {
       selectedKeys.push(...keys);

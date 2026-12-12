@@ -15,7 +15,8 @@ import chain from '../../src/content/read-chain.sql';
 import posts from '../../src/content/read-post-batch.sql';
 import revisions from '../../src/content/read-revision-batch.sql';
 import { createReactionRelayBase, type ReactionRelayBase } from './reaction-relay-convergence-fixture.ts';
-import { observeSql, permissionResourceId } from './support/sql-observer.ts';
+import { seedResourceDenial } from './support/disclosure-fixtures.ts';
+import { observeSql, permissionResourceId, permissionResourceIds } from './support/sql-observer.ts';
 
 async function checkOpeningVoteReadback(world: ReactionRelayBase) {
   const { threadId, postId } = await world.createThread(world.mainBoardId, 'Single opening');
@@ -155,42 +156,61 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
     } finally {
       await metadata.close();
     }
+    const protectedThread = await world.createThread(world.mainBoardId, 'Protected reply');
+    const { post: protectedPost } = await world.command<{ post: { id: string } }>(
+      'POST',
+      `/v1/threads/${protectedThread.threadId}/posts`,
+      { body: fromPlainText('Restricted text'), visibility: 'protected', subjectIds: [], licence: 'CC0-1.0' },
+    );
     const listing = observeSql(pool, true);
     try {
       const display = () => world.call('GET', '/v1/threads/' + threadId + '/reading-page', member);
       const result = await display();
       expect(result.response.status, result.text).toBe(200);
       expect(result.value?.replies.items).toMatchObject([top]);
-      const buyers = listing.records.filter(({ statement }) => statement.includes("content_post->'benefit'"));
-      expect(buyers).toHaveLength(4);
-      for (const id of [openingId, top.id])
-        expect(buyers.filter(({ parameters }) => parameters.includes(id))).toHaveLength(2);
+      const isPurchase = (statement: string) => statement.includes("content_post->'benefit'");
+      expect(listing.records.some(({ statement }) => isPurchase(statement))).toBe(false);
+      // Require an actual signed ACL decision between reopening the current
+      // metadata and selecting bytes, on both sides of personal hydration.
       const totals = listing.records.findIndex(({ statement }) => statement === counts.sql);
-      expect(totals).toBeGreaterThan(listing.records.indexOf(buyers[1]!));
-      expect(totals).toBeLessThan(listing.records.indexOf(buyers[2]!));
-      for (const buyer of buyers) {
-        expect(buyer.preparedName).toBe('commerce_post_buyer_listing_v1');
-        const transaction = listing.records.filter(
-          ({ connectionId, statement }) =>
-            connectionId === buyer.connectionId &&
-            (statement === buyer.statement || /^(BEGIN|SET LOCAL|COMMIT|ROLLBACK)\b/.test(statement)),
+      expect(totals).toBeGreaterThan(0);
+      const decisions = listing.records.flatMap((record, index) => {
+        if (
+          record.statement !== revisions.sql ||
+          record.parameters[revisions.params.indexOf('include_body')] !== true
+        )
+          return [];
+        const previous = listing.records.slice(0, index);
+        const metadata = previous.findLastIndex(({ statement }) => statement === revisions.sql);
+        expect(metadata).toBeGreaterThan(0);
+        const page = previous.slice(metadata + 1).filter(
+          (row) =>
+            row.connectionId === record.connectionId &&
+            (row.statement === permission.sql || row.statement === permission['~standard'].query.text) &&
+            row.parameters[permission.params.indexOf('action')] === 'post:read' &&
+            row.parameters[permission.params.indexOf('actor_id')] === world.other.accountId,
         );
-        const at = transaction.indexOf(buyer);
-        expect(transaction[at - 1]?.statement).toMatch(
-          /^BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY; SET LOCAL statement_timeout = '[1-9][0-9]*ms'$/,
-        );
-        expect(transaction[at + 1]?.statement).toBe('COMMIT');
-      }
+        expect(page).toHaveLength(1);
+        expect(permissionResourceIds(page[0]!, permission.params)).toEqual([openingId, top.id]);
+        return page;
+      });
+      expect(decisions.map((row) => listing.records.indexOf(row) < totals)).toEqual([true, false]);
+      const last = decisions[1]!;
+      const occurrence = listing.records
+        .slice(0, listing.records.indexOf(last) + 1)
+        .filter(({ statement }) => statement === last.statement).length;
       const start = listing.records.length;
       const ordinary = await world.call('GET', path + '?limit=2', member);
       expect(ordinary.response.status, ordinary.text).toBe(200);
-      const other = listing.records.slice(start).filter(({ statement }) => statement === buyers[0]!.statement);
+      const other = listing.records.slice(start).filter(({ statement }) => isPurchase(statement));
       expect(other).toHaveLength(4);
+      for (const id of [openingId, top.id])
+        expect(other.filter(({ parameters }) => parameters.includes(id))).toHaveLength(2);
       for (const lookup of other) expect(lookup.preparedName).toBeUndefined();
 
       // A warmed connection cannot substitute a previous result for the final observation.
       listing.armFault({
-        match: { statement: buyers[0]!.statement, occurrence: 3 },
+        match: { statement: last.statement, occurrence },
         boundary: 'before',
         error: new AccessUnavailableError('overloaded'),
       });
@@ -198,12 +218,32 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
       expect(failed.response.status, failed.text).toBe(503);
       expect(failed.value).not.toHaveProperty('replies');
       expect(failed.text).not.toContain('Root reply');
+
+      // A single protected reply prevents the public-floor batch. A failed
+      // buyer observation cannot be treated as no purchase or a public grant.
+      const protectedPage = () => world.call('GET', `/v1/threads/${protectedThread.threadId}/reading-page`, member);
+      const beforeProtected = listing.records.length;
+      const limited = await protectedPage();
+      expect(limited.response.status, limited.text).toBe(200);
+      expect(limited.text).not.toContain('Restricted text');
+      const probes = listing.records.slice(beforeProtected).filter(({ statement }) => isPurchase(statement));
+      const selected = probes.findIndex(({ parameters }) => parameters.includes(protectedPost.id));
+      expect(selected).toBeGreaterThanOrEqual(0);
+      listing.armFault({
+        match: { statement: probes[selected]!.statement, occurrence: selected + 1 },
+        boundary: 'before',
+        error: new AccessUnavailableError('overloaded'),
+      });
+      const unavailable = await protectedPage();
+      expect(unavailable.response.status, unavailable.text).toBe(503);
+      expect(unavailable.value).not.toHaveProperty('replies');
     } finally {
       await listing.close();
     }
     // The entire ordinary window is eligible on entry. Removing a reply
     // after its aggregation cannot leave either its text or controls visible.
-    for (const signed of [true, false]) {
+    for (const change of ['member deletion', 'guest deletion', 'member denial']) {
+      const signed = change !== 'guest deletion';
       const separate = await world.createThread(world.mainBoardId, 'Withdraw while reading');
       const { post } = await world.command<{ post: { id: string } }>('POST', `/v1/threads/${separate.threadId}/posts`, {
         body: fromPlainText('Temporary reply'),
@@ -220,7 +260,9 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
             throw new Error('The page completed before the count read');
           }),
         ]);
-        await world.command('DELETE', `/v1/posts/${post.id}`, undefined);
+        if (change === 'member denial')
+          await seedResourceDenial(pool, routeOf(post.id)!, post.id, world.other.accountId, ['post:read']);
+        else await world.command('DELETE', `/v1/posts/${post.id}`, undefined);
       } finally {
         paused.release();
         await observation.close();
@@ -231,6 +273,14 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
       expect(withdrawn.value).not.toHaveProperty('replies');
       expect(withdrawn.text).not.toContain('Temporary reply');
       expect(withdrawn.text).not.toContain(post.id);
+      if (change === 'member denial') {
+        const page = `/v1/threads/${separate.threadId}/reading-page`;
+        const denied = await world.call('GET', page, member);
+        expect(denied.response.status, denied.text).toBe(200);
+        expect(denied.value?.replies.items).toEqual([]);
+        expect(denied.text).not.toContain(post.id);
+        expect((await world.call('GET', page)).value?.replies.items).toMatchObject([{ id: post.id }]);
+      }
     }
     const parent = await create('Intermediate parent', top.id);
     const firstChild = await create('First nested reply', parent.id);

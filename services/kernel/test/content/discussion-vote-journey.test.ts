@@ -158,12 +158,8 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
           const buyerReads = trace.records.filter(({ statement }) =>
             statement.includes("content_post->'benefit'"),
           ).length;
-          if (op === 'reading-member') {
-            expect(current.value?.replies.items).toHaveLength(20);
-            // One admission of all 21 visible targets on either side of hydration.
-            expect(buyerReads).toBe(42);
-          }
-          if (op === 'reading-guest') {
+          if (op === 'reading-member' || op === 'reading-guest') {
+            // Published, unrestricted replies require no Commerce grant in either round.
             expect(current.value?.replies.items).toHaveLength(20);
             expect(buyerReads).toBe(0);
           }
