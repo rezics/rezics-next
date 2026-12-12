@@ -3,7 +3,7 @@ import type { SubjectRead } from '@rezics/client';
 import type { SelectedContext } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { browserObservation } from '../../../../session';
+import { readerSessionSource } from '../../../../reader/lifetime';
 import { useCatalogueLifetime } from '../../../../subject/candidate-lifetime';
 import { recordingReaderVisit, type RecordingVisit } from '../model';
 import type { RecordingReleaseRead } from '../read';
@@ -41,9 +41,9 @@ export function useRecordingRelease({
   retry: (onCurrentSuccess?: () => void) => Promise<boolean>;
 } {
   const client = useQueryClient();
-  const observation = useMemo(() => browserObservation(client), [client]);
-  const subscribe = useCallback((changed: () => void) => observation.subscribeCache(changed), [observation]);
-  const browser = useSyncExternalStore(subscribe, observation.getSnapshot, observation.getServerSnapshot);
+  // The first successful session lookup prepares this public read. Replacements retire it.
+  const session = readerSessionSource(client);
+  const publicRevision = useSyncExternalStore(session.subscribe, session.publicReadSnapshot, session.serverSnapshot);
 
   const sourceVersion = useRef<{ source: SubjectRead; value: number } | null>(null);
   if (!sourceVersion.current || sourceVersion.current.source !== publicRead) {
@@ -56,10 +56,6 @@ export function useRecordingRelease({
   const source = publicRead.subject;
   const sourceEpoch = sourceVersion.current.value;
   const contextKey = JSON.stringify(context ?? null);
-  const browserIdentity =
-    browser.state === 'signed-in'
-      ? `signed-in:${browser.observation.subject}:${browser.observation.id}`
-      : browser.state;
   const work = useCatalogueLifetime(
     JSON.stringify([
       source.id,
@@ -69,7 +65,7 @@ export function useRecordingRelease({
       sourceEpoch,
       locale,
       contextKey,
-      browserIdentity,
+      publicRevision,
     ]),
   );
   const queryKey = useMemo(

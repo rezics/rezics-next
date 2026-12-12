@@ -138,7 +138,8 @@ in native order, including gaps and repeated recordings. Leave an absent positio
 offers no inspection, identifier or link. One action opens the exact occurrence under its row. Escape returns
 to its control. On phones the action wraps below the title. Recording facts keep their own qualified credits
 and statement return. Album correction section controls move focus within the mounted editor, preserving
-drafts and review state. Opening Global from a public reading keeps the original return available.
+drafts and review state. Opening Global from a public reading keeps the original return link mounted.
+Keyboard activation moves focus to that link before the choice disappears. Pointer activation leaves focus alone.
 
 Correction uses the existing album and screen editors: an explicit proposal, native candidate review, and a current
 reread of the same subject. Empty, loading, denied, stale and unavailable readings keep useful copy and a bounded retry;
