@@ -4,6 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
 import { ArrowLeft, ChevronDown, History } from 'lucide-react';
 import { useId } from 'react';
+import { realmHomePath, realmRulesAnchor } from '../community/realm-destination';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
@@ -46,6 +47,8 @@ export function ExactRevisionView({
   }
   const returnHref =
     page.state === 'ready' ? threadLocation(locale, page.thread, undefined, page.revision.id) : undefined;
+  const realm = page.state === 'ready' ? page.rulesRealm : undefined;
+  const realmHref = realm ? `/${locale}${realmHomePath(realm.id)}` : undefined;
   const threadReturn =
     page.state === 'ready' && returnHref ? (
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm">
@@ -72,6 +75,20 @@ export function ExactRevisionView({
       aria-busy={page.state === 'loading'}
     >
       <header className="space-y-3">
+        {realm && realmHref ? (
+          <div className="min-w-0 border-b pb-2 text-sm">
+            <div className="flex flex-wrap items-center gap-x-5">
+              <a href={realmHref} className={returnLink}>
+                <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+                <bdi className="min-w-0 wrap-anywhere">{realm.title}</bdi>
+              </a>
+              <a href={`${realmHref}?view=about#${realmRulesAnchor}`} className={returnLink}>
+                {m.rwrulesread_view()}
+              </a>
+            </div>
+            <p className="leading-6">{realm.adopted ? m.rwrulesread_current() : m.rwrulesread_different()}</p>
+          </div>
+        ) : null}
         {historyReturn ? (
           <HistoryReturnLink target={historyReturn} revisionId={identity.revisionId} className={returnLink} />
         ) : (
