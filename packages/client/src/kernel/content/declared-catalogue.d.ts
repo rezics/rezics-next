@@ -222,6 +222,8 @@ export declare function contentDeclaredEvents(): Readonly<{
         watchId: Type.TString;
     }>;
     'com.rezics.content.thread.reading-position.changed.v1': Type.TObject<{}>;
+    'com.rezics.content.thread.read-frontier.changed.v1': Type.TObject<{}>;
+    'com.rezics.content.discussion-list.changed.v1': Type.TObject<{}>;
     'com.rezics.content.favorite.changed.v1': Type.TObject<{}>;
     'com.rezics.content.own-drafts.repaired.v1': Type.TObject<{}>;
     'com.rezics.content.hosted-catalogue.locator-repaired.v1': Type.TObject<{}>;

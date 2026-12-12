@@ -11,6 +11,37 @@ review. These links share the existing Following return and contain only the can
 and optional public review fragment. The destination admits each visit independently. A follow has no unread
 change count or review grant. Account attribution and missing or mismatched rows offer no editorial shortcuts.
 
+## Reading across Realms
+
+Open [Read across Realms](mixed-reading.md) to select followed communities, reuse a private list,
+read a bounded window of their discussions and continue in a source community.
+
+## Reviewing recent encyclopedia changes
+
+On the signed-in Subjects page, open Recent encyclopedia changes and choose up to four entries from the
+current Following window. Only exact disclosed Subject destinations eligible for the inspection's history link
+are selectable. Opening the panel and selecting entries are local actions. Read changes requests one first
+history page for each chosen entry using the same signed-in reader and CSRF binding as Subject history.
+The directory remains in its native order. Each entry shows up to its three newest returned revisions in
+native order. A proposal, a decision and an adoption describe distinct history events. Following supplies
+neither a global chronology nor evidence that the current facts changed.
+
+Each revision opens its exact history explanation in another tab so the working list stays available.
+The link contains only the public Subject address and revision. The destination reads with its own current
+admission. Check a revision as reviewed or clear its check, then filter to those left to review. A check
+has no effect on proposals, publication, notifications or the follow itself. Refreshing keeps checks only for
+matching revisions still returned for that entry. A failed read clears the affected entry's revisions and
+checks and offers a retry for that entry. A sparse or empty page triggers no refill.
+
+Closing the panel, replacing the Following window or its active rows, leaving the page or losing reader or
+operation admission retires the selection, checks, requests and results. Nothing enters persistent storage,
+the URL or browser history. Each explicit batch starts at most four existing Subject history list calls.
+Each call includes the public Subject read, a native page of at most twenty revision summaries, definition
+labels and viewer advice. The panel retains at most twelve revision links and no history tokens, details,
+editorial advice or candidate bodies. Full history and its permissions stay with the Subject reader.
+
+## Inspecting followed entries
+
 The shared [ContentItem](../../../../../packages/ui/src/components/content-item.md) slots own the row layout.
 `following-target-reading.test.tsx` covers supplied identities, independent opening, current Realm prose and the
 reference disclosure. `following-reading-return.test.tsx` covers kind-bound return suspension and retirement.

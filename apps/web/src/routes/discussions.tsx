@@ -205,7 +205,7 @@ function GlobalWindow() {
                 state === 'ready' &&
                 page.state === 'ready' &&
                 [...page.pinnedThreads, ...page.threads].some((row) => row.id === id)
-                  ? returnHref
+                  ? { placeReturn: returnHref }
                   : undefined
               }
             />

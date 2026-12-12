@@ -25,7 +25,7 @@ import { subjectRead } from './subject-read';
 import type { SubjectPageLoad } from './subject-page-load';
 import { assertSubjectPageReadActive, type SubjectPageReadLifetime } from './subject-page-read-lifetime';
 import { isRecord } from './shared';
-import { documentExcerpt, publicPostText } from './document-excerpt';
+import { discussionSpoilerPreview, documentExcerpt, publicPostText } from './document-excerpt';
 import {
   COMMUNITY_POSITION_LIMIT,
   COMMUNITY_PROJECTED_BYTES,
@@ -62,6 +62,7 @@ export type CommunityThread = Pick<NativeCommunityThread, 'id' | 'title' | 'auth
   reviewTarget?: NonNullable<NativeCommunityThread['reviewContext']>['target'];
   parentContext?: NativeCommunityThread['card']['parentContext'];
   summary: string;
+  spoilerPreview?: { postId: string; revisionId: string; text: string };
   reviewBody?: DocumentSnapshot;
   reviewBodyTruncated?: true;
   licence: string;
@@ -339,8 +340,17 @@ function project(
   const mediaIds = Array.isArray(post.mediaIds)
     ? post.mediaIds.filter((id): id is string => typeof id === 'string')
     : [];
+  const revealable =
+    isRecord(thread.card) &&
+    thread.card.version !== 1 &&
+    thread.card.state === 'current' &&
+    isRecord(thread.card.presentation) &&
+    thread.card.presentation.state === 'current' &&
+    thread.card.presentation.spoiler === true;
   const referencedMedia =
-    thread.card === undefined ? new Map<string, string>() : attachedDocumentPhotoAlts(post.body.doc, mediaIds, true);
+    thread.card === undefined
+      ? new Map<string, string>()
+      : attachedDocumentPhotoAlts(post.body.doc, mediaIds, revealable);
   const card = projectCommunityCard(historicalCardInput(thread), {
     id: thread.id,
     postRevisionId: post.revisionId,
@@ -405,6 +415,11 @@ function project(
     ...(actions ? { actions } : {}),
   };
   if (!withinCommunityBytes(projected, COMMUNITY_PROJECTED_BYTES)) return null;
+  if (!review && nativeCard?.presentation?.spoiler && nativeId(post.revisionId)) {
+    const spoilerPreview = { postId: post.id, revisionId: post.revisionId, text: discussionSpoilerPreview(post.body) };
+    const withPreview = { ...projected, spoilerPreview };
+    if (withinCommunityBytes(withPreview, COMMUNITY_PROJECTED_BYTES)) return withPreview;
+  }
   if (reviewBodyAdmitted && hasDocumentContent(post.body)) {
     const withBody = { ...projected, reviewBody: post.body };
     if (withinCommunityBytes(withBody, COMMUNITY_PROJECTED_BYTES)) return withBody;

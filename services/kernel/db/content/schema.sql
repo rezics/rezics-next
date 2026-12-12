@@ -2658,6 +2658,24 @@ CREATE TABLE content.creator_edition (
 
 
 --
+-- Name: discussion_list; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.discussion_list (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    slot smallint NOT NULL,
+    version uuid NOT NULL,
+    title text NOT NULL,
+    realm_ids uuid[] NOT NULL,
+    CONSTRAINT discussion_list_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT discussion_list_realm_ids_check CHECK (((array_ndims(realm_ids) = 1) AND ((cardinality(realm_ids) >= 1) AND (cardinality(realm_ids) <= 4)) AND (array_position(realm_ids, NULL::uuid) IS NULL))),
+    CONSTRAINT discussion_list_slot_check CHECK (((slot >= 1) AND (slot <= 8))),
+    CONSTRAINT discussion_list_title_check CHECK (((char_length(title) >= 1) AND (char_length(title) <= 64)))
+);
+
+
+--
 -- Name: edition; Type: TABLE; Schema: content; Owner: -
 --
 
@@ -6498,6 +6516,22 @@ CREATE TABLE content.thread (
 
 
 --
+-- Name: thread_read_frontier; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.thread_read_frontier (
+    route integer NOT NULL,
+    account_id uuid NOT NULL,
+    thread_id uuid NOT NULL,
+    post_id uuid NOT NULL,
+    include_post boolean NOT NULL,
+    version uuid NOT NULL,
+    CONSTRAINT thread_read_frontier_account_route_check CHECK ((route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11)))),
+    CONSTRAINT thread_read_frontier_post_route_check CHECK ((SUBSTRING(uuid_send(thread_id) FROM 11 FOR 2) = SUBSTRING(uuid_send(post_id) FROM 11 FOR 2)))
+);
+
+
+--
 -- Name: thread_reading_position; Type: TABLE; Schema: content; Owner: -
 --
 
@@ -6781,6 +6815,14 @@ ALTER TABLE ONLY content.conversation_notice_mute
 
 ALTER TABLE ONLY content.creator_edition
     ADD CONSTRAINT creator_edition_pkey PRIMARY KEY (route, creator_account_id, edition_id);
+
+
+--
+-- Name: discussion_list discussion_list_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.discussion_list
+    ADD CONSTRAINT discussion_list_pkey PRIMARY KEY (route, account_id, slot);
 
 
 --
@@ -8309,6 +8351,14 @@ ALTER TABLE ONLY content.subject_thread
 
 ALTER TABLE ONLY content.thread
     ADD CONSTRAINT thread_pkey PRIMARY KEY (route, thread_id);
+
+
+--
+-- Name: thread_read_frontier thread_read_frontier_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.thread_read_frontier
+    ADD CONSTRAINT thread_read_frontier_pkey PRIMARY KEY (route, account_id, thread_id);
 
 
 --

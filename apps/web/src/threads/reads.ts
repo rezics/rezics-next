@@ -3,6 +3,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { notFound } from '@tanstack/react-router';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
+import { isReadingMeetingId } from '../community/reading-schedule';
 import type { VerificationConfig } from '../report/turnstile';
 import { reportVerificationConfig } from '../report/verification-config';
 import { readReportQueueTargets } from '../moderation/community/admission';
@@ -122,13 +123,18 @@ function checkRead<T>(result: { error?: unknown; status?: number; data?: T | nul
 }
 
 export const readDiscussionPublicationPage = createServerFn({ method: 'GET' })
-  .validator((input: { placeId: string; expectedReaderSubject: string }) => {
+  .validator((input: { placeId: string; expectedReaderSubject: string; meetingId?: string }) => {
     if (!input || !isPublicationScopeId(input.placeId)) throw notFound();
+    if (input.meetingId !== undefined && !isReadingMeetingId(input.meetingId)) throw notFound();
     const reader = validateNewThreadPageInput({
       id: input.placeId,
       expectedReaderSubject: input.expectedReaderSubject,
     });
-    return { placeId: input.placeId, expectedReaderSubject: reader.expectedReaderSubject };
+    return {
+      placeId: input.placeId,
+      expectedReaderSubject: reader.expectedReaderSubject,
+      ...(input.meetingId ? { meetingId: input.meetingId } : {}),
+    };
   })
   .handler(({ data }) => {
     setResponseHeader('cache-control', 'private, no-store');

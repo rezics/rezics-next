@@ -9,6 +9,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { KnowledgeDocumentPage } from './page';
 import {
   knowledgeExactHref,
+  knowledgePublicDisclosure,
   readKnowledgeDocument,
   sameKnowledgeRequest,
   type KnowledgeReadRequest,
@@ -177,6 +178,9 @@ export function KnowledgeDocumentCaller({
         request={request}
         page={page}
         onRetry={retry}
+        onSourceLost={() => {
+          if (active.current?.visit === visit && visit.page === page) retireVisit(visit);
+        }}
         readComparison={async (target) => {
           const current = () =>
             active.current?.visit === visit &&
@@ -199,7 +203,11 @@ export function KnowledgeDocumentCaller({
               key={`${document.documentId}:${document.revisionId}`}
               source={{ representation: 'public', documentId: document.documentId, revisionId: document.revisionId }}
               title={document.title}
-              publicPreview={{ licence: document.licence, provenance: document.provenance ?? null }}
+              publicPreview={{
+                licence: document.licence,
+                provenance: document.provenance ?? null,
+                disclosure: knowledgePublicDisclosure(document),
+              }}
               lifetime={document.publicationId}
               locale={request.locale}
               signInReturn={

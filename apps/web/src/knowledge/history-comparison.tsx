@@ -1,4 +1,5 @@
 import { compareIndexedBlocks } from './block-comparison';
+import { PrivateSourceComparison } from './public-comparison';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { knowledgeAuthoringImageSelection } from './media';
 import { useKnowledgeImageRenderer } from './media-view';
@@ -93,6 +94,9 @@ function RevisionMetadata({
             {revision.provenance ? JSON.stringify(revision.provenance, null, 2) : '—'}
           </Value>
         </dl>
+        {revision.provenance?.representation === 'public' && (
+          <PrivateSourceComparison source={revision.provenance} locale={locale} />
+        )}
       </KnowledgeDetails>
       <details className="min-w-0 space-y-3 border-t border-border pt-3">
         <NativeDisclosureSummary className="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">

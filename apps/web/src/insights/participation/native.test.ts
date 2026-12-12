@@ -108,6 +108,7 @@ test('a manager without report access sees distinct readable openings by first p
   }
   expect(Object.fromEntries(new URL(api.reads[1]!.url).searchParams)).toEqual({
     kind: 'discussion',
+    includePublicReplies: '1',
     limit: '20',
     sort: 'newest',
   });

@@ -108,10 +108,27 @@ footnotes, media and formatting. One difference is shown at a time, starting at 
 changed. Both links pin their own publication and source digest. The original citation remains selected.
 Closing the comparison or leaving the reading discards the pair.
 
+The private editor can compare a saved copy's original public selection with the current public selection.
+The same action is available from either saved history revision with a public copy origin and after an explicit
+public inspection of an exact citation. An authoring origin and an inspection through a private notebook
+cannot start this public comparison. Only the source's public address, revision, publication and source digest
+participate in the reads. No notebook address, draft, private label or local selection goes to the public reader.
+Both sides require fresh public disclosure. A lost publication or missing block clears the comparison, and
+a changed citation body also clears its inspected preview. The editor keeps its body, pending edits, source
+manifest and original save basis. Opening either version in a new tab leaves the comparison in place.
+Closing the pair drops its public text. A later comparison reads again.
+
 Exact reuse keeps public reading independent of its private destination. Copy refusal can mean destination
 permission or absence, so it retires the transfer controls without claiming the public source disappeared. A
 source-only export refusal may retire that source reading. Session/current-reader fences still close all old
 transfer controls and their retained bytes.
+
+The transfer visit follows both digests, the publication, the admitted references and the public source
+attribution. A fresh public export compares that same selection with the canonical envelope before downloading.
+Any mismatch retires the displayed source, its loader observation and the retained download. Retry requests a
+fresh reading at the original address. Local Save again still uses the admitted bytes of the same visit.
+Fresh export and copy confirmation cannot overlap, so an export cannot discard a pending copy, an uncertain
+retry or an outstanding receipt read. A source change never rewrites a previously created private copy.
 
 ## Managed image bindings
 

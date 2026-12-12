@@ -111,7 +111,7 @@ function PageRows({ page, owner, current }: Props) {
               )
                 selection.remember(id);
               navigation.visit(event);
-            }
+            }}
             onAuxClick={navigation.guard}
             onContextMenu={navigation.guard}
           >

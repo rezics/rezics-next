@@ -1,0 +1,53 @@
+# Reading across followed Realms
+
+The Realm tab at `/library/following?kind=realm` offers an optional reading panel. A reader can choose up to
+four current Realm follows and request a combined first page. Opening the panel, changing a choice and applying
+a named selection never load discussions. Changing the selection clears previous results.
+
+## Authority and lifetime
+
+The panel belongs to one private Following visit. Its choices come from active FULL rows with a disclosed Realm
+target and a matching destination. An optional `lists` component receives `MixedRealmSelection`. It can call
+`setSelected(ids, resolved)` with fresh authorized names for followed Realms outside the current window. The setter
+accepts the whole selection or returns false without replacing the current one. Stored names have no authority.
+
+Every explicit load prepares the current session and checks the reader, locale and personal library admission.
+For each ID, `readFollowedRealm` checks the current viewer's FULL follow, owner, type, identity and destination
+against the active native Realm. The viewer's publication place reader independently decides which discussions
+are readable. A follow grants no membership or access. The response is private and uncached.
+
+Closing the panel or replacing its account, admission, session token, locale or FULL window discards the visit
+and aborts its request. A late response cannot replace a newer selection. The panel keeps its results in memory
+and writes no private storage. Links open in a separate tab so the selection and position remain available.
+Thread links carry the originating Realm discussion directory as their return destination.
+
+## My private lists
+
+Open My private lists to read up to eight names from the current account. Opening one name resolves
+its version and up to four Realm identities. The server checks each current FULL follow against Community
+before displaying a title. A missing or unfollowed Realm leaves a numbered position without a name or ID.
+Applying the available subset changes the local checkboxes only. The saved list stays intact until the reader
+explicitly confirms a replacement. Loading discussions remains a separate action.
+
+Save as new list picks the first free slot. A replacement uses the visible list version and the checked
+Realms, including when renaming an unchanged selection. Confirm the name and exact membership before saving.
+Deletion keeps follows and the current reading window. A concurrent edit requires a refresh. On an
+uncertain write the reader may retry the same version, payload and idempotency key or refresh to inspect
+current state. These operations use the [private account inventory](../../../../../services/kernel/src/content/README.md#private-realm-lists).
+Only confirmed lists persist. No list name or selection is added to a URL or browser storage.
+
+## Windows and recovery
+
+The sources run concurrently with a five-second deadline each. Each contributes one newest-first page of up to
+five discussions plus its visible pins. An opening must have an available thread and post in the requested
+place. Only the title, safe document excerpt, creation time, pin status and identifying links reach the list.
+Repeated pins appear once. The combined list orders creation time descending with thread and Realm IDs as
+stable tie breakers. A sparse page stays sparse. The source's own continuation opens its next page in the
+Realm directory. The panel derives no totals or combined cursor.
+
+Refresh replaces the selected windows. A failed source retains its numbered slot and loses its previous title,
+links and openings. Retry requests just that source and keeps other successful pages in place. If the reader
+envelope is refused or mismatched the panel retires all selected results. A transport failure on a
+single retry clears only that source. A change to a title or follow invalidates a previous list preview,
+including a late response from a concurrent open. A retry after an uncertain write retains the original
+intent and key through temporary unavailability. Loss of reader admission clears the entire visit.

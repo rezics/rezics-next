@@ -42,8 +42,13 @@ export const readingScheduleCommandSchema = v.strictObject({
 
 export type ReadingScheduleCommand = v.InferOutput<typeof readingScheduleCommandSchema>;
 export type ReadingScheduleEntry = v.InferOutput<typeof entries>[number];
+export type DiscussionMeeting = Pick<ReadingScheduleEntry, 'id' | 'date' | 'reading'> & { title: string | null };
 export type ReadingSchedule = ReadingScheduleEntry[] | null;
 export type ReadingScheduleSave = 'saved' | 'invalid' | 'conflict' | 'denied' | 'unavailable';
+
+export function isReadingMeetingId(value: unknown): value is string {
+  return v.is(uuid, value);
+}
 
 export function readReadingSchedule(value: unknown): ReadingSchedule | undefined {
   if (value === undefined) return undefined;

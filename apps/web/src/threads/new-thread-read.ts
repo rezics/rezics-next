@@ -1,6 +1,7 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import type { KernelClient } from '@rezics/client';
 import { notFound } from '@tanstack/react-router';
+import { readReadingSchedule, type DiscussionMeeting } from '../community/reading-schedule';
 import { isRecord } from '../features/pages/shared';
 import { boardCommunitySource, type CommunityPresentation } from './board-community-source';
 import { composedCommunityRegion, type CommunityDisplayContext } from '../features/pages/subject-community';
@@ -28,6 +29,7 @@ type DiscussionPublicationPage = {
   readerSubject: string;
   destination: ThreadComposerDestination;
   publication: { kind: 'discussion'; placeId: string };
+  meeting?: DiscussionMeeting;
 };
 
 export type SubjectPublicationPageResult = {
@@ -105,10 +107,12 @@ export async function loadDiscussionPublicationPage(
   client: KernelClient,
   request: Request,
   sessionEnv: Partial<SessionEnv>,
-  input: { placeId: string; expectedReaderSubject: string },
+  input: { placeId: string; expectedReaderSubject: string; meetingId?: string },
 ): Promise<DiscussionPublicationPage> {
   const { authorization, readerSubject } = await prepareThreadReader(request, sessionEnv, input.expectedReaderSubject);
-  const placeId = input.placeId;
+  const { placeId, meetingId } = input;
+  if (meetingId !== undefined && placeId === PAGE_GLOBAL_CONTEXT) throw notFound();
+  let meeting: DiscussionMeeting | undefined;
   let destination: ThreadComposerDestination = {
     id: placeId,
     title: null,
@@ -135,7 +139,24 @@ export async function loadDiscussionPublicationPage(
       result.data.viewer.participation !== 'allowed'
     )
       throw notFound();
-    const { readingSchedule: _schedule, ...presentation } = result.data.presentation;
+    const { readingSchedule, ...presentation } = result.data.presentation;
+    if (meetingId !== undefined) {
+      // The same Home observation must still disclose this meeting and admit discussion here.
+      if (
+        result.data.realm.ownershipState !== 'owned' ||
+        result.data.realm.governanceReadOnly !== false ||
+        (result.data.viewer.membership.state !== 'member' && result.data.actions.manage.state !== 'available')
+      )
+        throw notFound();
+      const selected = readReadingSchedule(readingSchedule)?.find(({ id }) => id === meetingId);
+      if (!selected) throw notFound();
+      meeting = {
+        id: selected.id,
+        date: selected.date,
+        reading: selected.reading,
+        title: selected.edition?.label ?? null,
+      };
+    }
     const community = boardCommunitySource({
       ...{ realmId: placeId, community: { ...presentation, join: { membership: 'unknown', action: null } } },
     });
@@ -151,5 +172,6 @@ export async function loadDiscussionPublicationPage(
     readerSubject,
     idempotencyKey: crypto.randomUUID(),
     publication: { placeId, kind: 'discussion' },
+    ...(meeting ? { meeting } : {}),
   };
 }

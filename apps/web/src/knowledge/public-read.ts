@@ -31,6 +31,7 @@ export type KnowledgePublicProvenance = Readonly<{
 export type KnowledgePublicReusePreview = Readonly<{
   licence: string;
   provenance: KnowledgePublicProvenance | null;
+  disclosure?: string;
 }>;
 
 export type KnowledgePublicDocument = {
@@ -51,6 +52,22 @@ export type KnowledgePublicDocument = {
   provenance?: KnowledgePublicProvenance;
   source?: string;
 };
+
+/** The manifest and the public copy origin have separate disclosure decisions outside the body digest. */
+export function knowledgePublicDisclosure(
+  value: Pick<KnowledgePublicDocument, 'documentId' | 'revisionId' | 'publicationId' | 'sourceSha256' | 'sha256'> &
+    { references?: readonly KnowledgeReference[] | undefined; provenance?: KnowledgePublicProvenance | null | undefined },
+) {
+  return JSON.stringify([
+    value.documentId,
+    value.revisionId,
+    value.publicationId,
+    value.sourceSha256,
+    value.sha256,
+    value.provenance ?? null,
+    value.references ?? [],
+  ]);
+}
 
 export type KnowledgeReadState =
   | { state: 'preparing' }

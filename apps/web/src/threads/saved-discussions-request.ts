@@ -1,17 +1,26 @@
 import type { KernelClient } from '@rezics/client';
+import * as v from 'valibot';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
+import { frontier, type Frontier } from './thread-unread-request';
 
-export type SavedDiscussion = {
+type Discussion = {
   threadId: string;
   title: string | null;
   kind: 'discussion' | 'review';
+};
+
+export type SavedDiscussion = Discussion & {
   position: { state: 'saved'; postId: string } | { state: 'restart' };
 };
 
+export type TrackedDiscussion = Discussion & {
+  status: Extract<Frontier, { state: 'marked' }>['next'] | { state: 'restart' };
+};
+
 type PageRequest = { viewerId: string; cursor?: string };
-type PageResult =
-  | { state: 'ready'; items: SavedDiscussion[]; next: string | null }
+type PageResult<Item> =
+  | { state: 'ready'; items: Item[]; next: string | null }
   | { state: 'denied' | 'expired' | 'unavailable' };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -37,29 +46,46 @@ export function validateSavedDiscussions(input: PageRequest): PageRequest {
   return input;
 }
 
-function projectDiscussion(value: unknown): SavedDiscussion {
-  if (!isRecord(value) || Object.keys(value).length !== 4) throw new TypeError('Invalid saved discussion');
-  const { threadId, title, kind, position } = value;
+function projectHeading(value: Record<string, unknown>): Discussion {
+  const { threadId, title, kind } = value;
   if (
+    Object.keys(value).length !== 4 ||
     !validId(threadId) ||
     (title !== null && (typeof title !== 'string' || title.length > 1024)) ||
-    (kind !== 'discussion' && kind !== 'review') ||
-    !isRecord(position)
+    (kind !== 'discussion' && kind !== 'review')
   )
     throw new TypeError('Invalid saved discussion');
+  return { threadId, title, kind };
+}
+
+function projectDiscussion(value: unknown): SavedDiscussion {
+  if (!isRecord(value) || !isRecord(value.position)) throw new TypeError('Invalid saved discussion');
+  const heading = projectHeading(value);
+  const { position } = value;
   if (position.state === 'restart' && Object.keys(position).length === 1)
-    return { threadId, title, kind, position: { state: 'restart' } };
+    return { ...heading, position: { state: 'restart' } };
   if (position.state === 'saved' && validId(position.postId) && Object.keys(position).length === 2)
-    return { threadId, title, kind, position: { state: 'saved', postId: position.postId } };
+    return { ...heading, position: { state: 'saved', postId: position.postId } };
   throw new TypeError('Invalid saved position');
 }
 
-export async function requestSavedDiscussions(
+function projectTracked(value: unknown): TrackedDiscussion {
+  if (!isRecord(value)) throw new TypeError('Invalid tracked discussion');
+  const heading = projectHeading(value);
+  const marker = v.parse(frontier, value.frontier);
+  if (marker.state === 'none') throw new TypeError('Missing unread marker');
+  // Only the readable destination belongs in this list. Keep the stored marker and its version on the server.
+  return { ...heading, status: marker.state === 'restart' ? { state: 'restart' } : marker.next };
+}
+
+async function requestPage<Item extends Discussion>(
   input: PageRequest,
   request: Request,
   env: Partial<SessionEnv>,
   client: KernelClient,
-): Promise<PageResult> {
+  list: 'saved' | 'tracked',
+  project: (value: unknown) => Item,
+): Promise<PageResult<Item>> {
   const { signal } = request;
   if (signal.aborted) return { state: 'unavailable' };
   if (await prepareSession(request, env)) return { state: 'denied' };
@@ -68,11 +94,15 @@ export async function requestSavedDiscussions(
 
   try {
     signal.throwIfAborted();
-    const result = await client.me['thread-reading-positions'].get({
+    const options = {
       query: input.cursor === undefined ? {} : { cursor: input.cursor },
       headers: { authorization },
-      fetch: { cache: 'no-store', redirect: 'manual', signal },
-    });
+      fetch: { cache: 'no-store', redirect: 'manual', signal } as const,
+    };
+    const result =
+      list === 'saved'
+        ? await client.me['thread-reading-positions'].get(options)
+        : await client.me['thread-read-frontiers'].get(options);
     signal.throwIfAborted();
     if ([401, 403, 404].includes(result.status)) return { state: 'denied' };
     if (result.error) {
@@ -86,14 +116,32 @@ export async function requestSavedDiscussions(
       !isRecord(page) ||
       Object.keys(page).length !== 2 ||
       !Array.isArray(page.items) ||
-      page.items.length > 8 ||
+      page.items.length > (list === 'saved' ? 8 : 4) ||
       (page.next !== null && (!validCursor(page.next) || page.next === input.cursor))
     )
       return { state: 'unavailable' };
-    const items = page.items.map(projectDiscussion);
+    const items = page.items.map(project);
     if (new Set(items.map((item) => item.threadId)).size !== items.length) return { state: 'unavailable' };
     return { state: 'ready', items, next: page.next };
   } catch {
     return { state: 'unavailable' };
   }
+}
+
+export function requestSavedDiscussions(
+  input: PageRequest,
+  request: Request,
+  env: Partial<SessionEnv>,
+  client: KernelClient,
+) {
+  return requestPage(input, request, env, client, 'saved', projectDiscussion);
+}
+
+export function requestTrackedDiscussions(
+  input: PageRequest,
+  request: Request,
+  env: Partial<SessionEnv>,
+  client: KernelClient,
+) {
+  return requestPage(input, request, env, client, 'tracked', projectTracked);
 }

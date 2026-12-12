@@ -86,6 +86,18 @@ exact read. Refresh retains selection only if the fresh page still includes that
 an edited reason and keep the original target, report, action and reason together through uncertain retry,
 even when another report is inspected.
 
+On a Catalogue list visit, rows about the same disclosed target show how many reports on this page share
+that target, including the row itself. Open the disclosure beneath the selected evidence to compare the
+other reports in native order. Each keeps its own report ID, submitted reason and time, disposition and any
+reported revision. Version comparisons refer to the selected submission. Opening another report uses the
+ordinary inspection and draft guard. Back to report list focuses the selected row in the original queue.
+
+The index uses only the admitted page of at most 50 reports. It matches the selected target kind and exact
+target ID, skips missing or malformed references and suppresses grouping if report IDs are ambiguous.
+The disclosure does no additional reads and retains no data across visits. Exact report visits have no
+group. The comparison grants no target access or decision authority. Each report keeps its own review,
+and the existing action receipt remains bound to the original command.
+
 The Catalogue review page can refresh a ready queue, including a sparse or empty page, or its
 exact report. Keep the current address and clear evidence while the fresh read is pending. An
 edited reason, an unresolved action or an open appeal detail prevents a general refresh. A

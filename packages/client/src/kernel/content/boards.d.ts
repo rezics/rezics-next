@@ -3,6 +3,7 @@ import { type BoardCursorSort } from './board-cursor.ts';
 import type { Anchored, AnchoredPosition, BoardView, Page, ReadContext } from './model.ts';
 import { type ContentReadDependencies, type ThreadView } from './reads.ts';
 import { type BoardQuestionStatus } from './board-question-status.ts';
+import { type PublicReplyObservation } from './board-public-replies.ts';
 import type { ContentRuntime } from './runtime.ts';
 export type ContentBoardDependencies = ContentReadDependencies & Pick<ContentRuntime, 'acceptedAnswerPlaceId'> & {
     /** Trusted service configuration, independent of authentication's wall clock. */
@@ -17,6 +18,9 @@ export type BoardPageInput = {
     questionStatus?: BoardQuestionStatus;
 };
 export type BoardOpeningPageInput = Omit<BoardPageInput, 'limit'>;
+type PublicationPageInput = BoardPageInput & {
+    includePublicReplies?: '1';
+};
 export type BoardQuestion = Readonly<{
     threadId: string;
     status: BoardQuestionStatus;
@@ -24,6 +28,7 @@ export type BoardQuestion = Readonly<{
 export type BoardThreadPage = Page<ThreadView> & {
     pinnedThreads: readonly ThreadView[];
     questions?: readonly BoardQuestion[];
+    publicReplies?: readonly PublicReplyObservation[];
     /** The native generation observed with this page's candidates and confirmed after disclosure. */
     pinRevision: string;
     anchors: readonly AnchoredPosition[];
@@ -36,7 +41,7 @@ export declare function prepareRealmRead(dependencies: ContentBoardDependencies,
 export declare function readRealmBoard(dependencies: ContentBoardDependencies, boardId: string, context: ReadContext): Promise<Anchored<BoardView | null>>;
 /** Keyset page of one Realm's boards. Candidate ids carry no authority; each
  * returned item goes through the current board and Realm disclosure checks. */
-export declare function listBoardThreads(dependencies: ContentBoardDependencies, boardId: string, context: ReadContext, input?: BoardPageInput): Promise<BoardThreadPage>;
+export declare function listBoardThreads(dependencies: ContentBoardDependencies, boardId: string, context: ReadContext, input?: PublicationPageInput): Promise<BoardThreadPage>;
 /** One native opening cohort: at most twenty ordinary candidates are disclosed,
  * while one raw lookahead only determines whether the same source can continue. */
 export declare function listBoardOpeningThreads(dependencies: ContentBoardDependencies, boardId: string, context: ReadContext, input?: BoardOpeningPageInput): Promise<BoardThreadPage>;
@@ -49,3 +54,4 @@ export declare function observeBoardRecentThreads(dependencies: ContentBoardDepe
     pinned: Set<string>;
     current(): Promise<boolean>;
 }>;
+export {};

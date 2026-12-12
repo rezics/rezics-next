@@ -220,6 +220,16 @@ show only the immediate disclosed parent, its current author and excerpt, plus e
 Spoiler-marked parent excerpts require a reveal tied to the current page origin; source or account replacement retires
 the reveal.
 
+Ordinary Home and Following excerpts omit spoiler text and concealed image descriptions. The gallery also
+skips concealed images, including attachments referenced only inside a hidden branch. The immediate parent
+has its own bounded excerpt and disclosure flag from the same admitted revision. Inspect the whole document
+for marks even when the excerpt ends earlier.
+
+Subject discussion and question cards keep the ordinary summary separate from the optional preview shown
+after **Show spoilers**. The latter uses the admitted opening post and links to that exact revision when
+available. Hiding a preview removes its text and gallery. Changing readers, sources or revisions closes
+the previous preview. Opening a post still starts a new visit with its own inline disclosure controls.
+
 `useHomeReactionCurrentness` binds one displayed page to its result, request/cursor, stream, filters, Space, source
 states and existing session-cache observation. Beginning a replacement read, changing any binding or observing
 session replacement retires the old action origin immediately, including equal session success. This observer

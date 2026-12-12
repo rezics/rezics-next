@@ -7,9 +7,18 @@ function concealed(node: DocumentNode): boolean {
 /** Public discussion text comes from visible writing, never captions, alt text or extension fallbacks. */
 export function publicPostText(post: { availability?: string; body?: unknown }): string {
   if (post.availability !== 'available' || !checkDocument(post.body)) return '';
+  return authoredText(post.body, false);
+}
+
+/** Only for a current Subject card's separate, explicitly revealed preview. */
+export function discussionSpoilerPreview(body: DocumentSnapshot): string {
+  return authoredText(body, true).replace(/\s+/gu, ' ').trim().slice(0, 280).replace(/[\uD800-\uDBFF]$/u, '');
+}
+
+function authoredText(body: DocumentSnapshot, reveal: boolean): string {
   const parts: string[] = [];
   function visit(node: DocumentNode): void {
-    if (concealed(node)) {
+    if (!reveal && concealed(node)) {
       parts.push(' ');
       return;
     }
@@ -26,7 +35,7 @@ export function publicPostText(post: { availability?: string; body?: unknown }):
       if (node.type === 'paragraph' || node.type === 'heading' || node.type === 'codeBlock') parts.push('\n');
     }
   }
-  visit(post.body.doc);
+  visit(body.doc);
   return parts.join('').trim();
 }
 

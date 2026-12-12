@@ -1,4 +1,4 @@
-import { createServerFn } from '@tanstack/react-start';
+import { createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import * as v from 'valibot';
@@ -30,7 +30,7 @@ function parse<S extends v.GenericSchema>(schema: S, input: unknown): v.InferOut
   return parsed.success ? parsed.output : null;
 }
 
-async function admitted<Input extends Visit, Output>(
+const admitted = createServerOnlyFn(async function <Input extends Visit, Output>(
   data: Input | null,
   run: (
     native: ReturnType<typeof createManuscriptNative>,
@@ -62,7 +62,7 @@ async function admitted<Input extends Visit, Output>(
   if (!hasKernelOrigin()) return hostedFailure('unavailable', m.studio_books_service_unavailable({}, options));
   const native = createManuscriptNative(kernelClient(options.locale, credential), viewer, options.locale);
   return run(native, data, request.signal);
-}
+});
 
 const readDocument = createServerFn({ method: 'GET' })
   .validator((input: unknown) => parse(readDocumentInput, input))

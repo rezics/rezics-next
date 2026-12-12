@@ -1,7 +1,9 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { useId, useRef, useState, type RefObject } from 'react';
+import { useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import type { DiscussionMeeting } from './reading-schedule';
 import { calendarSelection, downloadAgenda, type AgendaMeeting } from './reading-schedule-copy-calendar';
 import { useRealmPageLifetime } from './realm-page-lifetime';
 
@@ -20,10 +22,6 @@ export function ReadingAgendaPreview({ text, meetings, preview, current, clear }
       ? calendarSelection(lifetime.admission.realmId, meetings)
       : undefined;
   const [downloadFailed, setDownloadFailed] = useState(false);
-  const id = useId();
-  const [result, setResult] = useState<'pending' | 'copied' | 'manual' | null>(null);
-  const copyButton = useRef<HTMLButtonElement>(null);
-  const busy = result === 'pending';
 
   function download() {
     if (!calendar || !preview.current || !current() || !lifetime?.current()) return;
@@ -34,6 +32,68 @@ export function ReadingAgendaPreview({ text, meetings, preview, current, clear }
       setDownloadFailed(true);
     }
   }
+
+  return (
+    <ReadingTextPreview text={text} preview={preview} current={current} label={m.realm_reading_schedule_agenda()}>
+      {calendar && (
+        <Button
+          type="button"
+          variant="outline"
+          className="h-auto min-h-10 max-w-full py-2 whitespace-normal pointer-coarse:min-h-11"
+          onClick={download}
+        >
+          {m.realm_reading_schedule_calendar()}
+        </Button>
+      )}
+      <Button type="button" variant="ghost" className="pointer-coarse:min-h-11" onClick={clear}>
+        {m.realm_publication_clear()}
+      </Button>
+      {calendar && downloadFailed && (
+        <p role="alert" className="text-sm">
+          {m.realm_reading_schedule_calendar_failed()}
+        </p>
+      )}
+    </ReadingTextPreview>
+  );
+}
+
+/** Mounted only inside the current, editable Realm composer. Nothing populates the draft. */
+export function ReadingMeetingPreview({
+  meeting,
+  href,
+  current,
+}: {
+  meeting: DiscussionMeeting;
+  href: string;
+  current: () => boolean;
+}) {
+  const preview = useRef<HTMLTextAreaElement>(null);
+  if (typeof window === 'undefined') return null;
+  const day = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(meeting.date));
+  const link = new URL(href, window.location.origin).href;
+  return (
+    <ReadingTextPreview
+      text={[day, meeting.title, meeting.reading, link].filter(Boolean).join('\n')}
+      preview={preview}
+      current={current}
+      label={m.realm_reading_schedule_meeting()}
+      notice={m.gapmeeting_notice()}
+    />
+  );
+}
+
+function ReadingTextPreview({
+  text,
+  preview,
+  current,
+  label,
+  notice,
+  children,
+}: Pick<Props, 'text' | 'preview' | 'current'> & { label: string; notice?: string; children?: ReactNode }) {
+  const id = useId();
+  const [result, setResult] = useState<'pending' | 'copied' | 'manual' | null>(null);
+  const copyButton = useRef<HTMLButtonElement>(null);
+  const busy = result === 'pending';
 
   async function copy() {
     const field = preview.current;
@@ -55,8 +115,13 @@ export function ReadingAgendaPreview({ text, meetings, preview, current, clear }
   return (
     <div className="min-w-0 space-y-2 border-t pt-3">
       <label className="font-medium" htmlFor={id}>
-        {m.realm_reading_schedule_agenda()}
+        {label}
       </label>
+      {notice && (
+        <p id={id + '-notice'} className="text-sm text-muted-foreground">
+          {notice}
+        </p>
+      )}
       <Textarea
         id={id}
         ref={preview}
@@ -64,7 +129,7 @@ export function ReadingAgendaPreview({ text, meetings, preview, current, clear }
         readOnly
         spellCheck={false}
         value={text}
-        aria-describedby={id + '-status'}
+        aria-describedby={notice ? `${id}-notice ${id}-status` : id + '-status'}
         onCopy={(event) => {
           if (!current()) event.preventDefault();
         }}
@@ -73,6 +138,8 @@ export function ReadingAgendaPreview({ text, meetings, preview, current, clear }
         <Button
           ref={copyButton}
           type="button"
+          variant={notice ? 'outline' : 'default'}
+          aria-describedby={notice ? id + '-notice' : undefined}
           className="pointer-coarse:min-h-11"
           aria-busy={busy}
           disabled={busy}
@@ -81,28 +148,11 @@ export function ReadingAgendaPreview({ text, meetings, preview, current, clear }
         >
           {m.thread_draft_copy()}
         </Button>
-        {calendar && (
-          <Button
-            type="button"
-            variant="outline"
-            className="h-auto min-h-10 max-w-full py-2 whitespace-normal pointer-coarse:min-h-11"
-            onClick={download}
-          >
-            {m.realm_reading_schedule_calendar()}
-          </Button>
-        )}
-        <Button type="button" variant="ghost" className="pointer-coarse:min-h-11" onClick={clear}>
-          {m.realm_publication_clear()}
-        </Button>
+        {children}
         <span id={id + '-status'} role="status" className="text-sm text-muted-foreground">
           {result === 'copied' ? m.following_reading_copied() : result === 'manual' ? m.thread_portable_error_copy() : null}
         </span>
       </div>
-      {calendar && downloadFailed && (
-        <p role="alert" className="text-sm">
-          {m.realm_reading_schedule_calendar_failed()}
-        </p>
-      )}
     </div>
   );
 }

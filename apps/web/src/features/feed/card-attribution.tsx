@@ -284,7 +284,12 @@ export function PublicReplyParent({
       </p>
       {excerpt ? (
         spoiler ? (
-          <SpoilerGate label={m.thread_reveal_spoiler({}, options)} hideLabel={m.subject_spoiler_hide({}, options)}>
+          <SpoilerGate
+            key={JSON.stringify([locale, thread.id, parentId, revisionId])}
+            label={m.thread_reveal_spoiler({}, options)}
+            hideLabel={m.subject_spoiler_hide({}, options)}
+            unmountOnHide
+          >
             <p lang={language ?? undefined} className="whitespace-pre-line [overflow-wrap:anywhere]">
               <bdi>{excerpt}</bdi>
             </p>

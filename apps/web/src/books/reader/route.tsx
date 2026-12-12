@@ -29,6 +29,7 @@ import { PublicBookOpening, type OpeningOrigin } from './public-opening';
 import { NativeBookDownload, offlineChapterHref } from './native-offline';
 import { offlineBookHref } from './offline-source';
 import { ChapterActions } from './reading-actions';
+import { CurrentChapterAction } from './current-chapter';
 import { HostedBookDiscussion } from './discussion';
 import {
   bodySearch,
@@ -786,6 +787,9 @@ export function HostedBookVisitView({
             {m.knowledge_current_open({}, options)}
           </a>
         }
+        renderCurrentChapter={(page, isCurrent) => (
+          <CurrentChapterAction page={page} current={isCurrent} viewer={viewer} locale={locale} navigate={open} />
+        )}
         renderChapterActions={(page, isCurrent) => (
           <ChapterActions
             page={page}

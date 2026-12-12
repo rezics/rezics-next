@@ -18,7 +18,7 @@ import {
 } from './transfer';
 
 export type KnowledgeTransferOperations = Readonly<{
-  export: (source: KnowledgeTransferSource) => Promise<KnowledgeExportResult>;
+  export: (source: KnowledgeTransferSource) => Promise<KnowledgeExportResult | { state: 'changed' }>;
   prepare: () => Promise<KnowledgePrivatePreparation>;
   navigate: (request: KnowledgeNavigationRequest) => Promise<KnowledgeNavigationResult>;
   copy: (intent: KnowledgeCopyIntent) => Promise<KnowledgeCopyResult>;
@@ -165,12 +165,14 @@ export class KnowledgeTransferVisit {
   }
   async exportFresh() {
     if (!this.current() || this.value.exportState === 'preparing') return;
+    if (['pending', 'uncertain', 'readback'].includes(this.value.copyState)) return;
+    if (this.value.receipt && this.value.copyState !== 'copied') return;
     const generation = this.generation;
     this.bytes = null;
     this.download?.dispose();
     this.download = null;
     this.publish({ exportState: 'preparing' });
-    let result: KnowledgeExportResult;
+    let result: Awaited<ReturnType<KnowledgeTransferOperations['export']>>;
     try {
       result = await this.operations.export(this.source);
     } catch {
@@ -178,6 +180,11 @@ export class KnowledgeTransferVisit {
       return;
     }
     if (!this.current(generation)) return;
+    if (result.state === 'changed') {
+      this.retire();
+      this.onSourceLost();
+      return;
+    }
     if (result.state !== 'ready') {
       if (!this.lost(result.state, true)) this.publish({ exportState: 'unavailable' });
       return;
@@ -301,6 +308,7 @@ export class KnowledgeTransferVisit {
   confirm() {
     if (
       !this.current() ||
+      this.value.exportState === 'preparing' ||
       !this.binding ||
       !this.value.notebook ||
       !this.value.reviewed ||

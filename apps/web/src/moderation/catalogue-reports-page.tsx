@@ -29,6 +29,7 @@ import {
   type CatalogueSubjectReader,
 } from './catalogue-reports-read';
 import { createCatalogueReportsJourney, type CatalogueReportsPageState } from './catalogue-reports-journey';
+import { indexCatalogueReports, RelatedCatalogueReports } from './catalogue-related';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
 import { reportReviewDepartureMessages, reportReviewNavigationContext } from './reports-bulk-controls';
 import { workbenchQueueHref, workbenchSearch, type WorkbenchSearch } from './workbench-queue/scope';
@@ -168,6 +169,11 @@ function CatalogueReview({
 }: CatalogueReportsViewProps & { page: Loaded; refreshButton: RefObject<HTMLButtonElement | null> }) {
   const router = useRouter({ warn: false });
   const selected = page.reports.find((report) => report.id === page.selectedId);
+  const related = useMemo(
+    () => exact ? undefined : indexCatalogueReports(page.reports, targetKind),
+    [exact, page.reports, targetKind],
+  );
+  const selectedGroup = selected && related?.get(selected.id);
   const selectedButton = useRef<HTMLButtonElement>(null);
   const detail = useRef<HTMLHeadingElement>(null);
   const focusReport = useRef<string | null>(null);
@@ -349,6 +355,7 @@ function CatalogueReview({
               <ol className="max-h-[min(32dvh,16rem)] min-w-0 divide-y overflow-y-auto overscroll-contain p-1 lg:max-h-[65dvh]">
                 {page.reports.map((report) => {
                   const active = report.id === selected?.id;
+                  const group = related?.get(report.id);
                   return (
                     <li key={report.id} className="min-w-0 py-1">
                       <Button
@@ -371,6 +378,11 @@ function CatalogueReview({
                         <span className="text-xs font-normal text-muted-foreground">
                           <ReportTime instant={report.createdAt} />
                         </span>
+                        {group ? (
+                          <span className="text-xs font-medium">
+                            {m.gapmoddesk_count({ count: String(group.length) })}
+                          </span>
+                        ) : null}
                         <span className="sr-only">
                           {report.target.id} {report.id}
                         </span>
@@ -432,6 +444,16 @@ function CatalogueReview({
                     {selected.evidence || m.moderation_workbench_triage_evidence_absent()}
                   </blockquote>
                 </section>
+                {selectedGroup ? (
+                  <RelatedCatalogueReports
+                    key={selected.id}
+                    selected={selected}
+                    group={selectedGroup}
+                    inspect={inspect}
+                    disabled={appealUnresolved || unsettled}
+                    outcome={outcomeLabel}
+                  />
+                ) : null}
                 <CatalogueTarget page={page} selected={selected} onRetrySubject={onRetrySubject} />
                 {manuscript && readerOrigin && !locked ? (
                   <ManuscriptAppeals

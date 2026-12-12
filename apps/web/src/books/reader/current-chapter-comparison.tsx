@@ -1,0 +1,71 @@
+import { Button } from '@rezics/ui/shadcn/button';
+import { m } from '../../paraglide/messages.js';
+import type { Locale } from '../../paraglide/runtime.js';
+import type { CurrentSuccessor } from './native-current-chapter';
+import { sameBookBody, type BookChapterAddress, type BookChapterPage } from './source';
+
+/** Compare the two selected versions locally. Neither chapter order nor an exact revision proves unread progress. */
+export function CurrentChapterComparison({
+  page,
+  current,
+  next,
+  locale,
+  busy,
+  onContinue,
+}: {
+  page: BookChapterPage;
+  current: BookChapterAddress;
+  next: CurrentSuccessor;
+  locale: Locale;
+  busy: boolean;
+  onContinue: (keyboard: boolean) => void;
+}) {
+  const options = { locale };
+  const before = page.address.selection;
+  const after = current.selection;
+  const unknown = m.book_reader_language_unknown({}, options);
+  const language =
+    before.bodyLanguage !== after.bodyLanguage
+      ? m.gaprelease_other_language(
+          { before: before.bodyLanguage ?? unknown, after: after.bodyLanguage ?? unknown },
+          options,
+        )
+      : after.bodyLanguage
+        ? m.gaprelease_same_language({ language: after.bodyLanguage }, options)
+        : unknown;
+  return (
+    <div className="grid min-w-0 gap-2 border-s-2 ps-3 wrap-anywhere">
+      <p>
+        {sameBookBody(before.body, after.body)
+          ? m.gaprelease_same_revision({}, options)
+          : m.gaprelease_other_revision({}, options)}{' '}
+        {language}
+      </p>
+      {next.state === 'end' && <p>{m.gaprelease_end({}, options)}</p>}
+      {next.state === 'unavailable' && <p>{m.gaprelease_next_unavailable({}, options)}</p>}
+      {next.state === 'available' && (
+        <>
+          {page.next.state === 'end' && <p>{m.gaprelease_after_end({}, options)}</p>}
+          {page.next.state === 'available' &&
+            page.next.address.selection.occurrenceId !== next.address.selection.occurrenceId && (
+              <p>{m.gaprelease_next_changed({}, options)}</p>
+            )}
+          <Button
+            type="button"
+            variant="outline"
+            className="h-auto min-h-11 w-fit max-w-full flex-wrap justify-start gap-x-2 gap-y-0 px-3 py-2 text-start whitespace-normal"
+            disabled={busy}
+            focusableWhenDisabled
+            aria-busy={busy}
+            onClick={(event) => onContinue(event.detail === 0)}
+          >
+            <span>{m.gaprelease_continue({}, options)}</span>
+            <bdi className="min-w-0 font-normal" lang={next.address.selection.bodyLanguage ?? ''}>
+              {next.title}
+            </bdi>
+          </Button>
+        </>
+      )}
+    </div>
+  );
+}

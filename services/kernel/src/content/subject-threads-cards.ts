@@ -4,6 +4,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import type { ConversationActivitySelection } from './conversation-activity.ts';
 import type { FeedAuthor, FeedReactionCounts } from './feed-contract.ts';
 import { prepareFeedContentContext } from './feed-context.ts';
+import { feedPresentation } from './feed-summary.ts';
 import { feedCapabilities } from './adapters/feed-bind.ts';
 import type { Anchored, AnchoredPosition, FeedParentContext, FeedReviewContext, ReadContext } from './model.ts';
 import { readDocumentMediaPresentations, type DocumentImagePresentation } from './media-presentation.ts';
@@ -88,28 +89,9 @@ export type SubjectThreadCardProjection = Readonly<{
   reactionsAsOf: ReactionCountFreshness | null;
 }>;
 
-type DocumentNode = Readonly<{
-  attrs?: Readonly<Record<string, unknown>>;
-  marks?: readonly Readonly<{ type?: string }>[];
-  content?: readonly DocumentNode[];
-}>;
 type CurrentCardSelection = Omit<SelectedReadingCardBatchResult['selected'][number], 'state'> & {
   state: 'current' | 'erased';
 };
-
-function presentationOf(body: unknown): Readonly<{ language: string | null; spoiler: boolean }> {
-  if (!body || typeof body !== 'object') return { language: null, spoiler: false };
-  const pending: DocumentNode[] = [body as DocumentNode];
-  let language: string | null = null;
-  let spoiler = false;
-  while (pending.length) {
-    const node = pending.pop()!;
-    if (!language && typeof node.attrs?.lang === 'string') language = node.attrs.lang;
-    if (node.marks?.some((mark) => mark.type === 'spoiler')) spoiler = true;
-    pending.push(...(node.content ?? []));
-  }
-  return { language, spoiler };
-}
 
 function revisionId(thread: ThreadView): string | null {
   return 'revisionId' in thread.firstPost ? thread.firstPost.revisionId : null;
@@ -335,7 +317,7 @@ export async function projectSubjectThreadCards(
     const cardMedia = mediaFor(item.post, item.selected.state, images);
     const presentation =
       item.selected.state === 'current' && item.post.availability === 'available'
-        ? { state: 'current' as const, ...presentationOf(item.post.body) }
+        ? { state: 'current' as const, ...feedPresentation(item.post.body) }
         : { state: 'withheld' as const };
     const commentView = comments(activitySelection, item.selected.state, item.post.availability);
     const authorView = {

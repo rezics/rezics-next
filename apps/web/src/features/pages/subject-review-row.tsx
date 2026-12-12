@@ -140,7 +140,11 @@ function SubjectReviewBody({ thread, href, locale }: { thread: CommunityThread; 
   );
 
   return native?.presentation?.spoiler ? (
-    <SpoilerGate label={m.subject_spoiler_show({}, options)} hideLabel={m.subject_spoiler_hide({}, options)}>
+    <SpoilerGate
+      label={m.subject_spoiler_show({}, options)}
+      hideLabel={m.subject_spoiler_hide({}, options)}
+      unmountOnHide
+    >
       {content}
     </SpoilerGate>
   ) : (

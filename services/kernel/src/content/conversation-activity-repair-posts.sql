@@ -5,6 +5,10 @@ SELECT post.route, post.thread_id, post.post_id, thread.first_post_id,
        post.author_erased,
        post.security_revision::text AS security_revision,
        head.availability AS head_availability,
+       NOT EXISTS (
+         SELECT 1 FROM content.post_revision_restriction rr
+         WHERE (rr.route, rr.revision_id) = (head.route, head.revision_id) AND rr.lifted_at IS NULL
+       ) AS head_public,
        thread.visibility AS thread_visibility,
        thread.availability AS thread_availability,
        thread.security_revision::text AS thread_security_revision,

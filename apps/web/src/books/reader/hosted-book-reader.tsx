@@ -74,6 +74,8 @@ export type HostedBookReaderProps = {
   publicationActions?: ReactNode | ((leave: (href: string) => void) => ReactNode);
   /** Independent route to current contents, outside the frozen reader's selection and cursor history. */
   currentPublicationLink?: ReactNode;
+  /** Only an admitted older online chapter can request the same placement in another publication. */
+  renderCurrentChapter?: (page: BookChapterPage, isCurrent: () => boolean) => ReactNode;
   /** A route can leave a refused selection without reopening it through ordinary Contents navigation. */
   renderRecovery?: (retrySelection: boolean) => ReactNode;
   /** Native Library checkpoint controls share the admitted page lifetime. */
@@ -214,6 +216,7 @@ type ViewProps = Pick<
   | 'contentsReturn'
   | 'publicationActions'
   | 'currentPublicationLink'
+  | 'renderCurrentChapter'
   | 'renderRecovery'
   | 'renderProgress'
   | 'renderCheckpoint'
@@ -236,6 +239,7 @@ function BookReaderView({
   contentsReturn,
   publicationActions,
   currentPublicationLink,
+  renderCurrentChapter,
   renderRecovery,
   renderProgress,
   renderCheckpoint,
@@ -545,7 +549,12 @@ function BookReaderView({
         headingRef={heading}
         title={<bdi>{title}</bdi>}
         titleNote={earlierRelease ? m.book_reader_earlier_published_version({}, options) : null}
-        titleNoteAction={currentPublicationLink}
+        titleNoteAction={
+          <>
+            {currentPublicationLink}
+            {earlierRelease && page?.kind === 'chapter' ? renderCurrentChapter?.(page, isPageCurrent) : null}
+          </>
+        }
         titleLabel={
           page?.kind === 'contents' ? (
             <p className="flex items-center gap-2 text-sm font-medium text-muted-foreground">

@@ -263,6 +263,7 @@ function DiscussionRow({
             <CommunityNativePresentation
               card={thread.nativeCard}
               summary={thread.summary}
+              spoilerPreview={thread.spoilerPreview}
               locale={locale}
               now={now}
               href={href}
@@ -446,7 +447,7 @@ export function SubjectDiscussionView({
             </p>
           )}
           {feed.state === 'ready' && feed.items.length > 0 && (
-            <FeedRows as="ol">
+            <FeedRows as="ol" key={JSON.stringify([locale, read.now, rowActions?.reader, rowActions?.origin.key])}>
               {feed.items.map((item) => {
                 const anchor = item.kind === 'question' ? subjectQuestionAnchor(item.thread.id) : undefined;
                 const origin = anchor && subjectCommunityVisitReturn(`${visitHref}#${anchor}`, locale);
