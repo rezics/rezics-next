@@ -1,0 +1,563 @@
+import { fromPlainText } from '@rezics/document';
+import type {
+  TemplateCard,
+  TemplateDetail,
+  TemplateKind,
+  TemplateQuery,
+  TemplateSource,
+} from '@rezics/document/template-library';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
+import { useQuery } from '@tanstack/react-query';
+import { ChevronLeft, ChevronRight, Plus, Search, SlidersHorizontal, X } from 'lucide-react';
+import { lazy, Suspense, useState } from 'react';
+import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { websiteSignInHref } from '../session/return-target';
+import { PageHeading } from '../shell/page-heading';
+import { Choice } from '../subject/artwork-controls';
+import { PickSubject } from '../threads/subject-boards/picker';
+import { PreviewScope } from '../threads/subject-boards/preview-scope';
+import { detailHref, galleryHref, languageCode, queryLimit, sharedTemplate, type GalleryAddress } from './address';
+import { listTemplates, readTemplate } from './api';
+import { TemplateArchiveDownload } from './archive';
+import { Favorite, kindNames, SubjectName, TemplateInfo } from './common';
+import { actionClass, ReadFailure, TemplateBoundary, templateReads, useTemplateVisit } from './visit';
+
+const Editor = lazy(() => import('./editor').then(({ TemplateEditor }) => ({ default: TemplateEditor })));
+type Choose = (id: string, revision: number) => void;
+type Controls = { address: GalleryAddress; change: (next: GalleryAddress) => void };
+
+function scopes(realmId: string | undefined, signedIn: boolean) {
+  const tabs: { label: string; address: GalleryAddress }[] = [{ label: m.tpl_gallery_public(), address: {} }];
+  if (signedIn)
+    tabs.push(
+      { label: m.tpl_gallery_mine(), address: { scope: 'mine' } },
+      { label: m.tpl_gallery_saved(), address: { scope: 'saved' } },
+    );
+  if (realmId) tabs.push({ label: m.tpl_gallery_realm(), address: { scope: 'realm', realmId } });
+  return tabs;
+}
+
+function Filters({ address, change }: Controls) {
+  const [draft, set] = useState<TemplateQuery>(address);
+  const [opened, open] = useState(!!(address.language || address.tag || address.subjectId));
+  const invalid = draft.language?.trim() && !languageCode.test(draft.language.trim());
+  const filtered =
+    address.q ||
+    address.subjectId ||
+    address.tag ||
+    address.kind ||
+    address.ownerId ||
+    address.language ||
+    address.cursor;
+  function apply(candidate: TemplateQuery) {
+    const next = { ...candidate };
+    delete next.cursor;
+    for (const key of ['language', 'q', 'tag'] as const) {
+      const value = next[key]?.trim();
+      if (value) next[key] = value;
+      else delete next[key];
+    }
+    change(next);
+  }
+  return (
+    <div className="min-w-0 space-y-3" role="search" aria-label={m.tpl_gallery_title()}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          className="w-auto min-w-36 flex-1 pointer-coarse:min-h-11"
+          type="search"
+          maxLength={queryLimit}
+          value={draft.q ?? ''}
+          placeholder={m.tpl_gallery_search()}
+          aria-label={m.tpl_gallery_search()}
+          onChange={(e) => set({ ...draft, q: e.currentTarget.value })}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              if (!invalid) apply(draft);
+            }
+          }}
+        />
+        <Button type="button" className={actionClass} disabled={!!invalid} onClick={() => apply(draft)}>
+          <Search aria-hidden />
+          {m.search_submit()}
+        </Button>
+        {filtered ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className={actionClass}
+            onClick={() =>
+              change(
+                address.scope === 'realm' && address.realmId
+                  ? { scope: 'realm', realmId: address.realmId }
+                  : address.scope
+                    ? { scope: address.scope }
+                    : {},
+              )
+            }
+          >
+            {m.tpl_gallery_reset()}
+          </Button>
+        ) : null}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Choice<TemplateKind | 'all'>
+          label={m.tpl_gallery_kind()}
+          value={address.kind ?? 'all'}
+          options={{ all: m.home_kind_all(), ...kindNames() }}
+          onChange={(kind) => {
+            if (invalid) return;
+            const next = { ...draft };
+            if (kind === 'all') delete next.kind;
+            else next.kind = kind;
+            apply(next);
+          }}
+        />
+        <Choice<NonNullable<TemplateQuery['sort']>>
+          label={m.tpl_gallery_sort()}
+          value={address.sort ?? 'recent'}
+          options={{
+            recent: m.favorites_order_newest(),
+            popular: m.tpl_gallery_popular(),
+            recommended: m.tpl_gallery_recommended(),
+          }}
+          onChange={(sort) => {
+            if (!invalid) apply({ ...draft, sort });
+          }}
+        />
+      </div>
+      <details open={opened} onToggle={(e) => open(e.currentTarget.open)}>
+        <NativeDisclosureSummary className="w-fit cursor-pointer text-sm font-medium">
+          <SlidersHorizontal aria-hidden className="me-1 inline size-4" />
+          {m.tpl_gallery_filters()}
+        </NativeDisclosureSummary>
+        <div className="mt-3 grid min-w-0 gap-3 sm:grid-cols-2">
+          <label className="grid gap-1 text-sm">
+            {m.tpl_gallery_tag()}
+            <Input
+              maxLength={48}
+              value={draft.tag ?? ''}
+              onChange={(e) => set({ ...draft, tag: e.currentTarget.value })}
+            />
+          </label>
+          <label className="grid gap-1 text-sm">
+            {m.catalogue_file_language()}
+            <Input
+              maxLength={35}
+              placeholder={getLocale()}
+              value={draft.language ?? ''}
+              onChange={(e) => set({ ...draft, language: e.currentTarget.value })}
+            />
+            {invalid ? <span role="alert">{m.catalogue_create_validation_language()}</span> : null}
+          </label>
+          <div className="min-w-0">
+            {draft.subjectId ? (
+              <div className="flex items-center gap-1">
+                <SubjectName id={draft.subjectId} />
+                <Button
+                  size="icon-sm"
+                  type="button"
+                  variant="ghost"
+                  aria-label={m.library_remove()}
+                  onClick={() => {
+                    const next = { ...draft };
+                    delete next.subjectId;
+                    set(next);
+                  }}
+                >
+                  <X aria-hidden />
+                </Button>
+              </div>
+            ) : (
+              <PickSubject choose={(subjectId) => set({ ...draft, subjectId })} />
+            )}
+          </div>
+          <Button
+            type="button"
+            className={actionClass + ' self-end justify-self-start'}
+            variant="outline"
+            disabled={!!invalid}
+            onClick={() => apply(draft)}
+          >
+            {m.footprint_filter()}
+          </Button>
+        </div>
+      </details>
+      {address.ownerId ? <p className="text-sm text-muted-foreground">{m.tpl_gallery_author_only()}</p> : null}
+    </div>
+  );
+}
+
+function GalleryEntry({
+  card,
+  choose,
+  filterTag,
+  subjectLink,
+}: {
+  card: TemplateCard;
+  choose: Choose | undefined;
+  filterTag: (tag: string) => void;
+  subjectLink: (id: string) => string;
+}) {
+  const visit = useTemplateVisit();
+  const enabled = visit.writable && !card.retired && visit.capabilities.kinds.includes(card.kind);
+  const href = detailHref(getLocale(), card.id, card.revision);
+  return (
+    <li className="flex min-w-0 flex-wrap items-start justify-between gap-2 py-5">
+      <div className="min-w-0 flex-1 basis-64 space-y-1.5">
+        <h2 className="text-lg leading-snug font-semibold wrap-anywhere">
+          <a href={href} lang={card.language} {...(choose ? { target: '_blank', rel: 'noopener' } : {})}>
+            {card.title}
+          </a>
+        </h2>
+        <TemplateInfo card={card} />
+        {card.description ? (
+          <p lang={card.language} className="line-clamp-3 text-sm leading-6 wrap-anywhere">
+            {card.description}
+          </p>
+        ) : null}
+        {!choose && card.subjectIds.length ? (
+          <div className="flex flex-wrap gap-2">
+            {card.subjectIds.slice(0, 2).map((id) => (
+              <SubjectName key={id} id={id} href={subjectLink(id)} />
+            ))}
+          </div>
+        ) : null}
+        {card.tags.length ? (
+          <div className="flex flex-wrap gap-1">
+            {card.tags.map((tag) => (
+              <Button
+                key={tag}
+                type="button"
+                size="sm"
+                variant="ghost"
+                className={actionClass + ' text-muted-foreground'}
+                onClick={() => filterTag(tag)}
+              >
+                #{tag}
+              </Button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        {choose ? (
+          <Button
+            type="button"
+            size="sm"
+            className={actionClass}
+            disabled={!enabled}
+            onClick={() => choose(card.id, card.revision)}
+          >
+            {m.tpl_gallery_choose()}
+          </Button>
+        ) : null}
+        {card.editable && !choose ? <TemplateArchiveDownload card={card} /> : null}
+        <Favorite card={card} />
+      </div>
+    </li>
+  );
+}
+
+function SourceLink({ choose, copy }: { choose: Choose | undefined; copy: (card: TemplateDetail) => void }) {
+  const visit = useTemplateVisit();
+  const [input, edit] = useState('');
+  const [source, set] = useState<TemplateSource | null | undefined>();
+  const query = useQuery({
+    queryKey: [...templateReads, visit.key, 'source', source],
+    queryFn: ({ signal }) => readTemplate(source!, signal),
+    enabled: !!source && !choose,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const match = query.isError ? undefined : query.data;
+  const available =
+    source &&
+    match &&
+    !match.retired &&
+    match.id === source.id &&
+    match.revision === source.revision &&
+    match.visibility === 'public' &&
+    match.published === match.revision &&
+    visit.capabilities.kinds.includes(match.kind);
+  const label = choose ? m.editor_open_link() : m.tpl_gallery_fork() + ' · ' + m.tpl_gallery_public();
+  function read() {
+    const value = sharedTemplate(input, location.origin);
+    if (value && choose) choose(value.id, value.revision);
+    else set(value);
+  }
+  return (
+    <details className="min-w-0 space-y-2">
+      <NativeDisclosureSummary className="cursor-pointer py-1 text-sm font-medium">{label}</NativeDisclosureSummary>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="grid min-w-0 flex-1 basis-56 gap-1 text-sm">
+          {m.tpl_gallery_source()} · {m.editor_url()}
+          <Input
+            type="url"
+            inputMode="url"
+            autoComplete="off"
+            value={input}
+            maxLength={4096}
+            placeholder="/templates/…?revision=1"
+            onChange={(event) => {
+              set(undefined);
+              edit(event.currentTarget.value);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                read();
+              }
+            }}
+          />
+        </label>
+        <Button
+          type="button"
+          className={actionClass}
+          variant="outline"
+          disabled={!input.trim() || query.isFetching}
+          onClick={read}
+        >
+          {choose ? m.tpl_gallery_choose() : m.authored_preview_step()}
+        </Button>
+      </div>
+      {source === null ? <p role="alert">{m.tpl_gallery_invalid()}</p> : null}
+      {query.isError ? <ReadFailure error={query.error} retry={() => void query.refetch()} /> : null}
+      {match && available ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 wrap-anywhere">
+            {match.title}
+            <TemplateInfo card={match} />
+          </div>
+          <Button type="button" className={actionClass} onClick={() => copy(match)}>
+            {m.tpl_gallery_fork()}
+          </Button>
+        </div>
+      ) : match ? (
+        <p role="alert">{m.tpl_gallery_denied()}</p>
+      ) : null}
+    </details>
+  );
+}
+
+function NewTemplate({ realmId, admitted }: { realmId?: string | undefined; admitted: boolean }) {
+  // Keep the local work available for export if the platform enters read-only mode mid-edit.
+  const { capabilities } = useTemplateVisit();
+  const [started] = useState(admitted);
+  const [body] = useState(() => fromPlainText('', 'blocks'));
+  if (!admitted && !started)
+    return capabilities.mode === 'read-only' ? null : (
+      <p role="status">{capabilities.kinds.length ? m.tpl_gallery_denied() : m.tpl_gallery_disabled()}</p>
+    );
+  return (
+    <Suspense fallback={<p role="status">{m.candidate_loading()}</p>}>
+      <Editor initial={{ format: 1, body, fields: [] }} realmId={realmId} />
+    </Suspense>
+  );
+}
+
+function List({ address, change, choose }: { choose?: Choose } & Controls) {
+  const visit = useTemplateVisit();
+  const locale = getLocale();
+  const { new: creating, invalid, ...filters } = address;
+  const [fork, start] = useState<{ realmId: string; source: TemplateDetail } | null>(null);
+  const [previous, remember] = useState<GalleryAddress[]>([]);
+  const canRead = visit.signedIn || (!creating && (!address.scope || address.scope === 'public'));
+  const query = useQuery({
+    queryKey: [...templateReads, visit.key, 'gallery', filters],
+    queryFn: ({ signal }) => listTemplates(filters, signal),
+    enabled: canRead && !invalid && (!creating || !!address.realmId),
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  useLoadingFeedback(query.isFetching && !!query.data);
+  if (invalid)
+    return (
+      <div role="alert">
+        {m.tpl_gallery_invalid()} <a href={galleryHref(locale)}>{m.tpl_gallery_title()}</a>
+      </div>
+    );
+  if (!canRead)
+    return (
+      <a className={buttonVariants()} href={websiteSignInHref(galleryHref(locale, address))}>
+        {m.account_sign_in()}
+      </a>
+    );
+  const canCreate =
+    visit.writable && visit.capabilities.kinds.length > 0 && (!address.realmId || !!query.data?.canManageRealm);
+  if (creating) {
+    if (query.isError) return <ReadFailure error={query.error} retry={() => void query.refetch()} />;
+    if (query.isFetching && !query.data) return <p role="status">{m.candidate_loading()}</p>;
+    return <NewTemplate key={address.realmId ?? 'personal'} realmId={address.realmId} admitted={canCreate} />;
+  }
+  if (fork && fork.realmId === address.realmId) {
+    return (
+      <Suspense fallback={<p role="status">{m.candidate_loading()}</p>}>
+        <Editor
+          initial={fork.source.definition}
+          card={fork.source}
+          realmId={fork.realmId}
+          fork
+          cancel={() => start(null)}
+        />
+      </Suspense>
+    );
+  }
+  const changeFilters = (next: GalleryAddress) => {
+    remember([]);
+    change(next);
+  };
+  const data = query.isError ? undefined : query.data;
+  return (
+    <div className="min-w-0 space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div role="group" aria-label={m.tpl_gallery_title()} className="flex flex-wrap gap-1">
+          {scopes(address.realmId, visit.signedIn).map((tab) => {
+            const active = (tab.address.scope ?? 'public') === (address.scope ?? 'public');
+            return (
+              <Button
+                key={tab.label}
+                type="button"
+                variant={active ? 'secondary' : 'ghost'}
+                className={actionClass}
+                aria-pressed={active}
+                onClick={() => changeFilters(tab.address)}
+              >
+                {tab.label}
+              </Button>
+            );
+          })}
+        </div>
+        {!choose &&
+        (canCreate ||
+          (visit.capabilities.mode === 'active' &&
+            visit.capabilities.kinds.length > 0 &&
+            !visit.signedIn &&
+            !address.realmId)) ? (
+          <a
+            href={galleryHref(locale, {
+              new: '1',
+              ...(address.realmId ? { scope: 'realm', realmId: address.realmId } : {}),
+            })}
+            className={buttonVariants({ className: actionClass })}
+          >
+            <Plus aria-hidden />
+            {address.realmId ? m.tpl_gallery_realm_new() : m.tpl_gallery_new()}
+          </a>
+        ) : null}
+      </div>
+      {visit.writable && (choose || (canCreate && address.realmId)) ? (
+        <SourceLink
+          key={address.realmId ?? 'picker'}
+          choose={choose}
+          copy={(source) => {
+            if (address.realmId) start({ source, realmId: address.realmId });
+          }}
+        />
+      ) : null}
+      <Filters key={JSON.stringify(address)} address={address} change={changeFilters} />
+      {query.isError ? <ReadFailure error={query.error} retry={() => void query.refetch()} /> : null}
+      {query.isPending ? <p role="status">{m.candidate_loading()}</p> : null}
+      {data && !data.items.length ? (
+        <p role="status" className="py-6 text-muted-foreground">
+          {m.tpl_gallery_empty()}
+        </p>
+      ) : null}
+      {data?.items.length ? (
+        <ul className="divide-y border-y">
+          {data.items.map((card) => (
+            <GalleryEntry
+              key={card.id}
+              card={card}
+              choose={choose}
+              subjectLink={(subjectId) => {
+                const next = { ...address, subjectId };
+                delete next.cursor;
+                return galleryHref(locale, next);
+              }}
+              filterTag={(tag) => {
+                const next = { ...address, tag };
+                delete next.cursor;
+                changeFilters(next);
+              }}
+            />
+          ))}
+        </ul>
+      ) : null}
+      <div className="flex flex-wrap justify-between gap-2">
+        {address.cursor ? (
+          <Button
+            type="button"
+            variant="outline"
+            className={actionClass}
+            onClick={() => {
+              const first = { ...address };
+              delete first.cursor;
+              change(previous.at(-1) ?? first);
+              remember(previous.slice(0, -1));
+            }}
+          >
+            <ChevronLeft aria-hidden />
+            {previous.length ? m.board_directory_previous() : m.library_collections_first_page()}
+          </Button>
+        ) : null}
+        {data?.next ? (
+          <Button
+            type="button"
+            variant="outline"
+            className={actionClass + ' ms-auto'}
+            onClick={() => {
+              remember([...previous, address]);
+              change({ ...address, cursor: data.next! });
+            }}
+          >
+            {m.board_directory_next()}
+            <ChevronRight aria-hidden />
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+export function TemplateGallery(props: Controls) {
+  const { address } = props;
+  return (
+    <div className="mx-auto w-full max-w-5xl space-y-5 px-3 py-6 sm:px-6">
+      {address.new ? (
+        <a
+          className="inline-flex items-center gap-1 text-sm"
+          href={galleryHref(getLocale(), address.realmId ? { scope: 'realm', realmId: address.realmId } : {})}
+        >
+          <ChevronLeft aria-hidden />
+          {m.tpl_gallery_title()}
+        </a>
+      ) : null}
+      <PageHeading>
+        {address.new ? (address.realmId ? m.tpl_gallery_realm_new() : m.tpl_gallery_new()) : m.tpl_gallery_title()}
+      </PageHeading>
+      <TemplateBoundary scope={JSON.stringify(address)}>
+        <PreviewScope>
+          <List {...props} />
+        </PreviewScope>
+      </TemplateBoundary>
+    </div>
+  );
+}
+
+export function TemplatePicker({ onChoose }: { onChoose: Choose }) {
+  const [address, change] = useState<GalleryAddress>({});
+  return (
+    <TemplateBoundary scope="picker">
+      <PreviewScope>
+        <List address={address} change={change} choose={onChoose} />
+      </PreviewScope>
+    </TemplateBoundary>
+  );
+}

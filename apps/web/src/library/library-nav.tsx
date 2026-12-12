@@ -5,6 +5,7 @@ import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
 import { ShellContextNavigation } from '../shell/contextual-navigation';
 import { CheckIcon, ChevronDownIcon } from 'lucide-react';
 import { useId, type ComponentProps, type ReactNode } from 'react';
+import { useTemplateMode } from '../templates/api';
 import { useOperation } from '../kernel/exposure';
 import { useSession } from '../session';
 import { getLocale } from '../paraglide/runtime.js';
@@ -290,6 +291,7 @@ export function LibraryNavigation({
   /** A leaf page can explain its own Collection read while retaining independent pin notices. */
   showCollectionsNotice?: boolean;
 }) {
+  const templateMode = useTemplateMode();
   const mobile = useIsMobile();
   const { primary, pinned, tools, overflow } = libraryNavigationEntries(
     current,
@@ -298,6 +300,13 @@ export function LibraryNavigation({
     locale,
     progressAvailable,
   );
+  if (templateMode !== 'off')
+    tools.unshift({
+      id: 'templates.saved',
+      label: m.tpl_gallery_saved_title(),
+      href: `/${locale}/templates?scope=saved`,
+      current: false,
+    });
   const selectorOnly = mobile || typeof current === 'object';
   const limit = selectorOnly ? 3 : 8;
   const more = [...pinned.slice(limit), ...overflow];
