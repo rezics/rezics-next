@@ -46,14 +46,12 @@ export const ReturnFromLastPage: Story = {
   tags: ['!dev', 'interaction'],
   beforeEach: withDesktop('large'),
   play: async ({ canvas, userEvent }) => {
-    for (const remaining of [169, 109, 49]) {
-      await userEvent.click(await canvas.findByRole('button', { name: 'Show more games (' + remaining + ')' }));
-    }
+    await userEvent.click(await canvas.findByRole('button', { name: 'Show more games (8)' }));
     const last = await canvas.findByRole('button', { name: /^Summit Express Local game/ });
     await userEvent.click(last);
     await userEvent.click(await canvas.findByRole('button', { name: 'All games' }));
     await expect(await canvas.findByRole('button', { name: /^Summit Express Local game/ })).toHaveFocus();
-    await expect(canvas.getByRole('button', { name: 'Show previous games (180)' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Show previous games (60)' })).toBeVisible();
   },
 };
 

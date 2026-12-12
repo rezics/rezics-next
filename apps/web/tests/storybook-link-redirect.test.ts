@@ -13,9 +13,24 @@ function resolveLink(path: string) {
       location.href = url.href;
     },
   };
-  runInNewContext(script, { URL, window: { location, history } });
+  const document = { currentScript: { dataset: { launcher: encodeURIComponent('./launcher/') } } };
+  Object.assign(location, {
+    replace: (url: string) => {
+      location.href = url;
+    },
+  });
+  runInNewContext(script, { URL, document, window: { location, history } });
   return location;
 }
+
+test('installation bookmarks open the composed manager or the standalone Launcher canvas', () => {
+  const id = 'hosts-launcher-package-install-review--changes-ready';
+  expect(resolveLink(`/?path=/story/${id}`).searchParams.get('path')).toBe(`/story/launcher_${id}`);
+  const preview = resolveLink(`/iframe.html?id=${id}&globals=theme:dark`);
+  expect(preview.pathname).toBe('/launcher/iframe.html');
+  expect(preview.searchParams.get('id')).toBe(id);
+  expect(preview.searchParams.get('globals')).toBe('theme:dark');
+});
 
 test('manager and preview links restore the original outcome and language', () => {
   const conflict = 'pages-community-edit-conflict-inspection';

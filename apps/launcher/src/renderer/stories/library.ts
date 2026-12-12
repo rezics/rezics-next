@@ -48,7 +48,7 @@ export function libraryFor(profile: Profile): GameLibrary {
   if (profile === 'large') {
     const places = ['Coast', 'Canyon', 'Caverns', 'Lake', 'Desert', 'Rainforest', 'Glacier'];
     for (const place of places) {
-      for (let day = 1; day <= 31; day++) {
+      for (let day = 1; day <= 8; day++) {
         instances.push({
           id: 'game-expedition-' + place.toLowerCase() + '-' + day,
           name: 'Expedition · ' + place + ' · Day ' + day,

@@ -50,12 +50,22 @@ function desktop(profile: Profile) {
     return shortcutBusy ? { ...active, state: 'failed', reason: 'hotkey' } : { ...active, state: 'ready' };
   }
 
+  function changePreferences(patch: Partial<OverlayPreferences>) {
+    const next = { ...overlay, ...patch };
+    if (next.shortcut !== overlay.shortcut) shortcutBusy = false;
+    overlay = next;
+    preferences.publish(overlay);
+    overlays.publish(overlayStatus());
+    return overlay;
+  }
+
   const api: Partial<DesktopApi> = {
     ...journalsFor(library, false),
-    readGameLibrary: async () => library,
+    // A host read returns a fresh snapshot, even if only a journal changed.
+    readGameLibrary: async () => structuredClone(library),
     async editGameLibrary(change) {
       library = editLibrary(library, change);
-      return library;
+      return structuredClone(library);
     },
     listInstances: async () => library.instances,
     listArchivedInstances: async () => [],
@@ -107,11 +117,7 @@ function desktop(profile: Profile) {
     },
     onOverlayPreferences: preferences.subscribe,
     overlayPreferences: async () => overlay,
-    async updateOverlayPreferences(patch) {
-      overlay = { ...overlay, ...patch };
-      preferences.publish(overlay);
-      return overlay;
-    },
+    updateOverlayPreferences: async (patch) => changePreferences(patch),
     overlayStatus: async () => overlayStatus(),
     onOverlayStatus: overlays.subscribe,
     async restartOverlay() {
@@ -119,9 +125,7 @@ function desktop(profile: Profile) {
       overlays.publish(overlayStatus());
     },
     async setOverlayShortcut(_, shortcut) {
-      overlay = { ...overlay, shortcut };
-      shortcutBusy = false;
-      overlays.publish(overlayStatus());
+      changePreferences({ shortcut });
     },
   };
 

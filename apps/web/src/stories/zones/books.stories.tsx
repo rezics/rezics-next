@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { lazy, Suspense } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { classicBook, classicSummary } from '../../kernel/fixtures/classic-books';
 import { getLocale } from '../../paraglide/runtime.js';
 import { PendingPage } from '../../shell/pending';
 import { createBooksPreview } from '../../zones/previews/books';
@@ -98,7 +99,10 @@ export const HomeReadingDiscovery: Story = {
     expect(results.getAllByRole('listitem')).toHaveLength(12);
     expect(results.getByRole('heading', { name: 'Les Misérables', level: 2 })).toBeVisible();
     await userEvent.click(results.getByRole('link', { name: 'Les Misérables' }));
-    await canvas.findByRole('heading', { name: 'Les Misérables', level: 1 });
+    await canvas.findByRole('heading', {
+      name: classicSummary(classicBook('les-miserables').id, getLocale()).label.value,
+      level: 1,
+    });
     await userEvent.click(canvas.getByRole('link', { name: 'Back to City life' }));
     const returned = within(await canvas.findByRole('list', { name: 'Book results' }));
     await waitFor(() => expect(returned.getByRole('link', { name: 'Les Misérables' }).closest('li')).toHaveFocus());
@@ -136,7 +140,7 @@ export const IndexBookReturn: Story = {
     expect(results.getByRole('listitem').querySelector('[data-slot="cover"]')).toHaveAttribute('data-ratio', '5:7');
     expect(book).toHaveAttribute('href', `${zonePath}/works/book/dream-of-the-red-chamber?q=chamber`);
     await follow(book);
-    await heading(title);
+    await heading(classicSummary(classicBook('dream-of-the-red-chamber').id, getLocale()).label.value);
 
     const back = canvas.getByRole('link', { name: 'Back to Books catalogue' });
     expect(back).toHaveAttribute('href', `${zonePath}/works?q=chamber#entry-work-dream-of-the-red-chamber`);

@@ -46,14 +46,18 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     // The shared UI follows the OS automatically when both classes are absent.
     root.classList.toggle('light', appearance.theme === 'light');
     root.classList.toggle('dark', appearance.theme === 'dark');
+    return () => root.classList.remove('light', 'dark');
+  }, [appearance.theme]);
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
     root.dataset.coverSize = appearance.coverSize;
     root.toggleAttribute('data-reduce-motion', appearance.reduceMotion);
     return () => {
-      root.classList.remove('light', 'dark');
       delete root.dataset.coverSize;
       root.removeAttribute('data-reduce-motion');
     };
-  }, [appearance]);
+  }, [appearance.coverSize, appearance.reduceMotion]);
 
   function change(patch: Partial<Appearance>) {
     const next = { ...appearance, ...patch };

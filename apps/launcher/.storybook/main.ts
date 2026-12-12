@@ -9,7 +9,7 @@ const config: StorybookConfig = {
     {
       method: 'alphabetical',
       locales: 'en',
-      order: ['Library', ['Installed Games', ['Returning Player', '*'], 'Guide'], 'Reading', 'Packages'],
+      order: ['Overview', 'Library', ['Installed Games', ['Returning Player', '*']], 'Reading', 'Packages'],
     },
   ],
   addons: ['@storybook/addon-vitest', '@storybook/addon-a11y', '@storybook/addon-mcp', '@storybook/addon-docs'],

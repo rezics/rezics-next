@@ -24,8 +24,7 @@ const zonesReview = process.env.STORYBOOK_REVIEW === 'zones';
 const achievementReview = process.argv[2] === 'dev' && process.env.STORYBOOK_PRIVATE_ACHIEVEMENTS === '1';
 const scopedReview = zonesReview || achievementReview;
 const storyLinkScript = readFileSync(new URL('./story-link-redirect.js', import.meta.url), 'utf8');
-const preserveStoryLinks = (head = '') => `<script>${storyLinkScript}</script>${head}`;
-const componentRefs =
+const componentRefs: Record<string, { title: string; url: string }> =
   process.env.STORYBOOK_DISABLE_COMPONENT_REF === '1'
     ? {}
     : Object.fromEntries(
@@ -34,6 +33,12 @@ const componentRefs =
           { title, url: process.env[origin] ?? `http://127.0.0.1:${port}` },
         ]),
       );
+
+const preserveStoryLinks = (head = '') => {
+  const launcher = componentRefs.launcher?.url;
+  const attribute = launcher ? ` data-launcher="${encodeURIComponent(launcher)}"` : '';
+  return `<script${attribute}>${storyLinkScript}</script>${head}`;
+};
 
 // A fresh pass also catches deletions/renames and never trusts ignored output after a failed generation.
 const result = spawnSync('node', ['.storybook/generate-routes.ts'], { cwd: app, stdio: 'inherit' });

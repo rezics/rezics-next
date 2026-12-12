@@ -113,6 +113,22 @@
   const url = new URL(window.location.href);
   const path = /^\/(story|docs)\/([^/]+)$/.exec(url.searchParams.get('path') ?? '');
   const previous = path ? path[2] : url.searchParams.get('id');
+  // The same installation review now runs in Launcher, including direct canvas bookmarks.
+  if (previous?.startsWith('hosts-launcher-package-install-review--')) {
+    if (path) {
+      url.searchParams.set('path', `/${path[1]}/launcher_${previous}`);
+      window.history.replaceState(window.history.state, '', url);
+    } else {
+      const origin = document.currentScript?.dataset.launcher;
+      if (!origin) return;
+      const base = new URL(decodeURIComponent(origin), url);
+      const preview = new URL('iframe.html', base);
+      preview.search = url.search;
+      preview.hash = url.hash;
+      window.location.replace(preview.href);
+    }
+    return;
+  }
   const [sizeTarget, viewport] = previousStories.get(previous) ?? [];
   const localized = localeStories.get(previous);
   const id = sizeTarget ?? localized?.id;
