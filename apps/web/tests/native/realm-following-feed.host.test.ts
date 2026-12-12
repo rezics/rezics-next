@@ -439,14 +439,14 @@ nativeTest(
     const start = (await stack.sampleKernelRequests()).length;
     // Delay dispatch, leaving the Website's actual session response and Kernel reads intact.
     const release = Promise.withResolvers<void>();
-    const pending = page.waitForRequest('**/_serverFn/**');
-    await page.route('**/_serverFn/**', async (route) => {
+    const waiting = new AbortController();
+    const serverFunctions = '**/_serverFn/**';
+    await page.route(serverFunctions, async (route) => {
       await release.promise;
       await route.continue();
     });
     try {
-      await coldBack(page, home);
-      await pending;
+      await Promise.all([page.waitForRequest(serverFunctions, { signal: waiting.signal }), coldBack(page, home)]);
       await page.locator('[data-home-feed-mounted="true"]').waitFor();
       await browserExpect(page.locator('[data-session-pending]')).toBeAttached();
       await browserExpect(page.locator(privateRows)).toHaveCount(0);
@@ -454,8 +454,11 @@ nativeTest(
       expect(isDeepStrictEqual(await descriptor(page), entry)).toBe(true);
       expect((await followingReads(start)).length).toBe(0);
     } finally {
+      waiting.abort();
       release.resolve();
-      await page.unroute('**/_serverFn/**');
+      // This tab owns only the dispatch gate. Removing its interceptor before the callbacks
+      // finish would let Playwright continue the same requests a second time.
+      await page.unrouteAll({ behavior: 'wait' });
     }
     await olderLink(page).waitFor({ state: 'visible' });
     expect(isDeepStrictEqual(await followingReads(start), reads)).toBe(true);
