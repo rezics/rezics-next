@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { Locator } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
+import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { hydrate, readPublicStatements } from './catalogue-relations-fixture.ts';
 import { startCatalogueStoryArcFixture, type NativeStoryArcFixture } from './catalogue-story-arc-fixture.ts';
 import type { NativeKernelRequest } from './stack.ts';
@@ -17,10 +18,12 @@ beforeAll(async () => {
 
 afterAll(async () => fixture?.close(), 180_000);
 
-async function addCitationPart(group: Locator, property: string, label: RegExp, value: string) {
-  await group.getByLabel('Add citation part', { exact: true }).selectOption(property);
+async function addCitationPart(group: Locator, label: string, value: string) {
+  await chooseBrowserSelect(group.getByRole('combobox', { name: 'Add citation part', exact: true }), label);
   await group.getByRole('button', { name: 'Add', exact: true }).click();
-  const part = group.locator('div[data-statement-addition]').filter({ hasText: label }).last();
+  const part = group.locator('div[data-statement-addition]').filter({
+    has: group.page().getByText(label, { exact: true }),
+  });
   await part.getByRole('textbox').fill(value);
 }
 
@@ -54,21 +57,19 @@ test('creates cited StoryArc evidence, repairs a native nested diagnostic, and r
   await page.getByRole('textbox', { name: 'Name', exact: true }).nth(1).fill(alternate);
   await page.getByRole('textbox', { name: 'Aliases (optional)' }).nth(1).fill(`別名 ${token}`);
 
-  await page.getByLabel('Initial fact property', { exact: true }).selectOption('schema:url');
+  await chooseBrowserSelect(page.getByRole('combobox', { name: 'Initial fact property', exact: true }), 'URL');
   await page.getByRole('button', { name: 'Add URL', exact: true }).click();
-  const urlRow = form.locator('fieldset[id^="story-arc-initial-fact-"]').filter({ hasText: 'URL' }).first();
-  await urlRow.locator('[id$="-fact"]').getByRole('textbox', { name: 'URL', exact: true }).fill(statementUrl);
+  const urlRow = form.getByRole('group', { name: 'URL', exact: true });
+  const url = urlRow.locator('[id$="-fact"]').getByRole('textbox', { name: 'URL', exact: true });
+  await url.fill(statementUrl);
   const urlCitation = urlRow.locator('section[id$="-references"]').getByRole('group', { name: /Citations 1/ });
   await urlCitation.getByLabel('URL', { exact: true }).fill(citation);
-  await addCitationPart(urlCitation, 'wdt:P648', /Open Library ID/i, `OL${token}W`);
-  await addCitationPart(urlCitation, 'schema:inLanguage', /language/i, 'en');
+  await addCitationPart(urlCitation, 'Open Library ID', `OL${token}W`);
+  await addCitationPart(urlCitation, 'language', 'en');
 
-  await page.getByLabel('Initial fact property', { exact: true }).selectOption('schema:sameAs');
-  await page.getByRole('button', { name: /Add same as/i }).click();
-  const sameAsRow = form
-    .locator('fieldset[id^="story-arc-initial-fact-"]')
-    .filter({ hasText: /same as/i })
-    .first();
+  await chooseBrowserSelect(page.getByRole('combobox', { name: 'Initial fact property', exact: true }), 'exact match');
+  await page.getByRole('button', { name: 'Add exact match', exact: true }).click();
+  const sameAsRow = form.getByRole('group', { name: 'exact match', exact: true });
   await sameAsRow.locator('[id$="-fact"]').getByRole('textbox', { name: 'URL', exact: true }).fill(externalUrl);
   await urlRow.getByRole('button', { name: /Reuse this reference/ }).click();
   const reuse = page.locator('[data-fact-reuse]');
@@ -84,12 +85,13 @@ test('creates cited StoryArc evidence, repairs a native nested diagnostic, and r
   await playExpect(review).toContainText(`OL${token}W`);
   await submit.click();
 
-  const repair = page.getByRole('link', { name: /Value/ }).last();
+  const repair = page.getByRole('link', { name: /Value/ });
   await playExpect(repair).toBeVisible();
   const targetId = decodeURIComponent((await repair.getAttribute('href'))!.slice(1));
   await repair.click();
-  expect(await page.evaluate(() => document.activeElement?.id)).toBe(targetId);
-  await page.locator(`[id="${targetId}"]`).fill(correctedUrl);
+  await playExpect(url).toHaveAttribute('id', targetId);
+  await playExpect(url).toBeFocused();
+  await url.fill(correctedUrl);
 
   await submit.click();
   await playExpect(review).toBeVisible();
