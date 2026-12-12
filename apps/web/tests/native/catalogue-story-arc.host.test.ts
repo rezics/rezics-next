@@ -5,6 +5,7 @@ import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definit
 import { subjectHref } from '../../src/subject/subject-href.ts';
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect, openBrowserSelect } from '../support/browser-select.ts';
+import { expectExactCreationRetry, loseCreationResponse } from './catalogue-command-response.ts';
 import { hydrate, readPublicStatements, readSlotCandidates, waitForSuggestion } from './catalogue-relations-fixture.ts';
 import { startCatalogueStoryArcFixture, type NativeStoryArcFixture } from './catalogue-story-arc-fixture.ts';
 import type { NativeKernelRequest } from './stack.ts';
@@ -370,33 +371,19 @@ test('revoked Story Arc eligibility refuses a stale review, then exact-key recov
     .filter({ hasText: m.identity_intake_authority_allowed() })
     .waitFor({ state: 'visible' });
 
-  let droppedResponse: { status: number; body: string } | undefined;
-  const dropFirstCreateResponse = async (route: import('playwright').Route) => {
-    if (!droppedResponse && route.request().method() === 'POST') {
-      const response = await route.fetch();
-      droppedResponse = { status: response.status(), body: await response.text() };
-      await route.abort('failed');
-      return;
-    }
-    await route.continue();
-  };
-  await page.route('**/_serverFn/**', dropFirstCreateResponse);
-  await create.click();
-  await page.getByRole('alert').waitFor({ state: 'visible' });
+  await loseCreationResponse(page, arcLabel, () => create.click());
   await fixture.stack.injectCreatedSubjectReadFailureOnce({
     status: 503,
     body: '{"title":"Reader temporarily unavailable"}',
   });
   await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
-  await page.unroute('**/_serverFn/**', dropFirstCreateResponse);
-  await playExpect(page.getByRole('status').filter({ hasText: 'Subject created.' })).toBeVisible();
-  const createdId = (await page.locator('code').innerText()).trim();
+  const outcome = page.getByRole('status').filter({ hasText: m.catalogue_create_created() });
+  await playExpect(outcome).toBeVisible();
+  const createdId = (await outcome.locator('code').innerText()).trim();
   expect(createdId).toMatch(/^[0-9a-f-]{36}$/i);
   await fixture.stack.syncKernelRequests();
   const created = subjectPosts(arcLabel);
-  expect(created.length).toBeGreaterThanOrEqual(1);
-  expect(created.every((request) => request.idempotencyKey === created[0]?.idempotencyKey)).toBe(true);
-  expect(created.every((request) => request.body === created[0]?.body)).toBe(true);
+  expectExactCreationRetry(created);
   await page.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true }).click();
   await playExpect(page.getByRole('link', { name: 'Connect and correct this arc' })).toBeVisible();
   await fixture.stack.syncKernelRequests();

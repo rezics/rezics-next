@@ -4,6 +4,12 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { Locator, Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
 import {
+  addCitationPart,
+  creationPosts,
+  expectExactCreationRetry,
+  loseCreationResponse,
+} from './catalogue-command-response.ts';
+import {
   createNativeCatalogueRelationsFixture,
   type NativeCatalogueRelationsFixture,
 } from './catalogue-relations-fixture.ts';
@@ -21,19 +27,6 @@ async function open(page: Page, route: string) {
   const response = await page.goto(`${fixture.stack.web}${route}`, { waitUntil: 'domcontentloaded' });
   expect(response?.status()).toBe(200);
   await page.locator('#create-type').waitFor({ state: 'visible' });
-}
-
-function posts(label: string) {
-  return fixture.stack.kernelRequests().filter((request) => {
-    if (request.method !== 'POST' || request.url !== '/v1/subjects' || !request.body) return false;
-    return (JSON.parse(request.body) as { labels?: { en?: string } }).labels?.en === label;
-  });
-}
-
-async function addPart(group: Locator, label: string, value: string) {
-  await chooseBrowserSelect(group.getByLabel(m.correction_add_part(), { exact: true }), label);
-  await group.getByRole('button', { name: m.correction_add(), exact: true }).click();
-  await group.locator('div[data-statement-addition]').filter({ hasText: label }).getByRole('textbox').fill(value);
 }
 
 async function reviewAndCreate(page: Page, review: Locator) {
@@ -81,14 +74,13 @@ test('Literary and Screen creation retain grouped evidence, addressed repair, an
   await chooseBrowserSelect(literaryRow.getByLabel(m.correction_unit(), { exact: true }), m.correction_unitless());
   const literaryReference = literaryRow.getByRole('group', { name: 'Citations 1', exact: true });
   await literaryReference.getByRole('textbox').fill(literaryUrl);
-  await addPart(literaryReference, 'Open Library ID', 'OL27548W');
-  await addPart(literaryReference, 'language', 'en');
+  await addCitationPart(literaryReference, 'Open Library ID', 'OL27548W');
+  await addCitationPart(literaryReference, 'language', 'en');
   await reviewAndCreate(literaryPage, literaryPage.locator('[data-literary-create-review]'));
   await literaryPage.waitForURL((url) => /^\/en\/subjects\/[0-9a-f-]+\//i.test(url.pathname));
   const literaryId = new URL(literaryPage.url()).pathname.match(/^\/en\/subjects\/([^/]+)/)?.[1];
   expect(literaryId).toBeTruthy();
-  await fixture.stack.syncKernelRequests();
-  const literaryPosts = posts(literaryLabel);
+  const literaryPosts = await creationPosts(fixture.stack, literaryLabel);
   expect(literaryPosts).toHaveLength(1);
   expect(literaryPosts[0]?.responseStatus).toBe(201);
   const literaryBody = JSON.parse(literaryPosts[0]!.body!) as {
@@ -132,15 +124,16 @@ test('Literary and Screen creation retain grouped evidence, addressed repair, an
   await addReference.click();
   const lastReference = screenReferences.getByRole('group', { name: 'Citations 3', exact: true });
   const secondUrl = 'https://example.org/screen-source';
-  await addPart(lastReference, 'URL', secondUrl);
-  await addPart(lastReference, 'Open Library ID', 'OL27548W');
-  await addPart(lastReference, 'language', 'en');
+  await addCitationPart(lastReference, 'URL', secondUrl);
+  await addCitationPart(lastReference, 'Open Library ID', 'OL27548W');
+  await addCitationPart(lastReference, 'language', 'en');
 
   // The blank middle citation is omitted from the submitted statement.
   const errorPointer = '/statements/schema:director/0/references/1/parts/1/value/content';
   await fixture.stack.injectKernelFailureOnce({
     method: 'POST',
     path: '/v1/subjects',
+    bodyIncludes: screenLabel,
     status: 422,
     body: JSON.stringify({ title: 'Invalid subject', status: 422, errors: [{ pointer: errorPointer }] }),
   });
@@ -163,35 +156,17 @@ test('Literary and Screen creation retain grouped evidence, addressed repair, an
   await playExpect(repaired).toBeFocused();
   await repaired.fill('OL91234W');
 
-  let droppedStatus: number | undefined;
-  const dropFirstCreateResponse = async (route: import('playwright').Route) => {
-    if (!droppedStatus && route.request().method() === 'POST' && route.request().postData()?.includes(token)) {
-      const response = await route.fetch();
-      droppedStatus = response.status();
-      await route.abort('failed');
-      return;
-    }
-    await route.continue();
-  };
-  await screenPage.route('**/_serverFn/**', dropFirstCreateResponse);
-  await reviewAndCreate(screenPage, review);
-  await screenPage.getByRole('alert').filter({ hasText: m.catalogue_create_uncertain() }).waitFor();
+  await loseCreationResponse(screenPage, screenLabel, () => reviewAndCreate(screenPage, review));
   await screenPage.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
   await screenPage.waitForURL((url) => /^\/en\/subjects\/[0-9a-f-]+\//i.test(url.pathname));
-  await screenPage.unroute('**/_serverFn/**', dropFirstCreateResponse);
 
-  expect(droppedStatus).toBe(200);
-  await fixture.stack.syncKernelRequests();
-  const screenPosts = posts(screenLabel);
-  expect(screenPosts).toHaveLength(3);
+  const screenPosts = await creationPosts(fixture.stack, screenLabel);
   expect(screenPosts[0]?.responseStatus).toBe(422);
   const rejected = JSON.parse(screenPosts[0]!.body!).statements['schema:director'][0];
   expect(rejected.references).toHaveLength(2);
   expect(rejected.references[1].parts[1].value.content).toBe('OL27548W');
-  expect(screenPosts[1]?.responseStatus).toBe(201);
-  expect(screenPosts[1]?.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
-  expect(screenPosts[2]?.idempotencyKey).toBe(screenPosts[1]?.idempotencyKey);
-  expect(screenPosts[2]?.body).toBe(screenPosts[1]?.body);
+  expect(screenPosts[1]?.idempotencyKey).not.toBe(screenPosts[0]?.idempotencyKey);
+  expectExactCreationRetry(screenPosts.slice(1));
   const screenBody = JSON.parse(screenPosts[1]!.body!) as {
     statements: Record<
       string,

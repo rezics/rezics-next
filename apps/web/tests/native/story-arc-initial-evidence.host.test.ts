@@ -1,10 +1,15 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
-import type { Locator } from 'playwright';
+import { m } from '../../src/paraglide/messages.js';
 import { expect as playExpect } from 'playwright/test';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
+import {
+  addCitationPart,
+  creationPosts,
+  expectExactCreationRetry,
+  loseCreationResponse,
+} from './catalogue-command-response.ts';
 import { hydrate, readPublicStatements } from './catalogue-relations-fixture.ts';
 import { startCatalogueStoryArcFixture, type NativeStoryArcFixture } from './catalogue-story-arc-fixture.ts';
-import type { NativeKernelRequest } from './stack.ts';
 
 setDefaultTimeout(900_000);
 
@@ -17,23 +22,6 @@ beforeAll(async () => {
 }, 300_000);
 
 afterAll(async () => fixture?.close(), 180_000);
-
-async function addCitationPart(group: Locator, label: string, value: string) {
-  await chooseBrowserSelect(group.getByRole('combobox', { name: 'Add citation part', exact: true }), label);
-  await group.getByRole('button', { name: 'Add', exact: true }).click();
-  const part = group.locator('div[data-statement-addition]').filter({
-    has: group.page().getByText(label, { exact: true }),
-  });
-  await part.getByRole('textbox').fill(value);
-}
-
-function createPosts(label: string): NativeKernelRequest[] {
-  return fixture.stack.kernelRequests().filter((request) => {
-    if (request.fixtureRequest || request.method !== 'POST' || request.url !== '/v1/subjects' || !request.body)
-      return false;
-    return (JSON.parse(request.body) as { labels?: Record<string, string> }).labels?.en === label;
-  });
-}
 
 test('creates cited StoryArc evidence, repairs a native nested diagnostic, and resolves unknown delivery exactly', async () => {
   const token = crypto.randomUUID().slice(0, 8);
@@ -95,31 +83,14 @@ test('creates cited StoryArc evidence, repairs a native nested diagnostic, and r
 
   await submit.click();
   await playExpect(review).toBeVisible();
-  let droppedResponse: { status: number; body: string } | undefined;
-  const dropFirstCreateResponse = async (route: import('playwright').Route) => {
-    if (!droppedResponse && route.request().method() === 'POST') {
-      const response = await route.fetch();
-      droppedResponse = { status: response.status(), body: await response.text() };
-      await route.abort('failed');
-      return;
-    }
-    await route.continue();
-  };
-  await page.route('**/_serverFn/**', dropFirstCreateResponse);
-  await submit.click();
-  await page.getByRole('button', { name: 'Retry', exact: true }).waitFor({ state: 'visible' });
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
-  await playExpect(page.getByRole('status').filter({ hasText: 'Subject created.' })).toBeVisible();
-  await page.unroute('**/_serverFn/**', dropFirstCreateResponse);
+  await loseCreationResponse(page, label, () => submit.click());
+  await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
+  await playExpect(page.getByRole('status').filter({ hasText: m.catalogue_create_created() })).toBeVisible();
 
-  expect(droppedResponse?.status).toBe(200);
-  await fixture.stack.syncKernelRequests();
-  const posts = createPosts(label);
-  expect(posts).toHaveLength(3);
+  const posts = await creationPosts(fixture.stack, label);
   expect(posts[0]?.responseStatus).toBe(422);
-  expect(posts[1]?.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
-  expect(posts[2]?.idempotencyKey).toBe(posts[1]?.idempotencyKey);
-  expect(posts[2]?.body).toBe(posts[1]?.body);
+  expect(posts[1]?.idempotencyKey).not.toBe(posts[0]?.idempotencyKey);
+  expectExactCreationRetry(posts.slice(1));
   const item = JSON.parse(posts[1]!.body!) as {
     type: string;
     labels: Record<string, string>;

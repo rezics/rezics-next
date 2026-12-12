@@ -1,8 +1,15 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { m } from '../../src/paraglide/messages.js';
-import type { Locator, Page } from 'playwright';
+import type { Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
+import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
+import {
+  addCitationPart,
+  creationPosts,
+  expectExactCreationRetry,
+  loseCreationResponse,
+} from './catalogue-command-response.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -20,26 +27,12 @@ afterAll(async () => {
   await stack?.stop();
 }, 180_000);
 
-async function addPart(group: Locator, value: string) {
-  await group.getByLabel(m.correction_add_part(), { exact: true }).click();
-  await group.page().getByRole('option', { name: 'URL', exact: true }).click();
-  await group.getByRole('button', { name: 'Add', exact: true }).click();
-  await group.getByRole('textbox', { name: m.correction_url() }).fill(value);
-}
-
 async function confirmCreate(page: Page) {
   const submit = page.getByRole('button', { name: 'Create subject', exact: true });
   await submit.click();
   await page.locator('[data-addon-create-review]').waitFor({ state: 'visible' });
-  await playExpect(page.getByText('No base-work statement is included', { exact: false })).toBeVisible();
+  await playExpect(page.getByText(m.addon_create_review_base_omitted(), { exact: true })).toBeVisible();
   await submit.click();
-}
-
-function posts(label: string) {
-  return stack.kernelRequests().filter((request) => {
-    if (request.method !== 'POST' || request.url !== '/v1/subjects' || !request.body) return false;
-    return (JSON.parse(request.body) as { labels?: { en?: string } }).labels?.en === label;
-  });
 }
 
 test('Add-on creation reviews evidenced facts, copies a reference, and retries unknown delivery with the same key', async () => {
@@ -50,65 +43,53 @@ test('Add-on creation reviews evidenced facts, copies a reference, and retries u
   await page.locator('form').waitFor({ state: 'visible' });
   await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
   const token = crypto.randomUUID().slice(0, 8);
+  const source = `https://example.org/addon-source/${token}`;
   const label = `Native evidenced add-on ${token}`;
   await page.locator('#create-label-0').fill(label);
-  for (const name of ['URL', 'exact match']) {
-    await page.getByLabel(m.character_add_fact(), { exact: true }).click();
-    await page.getByRole('option', { name, exact: true }).click();
-    await page.getByRole('button', { name: m.correction_add(), exact: true }).first().click();
-  }
   const facts = page.locator('[data-slot="addon-initial-facts"]');
-  const urlRow = facts.locator('[data-slot="game-initial-fact"]').nth(0);
-  const sameRow = facts.locator('[data-slot="game-initial-fact"]').nth(1);
-  await urlRow.getByLabel('URL', { exact: true }).first().fill(`https://example.org/addon/${token}`);
+  for (const name of ['URL', 'exact match']) {
+    await chooseBrowserSelect(facts.getByRole('combobox', { name: m.character_add_fact(), exact: true }), name);
+    await facts.getByRole('button', { name: m.correction_add(), exact: true, disabled: false }).click();
+  }
+  const fact = (name: string) =>
+    facts.locator('[data-slot="game-initial-fact"]').filter({ has: page.getByRole('heading', { name, exact: true }) });
+  const urlRow = fact('URL');
+  const sameRow = fact('exact match');
+  await urlRow.getByLabel('URL', { exact: true }).fill(`https://example.org/addon/${token}`);
   await urlRow.getByRole('button', { name: 'Add citation', exact: true }).click();
   const urlRefs = urlRow.getByRole('group', { name: /Citations 1/ });
-  await addPart(urlRefs, `https://example.org/addon-source/${token}`);
-  await sameRow.getByLabel('URL', { exact: true }).first().fill(`https://example.org/also/${token}`);
+  await addCitationPart(urlRefs, 'URL', source);
+  await sameRow.getByLabel('URL', { exact: true }).fill(`https://example.org/also/${token}`);
   await sameRow.getByRole('button', { name: 'Add citation', exact: true }).click();
-  await addPart(
+  await addCitationPart(
     sameRow.getByRole('group', { name: /Citations 1/ }),
+    'URL',
     `https://example.org/also-source/${token}`,
   );
   await urlRefs.getByRole('button', { name: /Reuse this reference/ }).click();
   const panel = page.locator('[data-fact-reuse]');
   await panel.waitFor({ state: 'visible' });
   await playExpect(panel.getByRole('checkbox')).toHaveCount(1);
-  await panel.getByRole('checkbox').first().click();
+  await panel.getByRole('checkbox', { name: /exact match/ }).click();
   await panel.getByRole('button', { name: 'Copy onto selected drafts', exact: true }).click();
-  await playExpect(panel.getByText('Copied onto 1 drafts.')).toBeVisible();
+  const copy = sameRow.getByRole('group', { name: 'Citations 2', exact: true });
+  await playExpect(copy.getByRole('textbox', { name: 'URL' })).toHaveValue(source);
 
-  let droppedResponse: { status: number; body: string } | undefined;
-  const dropFirstCreateResponse = async (route: import('playwright').Route) => {
-    if (!droppedResponse && route.request().method() === 'POST') {
-      const response = await route.fetch();
-      droppedResponse = { status: response.status(), body: await response.text() };
-      await route.abort('failed');
-      return;
-    }
-    await route.continue();
-  };
-  await page.route('**/_serverFn/**', dropFirstCreateResponse);
-  await confirmCreate(page);
-  await page.getByRole('alert').waitFor({ state: 'visible' });
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await loseCreationResponse(page, label, () => confirmCreate(page));
+  await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
   await page.waitForURL((url) => url.pathname.includes('/subjects/'));
-  await page.unroute('**/_serverFn/**', dropFirstCreateResponse);
 
-  expect(droppedResponse?.status).toBe(200);
-  await stack.syncKernelRequests();
-  const created = posts(label);
-  expect(created.length).toBeGreaterThanOrEqual(2);
-  expect(created[0]?.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
-  expect(created[1]?.idempotencyKey).toBe(created[0]?.idempotencyKey);
-  expect(created[1]?.body).toBe(created[0]?.body);
+  const created = await creationPosts(stack, label);
+  expectExactCreationRetry(created);
   const body = JSON.parse(created[0]!.body!) as {
     type: string;
     statements: Record<string, { rank?: string; references: { parts: unknown[] }[] }[]>;
   };
   expect(body.type).toBe('wd:Q209163');
   expect(body.statements['schema:url']?.[0]?.rank ?? 'normal').toBe('normal');
-  expect(body.statements['schema:sameAs']?.[0]?.references.length).toBeGreaterThanOrEqual(2);
+  const references = body.statements['schema:sameAs']?.[0]?.references;
+  expect(references).toHaveLength(2);
+  expect(references?.[1]).toEqual(body.statements['schema:url']?.[0]?.references[0]);
 });
 
 async function json<T>(response: Response, action: string): Promise<T> {
@@ -163,7 +144,7 @@ test('guest, unavailable observation, and revoked grant keep add-on descriptors 
   const refusedLabel = `Refused add-on ${crypto.randomUUID().slice(0, 8)}`;
   await page.locator('#create-label-0').fill(refusedLabel);
   expect(await page.locator('#create-subject-submit').isDisabled()).toBe(true);
-  expect(posts(refusedLabel)).toHaveLength(0);
+  expect(await creationPosts(stack, refusedLabel)).toHaveLength(0);
 
   await json(
     await stack.kernel(

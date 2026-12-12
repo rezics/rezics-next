@@ -1,6 +1,7 @@
 import { expect } from 'bun:test';
 import type { Locator, Page, Route } from 'playwright';
-import type { NativeKernelRequest } from './stack.ts';
+import { chooseBrowserSelect } from '../support/browser-select.ts';
+import type { NativeKernelRequest, NativeWebStack } from './stack.ts';
 
 const serverFunctions = '**/_serverFn/**';
 
@@ -77,4 +78,22 @@ export function expectExactCreationRetry(attempts: NativeKernelRequest[]) {
   expect(retry!.idempotencyKey).toBe(first!.idempotencyKey);
   expect(first!.body).toBeTruthy();
   expect(retry!.body).toBe(first!.body);
+}
+
+export async function creationPosts(stack: NativeWebStack, label: string) {
+  await stack.syncKernelRequests();
+  return stack.kernelRequests().filter((request) => {
+    if (request.fixtureRequest || request.method !== 'POST' || request.url !== '/v1/subjects' || !request.body)
+      return false;
+    return (JSON.parse(request.body) as { labels?: { en?: string } }).labels?.en === label;
+  });
+}
+
+export async function addCitationPart(group: Locator, label: string, value: string) {
+  await chooseBrowserSelect(group.getByRole('combobox', { name: 'Add citation part', exact: true }), label);
+  await group.getByRole('button', { name: 'Add', exact: true }).click();
+  const part = group.locator('div[data-statement-addition]').filter({
+    has: group.page().getByText(label, { exact: true }),
+  });
+  await part.getByRole('textbox').fill(value);
 }

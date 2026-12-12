@@ -5,6 +5,7 @@ import type { Page } from 'playwright';
 import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import { candidateContext } from '../../src/subject/candidates.ts';
 import { subjectHref } from '../../src/subject/subject-href.ts';
+import { creationPosts, expectExactCreationRetry, loseCreationResponse } from './catalogue-command-response.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -26,13 +27,6 @@ async function json<T>(response: Response, action: string): Promise<T> {
   const text = await response.text();
   if (!response.ok) throw new Error(`${action} returned ${response.status}: ${text}`);
   return (text ? JSON.parse(text) : {}) as T;
-}
-
-function posts(label: string) {
-  return stack.kernelRequests().filter((request) => {
-    if (request.method !== 'POST' || request.url !== '/v1/subjects' || !request.body) return false;
-    return (JSON.parse(request.body) as { labels?: { en?: string } }).labels?.en === label;
-  });
 }
 
 function candidateWrites() {
@@ -70,35 +64,14 @@ test('eligible Concept create retries unknown delivery with the same key and rec
   await selectConceptType(page);
   const label = `Native concept ${crypto.randomUUID().slice(0, 8)}`;
   await confirmIdentity(page, label);
-  let droppedStatus: number | undefined;
-  await page.route('**/_serverFn/**', async (route) => {
-    if (
-      !droppedStatus &&
-      route.request().method() === 'POST' &&
-      route.request().postData()?.includes(label.slice(-8))
-    ) {
-      const response = await route.fetch();
-      droppedStatus = response.status();
-      await route.abort('failed');
-      return;
-    }
-    await route.continue();
-  });
-  await confirmCreate(page);
-  await page.getByRole('alert').waitFor({ state: 'visible' });
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await loseCreationResponse(page, label, () => confirmCreate(page));
+  await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
   await page.waitForURL((url) => url.pathname.includes('/subjects/'));
   const createdId = new URL(page.url()).pathname.match(/^\/en\/subjects\/([^/]+)/)?.[1];
   expect(createdId).toBeTruthy();
-  await page.unroute('**/_serverFn/**');
-  await stack.syncKernelRequests();
-  const created = posts(label);
-  expect(droppedStatus).toBe(200);
-  expect(created).toHaveLength(2);
+  const created = await creationPosts(stack, label);
+  expectExactCreationRetry(created);
   expect(JSON.parse(created[0]!.body!).type).toBe('skos:Concept');
-  expect(created[0]!.idempotencyKey).toBeTruthy();
-  expect(created.every((request) => request.idempotencyKey === created[0]?.idempotencyKey)).toBe(true);
-  expect(created.every((request) => request.body === created[0]?.body)).toBe(true);
 
   await page.goto(`${stack.web}/en/catalogue/concept`, { waitUntil: 'domcontentloaded' });
   await page.getByText(m.identity_intake_authority_allowed()).waitFor({ state: 'visible' });
@@ -111,12 +84,10 @@ test('eligible Concept create retries unknown delivery with the same key and rec
   await outcome.waitFor({ state: 'visible' });
   const recoveredId = (await outcome.locator('code').innerText()).trim();
   expect(recoveredId).toMatch(/^[0-9a-f-]{36}$/i);
-  await stack.syncKernelRequests();
-  expect(posts(recoveredLabel)).toHaveLength(1);
+  expect(await creationPosts(stack, recoveredLabel)).toHaveLength(1);
   await outcome.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true }).click();
   await page.waitForURL((url) => url.pathname.includes(`/subjects/${recoveredId}`));
-  await stack.syncKernelRequests();
-  expect(posts(recoveredLabel)).toHaveLength(1);
+  expect(await creationPosts(stack, recoveredLabel)).toHaveLength(1);
 });
 
 test('guest, unavailable observation, and revoked grant stay distinct from Concept creation', async () => {
@@ -166,7 +137,7 @@ test('guest, unavailable observation, and revoked grant stay distinct from Conce
   const refusedLabel = `Refused concept ${crypto.randomUUID().slice(0, 8)}`;
   await page.locator('#create-label-0').fill(refusedLabel);
   expect(await page.locator('#create-subject-submit').isDisabled()).toBe(true);
-  expect(posts(refusedLabel)).toHaveLength(0);
+  expect(await creationPosts(stack, refusedLabel)).toHaveLength(0);
 
   await json(
     await stack.kernel(
@@ -205,8 +176,7 @@ test('an expired classification handoff still creates and never writes a classif
   await page.waitForURL((url) => url.pathname.includes('/subjects/'));
   const createdId = new URL(page.url()).pathname.match(/^\/en\/subjects\/([^/]+)/)?.[1];
   expect(createdId).toBeTruthy();
-  await stack.syncKernelRequests();
-  expect(posts(label)).toHaveLength(1);
+  expect(await creationPosts(stack, label)).toHaveLength(1);
   expect(candidateWrites()).toHaveLength(0);
 });
 
@@ -291,13 +261,11 @@ test('an acknowledged detour resumes by UUID and returns a fresh suggestion with
   await result.waitFor({ state: 'visible' });
   const createdId = (await result.locator('code').innerText()).trim();
   expect(createdId).toMatch(/^[0-9a-f-]{36}$/i);
-  await stack.syncKernelRequests();
-  expect(posts(label)).toHaveLength(1);
+  expect(await creationPosts(stack, label)).toHaveLength(1);
 
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByText(createdId, { exact: true }).waitFor({ state: 'visible' });
-  await stack.syncKernelRequests();
-  expect(posts(label)).toHaveLength(1);
+  expect(await creationPosts(stack, label)).toHaveLength(1);
   await page.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true }).click();
   await page.getByText(m.concept_create_reader_disclosure(), { exact: true }).waitFor({ state: 'visible' });
   await page.getByText(label, { exact: true }).waitFor({ state: 'visible' });
@@ -306,9 +274,9 @@ test('an acknowledged detour resumes by UUID and returns a fresh suggestion with
   await page.getByRole('button', { name: 'Return to the classification draft', exact: true }).click();
   await page.waitForURL((url) => url.pathname === returnPath);
   await page.getByRole('button', { name: 'Choose this concept', exact: true }).waitFor({ state: 'visible' });
-  await stack.syncKernelRequests();
-  expect(posts(label)).toHaveLength(1);
-  const createdPost = posts(label)[0];
+  const attempts = await creationPosts(stack, label);
+  expect(attempts).toHaveLength(1);
+  const [createdPost] = attempts;
   expect(createdPost && (JSON.parse(createdPost.body!) as { type?: string }).type).toBe('skos:Concept');
   const exactReads = stack
     .kernelRequests()

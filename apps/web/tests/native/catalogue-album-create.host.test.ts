@@ -3,6 +3,7 @@ import type { Page } from 'playwright';
 import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
+import { expectExactCreationRetry, loseCreationResponse } from './catalogue-command-response.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -151,26 +152,11 @@ test('eligible album create, revoked authority, unknown delivery, and exact-id r
     .waitFor({ state: 'visible' });
   const uncertainLabel = `Uncertain album ${crypto.randomUUID()}`;
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill(uncertainLabel);
-  let droppedResponse: { status: number; body: string } | undefined;
-  const dropFirstCreateResponse = async (route: import('playwright').Route) => {
-    if (!droppedResponse && route.request().method() === 'POST') {
-      const response = await route.fetch();
-      droppedResponse = { status: response.status(), body: await response.text() };
-      await route.abort('failed');
-      return;
-    }
-    await route.continue();
-  };
-  await page.route('**/_serverFn/**', dropFirstCreateResponse);
-  await confirmAlbum(page);
-  await page.getByRole('alert').waitFor({ state: 'visible' });
+  await loseCreationResponse(page, uncertainLabel, () => confirmAlbum(page));
   await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
   await createdAlbumId(page);
-  await page.unroute('**/_serverFn/**', dropFirstCreateResponse);
   const uncertainPosts = await subjectPosts(uncertainLabel);
-  expect(uncertainPosts).toHaveLength(2);
-  expect(uncertainPosts[1]?.idempotencyKey).toBe(uncertainPosts[0]?.idempotencyKey);
-  expect(uncertainPosts[1]?.body).toBe(uncertainPosts[0]?.body);
+  expectExactCreationRetry(uncertainPosts);
 
   await page.goto(`${stack.web}/en/catalogue/album`, { waitUntil: 'domcontentloaded' });
   const recoveredLabel = `Recovered album ${crypto.randomUUID()}`;
@@ -180,7 +166,7 @@ test('eligible album create, revoked authority, unknown delivery, and exact-id r
   const recoveredId = await createdAlbumId(page);
   await page.getByText(m.catalogue_create_reader_unavailable()).waitFor({ state: 'visible' });
   expect(await subjectPosts(recoveredLabel)).toHaveLength(1);
-  await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
+  await page.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true }).click();
   await open.waitFor({ state: 'visible' });
   expect(await open.getAttribute('href')).toContain(`/subjects/${recoveredId}`);
   expect(await subjectPosts(recoveredLabel)).toHaveLength(1);
