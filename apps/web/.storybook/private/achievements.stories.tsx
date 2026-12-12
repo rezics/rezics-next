@@ -241,6 +241,11 @@ export const ProfileAndInbox: Story = {
           <h1 className="sr-only">Achievement display previews</h1>
           <ProfileAchievements badges={[badge]} />
           <AchievementUnlockNotices
+            renderProofLink={({ key, title, version, proofId }) => (
+              <a href={`/achievements?${new URLSearchParams({ key, version: String(version), proofId })}`}>
+                {title}
+              </a>
+            )}
             notices={[{ ...badge, id: 'example-notice-1', version, proofId: 'a'.repeat(64) }]}
           />
         </div>
