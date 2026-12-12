@@ -334,7 +334,9 @@ async function listBoardThreadsFromSource(
   );
   if (!candidateSnapshot) throw new ContentNotFoundError();
   const board = candidateSnapshot.board;
-  const questionsEnabled = (board.realmId ?? GLOBAL_CONTEXT) === dependencies.acceptedAnswerPlaceId && board.purpose === 'discussion';
+  if (questionsOnly && board.purpose !== 'discussion') throw new ProblemError('invalid_request');
+  const questionsEnabled =
+    (board.realmId ?? GLOBAL_CONTEXT) === dependencies.acceptedAnswerPlaceId && board.purpose === 'discussion';
   if (questionStatus !== undefined && !questionsEnabled) throw new ProblemError('invalid_request');
   const boardAnchor = candidateSnapshot.anchor.anchor;
   const selected = candidateSnapshot.candidate;

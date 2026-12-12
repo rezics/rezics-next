@@ -16539,6 +16539,7 @@ export declare function mountContentHttp(searched: Parameters<typeof contentRout
                                 limit?: string | number;
                                 sort?: "active" | "hot" | "newest" | "oldest";
                                 query?: string;
+                                questionsOnly?: "yes";
                                 questionStatus?: "answered" | "no-public-replies" | "unaccepted";
                                 kind: "discussion" | "review";
                             };

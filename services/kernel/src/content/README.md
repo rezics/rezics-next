@@ -2087,8 +2087,9 @@ indexed reply keys in fixed chunks up to a positive witness or exhaustion under 
 the selection, the public Post witnesses, and the thread home's position. A changed source or an unavailable read
 requires a retry. Reply pages and reaction or activity projections supply no status authority.
 
-The publication thread list and opening page accept `questionsOnly=yes` at any publication place. Both ordinary
-and pinned entries must have the immutable `question: true` marker and a currently readable opening. The filter
+The mounted publication thread list accepts `questionsOnly=yes` for discussions in any publication place.
+The internal opening-page reader uses the same predicate. Both ordinary and pinned entries must have
+the immutable `question: true` marker and a currently readable opening. The filter
 combines with text search, each supported sort and, where configured, `questionStatus`. Status alone keeps its
 existing classification rules. Chronological and ranked cursors bind both filters independently.
 

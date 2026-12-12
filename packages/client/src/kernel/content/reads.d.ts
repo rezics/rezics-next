@@ -218,7 +218,7 @@ type SelectionRound = Readonly<{
     revisions: ReadonlyMap<string, string>;
     anchors: readonly AnchoredPosition[];
 }>;
-export declare function selectBoardThreadCandidates(dependencies: ContentReadDependencies, boardId: BoardId, threadIds: readonly string[], context: ReadContext, decisions: ReadDecisions, query?: string): Promise<SelectionRound>;
+export declare function selectBoardThreadCandidates(dependencies: ContentReadDependencies, boardId: BoardId, threadIds: readonly string[], context: ReadContext, decisions: ReadDecisions, query?: string, questionsOnly?: 'yes'): Promise<SelectionRound>;
 export declare function discloseBoardPageThreads(dependencies: ContentReadDependencies, boardId: BoardId, inputBaseline: BoardView, inputThreadIds: readonly string[], inputExpectedRevisions: ReadonlyMap<string, string>, inputContext: ReadContext, decisions: ReadDecisions, query?: string, inputSubjectScope?: {
     subjectId: string;
     placeId: string;
