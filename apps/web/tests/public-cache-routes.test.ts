@@ -59,6 +59,7 @@ test('the generated router marks only the public page routes for shared caching'
     '/@{$handle}',
     '/@{$handle}_/$view',
     '/books',
+    '/catalogue/',
     '/collections/',
     '/collections/$id',
   ].toSorted();
