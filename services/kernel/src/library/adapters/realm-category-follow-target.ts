@@ -1,9 +1,14 @@
-import type { LibraryActor, NativeFollowProjection, NativeFollowTargetAdapter } from '../contract/index.ts';
+import type {
+  FollowDestination,
+  LibraryActor,
+  NativeFollowProjection,
+  NativeFollowTargetAdapter,
+} from '../contract/index.ts';
 
 type FollowableRealmCategory = Readonly<{
   id: string;
   realmId: string;
-  category: 'characters';
+  category: Extract<FollowDestination, { kind: 'realm_category' }>['category'];
   revision: string;
   label: string;
 }>;

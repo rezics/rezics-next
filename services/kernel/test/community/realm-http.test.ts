@@ -10,6 +10,7 @@ import { createAccess } from '../../src/access/index.ts';
 import { createRegistrationPorts } from '../support/registration-ports.ts';
 import { createRegistrationProofBindings } from '../../src/access/registration-proof.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
+import { readRealmCategoryById, readRealmCategoryIdentity } from '../../src/community/realm-category-identity.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { actionCatalogue, IDEMPOTENCY_HEADER } from '../../src/http/request.ts';
@@ -23,6 +24,7 @@ const audience = 'https://realm-http.api.test';
 const password = 'realm http registration password with enough entropy';
 const routeKey = new Uint8Array(32).fill(93);
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(94)]]) };
+const expectedCategoryKeys = ['characters', 'works', 'concepts'] as const;
 
 let admin: Pool;
 let pool: Pool;
@@ -133,6 +135,34 @@ async function createRealm(
     key: crypto.randomUUID(),
     body: { title, summary: `${title} summary`, visibility, contextId },
   });
+}
+
+async function categories(realmId: string) {
+  const result = await admin.query<{ category_key: string; category_id: string; created: string }>(
+    `SELECT category_key, category_id, xmin::text AS created
+     FROM community.realm_category WHERE realm_id=$1 ORDER BY category_key`,
+    [realmId],
+  );
+  return result.rows;
+}
+
+async function expectFirstCategories({ realmId, headRevisionId }: Realm) {
+  const rows = await categories(realmId);
+  const head = await admin.query<{ created: string }>(
+    'SELECT xmin::text AS created FROM community.realm_revision WHERE realm_id=$1 AND revision_id=$2',
+    [realmId, headRevisionId],
+  );
+  expect(head.rows).toHaveLength(1);
+  expect(rows).toHaveLength(expectedCategoryKeys.length);
+  expect(new Set(rows.map((row) => row.category_id)).size).toBe(expectedCategoryKeys.length);
+  const deadline = Date.now() + 30_000;
+  for (const key of expectedCategoryKeys) {
+    const id = derivedId(realmId, `realm-category:${key}`, routeOf(realmId)!);
+    expect(rows).toContainEqual({ category_key: key, category_id: id, created: head.rows[0]!.created });
+    expect(await readRealmCategoryIdentity(pool, realmId, key, deadline)).toEqual({ id, realmId, key });
+    expect(await readRealmCategoryById(pool, id, deadline)).toEqual({ id, realmId, key });
+  }
+  return rows;
 }
 
 async function snapshot() {
@@ -280,6 +310,7 @@ test.serial(
     expect(typeof protectedRealm.headRevisionId).toBe('string');
     expect(created.response.headers.get('location')).toBe(`/v1/realms/${protectedRealm.realmId}`);
     expect(created.response.headers.get('etag')).toBe(JSON.stringify(protectedRealm.headRevisionId));
+    await expectFirstCategories(protectedRealm);
 
     const read = await call('GET', `/v1/realms/${protectedRealm.realmId}`, { bearer: owner.bearer });
     expect(read.response.status).toBe(200);
@@ -406,13 +437,6 @@ test.serial(
     const path = `/v1/realms/${id}`;
     const patch = (head: string, body: unknown, key: string = crypto.randomUUID()) =>
       call('PATCH', path, { bearer, body, key, headers: { 'if-match': JSON.stringify(head) } });
-    const categories = async () =>
-      (
-        await admin.query(
-          'SELECT category_key, category_id, xmin::text AS created FROM community.realm_category WHERE realm_id=$1',
-          [id],
-        )
-      ).rows;
     const dependencies = async () =>
       (
         await admin.query(
@@ -436,7 +460,10 @@ test.serial(
       (await admin.query('SELECT purpose FROM content.publication_policy WHERE realm_id=$1 ORDER BY purpose', [id]))
         .rows,
     ).toEqual([{ purpose: 'discussion' }, { purpose: 'reviews' }]);
-    expect(await categories()).toEqual([]);
+    expect(await categories(id)).toEqual([]);
+    for (const key of expectedCategoryKeys) {
+      expect(await readRealmCategoryIdentity(pool, id, key, Date.now() + 30_000)).toBeNull();
+    }
     expect(await dependencies()).toEqual([]);
 
     const edit = await patch(realm.headRevisionId, { title: 'Weekly poetry workshop' });
@@ -458,7 +485,7 @@ test.serial(
     expect((await patch(current.headRevisionId, { contextId: newId(7) })).response.status).toBe(403);
     expect((await patch(current.headRevisionId, { contextId: null })).response.status).toBe(400);
     expect(await snapshot()).toEqual(untouched);
-    expect(await categories()).toEqual([]);
+    expect(await categories(id)).toEqual([]);
     expect(await dependencies()).toEqual([]);
 
     const enableKey = crypto.randomUUID();
@@ -466,22 +493,12 @@ test.serial(
     expect(enabled.response.status).toBe(200);
     const configured = enabled.value.realm as Realm;
     expect(configured).toMatchObject({ ...choice, predecessor: current.headRevisionId });
+    const seeded = await expectFirstCategories(configured);
     const committed = await snapshot();
     expect((await patch(current.headRevisionId, choice, enableKey)).value).toEqual(enabled.value);
     expect((await patch(configured.headRevisionId, { contextId: null })).response.status).toBe(400);
     expect(await snapshot()).toEqual(committed);
-    const category = await categories();
-    const head = await admin.query(
-      'SELECT xmin::text AS created FROM community.realm_revision WHERE realm_id=$1 AND revision_id=$2',
-      [id, configured.headRevisionId],
-    );
-    expect(category).toEqual([
-      {
-        category_key: 'characters',
-        category_id: derivedId(id, 'realm-category:characters', routeOf(id)!),
-        created: head.rows[0].created,
-      },
-    ]);
+    expect(await categories(id)).toEqual(seeded);
     expect(await dependencies()).toEqual([{ dependency: { kind: 'context', id: GLOBAL_CONTEXT } }]);
     await grant(unrelated.accountId, ['context:create']);
     const local = await call('POST', '/v1/contexts', {
@@ -494,7 +511,7 @@ test.serial(
     const changed = await patch(configured.headRevisionId, { contextId });
     expect(changed.response.status).toBe(200);
     expect(changed.value.realm).toMatchObject({ contextId });
-    expect(await categories()).toEqual(category);
+    expect(await categories(id)).toEqual(seeded);
     expect(await dependencies()).toEqual([{ dependency: { kind: 'context', id: contextId } }]);
   },
   60_000,
