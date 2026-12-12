@@ -97,12 +97,9 @@ export const FilteredEmpty: Story = {
   play: async (context) => {
     await libraryHeadingReady(context, m.library_heading);
     const main = within(within(context.canvasElement).getByRole('main'));
-    const recovery = within(
-      (await main.findByText(m.library_filter_empty_description())).closest('[data-slot="empty-state"]') as HTMLElement,
-    );
+    const clear = await main.findByRole('link', { name: m.library_clear_state() });
     expect(main.queryByText(m.library_empty_title())).toBeNull();
-    const clear = recovery.getByRole('link', { name: m.library_clear_state() });
-    await expect(clear).toBeVisible();
+    await expect(clear.closest('[data-slot="empty-state"]')).toBeVisible();
     await expect(clear).toHaveAttribute('href', `/${getLocale()}/library?layout=list&size=l`);
     await expect(main.getAllByRole('link', { name: m.library_clear_state() })).toHaveLength(1);
   },

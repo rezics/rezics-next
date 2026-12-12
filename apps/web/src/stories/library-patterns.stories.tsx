@@ -372,7 +372,8 @@ export const SelectionMode: Story = {
     const first = displayLibraryTitle(sourceEntries()[0]!.subject.label, getLocale()).text;
     await expect(canvas.getByRole('checkbox', { name: first })).toBeChecked();
     const selection = within(canvas.getByRole('region', { name: m.library_selection_heading() }));
-    await expect(selection.getByRole('status')).toHaveTextContent(m.library_selection_count({ count: 1 }));
+    await expect(selection.getByText(m.library_selection_count({ count: 1 }))).toBeVisible();
+    await expect(canvas.getAllByRole('button', { name: m.library_selection_page() })).toHaveLength(1);
     await userEvent.click(selection.getByRole('button', { name: m.library_selection_clear() }));
     expect(canvas.queryByRole('region', { name: m.library_selection_heading() })).toBeNull();
   },
@@ -404,9 +405,7 @@ export const SubjectUnavailable: Story = {
     await userEvent.click(select);
     expect(canvas.queryByRole('checkbox', { name: m.library_subject_unavailable() })).toBeNull();
     const selection = within(canvas.getByRole('region', { name: m.library_selection_heading() }));
-    await expect(selection.getByRole('status')).toHaveTextContent(
-      m.library_selection_count({ count: sourceEntries().length - 1 }),
-    );
+    await expect(selection.getByText(m.library_selection_count({ count: sourceEntries().length - 1 }))).toBeVisible();
   },
 };
 

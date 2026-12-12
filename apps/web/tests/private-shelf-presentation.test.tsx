@@ -102,12 +102,11 @@ test.each([false, true])(
         />
       </RouterContextProvider>,
     );
-    expect(html).toContain('data-shelf-selected-label');
-    expect(html).toContain(label.name);
+    expect(html.split(label.name)).toHaveLength(2);
+    expect(html).not.toContain(m.library_layout());
     expect(html).toContain(later ? m.library_entries_page_empty() : m.library_label_shelf_empty());
     expect(html).not.toContain(later ? m.library_label_shelf_empty() : m.library_entries_page_empty());
     if (later) expect(html).toContain(`href="/en/library?label=${label.id}&amp;layout=list&amp;size=l"`);
-    expect(html).toContain(m.library_shelf_label_scope());
     expect(html).toContain('href="/en/library?layout=list&amp;size=l"');
     expect(html).not.toContain('label-private-cursor');
   },

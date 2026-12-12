@@ -215,7 +215,9 @@ current viewer and address, keeping the shelf and pins in place. Show the Collec
 the shortcut read and summary are available.
 
 Personal and label shelves keep work creators beside the title across grid, list and table layouts. The linked
-Subject page owns the cover credit.
+Subject page owns the cover credit. A label shelf names the selection in its heading. Layout controls appear
+only when there are entries. First use puts guidance beside Browse and imports. Empty filtered shelves put
+the clear action beside the result.
 
 Continue follows the shelf. Layout and column changes retain the installed page, cursor and selection. Shared
 shelf primitives keep their existing interfaces. A shelf row omits absent progress, unknown type and missing
@@ -344,8 +346,10 @@ cover the exact handoff, update and return, failure recovery, and viewer retirem
 
 # Library selection review
 
-The private shelf selects only the currently supplied rows, in visible selection order, up to the native UI cap of 100. The shared SelectionBar shows the exact count, keeps Review and Clear reachable, and places secondary actions in
-its phone menu. The review lists each selected title and exact subject identity, explains unavailable status access,
+The private shelf selects only the currently supplied rows, in visible order, up to 100. The Select page button
+stays in place for keyboard focus. The shared SelectionBar announces the count, keeps Review and Clear reachable
+and places secondary actions in its phone menu. The review lists each selected title and exact subject identity,
+explains unavailable status access
 and offers only status choices shared by the current selected profiles. Opening or returning from review retains the
 still-current selection and returns focus to its live launcher; a changed row identity, state, selection, session or
 route invalidates the review and suppresses focus restoration into a retired visit.

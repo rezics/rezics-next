@@ -333,13 +333,7 @@ function ShelfSelectionBar({
             {m.library_selection_page()}
           </Button>
         ) : null}
-        {!count ? (
-          <BulkLibraryRemovalAction controller={bulkRemoval} pending={controls.pending} />
-        ) : (
-          <span className="text-sm text-muted-foreground" role="status">
-            {m.library_selection_count({ count })}
-          </span>
-        )}
+        {!count ? <BulkLibraryRemovalAction controller={bulkRemoval} pending={controls.pending} /> : null}
       </div>
       {count ? (
         <SharedSelectionBar
@@ -366,11 +360,6 @@ function ShelfSelectionBar({
           }
           actions={
             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              {eligible ? (
-                <Button variant="ghost" disabled={controls.selectionPending} onClick={controls.selectPage}>
-                  {m.library_selection_page()}
-                </Button>
-              ) : null}
               {pageOnly ? (
                 <>
                   <BulkLibraryRemovalAction controller={bulkRemoval} pending={controls.pending} />
