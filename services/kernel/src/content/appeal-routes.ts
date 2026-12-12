@@ -91,7 +91,7 @@ const appealReviewProperties = {
       statement: t.String(),
       target: t.Object(
         {
-          kind: t.Union([t.Literal('board'), t.Literal('thread'), t.Literal('post')]),
+          kind: t.Union([t.Literal('board'), t.Literal('thread'), t.Literal('post'), t.Literal('manuscript')]),
           id: t.String(),
         },
         { additionalProperties: false },
@@ -386,7 +386,31 @@ export function appealRoutes(app: ReturnType<typeof moderationRoutes>, deps: App
         }),
       ),
   );
-  return board.get(
+  const manuscripts = board.get(
+    '/v1/manuscript-documents/:id/appeals',
+    {
+      ...listOptions,
+      detail: {
+        operationId: 'manuscript.appeals',
+        'x-resource-types': ['content.manuscript'],
+        'x-authority-resource-types': ['semantic.context'],
+        'x-exposure': 'public',
+        'x-action': 'moderation:read_reports',
+        security: [{ bearerAuth: [] }],
+      },
+    },
+    ({ params: { id }, actor, query, admission, job, session, set }) =>
+      operation(() =>
+        admission.run('normal', job, async () => {
+          const result = await listAppeals(deps, { kind: 'manuscript', id }, { actor, deadline: job.deadline }, query);
+          session.record(result.anchor);
+          if (result.selectedAnchor) session.record(result.selectedAnchor);
+          set.headers['cache-control'] = 'private, no-store';
+          return result.value satisfies Static<typeof appealListResponseBody>;
+        }),
+      ),
+  );
+  return manuscripts.get(
     '/v1/threads/:id/appeals',
     {
       ...listOptions,

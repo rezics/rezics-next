@@ -7,7 +7,8 @@ import { mintReadTime, releaseOperationalTime } from '../../src/command/command.
 import type { AccessClient } from '../../src/request/access.ts';
 import { compileViewerActionBindings } from '../../src/access/viewer-actions.ts';
 import { createPool } from '../../src/database/pool.ts';
-import type { MountedRoute } from '../../src/http/request.ts';
+import { actionCatalogue, type MountedRoute } from '../../src/http/request.ts';
+import type { ActionCatalogue } from '../../src/request/access.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease } from '../../src/semantic/definitions.ts';
 import { testKernel } from '../support/test-kernel.ts';
@@ -25,6 +26,37 @@ const route = (metadata: Record<string, unknown>): MountedRoute => ({
   method: 'POST',
   path: '/v1/platform/exposure/:group:open',
   hooks: { detail: metadata },
+});
+
+test('a shared public route advertises each source only under its own declared action', () => {
+  const actions: ActionCatalogue = new Map([
+    ['post:revise', { anonymous: false, 'x-resource-types': ['content.post'] }],
+    ['manuscript:revise', { anonymous: false, 'x-resource-types': ['content.manuscript'] }],
+    ['manuscript:read', { anonymous: true, 'x-resource-types': ['content.manuscript'] }],
+  ]);
+  const shared = {
+    operationId: 'hosted_catalogue.revise',
+    'x-exposure': 'public',
+    'x-action': 'post:revise',
+    'x-resource-types': ['content.post'],
+    'x-alternate-resource-actions': { 'content.manuscript': 'manuscript:revise' },
+  };
+  const bindings = compileViewerActionBindings([route(shared)], actions);
+  expect(bindings.get('content.post')?.map(({ action }) => action)).toEqual(['post:revise']);
+  expect(bindings.get('content.manuscript')?.map(({ action }) => action)).toEqual(['manuscript:revise']);
+  expect(actions.get('post:revise')?.['x-resource-types']).toEqual(['content.post']);
+  for (const invalid of [
+    { 'x-alternate-resource-actions': { 'content.manuscript': 'post:revise' } },
+    { 'x-alternate-resource-actions': { 'content.manuscript': 'manuscript:read' } },
+    { 'x-alternate-resource-actions': { 'content.manuscript': 'unknown:action' } },
+    { 'x-alternate-resource-actions': { 'content.post': 'post:revise' } },
+    { 'x-alternate-resource-actions': {} },
+    { 'x-authority-resource-types': ['content.post'] },
+    { 'x-exposure': 'gate:protected' },
+  ])
+    expect(() => compileViewerActionBindings([route({ ...shared, ...invalid })], actions)).toThrow(
+      'x-alternate-resource-actions',
+    );
 });
 
 test('fixed Global metadata compiles only a genuine resource authority on the canonical Context', () => {
@@ -104,7 +136,7 @@ test('Existing exact exposure actions are advertised only for actual fixed Globa
       result.resources
         .find((item) => item.id === id)
         ?.viewerActions?.filter((entry) => entry.action.startsWith('exposure:'));
-    const mounted = compileViewerActionBindings(kernel.routes).get(reference.type)!;
+    const mounted = compileViewerActionBindings(kernel.routes, actionCatalogue(kernel)).get(reference.type)!;
     for (const operation of ['open', 'close'])
       expect(mounted.find((binding) => binding.operationId === `exposure.${operation}`)).toMatchObject({
         action: `exposure:${operation}`,

@@ -11,7 +11,8 @@ import {
   type HostedEpubBinding,
   type HostedEpubOffer,
 } from './epub-offer';
-import { createHostedCatalogueApi, type HostedPage, type HostedRead } from './native-api';
+import { createHostedCatalogueApi, sameHostedTarget, type HostedPage, type HostedRead } from './native-api';
+import { nativeBookSelection } from './languages';
 import { bookSelectionFromNative, decodeHostedBookDocument } from './native-mapper';
 
 const maxChapters = 8;
@@ -116,15 +117,12 @@ async function readExport(
       continue;
     }
 
-    const selection = bookSelectionFromNative(row);
+    const selection = bookSelectionFromNative(row, catalogueId);
     if (!selection) throw new ExportRefused(404);
     const exact = available(
       await body(catalogueId, row.occurrenceId, {
         ...query,
-        targetPostId: row.target.postId,
-        targetRevisionId: row.target.revisionId,
-        targetSha256: row.target.sha256,
-        ...(selection.bodyLanguage ? { language: selection.bodyLanguage } : {}),
+        ...nativeBookSelection(selection),
       }),
     );
     const { document, occurrence } = exact;
@@ -134,7 +132,7 @@ async function readExport(
       occurrence.kind !== 'chapter' ||
       occurrence.parentId !== row.parentId ||
       occurrence.position !== row.position ||
-      occurrence.target.threadId !== row.target.threadId ||
+      !sameHostedTarget(row.target, occurrence.target) ||
       occurrence.title !== row.title ||
       exact.selectedLanguage !== (selection.bodyLanguage ?? null) ||
       document?.authorId !== authorId ||

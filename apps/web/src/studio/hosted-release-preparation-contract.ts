@@ -30,7 +30,7 @@ export const releaseRequest = v.variant('kind', [
 ]);
 
 /** Mirrors the mounted preparation schema. Counts stay decimal strings, including beyond JS safe integers. */
-export const releaseProgress = v.strictObject({
+const progressShape = v.strictObject({
   ...locator,
   stage: v.strictObject({
     locator: v.strictObject(locator),
@@ -74,14 +74,21 @@ export const releaseProgress = v.strictObject({
   candidateReady: v.boolean(),
 });
 export type ReleaseRequest = v.InferOutput<typeof releaseRequest>;
-export type ReleaseProgress = v.InferOutput<typeof releaseProgress>;
+export type ReleaseProgress = v.InferOutput<typeof progressShape>;
+export const releaseProgress = v.pipe(
+  progressShape,
+  v.check((progress) => releaseReadiness(progress) !== 'invalid'),
+);
 export type ReleaseStartBody = v.InferOutput<typeof releaseStartBody>;
 
 /** A source stage marked sealed is still not a sealed candidate. */
-export function releaseReadiness(progress: ReleaseProgress): 'prepared' | 'ready' | 'advance' {
-  if (progress.candidateReady && progress.candidate?.sealed) return 'prepared';
-  if (progress.stage.state === 'sealed' && progress.candidate?.coverageComplete) return 'ready';
-  return 'advance';
+export function releaseReadiness(progress: ReleaseProgress): 'prepared' | 'ready' | 'advance' | 'invalid' {
+  const { stage, candidate, candidateReady } = progress;
+  if (!candidate) return candidateReady ? 'invalid' : 'advance';
+  if (stage.state !== 'sealed' || candidateReady !== candidate.sealed) return 'invalid';
+  if (!candidate.coverageComplete) return candidate.sealed ? 'invalid' : 'advance';
+  if (candidate.placementCount !== stage.candidateCount) return 'invalid';
+  return candidate.sealed ? 'prepared' : 'ready';
 }
 
 export type ReleaseMode = ReleaseStartBody['mode'];

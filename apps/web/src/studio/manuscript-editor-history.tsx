@@ -1,0 +1,220 @@
+import { useEffect, useRef, useState } from 'react';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { Skeleton } from '@rezics/ui/shadcn/skeleton';
+import { Button } from '@rezics/ui/shadcn/button';
+import { DocumentBody } from '../document-body';
+import { m } from '../paraglide/messages.js';
+import type { StudioFailure } from './contract';
+import { sameHostedTarget, type HostedDocumentTarget } from './hosted-contract';
+import { manuscriptNative } from './manuscript-actions';
+import type { ManuscriptPage, ManuscriptView } from './manuscript-contract';
+import type { ManuscriptBinding } from './manuscript-editor-visit';
+import { useManuscriptImages } from './manuscript-editor-media';
+import { manuscriptCopy } from './manuscript-editor-copy';
+
+type Context = {
+  binding: Pick<ManuscriptBinding, 'viewer' | 'locale'>;
+  current: () => boolean;
+  denied: () => void;
+};
+type Listing = Context & { catalogueId: string } & (
+    | { kind: 'chapters'; open: (documentId: string) => void }
+    | { kind: 'history'; documentId: string; pinned?: HostedDocumentTarget | undefined }
+  );
+
+export function ManuscriptReadOnly({
+  binding,
+  current,
+  view,
+}: Pick<Context, 'binding' | 'current'> & { view: ManuscriptView }) {
+  const renderImage = useManuscriptImages(binding, view, current);
+  const options = { locale: binding.locale };
+  return (
+    <article className="studio-stack wrap-anywhere">
+      <h3>{view.title}</h3>
+      <p className="studio-help">{m.studio_book_history_version_value({ revision: view.revisionId }, options)}</p>
+      <DocumentBody document={view.body} locale={binding.locale} renderImage={renderImage} visitKey={view.revisionId} />
+      <dl className="grid min-w-0 gap-2 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
+        <dt>{m.own_drafts_licence({}, options)}</dt>
+        <dd>{view.licence}</dd>
+        <dt>{m.own_drafts_subjects({}, options)}</dt>
+        <dd>{view.subjectIds.join(', ') || m.studio_book_history_none({}, options)}</dd>
+        <dt>{m.studio_root_append_digest({}, options)}</dt>
+        <dd className="break-all">{view.sha256}</dd>
+      </dl>
+    </article>
+  );
+}
+
+/** Each request belongs to one list or one exact read. A historical body never becomes the edit baseline. */
+export function ManuscriptList(props: Listing) {
+  const { binding, catalogueId, current, denied } = props;
+  const { locale, viewer } = binding;
+  const options = { locale };
+  const copy = manuscriptCopy[locale];
+  const documentId = props.kind === 'history' ? props.documentId : undefined;
+  const [page, setPage] = useState<ManuscriptPage>();
+  const [exact, setExact] = useState<ManuscriptView>();
+  const [request, setRequest] = useState<{ cursor: string | null; target?: HostedDocumentTarget }>({ cursor: null });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<StudioFailure>();
+  const preview = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
+  useLoadingFeedback(loading, page ? 'activity' : 'cover');
+  useEffect(() => {
+    if (!current()) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const active = () => !signal.aborted && current();
+    const fail = (failure: StudioFailure) => {
+      if (!active()) return;
+      if (failure.kind === 'denied' || failure.kind === 'withdrawn') return denied();
+      setError(failure);
+      if (failure.kind === 'unavailable') setPage(undefined);
+    };
+    const address = { catalogueId, expectedViewer: viewer, locale };
+    const { cursor, target } = request;
+    async function load() {
+      if (target && documentId) {
+        const result = await manuscriptNative.readDocument(
+          { ...address, documentId, revisionId: target.revisionId },
+          signal,
+        );
+        if (!active()) return;
+        if (!result.ok) return fail(result.error);
+        if (result.value.authorId !== viewer.accountId || !sameHostedTarget(result.value, target)) return denied();
+        setExact(result.value);
+        return;
+      }
+      const result = documentId
+        ? await manuscriptNative.listRevisions({ ...address, documentId, cursor }, signal)
+        : await manuscriptNative.listDocuments({ ...address, cursor }, signal);
+      if (!active()) return;
+      if (!result.ok) return fail(result.error);
+      if (
+        result.value.items.some(
+          (row) =>
+            row.catalogueId !== catalogueId ||
+            (documentId ? row.documentId !== documentId : row.documentId === catalogueId),
+        )
+      )
+        return denied();
+      setPage(result.value);
+    }
+    void load()
+      .catch(() => fail({ kind: 'unavailable', message: '' }))
+      .finally(() => {
+        if (active()) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [request, catalogueId, documentId, viewer, locale, current, denied]);
+  useEffect(() => {
+    if (exact) preview.current?.focus();
+  }, [exact]);
+
+  function load(next: typeof request) {
+    if (!current() || loading) return;
+    setLoading(true);
+    setError(undefined);
+    setExact(undefined);
+    setRequest(next);
+  }
+  function inspect(target: HostedDocumentTarget, button: HTMLButtonElement) {
+    if (target.catalogueId !== catalogueId || target.documentId !== documentId) return;
+    opener.current = button;
+    load({ cursor: request.cursor, target });
+  }
+  const title = documentId ? m.studio_workspace_versions({}, options) : copy.chapters;
+  return (
+    <section className="studio-stack border-t pt-3" aria-label={title} aria-busy={loading}>
+      <h3>{title}</h3>
+      {props.kind === 'chapters' ? <p className="studio-help">{copy.listHelp}</p> : null}
+      {props.kind === 'history' && props.pinned ? (
+        <Button
+          type="button"
+          variant="outline"
+          disabled={loading}
+          onClick={(event) => inspect(props.pinned!, event.currentTarget)}
+        >
+          {m.studio_book_history_pinned({}, options)}
+        </Button>
+      ) : null}
+      {loading ? (
+        <div role="status">
+          {request.target
+            ? m.studio_workspace_reading_version({}, options)
+            : documentId
+              ? m.studio_workspace_loading_versions({}, options)
+              : m.studio_workspace_loading({}, options)}
+          {!page ? <Skeleton className="mt-2 h-5 w-2/3" /> : null}
+        </div>
+      ) : null}
+      {error ? (
+        <div role="alert" className="studio-stack">
+          <p>{error.message || m.studio_workspace_failure_unavailable({}, options)}</p>
+          <Button type="button" variant="outline" onClick={() => load({ ...request })}>
+            {m.studio_workspace_retry({}, options)}
+          </Button>
+        </div>
+      ) : null}
+      {exact ? (
+        <div className="studio-stack rounded-md bg-muted/40 p-4" tabIndex={-1} ref={preview}>
+          <p className="studio-help">{m.studio_book_history_readonly_help({}, options)}</p>
+          <ManuscriptReadOnly view={exact} binding={binding} current={current} />
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setExact(undefined);
+              opener.current?.focus();
+            }}
+          >
+            {m.studio_book_history_close_title({ title: exact.title }, options)}
+          </Button>
+        </div>
+      ) : null}
+      {page && !page.items.length ? (
+        <p>{documentId ? m.studio_book_history_page_empty({}, options) : m.studio_workspace_empty_page({}, options)}</p>
+      ) : null}
+      {page ? (
+        <ol className="min-w-0 divide-y">
+          {page.items.map((item) => (
+            <li key={item.revisionId} className="studio-section-heading py-3 wrap-anywhere">
+              <div className="min-w-0">
+                <p className="font-medium">{item.title}</p>
+                <time className="studio-help" dateTime={item.updatedAt}>
+                  {new Date(item.updatedAt).toLocaleString(locale)}
+                </time>
+                {documentId ? <p className="studio-help">{item.revisionId}</p> : null}
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={loading}
+                onClick={(event) =>
+                  props.kind === 'chapters' ? props.open(item.documentId) : inspect(item, event.currentTarget)
+                }
+              >
+                {props.kind === 'chapters'
+                  ? m.studio_book_edit_chapter({ title: item.title }, options)
+                  : m.studio_book_history_inspect({}, options)}
+              </Button>
+            </li>
+          ))}
+        </ol>
+      ) : null}
+      <div className="studio-action-row">
+        {request.cursor || (error && request.target) ? (
+          <Button type="button" variant="outline" disabled={loading} onClick={() => load({ cursor: null })}>
+            {documentId ? m.studio_book_history_newest({}, options) : copy.chapters}
+          </Button>
+        ) : null}
+        {page?.nextCursor ? (
+          <Button type="button" variant="outline" disabled={loading} onClick={() => load({ cursor: page.nextCursor })}>
+            {documentId ? m.studio_book_history_older({}, options) : m.studio_workspace_next({}, options)}
+          </Button>
+        ) : null}
+      </div>
+    </section>
+  );
+}

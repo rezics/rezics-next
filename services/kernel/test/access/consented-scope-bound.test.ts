@@ -22,13 +22,16 @@ import { createProductionAccess } from '../community/membership-fixture.ts';
 import { nativeModule } from './durable-initiator.test.ts';
 
 const maximum = Array.from({ length: MAX_CONSENTED_SCOPES }, (_, i) => `scope-${i}:`.padEnd(128, 'a'));
+// OAuth permits 128 bytes per scope. A native action has two 63-byte components and one colon.
+const action = `${'a'.repeat(63)}:${'b'.repeat(63)}`;
+const authorizedScopes = [action, ...maximum.slice(1)];
 let h: Awaited<ReturnType<typeof nativeModule>>;
 let site: NativeContentSystem;
 let client: WorkClient;
 
 beforeAll(async () => {
   site = await createNativeContentSystem({ databaseUrl: process.env.DATABASE_URL! });
-  h = await nativeModule(maximum[0]!);
+  h = await nativeModule(action);
   client = await createWorkClient(site.database.pool.options.connectionString!);
 }, 120_000);
 afterAll(async () => {
@@ -167,11 +170,17 @@ test('the full default website catalogue commits membership and content actor sn
   try {
     await contentConnection.query('BEGIN');
     await contentConnection.query(
+      `INSERT INTO content.publication_policy
+       (route,board_id,realm_id,title,visibility,security_revision,recorded_transaction_id)
+       VALUES ($1,$2,$3,'Scope bound','published',1,$4)`,
+      [route, board, realm, transaction],
+    );
+    await contentConnection.query(
       `INSERT INTO content.thread
-       (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,first_post_id, publication_place_id, publication_audience_id)
-       VALUES ($1,$2,$3,$4,'scope bound','published',1,$5,$6,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-      [route, thread, actor.accountId, board, transaction, post],
+       (route,thread_id,author_account_id,board_id,title,visibility,security_revision,recorded_transaction_id,
+        first_post_id,publication_place_id)
+       VALUES ($1,$2,$3,$4,'scope bound','published',1,$5,$6,$7)`,
+      [route, thread, actor.accountId, board, transaction, post, realm],
     );
     await contentConnection.query(
       `INSERT INTO content.post
@@ -295,10 +304,16 @@ test('the full default website catalogue commits membership and content actor sn
   }
 }, 120_000);
 
-test('512 unique scopes of 128 bytes cross Auth, JWKS, consent transport, capture, restoration and SQL', async () => {
+test('512 unique scopes of 128 bytes cross Auth, JWKS, consent transport and SQL', async () => {
   expect(maximum.join(' ').length).toBe(MAX_CONSENTED_SCOPE_OCTETS);
-  const f = await h.fixture(false, maximum);
-  const input = { actorAccountId: f.id, clientId: f.clientId };
+  const { id, clientId } = await h.person();
+  await h.authPool.query('UPDATE auth_client SET scopes=$2 WHERE client_id=$1', [clientId, maximum]);
+  await h.authPool.query('UPDATE auth_consent SET scopes=$3 WHERE account_id=$1 AND client_id=$2', [
+    id,
+    clientId,
+    maximum,
+  ]);
+  const input = { actorAccountId: id, clientId };
   const consent = await createCurrentConsentReader({ database: h.authPool }).readCurrentConsent(input);
   expect(consent?.scopes).toEqual([...maximum].sort());
   const read = createAuthConsentReader({
@@ -308,16 +323,27 @@ test('512 unique scopes of 128 bytes cross Auth, JWKS, consent transport, captur
     fetch: async () => Response.json(consent),
   });
   expect((await read({ ...input, deadline: Date.now() + 10000 }))?.scopes).toEqual(consent!.scopes);
+  const verifier = await createProductionAccess({ actions: [action] });
+  const actor = await verifier.authenticate(h.db.pool, id, maximum, clientId);
+  expect(actor.scopes).toEqual(maximum);
+  const { rows } = await h.db.pool.query('SELECT content.operation_scopes_valid($1::text[]) AS valid', [maximum]);
+  expect(rows[0].valid).toBe(true);
+}, 60000);
+
+test('512 scopes including a maximal native action cross capture and authorized restoration', async () => {
+  expect(authorizedScopes.join(' ').length).toBe(MAX_CONSENTED_SCOPE_OCTETS - 1);
+  const f = await h.fixture(false, authorizedScopes);
   expect(
     (
       await h.step(f, {
         onActor: async (actor) => {
           expect(actor.scopes).toHaveLength(MAX_CONSENTED_SCOPES);
+          expect([...actor.scopes].sort()).toEqual([...authorizedScopes].sort());
         },
       })
     ).effects,
   ).toBe(1);
-  const captured = await captureFixture(h.db, false, maximum);
+  const captured = await captureFixture(h.db, false, authorizedScopes);
   const stop = new Error('Stop before target write');
   await expect(
     captureAttempt(captured, async (context) => {
@@ -325,14 +351,12 @@ test('512 unique scopes of 128 bytes cross Auth, JWKS, consent transport, captur
       throw stop;
     }),
   ).rejects.toBe(stop);
-  const { rows } = await h.db.pool.query('SELECT content.operation_scopes_valid($1::text[]) AS valid', [maximum]);
-  expect(rows[0].valid).toBe(true);
 }, 60000);
 
 test('513-scope tokens and snapshots fail with typed refusals before writes or PostgreSQL CHECK failures', async () => {
-  const oversized = [...maximum, 'extra'];
-  const f = await h.fixture(false, maximum);
-  const verifier = await createProductionAccess({ actions: [maximum[0]!] });
+  const oversized = [...authorizedScopes, 'extra'];
+  const f = await h.fixture(false, authorizedScopes);
+  const verifier = await createProductionAccess({ actions: [action] });
   const bearer = await verifier.mint(
     f.id,
     Array.from({ length: MAX_CONSENTED_SCOPES + 1 }, (_, i) => `scope:${i}`),
@@ -362,7 +386,8 @@ test('composition one action over the bound fails before Access is resolved and 
   const mounted = actionCatalogue(site.kernel);
   const count = accessActionCatalogue(mounted).size;
   try {
-    for (let i = count; i <= MAX_CONSENTED_SCOPES; i++) internal.set(`scope-bound:${i}`, { anonymous: false });
+    for (let i = count; i <= MAX_CONSENTED_SCOPES; i++)
+      internal.set(`scope-bound:action-${i}`, { anonymous: false });
     expect(() => createKernel({ pool: site.database.pool, routeKey: site.routeKey })).toThrow(
       `Kernel action catalogue has ${MAX_CONSENTED_SCOPES + 1} actions; consented scope bound is ${MAX_CONSENTED_SCOPES}`,
     );

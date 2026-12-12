@@ -5,7 +5,7 @@ import {
   advanceHostedPublicationPreparation,
   type HostedPublicationPreparationDependencies,
 } from '../../src/content/hosted-publication-preparation.ts';
-import type { HostedChapterTarget, HostedPlacement } from '../../src/content/hosted-chapters-model.ts';
+import type { HostedPostTarget, HostedPlacement } from '../../src/content/hosted-chapters-model.ts';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 
 setDefaultTimeout(360_000);
@@ -54,7 +54,7 @@ function delayFirstTargetRead(targetIds: ReadonlySet<string>, entered: () => voi
 test('21-target staged advance prepares final authority after slow foreign attachment reads', async () => {
   const catalogue = await f.native.thread('published');
   const catalogueId = catalogue.firstPost.id;
-  const targets: HostedChapterTarget[] = [];
+  const targets: HostedPostTarget[] = [];
   for (let index = 0; index < 21; index += 1) targets.push(f.target(await f.native.thread('draft')));
   const placements: HostedPlacement[] = targets.map((target, position) => ({
     occurrenceId: f.newOccurrenceIdFor(catalogueId),
@@ -89,9 +89,10 @@ test('21-target staged advance prepares final authority after slow foreign attac
     deadline: Date.now() + 120_000,
     requestId: crypto.randomUUID(),
   };
+  const actor = await f.native.authenticate('author', context.deadline);
   const advancing = advanceHostedPublicationPreparation(
     dependencies(access),
-    f.native.author.actor,
+    actor,
     catalogueId,
     stageId,
     f.newOccurrenceIdFor(catalogueId),

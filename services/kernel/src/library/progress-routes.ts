@@ -1,3 +1,4 @@
+import { strict } from './collection-schema-validation.ts';
 import { memoizedValue } from '../memoized.ts';
 import { t } from 'elysia';
 import type { OperationCatalogue } from '@rezics/operations';
@@ -29,7 +30,7 @@ import { createReportedYearSummaryReads, type ReportedYearSummary } from './repo
 import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
 import { presentProgressDiscovery } from './progress-discovery-presentation.ts';
 import { progressPresentationSchema, sessionSchema } from './transport-contract.ts';
-import { hostedProgressSourceFields } from './hosted-reading-schema.ts';
+import { hostedChapterAddressSchema } from './hosted-reading-schema.ts';
 
 const yearCount = t.String({ pattern: '^[0-9]{1,19}$' });
 const reportedCounts = {
@@ -86,7 +87,7 @@ type Dependencies = {
 };
 
 const closed = { additionalProperties: false } as const;
-const hostedProgressSource = t.Object(hostedProgressSourceFields, closed);
+const hostedProgressSource = hostedChapterAddressSchema({});
 const id = t.String({ format: 'uuid' });
 const nullableString = t.Union([t.String(), t.Null()]);
 const revision = t.Integer({ minimum: 1, maximum: 2_147_483_646 });
@@ -642,22 +643,24 @@ export function progressRoutes(app: ReturnType<typeof definitionRoutes>, depende
       '/v1/progressSessions',
       {
         headers: idempotencyHeaders(),
-        body: t.Object(
-          {
-            subjectId: t.String(),
-            versionSubjectId: t.Optional(t.Union([t.String(), t.Null()])),
-            mode,
-            unit: unitInput(),
-            total: t.Optional(nullableString),
-            hostedSource: t.Optional(hostedProgressSource),
-            additionalMeasures: t.Optional(
-              t.Array(t.Object({ unit: unitInput(), total: t.Optional(nullableString) }, closed), {
-                minItems: 1,
-                maxItems: MAX_PROGRESS_MEASURES - 1,
-              }),
-            ),
-          },
-          closed,
+        body: strict(
+          t.Object(
+            {
+              subjectId: t.String(),
+              versionSubjectId: t.Optional(t.Union([t.String(), t.Null()])),
+              mode,
+              unit: unitInput(),
+              total: t.Optional(nullableString),
+              hostedSource: t.Optional(hostedProgressSource),
+              additionalMeasures: t.Optional(
+                t.Array(t.Object({ unit: unitInput(), total: t.Optional(nullableString) }, closed), {
+                  minItems: 1,
+                  maxItems: MAX_PROGRESS_MEASURES - 1,
+                }),
+              ),
+            },
+            closed,
+          ),
         ),
         response: {
           201: progressSessionResponse(),
@@ -845,14 +848,16 @@ export function progressRoutes(app: ReturnType<typeof definitionRoutes>, depende
         query: t.Object({ ...viewQuery, presentation: t.Optional(t.Literal('FULL')) }, closed),
         params: t.Object({ sessionId: t.String() }, closed),
         response: {
-          200: t.Object(
-            {
-              progressSession: embedded(sessionSchema(), {
-                ...presentationFields(),
-                hostedSource: t.Optional(hostedProgressSource),
-              }),
-            },
-            closed,
+          200: strict(
+            t.Object(
+              {
+                progressSession: embedded(sessionSchema(), {
+                  ...presentationFields(),
+                  hostedSource: t.Optional(hostedProgressSource),
+                }),
+              },
+              closed,
+            ),
           ),
           400: invalid(),
           401: unauthorized(),

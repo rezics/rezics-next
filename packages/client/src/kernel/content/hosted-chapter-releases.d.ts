@@ -24,11 +24,14 @@ export type HostedChapterRelease = Readonly<{
     title: string;
     chapterRole?: HostedChapterRole;
     language: string | null;
-    targetPostId: string;
     targetRevisionId: string;
     targetSha256: string;
     releasedAt: string;
-}>;
+}> & (Readonly<{
+    targetPostId: string;
+}> | Readonly<{
+    targetDocumentId: string;
+}>);
 export type HostedChapterReleasePage = Readonly<{
     items: readonly HostedChapterRelease[];
     nextCursor: string | null;

@@ -1,7 +1,10 @@
 import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';
-import type { Locale } from '../paraglide/runtime.js';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
+import { checkpointAddressSchema, checkpointBody, readingAddressSchema } from '../books/reader/checkpoint-api';
+import { chapterTargetInBook, hostedId as id, hostedTargetSchema } from '../books/reader/native-api';
+import { sameBookBody } from '../books/reader/source';
+import type { Locale } from '../paraglide/runtime.js';
 
 export const HOSTED_CHECKPOINT_LIMIT = 20;
 export const HOSTED_CHECKPOINT_PREDECESSORS = 8;
@@ -9,34 +12,14 @@ type HostedCheckpointGet = KernelClient['libraryHostedReading']['checkpoints']['
 type HostedCheckpointQuery = NonNullable<NonNullable<Parameters<HostedCheckpointGet>[0]>['query']>;
 export type HostedCheckpointPage = NonNullable<Awaited<ReturnType<HostedCheckpointGet>>['data']>;
 
-const id = v.pipe(v.string(), v.regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/));
-const digest = v.pipe(v.string(), v.regex(/^[0-9a-f]{64}$/));
 const cursor = v.pipe(v.string(), v.minLength(1), v.maxLength(4096));
 const revision = v.pipe(v.string(), v.regex(/^[1-9][0-9]{0,18}$/));
 const bodyLanguage = v.pipe(
   v.string(),
   v.check((value) => canonicalLanguageKey(value) === value),
 );
-const hostedProgressSourceFields = {
-  catalogueId: id,
-  publicationRevisionId: id,
-  occurrenceId: id,
-  bodyLanguage: v.exactOptional(bodyLanguage),
-  targetPostId: id,
-  targetRevisionId: id,
-  targetSha256: digest,
-};
-export const hostedProgressSourceSchema = v.strictObject(hostedProgressSourceFields);
+export const hostedProgressSourceSchema = readingAddressSchema({});
 export type HostedProgressSource = v.InferOutput<typeof hostedProgressSourceSchema>;
-const address = v.strictObject({
-  ...hostedProgressSourceFields,
-  documentPosition: v.nullable(
-    v.strictObject({
-      blockId: v.pipe(v.string(), v.minLength(1), v.maxLength(128)),
-      offset: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(2097152)),
-    }),
-  ),
-});
 const metadata = v.variant('availability', [
   v.strictObject({
     availability: v.literal('available'),
@@ -46,7 +29,7 @@ const metadata = v.variant('availability', [
     kind: v.literal('chapter'),
     title: v.pipe(v.string(), v.minLength(1), v.maxLength(256)),
     bodyLanguage: v.exactOptional(bodyLanguage),
-    target: v.strictObject({ threadId: id, postId: id, revisionId: id, sha256: digest }),
+    target: hostedTargetSchema,
   }),
   v.strictObject({
     availability: v.literal('unavailable'),
@@ -61,7 +44,7 @@ export const hostedCheckpointPageSchema = v.strictObject({
       v.strictObject({
         subjectId: id,
         revision,
-        address,
+        address: checkpointAddressSchema,
         activityAt: v.string(),
         metadata,
       }),
@@ -75,19 +58,12 @@ export const hostedCheckpointCursorSchema = cursor;
 
 export type HostedCheckpointItem =
   | { availability: 'unavailable'; subjectId: string; revision: string }
-  | {
+  | (HostedProgressSource & {
       availability: 'available';
       subjectId: string;
       revision: string;
       title: string;
-      catalogueId: string;
-      publicationRevisionId: string;
-      occurrenceId: string;
-      bodyLanguage?: string;
-      targetPostId: string;
-      targetRevisionId: string;
-      targetSha256: string;
-    };
+    });
 export type HostedCheckpointResult =
   | { state: 'loaded'; items: HostedCheckpointItem[]; nextCursor: string | null }
   | { state: 'signed-out' }
@@ -107,11 +83,10 @@ export type HostedCheckpointHref = (
     release: string;
     occurrence: string;
     bodyLanguage?: string;
-    bodyPost: string;
     bodyRevision: string;
     bodySha256: string;
     view: 'chapter';
-  },
+  } & ({ bodyPost: string } | { bodyDocument: string }),
 ) => string;
 
 /** Withheld metadata drops address operands too: presentation cannot accidentally create an open action. */
@@ -127,23 +102,17 @@ export function presentHostedCheckpoints(data: unknown): HostedCheckpointResult 
     } else {
       if (
         (address.bodyLanguage !== undefined && metadata.bodyLanguage !== address.bodyLanguage) ||
-        metadata.target.postId !== address.targetPostId ||
-        metadata.target.revisionId !== address.targetRevisionId ||
-        metadata.target.sha256 !== address.targetSha256
+        !chapterTargetInBook(metadata.target, address.catalogueId) ||
+        !sameBookBody(metadata.target, checkpointBody(address))
       )
         return { state: 'unavailable' };
+      const { documentPosition: _position, ...source } = address;
       items.push({
         availability: 'available',
         subjectId: row.subjectId,
         revision: row.revision,
         title: metadata.title,
-        catalogueId: address.catalogueId,
-        publicationRevisionId: address.publicationRevisionId,
-        occurrenceId: address.occurrenceId,
-        ...(address.bodyLanguage === undefined ? {} : { bodyLanguage: address.bodyLanguage }),
-        targetPostId: address.targetPostId,
-        targetRevisionId: address.targetRevisionId,
-        targetSha256: address.targetSha256,
+        ...source,
       });
     }
   }
@@ -160,7 +129,7 @@ export function hostedCheckpointHref(
     release: item.publicationRevisionId,
     occurrence: item.occurrenceId,
     ...(item.bodyLanguage === undefined ? {} : { bodyLanguage: item.bodyLanguage }),
-    bodyPost: item.targetPostId,
+    ...('targetDocumentId' in item ? { bodyDocument: item.targetDocumentId } : { bodyPost: item.targetPostId }),
     bodyRevision: item.targetRevisionId,
     bodySha256: item.targetSha256,
     view: 'chapter',

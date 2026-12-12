@@ -1,7 +1,7 @@
 # Hosted Book reader
 
-Web owns `HostedBookReader` and the shared Book and Column Studio. Content owns the hosted structures, Post revisions,
-publication and disclosure the reader consumes. See the [Web scope](../../../../../docs/goals/web.md#scope).
+Web owns `HostedBookReader` and the shared Book and Column Studio. Content owns hosted structures, manuscript and
+Post revisions, publication and disclosure. See the [Web scope](../../../../../docs/goals/web.md#scope).
 
 The production route mounts the retained native adapter and `PostReadingBody`, which owns readable measure, outline,
 spoilers, references and admitted media.
@@ -57,8 +57,8 @@ The optional language port makes one replacing page request of at most 20 native
 with sparse More, exact failed-page Retry and First page. Selection performs one body-free native metadata choice,
 then opens the resulting exact address through the ordinary reader. Prepared viewer and current-publication fences
 apply to both operations. Display controls add no body read or language inference. Caller preferences use the shared
-`@rezics/definitions/language` grammar and bounded exact-key order. URL `bodyLanguage`, `bodyPost`, `bodyRevision`
-and `bodySha256` retain immutable body coordinates separately from `language`/`preferred` for future destinations.
+`@rezics/definitions/language` grammar and bounded exact-key order. The exact body fields in the
+[reader address](#production-admission-and-links) stay separate from `language` and `preferred` for future destinations.
 Omission of the language key pins the semantic canonical default, not a guessed tag. Contents, ancestors and
 previous/next propagate preference while preserving the current body's exact selector. A different preference
 retires revealed outline pages so their labels and targets cannot leak into the replacement choice.
@@ -100,12 +100,21 @@ retains that bound. The admitted label describes the currently public opening ev
 selection. Only that admission supplies the display label; omitted or empty labels use the current localized
 fallback, with no inference from the URL, draft, chapter body or previous visit. Frozen coordinates, current-access
 rechecks, header composition and request counts stay unchanged. Neither receiver infers titles from IDs, a draft,
-previous visit, URL or chapter. Occurrence/page response shapes and 256-character occurrence titles stay unchanged.
+previous visit, URL or chapter. Occurrence titles are bounded to 256 characters.
 
 URL values are HTTP selections, validated at the boundary in `address.ts`, not admission or expected credentials.
-The host always asks for `kind: publication`; a private structure revision cannot turn into a public draft read.
-The native target supplies the exact Post ID, body revision and SHA-256. Current catalogue and target disclosure
-still authorize each source read. There is no new authorization protocol for internal callers.
+The host always asks for `kind: publication`. A private structure revision cannot turn into a public draft read.
+A Subject catalogue can have a null `threadId`. The reader follows the source on each disclosed chapter, including
+when a publication combines original writing with deliberately reused Posts. An original target supplies
+`catalogueId` and `documentId`. It must belong to the route catalogue and cannot be its opening. A Post target
+supplies `threadId` and `postId`. Both carry `revisionId` and `sha256`. Reject mixed targets, hidden sources and
+source substitutions even when the revision and digest match. The reader uses published occurrence disclosure for
+both kinds. It never asks for a private manuscript or substitutes a current draft.
+
+The exact query carries either `targetDocumentId` or `targetPostId` with `targetRevisionId` and `targetSha256`.
+Checkpoint, passage and Progress writes keep that same distinction. Original chapter illustrations use the
+catalogue, document, revision and digest together with the admitted release, occurrence and optional body language.
+Post illustrations retain their Thread container. Media determines current access independently.
 
 `HostedBookReaderLink`, `hostedBookHref` and `hostedBookAddressHref` are exported by the declared public composition
 entry. Catalogue can open current contents with its native catalogue ID; Studio can supply its published release.
@@ -123,6 +132,9 @@ Canonical links use `/{locale}/books/{catalogueId}/read`. Their bounded search c
 | ------------------------------------ | ---------------------------------------------------------------------------------- |
 | `release`                            | Frozen native publication revision; omitted only to select the current publication |
 | `occurrence`                         | Stable native placement; exact target is resolved from that frozen publication     |
+| `bodyDocument` or `bodyPost`         | Exactly one source ID for a pinned chapter in this release and occurrence          |
+| `bodyRevision`, `bodySha256`         | Required revision and digest of that exact source                                  |
+| `bodyLanguage`                       | Optional selected language of the pinned body                                      |
 | `view`                               | `chapter`, `contents`, or Subject `catalogues`; no occurrence defaults to contents |
 | `subject`                            | Subject associated with the discovery link; native Library validates every save    |
 | `parent`, `cursor`                   | One bounded contents level and its opaque continuation                             |
@@ -130,7 +142,7 @@ Canonical links use `/{locale}/books/{catalogueId}/read`. Their bounded search c
 | `catalogueReturn`, `catalogueCursor` | Explicit Subject chooser return marker (`1`) and its exact optional cursor         |
 
 No ordinal, current Post head, semantic relationship or scalar progress creates an occurrence selection. Reused
-bodies have different occurrence links even when their exact Post/revision/digest is identical. A move changes
+bodies have different occurrence links even when they share the same exact source revision and digest. A move changes
 current ancestors while an old frozen link retains its original body. Modified activation opens an ordinary native
 link. Normal activation uses the application Router; Back/Forward restores URL coordinates, prepares admission again
 and rereads through the native source. Reader state never stores a previous body or outline rows in browser history.
@@ -142,6 +154,24 @@ stays on the chapter and allows retry. Ordinary chapter loads and chapter naviga
 The discussion request belongs to the active chapter and viewer. Browser Back restores the exact chapter URL,
 including its language, selected body and chooser coordinates.
 
+### Reporting an original chapter
+
+A reader can choose **Report this chapter** from More actions after the online reader verifies the published
+body. The control requires the configured verification widget and the same signed-in account or anonymous
+session as the admitted reader. The widget loads when the dialog opens. Contents rows, offline copies, withheld
+bodies and reused Posts do not offer this manuscript action. Post reports stay with their own contribution controls.
+
+The [manuscript report](../../../../../services/kernel/src/content/manuscript-protection.md#report-the-source-a-reader-could-open)
+uses the displayed document ID, revision and digest, its catalogue, frozen publication and occurrence, and the
+served language when present. A later release, the current contents location and the reader's preferred language
+cannot replace that selection. An opening report would require the public opening revision and digest. Catalogue
+admission supplies a title alone, so it offers no opening report.
+
+The shared report dialog keeps the submitted evidence, selection and idempotency key together during uncertain
+delivery. Replacing the chapter, viewer or credential retires that retry. Content checks the source again on each
+submission. The handoff adds no reader fetch or local persistence. Each attempt uses the existing session check
+and one report write. Only signed-in reporters can follow the private receipt.
+
 ## Source and retirement
 
 `source.ts` defines the typed consumer projection. Each mounted explicit open, More, Retry or return makes one
@@ -150,7 +180,7 @@ host observation: current publication, optionally frozen publication, optionally
 not download contents or descendants. No prefetch, refill, per-row hydration or unrevealed tree index is retained.
 
 A publication identifies native catalogue, frozen source structure and separate publication release. A chapter
-selects occurrence plus exact Post/revision/SHA-256. Contents preserves native order and container/body/unavailable
+selects an occurrence and its exact source, revision and digest. Contents preserves native order and container/body/unavailable
 slots. Sparse or empty windows can continue. Expand reveals one immediate branch page in place; More appends one page to that branch. Failure retries its exact original parent/cursor/selection without hiding retained rows or another branch.
 Pages separately report current release/structure, bounded ancestors and previous/next. Known ends and unavailable
 navigation remain different states. Returning to contents retains the exact selection and focuses its row when
@@ -247,7 +277,7 @@ occurrence and branch actions. Disclosure adds no requests of its own.
 | Retain   | Select a chapter language or reopen a saved position                                          | The reader's bounded language selector and exact Library checkpoint own separate actions. Changing language mints an exact body address. Resuming uses the saved publication, occurrence, body and private block position.                                                                                                                                                                                                                                  |
 | Retain   | Discover a bibliographic edition or open a purchased fixed document                           | The [literary catalogue](../../features/catalogue/literary-reader/README.md) owns semantic Editions windows and comparison. [ContentEditionReader](../../content-editions/edition-view.tsx) serves the exact protected document and Commerce return from `/editions/$id`. Its [Storybook states](../../stories/content/editions/content-edition.stories.tsx) use the same reader.                                                                           |
 
-Inline chapter links carry the immutable publication, occurrence, Post revision and digest plus the originating
+Inline chapter links carry the immutable publication, occurrence, exact source revision and digest plus the originating
 branch parent and cursor. A chapter shared across a series and a volume keeps two occurrence IDs. The volume's
 standalone and nested Contents callers use the same volume placement. The reader's Contents action returns to the
 exact branch window. Browser Back returns to the Subject page. For an explicit Back to work link, Subject Details
@@ -312,7 +342,7 @@ and restore its existing block identity together with its authored language and 
 article once, below the app header and any visible checkpoint controls, choosing the innermost block at the viewport's reading edge or
 the first visible block below it. It does not scan the global document or retain an anchor index. The initial private
 checkpoint observation may restore once, after the renderer mounts, only when the prepared viewer remains current,
-resume is available, catalogue/publication/occurrence/revision/digest match the admitted body, and its anchor exists
+resume is available, catalogue, release, occurrence, source, revision and digest match the admitted body, and its anchor exists
 and is rendered. Restoration scrolls instantly below the header and any pinned checkpoint controls without focusing. User wheel, touch, pointer,
 scroll-key input or a changed viewport cancels the pending restoration; ordinary initial navigation focus settles
 before the restore frame. Missing/hidden anchors, old null positions and stale exact coordinates leave normal
@@ -322,8 +352,8 @@ Resume opens the same saved publication and occurrence through ordinary current 
 Resume links contain only their existing public coordinates; private block IDs and offsets never enter a URL,
 history or a separate reading store. A withheld resume keeps the exact saved address and clear action without an
 actionable resume link. The browser receives availability and title, never the checkpoint operation's extra disclosed
-document bytes. The external-response boundary rejects a mismatched occurrence, target revision or digest rather
-than linking to a different saved chapter.
+document bytes. The external-response boundary rejects a mismatched occurrence, source kind, ID, revision or digest
+before offering a saved chapter.
 
 Save and clear use native CAS revisions, idempotency keys and the installed POST BFF's session/CSRF checks. Each
 successful command is followed by one current body-free metadata read before showing the result.
@@ -412,8 +442,8 @@ The route-owned contents visit retains revealed rows, branch expansion, first-re
 operands, using O(revealed rows + explicitly opened branches) memory. Mounted outline rows scale with the visible
 expanded branches, at most 20 per branch. The visit keeps one center chapter in memory.
 Each chapter's canonical link and originating contents position use the page which actually revealed that occurrence;
-reused body bytes never merge distinct placements. Selected state compares publication/occurrence/exact body, never
-Post alone. A direct chapter entry shows only its admitted current chapter and bounded ancestors until an explicit
+reused body bytes never merge distinct placements. Selected state compares the publication, occurrence and exact
+body. A direct chapter entry shows only its admitted current chapter and bounded ancestors until an explicit
 All contents read, which reveals the root without replacing the body. Ordinary chapter/contents navigation may retain the outline; Back/Forward still prepares admission
 and rereads the exact URL. The compatibility coordinate window retains at most eight observed predecessor operands;
 it does not drive append or expansion. Failed/withheld admission, chooser entry, source retirement, publication/current release/structure, locale, session,
@@ -527,8 +557,9 @@ byte/digest validation. Mounted native, browser, Storybook and broad checks run 
 ## One exact chapter on a native host
 
 The existing `/${locale}/books/${id}/read` route accepts a local chapter only through the installed native bridge
-and only with complete release, occurrence, post, revision and digest coordinates. An optional body language
-is part of the same selection. The bridge reads `RezicsOfflineBook.readExactChapter({ href })` using the
+and only with a canonical chapter link. Its query carries `view=chapter`, `release`, `occurrence`, either
+`bodyDocument` or `bodyPost`, `bodyRevision`, `bodySha256` and optional `bodyLanguage`, in that order.
+The offline offer, desktop admission and print offer use the same parser. The bridge reads `RezicsOfflineBook.readExactChapter({ href })` using the
 canonical localized chapter address. It returns `{ state: 'online' }` for the normal Web path, or
 `{ state: 'offline', manifest }` for a device read. A missing or incomplete device copy stays unavailable while
 offline. The route does not fall back from an online refusal to an old copy.

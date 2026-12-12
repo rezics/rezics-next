@@ -10,6 +10,7 @@ import * as pattern from './exact-revision/exact-revision.stories';
 import { loadExactRevision } from '../threads/exact-revision';
 import type { DocumentImagePresentation } from '../threads/document-media';
 import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
 import recordedSubject from '../kernel/recorded/subject.json';
 
 const meta = {
@@ -28,12 +29,21 @@ export const SelectedRevision: Story = {
     const canvas = within(context.canvasElement);
     const details = canvas.getByRole('button', { name: m.thread_provenance_heading() });
     await expect(details).toHaveAttribute('aria-expanded', 'false');
-    await userEvent.click(details);
+    details.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(details).toHaveAttribute('aria-expanded', 'true');
+    await expect(canvas.getByText(selected.revisionId, { exact: true })).toBeVisible();
     await expect(canvas.getByText(m.discussion_provenance_details_subject_unavailable())).toBeVisible();
     await userEvent.click(canvas.getByText(m.discussion_provenance_details_heading()));
+    const number = new Intl.NumberFormat(getLocale());
+    const vote = selected.voteCitation!;
     await expect(
       canvas.getByText(
-        m.thread_provenance_vote({ units: '14', questionId: selected.voteCitation!.questionId, revision: '2' }),
+        m.thread_provenance_vote({
+          units: number.format(vote.units),
+          questionId: vote.questionId,
+          revision: number.format(vote.revision),
+        }),
       ),
     ).toBeVisible();
   },
@@ -44,7 +54,7 @@ export const Unavailable: Story = {
   play: async (context) => {
     await pattern.Unavailable.play?.(context);
     const canvas = within(context.canvasElement);
-    await expect(canvas.getByRole('heading', { level: 1, name: m.exact_revision_heading() })).toBeVisible();
+    await expect(await canvas.findByRole('heading', { level: 1, name: m.exact_revision_heading() })).toBeVisible();
     await expect(canvas.queryByText('The original edition leaves room for the reader to pause.')).toBeNull();
   },
 };
@@ -75,7 +85,7 @@ export const LongSourceReferences: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole('heading', { level: 1, name: m.exact_revision_heading() })).toBeVisible();
+    await expect(await canvas.findByRole('heading', { level: 1, name: m.exact_revision_heading() })).toBeVisible();
     const details = canvas.getByRole('button', { name: m.thread_provenance_heading() });
     await expect(details).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(details);
@@ -83,6 +93,7 @@ export const LongSourceReferences: Story = {
     await userEvent.click(canvas.getByText(m.discussion_provenance_details_heading()));
     await expect(canvas.getByText(m.thread_provenance_subject_reference({ id: longSubjectId }))).toBeVisible();
     await expect(canvas.getByText((text) => text.includes(longQuestionId))).toBeVisible();
+    await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   },
 };
 

@@ -213,6 +213,7 @@ export function reportRoutes(app: ReturnType<typeof documentRoutes>, dependencie
           'x-resource-types': [
             'content.thread',
             'content.post',
+            'content.manuscript',
             'semantic.subject',
 
             'community.realm',

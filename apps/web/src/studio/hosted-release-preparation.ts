@@ -1,6 +1,11 @@
 import type { Locale } from '../paraglide/runtime.js';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
-import type { HostedBookNative, HostedOutlineWindowNative, HostedOwnedBook } from './hosted-contract';
+import {
+  sameHostedViewer,
+  type HostedBookNative,
+  type HostedOutlineWindowNative,
+  type HostedOwnedBook,
+} from './hosted-contract';
 import type { StudioFailure } from './contract';
 import { hostedOccurrenceId } from './hosted-structure';
 import {
@@ -297,7 +302,11 @@ export class HostedReleasePreparationVisit {
       }
       const owner = admitted.value;
       if (
-        owner.item.catalogueId !== state.owner.item.catalogueId ||
+        !sameHostedViewer(owner.viewer, state.owner.viewer) ||
+        owner.item.catalogueId !== state.owner.item.catalogueId
+      )
+        return this.retire('denied');
+      if (
         owner.item.headRevisionId !== stage.expectedHeadRevisionId ||
         owner.item.publicationId !== stage.expectedPublicationId
       ) {
@@ -306,7 +315,7 @@ export class HostedReleasePreparationVisit {
         return;
       }
 
-      const window = new HostedReleaseSelectionWindow(
+      const window: HostedReleaseSelectionWindow = new HostedReleaseSelectionWindow(
         this.options.selectionNative,
         this.options.source,
         owner.viewer.accountId,
@@ -477,6 +486,11 @@ export class HostedReleasePreparationVisit {
         this.update({ ...state, selection: null, busy: false, error: result.error });
         return;
       }
+      if (
+        !sameHostedViewer(result.value.viewer, state.owner.viewer) ||
+        result.value.item.catalogueId !== state.owner.item.catalogueId
+      )
+        return this.retire('denied');
       this.update({
         ...state,
         owner: result.value,

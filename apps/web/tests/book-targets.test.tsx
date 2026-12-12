@@ -24,17 +24,17 @@ const { observeHostedBookVisit } = await import('../src/books/reader/visit');
 const book = createIllustrativeHostedBook();
 const { api } = await book.ready;
 const { selection } = await book.chapter();
-const target: BookChapterDestination = {
+const target = {
   workId: ids.author,
   title: 'The observatory',
   catalogueId: ids.catalogue,
   releaseRevisionId: ids.release,
   occurrenceId: ids.first,
   language: null,
-  targetPostId: selection.body.postId,
+  targetPostId: ids.post,
   targetRevisionId: selection.body.revisionId,
   targetSha256: selection.body.sha256,
-};
+} satisfies BookChapterDestination;
 const common = { locale: 'en', workTitle: 'Night sky', workHref: '/en/zones/books/subjects/' + target.workId } as const;
 const admit = (input: HostedBookVisitInput) => observeHostedBookVisit(api, input, { kind: 'anonymous' }, 'Publication');
 const visit = mock<(input: HostedBookVisitInput) => Promise<HostedBookVisit>>(admit);
@@ -78,7 +78,7 @@ afterAll(async () => {
 async function render(node: ReactNode) {
   await act(async () => root.render(<QueryClientProvider client={client}>{node}</QueryClientProvider>));
 }
-const chapter = (row = target) => (
+const chapter = (row: BookChapterDestination = target) => (
   <BookChapterTarget {...common} target={row}>
     Editorial note
   </BookChapterTarget>
@@ -140,6 +140,46 @@ test('approved review and chapter destinations keep distinct scoped work links, 
     </>,
   );
   expect(host.textContent).toBe('');
+});
+
+test('a manuscript preview requires admission for the document even when a Post shares its ID and bytes', async () => {
+  const { targetPostId, ...fields } = target;
+  const manuscript = { ...fields, targetDocumentId: targetPostId };
+  await render(chapter(manuscript));
+  const link = new URL(host.querySelector('a')!.href);
+  expect(link.searchParams.get('bodyDocument')).toBe(targetPostId);
+  expect(link.searchParams.has('bodyPost')).toBe(false);
+  expect(visit).not.toHaveBeenCalled();
+  const post = await admit({
+    catalogueId: ids.catalogue,
+    locale: 'en',
+    search: { view: 'chapter', release: ids.release, subject: target.workId, occurrence: ids.first },
+  });
+  if (post.state !== 'ready' || post.address.kind !== 'chapter') throw new Error('Expected chapter');
+  visit.mockResolvedValueOnce(post);
+  await activate(triggers()[0]!);
+  await settle();
+  expect(body).not.toHaveBeenCalled();
+  expect(host.querySelector('a')).toBeNull();
+  expect(document.body.textContent).not.toContain('Editorial note');
+
+  await render(null);
+  await render(chapter(manuscript));
+  const address = {
+    ...post.address,
+    selection: {
+      occurrenceId: ids.first,
+      body: { documentId: targetPostId, revisionId: ids.revision, sha256: selection.body.sha256 },
+    },
+  };
+  visit.mockResolvedValueOnce({ ...post, address });
+  body.mockResolvedValueOnce({ state: 'denied' });
+  await activate(triggers()[0]!);
+  await settle();
+  expect(body).toHaveBeenCalledTimes(1);
+  expect(body.mock.calls[0]![0].address).toEqual(address);
+  expect(host.querySelector('a')).toBeNull();
+  expect(document.body.textContent).not.toContain('The keeper opened');
 });
 
 for (const width of [390, 1280]) {

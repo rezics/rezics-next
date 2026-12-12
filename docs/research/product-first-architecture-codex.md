@@ -1,9 +1,12 @@
 # Can a workshop skip the encyclopedia and a novelist skip the forum?
 
-Open research for the [module owners](../architecture.md#modules-and-boundaries). The observations below
-describe revision `b036a26712fefa1a356dba411999103b184a6ce6`. For current behavior see
-[Realm setup](../../services/kernel/src/community/README.md#realm-setup-and-settings),
-[Content and communities](../goals/content.md) and the [release scope](../scope.md).
+This study describes revision `b036a26712fefa1a356dba411999103b184a6ce6`. Its prototypes measured the
+trade-offs at that revision. For the current product, start with [How REZICS works](../README.md).
+The [Realm setup](../../services/kernel/src/community/README.md#realm-setup-and-settings) and
+[original Book](../../apps/web/src/studio/manuscript-workspace.md) guides describe the two independent
+journeys. [Manuscript commands](../../services/kernel/src/content/manuscript.md) and
+[release and disclosure](../../services/kernel/src/content/hosted-chapters.md) define the contracts.
+[First public scope](../scope.md) tracks which capabilities open at launch.
 
 **Change two product boundaries first.** Let people start a community without selecting an encyclopedia
 view. Let authors save and publish an original book without creating a discussion. Keep adoption of a
@@ -33,7 +36,7 @@ Separate processes would add delivery and recovery duties. They do not remove co
 
 ## 1. Open a workshop before enabling catalogue features
 
-**Today.** A plain discussion can omit Subjects. Creating its home still requires a readable Context,
+**At the studied revision.** A plain discussion can omit Subjects. Creating its home still requires a readable Context,
 the editorial selection used to present facts. The [setup form](../../apps/web/src/community/realm-setup-form.tsx#L268)
 blocks submission without it. The [creation command](../../services/kernel/src/community/realm.ts#L248)
 checks both the platform creation grant and Context access. It writes the choice on the Realm and its
@@ -72,7 +75,7 @@ only the implied follow. A ban's immediate access denial is a separate decision.
 
 ## 2. Write a book without manufacturing a conversation
 
-**Today.** Composing locally is independent. For a server-backed draft, [Studio](../../apps/web/src/studio/account-port.ts#L219)
+**At the studied revision.** Composing locally is independent. For a server-backed draft, [Studio](../../apps/web/src/studio/account-port.ts#L219)
 starts a draft discussion with an opening Post. Even in Global it needs a discussion policy.
 A private draft does not make the author a group member or the chapter public. The
 [chapter target](../../services/kernel/src/content/hosted-chapters.md#authoring-and-release) includes a thread, Post,

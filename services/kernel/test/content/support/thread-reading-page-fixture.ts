@@ -1,4 +1,5 @@
 import { fromPlainText } from '@rezics/document';
+import { actionCatalogue } from '../../../src/http/request.ts';
 import { compileViewerActionBindings } from '../../../src/access/viewer-actions.ts';
 import { contentViewerActionResources } from '../../../src/content/viewer-actions.ts';
 import type { ReadingPageDependencies } from '../../../src/content/reading-page.ts';
@@ -48,7 +49,7 @@ export async function createThreadReadingPageFixture() {
     viewerActionRuntime: () => ({
       access: system.access,
       resources: contentViewerActionResources,
-      bindings: compileViewerActionBindings(system.kernel.routes),
+      bindings: compileViewerActionBindings(system.kernel.routes, actionCatalogue(system.kernel)),
       guestSecurity,
       clock: () => new Date(commandTime),
     }),

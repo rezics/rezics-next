@@ -130,6 +130,11 @@ deployment results: neither a small fixture, a shard count nor a Big-O derivatio
 
 ### Release selection and retention
 
+Content stores original [manuscripts](../services/kernel/src/content/manuscript-store.md) in the author's account
+home. The opening owns the outline. An original chapter belongs to one Book. A reused Post stays in its
+discussion home under its author's control. Both use the same document format, ordered outline and release
+engine. A placement selects one source and one immutable revision. Only the source owner can admit its use.
+
 A release selects an exact immutable version under its owner's current publication authority. A point publish
 changes only the selected item and affected index paths. A large selection is prepared and sealed in bounded
 steps, then made current by one atomic compare-and-set under current source authority. Until activation the

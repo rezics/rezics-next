@@ -123,14 +123,15 @@ hydration; this local boundary supplies neither native viewer currentness nor pr
 
 ## Selected shelf return
 
-Decision: Realm and carrying named Realm routes consume only `node=boards|publications` and that shelf's opaque `cursor`; a row fragment restores eligible focus, while the other shelf retains its own reader and focus owner.
+Both Realm addresses accept `node=characters` or `node=publications` with the supplying shelf’s opaque
+`cursor`. A row fragment can restore focus. An obsolete board coordinate alone leaves the reader on
+Home, whether or not the Realm has a catalogue.
 
-The selected return window is read once through the existing shelf reader, replacing that shelf window without
-refill or a scan of earlier pages. Row links quote the cursor that actually supplied their row, rather than the
-next frontier. Publications use the existing Subject `via` return; Board entry and thread creation use the
-existing `returnTo` validator. The existing Board reading history state carries that admitted return through a
-thread and back. Neither address supplies command authority. Original Subject-region Realm/node/cursor returns
-continue to use their existing consumer.
+The selected return window replaces the shelf in one read without scanning earlier pages. Row links
+carry the cursor that supplied the row. Management can use a continuation as its return address only
+after the current shelf has supplied it. After a membership refresh or view change, management uses
+the current public address until that shelf supplies another window. The original completion host
+keeps its focus handoff. No return address supplies command authority.
 
 Only supported public route locators are forwarded by outer follow, membership and claim call sites. Auth's
 existing server login return consumes these addresses; its short-lived recovery cookie remains query-free.
@@ -186,6 +187,12 @@ localized Home, clearing the previous selection. Starting a discussion, joining 
 subscription stay in the header. Keep Report in the member's actions and authorized management links
 outside reader navigation. About holds the full artwork, introduction, rules and any admitted schedule.
 Other public destinations reserve no banner space.
+
+Each disclosed schedule Edition opens the [hosted publication chooser](../books/reader/README.md#chapter-contents-and-publication-selection)
+for that exact Subject. The meeting text is guidance only. Readers choose a publication and chapter from
+current results. The Edition title also opens its overview, which is the reader's return destination even
+when the chooser is empty. Its return link restores the meeting by ID on About. If the meeting has gone,
+focus the schedule heading when present. A withheld Edition offers neither link.
 
 Following the [forum and reading references](../../../../ref/web/reference-structure.md), put Tags, any
 admitted Polls and, [when configured](realm-catalogue-navigation.md#a-community-visit), Categories

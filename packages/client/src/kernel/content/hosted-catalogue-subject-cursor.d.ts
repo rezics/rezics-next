@@ -1,4 +1,4 @@
-import type { CursorBinding } from '../tokens/cursor.ts';
+import type { ListCursorBinding } from '../tokens/list-cursor.ts';
 import type { ReadContext } from './model.ts';
 export declare function hostedViewerKey(context: ReadContext): string;
-export declare function hostedSubjectCursorBinding(subjectId: string, context: ReadContext, limit: number, includeTitle?: boolean): CursorBinding;
+export declare function hostedSubjectCursorBinding(subjectId: string, context: ReadContext, limit: number, includeTitle?: boolean): ListCursorBinding;

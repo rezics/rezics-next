@@ -80,6 +80,15 @@ const localB = 'https://example.test/selected-context-b';
 function status(response: HttpResponse, expected: number) {
   expect(response.status, JSON.stringify(response.body)).toBe(expected);
 }
+function changedSelection(response: HttpResponse, target: Realm) {
+  status(response, 503);
+  expect(response.body).toMatchObject({ code: 'dependency_unavailable', retryable: true });
+  expect(response.headers.get('retry-after')).toBe('1');
+  for (const field of ['context', 'reads', 'subject', 'document', 'result'])
+    expect(response.body).not.toHaveProperty(field);
+  for (const value of [target.realmId, target.title, target.contextId, localA])
+    expect(JSON.stringify(response.body)).not.toContain(value);
+}
 function record(value: unknown): Record<string, any> {
   expect(value).toBeObject();
   return value as Record<string, any>;
@@ -132,6 +141,7 @@ async function makeRealm(contextId = contextA, visibility = 'protected'): Promis
   });
   status(created, 201);
   const result = record(created.body.realm) as Realm;
+  expect(result.contextId).toBe(contextId);
   await grant(reader, result.realmId, ['realm:read']);
   await grant(unscoped, result.realmId, ['realm:read']);
   const readable = await send(reader, 'GET', `/v1/realms/${result.realmId}`);
@@ -201,8 +211,7 @@ async function selectedSubject(id: string, selected: string, account: Account | 
   return response;
 }
 function plan(id: string) {
-  // Only locate node keys. Expected Contexts and real wire observations below
-  // are independent of the planner, which currently omits Context entirely.
+  // Use the planner only to locate node keys. Assert the Context on each native request.
   return planReads(platformRegistry, document, { subject: id, account: null });
 }
 function embedded(response: HttpResponse, id = book) {
@@ -222,8 +231,8 @@ function metadata(response: HttpResponse, selected: string, population: unknown)
   expect(response.body.context).toEqual({ id: selected, population });
   expect(record(embedded(response, response.body.subject as string).subject.subject).context).toBe(selected);
 }
-function components(response: HttpResponse, account: Account | null): SessionComponent[] {
-  const token = response.headers.get(SESSION);
+function components(headers: Headers, account: Account | null): SessionComponent[] {
+  const token = headers.get(SESSION);
   expect(token).toBeString();
   const decoded = decodeSession(ring, account ? `account:${account.accountId}` : 'anonymous', token!);
   expect(decoded).toBeDefined();
@@ -287,7 +296,7 @@ beforeAll(async () => {
       if (!seen || typeof request === 'string') return handle(request, options);
       const path = new URL(request.url).pathname + new URL(request.url).search;
       const headers = new Headers(request.headers);
-      const response = await handle(request);
+      const response = await handle(request, options);
       const selected = seen.selectedPause;
       const url = new URL(request.url);
       const selectedRead =
@@ -423,8 +432,6 @@ test('Realm subject page selects only the current authorized published Context w
       'x-forwarded-for': '203.0.113.9',
     }),
   );
-  // First native expected200: missing target.realm must fail here, never become
-  // a passing missing-driver assertion or an expected validation failure.
   status(response, 200);
   expect(response.body.subject).toBe(book);
   expect(response.body.profile).toBe(digest);
@@ -441,26 +448,27 @@ test('Realm subject page selects only the current authorized published Context w
   expect(result.links.count).toEqual(links.body.count);
   expect(JSON.stringify(result.links)).not.toContain(edition);
   const reads = seen.requests.filter(({ path }) => path.startsWith(`/v1/subjects/${book}`));
-  expect(reads).toHaveLength(2); // probe reused, repeated subject and links nodes deduplicated
+  // The plan reuses the probe and deduplicates both lists. The final Subject
+  // guard must independently observe the same Context after the links read.
+  const subjectPath = `/v1/subjects/${book}`;
+  expect(reads.map(({ path }) => new URL(path, 'http://kernel.test').pathname)).toEqual([
+    subjectPath,
+    `${subjectPath}/links`,
+    subjectPath,
+  ]);
+  expect(reads[0]!.headers.get(SESSION) === incoming).toBe(true);
+  const required = components(native.headers, reader);
   for (const read of reads) {
+    expect(read.status).toBe(200);
     expect(new URL(read.path, 'http://kernel.test').searchParams.get('context')).toBe(contextA);
-    expect(read.headers.get('authorization')).toBe(`Bearer ${reader.bearer}`);
-    expect(read.headers.get(SESSION)).toBe(incoming);
+    expect(read.headers.get('authorization') === `Bearer ${reader.bearer}`).toBe(true);
     expect(read.headers.get('cookie')).toBeNull();
     expect(read.headers.get('x-forwarded-for')).toBeNull();
-    if (read.responseHeaders.has(SESSION))
-      preserves(
-        components(response, reader),
-        components(
-          {
-            status: read.status,
-            headers: read.responseHeaders,
-            body: {},
-          },
-          reader,
-        ),
-      );
+    // Later requests carry the caller's session merged with prior native observations.
+    preserves(components(read.headers, reader), required);
+    required.push(...components(read.responseHeaders, reader));
   }
+  preserves(components(response.headers, reader), required);
   expect(seen.decisions.filter(({ action }) => action === 'realm:read').length).toBeGreaterThanOrEqual(2);
   expect(seen.decisions.some(({ action, id }) => action === 'context:read' && id === contextA)).toBe(true);
   for (const { actor } of seen.decisions) {
@@ -468,7 +476,6 @@ test('Realm subject page selects only the current authorized published Context w
     if (actor.kind === 'account') expect(actor.accountId).toBe(reader.accountId);
   }
   expect(Math.max(...seen.deadlines) - Math.min(...seen.deadlines)).toBeLessThanOrEqual(0);
-  preserves(components(response, reader), components(native, reader));
   expect(response.headers.get('cache-control')).toBe('private, no-store');
 }, 180_000);
 
@@ -578,12 +585,7 @@ test('Realm contextA toB change cannot publish staleA success', async () => {
       expect(JSON.stringify(response.body)).not.toContain(contextA);
       expect(JSON.stringify(embedded(response).links)).toContain(edition);
     } else {
-      status(response, 503);
-      expect(['presentation_not_ready', 'semantic_not_ready', 'deadline_exceeded']).toContain(
-        response.body.code as string,
-      );
-      expect(response.body).not.toHaveProperty('context');
-      expect(response.body).not.toHaveProperty('reads');
+      changedSelection(response, target);
     }
     const current = await page(reader, { subject: book, realm: target.realmId });
     status(current, 200);
@@ -893,10 +895,7 @@ async function lateAuthority(verdict: 'withdraw' | 'reject' | 'ban') {
       expect(actual.status).toBe(200);
       expect(actual.headers.get('authorization')).toBe(`Bearer ${reader.bearer}`);
       expect(actual.responseHeaders.get(SESSION)).toBeString();
-      expect(
-        components({ status: actual.status, body: record(actual.body), headers: actual.responseHeaders }, reader)
-          .length,
-      ).toBeGreaterThan(0);
+      expect(components(actual.responseHeaders, reader).length).toBeGreaterThan(0);
     }
     expect(record(subject.body).subject).toEqual(nativeSubject.body.subject);
     expect(record(links.body)).toEqual(nativeLinks.body);
@@ -944,23 +943,7 @@ async function lateAuthority(verdict: 'withdraw' | 'reject' | 'ban') {
       for (const secret of [target.realmId, target.title, contextA, localA, 'Private late ban reason'])
         expect(JSON.stringify(response.body)).not.toContain(secret);
     } else {
-      if (response.status === 200) assertGlobal(response);
-      else {
-        status(response, 503);
-        expect([
-          'presentation_not_ready',
-          'semantic_not_ready',
-          'deadline_exceeded',
-          'overloaded',
-          'partition_unavailable',
-          'transaction_retry_exhausted',
-        ]).toContain(response.body.code as string);
-        expect(response.headers.get('retry-after')).toBe('1');
-        for (const field of ['context', 'reads', 'subject', 'document', 'result'])
-          expect(response.body).not.toHaveProperty(field);
-        for (const secret of [target.realmId, target.title, contextA, localA])
-          expect(JSON.stringify(response.body)).not.toContain(secret);
-      }
+      changedSelection(response, target);
       assertGlobal(await page(reader, { subject: book, realm: target.realmId }));
     }
   } finally {

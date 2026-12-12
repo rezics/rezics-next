@@ -75,6 +75,7 @@ export function RelatedReports({
         type="button"
         variant="ghost"
         className={moderationControl}
+        data-workbench-related-activator={encodeURIComponent(reportId)}
         aria-expanded={open}
         aria-controls={panel}
         disabled={!client || isCurrent?.() === false}
@@ -92,6 +93,12 @@ export function RelatedReports({
               <li key={summary.id} className="flex min-w-0 flex-wrap items-start justify-between gap-2 py-2">
                 <div className="min-w-0 space-y-1">
                   <p>{workbenchTriageOutcome(summary.outcome).value}</p>
+                  <p>
+                    {m.moderation_queue_details_report_id()}{' '}
+                    <code dir="ltr" className="select-text break-all">
+                      {summary.id}
+                    </code>
+                  </p>
                   {summary.reporterId ? (
                     <p className="text-muted-foreground">
                       {m.moderation_workbench_related_reporter()} <code dir="ltr">{summary.reporterId}</code>

@@ -16,8 +16,10 @@ import type { Locale } from '../../paraglide/runtime.js';
 import { NativeHostedBookReader } from './native-hosted-book-reader';
 import { NativeBookDownload, offlineChapterHref } from './native-offline';
 import { offlineBookHref } from './offline-source';
+import { ChapterReport } from './chapter-report';
 import { HostedBookDiscussion } from './discussion';
 import {
+  bodySearch,
   bookWorkReturn,
   hostedBookAddressHref,
   hostedBookHref,
@@ -25,6 +27,7 @@ import {
   hostedBookSubjectHref,
   type HostedBookSearch,
 } from './address';
+import { checkpointBody } from './checkpoint-api';
 import { HostedBookCheckpoint } from './checkpoint';
 import { AccountPassageBookmarks } from './account-passage-bookmarks';
 import { passageBookmarkChapterOf } from './passage-bookmarks';
@@ -549,6 +552,7 @@ export function HostedBookVisitView({
   const origin = visit.address.kind === 'contents' ? visit.address : visit.contentsReturn;
   const subjectId = visit.subjectId;
   const viewer = visit.admission.viewer;
+  const reportVerification = visit.reportVerification;
   const downloadHref = location && offlineChapterHref({ ...location, locale });
   const action = cn(
     buttonVariants({ variant: 'ghost' }),
@@ -598,6 +602,17 @@ export function HostedBookVisitView({
       <NativeHostedBookReader
         address={visit.address}
         publicationActions={publicationActions}
+        renderReport={(page, isCurrent) =>
+          reportVerification ? (
+            <ChapterReport
+              page={page}
+              viewer={viewer}
+              verification={reportVerification}
+              isCurrent={isCurrent}
+              locale={locale}
+            />
+          ) : null
+        }
         contentsReturn={visit.contentsReturn}
         admission={admission}
         locale={locale}
@@ -674,9 +689,7 @@ export function HostedBookVisitView({
                                   release: address.publicationRevisionId,
                                   occurrence: address.occurrenceId,
                                   bodyLanguage: address.bodyLanguage,
-                                  bodyPost: address.targetPostId,
-                                  bodyRevision: address.targetRevisionId,
-                                  bodySha256: address.targetSha256,
+                                  ...bodySearch(checkpointBody(address)),
                                   language,
                                   preferred,
                                   workReturn,

@@ -160,15 +160,16 @@ function TocEntry({
   const locale = getLocale();
   const target = placement.target;
   const current = state.selected;
-  const active = target.kind === 'chapter' && current?.source.revision.exact.postId === target.document.postId;
+  const post = target.kind === 'chapter' && 'postId' in target.document ? target.document : null;
+  const active = Boolean(post && current?.source.revision.exact.postId === post.postId);
   const pin =
-    target.kind === 'chapter' &&
-    current?.source.revision.exact.postId === target.document.postId &&
+    post &&
+    current?.source.revision.exact.postId === post.postId &&
     !current.dirty &&
     !current.snapshotPending &&
     !current.uploading &&
     !current.invalid &&
-    !sameExact(current.source.revision.exact, target.document)
+    !sameExact(current.source.revision.exact, post)
       ? current.source.revision.exact
       : null;
   const actions: MenuEntry[] = [
@@ -247,18 +248,23 @@ function TocEntry({
         data-current={active || undefined}
         style={{ marginInlineStart: `${Math.min(row.depth, 8) * 0.75}rem` }}
       >
-        {target.kind === 'chapter' ? (
+        {post ? (
           <Button
             type="button"
             variant="ghost"
             className="studio-navigation-row"
             aria-current={active ? 'true' : undefined}
             disabled={Boolean(state.busy) || controller.hasUnresolvedCommand()}
-            onClick={() => onOpen(target.document.postId)}
+            onClick={() => onOpen(post.postId)}
           >
             <FileText aria-hidden="true" />
             <span>{placement.title}</span>
           </Button>
+        ) : target.kind === 'chapter' ? (
+          <span className="studio-navigation-row">
+            <FileText aria-hidden="true" />
+            <span>{placement.title}</span>
+          </span>
         ) : (
           <CollapsibleTrigger
             render={<Button type="button" variant="ghost" className="studio-navigation-row studio-navigation-part" />}

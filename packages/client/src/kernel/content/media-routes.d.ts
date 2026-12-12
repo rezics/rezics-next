@@ -7343,7 +7343,7 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                                     uploaderId: string;
                                     key: string;
                                     reservationRequestId: string;
-                                    purpose: "avatar" | "knowledge-image" | "realm-banner" | "realm-icon" | "zone-avatar" | "zone-header-artwork";
+                                    purpose: "avatar" | "knowledge-image" | "manuscript-image" | "realm-banner" | "realm-icon" | "zone-avatar" | "zone-header-artwork";
                                 };
                             };
                             400: Response | {
@@ -7467,7 +7467,7 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                         availability: "available";
                         entries: {
                             id: string;
-                            purpose: "avatar" | "cover" | "knowledge-image" | "post-image" | "realm-banner" | "realm-icon" | "zone-avatar" | "zone-header-artwork";
+                            purpose: "avatar" | "cover" | "knowledge-image" | "manuscript-image" | "post-image" | "realm-banner" | "realm-icon" | "zone-avatar" | "zone-header-artwork";
                             state: "available" | "erased" | "rejected" | "reserved" | "uploaded";
                             declaredMediaType: string | null;
                             actualMediaType: string | null;
@@ -7596,6 +7596,20 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                             sourceSha256: string;
                             publicationId: string;
                         };
+                        manuscript?: {
+                            catalogueId: string;
+                            documentId: string;
+                            revisionId: string;
+                            sha256: string;
+                        } | {
+                            catalogueId: string;
+                            documentId: string;
+                            revisionId: string;
+                            sha256: string;
+                            publicationId: string;
+                            occurrenceId: string;
+                            language?: string;
+                        };
                         ids: string[];
                     };
                     params: {};
@@ -7690,7 +7704,7 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                     byteCount: number;
                     sha256?: string;
                     containerId: string;
-                    purpose: "avatar" | "knowledge-image" | "post-image";
+                    purpose: "avatar" | "knowledge-image" | "manuscript-image" | "post-image";
                 } | {
                     mediaType: "image/avif" | "image/gif" | "image/jpeg" | "image/png" | "image/webp";
                     byteCount: number;
@@ -7729,7 +7743,7 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                             uploaderId: string;
                             key: string;
                             reservationRequestId: string;
-                            purpose: "avatar" | "knowledge-image" | "realm-banner" | "realm-icon" | "zone-avatar" | "zone-header-artwork";
+                            purpose: "avatar" | "knowledge-image" | "manuscript-image" | "realm-banner" | "realm-icon" | "zone-avatar" | "zone-header-artwork";
                         };
                     };
                     400: Response | {
@@ -7877,7 +7891,7 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                                     uploaderId: string;
                                     key: string;
                                     reservationRequestId: string;
-                                    purpose: "avatar" | "knowledge-image" | "realm-banner" | "realm-icon" | "zone-avatar" | "zone-header-artwork";
+                                    purpose: "avatar" | "knowledge-image" | "manuscript-image" | "realm-banner" | "realm-icon" | "zone-avatar" | "zone-header-artwork";
                                 };
                             };
                             400: Response | {
@@ -8120,7 +8134,7 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                                 uploaderId: string;
                                 key: string;
                                 reservationRequestId: string;
-                                purpose: "avatar" | "knowledge-image" | "realm-banner" | "realm-icon" | "zone-avatar" | "zone-header-artwork";
+                                purpose: "avatar" | "knowledge-image" | "manuscript-image" | "realm-banner" | "realm-icon" | "zone-avatar" | "zone-header-artwork";
                             };
                         };
                         400: Response | {
@@ -8489,6 +8503,13 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                     knowledgeRevisionId?: string;
                     knowledgeSourceSha256?: string;
                     knowledgePublicationId?: string;
+                    manuscriptCatalogueId?: string;
+                    manuscriptDocumentId?: string;
+                    manuscriptRevisionId?: string;
+                    manuscriptSha256?: string;
+                    manuscriptPublicationId?: string;
+                    manuscriptOccurrenceId?: string;
+                    manuscriptLanguage?: string;
                 };
                 output: {
                     variant: string;
@@ -8497,6 +8518,13 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                     knowledgeRevisionId?: string;
                     knowledgeSourceSha256?: string;
                     knowledgePublicationId?: string;
+                    manuscriptCatalogueId?: string;
+                    manuscriptDocumentId?: string;
+                    manuscriptRevisionId?: string;
+                    manuscriptSha256?: string;
+                    manuscriptPublicationId?: string;
+                    manuscriptOccurrenceId?: string;
+                    manuscriptLanguage?: string;
                 };
             } | undefined;
             validate(value: unknown): {
@@ -8507,6 +8535,13 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                     knowledgeRevisionId?: string;
                     knowledgeSourceSha256?: string;
                     knowledgePublicationId?: string;
+                    manuscriptCatalogueId?: string;
+                    manuscriptDocumentId?: string;
+                    manuscriptRevisionId?: string;
+                    manuscriptSha256?: string;
+                    manuscriptPublicationId?: string;
+                    manuscriptOccurrenceId?: string;
+                    manuscriptLanguage?: string;
                 };
                 issues?: never;
             } | {
@@ -8523,6 +8558,13 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                     knowledgeRevisionId: import("typebox").TOptional<import("typebox").TString>;
                     knowledgeSourceSha256: import("typebox").TOptional<import("typebox").TString>;
                     knowledgePublicationId: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptCatalogueId: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptDocumentId: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptRevisionId: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptSha256: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptPublicationId: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptOccurrenceId: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptLanguage: import("typebox").TOptional<import("typebox").TString>;
                 }>;
                 output: () => import("typebox").TObject<{
                     variant: import("typebox").TString;
@@ -8531,6 +8573,13 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                     knowledgeRevisionId: import("typebox").TOptional<import("typebox").TString>;
                     knowledgeSourceSha256: import("typebox").TOptional<import("typebox").TString>;
                     knowledgePublicationId: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptCatalogueId: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptDocumentId: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptRevisionId: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptSha256: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptPublicationId: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptOccurrenceId: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptLanguage: import("typebox").TOptional<import("typebox").TString>;
                 }>;
             };
         };
@@ -8837,6 +8886,13 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                         knowledgeRevisionId?: string;
                         knowledgeSourceSha256?: string;
                         knowledgePublicationId?: string;
+                        manuscriptCatalogueId?: string;
+                        manuscriptDocumentId?: string;
+                        manuscriptRevisionId?: string;
+                        manuscriptSha256?: string;
+                        manuscriptPublicationId?: string;
+                        manuscriptOccurrenceId?: string;
+                        manuscriptLanguage?: string;
                     };
                     output: {
                         variant: string;
@@ -8845,6 +8901,13 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                         knowledgeRevisionId?: string;
                         knowledgeSourceSha256?: string;
                         knowledgePublicationId?: string;
+                        manuscriptCatalogueId?: string;
+                        manuscriptDocumentId?: string;
+                        manuscriptRevisionId?: string;
+                        manuscriptSha256?: string;
+                        manuscriptPublicationId?: string;
+                        manuscriptOccurrenceId?: string;
+                        manuscriptLanguage?: string;
                     };
                 } | undefined;
                 validate(value: unknown): {
@@ -8855,6 +8918,13 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                         knowledgeRevisionId?: string;
                         knowledgeSourceSha256?: string;
                         knowledgePublicationId?: string;
+                        manuscriptCatalogueId?: string;
+                        manuscriptDocumentId?: string;
+                        manuscriptRevisionId?: string;
+                        manuscriptSha256?: string;
+                        manuscriptPublicationId?: string;
+                        manuscriptOccurrenceId?: string;
+                        manuscriptLanguage?: string;
                     };
                     issues?: never;
                 } | {
@@ -8871,6 +8941,13 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                         knowledgeRevisionId: import("typebox").TOptional<import("typebox").TString>;
                         knowledgeSourceSha256: import("typebox").TOptional<import("typebox").TString>;
                         knowledgePublicationId: import("typebox").TOptional<import("typebox").TString>;
+                        manuscriptCatalogueId: import("typebox").TOptional<import("typebox").TString>;
+                        manuscriptDocumentId: import("typebox").TOptional<import("typebox").TString>;
+                        manuscriptRevisionId: import("typebox").TOptional<import("typebox").TString>;
+                        manuscriptSha256: import("typebox").TOptional<import("typebox").TString>;
+                        manuscriptPublicationId: import("typebox").TOptional<import("typebox").TString>;
+                        manuscriptOccurrenceId: import("typebox").TOptional<import("typebox").TString>;
+                        manuscriptLanguage: import("typebox").TOptional<import("typebox").TString>;
                     }>;
                     output: () => import("typebox").TObject<{
                         variant: import("typebox").TString;
@@ -8879,6 +8956,13 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                         knowledgeRevisionId: import("typebox").TOptional<import("typebox").TString>;
                         knowledgeSourceSha256: import("typebox").TOptional<import("typebox").TString>;
                         knowledgePublicationId: import("typebox").TOptional<import("typebox").TString>;
+                        manuscriptCatalogueId: import("typebox").TOptional<import("typebox").TString>;
+                        manuscriptDocumentId: import("typebox").TOptional<import("typebox").TString>;
+                        manuscriptRevisionId: import("typebox").TOptional<import("typebox").TString>;
+                        manuscriptSha256: import("typebox").TOptional<import("typebox").TString>;
+                        manuscriptPublicationId: import("typebox").TOptional<import("typebox").TString>;
+                        manuscriptOccurrenceId: import("typebox").TOptional<import("typebox").TString>;
+                        manuscriptLanguage: import("typebox").TOptional<import("typebox").TString>;
                     }>;
                 };
             };
@@ -9060,6 +9144,13 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
         knowledgeRevisionId?: string;
         knowledgeSourceSha256?: string;
         knowledgePublicationId?: string;
+        manuscriptCatalogueId?: string;
+        manuscriptDocumentId?: string;
+        manuscriptRevisionId?: string;
+        manuscriptSha256?: string;
+        manuscriptPublicationId?: string;
+        manuscriptOccurrenceId?: string;
+        manuscriptLanguage?: string;
     };
     params: {
         id: string;
@@ -9105,6 +9196,13 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                     knowledgeRevisionId?: string;
                     knowledgeSourceSha256?: string;
                     knowledgePublicationId?: string;
+                    manuscriptCatalogueId?: string;
+                    manuscriptDocumentId?: string;
+                    manuscriptRevisionId?: string;
+                    manuscriptSha256?: string;
+                    manuscriptPublicationId?: string;
+                    manuscriptOccurrenceId?: string;
+                    manuscriptLanguage?: string;
                 };
                 output: {
                     variant: string;
@@ -9113,6 +9211,13 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                     knowledgeRevisionId?: string;
                     knowledgeSourceSha256?: string;
                     knowledgePublicationId?: string;
+                    manuscriptCatalogueId?: string;
+                    manuscriptDocumentId?: string;
+                    manuscriptRevisionId?: string;
+                    manuscriptSha256?: string;
+                    manuscriptPublicationId?: string;
+                    manuscriptOccurrenceId?: string;
+                    manuscriptLanguage?: string;
                 };
             } | undefined;
             validate(value: unknown): {
@@ -9123,6 +9228,13 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                     knowledgeRevisionId?: string;
                     knowledgeSourceSha256?: string;
                     knowledgePublicationId?: string;
+                    manuscriptCatalogueId?: string;
+                    manuscriptDocumentId?: string;
+                    manuscriptRevisionId?: string;
+                    manuscriptSha256?: string;
+                    manuscriptPublicationId?: string;
+                    manuscriptOccurrenceId?: string;
+                    manuscriptLanguage?: string;
                 };
                 issues?: never;
             } | {
@@ -9139,6 +9251,13 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                     knowledgeRevisionId: import("typebox").TOptional<import("typebox").TString>;
                     knowledgeSourceSha256: import("typebox").TOptional<import("typebox").TString>;
                     knowledgePublicationId: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptCatalogueId: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptDocumentId: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptRevisionId: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptSha256: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptPublicationId: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptOccurrenceId: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptLanguage: import("typebox").TOptional<import("typebox").TString>;
                 }>;
                 output: () => import("typebox").TObject<{
                     variant: import("typebox").TString;
@@ -9147,6 +9266,13 @@ export declare function mediaRoutes(app: ReturnType<typeof definitionRoutes>, de
                     knowledgeRevisionId: import("typebox").TOptional<import("typebox").TString>;
                     knowledgeSourceSha256: import("typebox").TOptional<import("typebox").TString>;
                     knowledgePublicationId: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptCatalogueId: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptDocumentId: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptRevisionId: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptSha256: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptPublicationId: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptOccurrenceId: import("typebox").TOptional<import("typebox").TString>;
+                    manuscriptLanguage: import("typebox").TOptional<import("typebox").TString>;
                 }>;
             };
         };
