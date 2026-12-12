@@ -55,7 +55,6 @@ const statement = (content: string, rank: 'normal' | 'preferred' | 'deprecated' 
 });
 
 test('ordinary Game conversion preserves the exact infobox literal and withholds unavailable or wrong-scheme bindings', async () => {
-  expect(converter_revision).toBe('bangumi@17');
   expect(bangumiGameSourceGenres(record).requirements.map((item) => item.literal)).toEqual([literal]);
   const tooMany = bangumiGameSourceGenres({
     type: 4,

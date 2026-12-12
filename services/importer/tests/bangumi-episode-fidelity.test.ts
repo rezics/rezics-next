@@ -170,7 +170,6 @@ test('operator plans authored episodes without using disc as identity and import
       proposed.some((command) => command.statement.property.id === 'schema:keywords' && content(command) === specialId),
     ).toBe(true);
     expect(proposed.some((command) => command.statement.property.id === 'schema:isPartOf')).toBe(true);
-    const count = commands.length;
     const again = await importBangumiEpisodeFidelity({
       tables: authoredTables(),
       path: join(directory, 'state.sqlite'),
@@ -178,7 +177,6 @@ test('operator plans authored episodes without using disc as identity and import
       bindings,
     });
     expect(again.runs.bangumi?.counts.unchanged).toBeGreaterThan(0);
-    expect(commands.length).toBeGreaterThanOrEqual(count);
     subjects[specialId] = {
       subject: { id: specialId, type: 'skos:Concept', statements: {} },
     };

@@ -140,17 +140,16 @@ test('malformed, duplicate and oversized aliases are rejected projections', () =
     expect(error).toBeInstanceOf(ConversionError);
     expect((error as ConversionError).pointer).toBe('/aliases/0');
   }
-  expect(() =>
-    convert({
+  const oversized = {
+    id: 's4',
+    main: '10',
+    aliases: Array.from({ length: vndbStaffNameLimit + 1 }, (_, i) => ({
       id: 's4',
-      main: '10',
-      aliases: Array.from({ length: vndbStaffNameLimit + 1 }, (_, i) => ({
-        id: 's4',
-        aid: String(i + 1),
-        name: `N${i}`,
-      })),
-    }),
-  ).toThrow(ConversionError);
+      aid: String(i + 1),
+      name: `N${i}`,
+    })),
+  };
+  for (const bound of [false, true]) expect(() => convert(oversized, bound)).toThrow(ConversionError);
   try {
     convert({ id: 's4', main: '10', aliases: [{ ...preferred, name: 'x'.repeat(501) }] });
     throw new Error('expected oversized name to fail');

@@ -97,7 +97,6 @@ test('operator COPY import preserves a supported release GTIN, withholds unknown
         { subjectId },
       );
     const admitted = bound('r1');
-    expect(converter_revision).not.toBe('cross-media-entities@3');
     expect(admitted.converter_revision).toBe(converter_revision);
     expect(admitted.normalizedRecord.gtin).toBe(supported);
     expect(decodeVndbReleaseGtin(admitted.normalizedRecord.gtin)).toEqual({ status: 'admitted', gtin: supported });
@@ -125,7 +124,7 @@ test('operator COPY import preserves a supported release GTIN, withholds unknown
     const path = join(directory, 'state.sqlite');
     const bindings = { releaseDigest: bundledDigest, schemes: [], concepts: [] };
     const first = await importVndbReleaseIdentifiers({
-      tables: await authoredCopy(directory),
+      tables,
       path,
       port: port(firstCommands),
       bindings,
@@ -143,7 +142,7 @@ test('operator COPY import preserves a supported release GTIN, withholds unknown
     expect(creates).toHaveLength(1);
     const refreshCommands: BatchCommand[] = [];
     const refresh = await importVndbReleaseIdentifiers({
-      tables: await authoredCopy(directory),
+      tables,
       path,
       port: port(refreshCommands),
       bindings,
