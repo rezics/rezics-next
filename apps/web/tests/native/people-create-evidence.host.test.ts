@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { Locator, Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
-import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
@@ -42,6 +41,7 @@ function posts(label: string) {
 }
 
 test('Person creation reviews grouped evidence, copies a reference, and retries unknown delivery with the same key', async () => {
+  const { m } = await import('../../src/paraglide/messages.js');
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/people' });
   expect(journey.url).toBe(`${stack.web}/en/catalogue/people`);
   const page = journey.context.pages().at(-1)!;

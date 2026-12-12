@@ -1,7 +1,6 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { Locator } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
-import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
 import {
   createNativeCatalogueRelationsFixture,
@@ -59,6 +58,7 @@ async function readCreated(id: string) {
 }
 
 test('Character create reviews evidenced multilingual item, retries exact unknown delivery, and associates independently', async () => {
+  const { m } = await import('../../src/paraglide/messages.js');
   const token = crypto.randomUUID();
   const label = `Evidenced character ${token}`;
   const heightUrl = 'https://example.org/character-height';
@@ -76,15 +76,17 @@ test('Character create reviews evidenced multilingual item, retries exact unknow
 
   await form.getByRole('textbox', { name: 'Name', exact: true }).fill(label);
   await form.getByRole('button', { name: 'Add a language', exact: true }).click();
-  await form.getByRole('textbox', { name: 'Data language' }).nth(1).fill('ja');
-  await form.getByRole('textbox', { name: 'Name', exact: true }).nth(1).fill('旅人');
-  await form.getByRole('textbox', { name: 'Aliases (optional)' }).nth(1).fill('旅の人');
+  const translation = form.getByRole('group', { name: m.character_create_correction_term({ number: 2 }) });
+  await translation.getByRole('textbox', { name: 'Data language' }).fill('ja');
+  await translation.getByRole('textbox', { name: 'Name', exact: true }).fill('旅人');
+  await translation.getByRole('textbox', { name: 'Aliases (optional)' }).fill('旅の人');
 
   const fact = form.getByRole('combobox', { name: 'Optional initial fact', exact: true });
   await chooseBrowserSelect(fact, 'height');
   await form.getByRole('button', { name: 'Add fact', exact: true }).click();
   const height = form.getByRole('group', { name: 'height', exact: true });
-  await height.getByLabel('Amount', { exact: true }).fill('+0');
+  const amount = height.getByLabel('Amount', { exact: true });
+  await amount.fill('+0');
   await chooseBrowserSelect(height.getByRole('combobox', { name: 'Unit', exact: true }), 'cm');
   await chooseBrowserSelect(height.getByRole('combobox', { name: 'Rank', exact: true }), 'Preferred');
   const heightCitation = height.getByRole('group', { name: 'Citations 1', exact: true });
@@ -121,12 +123,11 @@ test('Character create reviews evidenced multilingual item, retries exact unknow
     body: JSON.stringify({ title: 'Invalid subject', status: 422, errors: [{ pointer: errorPointer }] }),
   });
   await form.getByRole('button', { name: 'Create fictional character', exact: true }).click();
-  const repair = page.getByRole('link', { name: /Amount/i }).last();
-  await playExpect(repair).toBeVisible();
-  const targetId = decodeURIComponent((await repair.getAttribute('href'))!.slice(1));
-  await repair.click();
-  expect(await page.evaluate(() => document.activeElement?.id)).toBe(targetId);
-  await page.locator(`[id="${targetId}"]`).fill('+171');
+  const errors = form.getByRole('region', { name: m.character_create_correction_summary(), exact: true });
+  await playExpect(amount).toBeEnabled();
+  await errors.getByRole('link', { name: /Amount/i }).click();
+  await playExpect(amount).toBeFocused();
+  await amount.fill('+171');
 
   await form.getByRole('button', { name: 'Review fictional character', exact: true }).click();
   await playExpect(review).toBeVisible();
@@ -143,7 +144,7 @@ test('Character create reviews evidenced multilingual item, retries exact unknow
   };
   await page.route('**/_serverFn/**', dropFirstCreateResponse);
   await form.getByRole('button', { name: 'Create fictional character', exact: true }).click();
-  await page.getByRole('alert').waitFor({ state: 'visible' });
+  await playExpect(form.getByText(m.catalogue_create_uncertain(), { exact: true })).toBeVisible();
   const retry = form.getByRole('button', { name: m.catalogue_create_retry(), exact: true });
   await playExpect(retry).toBeEnabled();
 
@@ -221,7 +222,7 @@ test('Character create reviews evidenced multilingual item, retries exact unknow
         request.method === 'GET' && request.failure?.status === 503 && request.url.startsWith('/v1/subjects/'),
     );
   expect(failedRead).toBeDefined();
-  const characterId = failedRead!.url.slice('/v1/subjects/'.length);
+  const characterId = new URL(failedRead!.url, fixture.stack.kernelOrigin).pathname.slice('/v1/subjects/'.length);
   await created.locator('summary').click();
   await playExpect(created.locator('code')).toHaveText(characterId);
 
@@ -254,14 +255,11 @@ test('Character create reviews evidenced multilingual item, retries exact unknow
   await playExpect(associate.getByRole('combobox', { name: 'Target subject', exact: true })).toHaveValue(characterId);
   await associate.getByLabel('Citation URL', { exact: true }).fill('https://example.org/character-appearance');
   await associate.getByRole('button', { name: 'Add citation', exact: true }).click();
-  const confirm = page.getByRole('group', { name: 'Confirm: Propose relation' });
-  if (!(await confirm.isVisible())) {
-    await associate.getByRole('button', { name: 'Propose relation', exact: true }).click();
-    await playExpect(confirm).toBeVisible();
-  }
+  await associate.getByRole('button', { name: 'Propose relation', exact: true }).click();
+  const confirm = associate.getByRole('group', { name: 'Confirm: Propose relation' });
   await confirm.getByRole('button', { name: 'Propose relation', exact: true }).click();
-  await playExpect(page.getByRole('status').filter({ hasText: 'Relation proposed.' })).toBeVisible();
-  await playExpect(page.getByRole('heading', { name: 'Review this relation', exact: true })).toBeVisible();
+  await playExpect(associate.getByRole('status').filter({ hasText: m.relation_proposed() })).toBeVisible();
+  await playExpect(associate.getByRole('heading', { name: m.relation_review_slot(), exact: true })).toBeVisible();
   await fixture.stack.syncKernelRequests();
   expect(posts(label)).toHaveLength(3);
   expect(await readPublicStatements(fixture.stack, fixture.movie.id, 'schema:character')).toEqual([]);
@@ -272,5 +270,9 @@ test('Character create reviews evidenced multilingual item, retries exact unknow
   expect(candidates).toHaveLength(1);
   expect(candidates[0]?.decision).toBeNull();
   expect(candidates[0]?.statement.value).toEqual({ type: 'value', content: characterId });
+  expect(candidates[0]?.statement.references[0]?.parts[0]).toMatchObject({
+    property: { id: 'schema:url' },
+    value: { content: 'https://example.org/character-appearance' },
+  });
   await page.close();
 }, 900_000);
