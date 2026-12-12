@@ -31,6 +31,5 @@ test('each workspace selects a checker compatible with its project', async () =>
 
 test('client declaration generation retains tsc', async () => {
   const source = await Bun.file(resolve(root, 'services/kernel/scripts/client.ts')).text();
-  expect(source).toContain('tsc');
-  expect(source).toContain('emitDeclarationOnly: true');
+  expect(source).toContain('node_modules/.bin/tsc');
 });

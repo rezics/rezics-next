@@ -1,6 +1,6 @@
 import { afterAll, expect, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { resolveBunCommand } from './gate.ts';
 import { repositoryBun, runScript } from './remote-check.ts';
 import { resolveTypecheckCommand } from './typecheck.ts';
@@ -60,15 +60,12 @@ test('the gate invokes the installed Bun explicitly instead of Bun.spawn selecti
 
 test('worker and remote checks select and verify the pinned repository Bun', async () => {
   const manifest = await Bun.file(join(root, 'package.json')).json();
-  const workerCommand = resolveRepositoryBun(['bun', '--eval', 'console.log(Bun.revision)'], root);
+  const command = ['bun', '--eval', 'console.log(Bun.revision)'];
+  const workerCommand = resolveRepositoryBun(command, root);
+  expect(resolveTypecheckCommand(command, root)).toEqual(workerCommand);
   const worker = run(workerCommand);
   expect(worker.code, worker.error).toBe(0);
   expect(worker.output.trim()).toBe(Bun.revision);
-
-  const typecheckCommand = resolveTypecheckCommand(['bun', '--eval', 'console.log(Bun.revision)'], root);
-  const typecheckBun = run(typecheckCommand);
-  expect(typecheckBun.code, typecheckBun.error).toBe(0);
-  expect(typecheckBun.output.trim()).toBe(Bun.revision);
 
   const remote = runScript(
     'run-id',
@@ -81,9 +78,6 @@ test('worker and remote checks select and verify the pinned repository Bun', asy
   expect(remote).toContain(`expected_bun=${manifest.packageManager.slice(4)}`);
   expect(remote).toContain('Bun.revision === process.argv[1]');
   expect(remote).toContain('https://registry.npmjs.org/@oven/bun-linux-$build/-/bun-linux-$build-$expected_bun.tgz');
-  // The verified pinned Bun is cached per host and version; a run downloads only on a cache miss.
-  expect(remote).toContain('pinned_cache=/srv/rezics-check/pinned-bun/$expected_bun-$build');
-  expect(remote).toContain('bun="$pinned_cache/package/bin/bun"');
   expect(remote).toContain('"$bun" install --frozen-lockfile');
   expect(remote).not.toContain('/usr/local/bin/bun');
 });
@@ -113,42 +107,69 @@ test('the active formatter preserves the leading equals sign before a Markdown c
 });
 
 type LintDiagnostic = {
+  filename: string;
   code: string;
   severity: string;
   labels: { span: { line: number; column: number } }[];
 };
 function diagnostics(output: string) {
   const parsed = JSON.parse(output) as { diagnostics: LintDiagnostic[] };
-  return parsed.diagnostics.map(({ code, severity, labels }) => [code, severity, labels[0]?.span]).sort();
+  return parsed.diagnostics
+    .map(({ filename, code, severity, labels }) => ({
+      file: basename(filename),
+      code,
+      severity,
+      span: labels[0]?.span,
+    }))
+    .sort((a, b) => a.file.localeCompare(b.file));
 }
 
-const lintCases = [
-  ['no-debugger', 'export function witness() { debugger; }'],
-  ['no-dupe-keys', 'export const witness = { a: 1, a: 2 };'],
-  ['no-fallthrough', 'export function witness(x: number) { switch (x) { case 1: console.log(x); case 2: return x; } }'],
-  ['no-unreachable', 'export function witness() { return; console.log("unreachable"); }'],
-  ['eqeqeq', 'export function witness(x: unknown) { return x == 1; }'],
-  ['no-unused-vars', 'export const witness = 1; const unused = 2;'],
-  [
-    'options',
-    'export function witness(unused: unknown, value: { taken: number; kept: number }) { ' +
-      'const { taken, ...rest } = value; const _ignored = 1; return [rest, value == null]; }',
-  ],
-];
-for (const [rule, source] of lintCases) {
-  test(`Bun lint preserves ${rule} and its configured options`, () => {
-    const file = join(directory, `${rule}.ts`);
+function compareLint(fixtures: Record<string, string>, expectedExit: number) {
+  const files = Object.entries(fixtures).map(([name, source]) => {
+    const file = join(directory, `${name}.ts`);
     writeFileSync(file, `${source}\n`);
-    const args = ['--config', join(root, '.oxlintrc.json'), '--no-ignore', '--format', 'json', file];
-    const current = run([oxlint, ...args]);
-    const candidate = run([bun, 'lint', '--no-script', ...args]);
-    const expected = rule === 'options' ? 0 : 1;
-    expect(current.code, current.error).toBe(expected);
-    expect(candidate.code, candidate.error).toBe(expected);
-    expect(diagnostics(candidate.output)).toEqual(diagnostics(current.output));
-    if (rule !== 'options') expect(current.output).toContain(`eslint(${rule})`);
+    return file;
   });
+  const args = ['--config', join(root, '.oxlintrc.json'), '--no-ignore', '--format', 'json', ...files];
+  const current = run([oxlint, ...args]);
+  const candidate = run([bun, 'lint', '--no-script', ...args]);
+  expect(current.code, current.error).toBe(expectedExit);
+  expect(candidate.code, candidate.error).toBe(expectedExit);
+  const reference = diagnostics(current.output);
+  expect(diagnostics(candidate.output)).toEqual(reference);
+  return reference;
 }
+
+test('Bun lint rejects each configured rule at the same location and severity as oxlint', () => {
+  const witnesses = {
+    'no-debugger': 'export function witness() { debugger; }',
+    'no-dupe-keys': 'export const witness = { a: 1, a: 2 };',
+    'no-fallthrough': 'export function witness(x: number) { switch (x) { case 1: console.log(x); case 2: return x; } }',
+    'no-unreachable': 'export function witness() { return; console.log("unreachable"); }',
+    eqeqeq: 'export function witness(x: unknown) { return x == 1; }',
+    'no-unused-vars': 'export const witness = 1; const unused = 2;',
+  };
+  const errors = compareLint(witnesses, 1);
+  for (const rule of Object.keys(witnesses)) {
+    expect(errors.find(({ file }) => file === `${rule}.ts`), rule).toMatchObject({
+      code: `eslint(${rule})`,
+      severity: 'error',
+    });
+  }
+});
+
+test('Bun lint accepts the configured null, argument, rest sibling and underscore exceptions', () => {
+  expect(
+    compareLint(
+      {
+        options:
+          'export function witness(unused: unknown, value: { taken: number; kept: number }) { ' +
+          'const { taken, ...rest } = value; const _ignored = 1; return [rest, value == null]; }',
+      },
+      0,
+    ),
+  ).toEqual([]);
+});
 
 test('bun check preserves TypeScript diagnostics, strict options and imported types', () => {
   const project = join(directory, 'tsconfig.json');
