@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { fromPlainText } from '@rezics/document';
+import { documentText, fromPlainText } from '@rezics/document';
 import { createBoardEffect } from '../../src/content/board-projection.ts';
 import { createReportEffect } from '../../src/content/report-effect.ts';
 import { processBoardWatchNoticePage } from '../../src/content/board-watch-notices.ts';
@@ -95,7 +95,8 @@ test('a Realm owns its publication pins, slow mode and opening watches', async (
       return result.rows;
     }
 
-    const first = await opening('A new discussion in the Realm');
+    const firstText = 'A new discussion in the Realm';
+    const first = await opening(firstText);
     expect(await notices(first.firstPost.id)).toEqual([]);
     await world.checked('PUT', watch, setWatching, 200, readerOptions);
     const second = await opening('Another discussion in the Realm');
@@ -191,7 +192,7 @@ test('a Realm owns its publication pins, slow mode and opening watches', async (
     const reading = await world.checked('GET', readingPath, undefined, 200);
     expect(reading.thread.id).toBe(first.id);
     expect(reading.thread.firstPost.id).toBe(first.firstPost.id);
-    expect(reading.thread.firstPost.body).toBeDefined();
+    expect(documentText(reading.thread.firstPost.body)).toBe(firstText);
     expect(reading.documentMedia).toMatchObject({ state: 'available' });
     expect(reading).toHaveProperty('mentions');
     expect(reading).toHaveProperty('conversationActivity');
@@ -203,6 +204,7 @@ test('a Realm owns its publication pins, slow mode and opening watches', async (
     expect(await world.checked('POST', advicePath, input, 200)).toEqual({ state: 'stale' });
     const reopened = await world.checked('GET', readingPath, undefined, 200);
     expect(reopened.thread.firstPost.id).toBe(first.firstPost.id);
+    expect(documentText(reopened.thread.firstPost.body)).toBe(firstText);
 
     await world.checked('PUT', slow, { intervalSeconds: 45 }, 403, readerOptions);
     await seedGovernanceAuthority(world.db.pool, routeOf(placeId)!, placeId, reader.accountId, ['moderation:takedown']);
