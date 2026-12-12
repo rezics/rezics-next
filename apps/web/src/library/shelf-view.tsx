@@ -541,13 +541,14 @@ function GridView({ controls, size }: { controls: Controls; size: ShelfSize }) {
                 <>
                   <ShelfSelectionControl label={title.text} selection={selection} className="mx-auto w-fit" />
                   <ShelfEntryIdentity entry={entry} controls={controls} includeType />
+                  {progress ? notes : null}
                   {readEntry ? <div className="mt-2 flex justify-center">{readEntry}</div> : null}
                 </>
               }
               {...(progress ? { progress } : {})}
               {...(status ? { status: { label: status, ...(statusHref ? { href: statusHref } : {}) } } : {})}
               menuTrigger={<ItemMenuTriggerSlot />}
-              {...(notes ? (progress ? { meta: notes } : { state: notes }) : {})}
+              {...(!progress && notes ? { state: notes } : {})}
             />
           </EntryMenu>
         );

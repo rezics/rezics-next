@@ -10,7 +10,7 @@ import { feedConversationActivity, formatConversationReplyCount } from '../../th
 import { homeFeedDestination, homeFeedTitle } from '../pages/home-feed-destination';
 import type { FeedItem } from '../pages/home-feed-read';
 import type { FeedItemPresentation } from './feed-results';
-import { FeedCardAttribution, FeedImageNotice } from './card-attribution';
+import { FeedCardAccount, FeedCardAttribution, FeedImageNotice } from './card-attribution';
 import {
   FeedCardContext,
   FeedCardParentContext,
@@ -54,7 +54,7 @@ export function homeFeedItemPresentation(
       : null;
   const kind = feedCardKind(item);
   const conversation = kind === 'discussion' || kind === 'review' || kind === 'reply';
-  const visual = FeedCardVisual({ item, title, href, locale });
+  const visual = FeedCardVisual({ item, title });
   const parentContext = 'parentContext' in summary ? summary.parentContext : undefined;
   const parent = parentContext?.kind === 'reply' ? parentContext.parent : undefined;
   const parentKey = [
@@ -86,12 +86,12 @@ export function homeFeedItemPresentation(
     context: (
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <FeedCardContext item={item} kind={kind} locale={locale} />
-        {conversation && <FeedCardAttribution item={item} kind={kind} locale={locale} />}
+        {conversation && <FeedCardAttribution item={item} locale={locale} />}
       </div>
     ),
     metadata: (
       <>
-        {kind === 'account' && <FeedCardAttribution item={item} kind={kind} locale={locale} />}
+        {kind === 'account' && <FeedCardAccount item={item} locale={locale} />}
         {publicOwner && <HomePublicOwnerContext item={item} locale={locale} />}
         {progress && (
           <span className="font-medium text-foreground tabular-nums" data-feed-progress>

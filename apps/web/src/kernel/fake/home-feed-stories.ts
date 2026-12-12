@@ -117,7 +117,7 @@ function readingPage(
 ): FeedPage {
   const votes = (targetId: string, upvote: number, downvote: number) => ({
     target: { targetKind: 'subject' as const, targetId },
-    counts: { state: 'available' as const, values: { upvote, downvote }, asOf: null },
+    counts: { state: 'available' as const, values: { upvote, ...(downvote ? { downvote } : {}) }, asOf: null },
     ...(personal
       ? { viewer: { state: 'available' as const, kind: null }, action: 'allowed' as const }
       : { action: 'sign_in' as const }),
@@ -128,7 +128,7 @@ function readingPage(
       id: `discovery:semantic:${id}`,
       source: 'discovery',
       occurredAt: null,
-      key: { owner: 'semantic', kind: summary.type, route: 0, id },
+      key: { owner: 'semantic', kind: summary.type, route: Number.parseInt(id.slice(24, 28), 16), id },
       summary: {
         ...summary,
         subjectReactions: id === bookShort.id ? votes(id, 3, 0) : votes(id, 17, 2),
@@ -279,7 +279,7 @@ export function homeFeedStoryPage(
   const discovery: FeedItem = {
     id: `semantic:${first.id}`,
     source: 'discovery',
-    key: { owner: 'semantic', kind: first.type, route: 4660, id: first.id },
+    key: { owner: 'semantic', kind: first.type, route: Number.parseInt(first.id.slice(24, 28), 16), id: first.id },
     occurredAt: null,
     summary: { id: first.id, type: first.type, types: [first.type], label, creativeWork: true, cover: null },
     destination: { kind: 'subject', id: first.id, title: label.value },
@@ -300,7 +300,12 @@ export function homeFeedStoryPage(
   const continued: FeedItem = {
     id: `continue:${subjectId}`,
     source: 'continue',
-    key: { owner: 'semantic', kind: continuedSummary.type, route: 4660, id: subjectId },
+    key: {
+      owner: 'semantic',
+      kind: continuedSummary.type,
+      route: Number.parseInt(subjectId.slice(24, 28), 16),
+      id: subjectId,
+    },
     occurredAt: session.startedAt,
     summary: continuedSummary,
     destination: { kind: 'subject', id: subjectId, title: continuedSummary.label.value },

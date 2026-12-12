@@ -128,7 +128,7 @@ export function HomeFeedActions({
     reactionsAsOf,
     hasReactionFreshness,
   });
-  const reactionStatus = homeFeedReactionStatus(item, reaction);
+  const reactionStatus = busy ? undefined : homeFeedReactionStatus(item, reaction);
   return (
     <FeedActionBar
       locale={locale}

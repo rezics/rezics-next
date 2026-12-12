@@ -31,10 +31,8 @@ const journey: Story['play'] = async ({ canvasElement }) => {
   await pageReady({ canvasElement });
   await within(canvasElement).findByRole('heading', { name: 'Mira Okabe' });
   const work = canvasElement.querySelector<HTMLElement>('[data-feed-card-kind="work"]')!.closest('li')!;
-  const links = within(work).getAllByRole('link');
-  links[0]!.focus();
-  await userEvent.tab();
-  await expect(links[1]).toHaveFocus();
+  const primary = within(work).getByRole('link', { name: within(work).getByRole('heading').textContent! });
+  primary.focus();
   await userEvent.tab();
   await expect(work.querySelector('[data-slot="feed-card-menu"] button')).toHaveFocus();
   const discussion = canvasElement.querySelector<HTMLElement>('[data-feed-card-kind="discussion"]')!.closest('li')!;

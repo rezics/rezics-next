@@ -105,33 +105,19 @@ export const feedCardLinkClassName =
   'inline-flex max-w-full items-center gap-2 [overflow-wrap:anywhere] text-foreground underline-offset-4 hover:underline ' +
   'focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/30';
 
-/** One supplied cover or avatar. No collage or image lookup. */
-export function FeedCardVisual({
-  item,
-  title,
-  href,
-  locale,
-}: {
-  item: FeedItem;
-  title: string;
-  href: string | undefined;
-  locale: string;
-}): ReactNode | undefined {
+// The stretched row link owns the image hit area. A withheld image keeps its own reveal button.
+export function FeedCardVisual({ item, title }: { item: FeedItem; title: string }): ReactNode {
   const summary = item.summary;
-  const options = { locale: locale as Locale };
-  let visual: ReactNode;
   if ('label' in summary) {
     const cover = coverOf(summary);
-    visual = (
-      <div className="w-22 sm:w-28 md:w-32">
+    return (
+      <div className="pointer-events-none w-22 sm:w-28 md:w-32 [&_button]:pointer-events-auto">
         <Cover subject={coverSubject(summary.id, title, summary)} cover={cover} size="fill" src={coverSrc} decorative />
       </div>
     );
-    // A withheld Cover owns its reveal button; it cannot be nested in a link.
-    if (cover?.withheld) return visual;
   } else if ('avatar' in summary) {
-    visual = (
-      <div className="w-16 overflow-hidden rounded-full sm:w-20">
+    return (
+      <div className="pointer-events-none w-16 overflow-hidden rounded-full sm:w-20 [&_button]:pointer-events-auto">
         <Cover
           subject={{ id: summary.id, title, types: [] }}
           cover={summary.avatar ? { ...summary.avatar, variants: [...summary.avatar.variants] } : null}
@@ -149,8 +135,11 @@ export function FeedCardVisual({
     if (!collection) return undefined;
     const cover = collection.cover;
     const kind = collection.presentationKindSource === 'owner' ? collection.presentationKind : null;
-    visual = (
-      <div className="w-22 sm:w-28 md:w-32" data-collection-cover-source={collection.coverSource}>
+    return (
+      <div
+        className="pointer-events-none w-22 sm:w-28 md:w-32 [&_button]:pointer-events-auto"
+        data-collection-cover-source={collection.coverSource}
+      >
         <Cover
           subject={{ id: summary.id, title, types: kind ? [kind] : [] }}
           cover={cover ? { ...cover, variants: [...cover.variants] } : null}
@@ -161,13 +150,6 @@ export function FeedCardVisual({
       </div>
     );
   }
-  return href ? (
-    <a href={href} aria-label={m.home_card_open({ title }, options)} className={feedCardLinkClassName}>
-      {visual}
-    </a>
-  ) : (
-    visual
-  );
 }
 
 /** The summary supplies plain text, not a document or permission to fetch one. */

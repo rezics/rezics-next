@@ -172,7 +172,7 @@ export function interfaceDiscussionFeed() {
       kind: thread.kind,
       title: thread.title,
       createdAt: thread.createdAt,
-      author,
+      author: { displayName: author.displayName, handle: author.handle, avatar: author.avatar },
       excerpt: 'Which translation would you read again?',
       reactionTarget: target,
       ...voteSummary(thread.id, true),

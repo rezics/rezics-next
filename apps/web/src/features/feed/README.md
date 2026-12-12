@@ -279,8 +279,8 @@ and four in a two-by-two grid. Additional photos are counted on the last tile. E
 
 ## Reading a mixed Home card
 
-Decision: the title is Home's only stretched primary link. Supplied visual, context and native action links remain
-independent and usable above that link. Human kind/source labels describe only disclosed context. Text-only
+The title and decorative cover or avatar share one stretched link and one keyboard stop.
+Reveal controls and secondary destinations stay above the link. Human kind/source labels describe only disclosed context. Text-only
 discussions have no blank visual column, and missing images never create fabricated content; the shared cover/avatar
 placeholder retains its explicit absence meaning. Home adds no resting border, divider or card background.
 Subject and supplied Collection covers use 88 px on phone, 112 px at the small breakpoint and 128 px on desktop.
@@ -290,8 +290,8 @@ Account avatars use 64 px on phone and 80 px on desktop. The supplied images kee
 Put author and creation date above the post title. Keep source accessible. A work groups its progress and
 current reader’s score beside its title. The action row holds commands and counts that describe those commands.
 The bookmark carries saved state and opens the Library destination. No card adds a personal lookup or writer.
-Keep the title, visual, author, reviewed Subject, verified identity and required attribution links independently
-operable. Long labels wrap.
+Keep the author, reviewed Subject, verified identity and required attribution links independently operable.
+Long labels wrap.
 
 Decision: Home shows only available review citations and admitted parent data; withheld context stays generic,
 removed parents keep only their admitted post anchor, and spoiler excerpts wait for explicit reveal.
@@ -319,8 +319,9 @@ Decision: signed-in Home Thread/Post reactions require native per-row action adv
 
 - Content supplies author and excerpt on its installed thread/post summary. The current FeedAuthor has no deletion
   discriminator: web cannot distinguish deleted from unknown when no identity is delivered.
-- Semantic summaries supply kind, selected label and cover, but no work credits, publication time, excerpt, ratings
-  or endorsement counts. Those remain unavailable until supplied by the native feed contract.
+- Semantic summaries supply kind, selected label and cover. The feed adds subject reaction counts when available.
+  Current reader scores come from the personal page projection. A pending page change disables commands and
+  retires personal data. Explain a failed read only once the replacement has settled.
 - Search's current Review summary supplies author name/handle, excerpt and optional reviewed Subject. It supplies no
   avatar or rating; Home does not infer either fact or fetch the Subject separately.
 

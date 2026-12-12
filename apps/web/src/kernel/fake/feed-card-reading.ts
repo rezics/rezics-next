@@ -49,7 +49,7 @@ export function cardReadingItems(page: FeedPage, long = false): FeedItem[] {
   const account: FeedItem = {
     id: `discovery:accounts:${accountId}`,
     source: 'discovery',
-    key: { owner: 'accounts', kind: 'account', route: 0, id: accountId },
+    key: { owner: 'accounts', kind: 'account', route: Number.parseInt(accountId.slice(24, 28), 16), id: accountId },
     occurredAt: null,
     summary: {
       id: accountId,

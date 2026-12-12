@@ -10,7 +10,7 @@ import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import type { FeedItem } from '../pages/home-feed-read';
 import { homeFollowingCollectionCover } from '../pages/home-feed-destination';
-import { feedCardLinkClassName, type FeedCardKind } from './card-presentation';
+import { feedCardLinkClassName } from './card-presentation';
 
 /** An explicit UTC zone keeps server and client rendering stable across midnight. */
 export function feedCardTime(value: string | null | undefined, locale: string): { value: string; text: string } | null {
@@ -308,13 +308,16 @@ export function PublicReplyParent({
   );
 }
 
-function FeedCardAccount({ item, locale }: { item: FeedItem; locale: string }) {
+export function FeedCardAccount({ item, locale }: { item: FeedItem; locale: string }) {
   const summary = item.summary;
   if (!('displayName' in summary)) return null;
+  const handle =
+    summary.handle && summary.displayName && summary.displayName !== `@${summary.handle}` ? summary.handle : null;
+  if (!handle && summary.accountKind !== 'organization' && !summary.automated && !summary.verifiedAgent) return null;
   const options = { locale: locale as Locale };
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1" data-feed-card-account>
-      {summary.handle ? <bdi>@{summary.handle}</bdi> : null}
+      {handle ? <bdi>@{handle}</bdi> : null}
       {summary.accountKind === 'organization' ? <span>{m.home_card_organization({}, options)}</span> : null}
       {summary.automated ? <span>{m.home_card_automated({}, options)}</span> : null}
       {summary.verifiedAgent ? (
@@ -329,15 +332,13 @@ function FeedCardAccount({ item, locale }: { item: FeedItem; locale: string }) {
   );
 }
 
-export function FeedCardAttribution({ item, kind, locale }: { item: FeedItem; kind: FeedCardKind; locale: string }) {
+export function FeedCardAttribution({ item, locale }: { item: FeedItem; locale: string }) {
   const summary = item.summary;
   const time = 'createdAt' in summary ? feedCardTime(summary.createdAt, locale) : null;
-  const content = kind === 'discussion' || kind === 'reply' || kind === 'review';
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 empty:hidden" data-feed-card-attribution>
-      {content ? <FeedCardAuthor item={item} locale={locale} /> : null}
-      {kind === 'account' ? <FeedCardAccount item={item} locale={locale} /> : null}
-      {content && time ? (
+      <FeedCardAuthor item={item} locale={locale} />
+      {time ? (
         <time data-feed-card-time="created" dateTime={time.value} title={fullDateTime(time.value, locale)}>
           {time.text}
         </time>

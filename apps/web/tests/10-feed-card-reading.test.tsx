@@ -115,6 +115,7 @@ test('each mixed-feed kind preserves source, occurrence, identity, preview and e
       expect(row.querySelectorAll('h2')).toHaveLength(1);
       const primary = row.querySelector('a[data-slot="list-row-link"]') ?? row.querySelector('a');
       expect(primary?.getAttribute('href')).toBe(homeFeedDestination(item, locale));
+      expect(row.querySelector('[data-content-item-slot="visual"] a')).toBeNull();
       expect(row.querySelectorAll('time').length).toBeLessThanOrEqual(1);
       expect(row.querySelector('time')?.getAttribute('datetime') ?? null).toBe(
         'createdAt' in item.summary ? item.summary.createdAt : null,
@@ -237,7 +238,14 @@ test('only the creation date appears beside the author, with no feed or missing 
 test('missing account and reviewed-Subject targets stay unlinked while native Realm keeps its address', () => {
   const items = preparedFeedCardReading();
   const account = items[5]!;
-  if ('handle' in account.summary) account.summary.handle = null;
+  if ('handle' in account.summary) {
+    account.summary.displayName = null;
+    const profile = render([account]);
+    expect(profile.document.querySelector('h2')?.textContent).toBe('@mira');
+    expect(profile.document.querySelector('[data-feed-card-account]')).toBeNull();
+    profile.happyDOM.abort();
+    account.summary.handle = null;
+  }
   const space = items[6]!;
   const review = items[3]!;
   if ('subject' in review.summary) delete review.summary.subject;
@@ -246,7 +254,6 @@ test('missing account and reviewed-Subject targets stay unlinked while native Re
   const window = render([account, space, review, subject]);
   const rows = [...window.document.querySelectorAll('li[data-feed-id]')];
   expect(homeFeedDestination(account, 'en')).toBeUndefined();
-  expect(rows[0]!.querySelector('[data-content-item-slot="visual"] a')).toBeNull();
   expect(rows[0]!.querySelector('a[aria-labelledby]')).toBeNull();
   expect(homeFeedDestination(space, 'en')).toBe('/en/realms/by-address/little-prince-readers');
   expect(rows[1]!.querySelector('a')?.getAttribute('href')).toBe('/en/realms/by-address/little-prince-readers');
@@ -312,6 +319,10 @@ test('1, 10 and 20 rows perform no reads and keep bounded supplied images, title
   const unsafe = render([work]);
   expect(unsafe.document.querySelector('[data-cover-credit] a')).toBeNull();
   expect(unsafe.document.body.innerHTML).not.toContain('javascript:');
+  work.summary.cover.credit = { ...work.summary.cover.credit, license: 'CC0-1.0', obligations: [] };
+  const optional = render([work]);
+  expect(optional.document.querySelector('[data-cover-credit]')).toBeNull();
+  optional.happyDOM.abort();
   work.summary.cover = null;
   const retired = render([work]);
   expect(retired.document.body.innerHTML).not.toContain('prepared-image');

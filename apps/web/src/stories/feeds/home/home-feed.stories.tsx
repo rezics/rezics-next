@@ -44,6 +44,7 @@ async function advanceHome(canvasElement: HTMLElement) {
     await expect(next).toHaveTextContent(m.home_feed_loading());
     await expect(canvasElement.querySelector('[data-home-feed-state]')).toHaveAttribute('aria-busy', 'true');
     await expect(canvasElement.querySelector('[data-slot="home-work-library-score"]')).toBeNull();
+    await expect(canvas.queryAllByText(m.feed_action_votes_unavailable())).toHaveLength(0);
     await expect(canvas.queryByRole('link', { name: m.collection_viewer_heading() })).toBeNull();
     await waitFor(() => expect(canvasElement.querySelector('[data-slot="loading-feedback"]')).toBeVisible());
     await expect(
