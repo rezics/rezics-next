@@ -104,6 +104,7 @@ const resolutionSchema = v.strictObject({
 type CatalogueResource = ReturnType<KernelClient['hostedCatalogues']>;
 type OccurrenceResource = ReturnType<CatalogueResource['occurrences']>;
 export type HostedRevision = NonNullable<Awaited<ReturnType<CatalogueResource['get']>>['data']>;
+type CatalogueRevision = HostedRevision & { hasPublicOpening?: true };
 export type HostedPage = NonNullable<Awaited<ReturnType<CatalogueResource['children']['get']>>['data']>;
 export type HostedMetadata = NonNullable<Awaited<ReturnType<OccurrenceResource['metadata']['get']>>['data']>;
 export type HostedResolution = NonNullable<Awaited<ReturnType<OccurrenceResource['get']>>['data']>;
@@ -148,7 +149,7 @@ export type HostedQuery = Readonly<{
 export type HostedCatalogueApi = Readonly<{
   languages?(id: string, occurrenceId: string, query: HostedQuery): Promise<HostedRead<HostedLanguagePage>>;
   body?(id: string, occurrenceId: string, query: HostedQuery): Promise<HostedRead<HostedBodyResolution>>;
-  catalogue(id: string, query: HostedQuery & { includeTitle?: '1' }): Promise<HostedRead<HostedRevision>>;
+  catalogue(id: string, query: HostedQuery & { includeTitle?: '1' }): Promise<HostedRead<CatalogueRevision>>;
   children(id: string, query: HostedQuery): Promise<HostedRead<HostedPage>>;
   outline?(id: string, query: Pick<HostedQuery, 'kind' | 'revisionId' | 'limit'>): Promise<HostedRead<HostedPage>>;
   metadata(id: string, occurrenceId: string, query: HostedQuery): Promise<HostedRead<HostedMetadata>>;
@@ -172,8 +173,8 @@ export function createHostedCatalogueApi(
     fetch: { signal, cache: 'no-store', redirect: 'manual' } as const,
   };
   async function read<T>(
-    operation: () => Promise<{ status: number; error: unknown; data: unknown }>,
-    decode: (data: unknown) => T | null,
+    operation: () => Promise<{ status: number; error: unknown; data: unknown; response?: Response }>,
+    decode: (data: unknown, response?: Response) => T | null,
   ): Promise<HostedRead<T>> {
     try {
       signal.throwIfAborted();
@@ -184,16 +185,12 @@ export function createHostedCatalogueApi(
       if (status === 404) return { state: 'not-found' };
       if (status === 400 || status === 412) return { state: 'changed' };
       if (status !== 200 || result.error) return { state: 'unavailable' };
-      const value = decode(result.data);
+      const value = decode(result.data, result.response);
       return value === null ? { state: 'unavailable' } : { state: 'ready', value };
     } catch (error) {
       return { state: isPlatformClosedError(error) ? 'denied' : 'unavailable' };
     }
   }
-  const decodeRevision = (data: unknown): HostedRevision | null => {
-    const result = v.safeParse(revisionSchema, data);
-    return result.success ? result.output : null;
-  };
   const validRow = (row: HostedOccurrence, catalogueId: string) =>
     row.kind !== 'chapter' || row.availability !== 'available' || chapterTargetInBook(row.target, catalogueId);
   const decodePage = (data: unknown): HostedPage | null => {
@@ -237,7 +234,27 @@ export function createHostedCatalogueApi(
           return result.success && validRow(result.output.occurrence, id) ? result.output : null;
         },
       ),
-    catalogue: (id, query) => read(() => client.hostedCatalogues({ id }).get({ ...options, query }), decodeRevision),
+    catalogue: (id, query) =>
+      read<CatalogueRevision>(
+        () => client.hostedCatalogues({ id }).get({ ...options, query }),
+        (data, response) => {
+          const result = v.safeParse(revisionSchema, data);
+          if (!result.success) return null;
+          const revision = result.output;
+          // Only the current publication's title read can advertise an original opening.
+          if (
+            query.kind === 'publication' &&
+            query.includeTitle === '1' &&
+            query.revisionId === undefined &&
+            revision.catalogueId === id &&
+            revision.kind === 'publication' &&
+            revision.sourceRevisionId !== null &&
+            v.is(hostedId, response?.headers.get('rezics-manuscript-opening'))
+          )
+            return { ...revision, hasPublicOpening: true };
+          return revision;
+        },
+      ),
     children: (id, query) =>
       read(() => client.hostedCatalogues({ id }).children.get({ ...options, query }), decodePage),
     outline: (id, query) => read(() => client.hostedCatalogues({ id }).outline.get({ ...options, query }), decodePage),
