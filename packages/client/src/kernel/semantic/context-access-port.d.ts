@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import type { AuthoritativeTime, CommandAuthorization, CommandTransaction } from '../command/command.ts';
+import type { RelationRange } from './relation-receiver-coverage.ts';
 export { CONTEXT_GLOBAL_ID } from './context-literals.ts';
 export type ContextQueryClient = Pick<PoolClient, 'query'>;
 /** Installed Access object; composition binds the native evaluator. */
@@ -128,6 +129,11 @@ export type ContextAccessPort = Readonly<{
         verify(context: ContextPublicEligibilityVerify<E>): Promise<boolean>;
     }): unknown;
     readAccount(client: ContextQueryClient, route: number, accountId: string): Promise<ContextAccountSnapshot | null>;
+    /** Only a native owner with the Context, its current custodian and the receiver on one snapshot. */
+    readRelationContext?(client: ContextQueryClient, id: string, range: Readonly<RelationRange>): Promise<{
+        defaults: Record<string, 'inherit' | 'suppress'>;
+        pending: boolean;
+    } | null>;
     requestInvalid(): Error;
     notFound(): Error;
     lifecycleDenied(): Error;

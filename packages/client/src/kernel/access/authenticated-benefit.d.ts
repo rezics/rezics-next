@@ -62,6 +62,8 @@ export type ContentPostBuyerFactReader = (input: Readonly<{
     time: AuthoritativeTime;
     deadline: number;
 }>) => Promise<ContentPostBuyerFact | null>;
+export declare function withPostListingBuyerPlan<T>(time: AuthoritativeTime, read: () => Promise<T>): Promise<T>;
+export declare function usesPostListingBuyerPlan(time: AuthoritativeTime): boolean;
 /** Internal native issuer; Commerce supplies a validated current exact entitlement binding. */
 export declare function createContentEditionBuyerFact(input: ContentEditionBuyerFactInput): ContentEditionBuyerFact;
 /** Internal native issuer; Commerce supplies the stable Post key, without a revision selector. */

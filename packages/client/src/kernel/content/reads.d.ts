@@ -24,6 +24,8 @@ export type RealmDisclosureScope = {
     associationCheck?: Promise<boolean>;
     accessCheck?: Promise<boolean>;
 };
+/** Reuse only the wire statement on each physical connection. Do not retain clients or results. */
+export declare function withReadingPagePlans<T>(pool: Pool, run: () => Promise<T>): Promise<T>;
 /** Server-owned work between initial and final disclosure, without changing the published reader port. */
 export declare function withThreadReadAdmission<T>(beforeFinal: () => Promise<void>, read: () => Promise<T>): Promise<T>;
 /** Share one containing-Realm proof across the thread and post checks in a disclosure. */

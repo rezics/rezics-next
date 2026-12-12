@@ -14,6 +14,16 @@ export declare function readRealmSettingsHead(client: Parameters<typeof read.run
 export declare function readRealm(deps: Pick<RealmDependencies, 'pool' | 'access'> & Partial<CommunityAmbient>, actor: Actor, realmId: string, context: {
     deadline: number;
 }): Promise<RealmView | null>;
+/** The selected reader needs only the authorized identity and its lifecycle.
+ * The publication owner supplies the final authorized title after its own fence. */
+export declare function readRealmAnchor(deps: Pick<RealmDependencies, 'pool' | 'access'> & Partial<CommunityAmbient>, actor: Actor, realmId: string, context: {
+    deadline: number;
+}): Promise<Readonly<{
+    realmId: string;
+    contextId: string | null;
+    headRevisionId: string;
+    realmVersion: string;
+}> | null>;
 /** Boolean Realm-read checks conceal eligibility not_found as a closed miss. */
 export declare function allowRealmRead(check: AccessCheck, client: AccessClient, time?: AuthoritativeTime): Promise<boolean>;
 export declare function realmReadEligibility(identity: Resource): ResourceEligibility;

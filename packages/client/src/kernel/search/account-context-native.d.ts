@@ -2,6 +2,7 @@ import type { Pool } from 'pg';
 type AccountContextDependencies = Readonly<{
     pool: Pool;
     deadline: number;
+    coLocatedHomes?: true;
 }>;
 type Account = {
     id: string;

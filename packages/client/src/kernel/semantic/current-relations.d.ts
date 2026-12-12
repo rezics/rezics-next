@@ -11,6 +11,28 @@ export type GlobalRelationPreview = {
     order_key: string;
 };
 export declare function publicGlobalRelationPreviewSql(): string;
+export declare const publicBookHolders: {
+    sql: string;
+    load: (client: import("pg").PoolClient, keys: readonly {
+        ordinal: number;
+        subject_id: string;
+    }[]) => Promise<Map<number, import("./subject-reading-application.ts").SubjectReadRow[]>>;
+    properties: (client: import("pg").PoolClient, rows: import("./subject-reading-application.ts").SubjectReadRow[], id: string, scalars: readonly string[], relations: readonly string[]) => {
+        views: Map<string, {
+            facts: FactRow[];
+            resolution?: 'unresolved' | 'suppressed';
+        }>;
+        previews: {
+            property: string;
+            slot: string;
+            statement: string;
+            target: string | null;
+            external: string | null;
+            value: 'value' | 'somevalue' | 'novalue';
+            order_key: string;
+        }[];
+    } | undefined;
+};
 /** Keep native compact provenance on the preview read's transaction only. */
 export declare function readGlobalRelationPreviews(client: CommandTransaction, input: Parameters<typeof globalLinkPreviews.run>[1]): Promise<GlobalRelationPreview[]>;
 export type CurrentRelationCandidate = {

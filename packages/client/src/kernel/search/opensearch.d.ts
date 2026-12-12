@@ -27,6 +27,8 @@ export type SearchRequestOptions = {
 export type OpenSearch = {
     /** The app's OpenSearch distribution checks each shard and the current index within one Book PIT request. */
     boundBookPit?: true;
+    /** Single-node native reader comparison. Each serving claim still owns its own observation. */
+    discoveryReaderLease?: true;
     request<T = unknown>(method: 'GET' | 'PUT' | 'POST' | 'DELETE' | 'HEAD', path: string, body?: unknown, options?: SearchRequestOptions): Promise<{
         status: number;
         body: T;
@@ -64,6 +66,7 @@ export declare class OpenSearchResponseTooLargeError extends SearchUnavailableEr
 export declare function parseOpenSearchJson(text: string): unknown;
 export declare function createOpenSearch(url: string, options?: {
     boundBookPit?: true;
+    discoveryReaderLease?: true;
     timeoutMs?: number;
     /** Internal tests may only lower the hard ceiling. */ maxResponseBytes?: number;
 }): OpenSearch;
