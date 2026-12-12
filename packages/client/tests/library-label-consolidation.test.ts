@@ -1,5 +1,5 @@
 import { expect, expectTypeOf, test } from 'bun:test';
-import { createKernelClient } from '../src/index.ts';
+import { recordingClient } from './recording-client.ts';
 
 test('typed label consolidation calls preserve review evidence and retry the selected item', async () => {
   const sourceLabelId = '019a1b2c-3d4e-7f00-8a00-000000000001';
@@ -46,18 +46,7 @@ test('typed label consolidation calls preserve review evidence and retry the sel
     result,
     result,
   ];
-  const requests: { method: string; path: string; body: unknown }[] = [];
-  const client = createKernelClient('https://kernel.test', {
-    fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
-      const request = new Request(input, init);
-      requests.push({
-        method: request.method,
-        path: new URL(request.url).pathname,
-        body: request.body === null ? null : await request.json(),
-      });
-      return Response.json(replies.shift());
-    }) as typeof fetch,
-  });
+  const { client, sent } = recordingClient(replies.map((reply) => Response.json(reply)));
   const options = { headers: { 'idempotency-key': 'label-consolidation' } };
 
   const label = client.libraryLabels({ id: sourceLabelId });
@@ -101,7 +90,7 @@ test('typed label consolidation calls preserve review evidence and retry the sel
     expectTypeOf(result.data.items[0]?.selected?.revision).toEqualTypeOf<number | undefined>();
   }
 
-  expect(requests.map(({ method, path }) => [method, path])).toEqual([
+  expect(sent.map(({ method, url }) => [method, new URL(url).pathname])).toEqual([
     ['POST', `/v1/libraryLabels/${sourceLabelId}:reviewConsolidation`],
     ['POST', `/v1/libraryLabels/${sourceLabelId}:confirmConsolidation`],
     ['POST', `/v1/libraryLabels/${sourceLabelId}:applyConsolidation`],
@@ -109,7 +98,7 @@ test('typed label consolidation calls preserve review evidence and retry the sel
     ['POST', `/v1/libraryLabels/${sourceLabelId}:cancelConsolidation`],
     ['GET', `/v1/libraryLabels/${sourceLabelId}/consolidations/${confirmationId}`],
   ]);
-  expect(requests[1]!.body).toEqual(reviewEvidence);
-  expect(requests[3]!.body).toEqual({ confirmationId, item: 9 });
+  expect(await sent[1]!.json()).toEqual(reviewEvidence);
+  expect(await sent[3]!.json()).toEqual({ confirmationId, item: 9 });
   expect(finalResult.data).toEqual(result);
 });

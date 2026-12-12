@@ -1,6 +1,6 @@
 import { expect, expectTypeOf, test } from 'bun:test';
+import { json, recordingClient } from './recording-client.ts';
 import {
-  createKernelClient,
   zoneCollections,
   zoneReadPage,
   zoneSubjects,
@@ -14,15 +14,7 @@ const ORIGIN = 'https://kernel.test';
 const ZONE_ID = '019a1b2c-3d4e-7f00-8a00-000000000001';
 const COLLECTION_ID = '019a1b2c-3d4e-7f00-8a00-000000000002';
 
-function response(status: number, body: unknown) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': status < 400 ? 'application/json' : 'application/problem+json' },
-  });
-}
-
 test('the installed Zone namespace receives a native Collection page envelope', async () => {
-  const sent: Request[] = [];
   const page: ZoneCollectionsPage = {
     collections: [
       {
@@ -44,12 +36,7 @@ test('the installed Zone namespace receives a native Collection page envelope', 
     ],
     next: null,
   };
-  const client = createKernelClient(ORIGIN, {
-    fetch: (async (input, init) => {
-      sent.push(new Request(input, init));
-      return response(200, page);
-    }) as typeof fetch,
-  });
+  const { client, sent } = recordingClient([json(200, page)]);
   const query: ZoneCollectionsQuery = { limit: '1' };
   const result = await zoneCollections(client, ZONE_ID).get({ query });
 
@@ -64,7 +51,6 @@ test('the installed Zone namespace receives a native Collection page envelope', 
 });
 
 test('native Zone refusals remain errors and an invalid bearer is sent without anonymous downgrade', async () => {
-  const sent: Request[] = [];
   const refused = {
     type: 'https://rezics.com/problems/invalid_credentials',
     title: 'Invalid Credentials',
@@ -74,13 +60,7 @@ test('native Zone refusals remain errors and an invalid bearer is sent without a
     effect_status: 'not_applicable',
     request_id: '019a1b2c-3d4e-7f00-8a00-0000000000ff',
   };
-  const client = createKernelClient(ORIGIN, {
-    headers: { authorization: 'Bearer revoked' },
-    fetch: (async (input, init) => {
-      sent.push(new Request(input, init));
-      return response(401, refused);
-    }) as typeof fetch,
-  });
+  const { client, sent } = recordingClient([json(401, refused)], { headers: { authorization: 'Bearer revoked' } });
   const result = await zoneCollections(client, ZONE_ID).get();
 
   expect(sent[0]!.headers.get('authorization')).toBe('Bearer revoked');
@@ -90,7 +70,6 @@ test('native Zone refusals remain errors and an invalid bearer is sent without a
 });
 
 test('the installed Zone namespace receives native page composition and subject-list envelopes', async () => {
-  const sent: Request[] = [];
   const page: ZoneSubjectListPage = {
     subjects: [
       {
@@ -109,14 +88,7 @@ test('the installed Zone namespace receives native page composition and subject-
     ],
     next: null,
   };
-  const client = createKernelClient(ORIGIN, {
-    fetch: (async (input, init) => {
-      sent.push(new Request(input, init));
-      const url = String(input instanceof Request ? input.url : input);
-      if (url.includes(':readPage')) return response(202, { next: 'opaque-progress' });
-      return response(200, page);
-    }) as typeof fetch,
-  });
+  const { client, sent } = recordingClient([json(200, page), json(202, { next: 'opaque-progress' })]);
   const listed = await zoneSubjects(client, ZONE_ID).get({ query: { limit: '20' } });
   const prepared = await zoneReadPage(client, ZONE_ID).post({ target: { route: '' } });
   expect(sent.map(({ url, method }) => [url, method])).toEqual([

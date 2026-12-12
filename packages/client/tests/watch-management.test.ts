@@ -1,11 +1,6 @@
 import { expect, expectTypeOf, test } from 'bun:test';
-import {
-  createKernelClient,
-  type KernelClient,
-  type WatchManagementItem,
-  type WatchManagementKind,
-  type WatchManagementPage,
-} from '../src/index.ts';
+import { recordingClient } from './recording-client.ts';
+import type { KernelClient, WatchManagementItem, WatchManagementKind, WatchManagementPage } from '../src/index.ts';
 
 type Inventory = ReturnType<KernelClient['accounts']>['watches'];
 expectTypeOf<Awaited<ReturnType<Inventory['get']>>['data']>().toEqualTypeOf<WatchManagementPage | null>();
@@ -119,13 +114,7 @@ test('installed watch inventory preserves sparse cursors, unavailable retry and 
     Response.json(watchPage),
     Response.json({ watching: false, revision: 4 }),
   ];
-  const sent: Request[] = [];
-  const client = createKernelClient('https://kernel.test', {
-    fetch: (async (input, init) => {
-      sent.push(new Request(input, init));
-      return answers.shift()!;
-    }) as typeof fetch,
-  });
+  const { client, sent } = recordingClient(answers, { headers: { authorization: 'Bearer owner-token' } });
   const inventory = client.accounts({ accountId }).watches;
   const query = { kind: 'thread' as const, limit: 1 };
   const first = await inventory.get({ query });
@@ -135,9 +124,7 @@ test('installed watch inventory preserves sparse cursors, unavailable retry and 
   expect((await inventory.get(resumed)).data).toEqual(threadPage);
   expect(sent[1]!.url).toBe(sent[2]!.url);
   expect(new URL(sent[2]!.url).searchParams.get('cursor')).toBe(first.data!.next);
-  expect(threadPage.items.map((item) => item.state)).toEqual(['available', 'unavailable']);
   expect((await inventory.get({ query: { kind: 'publication', limit: 2 } })).data).toEqual(publicationPage);
-  expect(publicationPage.items.map((item) => item.state)).toEqual(['available', 'unavailable']);
   const remove = client.accounts({ accountId }).watches({ watchId: removedId });
   const removeOptions = {
     query: { kind: 'publication' as const },
@@ -174,39 +161,5 @@ test('installed watch inventory preserves sparse cursors, unavailable retry and 
   }
   expect(await sent[7]!.clone().json()).toEqual({ watching: false, expectedRevision: 3 });
   expect(sent[7]!.headers.get('idempotency-key')).toBe(JSON.stringify(watchKey));
-});
-
-test('installed client default authorization remains on the typed watch wire', async () => {
-  const accountId = '019a1b2c-3d4e-7f00-8a00-000000000001';
-  const watchId = '019a1b2c-3d4e-7f00-8a00-000000000002';
-  const sent: Request[] = [];
-  const client = createKernelClient('https://kernel.test', {
-    headers: { authorization: 'Bearer owner-token' },
-    fetch: (async (input, init) => {
-      sent.push(new Request(input, init));
-      if (sent.length === 1)
-        return Response.json({
-          viewer: { state: 'current', accountId },
-          actions: { remove: 'available' },
-          items: [],
-          next: null,
-        });
-      return Response.json({ removed: true });
-    }) as typeof fetch,
-  });
-  const inventory = client.accounts({ accountId }).watches;
-  expect((await inventory.get({ query: { kind: 'thread', limit: 20 } })).status).toBe(200);
-  expect(
-    (
-      await inventory({ watchId }).delete(
-        { expectedRevision: 1 },
-        { query: { kind: 'thread' }, headers: { 'idempotency-key': '"retry-key"' } },
-      )
-    ).status,
-  ).toBe(200);
-  expect(sent.map((request) => request.headers.get('authorization'))).toEqual([
-    'Bearer owner-token',
-    'Bearer owner-token',
-  ]);
-  expect(sent[1]!.headers.get('idempotency-key')).toBe('"retry-key"');
+  for (const request of sent) expect(request.headers.get('authorization')).toBe('Bearer owner-token');
 });

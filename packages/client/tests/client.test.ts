@@ -1,6 +1,6 @@
 import { expect, expectTypeOf, test } from 'bun:test';
+import { json, recordingClient } from './recording-client.ts';
 import {
-  createKernelClient,
   reviewedPersonRequests,
   identityOperationLocation,
   identityOperationId,
@@ -45,33 +45,8 @@ const subject = {
   statements: {},
 };
 
-type Sent = { url: string; method: string; headers: Headers; body: string | null };
-
-/** A fetch that records each request and answers with the next of `answers`. */
-function kernel(answers: (() => Response)[]) {
-  const sent: Sent[] = [];
-  const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    const request = new Request(input, init);
-    sent.push({
-      url: request.url,
-      method: request.method,
-      headers: request.headers,
-      body: request.body === null ? null : await request.text(),
-    });
-    return answers.shift()!();
-  }) as typeof globalThis.fetch;
-  return { sent, fetch };
-}
-
-const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
-  new Response(JSON.stringify(body), {
-    status,
-    headers: { 'content-type': status < 400 ? 'application/json' : 'application/problem+json', ...headers },
-  });
-
 test('a subject read answers like an Eden Treaty call, with the JSON as the kernel sent it', async () => {
-  const { sent, fetch } = kernel([() => json(200, { subject, account: null, summary: null, related: {} })]);
-  const client = createKernelClient(ORIGIN, { fetch });
+  const { sent, client } = recordingClient([json(200, { subject, account: null, summary: null, related: {} })]);
   const { data, error, status } = await client.subjects({ id: ID }).get();
   expect(sent.map(({ url, method }) => [url, method])).toEqual([[`${ORIGIN}/v1/subjects/${ID}`, 'GET']]);
   expect(status).toBe(200);
@@ -104,8 +79,7 @@ test('the mounted page response retains native stream and viewer variants', asyn
       actions: [{ action: 'statement:propose', operationId: 'propose', state: 'denied' }],
     },
   ];
-  const { fetch, sent } = kernel(responses.map((body) => () => json(200, body)));
-  const client = createKernelClient(ORIGIN, { fetch });
+  const { sent, client } = recordingClient(responses.map((body) => json(200, body)));
   for (const expected of responses) {
     const result = await client.pages.$read.post({ target: { subject: ID }, languages: ['en'] });
     if (result.error) throw result.error;
@@ -131,27 +105,24 @@ test('a problem is the error value and no data', async () => {
     effect_status: 'not_applicable',
     request_id: '019a1b2c-3d4e-7f00-8a00-0000000000ff',
   };
-  const { fetch } = kernel([() => json(404, problem)]);
-  const { data, error, status } = await createKernelClient(ORIGIN, { fetch }).subjects({ id: ID }).get();
+  const { client } = recordingClient([json(404, problem)]);
+  const { data, error, status } = await client.subjects({ id: ID }).get();
   expect(status).toBe(404);
   expect(data).toBeNull();
   expect(error).toMatchObject({ status: 404, value: problem });
 });
 
 test('the client sends back the session token the kernel last gave it', async () => {
-  const { sent, fetch } = kernel([
-    () => json(200, { subject, summary: null, related: {} }, { [SESSION_HEADER]: 'first' }),
-    () => json(200, { subject, summary: null, related: {} }),
-    () => json(200, { subject, summary: null, related: {} }, { [SESSION_HEADER]: 'second' }),
-    () => json(200, { subject, summary: null, related: {} }),
-  ]);
   const tokens: string[] = [];
-  const client = createKernelClient(ORIGIN, {
-    fetch,
-    headers: { authorization: 'Bearer reader' },
-    session: 'earlier',
-    onSession: (token) => tokens.push(token),
-  });
+  const { sent, client } = recordingClient(
+    [
+      json(200, { subject, summary: null, related: {} }, { [SESSION_HEADER]: 'first' }),
+      json(200, { subject, summary: null, related: {} }),
+      json(200, { subject, summary: null, related: {} }, { [SESSION_HEADER]: 'second' }),
+      json(200, { subject, summary: null, related: {} }),
+    ],
+    { headers: { authorization: 'Bearer reader' }, session: 'earlier', onSession: (token) => tokens.push(token) },
+  );
   for (let n = 0; n < 4; n++) await client.subjects({ id: ID }).get();
   expect(SESSION_HEADER).toBe('rezics-session-token');
   expect(sent.map(({ headers }) => headers.get(SESSION_HEADER))).toEqual(['earlier', 'first', 'first', 'second']);
@@ -160,14 +131,15 @@ test('the client sends back the session token the kernel last gave it', async ()
 });
 
 test("a create sends its idempotency key and JSON body, as the kernel's route types require", async () => {
-  const { sent, fetch } = kernel([() => json(201, { subject }, { location: `/v1/subjects/${ID}` })]);
-  const client: KernelClient = createKernelClient(ORIGIN, { fetch });
+  const { sent, client } = recordingClient([json(201, { subject }, { location: `/v1/subjects/${ID}` })]);
   const body = { type: 'schema:Book', labels: { en: '1984' } };
   const { data, status } = await client.subjects.post(body, { headers: { 'idempotency-key': '"k-1"' } });
   expect(status).toBe(201);
   expect(data?.subject.id).toBe(ID);
   expect(sent).toHaveLength(1);
-  expect(sent[0]).toMatchObject({ url: `${ORIGIN}/v1/subjects`, method: 'POST', body: JSON.stringify(body) });
+  expect(sent[0]!.url).toBe(`${ORIGIN}/v1/subjects`);
+  expect(sent[0]!.method).toBe('POST');
+  expect(await sent[0]!.text()).toBe(JSON.stringify(body));
   expect(sent[0]!.headers.get('idempotency-key')).toBe('"k-1"');
   expect(sent[0]!.headers.get('content-type')).toBe('application/json');
 });
@@ -203,19 +175,14 @@ test('activation transport preserves progress and retries an unknown intent with
     request_id: ID,
   };
   const privateHeaders = { 'cache-control': 'private, no-store' };
-  const { fetch, sent } = kernel(
-    cases.flatMap(([, body], index) => [
-      () => json(503, problem, { ...privateHeaders, [SESSION_HEADER]: `retry-${index}` }),
-      () => json(200, body, privateHeaders),
-    ]),
-  );
   const tokens: string[] = [];
-  const client = createKernelClient(ORIGIN, {
-    fetch,
-    headers: { authorization: 'Bearer author' },
-    session: 'initial',
-    onSession: (token) => tokens.push(token),
-  });
+  const { sent, client } = recordingClient(
+    cases.flatMap(([, body], index) => [
+      json(503, problem, { ...privateHeaders, [SESSION_HEADER]: `retry-${index}` }),
+      json(200, body, privateHeaders),
+    ]),
+    { headers: { authorization: 'Bearer author' }, session: 'initial', onSession: (token) => tokens.push(token) },
+  );
   const stage = client.hostedCatalogues({ id: ID }).publicationPreparations({ stageId: progress.stageId });
   for (const [index, [method, expected]] of cases.entries()) {
     const body = {};
@@ -234,11 +201,11 @@ test('activation transport preserves progress and retries an unknown intent with
     expect(retry.response.headers.get('cache-control')).toBe('private, no-store');
     const requests = sent.slice(-2);
     for (const request of requests) {
-      expect(request).toMatchObject({
-        url: `${ORIGIN}/v1/hostedCatalogues/${ID}/publicationPreparations/${progress.stageId}:${method.slice(1)}`,
-        method: 'POST',
-        body: '{}',
-      });
+      expect(request.url).toBe(
+        `${ORIGIN}/v1/hostedCatalogues/${ID}/publicationPreparations/${progress.stageId}:${method.slice(1)}`,
+      );
+      expect(request.method).toBe('POST');
+      expect(await request.text()).toBe('{}');
       expect(request.headers.get('authorization')).toBe('Bearer author');
       expect(request.headers.get('idempotency-key')).toBe(key);
     }
@@ -251,12 +218,11 @@ test('activation transport preserves progress and retries an unknown intent with
 });
 
 test('the derived subjects group keeps native counts and routes contributed by other modules', async () => {
-  const { sent, fetch } = kernel([
-    () => json(200, { content: null }, { [SESSION_HEADER]: 'count-read' }),
-    () => json(200, { counts: [{ kind: 'like', count: 2 }] }),
-    () => json(200, { subject, account: null, summary: null, related: {} }),
+  const { sent, client } = recordingClient([
+    json(200, { content: null }, { [SESSION_HEADER]: 'count-read' }),
+    json(200, { counts: [{ kind: 'like', count: 2 }] }),
+    json(200, { subject, account: null, summary: null, related: {} }),
   ]);
-  const client = createKernelClient(ORIGIN, { fetch });
   const subjects: KernelSubjectsClient = client.subjects;
   const counts = await subjects({ id: ID }).counts.get();
   expect(counts.data).toEqual({ content: null });
@@ -270,8 +236,7 @@ test('the derived subjects group keeps native counts and routes contributed by o
 });
 
 test('the generated account client reads the Inbox and unread summary', async () => {
-  const { sent, fetch } = kernel([() => json(200, { items: [], next: null }), () => json(200, { unread: 0 })]);
-  const client = createKernelClient(ORIGIN, { fetch });
+  const { sent, client } = recordingClient([json(200, { items: [], next: null }), json(200, { unread: 0 })]);
   const inbox = await client.accounts({ accountId: ID }).notifications.get();
   const unread = await client.accounts({ accountId: ID }).notifications.count.get();
   const page: NoticeInboxPage = inbox.data!;
@@ -287,25 +252,21 @@ test('the generated account client reads the Inbox and unread summary', async ()
 
 test('profile and managed-account readers expose the mounted account responses', async () => {
   const organizationAccount = { id: `${ID}-org`, kind: 'organization', handle: 'club', displayName: 'Club' } as const;
-  const { sent, fetch } = kernel([
-    () => json(200, { profile: { avatar: null } }),
-    () =>
-      json(200, {
-        account: { id: ID, kind: 'actor', handle: 'reader', displayName: 'Reader' },
-        organizations: {
-          state: 'ready',
-          items: [{ account: organizationAccount, role: 'owner' }],
-          next: null,
-        },
-        responsibilities: {
-          items: [
-            { reservationId: `${ID}-reservation`, accountId: ID, account: organizationAccount, state: 'current' },
-          ],
-          next: null,
-        },
-      }),
+  const { sent, client } = recordingClient([
+    json(200, { profile: { avatar: null } }),
+    json(200, {
+      account: { id: ID, kind: 'actor', handle: 'reader', displayName: 'Reader' },
+      organizations: {
+        state: 'ready',
+        items: [{ account: organizationAccount, role: 'owner' }],
+        next: null,
+      },
+      responsibilities: {
+        items: [{ reservationId: `${ID}-reservation`, accountId: ID, account: organizationAccount, state: 'current' }],
+        next: null,
+      },
+    }),
   ]);
-  const client = createKernelClient(ORIGIN, { fetch });
   const profile = await client.accounts({ accountId: ID }).profile.get();
   const managed = await client.me.managedAccounts.get({ query: { organizationsCursor: 'selected-page' } });
   const accountProfile: AccountProfile = profile.data!.profile;
@@ -329,15 +290,6 @@ test('profile and managed-account readers expose the mounted account responses',
   ]);
 });
 
-test('the same proxy rewrites a custom method and retains viewer headers', async () => {
-  const { sent, fetch } = kernel([() => json(200, { redirect: { from: ID, to: ID } })]);
-  const client = createKernelClient(ORIGIN, { fetch, session: 'viewer' });
-  await client.subjects.$merge.post({ subjects: [ID] }, { headers: { 'idempotency-key': '"merge"' } });
-  expect(sent[0]!.url).toBe(`${ORIGIN}/v1/subjects:merge`);
-  expect(sent[0]!.headers.get(SESSION_HEADER)).toBe('viewer');
-  expect(sent[0]!.headers.get('idempotency-key')).toBe('"merge"');
-});
-
 test('reviewed Person requests use native evidence query and preserve ordered decimal identity', async () => {
   const endpoint = {
     subject: ID,
@@ -354,28 +306,35 @@ test('reviewed Person requests use native evidence query and preserve ordered de
     subjects: [ID, other.subject],
     expectedIdentity: { endpoints: [endpoint, other] },
   };
-  const remote = kernel([
-    () => json(200, { subject, reviewedIdentity: endpoint }),
-    () => json(202, { operation: { id: ID } }, { Location: `/v1/subjectIdentityOperations/${ID}` }),
-    () => json(200, { operation: { id: ID, done: false } }),
-  ]);
-  const client = createKernelClient(ORIGIN, { fetch: remote.fetch });
+  const { sent, client } = recordingClient(
+    [
+      json(200, { subject, reviewedIdentity: endpoint }),
+      json(202, { operation: { id: ID } }, { Location: `/v1/subjectIdentityOperations/${ID}` }),
+      json(200, { operation: { id: ID, done: false } }),
+    ],
+    { session: 'viewer' },
+  );
   const reviewed = reviewedPersonRequests(client);
   const read = await reviewed.read(ID, endpoint);
   expect(read.data).toMatchObject({ reviewedIdentity: { securityRevision: endpoint.securityRevision } });
-  expect(new URL(remote.sent[0]!.url).searchParams.get('reviewIdentitySource')).toBe('bangumi');
-  expect(new URL(remote.sent[0]!.url).searchParams.get('reviewIdentityExternalId')).toBe('person:123');
-  expect(new URL(remote.sent[0]!.url).searchParams.get('includeViewerActions')).toBe('true');
+  expect(new URL(sent[0]!.url).searchParams.get('reviewIdentitySource')).toBe('bangumi');
+  expect(new URL(sent[0]!.url).searchParams.get('reviewIdentityExternalId')).toBe('person:123');
+  expect(new URL(sent[0]!.url).searchParams.get('includeViewerActions')).toBe('true');
   const admitted = await reviewed.merge(body, { headers: { 'idempotency-key': '"review"' } });
   expect(admitted.status).toBe(202);
   expect(admitted.data?.operation.id).toBe(ID);
   expect(identityOperationLocation(admitted.response.headers, ID)).toBe(`/v1/subjectIdentityOperations/${ID}`);
   const pending = await reviewed.operationAt(`/v1/subjectIdentityOperations/${ID}`);
   expect(pending.data?.operation).toEqual({ id: ID, done: false });
-  expect(remote.sent[2]!.url).toBe(`${ORIGIN}/v1/subjectIdentityOperations/${ID}`);
+  expect(sent[2]!.url).toBe(`${ORIGIN}/v1/subjectIdentityOperations/${ID}`);
   expect(identityOperationId(`/v1/subjectIdentityOperations/${ID}`)).toBe(ID);
   expect(() => identityOperationLocation(new Headers(), ID)).toThrow('Invalid native identity admission');
-  expect(JSON.parse(remote.sent[1]!.body!)).toEqual(body);
+  expect(sent[0]!.redirect).toBe('manual');
+  expect(sent[1]!.url).toBe(`${ORIGIN}/v1/subjects:merge`);
+  expect(sent[1]!.method).toBe('POST');
+  expect(sent[1]!.headers.get(SESSION_HEADER)).toBe('viewer');
+  expect(sent[1]!.headers.get('idempotency-key')).toBe('"review"');
+  expect(await sent[1]!.json()).toEqual(body);
   expect(isReviewedPersonEndpoint(endpoint)).toBe(true);
   expect(isReviewedPersonEndpoint({ ...endpoint, securityRevision: '0' })).toBe(true);
   for (const securityRevision of ['00', '01', '-1', '0\n'])
@@ -419,28 +378,27 @@ test('reviewed Person evidence accepts exactly the four source keys with their i
       expectedIdentity: { endpoints: [{ ...endpoints[3], subject: OTHER }, endpoints[1]] },
     }),
   ).toThrow(TypeError);
-  const remote = kernel([() => json(200, { subject, reviewedIdentity: null })]);
-  await reviewedPersonRequests(createKernelClient(ORIGIN, { fetch: remote.fetch })).read(ID, claims[3]);
-  expect(new URL(remote.sent[0]!.url).searchParams.get('reviewIdentitySource')).toBe('vndb_cross_media');
-  expect(new URL(remote.sent[0]!.url).searchParams.get('reviewIdentityExternalId')).toBe('s123');
+  const { sent, client } = recordingClient([json(200, { subject, reviewedIdentity: null })]);
+  await reviewedPersonRequests(client).read(ID, claims[3]);
+  expect(new URL(sent[0]!.url).searchParams.get('reviewIdentitySource')).toBe('vndb_cross_media');
+  expect(new URL(sent[0]!.url).searchParams.get('reviewIdentityExternalId')).toBe('s123');
 });
 
 test('installed identity operation poll types distinguish pending from published results', async () => {
   type Admission = NonNullable<Awaited<ReturnType<KernelClient['subjects']['$merge']['post']>>['data']>;
   expectTypeOf<SubjectIdentityOperationAdmission>().toEqualTypeOf<Admission>();
   const OTHER = '019a1b2c-3d4e-7f00-8a00-000000000002';
-  const remote = kernel([
-    () => json(200, { operation: { id: ID, done: false } }),
-    () =>
-      json(200, {
-        operation: {
-          id: ID,
-          done: true,
-          result: { survivor: ID, redirected: OTHER, revision: 2 },
-        },
-      }),
+  const { sent, client } = recordingClient([
+    json(200, { operation: { id: ID, done: false } }),
+    json(200, {
+      operation: {
+        id: ID,
+        done: true,
+        result: { survivor: ID, redirected: OTHER, revision: 2 },
+      },
+    }),
   ]);
-  const reviewed = reviewedPersonRequests(createKernelClient(ORIGIN, { fetch: remote.fetch }));
+  const reviewed = reviewedPersonRequests(client);
   const pending = await reviewed.operation(ID);
   expect(pending.status).toBe(200);
   expect(pending.data?.operation).toEqual({ id: ID, done: false });
@@ -452,7 +410,7 @@ test('installed identity operation poll types distinguish pending from published
     done: true,
     result: { survivor: ID, redirected: OTHER, revision: 2 },
   });
-  expect(remote.sent.map((row) => row.url)).toEqual([
+  expect(sent.map((row) => row.url)).toEqual([
     `${ORIGIN}/v1/subjectIdentityOperations/${ID}`,
     `${ORIGIN}/v1/subjectIdentityOperations/${ID}`,
   ]);

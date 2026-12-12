@@ -1,5 +1,5 @@
 import { expect, expectTypeOf, test } from 'bun:test';
-import { createKernelClient } from '../src/index.ts';
+import { recordingClient } from './recording-client.ts';
 
 test.each(['text', 'envelope'])('generated archive %s upload sends the reviewed revision', async (format) => {
   const id = '019a1b2c-3d4e-7f00-8a00-000000000001';
@@ -9,7 +9,6 @@ test.each(['text', 'envelope'])('generated archive %s upload sends the reviewed 
     status: 'acknowledged',
     result: { effect: 'label.create', labelId, revision: 1 },
   };
-  const requests: { method: string; path: string; body: string }[] = [];
   const replies: unknown[] = [
     { uploadId: id, state: 'ready', rows: 1, recordBytes: 20, coverage: [], createdAt: '', expiresAt: '' },
     {
@@ -22,16 +21,7 @@ test.each(['text', 'envelope'])('generated archive %s upload sends the reviewed 
     { uploadId: id, reviewed: [{ ordinal: 0, status: 'create', reviewRevision: 2 }] },
     { uploadId: id, applied: [acknowledged] },
   ];
-  const client = createKernelClient('https://kernel.test', {
-    fetch: Object.assign(
-      async (input: RequestInfo | URL, init?: RequestInit) => {
-        const request = new Request(input, init);
-        requests.push({ method: request.method, path: new URL(request.url).pathname, body: await request.text() });
-        return Response.json(replies.shift());
-      },
-      { preconnect: fetch.preconnect },
-    ),
-  });
+  const { client, sent } = recordingClient(replies.map((reply) => Response.json(reply)));
   const archive = { manifest: { version: 2 }, records: [{ section: 'labels', normalized_name: 'chosen' }] };
   expectTypeOf<Parameters<typeof client.libraryArchiveMerges.post>[0]>().toEqualTypeOf<
     string | Blob | { manifest: Record<string, unknown>; records: Record<string, unknown>[] }
@@ -62,18 +52,13 @@ test.each(['text', 'envelope'])('generated archive %s upload sends the reviewed 
     items: [{ ordinal: reviewed.ordinal, reviewRevision: reviewed.reviewRevision }],
   });
   expect(apply.data?.applied).toEqual([acknowledged]);
-  expect(requests[0]?.body).toBe(format === 'text' ? raw : JSON.stringify(archive));
-  expect(requests[1]?.path).toBe(`/v1/libraryArchiveMerges/${id}/preview`);
-  expect(requests.slice(2)).toEqual([
-    {
-      method: 'PATCH',
-      path: `/v1/libraryArchiveMerges/${id}/review`,
-      body: JSON.stringify({ items: [{ ordinal: 0, kind: 'label', target: { mode: 'create' } }] }),
-    },
-    {
-      method: 'POST',
-      path: `/v1/libraryArchiveMerges/${id}/apply`,
-      body: JSON.stringify({ items: [{ ordinal: 0, reviewRevision: 2 }] }),
-    },
+  expect(await sent[0]?.text()).toBe(format === 'text' ? raw : JSON.stringify(archive));
+  expect(sent.map(({ method, url }) => [method, new URL(url).pathname])).toEqual([
+    ['POST', '/v1/libraryArchiveMerges'],
+    ['GET', `/v1/libraryArchiveMerges/${id}/preview`],
+    ['PATCH', `/v1/libraryArchiveMerges/${id}/review`],
+    ['POST', `/v1/libraryArchiveMerges/${id}/apply`],
   ]);
+  expect(await sent[2]!.json()).toEqual({ items: [{ ordinal: 0, kind: 'label', target: { mode: 'create' } }] });
+  expect(await sent[3]!.json()).toEqual({ items: [{ ordinal: 0, reviewRevision: 2 }] });
 });

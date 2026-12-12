@@ -52,10 +52,9 @@ test('published watch selection, removal and publication-place CAS inputs remain
     schema: { enum: ['discussion', 'review'] },
   });
   const read = place.get.responses['200'].content['application/json'].schema;
-  expect(read.required).toEqual(['placeId', 'accountId', 'viewer', 'actions', 'source']);
-  expect(read.properties.viewer.required).toEqual(['state', 'watching', 'revision']);
-  expect(place.put.requestBody.content['application/json'].schema).toMatchObject({
-    additionalProperties: false,
-    required: ['watching', 'expectedRevision'],
-  });
+  expect(read.required.toSorted()).toEqual(['accountId', 'actions', 'placeId', 'source', 'viewer']);
+  expect(read.properties.viewer.required.toSorted()).toEqual(['revision', 'state', 'watching']);
+  const update = place.put.requestBody.content['application/json'].schema;
+  expect(update.additionalProperties).toBe(false);
+  expect(update.required.toSorted()).toEqual(['expectedRevision', 'watching']);
 });
