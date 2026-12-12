@@ -1,7 +1,6 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
-import postInverse from '../../src/access/permission-post-inverse.sql';
 import counts from '../../src/content/reaction-count-page.sql';
 import chain from '../../src/content/read-chain.sql';
 import slots from '../../src/content/reaction-viewer.sql';
@@ -163,10 +162,8 @@ test('readers can find an edited reply and confirm a vote before a paused relay 
             expect(current.value?.replies.items).toHaveLength(20);
             // Two list observations, each with initial and final proofs for all 21 selected posts.
             expect(buyerReads).toBe(84);
-            expect(trace.records.filter(({ statement }) => statement === postInverse.sql)).toHaveLength(84);
           }
           if (op === 'reading-guest') {
-            expect(trace.records.some(({ statement }) => statement === postInverse.sql)).toBe(false);
             expect(current.value?.replies.items).toHaveLength(20);
             expect(buyerReads).toBe(0);
           }

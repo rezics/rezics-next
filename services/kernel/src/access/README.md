@@ -1795,14 +1795,6 @@ The evidence deadline guards elapsed time on the database clock only. That time 
 
 Permission preparation keeps its database-time observation. The final anonymous read with a configured clock uses the current ACL formula to check the database deadline. The formula's cost is covered by `test/access/growth-permission.test.ts`.
 
-For a selected Post with its own public-floor verifier, a direct human account and an existing
-authoritative T, [the account inverse](permission-post-inverse.sql) also samples the database
-clock. This happens independently for each Post after releasing its buyer snapshot. Debit all
-elapsed time through the inverse response from the original wall deadline. The complete coverage
-point, both full membership ranges and every later role and resource check remain required.
-Delegation, automated accounts, commands, metered and compiled plans, shared preparations and
-resource pages use their existing observations.
-
 ### Resource pages
 
 `resourceAuthorizationPage({access, actor, action, context, anchor})` authorizes one action for

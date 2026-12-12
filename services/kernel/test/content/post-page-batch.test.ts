@@ -3,7 +3,6 @@ import { fromPlainText } from '@rezics/document';
 import { routeOf } from '../../src/route/route.ts';
 import { AccessUnavailableError } from '../../src/access/unavailable.ts';
 import permission from '../../src/access/permission-check.sql';
-import postInverse from '../../src/access/permission-post-inverse.sql';
 import counts from '../../src/content/reaction-count-page.sql';
 import {
   listThreadPosts,
@@ -219,19 +218,6 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
       const buyers = trace.records.filter(({ statement }) => statement.includes("content_post->'benefit'"));
       // Only selected posts receive a buyer probe. Both off-page parents need ordinary, independent access.
       expect(buyers).toHaveLength(6);
-      const inverses = trace.records.filter(({ statement }) => statement === postInverse.sql);
-      expect(inverses).toHaveLength(6);
-      // These nested selections prepare serially. Every selected buyer releases
-      // before the corresponding inverse, including the three retained checks.
-      for (const [index, buyer] of buyers.entries()) {
-        const end = trace.records.indexOf(inverses[index]!);
-        const begin = trace.records.indexOf(buyer);
-        expect(end).toBeGreaterThan(begin);
-        expect(trace.records.slice(begin + 1, end).some(
-          (record) => record.connectionId === buyer.connectionId && record.statement === 'COMMIT',
-        )).toBe(true);
-        if (buyers[index + 1]) expect(end).toBeLessThan(trace.records.indexOf(buyers[index + 1]!));
-      }
       for (const buyer of buyers) {
         const commands = trace.records.filter(
           ({ connectionId, statement }) =>
@@ -278,45 +264,6 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
           statement === revisions.sql && parameters[revisions.params.indexOf('include_body')] === true,
       );
       expect(bodyBatches).toHaveLength(2);
-      // Withdraw just the final selected Post's inverse coverage after its
-      // purchase read. Restore it before all later authorization work.
-      const match = { statement: postInverse.sql, occurrence: 6 };
-      const entering = trace.hold(match, 'before');
-      const heldInverse = trace.hold(match, 'after');
-      const setCoverage = (complete: boolean) =>
-        pool.query('UPDATE access.account SET membership_inverse_complete=$3 WHERE route=$1 AND account_id=$2', [
-          routeOf(world.other.accountId), world.other.accountId, complete,
-        ]);
-      const losing = read();
-      const endedEarly = losing.then(() => {
-        throw new Error('Retained Post returned before its inverse');
-      });
-      try {
-        await Promise.race([entering.entered, endedEarly]);
-        await setCoverage(false);
-        entering.release();
-        await Promise.race([heldInverse.entered, endedEarly]);
-      } finally {
-        entering.release();
-        try {
-          await setCoverage(true);
-        } finally {
-          heldInverse.release();
-          await losing.catch(() => {});
-        }
-      }
-      const concealedPost = await losing;
-      expect(concealedPost.response.status, concealedPost.text).toBe(200);
-      expect(concealedPost.value?.posts).toMatchObject([firstChild, secondChild]);
-      expect(concealedPost.text).not.toContain(free.id);
-      trace.armFault({
-        match: { statement: postInverse.sql, occurrence: 6 },
-        boundary: 'before',
-        error: new AccessUnavailableError('overloaded'),
-      });
-      const failedInverse = await read();
-      expect(failedInverse.response.status, failedInverse.text).toBe(503);
-      expect(failedInverse.value).not.toHaveProperty('posts');
       trace.armFault({
         match: { statement: buyers[0]!.statement },
         boundary: 'before',

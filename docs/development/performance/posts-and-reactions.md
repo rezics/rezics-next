@@ -419,6 +419,42 @@ changed authorization, or no sustained solo benefit. The [reducer](models/thread
 charges from the common due time for simultaneous readers. These small samples describe this
 offer, without establishing a population tail or the 250 ms target.
 
+### What still costs time for a signed reader?
+
+A `mxk4mz4m-4df9710d` completed the independent F2 fixture, even though Character checks
+in that job failed. The four balanced orders covered 20 SQL traces, 144 solo visits and 160
+simultaneous visits. All matched the requested bodies. The last arm also sampled the
+database deadline with each target's complete membership inverse after its Commerce read.
+This saves one checkout per signed buyer without sharing permission evidence.
+
+| Arm | Member SQL | Solo member ms | Four simultaneous members ms | Simultaneous guest ms | Late guests |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original | 1,169 | 578/680/680 | 671/731/743 | 251/271/271 | 5/8 |
+| Combined setup | 1,085 | 562/672/672 | 670/744/782 | 232/245/245 | 0/8 |
+| Lone listing | 1,085 | 477/572/572 | 627/799/801 | 206/290/290 | 2/8 |
+| Inverse sample | 1,001 | 451/549/549 | 645/859/908 | 248/341/341 | 4/8 |
+
+Values are p50/p95/p99. Every arm missed 250 ms on all 12 solo and 32 simultaneous member
+visits and all 12 returns. [Lone preparation](models/lone_visits.csv) won 11/12 solo pairs
+against the original and 12/12 against setup. Each parallel arm dispatched 336 groups of
+three on isolated member visits. On eight common releases, each used 2,688 groups of **one**,
+peaked at five of ten connections and sampled zero waiters. Keep that admission rule.
+The [simultaneous](models/lone_simultaneous.csv) results vary even between arms with identical
+group sizes. They show no evidence of an improved tail under contention.
+
+Withdraw `4078e97bc106f`. Although the sample saved exactly 2,688 checkouts in the shared
+case, [session time](models/lone_resources.csv) grew from 21.28 to 22.48 seconds, and the guest
+lost five of eight comparisons to the lone-listing arm. Do not attribute every increase to
+the sample on this small offer. It failed to earn a rollout.
+
+In the [instrumented member trace](models/lone_cost.csv) with all four changes, 161 serial
+permission decisions cost 207 ms and 52 content chain reads cost 86 ms. At most 34 ms of
+the 542 ms covered by SQL belonged to buyer statements, including overlaps. Eliminating every
+one would leave at least 508 ms covered by SQL in this trace. Prioritize the permission
+and chain owners. Keep access time, separate decisions, disclosure order and immediate
+withdrawal. Reconcile with `thread_preparation.py --clock` and [the interval reducer](models/thread_sql_cost.py).
+The SQL traces are independently instrumented visits, excluded from the timing quantiles.
+
 ### Confirmed reactions across the same visits
 
 The paired [vote and worker counts](models/combined_votes.csv) include 168 correct

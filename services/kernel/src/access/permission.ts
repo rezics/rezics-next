@@ -76,7 +76,6 @@ import { MEMBERSHIP_LIMIT, type MembershipPrincipal } from './membership-inverse
 import { routeOf as readRoute } from '../route/route.ts';
 import { deadlineClient, within } from './deadline.ts';
 import inverseRead from './permission-inverse.sql';
-import postInverseRead from './permission-post-inverse.sql';
 import candidatesRead from './permission-candidates.sql';
 import selfReadDecision from './permission-self-read.sql';
 import selfPreparationRead from './permission-self-preparation.sql';
@@ -156,13 +155,6 @@ function readFormula(client: AccessClient, input: Parameters<typeof permissionRe
 function readInverse(client: AccessClient, input: Parameters<typeof inverseRead.run>[1]) {
   return inverseRead.run(
     preparedStatementClient(client, inverseRead['~standard'].query.text, 'access_permission_inverse_v1'),
-    input,
-  );
-}
-
-function readPostInverse(client: AccessClient, input: Parameters<typeof postInverseRead.run>[1]) {
-  return postInverseRead.run(
-    preparedStatementClient(client, postInverseRead['~standard'].query.text, 'access_permission_post_inverse_v1'),
     input,
   );
 }
@@ -979,41 +971,18 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
         !compiledPermissionChecks.getStore()
           ? subjectDetailHolderPermissionTime(context, actor, resource, deadline, config.clock)
           : undefined;
-      // A direct account reading a selected Post already has the owner's live T.
-      // Its remaining clock operand is PostgreSQL's deadline sample. Read it on
-      // this target's complete, independent inverse after Commerce releases.
-      const clockOnInverse =
-        !!time &&
-        benefit?.kind === 'content-post' &&
-        action === 'post:read' &&
-        actor.kind === 'account' &&
-        actor.requestedBy === null &&
-        account?.operatorAccountId === null &&
-        !!verifyFloor &&
-        !page &&
-        !shared &&
-        !attempt &&
-        !context.work &&
-        !compiledPermissionChecks.getStore();
-      if (clockOnInverse) {
-        const configured = config.clock?.();
-        if (configured && !Number.isFinite(configured.getTime())) throw new TypeError('Invalid command clock');
-      }
-      const recorded = clockOnInverse
-        ? undefined
-        : (shared?.clock ??
-          holderTime ??
-          (selfRead
-            ? await readSelfPreparation(source, resource, config.clock)
-            : await readPermissionTime(source, config.clock, context.work, inverseAccount)));
-      if (!clockOnInverse && !recorded?.databaseAt) return evidence;
-      let clockSample: { databaseAt: string | undefined; observedAt: number } | undefined = recorded;
-      const emptySelfRead = recorded && 'emptyRoles' in recorded && recorded.emptyRoles === true;
-      if (shared && recorded) shared.clock = recorded;
+      const recorded =
+        shared?.clock ??
+        holderTime ??
+        (selfRead
+          ? await readSelfPreparation(source, resource, config.clock)
+          : await readPermissionTime(source, config.clock, context.work, inverseAccount));
+      if (!recorded?.databaseAt) return evidence;
+      const emptySelfRead = 'emptyRoles' in recorded && recorded.emptyRoles === true;
+      if (shared) shared.clock = recorded;
       // Commands prepare after their executor mints T. Negative membership
       // proofs must start at that same T, not at a later preparation clock.
-      const at = time ? authoritativeTimeValue(time) : recorded?.at;
-      if (!at) return evidence;
+      const at = time ? authoritativeTimeValue(time) : recorded.at;
       let principalId: string | null = null;
       let assignmentRoute: number | null = null;
       let assignmentRequestId: string | null = null;
@@ -1114,31 +1083,18 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
         for (const member of members) {
           if (
             member.automated ||
-            (member.accountId === inverseAccount && recorded && 'emptyInverse' in recorded && recorded.emptyInverse)
+            (member.accountId === inverseAccount && 'emptyInverse' in recorded && recorded.emptyInverse)
           )
             continue;
           const inverseInput = { route: routeOf(member.accountId), account_id: member.accountId };
           const rows = await accessCheckout(context.work, () =>
             withPermissionReadConnection(context.pool, deadline, (client) =>
-              accessNativeWork<Awaited<ReturnType<typeof readInverse>>>(
-                context.work,
-                'inverse',
-                inverseInput,
-                { members: 1, groups: MEMBERSHIP_LIMIT },
-                () => (clockOnInverse ? readPostInverse(client, inverseInput) : readInverse(client, inverseInput)),
+              accessNativeWork(context.work, 'inverse', inverseInput, { members: 1, groups: MEMBERSHIP_LIMIT }, () =>
+                readInverse(client, inverseInput),
               ),
             ),
           );
           if (!rows.length || rows.some((r) => r.complete !== true)) return evidence;
-          if (clockOnInverse) {
-            const first = rows[0]!;
-            if (first.accountId !== member.accountId || !('databaseAt' in first) || typeof first.databaseAt !== 'string')
-              return evidence;
-            // Charge checkout and transport against the original deadline. Do
-            // not give the evidence a fresh TTL at the end of the buyer read.
-            requireAccessDeadline(deadline);
-            clockSample = { databaseAt: first.databaseAt, observedAt: Date.now() };
-          }
           const inverse: MembershipPrincipal[] = [];
           for (const row of rows) {
             if (row.kind === null && row.id === null) continue;
@@ -1294,10 +1250,9 @@ export function createAccess(config: PermissionConfig): NativePermissionAccess {
       // at T. The evidence deadline guards elapsed database time: databaseAt plus
       // the budget left when databaseAt was read, compared only with observed_at.
       // The wall-clock check above stays local.
-      if (!clockSample?.databaseAt) return evidence;
-      const origin = Date.parse(clockSample.databaseAt);
+      const origin = Date.parse(recorded.databaseAt);
       if (!Number.isFinite(origin)) return evidence;
-      const databaseDeadline = new Date(origin + Math.max(0, deadline - clockSample.observedAt)).toISOString();
+      const databaseDeadline = new Date(origin + Math.max(0, deadline - recorded.observedAt)).toISOString();
       requireAccessDeadline(deadline);
       if (binding !== bind(actor, action, resource, page)) return evidence;
       prepared.set(evidence, {
