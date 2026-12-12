@@ -92,7 +92,7 @@ function BookRow({
           {book.threadId === null && opening === 'published' ? (
             <a
               className={bookActionClass}
-              href={`${hostedBookHref(book.catalogueId, locale)}?view=opening`}
+              href={hostedBookHref(book.catalogueId, locale, { view: 'opening' })}
               target="_blank"
               rel="noopener"
             >

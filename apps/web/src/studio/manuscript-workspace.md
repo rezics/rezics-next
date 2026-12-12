@@ -40,10 +40,15 @@ saved revision you started from. Copying and saving leave the outline, visibilit
 
 ## Opening visibility and publication
 
-**Book opening** edits the title, opening text, licence and Subject references. **Review visibility** shows the
-saved version and explains the effect of the choice. Publishing the opening can restore access to previously
-eligible releases. To change a published opening, withdraw it first. This suspends public access while retaining
-the draft and releases. Each confirmed visibility decision advances the opening revision. Reopen the Book after
+**Book opening** edits the title, opening text, licence and optional Subject references.
+**Review visibility** shows the saved version and explains the effect of the choice. You can publish
+the opening before releasing a single chapter. In **My Books**, open the published introduction in
+the [public reader](../books/reader/README.md#book-opening) and share that address. Readers can follow
+the references they have permission to see. Private chapter drafts stay in Studio.
+
+To change a published opening, withdraw it first. This suspends public access to the opening and chapters
+while retaining the draft and releases. Each confirmed visibility decision advances the opening revision.
+Publishing the opening again can restore access to previously eligible releases. Reopen the Book after
 changing visibility to continue with Studio’s separate chapter release review.
 
 ## Recovery and private access
