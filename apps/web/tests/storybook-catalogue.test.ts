@@ -272,6 +272,7 @@ describe('Storybook catalogue', () => {
         '/docs/launcher_overview--docs',
         '/story/launcher_library-installed-games--returning-player',
         '/story/launcher_hosts-launcher-package-install-review--changes-ready',
+        '/story/discover-browse-by-type--home',
         '/story/zones-realm-directory--home',
         '/story/zones-zone-directory--home',
         '/story/zones-game--home',

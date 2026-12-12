@@ -73,9 +73,9 @@ export function ContentActionTrigger(props: Omit<ComponentProps<typeof Button>, 
       type="button"
       size="icon-sm"
       variant="ghost"
-      data-slot="content-action-trigger"
       className="rounded-sm bg-transparent shadow-none pointer-coarse:min-h-11 pointer-coarse:size-11"
       {...props}
+      data-slot="content-action-trigger"
     >
       <EllipsisIcon aria-hidden="true" />
     </Button>
