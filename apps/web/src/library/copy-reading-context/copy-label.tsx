@@ -8,7 +8,7 @@ function downloadCopyLabel(copyId: string, identifier: string, title?: string) {
   try {
     link.href = url;
     link.download = `copy-${copyId}.txt`;
-    document.body.append(link);
+    document.body.appendChild(link);
     link.click();
   } finally {
     link.remove();
