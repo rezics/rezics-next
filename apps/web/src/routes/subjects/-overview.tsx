@@ -12,7 +12,7 @@ import { pageRelationProperties, subjectPageTitle, subjectPageType } from '../..
 import { SubjectLink, subjectPageMessages, viewTabLabels } from '../../features/pages/route-support';
 import { SubjectHeaderActions } from '../../features/pages/subject-reactions-view';
 import { subjectHref } from '../../subject/subject-href';
-import { SubjectCandidateCuration } from '../../features/pages/curate-view';
+import { SubjectCandidateCuration } from '../../features/pages/subject-candidate-curation';
 import {
   RatingControlContext,
   RatingsContext,

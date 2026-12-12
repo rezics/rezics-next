@@ -109,23 +109,25 @@ export async function adoptCharacter(
   separateContext = false,
 ) {
   const editor = await stack.authPersona('editor');
-  await grantOrdinaryOwnerActions({
-    accountId: editor.accountId,
-    actions: separateContext ? ['context:create'] : ['realm:create'],
-    async post({ path, body, idempotencyKey }) {
-      const response = await stack.kernel(
-        path,
-        {
-          method: 'POST',
-          headers: headers(idempotencyKey),
-          body: JSON.stringify(body),
-        },
-        'governor',
-      );
-      await response.body?.cancel();
-      return { status: response.status, text: '' };
-    },
-  });
+  // The native editor already has context:create. The first adoption grants realm:create for both Realms.
+  if (!separateContext)
+    await grantOrdinaryOwnerActions({
+      accountId: editor.accountId,
+      actions: ['realm:create'],
+      async post({ path, body, idempotencyKey }) {
+        const response = await stack.kernel(
+          path,
+          {
+            method: 'POST',
+            headers: headers(idempotencyKey),
+            body: JSON.stringify(body),
+          },
+          'governor',
+        );
+        await response.body?.cancel();
+        return { status: response.status, text: '' };
+      },
+    });
   const creator = await stack.authPersona(
     'editor',
     separateContext ? [...publicationScopes, 'context:create'] : publicationScopes,

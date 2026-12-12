@@ -123,7 +123,7 @@ const { contextFixture } = await import('../src/kernel/fake/context-curation');
 const { identifiersProfileFixture, identifiersCandidate } =
   await import('../src/kernel/fake/catalogue-identifiers-profile');
 const { candidateSession } = await import('../src/subject/candidate-lifetime');
-const { SubjectCandidateCuration } = await import('../src/features/pages/curate-view');
+const { SubjectCandidateCuration } = await import('../src/features/pages/subject-candidate-curation');
 const { ContextCurationSession } = await import('../src/features/catalogue/context-curation-session');
 const { IdentifiersProfileSession } = await import('../src/features/catalogue/identifiers-profile-session');
 const { readSubjectCandidates, confirmSubjectCandidate } = await import('../src/features/pages/curate-actions');

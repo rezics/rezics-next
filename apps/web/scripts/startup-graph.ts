@@ -12,6 +12,8 @@ const roots = [
 ] as const;
 
 const groups = {
+  presentationEditor: /\/features\/pages\/curate-view-editor\.tsx$/,
+  candidateReview: /\/subject\/candidate-review\.tsx$/,
   privateDocument: /\/knowledge\/private-page\.tsx$/,
   discoverySlot: /\/knowledge\/discovery-panel\.tsx$/,
   preferredEditor: /\/editor\/preferred-rich-text-editor\.tsx$/,
