@@ -25,6 +25,10 @@ export function scopeAllowance(keys: number, reservationId: string, remaining?: 
     },
   };
 }
+// A valid native operation can outgrow the remainder of a caller's smaller read slot.
+// Malformed receipts and reservations are still contract violations.
+export class ScopeWorkExceededError extends RangeError {}
+
 export class ScopeWork {
   private spent = { ...zeroScopeWork() };
   private readonly root: WorkAllowance;
@@ -41,9 +45,12 @@ export class ScopeWork {
     return { reservationId: this.root.reservationId, remaining };
   }
   consume(used: WorkDimensions): void {
-    for (const axis of scopeWorkAxes)
-      if (!Number.isSafeInteger(used[axis]) || used[axis] < 0 || used[axis] > this.remaining().remaining[axis])
-        throw new RangeError(`Native scope work exceeded ${axis}`);
+    const { remaining } = this.remaining();
+    for (const axis of scopeWorkAxes) {
+      if (!Number.isSafeInteger(used[axis]) || used[axis] < 0)
+        throw new RangeError(`Invalid native scope work on ${axis}`);
+      if (used[axis] > remaining[axis]) throw new ScopeWorkExceededError(`Native scope work exceeded ${axis}`);
+    }
     for (const axis of scopeWorkAxes) this.spent[axis] += used[axis];
   }
   receipt(): WorkReceipt {

@@ -9,7 +9,12 @@ type Answer = Selection['answer'];
 type Owner = { threadId: string; viewerId: string; selection: Selection; csrfToken: string; scope: object };
 type Phase = 'pending' | 'stale' | 'denied' | 'unavailable' | 'changed';
 type Attempt = { owner: Owner; answer: Answer; phase: Phase };
-type Confirmation = { scope: object; selectionId: string; action: 'accepted' | 'replaced' | 'cleared' };
+type Confirmation = {
+  scope: object;
+  viewerId: string;
+  selectionId: string;
+  action: 'accepted' | 'replaced' | 'cleared';
+};
 
 // A concealed selection still exists even though the private read omits its reply identity.
 function hasSelection(selection: Selection): boolean {
@@ -56,13 +61,15 @@ export function useAcceptedAnswerCommand(
       if (
         failure === 'changed' &&
         mounted.current &&
-        current.current?.scope === value.owner.scope &&
+        attempt.current === value &&
+        (!current.current || current.current.scope === value.owner.scope) &&
         selection?.selectionId &&
         selection.selectionId !== value.owner.selection.selectionId &&
         matchesChange(selection, value.answer)
       ) {
         setConfirmation({
           scope: value.owner.scope,
+          viewerId: value.owner.viewerId,
           selectionId: selection.selectionId,
           action: !value.answer ? 'cleared' : hasSelection(value.owner.selection) ? 'replaced' : 'accepted',
         });
@@ -114,7 +121,10 @@ export function useAcceptedAnswerCommand(
     feedbackPost: visible?.answer?.postId,
     feedback: visible ? <AcceptedAnswerFeedback phase={visible.phase} retry={refreshAfterFailure} /> : null,
     confirmation:
-      confirmation && owner?.scope === confirmation.scope && owner.selection.selectionId === confirmation.selectionId
+      confirmation &&
+      owner?.scope === confirmation.scope &&
+      owner.viewerId === confirmation.viewerId &&
+      owner.selection.selectionId === confirmation.selectionId
         ? {
             accepted: m.thread_answer_accepted,
             replaced: m.thread_answer_replaced,

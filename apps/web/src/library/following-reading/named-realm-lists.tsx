@@ -47,6 +47,8 @@ export function NamedRealmLists({
   const pending = useRef<AbortController | null>(null);
   const alive = useRef(false);
   const latestRevision = useRef(sourceRevision);
+  // Only for withdrawing old results. A hidden position never supplies a choice, label or request ID.
+  const positions = useRef(new Map<number, { version: string; ids: (string | null)[] }>());
   useLayoutEffect(() => {
     if (sourceRevision !== latestRevision.current) {
       latestRevision.current = sourceRevision;
@@ -105,8 +107,8 @@ export function NamedRealmLists({
           return;
         }
         if (result.kind === 'unavailable' && result.withdrawn && write.list) {
-          const positions = result.withdrawn;
-          withdraw(write.list.realmIds.filter((_, index) => positions.includes(index)));
+          const withdrawn = result.withdrawn;
+          withdraw(write.list.realmIds.filter((_, index) => withdrawn.includes(index)));
         }
         if (result.kind === 'uncertain' || (retry && result.kind === 'unavailable')) {
           setView(uncertain(write));
@@ -133,21 +135,32 @@ export function NamedRealmLists({
         return;
       }
       const next: View = { page: result.value, title: open?.title ?? '', ...(saved ? { notice: saved } : {}) };
+      for (const [slot, known] of positions.current) {
+        if (!result.value.items.some((item) => item.slot === slot && item.version === known.version))
+          positions.current.delete(slot);
+      }
+      const fresh = result.value.selected;
+      if (fresh) {
+        // Refreshing the inventory or inspecting another list clears the preview, but leaves the board open.
+        const known = positions.current.get(fresh.slot)?.ids ?? [];
+        const retired = new Set<string>();
+        known.forEach((id, index) => {
+          const source = fresh.sources[index];
+          if (id && (source?.state !== 'available' || source.id !== id)) retired.add(id);
+        });
+        const ids = fresh.sources.map((source, index) => {
+          if (source.state !== 'available') return known[index] ?? null;
+          const shown = available.find((item) => item.id === source.id);
+          if (shown && shown.title !== source.title) retired.add(source.id);
+          return source.id;
+        });
+        positions.current.set(fresh.slot, { version: fresh.version, ids });
+        if (retired.size) withdraw([...retired]);
+      }
       // An older open can finish after a board refresh revoked one of the sources.
       if (open && sourceRevision !== latestRevision.current) {
         setView(withoutSources(next));
         return;
-      }
-      const fresh = result.value.selected;
-      if (picked && fresh && picked.slot === fresh.slot && picked.version === fresh.version) {
-        const retired = picked.sources.flatMap((source, index) => {
-          if (source.state !== 'available') return [];
-          const current = fresh.sources[index];
-          return current?.state === 'available' && current.id === source.id && current.title === source.title
-            ? []
-            : [source.id];
-        });
-        if (retired.length) withdraw(retired);
       }
       setView(next);
     } finally {

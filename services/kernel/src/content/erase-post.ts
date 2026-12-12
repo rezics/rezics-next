@@ -270,6 +270,7 @@ async function prepareAuthorizedPoint(
           target_kind: 'post',
           target_id: point.id,
           revision_id: point.revisionId,
+          prior_visibility: null,
           statement: point.reason,
           decider_account_id: identity.principal.id,
           security_revision: target.security_revision,
@@ -308,7 +309,10 @@ async function prepareAuthorizedPoint(
       parameters.deleted_at =
         point.action === 'post:erase' && point.softDelete ? authoritativeTimeValue(commandTime(tx)!) : null;
       const statement = point.action === 'moderation:takedown' ? takedown : erase;
-      const result = await tx.query<{ security_revision: string }>(statement.sql, args(statement));
+      const result = await tx.query<{ security_revision: string; prior_visibility?: string | null }>(
+        statement.sql,
+        args(statement),
+      );
       const changed = result.rows[0];
       // A different key cannot turn an already erased object into a new effect.
       // Same-key retries have already returned from the native receipt phase.
@@ -316,6 +320,9 @@ async function prepareAuthorizedPoint(
       const securityRevision = changed.security_revision;
       const value = { targetId: point.id, securityRevision };
       if (point.action === 'moderation:takedown') {
+        const prior = changed.prior_visibility;
+        if (point.kind !== 'board' && prior !== 'published' && prior !== 'draft' && prior !== 'protected')
+          throw new GrantDeniedError();
         await insertDecision.run(tx, {
           route,
           decision_id: newId(route),
@@ -324,6 +331,7 @@ async function prepareAuthorizedPoint(
           target_kind: point.kind,
           target_id: point.id,
           revision_id: null,
+          prior_visibility: prior ?? null,
           statement: point.reason,
           decider_account_id: identity.principal.id,
           security_revision: securityRevision,

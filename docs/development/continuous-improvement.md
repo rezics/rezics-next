@@ -58,7 +58,7 @@ removed, and stale replay could not recreate them. The existing Board queue, hum
 existing entry points. Official Content schema and client declarations came from A `mx6z1qd6-ff873ac1`.
 [Content owner contract](../../services/kernel/src/content/publication-frequency.md#event-time-shadow-comparison)
 
-### W32 · Follow a scoped Post report through decision and appeal · P0
+### W32 · Follow a scoped Post report through decision and appeal · verified
 
 The [native Post case](../../apps/web/tests/native/native-moderation.host.test.ts) matches the reporter's
 form, Website response, receipt link and native report ID. `290d54e438daf` bound the preview fixture key.
@@ -69,8 +69,12 @@ form, Website response, receipt link and native report ID. `290d54e438daf` bound
 On `03593dab772de` the Post case reached the exact report, receipt, out-of-scope refusal, decision,
 private notice and first appeal (HTTP 201). The second form timed out before proving duplicate refusal.
 `69dc046b28030` prepares both drafts before either conflicts and uses the current workbench link.
-That change is untested. The remaining evidence covers duplicate refusal, independent reversal,
-restored visibility, queue removal and the reporter's limited final receipt.
+
+The native Post case passed on `04bbaa4d9fbf1` with the production Web bundle. The first prepared appeal
+returned 201. The second returned 409 and left the same pending appeal. The wrong publication place and
+self-review were refused. An independent authorized reviewer reversed the decision, the original Post
+became readable again and the resolved appeal left the active queue. The reporter's final receipt matched
+the original report and kept the private decision and appeal statements hidden.
 
 ### CI-READ-01 · Exact quotation return · verified
 
@@ -156,6 +160,11 @@ The withdrawn row and Next were absent. The original public Collection still ope
 trusted `pageshow` events had `persisted === false`, so the case exited nonzero and remains **inconclusive**.
 Chromium reported no-store for the document and a script request, no browsing instance swap and cookie
 modification. The locale cookie expiry advanced on both navigations. Its causal role is unproven.
+
+On `04bbaa4d9fbf1` the prebuilt case repeated both cold returns with the same exclusions. Each trusted
+`pageshow` had `persisted === false` and a different document identity. Neither view showed the withdrawn
+listing, description or Next. The separately public Collection returned 200. Restored-document privacy
+remains **inconclusive**.
 
 Profile Web can repeat the native check when a supported internal environment can restore the original
 documents with the existing cookie, network and cache policies. The [mounted route checks](../../apps/web/tests/public-account-collection-windows.test.tsx)
@@ -313,7 +322,7 @@ native export returned 404 and a fresh visit to the same address withheld the co
 were verified.
 [Knowledge publication and withdrawal acceptance](../knowledge-workspaces-acceptance.md)
 
-### CI-STUDIO-02 · Bound offline preparation transfer · P1
+### CI-STUDIO-02 · Bound offline preparation transfer · verified
 
 The prior production service worker precached 23 resources totaling 8.12 MB uncompressed. Eight locale emoji
 datasets accounted for 6.26 MB. Studio published the smaller required locale set, preparation status, and retry
@@ -329,8 +338,16 @@ the device unlock control before going offline.
 Fixture fix `8a2eac60e16a8` explicitly drives browser connectivity. On `e2ffe1946a48e` the mounted
 phone case recorded nine resources and 2,612,580 bytes. The existing encrypted draft opened during
 the interrupted update. The browser stopped at the retry control after reconnecting.
-`aa5004a70eaca` restores connectivity before returning focus to Studio. Replacement activation and
-the next offline reopening remain unverified on the revised journey.
+`aa5004a70eaca` restores connectivity before returning focus to Studio.
+
+The [mounted phone case](../../apps/web/tests/native/studio-device-draft.host.test.ts) passed on
+`4b21e93fbd453` in a 390 × 844 Chromium viewport. The active shell used nine resources and 2,667,020
+decoded bytes. Its replacement used nine resources and 2,666,980 decoded bytes. After an interrupted
+download and again after HTTP 503, the original bookmark reopened the saved draft offline. Reconnection
+locked the standalone editor. The original Studio tab confirmed the account grant and exact revision before
+Retry. The replacement activated and the same bookmark reopened the original draft offline. First install,
+conflict recovery, revocation and account isolation passed in that case. Physical devices remain a separate
+[qualification](tasks/qualification.md).
 
 The separate [attachment retry case](../../apps/web/tests/native/publish-attachment-reply.host.test.ts)
 in that run stopped at an outdated status matcher. `11cc85c3fe5d6` uses the localized message and
@@ -632,16 +649,15 @@ replacement index and shards removed its localized URL family and retained the o
 timestamps. Source, remote cleanup, transport reaping and frozen checkout removal were verified. A reachable
 live deployment remains necessary for public qualification.
 
-### CI-HOME-01 · Restore an older Following window on a cold return · P1
+### CI-HOME-01 · Restore an older Following window on a cold return · verified
 
-Home Web published `4cbcbe930d1f5` in `b2b8beb7751cc`. With the browser session unresolved, Home
-keeps the prior Following selection and withholds private rows. When the same reader is admitted, it fetches the
-exact older window, and confirmed sign-out clears that selection. The mounted Home suite passed nine cases and
-1,027 assertions, including the exact older row and cursor.
-`444aed3aa6892` binds the cold return to the original reader. `7141bebd9ccda` updated Realm selectors.
-The [native journey](../../apps/web/tests/native/realm-following-feed.host.test.ts) stopped during
-preparation on the earlier attempts. Physical Back and the later reader-isolation cases remain
-unverified. W12 Continue and account chronology are separate outcomes.
+The [native journey](../../apps/web/tests/native/realm-following-feed.host.test.ts) passed on
+`1502678032df0` in managed run A `mxka8qk1-9b970de0`. It visited the exact older item link as a
+document navigation, then used browser Back. A new document, HTTP 200 and `back_forward` confirmed
+the cold return. Home kept the history key and descriptor without exposing private rows or requesting
+Following while the session was unresolved. The original reader recovered the same cursor and item.
+After sign-out and a reader change, Home showed neither private rows nor requests for the prior window.
+W12 Continue and account chronology remain separate outcomes.
 
 ### CI-LIBRARY-PROGRESS-BACK · Return to the selected reading record · routed verified
 

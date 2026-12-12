@@ -4926,10 +4926,11 @@ END) STORED,
     CONSTRAINT moderation_decision_check1 CHECK ((route = ((get_byte(uuid_send(target_id), 10) * 256) + get_byte(uuid_send(target_id), 11)))),
     CONSTRAINT moderation_decision_check2 CHECK (
 CASE
-    WHEN (target_kind = 'manuscript'::text) THEN ((board_id IS NULL) AND (num_nonnulls(manuscript_revision_id, prior_visibility) = 1))
+    WHEN (target_kind = 'manuscript'::text) THEN ((board_id IS NULL) AND (num_nonnulls(manuscript_revision_id, prior_visibility) = 1) AND (prior_visibility IS DISTINCT FROM 'protected'::text))
+    WHEN ((target_kind = ANY (ARRAY['thread'::text, 'post'::text])) AND (revision_id IS NULL)) THEN ((manuscript_revision_id IS NULL) AND (prior_visibility IS NOT NULL))
     ELSE ((manuscript_revision_id IS NULL) AND (prior_visibility IS NULL))
 END),
-    CONSTRAINT moderation_decision_prior_visibility_check CHECK ((prior_visibility = ANY (ARRAY['draft'::text, 'published'::text]))),
+    CONSTRAINT moderation_decision_prior_visibility_check CHECK ((prior_visibility = ANY (ARRAY['draft'::text, 'published'::text, 'protected'::text]))),
     CONSTRAINT moderation_decision_revision_target_check CHECK (((revision_id IS NULL) OR (target_kind = 'post'::text))),
     CONSTRAINT moderation_decision_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT moderation_decision_security_revision_check CHECK ((security_revision > 0)),
@@ -5184,6 +5185,7 @@ CREATE TABLE content.post (
     author_erased boolean DEFAULT false NOT NULL,
     draft_locator_pending boolean DEFAULT true NOT NULL,
     hosted_locator_pending boolean,
+    takedown_revision bigint,
     CONSTRAINT post_availability_check CHECK ((availability = ANY (ARRAY['available'::text, 'erased'::text]))),
     CONSTRAINT post_check CHECK ((route = ((get_byte(uuid_send(post_id), 10) * 256) + get_byte(uuid_send(post_id), 11)))),
     CONSTRAINT post_check1 CHECK ((route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11)))),
@@ -5194,6 +5196,7 @@ CREATE TABLE content.post (
     CONSTRAINT post_purge_state CHECK ((((purge_started_at IS NULL) OR (availability = 'erased'::text)) AND ((NOT purge_completed) OR (purge_started_at IS NOT NULL)))),
     CONSTRAINT post_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT post_security_revision_check CHECK ((security_revision > 0)),
+    CONSTRAINT post_takedown_revision_check CHECK (((takedown_revision IS NULL) OR ((visibility = 'taken_down'::text) AND (takedown_revision > 0) AND (takedown_revision <= security_revision)))),
     CONSTRAINT post_visibility_check CHECK ((visibility = ANY (ARRAY['published'::text, 'draft'::text, 'protected'::text, 'taken_down'::text])))
 );
 

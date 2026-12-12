@@ -366,7 +366,7 @@ export async function createZoneMembership(
       async prefix(after, quota) {
         const native = search();
         const budget = Math.min(order === 'id' ? 256 : 100, work.allowance().remaining.candidateKeys);
-        quota = Math.min(quota, budget - 1, order === 'id' ? 100 : 99);
+        quota = Math.min(quota, budget - 1, order === 'id' ? 100 : Math.min(99, input.pageSize ?? 20));
         if (quota < 1) return zoneUnavailable();
         if (order === 'id' && prepared.basis.nativeOwner) {
           const result = await native.sourcePrefix(prepared, {

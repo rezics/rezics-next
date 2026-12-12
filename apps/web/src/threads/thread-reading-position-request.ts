@@ -39,18 +39,19 @@ export async function requestDiscussionPosition(
   env: Partial<SessionEnv>,
   client: KernelClient,
 ): Promise<PositionResult> {
-  await prepareSession(request, env);
+  if (await prepareSession(request, env)) return { kind: 'denied' };
   const authorization = viewerCredential(request);
   if (!authorization || sessionSubject(request) !== input.viewerId) return { kind: 'denied' };
 
   const target = client.threads({ id: input.threadId })['reading-position'];
-  const fetch = { cache: 'no-store' } as const;
+  const fetch = { cache: 'no-store', redirect: 'manual', signal: request.signal } as const;
   try {
     if (input.intent) {
       const headers = { authorization, 'idempotency-key': JSON.stringify(input.intent.idempotencyKey) };
       const result = await target.put({ postId: input.intent.postId }, { fetch, headers });
       if (result.status === 204 && !result.error) return { kind: 'confirmed' };
       if ([401, 403, 404].includes(result.status)) return { kind: 'denied' };
+      if (result.status === 408) return { kind: 'uncertain' };
       if (result.status >= 400 && result.status < 500) return { kind: 'unavailable' };
       return { kind: 'uncertain' };
     }

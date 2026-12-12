@@ -438,8 +438,8 @@ export async function createGrowthAppealBoundariesFixture() {
       ).rows[0]!.revision;
       await database.admin.query(
         `INSERT INTO content.moderation_decision
-         (route,decision_id,target_kind,target_id,action,statement,decider_account_id,security_revision,decided_at)
-         SELECT $1,decision_id,'thread',$3,'takedown','Growth decision',$4,ordinality+$5,$6
+         (route,decision_id,target_kind,target_id,action,statement,decider_account_id,security_revision,decided_at,prior_visibility)
+         SELECT $1,decision_id,'thread',$3,'takedown','Growth decision',$4,ordinality+$5,$6,'published'
          FROM unnest($2::uuid[]) WITH ORDINALITY AS d(decision_id,ordinality)`,
         [targetRoute, decisionIds, pressureThreadId, people.decider.accountId, maximum, retentionTimestamp],
       );
@@ -498,8 +498,8 @@ export async function createGrowthAppealBoundariesFixture() {
       ).rows[0]!.revision;
       await database.admin.query(
         `INSERT INTO content.moderation_decision
-         (route,decision_id,target_kind,target_id,action,statement,decider_account_id,security_revision,decided_at)
-         SELECT $1,decision_id,'thread',$3,'takedown',$4,$5,ordinality+$6,$7
+         (route,decision_id,target_kind,target_id,action,statement,decider_account_id,security_revision,decided_at,prior_visibility)
+         SELECT $1,decision_id,'thread',$3,'takedown',$4,$5,ordinality+$6,$7,'published'
          FROM unnest($2::uuid[]) WITH ORDINALITY AS d(decision_id,ordinality)`,
         [targetRoute, decisionIds, targetId, statement, people.decider.accountId, maximum, retentionTimestamp],
       );

@@ -11,6 +11,7 @@ import type { AnchoredPosition, ReadContext } from './model.ts';
 import {
   ContentNotFoundError,
   readOwnDraftMetadata,
+  readReplyClosures,
   readPost,
   snapshot,
   type ContentReadDependencies,
@@ -214,9 +215,22 @@ export async function listOwnDrafts(
     if (!final.value || !applicable || JSON.stringify(final.value) !== JSON.stringify(item.initial)) continue;
     entries.push({ ...final.value, language: item.language, actions: applicable });
   }
+  // One lock observation for the disclosed window. Editing and erasure
+  // retain their own decisions, including while publication is closed.
+  const replyThreads = new Set(
+    entries
+      .filter((entry) => entry.kind === 'discussion' && entry.documentKind === 'reply' && entry.actions.publish)
+      .map((entry) => entry.threadId),
+  );
+  const { closed, anchors: lockAnchors } = await readReplyClosures(deps, [...replyThreads], context.deadline);
+  anchors.push(...lockAnchors);
   const last = selected.value.candidates.at(-1);
   return {
-    entries,
+    entries: entries.map((entry) =>
+      entry.documentKind === 'reply' && closed.has(entry.threadId)
+        ? { ...entry, actions: { ...entry.actions, publish: null } }
+        : entry,
+    ),
     state: selected.value.ready ? 'ready' : 'preparing',
     viewer: { accountId, authnEpoch: admission.actor.authnEpoch },
     anchors,
