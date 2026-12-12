@@ -1,11 +1,29 @@
 import { expect, test } from 'bun:test';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { createSharedSummaryCoverFixture } from './support/shared-summary-cover-fixture.ts';
+import { coverSetupRetrySeconds, createSharedSummaryCoverFixture } from './support/shared-summary-cover-fixture.ts';
 import { costOf } from '../support/growth.ts';
 import { CommandUnavailableError } from '../../src/command/command.ts';
 
 const fenceReads = (statements: readonly string[]) =>
   statements.filter((sql) => sql.includes('content.source_fences AS stored'));
+
+test('cover setup only retries explicit unspent rate refusals within a native minute', async () => {
+  const refusal = { code: 'rate_limited', retryable: true, effect_status: 'not_applied' };
+  const reply = (body: object, seconds = '1', status = 429) =>
+    Response.json(body, { status, headers: { 'retry-after': seconds } });
+  expect(await coverSetupRetrySeconds(reply(refusal, '60'))).toBe(60);
+  for (const response of [
+    reply({ ...refusal, effect_status: 'unknown' }),
+    reply({ ...refusal, retryable: false }),
+    reply({ ...refusal, code: 'other' }),
+    reply({}, '1'),
+    new Response('not JSON', { status: 429, headers: { 'retry-after': '3' } }),
+    reply(refusal, '0'),
+    reply(refusal, '61'),
+    reply(refusal, '1', 503),
+  ])
+    expect(await coverSetupRetrySeconds(response)).toBeUndefined();
+});
 
 // All records and images come from the ordinary bulk/media producers. Deliberately
 // collide source homes so the 100-tuple chunk is exercised, rather than merely
