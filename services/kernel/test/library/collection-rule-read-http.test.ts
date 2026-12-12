@@ -12,9 +12,11 @@ afterAll(async () => {
   await f?.close();
 });
 
-/** Seed an already stored definition without pretending that the unavailable execution producer admitted a create. */
+/** Create the immutable dynamic identity through the mounted route, then restore historical filter bytes. */
 async function stored(filter: unknown) {
   const response = await f.send('POST', '/v1/collections', {
+    membershipKind: 'dynamic',
+    rule: { filter: { owner: { presence: true } }, sort: 'id' },
     title: 'Private saved definition',
     visibility: 'private',
   });
@@ -22,11 +24,11 @@ async function stored(filter: unknown) {
   const { collection } = await response.json();
   const release = await activeRelease(f.runtime.database.pool);
   if (!release) throw new Error('Native release required');
-  await f.runtime.database.pool.query(
-    `UPDATE library.collection SET membership_kind='dynamic', rule_filter=$3::jsonb, rule_sort='id', rule_source='owner',
-      rule_release_digest=$4, rule_revision=1 WHERE route=$1 AND collection_id=$2`,
+  const stored = await f.runtime.database.pool.query(
+    `UPDATE library.collection SET rule_filter=$3::jsonb WHERE route=$1 AND collection_id=$2 AND membership_kind='dynamic' AND rule_release_digest=$4`,
     [routeOf(collection.id), collection.id, JSON.stringify(filter), release.digest],
   );
+  expect(stored.rowCount).toBe(1);
   return { id: collection.id as string, digest: release.digest };
 }
 
