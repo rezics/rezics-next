@@ -1,4 +1,6 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { profileAdvice } from './profile-correction';
+import { loadProfileCorrectionActions } from './profile-correction-actions';
 import { editorRequest } from './editor-request';
 import { useCatalogueLifetime } from '../../subject/candidate-lifetime';
 import { candidateSession } from '../../subject/candidate-lifetime';
@@ -58,6 +60,14 @@ function StoryArcProfileSessionLive({
         globalChoiceHref={globalChoiceHref ?? storyArcEntry({ locale }).href}
       />
     );
+  const load = async (address: StoryArcAddress) => {
+    const read = await loadStoryArcProfile({ data: address });
+    if (!read.ok || !read.arc) return read;
+    const advice = await profileAdvice(editorWork, state, address.id, read.arc.subject, (data) =>
+      loadProfileCorrectionActions({ data, headers: csrfHeaders() }),
+    );
+    return { ...read, ...advice };
+  };
   return (
     <StoryArcProfile
       id={id}
@@ -71,7 +81,7 @@ function StoryArcProfileSessionLive({
       session={state}
       search={search}
       transport={{
-        load: (data) => loadStoryArcProfile({ data }),
+        load,
         creation: {
           definitions: (data) => readCreateDefinitions({ data }),
           eligibility: () => readCatalogueCreateEligibility(),
@@ -80,7 +90,7 @@ function StoryArcProfileSessionLive({
         },
       }}
       facts={(id) => ({
-        read: async () => storyArcClassificationCurrent(await loadStoryArcProfile({ data: { id } })),
+        read: async () => storyArcClassificationCurrent(await load({ id })),
         propose: (data) => submitFactCorrection({ data: editorRequest(data, editorWork), headers: csrfHeaders() }),
       })}
       review={(id, _property, initialSession) => {

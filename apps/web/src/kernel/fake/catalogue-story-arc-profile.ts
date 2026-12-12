@@ -181,7 +181,20 @@ export function storyArcProfileFixture(scenario: StoryArcScenario = 'ready', loc
     }) as typeof fetch,
   });
   const transport: StoryArcProfileProps['transport'] = {
-    load: (address) => readStoryArcProfile(client, address),
+    load: async (address) => {
+      const read = await readStoryArcProfile(client, address);
+      if (!read.ok || !read.arc || scenario === 'signed-out') return read;
+      return {
+        ...read,
+        actions: {
+          subject: {
+            state: 'available',
+            actions: [{ action: 'subject:read', operations: ['subject.list_candidates'] }],
+          },
+          context: { state: 'available', actions: [{ action: 'statement:propose', operations: ['subject.propose'] }] },
+        },
+      };
+    },
     creation: { ...creation.transport, definitions: async () => ({ ok: true, types: createTypes(release, locale) }) },
   };
   const props: Omit<StoryArcProfileProps, 'locale' | 'id' | 'work'> = {
