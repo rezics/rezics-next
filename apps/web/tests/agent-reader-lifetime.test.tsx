@@ -245,6 +245,9 @@ test('public account readers retire old admissions across sign-out, replacement,
   const { Window } = await import('happy-dom');
   const window = new Window({ url: 'https://rezics.test/en/@alice' });
   const restoreGlobals = installWindow(window);
+  const query = await import('../src/kernel/query');
+  mock.module('../src/kernel/query', () => ({ ...query, personalRead: { ...query.personalRead, enabled: true } }));
+
   const [
     { createRoot },
     { QueryClient, QueryClientProvider },
