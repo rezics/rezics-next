@@ -173,7 +173,9 @@ copy a short quotation with its revision link. Spoilers and interactive content 
 
 After a confirmed submission, the current writer can open or copy a direct link to their reply even if it
 landed beyond this page. The writer stays in place. Previous follows real visits through up to eight known
-reply windows, including an exact post that led to the next page.
+reply windows, including an exact post that led to the next page. End of discussion asks for the last
+window only on activation. Its cursor stays with the reader. The destination checks every reply again,
+so the final window can have gaps. This action has no effect on the saved reading position.
 
 Following the answer or a parent retains a keyboard return to the source link. Resume writing focuses the single
 admitted editor and keeps its selected parent. Pin controls stay with place navigation, separate from personal

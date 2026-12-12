@@ -212,7 +212,7 @@ function GlobalWindow() {
             {state === 'ready' && !updating ? (
               <>
                 <DiscussionWatchEntry placeId={PAGE_GLOBAL_CONTEXT} returnTo={returnHref} />
-                <DiscussionQuestionEntry placeId={PAGE_GLOBAL_CONTEXT} />
+                <DiscussionQuestionEntry placeId={PAGE_GLOBAL_CONTEXT} returnTo={returnHref} />
               </>
             ) : null}
             <StartDiscussion placeId={PAGE_GLOBAL_CONTEXT} returnTo={returnHref} />

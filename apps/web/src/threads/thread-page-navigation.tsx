@@ -6,10 +6,12 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { useDiscussionRestoration, useDiscussionTrail } from './discussion-trail';
 import { threadLocation } from './thread-href';
+import { ThreadTailEntry } from './thread-tail-entry';
 
 type Props = {
   thread: { id: string; title: string | null };
   reader: string | undefined;
+  tailOwner?: string | undefined;
   cursor: string | null | undefined;
   post: string | undefined;
   next: string | null | undefined;
@@ -30,6 +32,7 @@ export function ThreadPageNavigation(props: Props) {
 function PageLinks({
   thread,
   reader,
+  tailOwner,
   cursor,
   post,
   next,
@@ -95,6 +98,21 @@ function PageLinks({
           <ArrowLeftIcon aria-hidden="true" className="rtl:rotate-180" />
           {m.public_account_previous_page()}
         </a>
+      ) : null}
+      {trail.next && !pending && onNextPage && tailOwner ? (
+        <ThreadTailEntry
+          key={tailOwner}
+          threadId={thread.id}
+          viewerId={reader ?? null}
+          isCurrent={current}
+          onLocated={(tail) => {
+            if (!current()) return;
+            const coordinate = tail === null ? null : `cursor:${tail}`;
+            const destination = href(coordinate);
+            trail.recordJump(coordinate, destination);
+            onNextPage(destination);
+          }}
+        />
       ) : null}
       {trail.next && pending ? (
         <Button disabled aria-busy="true" variant="outline" className="ms-auto h-auto min-h-11 whitespace-normal">
