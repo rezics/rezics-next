@@ -19,8 +19,35 @@ type Context = {
 };
 type Listing = Context & { catalogueId: string } & (
     | { kind: 'chapters'; open: (documentId: string) => void }
-    | { kind: 'history'; documentId: string; pinned?: HostedDocumentTarget | undefined }
+    | {
+        kind: 'history';
+        documentId: string;
+        pinned?: HostedDocumentTarget | undefined;
+        head: ManuscriptView;
+        observeHistoryHead: (head: ManuscriptView, revisionId: string) => void;
+        copyVersion: (view: ManuscriptView) => void;
+        copyBlocked: string | undefined;
+      }
   );
+
+export function ManuscriptVersions({
+  head,
+  source,
+  locale,
+}: {
+  head: ManuscriptView;
+  source: ManuscriptView;
+  locale: ManuscriptBinding['locale'];
+}) {
+  return (
+    <dl className="grid min-w-0 gap-1 wrap-anywhere text-sm sm:grid-cols-[auto_minmax(0,1fr)] sm:gap-x-3">
+      <dt>{m.studio_revision_current({}, { locale })}</dt>
+      <dd>{head.revisionId}</dd>
+      <dt>{m.studio_revision_selected({}, { locale })}</dt>
+      <dd>{source.revisionId}</dd>
+    </dl>
+  );
+}
 
 export function ManuscriptReadOnly({
   binding,
@@ -53,6 +80,8 @@ export function ManuscriptList(props: Listing) {
   const options = { locale };
   const copy = manuscriptCopy[locale];
   const documentId = props.kind === 'history' ? props.documentId : undefined;
+  const head = props.kind === 'history' ? props.head : undefined;
+  const observeHistoryHead = props.kind === 'history' ? props.observeHistoryHead : undefined;
   const [page, setPage] = useState<ManuscriptPage>();
   const [exact, setExact] = useState<ManuscriptView>();
   const [request, setRequest] = useState<{ cursor: string | null; target?: HostedDocumentTarget }>({ cursor: null });
@@ -83,6 +112,7 @@ export function ManuscriptList(props: Listing) {
         if (!active()) return;
         if (!result.ok) return fail(result.error);
         if (result.value.authorId !== viewer.accountId || !sameHostedTarget(result.value, target)) return denied();
+        if (head) observeHistoryHead?.(head, result.value.headRevisionId);
         setExact(result.value);
         return;
       }
@@ -107,7 +137,7 @@ export function ManuscriptList(props: Listing) {
         if (active()) setLoading(false);
       });
     return () => controller.abort();
-  }, [request, catalogueId, documentId, viewer, locale, current, denied]);
+  }, [request, catalogueId, documentId, viewer, locale, current, denied, head, observeHistoryHead]);
   useEffect(() => {
     if (exact) preview.current?.focus();
   }, [exact]);
@@ -161,6 +191,28 @@ export function ManuscriptList(props: Listing) {
         <div className="studio-stack rounded-md bg-muted/40 p-4" tabIndex={-1} ref={preview}>
           <p className="studio-help">{m.studio_book_history_readonly_help({}, options)}</p>
           <ManuscriptReadOnly view={exact} binding={binding} current={current} />
+          {props.kind === 'history' &&
+          props.head.visibility === 'draft' &&
+          exact.visibility === 'draft' &&
+          exact.revisionId !== props.head.revisionId ? (
+            <>
+              <ManuscriptVersions head={props.head} source={exact} locale={locale} />
+              {exact.headRevisionId !== props.head.revisionId ? (
+                <p role="alert">{copy.stale}</p>
+              ) : (
+                <>
+                  <p className="studio-help">{props.copyBlocked ?? m.arc_author_copy_help({}, options)}</p>
+                  <Button
+                    type="button"
+                    disabled={loading || props.copyBlocked !== undefined}
+                    onClick={() => props.copyVersion(exact)}
+                  >
+                    {m.studio_revision_copy({}, options)}
+                  </Button>
+                </>
+              )}
+            </>
+          ) : null}
           <Button
             type="button"
             variant="outline"

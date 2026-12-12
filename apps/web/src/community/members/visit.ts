@@ -29,6 +29,7 @@ type Selection = {
   /** Kept only while the same exact selection is refreshing its explicit status. */
   previous?: Extract<MemberSelectionRead, { kind: 'ready' }>;
   statusIntent?: MemberAdditionIntent;
+  refreshAbsence?: true;
 };
 
 export type MembersSnapshot = {
@@ -365,6 +366,7 @@ export class RealmMembersVisit {
       previousRead?.membership === 'none' &&
       previousRead.membershipInterval === null;
     const statusIntent = enteredAbsence ? options.statusIntent : undefined;
+    const refreshAbsence = enteredAbsence && options.allowEpisodeChange;
     this.value = {
       ...this.value,
       selection: {
@@ -402,7 +404,7 @@ export class RealmMembersVisit {
         (address.membershipInterval !== undefined && read.membershipEpisode !== address.membershipInterval) ||
         (previousRead !== undefined &&
           read.membershipEpisode !== previousRead.membershipEpisode &&
-          !(enteredAbsence && (options.allowEpisodeChange || statusIntent) && read.membership === 'current')) ||
+          !((refreshAbsence || statusIntent) && read.membership === 'current')) ||
         (read.membership === 'current' &&
           (!read.membershipInterval || read.membershipEpisode !== read.membershipInterval)) ||
         (read.membership === 'none' && read.membershipInterval !== null))
@@ -419,7 +421,7 @@ export class RealmMembersVisit {
     } else {
       if (read.kind === 'ready' && (!read.identity.label || !read.identity.reference))
         currentRead = { kind: 'unavailable' };
-      const transient = read.kind === 'failed' || read.kind === 'unavailable';
+      const transient = currentRead.kind === 'failed' || currentRead.kind === 'unavailable';
       this.value = {
         ...this.value,
         selection: {
@@ -427,6 +429,7 @@ export class RealmMembersVisit {
           read: currentRead,
           ...(transient && previousRead ? { previous: previousRead } : {}),
           ...(transient && statusIntent ? { statusIntent } : {}),
+          ...(transient && refreshAbsence ? { refreshAbsence: true } : {}),
         },
       };
     }
@@ -437,7 +440,12 @@ export class RealmMembersVisit {
   retrySelected = async () => {
     const selection = this.value.selection;
     if (!selection || (selection.read.kind !== 'failed' && selection.read.kind !== 'unavailable')) return;
-    await this.readSelected(selection.address, selection.statusIntent ? { statusIntent: selection.statusIntent } : {});
+    await this.readSelected(
+      selection.address,
+      selection.statusIntent
+        ? { statusIntent: selection.statusIntent }
+        : { allowEpisodeChange: !!selection.refreshAbsence },
+    );
   };
 
   /** Explicit status readback updates the exact selection without advancing the roster cursor. */

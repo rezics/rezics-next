@@ -7,7 +7,7 @@ import { createBookContentsNavigation } from './contents-navigation';
 import { sameBookLanguagePreference, type BookLanguagePreference } from './languages';
 import { bookCatalogueReturn, createBookCatalogueNavigation, withBookCatalogueReturn } from './catalogue-navigation';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { ArrowLeft, Download, GitBranch, Printer } from 'lucide-react';
+import { ArrowLeft, BookOpen, Download, GitBranch, Printer } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
 import { narrataPlayLabel } from '../../narrata/book';
 import { BookPublicationsList } from './book-publications-list';
@@ -15,6 +15,7 @@ import { ContentsPagination } from './contents-pagination';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { NativeHostedBookReader } from './native-hosted-book-reader';
+import { PublicBookOpening } from './public-opening';
 import { NativeBookDownload, offlineChapterHref } from './native-offline';
 import { offlineBookHref } from './offline-source';
 import { ChapterReport } from './chapter-report';
@@ -322,6 +323,8 @@ export function HostedBookVisitView({
     coordinates.captureFocus(focus);
     reload();
   };
+  if (visit.state === 'opening')
+    return <PublicBookOpening key={`${locale}:${visit.catalogueId}`} catalogueId={visit.catalogueId} locale={locale} />;
   const options = { locale };
   const linkClass =
     'inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-medium text-muted-foreground whitespace-normal underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring wrap-anywhere sm:min-h-9';
@@ -568,6 +571,9 @@ export function HostedBookVisitView({
     }),
     catalogueReturn,
   );
+  const openingHref = visit.hasPublicOpening
+    ? hostedBookHref(visit.address.publication.id, locale, { view: 'opening' })
+    : null;
   const reportVerification = visit.reportVerification;
   const downloadHref = location && offlineChapterHref({ ...location, locale });
   const action = cn(
@@ -579,6 +585,20 @@ export function HostedBookVisitView({
       className="mx-auto flex w-full min-w-0 max-w-3xl flex-wrap items-center gap-x-3 gap-y-1 empty:hidden"
       data-book-reader-tools
     >
+      {openingHref ? (
+        <a
+          className={action}
+          href={openingHref}
+          onClick={(event) => {
+            if (!ordinaryActivation(event)) return;
+            event.preventDefault();
+            navigate(openingHref);
+          }}
+        >
+          <BookOpen aria-hidden="true" className="size-4 shrink-0" />
+          {m.arc_reader_book_opening({}, options)}
+        </a>
+      ) : null}
       {visit.narrataPlayHref ? (
         <a className={cn(action, 'bg-secondary text-secondary-foreground')} href={visit.narrataPlayHref}>
           <GitBranch aria-hidden="true" className="size-4 shrink-0" />
@@ -657,20 +677,26 @@ export function HostedBookVisitView({
         prepareContentsScope={prepareContentsScope}
         {...(focusOnRead !== undefined ? { focusOnRead } : {})}
         {...(renderProgress !== undefined ? { renderProgress } : {})}
-        {...(catalogueReturn && catalogueReturn.subjectId === subjectId
-          ? {
-              renderDiscussion: (page: Extract<BookPage, { kind: 'chapter' }>, isCurrent: () => boolean) => (
-                <HostedBookDiscussion
-                  address={page.address}
-                  origin={catalogueReturn}
-                  locale={locale}
-                  viewer={viewer}
-                  isCurrent={isCurrent}
-                  navigate={navigate}
-                />
-              ),
-            }
-          : {})}
+        renderDiscussion={(page, isCurrent) => {
+          const work = catalogueReturn?.subjectId === subjectId ? catalogueReturn : null;
+          const { publication, selection } = page.address;
+          const sourcePost =
+            'postId' in selection.body &&
+            !!page.currentReleaseRevisionId &&
+            page.currentReleaseRevisionId === publication.releaseRevisionId &&
+            page.currentStructureRevisionId === publication.structureRevisionId;
+          return work || sourcePost ? (
+            <HostedBookDiscussion
+              address={page.address}
+              origin={work}
+              sourcePost={sourcePost}
+              locale={locale}
+              viewer={viewer}
+              isCurrent={isCurrent}
+              navigate={navigate}
+            />
+          ) : null;
+        }}
         {...(viewer.kind === 'session' && (subjectId || visit.address.kind === 'chapter')
           ? {
               renderCheckpoint: (page: BookPage, isCurrent: () => boolean, position: ReaderPassagePosition) => {

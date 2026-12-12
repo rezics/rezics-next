@@ -4,9 +4,16 @@ import * as v from 'valibot';
 import { editionDocumentDigest } from '../content-editions/edition-model';
 import { isPlatformClosedError } from '../kernel/platform-closed';
 import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
+import { getLocale, locales } from '../paraglide/runtime.js';
 import type { StudioResult } from './contract';
-import { hostedDocumentTarget, sameHostedViewer, type HostedOwnerViewer } from './hosted-contract';
+import {
+  hostedDocumentTarget,
+  hostedId,
+  hostedKey,
+  hostedOwnerViewer,
+  sameHostedViewer,
+  type HostedOwnerViewer,
+} from './hosted-contract';
 import { hostedFailure } from './hosted-native';
 import { hostedRoute } from './hosted-structure';
 import {
@@ -55,12 +62,34 @@ const commandProblem = v.object({
   value: v.object({ status: v.number(), code: v.string(), effect_status: v.string() }),
 });
 
+export const eraseDocumentInput = v.strictObject({
+  catalogueId: hostedId,
+  documentId: hostedId,
+  expectedRevisionId: hostedId,
+  expectedViewer: hostedOwnerViewer,
+  locale: v.picklist(locales),
+  idempotencyKey: hostedKey,
+});
+export const eraseDocumentReceipt = v.strictObject({
+  securityRevision: v.pipe(
+    v.string(),
+    v.regex(/^[1-9][0-9]{0,18}$/),
+    v.check((value) => value.length < 19 || value <= '9223372036854775807'),
+  ),
+});
+type EraseTransport = {
+  eraseDocument(
+    data: v.InferOutput<typeof eraseDocumentInput>,
+    signal: AbortSignal,
+  ): Promise<StudioResult<v.InferOutput<typeof eraseDocumentReceipt>>>;
+};
+
 /** A single admitted author client. Every operation uses only the manuscript routes. */
 export function createManuscriptNative(
   client: KernelClient,
   viewer: HostedOwnerViewer,
   locale = getLocale(),
-): ManuscriptPort<[]> {
+): ManuscriptPort<[]> & EraseTransport {
   const options = { locale };
   const unavailable = () => hostedFailure('unavailable', m.studio_document_unavailable({}, options));
   const uncertain = () => hostedFailure('uncertain', m.studio_result_unknown({}, options));
@@ -239,6 +268,25 @@ export function createManuscriptNative(
           .documents({ documentId: data.documentId })
           .put(documentBody(data.body), conditionalOptions(signal, data.idempotencyKey, data.expectedRevisionId)),
       );
+    },
+    async eraseDocument(data, signal) {
+      if (!v.is(eraseDocumentInput, data)) return invalid();
+      const refusal = guard(data, signal);
+      if (refusal) return refusal;
+      const { catalogueId, documentId, idempotencyKey, expectedRevisionId } = data;
+      try {
+        // A committed erasure closes private reads. Only the identical command can recover its receipt.
+        const response = await client
+          .manuscripts({ catalogueId })
+          .documents({ documentId })
+          .$erase.post({}, conditionalOptions(signal, idempotencyKey, expectedRevisionId));
+        if (signal.aborted) return uncertain();
+        if (response.error || response.status !== 200) return failure(response.status, true, response.error);
+        const receipt = v.safeParse(eraseDocumentReceipt, response.data);
+        return receipt.success ? { ok: true, value: receipt.output } : uncertain();
+      } catch (error) {
+        return isPlatformClosedError(error) ? denied() : uncertain();
+      }
     },
     async setVisibility(data, signal) {
       if (!v.is(setVisibilityInput, data)) return invalid();

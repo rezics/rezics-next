@@ -29,9 +29,17 @@ export function BookLanguageControls({
   const state = useSyncExternalStore(visit.subscribe, visit.getSnapshot, visit.getSnapshot);
   useLayoutEffect(() => visit.connect(), [visit]);
   const options = { locale: locale as never };
-  const selectedLanguage = page.address.languagePreference?.language;
+  const preference = page.address.languagePreference;
+  const selectedLanguage = preference?.language;
+  // A pinned body can differ from the next chapter's preference even when both are readable.
+  const firstChoice = selectedLanguage ?? preference?.preferredLanguages[0];
+  const differentChoice = firstChoice && firstChoice !== page.language ? firstChoice : null;
+  const reading = m.book_reader_language_served(
+    { language: page.language ?? m.book_reader_language_unknown({}, options) },
+    options,
+  );
   const preferred = () =>
-    page.address.languagePreference?.preferredLanguages ??
+    preference?.preferredLanguages ??
     bookPreferredLanguages(typeof navigator === 'undefined' ? [] : navigator.languages);
   const busy = state.state === 'loading' || state.state === 'selecting';
   return (
@@ -49,15 +57,20 @@ export function BookLanguageControls({
       >
         <Languages aria-hidden="true" className="size-4 shrink-0" />
         <span className="book-tool-label">{m.book_reader_language_heading({}, options)}</span>
-        {page.language ? <bdi className="font-normal text-muted-foreground">{page.language}</bdi> : null}
+        {differentChoice ? (
+          <span className="min-w-0 font-normal">
+            {reading} · {m.arc_language_preferred({ language: differentChoice }, options)}
+          </span>
+        ) : (
+          <bdi className="min-w-0 font-normal text-muted-foreground">
+            {page.language ?? m.book_reader_language_unknown({}, options)}
+          </bdi>
+        )}
         <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 group-open/languages:rotate-180" />
       </NativeDisclosureSummary>
       <div className="min-w-0 space-y-3 border-t px-2 pt-3 wrap-anywhere" aria-busy={busy}>
         <p className="text-sm text-muted-foreground">
-          {m.book_reader_language_served(
-            { language: page.language ?? m.book_reader_language_unknown({}, options) },
-            options,
-          )}
+          {differentChoice ? m.arc_language_chapters({ language: differentChoice }, options) : reading}
         </p>
         <Button
           type="button"

@@ -31,6 +31,17 @@ export function passageBookmarkChapterOf(page: BookChapterPage): PassageBookmark
   };
 }
 
+/** An untagged passage belongs to the canonical body, even if a translation uses the same revision. */
+export function samePassageChapter(left: PassageBookmarkChapter, right: PassageBookmarkChapter): boolean {
+  return (
+    left.catalogueId === right.catalogueId &&
+    left.publicationRevisionId === right.publicationRevisionId &&
+    left.occurrenceId === right.occurrenceId &&
+    left.bodyLanguage === right.bodyLanguage &&
+    sameReadingTarget(left, right)
+  );
+}
+
 export function readChapterPassageBookmarks(input: unknown, chapter: PassageBookmarkChapter): PassageBookmark[] | null {
   const parsed = v.safeParse(list, input);
   if (!parsed.success) return null;
@@ -42,10 +53,5 @@ export function readChapterPassageBookmarks(input: unknown, chapter: PassageBook
     )
   )
     return null;
-  return rows.filter(
-    ({ address }) =>
-      address.occurrenceId === chapter.occurrenceId &&
-      (address.bodyLanguage === undefined || address.bodyLanguage === chapter.bodyLanguage) &&
-      sameReadingTarget(address, chapter),
-  );
+  return rows.filter(({ address }) => samePassageChapter(address, chapter));
 }

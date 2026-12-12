@@ -18,8 +18,6 @@ import {
   LinkIcon,
   MessageCircleIcon,
   Share2Icon,
-  VolumeXIcon,
-  EyeOffIcon,
 } from 'lucide-react';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
@@ -81,26 +79,6 @@ const actionClass = 'h-auto min-h-6 max-w-full whitespace-normal break-words';
 
 export const pillClass =
   'relative rounded-full bg-muted text-xs font-semibold text-foreground hover:bg-accent pointer-coarse:after:absolute pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:inset-x-0 [&_svg]:size-4';
-
-/** Native feedback commands are not installed. Keep their absence explicit in the shared menu. */
-export function feedFeedbackEntries(locale: string, signedIn: boolean, href: string): MenuEntry[] {
-  const options = { locale: locale as Locale };
-  const signIn = websiteSignInHref(href);
-  return [
-    { label: m.feed_action_mute({}, options), icon: <VolumeXIcon /> },
-    { label: m.feed_action_hide({}, options), icon: <EyeOffIcon /> },
-  ].map(({ label, icon }) =>
-    signedIn
-      ? {
-          type: 'item',
-          label: `${label} · ${m.feed_action_unavailable({}, options)}`,
-          icon,
-          disabled: true,
-          onSelect() {},
-        }
-      : { type: 'link', label, icon, href: signIn },
-  );
-}
 
 /** One exported card port. It renders supplied state and never hydrates rows or creates a mutation engine. */
 export function FeedActionBar(props: FeedActionBarProps) {
@@ -304,7 +282,6 @@ function ActionVisit({
             : { type: 'link' as const, label: m.report_copy({}, options), href: signIn, icon: <LinkIcon /> },
         ]
       : []),
-    ...feedFeedbackEntries(locale, signedIn, href ?? `/${locale}/`),
   ];
   const actions = (
     <div
@@ -429,7 +406,7 @@ function ActionVisit({
           {m.subject_community_viewer_reaction_unavailable({}, options)}
         </p>
       ) : null}
-      {(moderation || activeOverflow || (layout !== 'engagement' && !overflowPending)) && (
+      {(moderation || activeOverflow || (layout !== 'engagement' && !overflowPending && entries.length > 0)) && (
         <div
           className="ms-auto flex min-w-0 max-w-full flex-wrap items-start justify-end gap-2"
           data-slot="feed-action-menu"
@@ -437,7 +414,7 @@ function ActionVisit({
           {overflowPending
             ? null
             : (activeOverflow ??
-              (layout === 'engagement' ? null : (
+              (layout === 'engagement' || !entries.length ? null : (
                 <ContentActionMenu title={m.report_more({}, options)} entries={entries} triggerRef={menuButton} />
               )))}
           {moderation}

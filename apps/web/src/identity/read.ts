@@ -1,5 +1,6 @@
 import type { KernelClient } from '@rezics/client';
 
+import { firstIdentityRows } from '../kernel/mention-handles';
 import type { PageAuthor, PageAuthors } from './read-contract';
 export type { PageAuthor, PageAuthors } from './read-contract';
 
@@ -19,7 +20,8 @@ export async function readPageAuthors(
     });
     signal?.throwIfAborted();
     if (result.error || !result.data) return null;
-    return Object.fromEntries(result.data.accounts.map((account) => [account.id, account]));
+    const requested = new Set(ids);
+    return Object.fromEntries(firstIdentityRows(result.data.accounts.filter((account) => requested.has(account.id))));
   } catch {
     signal?.throwIfAborted();
     return null;

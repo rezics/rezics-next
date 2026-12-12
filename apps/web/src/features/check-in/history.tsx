@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
+import type { Ref } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Collapsible, CollapsibleTrigger, CollapsibleContent } from '@rezics/ui/shadcn/collapsible';
-import { ChevronDown } from 'lucide-react';
+import { ArrowUp, ChevronDown } from 'lucide-react';
 import { personalRead } from '../../kernel/query';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -25,28 +26,33 @@ function HistoryRows({ scope, viewer }: { scope: CheckInScope; viewer: HistoryVi
     refetchOnReconnect: 'always',
   });
   if (!viewer.current()) return null;
-  if (query.isPending) return <p role="status">{m.checkin_history_loading()}</p>;
+  if (query.isPending || query.isFetching) return <p role="status">{m.checkin_history_loading()}</p>;
   const data = query.isError ? null : query.data;
-  if (data?.kind === 'denied') return <p role="status">{m.checkin_denied()}</p>;
+  if (data?.kind === 'denied') return <p role="status">{m.rwchecklogs_history_denied()}</p>;
   if (data?.kind !== 'ready')
     return (
       <div className="flex flex-wrap items-center gap-2">
         <p role="status">{m.checkin_history_unavailable()}</p>
-        <Button size="sm" type="button" variant="outline" onClick={() => void query.refetch()}>
+        <Button
+          size="sm"
+          type="button"
+          variant="outline"
+          className="h-auto min-h-11 max-w-full whitespace-normal"
+          onClick={(event) => {
+            if (!viewer.current()) return;
+            event.currentTarget.closest<HTMLElement>('[role="region"]')?.focus({ preventScroll: true });
+            void query.refetch();
+          }}
+        >
           {m.checkin_retry()}
         </Button>
       </div>
     );
-  if (data.rows.length === 0)
-    return (
-      <p aria-busy={query.isFetching || undefined} role="status">
-        {m.checkin_history_empty()}
-      </p>
-    );
+  if (data.rows.length === 0) return <p role="status">{m.checkin_history_empty()}</p>;
 
   const delta = new Intl.NumberFormat(getLocale(), { signDisplay: 'exceptZero' });
   return (
-    <ol role="list" aria-busy={query.isFetching || undefined} className="divide-y">
+    <ol role="list" className="divide-y">
       {data.rows.map((row, index) => (
         <li key={`${row.day}:${row.kind}:${index}`} className="flex flex-wrap justify-between gap-x-4 gap-y-1 py-2">
           {data.rows[index - 1]?.day !== row.day && (
@@ -75,25 +81,66 @@ function HistoryRows({ scope, viewer }: { scope: CheckInScope; viewer: HistoryVi
 
 export function CheckInXpHistory({
   scope,
+  title,
+  heading,
+  triggerRef,
   viewer,
   open,
-  onToggle,
+  refreshing,
+  onOpenChange,
+  onReturn,
 }: {
   scope: CheckInScope;
+  title: string;
+  heading: string;
+  triggerRef: Ref<HTMLButtonElement>;
   viewer: HistoryViewer;
   open: boolean;
-  onToggle: () => void;
+  refreshing: boolean;
+  onOpenChange: (open: boolean) => void;
+  onReturn: () => void;
 }) {
   return (
-    <Collapsible open={open} onOpenChange={onToggle} className="border-t">
+    <Collapsible open={open} onOpenChange={onOpenChange} className="border-t">
       <CollapsibleTrigger
-        render={<Button type="button" variant="ghost" className="min-h-11 w-full justify-between px-0" />}
+        aria-describedby={heading}
+        render={
+          <Button
+            ref={triggerRef}
+            type="button"
+            variant="ghost"
+            className="h-auto min-h-11 w-full justify-between px-0 text-start whitespace-normal"
+          />
+        }
       >
         {m.checkin_history()}
         <ChevronDown aria-hidden="true" className={open ? 'size-4 rotate-180' : 'size-4'} />
       </CollapsibleTrigger>
-      <CollapsibleContent role="region" aria-label={m.checkin_history()} className="text-sm">
-        {open && <HistoryRows scope={scope} viewer={viewer} />}
+      <CollapsibleContent
+        role="region"
+        aria-label={m.checkin_history()}
+        aria-describedby={heading}
+        tabIndex={-1}
+        className="min-w-0 space-y-2 text-sm"
+      >
+        {open && (
+          <>
+            {refreshing ? (
+              <p role="status">{m.checkin_history_loading()}</p>
+            ) : (
+              <HistoryRows scope={scope} viewer={viewer} />
+            )}
+            <Button
+              type="button"
+              variant="link"
+              className="h-auto min-h-11 max-w-full justify-start px-0 text-start whitespace-normal wrap-anywhere"
+              onClick={onReturn}
+            >
+              <ArrowUp aria-hidden="true" />
+              {m.rwchecklogs_return({ name: title })}
+            </Button>
+          </>
+        )}
       </CollapsibleContent>
     </Collapsible>
   );

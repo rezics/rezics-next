@@ -31,6 +31,14 @@ export function bookWorkReturn(value: unknown, locale?: Locale): string | undefi
 }
 
 const searchSchema = v.pipe(
+  // Check the opening before the ordinary reader strips unknown query fields.
+  v.unknown(),
+  v.check(
+    (input) =>
+      typeof input === 'object' &&
+      input !== null &&
+      (!('view' in input) || input.view !== 'opening' || Object.keys(input).length === 1),
+  ),
   v.object({
     release: v.optional(hostedId),
     bodyLanguage: v.optional(language),
@@ -47,7 +55,7 @@ const searchSchema = v.pipe(
       ),
     ),
     occurrence: v.optional(hostedId),
-    view: v.optional(v.picklist(['chapter', 'contents', 'catalogues'])),
+    view: v.optional(v.picklist(['chapter', 'contents', 'catalogues', 'opening'])),
     subject: v.optional(hostedId),
     parent: v.optional(hostedId),
     cursor: v.optional(cursor),

@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
+import { useMemberRefreshBlock } from './selected-account';
 import { m } from '../../paraglide/messages.js';
 import { ManagementField, ManagementReference, ManagementReview } from './management-ui';
 import type { MemberRemovalIntent, MemberRemovalResult, MemberSelectionAddress, MemberSelectionRead } from './source';
@@ -24,6 +25,7 @@ export function MemberRemoval({
   const restoreFocus = useRef(false);
   const [state, setState] = useState<State>({ kind: 'idle' });
   const review = state.kind === 'review' || state.kind === 'submitting' || state.kind === 'unknown';
+  useMemberRefreshBlock(review);
   useLayoutEffect(() => {
     if (state.kind === 'review') heading.current?.focus();
     if (state.kind === 'idle' && restoreFocus.current) {

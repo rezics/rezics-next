@@ -1815,6 +1815,11 @@ never public SSR, dehydrated query caches or local-success previews.
 
 Refreshing the public result keeps the open confirmation and ownership declaration for the same candidate read.
 
+After review or refusal, Back to subject uses the canonical public Subject address without the consent query.
+Why this value opens the existing Global value explanation only when the anonymous result includes the exact
+property and statement. A pending command, uncertain outcome or terminal retraction withholds that link.
+Neither destination carries the consent slot or uses a private label for the Subject slug.
+
 ## Principles
 
 - **Readers first.** A page shows covers, titles, people, scores, what people say and what to do next, in words

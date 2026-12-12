@@ -10,6 +10,7 @@ import type { SessionEnv } from '../../session/client';
 import { carriesSession } from '../../session/csrf';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import { loadSubject, subjectUrlForView } from '../../subject/load-subject';
+import { threadLocation } from '../../threads/thread-href';
 import { readHostedDiscovery } from './discovery';
 import { createHostedCatalogueApi, hostedId } from './native-api';
 import { nativeBookSelection } from './languages';
@@ -17,13 +18,18 @@ import { bookPublicationFromNative, bookSelectionFromNative } from './native-map
 import { hostedBookViewerSchema, nativeBookChapterAddressSchema } from './native-read';
 import { samePublication, sameSelection } from './source';
 
-const input = v.strictObject({
-  address: nativeBookChapterAddressSchema,
-  subjectId: hostedId,
-  cursor: v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(4096))),
-  locale: v.picklist(locales),
-  viewer: hostedBookViewerSchema,
-});
+const cursor = v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(4096)));
+const input = v.pipe(
+  v.strictObject({
+    address: nativeBookChapterAddressSchema,
+    subjectId: v.nullable(hostedId),
+    cursor,
+    locale: v.picklist(locales),
+    viewer: hostedBookViewerSchema,
+  }),
+  v.check((data) => data.subjectId !== null || (data.cursor === null && 'postId' in data.address.selection.body)),
+);
+const postLocation = v.strictObject({ cursor });
 const literaryTypes = new Set<string>(BOOK_CATALOGUE_TYPES);
 const unavailable = { state: 'unavailable' } as const;
 type DiscussionResult = typeof unavailable | { state: 'ready'; href: string };
@@ -50,34 +56,38 @@ export const resolveNativeHostedBookDiscussion = createServerFn({ method: 'GET' 
       const client = kernelClient(data.locale, authorization ?? undefined);
       const { signal } = request;
       const { publication, selection } = data.address;
-      const discovery = await readHostedDiscovery(
-        client,
-        authorization,
-        data.subjectId,
-        data.cursor ?? undefined,
-        signal,
-      );
-      if (
-        discovery.state !== 'ready' ||
-        !discovery.value.items.some(
-          (item) =>
-            item.catalogueId === publication.id &&
-            item.revisionId === publication.releaseRevisionId &&
-            item.sourceRevisionId === publication.structureRevisionId,
+      let workHref: string | undefined;
+      if (data.subjectId !== null) {
+        const discovery = await readHostedDiscovery(
+          client,
+          authorization,
+          data.subjectId,
+          data.cursor ?? undefined,
+          signal,
+        );
+        if (
+          discovery.state !== 'ready' ||
+          !discovery.value.items.some(
+            (item) =>
+              item.catalogueId === publication.id &&
+              item.revisionId === publication.releaseRevisionId &&
+              item.sourceRevisionId === publication.structureRevisionId,
+          )
         )
-      )
-        return unavailable;
-      signal.throwIfAborted();
-      const subject = await loadSubject(client, data.subjectId, data.locale, signal);
-      if (
-        subject.kind !== 'subject' ||
-        subject.value.id !== data.subjectId ||
-        !(
-          literaryTypes.has(subject.value.subject.type) ||
-          subject.value.read.summary?.types.some((type) => literaryTypes.has(type))
+          return unavailable;
+        signal.throwIfAborted();
+        const subject = await loadSubject(client, data.subjectId, data.locale, signal);
+        if (
+          subject.kind !== 'subject' ||
+          subject.value.id !== data.subjectId ||
+          !(
+            literaryTypes.has(subject.value.subject.type) ||
+            subject.value.read.summary?.types.some((type) => literaryTypes.has(type))
+          )
         )
-      )
-        return unavailable;
+          return unavailable;
+        workHref = subjectUrlForView(subject.value, 'discussion');
+      }
       const api = createHostedCatalogueApi(client, authorization, signal);
       // Omitting revisionId reads the still-current publication. The exact target selectors check fresh Content Access.
       const current = await api.metadata(publication.id, selection.occurrenceId, {
@@ -93,7 +103,23 @@ export const resolveNativeHostedBookDiscussion = createServerFn({ method: 'GET' 
       )
         return unavailable;
       signal.throwIfAborted();
-      return { state: 'ready', href: subjectUrlForView(subject.value, 'discussion') };
+      if (workHref) return { state: 'ready', href: workHref };
+
+      const row = current.value.occurrence;
+      if (row.kind !== 'chapter' || !('postId' in row.target)) return unavailable;
+      // Book consent can disclose the pinned revision while the source conversation stays private.
+      const { threadId, postId } = row.target;
+      const location = await client
+        .threads({ id: threadId })
+        .posts({ postId })
+        .location.get({
+          ...(authorization ? { headers: { authorization } } : {}),
+          fetch: { signal, cache: 'no-store', redirect: 'manual' },
+        });
+      signal.throwIfAborted();
+      if (location.status !== 200 || location.error || !v.is(postLocation, location.data)) return unavailable;
+      // The Thread reader resolves its own viewer-bound cursor on arrival.
+      return { state: 'ready', href: threadLocation(data.locale, { id: threadId }, undefined, postId) };
     } catch {
       return unavailable;
     }

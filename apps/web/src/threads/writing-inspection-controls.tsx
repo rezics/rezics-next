@@ -110,7 +110,13 @@ export function WritingInspectionControls({
   }, [state]);
   if (state.phase === 'retired') return null;
   const preview = state.projection ? (
-    <WritingInspectionPreview projection={state.projection} prefix={prefix} context={context} navigation={navigation} />
+    <WritingInspectionPreview
+      inspection={inspection}
+      projection={state.projection}
+      prefix={prefix}
+      context={context}
+      navigation={navigation}
+    />
   ) : null;
   return (
     <>

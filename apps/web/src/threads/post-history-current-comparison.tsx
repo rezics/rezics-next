@@ -1,4 +1,5 @@
-import { useContext, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { DocumentSnapshot } from '@rezics/document';
 import { QueryClientContext } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
@@ -9,14 +10,41 @@ import { readExactRevision } from './exact-revision-read';
 import { readExactRevisionVisit, type ExactRevisionVisit } from './exact-revision-caller';
 import { historicalBindingCurrent, historicalReaderSource } from './historical-reader-provenance';
 import type { ExactRevisionState } from './exact-revision';
-import type { HistoryComparison } from './post-history-context';
+import type { HistoryComparisonPair } from './post-history-lifetime';
+import { projectPostReading } from './post-reference-list';
+
+function changedLinkDestinations(selected: DocumentSnapshot, target: DocumentSnapshot) {
+  // Use the reader's default disclosure. Truncated lists cannot establish that a destination is absent.
+  const before = projectPostReading(selected).references;
+  const after = projectPostReading(target).references;
+  if (before.overflow || after.overflow) return m.post_history_comparison_links_limit();
+  const left = new Set(before.entries.map(({ href }) => href));
+  const right = new Set(after.entries.map(({ href }) => href));
+  let shared = 0;
+  for (const href of left) if (right.has(href)) shared++;
+  if (shared === left.size && shared === right.size) return null;
+  const number = new Intl.NumberFormat(getLocale());
+  return m.post_history_comparison_links({
+    selected: number.format(left.size - shared),
+    compared: number.format(right.size - shared),
+  });
+}
+
+function LinkChanges({ selected, target }: { selected: DocumentSnapshot; target: DocumentSnapshot }) {
+  const message = useMemo(() => changedLinkDestinations(selected, target), [selected, target]);
+  return message ? (
+    <p role="status" className="text-sm font-medium">
+      {message}
+    </p>
+  ) : null;
+}
 
 /** Read only the admitted immutable comparison address; no current-head or command read is added. */
 export function HistoryComparisonReader({
-  comparison,
+  comparison: { destination: comparison, selected },
   isCurrent,
 }: {
-  comparison: HistoryComparison;
+  comparison: HistoryComparisonPair;
   isCurrent: () => boolean;
 }) {
   const client = useContext(QueryClientContext);
@@ -125,6 +153,7 @@ export function HistoryComparisonReader({
               </a>
             ) : null}
           </div>
+          {ready ? <LinkChanges selected={selected.body} target={page.revision.body} /> : null}
           <Button type="button" variant="outline" className="h-auto max-w-full whitespace-normal" onClick={close}>
             {m.post_history_comparison_close()}
           </Button>

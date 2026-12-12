@@ -1,4 +1,3 @@
-import { hostedCatalogue } from './hosted-chapters-store.ts';
 import { manuscriptReviewerCurrent } from './manuscript-protection.ts';
 import { prepareManuscriptReport, type ReportManuscriptSelection } from './manuscript-protection-reports.ts';
 import { communityReportReadCheck, communityReportTargetFacts } from '../community/report-targets.ts';
@@ -832,15 +831,8 @@ export async function observeReportedManuscript(
   const source = await prepareManuscriptReport(dependencies, target.id, revisionId, selection, context);
   if (!source) return null;
   const { catalogueId, publicationId, occurrenceId, language } = selection;
-  // An opening may be published before its first outline. The public catalogue
-  // GET cannot resolve a destination until that first release exists.
-  if (target.id === catalogueId) {
-    const catalogue = await snapshot(dependencies, catalogueId, context.deadline, (client) =>
-      hostedCatalogue(client, catalogueId),
-    );
-    if (!catalogue.value?.publication_id) return null;
-  }
-  return { catalogueId, publicationId, occurrenceId, language, verify: source.verify };
+  // The public opening is independently readable before the first chapter release.
+  return { opening: target.id === catalogueId, catalogueId, publicationId, occurrenceId, language, verify: source.verify };
 }
 
 /** Native exact reads own current target/container/Realm disclosure. Each checkout

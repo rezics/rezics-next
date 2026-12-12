@@ -1,7 +1,6 @@
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ChevronRightIcon, RefreshCwIcon } from 'lucide-react';
-import { useLayoutEffect, useRef } from 'react';
 import { m } from '../paraglide/messages.js';
 import { localizeHref } from '../paraglide/runtime.js';
 import { PageHeading } from '../shell/page-heading';
@@ -12,6 +11,7 @@ import type { Inventory, Result, Scope, Version } from './contract';
 import { count, dayLabel, timestamp } from './format';
 import { bookInsightsHref, caseHref, queueHref } from './links';
 import { WorkspaceNavigation, type RecordVisit } from './navigation';
+import { useInsightReadFocus } from './read-focus';
 
 const control = 'h-auto min-h-10 max-w-full whitespace-normal text-start pointer-coarse:min-h-11';
 const link = buttonVariants({ variant: 'outline', className: control });
@@ -134,22 +134,12 @@ type Props = {
 };
 
 export function InsightsView({ scope, result, busy, days, onDays, onRead, visit }: Props) {
-  const titleRef = useRef<HTMLHeadingElement>(null);
-  const readControl = useRef<HTMLElement | null>(null);
+  const { titleRef, remember } = useInsightReadFocus(busy, result);
   function read(control: HTMLElement, selection: Scope = scope) {
     if (busy) return;
-    readControl.current = control === control.ownerDocument.activeElement ? control : null;
+    remember(control);
     onRead(selection);
   }
-
-  // A denial or a successful retry can remove its own trigger. Keep any newer focus choice.
-  useLayoutEffect(() => {
-    if (busy) return;
-    const control = readControl.current;
-    readControl.current = null;
-    if (control && !control.isConnected && control.ownerDocument.activeElement === control.ownerDocument.body)
-      titleRef.current?.focus();
-  }, [busy, result]);
 
   const realm = scope.kind === 'realm';
   const title = realm

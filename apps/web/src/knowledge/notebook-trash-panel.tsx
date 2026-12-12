@@ -130,6 +130,23 @@ function NotebookTrashOwner({ notebookId, locale, operations }: Omit<Props, 'bin
           {view.state === 'loading' && <p role="status">{m.knowledge_navigation_preparing({}, options)}</p>}
           {view.state === 'ready' && page && (
             <>
+              {view.request.q && (
+                <div className="space-y-2">
+                  <p className="text-sm">{m.knowledge_notebook_trash_parent({}, options)}</p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className={knowledgeControl}
+                    onClick={() => {
+                      results.current?.focus();
+                      setDraft('');
+                      void load({ q: '', cursor: null });
+                    }}
+                  >
+                    {m.knowledge_notebook_trash_unfiltered({}, options)}
+                  </Button>
+                </div>
+              )}
               {page.documents.length ? (
                 <ul className="min-w-0 divide-y divide-border">
                   {page.documents.map((row) => (
@@ -157,7 +174,7 @@ function NotebookTrashOwner({ notebookId, locale, operations }: Omit<Props, 'bin
                 <p role="status">
                   {page.next
                     ? m.knowledge_navigation_sparse({}, options)
-                    : view.request.q
+                    : view.request.q || view.request.cursor !== null
                       ? m.knowledge_notebook_trash_no_matches({}, options)
                       : m.knowledge_notebook_trash_empty({}, options)}
                 </p>

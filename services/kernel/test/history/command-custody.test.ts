@@ -14,7 +14,7 @@ import { decodeLocator } from '../../src/history/contract/locator.ts';
 import { ACCOUNT_ROLE_BITS as R } from '../../src/history/contract/contracts.ts';
 import { COMMAND_HISTORY_COVERAGE, declareCommandHistory } from '../../src/history/adapters/record.ts';
 import { advancePreferenceHistory } from '../../src/history/adapters/receipt.ts';
-import { sealHistoryAccount } from '../../src/history/adapters/gates.ts';
+import { guardHistoryAccounts, sealHistoryAccount } from '../../src/history/adapters/gates.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { problemResponse } from '../../src/http/problem.ts';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
@@ -416,6 +416,49 @@ test('an actual preference source, receipt and outbox roll back together when cu
     await f.db.admin.query('DROP SEQUENCE core.preference_retry_cut');
   }
 }, 90_000);
+
+test('opening a history scope shares a winning insertion and cannot pass a concurrent seal', async () => {
+  const subject = await f.auth.person('custody-concurrent-open');
+  const route = routeOf(subject.accountId)!;
+  const partition = (partitionOf(route) + 1) % 4096;
+  const accounts = scope(subject).response.accounts;
+  const first = await f.db.pool.connect();
+  const next = await f.db.pool.connect();
+  let pending: Promise<unknown> | undefined;
+  const open = () => guardHistoryAccounts(next, partition, accounts).catch((error: unknown) => error);
+  try {
+    const pid = (await first.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+    const waiter = (await next.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+    await first.query('BEGIN');
+    await guardHistoryAccounts(first, partition, accounts);
+    await next.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+    pending = open();
+    await waitForLock(f.db.admin, waiter, pid);
+    await first.query('COMMIT');
+    expect(await pending).toBeUndefined();
+    await first.query('BEGIN');
+    await first.query("SET LOCAL lock_timeout = '3s'");
+    // The second guard owns SHARE on the winning row. A third shared read is compatible.
+    await guardHistoryAccounts(first, partition, accounts);
+    await first.query('COMMIT');
+    await next.query('COMMIT');
+
+    await deletePersona({ pool: f.db.pool, auth: f.auth }, subject);
+    await first.query('BEGIN');
+    await sealHistoryAccount(first, partition, route, subject.accountId);
+    await next.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+    pending = open();
+    await waitForLock(f.db.admin, waiter, pid);
+    await first.query('COMMIT');
+    expect(await pending).toBeInstanceOf(HistorySealedError);
+  } finally {
+    await first.query('ROLLBACK');
+    await pending;
+    await next.query('ROLLBACK');
+    first.release();
+    next.release();
+  }
+}, 30_000);
 
 test('producer-before-seal orders on two real connections, then rejects every covered late producer including an empty prefix', async () => {
   const actor = await f.auth.person('custody-order-actor');
