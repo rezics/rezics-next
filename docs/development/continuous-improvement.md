@@ -227,10 +227,13 @@ with 39 assertions. The visitor returned from the withdrawn work to both survivi
 shared keyword selected and focus on the Works section. The withdrawn title, link and genre shortcut
 stayed absent after following the old continuation. The original Book address returned 404 without the title.
 
-The [released starter case](../../services/kernel/test/zones/book-page.test.ts) separately reached the
-home and filtered Works pages with seven works. Editions still uses the general TypeList. A twelve-row
-ordered slot has 323,584 bytes. The first pinned release read costs 262,144 bytes and leaves 61,440,
-too little for the second release check. Search and Zones own a bounded plan for this route.
+The [native starter case](../../services/kernel/test/zones/book-page.test.ts) reads the home page,
+filters seven works to five and opens the actual Edition. The pinned saved union must contain a
+complete Edition type disjunct. Only one exhausted NAME page qualifies. The active release, native
+rank, original IDs, current disclosure and exact summaries must agree through the final read.
+[Withdrawal coverage](../../services/kernel/test/zones/book-withdrawal.test.ts) keeps Editions closed
+on a dirty home even when the separately proven Books page may return the surviving works.
+The ordered slot and public discovery allowances are unchanged.
 
 ### CI-GROWTH-01 · Open Check-in for the current Space · verified
 

@@ -636,6 +636,7 @@ export function searchCandidatePage(
     deadline = deadlineFor(DEFAULT_REQUEST_DEADLINE_MS),
     bookPositions?: BookSourcePositions,
     closeClient?: AccessClient,
+    subjectType: 'schema:Book' | 'bf:Instance' = 'schema:Book',
   ) {
     if (input.length > SUBJECT_CANDIDATE_BATCH) throw new RangeError('Subject candidate batch exceeds 256 keys');
     const ids = [...new Set(input)];
@@ -661,8 +662,9 @@ export function searchCandidatePage(
               subject_ids: ids,
               epochs: expected.map(({ epoch }) => epoch),
               positions: expected.map(({ position }) => position.toString()),
+              subject_type: subjectType,
             },
-            closeClient ? { name: 'semantic_search_book_final_anchors_v1' } : undefined,
+            closeClient ? { name: 'semantic_search_book_final_anchors_v2' } : undefined,
           );
         const rows = closeClient ? await stable(closeClient) : await withReadStatement(pool, stable, deadline);
         if (rows.length === ids.length) {
@@ -807,7 +809,8 @@ export function searchCandidatePage(
     ids,
     deadline,
     bookPositions,
-  ) => anchorsOnly((await read(ids, undefined, deadline, bookPositions, client))!);
+    subjectType,
+  ) => anchorsOnly((await read(ids, undefined, deadline, bookPositions, client, subjectType))!);
   const readCandidateTerms: NonNullable<SubjectSource['readCandidateTerms']> = (ids, deadline) =>
     read(ids, textProperties, deadline);
   const readBookFilterCandidates: NonNullable<SubjectSource['readBookFilterCandidates']> = (ids, deadline) =>

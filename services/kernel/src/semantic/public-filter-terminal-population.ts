@@ -113,13 +113,24 @@ export function beginTerminalSubjectPopulation(pool: Pool, scope: Population) {
   return beginPopulation(pool, scope);
 }
 
-/** Only Search's complete, independently anchored type-only NAME window uses this cut. */
-export function beginTerminalBookPopulation(pool: Pool, scope: Population, originals: readonly string[]) {
+// An exhaustive Edition window pays for all of its keys in both phases.
+export function beginTerminalEditionPopulation(pool: Pool, scope: Population, originals: readonly string[]) {
   if (originals.length > 32 || scope.purpose !== 'search') return;
   return beginPopulation(pool, scope, originals);
 }
 
-async function beginPopulation(pool: Pool, scope: Population, originals?: readonly string[]) {
+/** Only Search's complete, independently anchored Book NAME window may prove a settled withdrawal. */
+export function beginTerminalBookPopulation(pool: Pool, scope: Population, originals: readonly string[]) {
+  if (originals.length > 32 || scope.purpose !== 'search') return;
+  return beginPopulation(pool, scope, originals, true);
+}
+
+async function beginPopulation(
+  pool: Pool,
+  scope: Population,
+  originals?: readonly string[],
+  allowBookWithdrawal = false,
+) {
   const parameters = [
     scope.target,
     scope.incarnation,
@@ -135,12 +146,12 @@ async function beginPopulation(pool: Pool, scope: Population, originals?: readon
       scope.deadline,
       (client) =>
         client.query<{ generation: string }>({
-          name: originals
+          name: allowBookWithdrawal
             ? 'semantic_terminal_book_population_v1'
             : scope.purpose === 'suggest'
               ? 'semantic_terminal_suggestion_population_v1'
               : 'semantic_terminal_population_v1',
-          text: originals ? books : terminal,
+          text: allowBookWithdrawal ? books : terminal,
           values: [...parameters, ids, since],
         }),
       { discardOnExpiry: true },
