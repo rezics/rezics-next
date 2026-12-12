@@ -12281,6 +12281,8 @@
   "rwcreditorigin_return": "Revenir à ce crédit",
   "rwcriteria_active_questions": "Questions actives",
   "rwcriteria_back_to_definition": "Revenir à la définition",
+  "rwctxrestore_loading": "Vérification du dernier sujet ouvert…",
+  "rwctxrestore_recent": "Dernier sujet ouvert dans ce contexte",
   "rwctxsubject_return": "Revenir au choix du sujet dans le contexte",
   "rwdecisionpath_context": "Cette révision concerne un Context précis. Ces liens ouvrent les sources globales actuelles et la discussion générale sur cette entrée.",
   "rwdecisionpath_current": "Les sources et la discussion de cette entrée ont pu évoluer depuis cette révision. Consultez les informations disponibles aujourd’hui.",

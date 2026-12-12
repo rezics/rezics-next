@@ -12281,6 +12281,8 @@
   "rwcreditorigin_return": "返回這筆署名",
   "rwcriteria_active_questions": "使用中的問題",
   "rwcriteria_back_to_definition": "返回問題定義",
+  "rwctxrestore_loading": "正在確認上次開啟的主題…",
+  "rwctxrestore_recent": "在此語境中上次開啟的主題",
   "rwctxsubject_return": "返回語境選擇主題",
   "rwdecisionpath_context": "這次修訂涉及特定的 Context。以下連結會開啟目前的全域來源和整個條目的討論。",
   "rwdecisionpath_current": "自這次修訂以來，條目的來源和討論可能已有變化。可在下方查看目前的內容。",

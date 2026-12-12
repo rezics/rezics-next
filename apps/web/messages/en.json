@@ -12281,6 +12281,8 @@
   "rwcreditorigin_return": "Return to this credit",
   "rwcriteria_active_questions": "Active questions",
   "rwcriteria_back_to_definition": "Back to definition",
+  "rwctxrestore_loading": "Checking the last subject you opened…",
+  "rwctxrestore_recent": "Last opened in this Context",
   "rwctxsubject_return": "Back to the Context’s subject picker",
   "rwdecisionpath_context": "This revision concerns one Context. These links open the current global sources and the wider discussion of this entry.",
   "rwdecisionpath_current": "The entry’s sources and discussion may have changed since this revision. See what’s available now.",

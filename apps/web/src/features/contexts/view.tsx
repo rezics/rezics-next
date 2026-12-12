@@ -4,6 +4,7 @@ import { ChevronRight, Globe2, Plus, Users } from 'lucide-react';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { ContextReturnLink } from './return-link';
 import { openSubjectReview, restoreSubjectChooser } from './subject-return';
+import type { SubjectChoiceReader } from './subject-choice';
 import { ShellPathLink } from '../../shell/path-link';
 import { pickText } from '@rezics/composition';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -792,15 +793,23 @@ function ServerDate({ value, locale }: { value: string; locale: string }) {
     </time>
   );
 }
+type PickerChoice =
+  | { kind: 'selected'; subject: EntityPickerSubject }
+  | { kind: 'restored'; subject: EntityPickerSubject; lang: string | null }
+  | { kind: 'loading' }
+  | null;
+
 function SubjectJourney({
   id,
   locale,
   search,
+  restoreChoice,
   directoryScope,
 }: {
   id: string;
   locale: string;
   search?: EntityPickerSearch;
+  restoreChoice?: SubjectChoiceReader;
   directoryScope?: DirectoryScope;
 }) {
   const current = useContextCurrent();
@@ -808,14 +817,52 @@ function SubjectJourney({
   const section = useRef<HTMLElement>(null);
   const reviewLink = useRef<HTMLAnchorElement>(null);
   const detail = detailHref(locale, id);
+  const [choice, setChoice] = useState<PickerChoice>(null);
+  const pending = useRef<AbortController | null>(null);
+  const interacted = useRef(false);
+  function cancelRestore() {
+    interacted.current = true;
+    if (!pending.current) return;
+    pending.current.abort();
+    pending.current = null;
+    setChoice((previous) => (previous?.kind === 'loading' ? null : previous));
+  }
+  const canSearch = !!search;
   useLayoutEffect(() => {
-    if (current() && router && directoryScope && search && section.current)
-      restoreSubjectChooser(router, directoryScope, detail, section.current);
-  }, [current, router, directoryScope, search, detail]);
+    if (!router || !directoryScope || !canSearch) return;
+    const controller = new AbortController();
+    const entry = router.history.location.state.__TSR_key;
+    const live = () => !controller.signal.aborted && current() && entry === router.history.location.state.__TSR_key;
+    // Let effect replay retire its first mount before consuming the one-use return.
+    const restore = async () => {
+      await Promise.resolve();
+      if (!live() || !section.current) return;
+      const subject = restoreSubjectChooser(router, directoryScope, detail, section.current);
+      if (!subject || !restoreChoice || interacted.current) return;
+      pending.current = controller;
+      setChoice({ kind: 'loading' });
+      const fresh = await restoreChoice(subject, controller.signal).catch(() => null);
+      if (!live()) return;
+      pending.current = null;
+      if (!fresh || fresh.id !== subject || fresh.context !== id || !fresh.title.trim()) {
+        setChoice(null);
+        return;
+      }
+      setChoice({
+        kind: 'restored',
+        lang: fresh.lang,
+        subject: { id: subject, title: fresh.title, types: [fresh.type], typeLabel: '', cover: null },
+      });
+    };
+    void restore();
+    return () => {
+      controller.abort();
+      if (pending.current === controller) pending.current = null;
+    };
+  }, [current, router, directoryScope, canSearch, detail, id, restoreChoice]);
   const selected = useId();
-  const [subjects, setSubjects] = useState<EntityPickerSubject[]>([]);
   const o = options(locale);
-  const subject = subjects[0];
+  const subject = choice && choice.kind !== 'loading' ? choice.subject : undefined;
   const review =
     subject &&
     subjectViewHref(
@@ -825,29 +872,45 @@ function SubjectJourney({
       `?${new URLSearchParams({ context: id })}`,
     );
   return (
-    <section ref={section} className="min-w-0 max-w-xl space-y-3">
+    <section
+      ref={section}
+      className="min-w-0 max-w-xl space-y-3"
+      onInputCapture={cancelRestore}
+      onCompositionStartCapture={cancelRestore}
+    >
       <h2 className="text-xl font-semibold">{m.rw_curation_review_subject({}, o)}</h2>
       <p className="text-sm text-muted-foreground">{m.ctxw_subjects_help({}, o)}</p>
       {search ? (
         <EntityPicker
           search={search}
-          value={subjects}
-          onValueChange={(subjects) => {
-            if (current()) setSubjects(subjects);
+          value={subject ? [subject] : []}
+          onValueChange={([next]) => {
+            if (!current()) return;
+            cancelRestore();
+            setChoice(next ? { kind: 'selected', subject: next } : null);
           }}
           label={m.ctxw_choose_subject({}, o)}
           placeholder={m.ctxw_choose_subject({}, o)}
           src={(id, variant) => `/media/images/${id}/${variant}`}
         />
       ) : null}
+      {choice?.kind === 'loading' && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.rwctxrestore_loading({}, o)}
+        </p>
+      )}
       {search && subject && review ? (
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-3">
           <div id={selected} role="status" className="min-w-0 flex-1 basis-40">
-            <p dir="auto" className="font-medium">
+            <p
+              dir="auto"
+              lang={choice?.kind === 'restored' ? (choice.lang ?? undefined) : undefined}
+              className="font-medium"
+            >
               {subject.title || m.subject_value_unlabelled({}, o)}
             </p>
             <p className="text-sm text-muted-foreground">
-              {subject.typeLabel}
+              {choice?.kind === 'restored' ? m.rwctxrestore_recent({}, o) : subject.typeLabel}
               {subject.year != null ? ` · ${subject.year}` : null}
             </p>
           </div>
@@ -886,6 +949,7 @@ export function ContextDetailView({
   submit,
   reload,
   search,
+  restoreChoice,
   settings,
   loadSettings,
 }: {
@@ -896,6 +960,7 @@ export function ContextDetailView({
   submit: (command: Command) => Promise<MutationResult>;
   reload: () => Promise<unknown>;
   search?: EntityPickerSearch;
+  restoreChoice?: SubjectChoiceReader;
   settings?: SettingsRead | null;
   loadSettings?: (digest?: string) => Promise<SettingsRead | undefined>;
 }) {
@@ -908,6 +973,11 @@ export function ContextDetailView({
   const [captured, setCaptured] = useState<SettingsRead | null | undefined>(settings);
   const visible = !intent.busy && (!intent.pending || intent.reviewed);
   const current = visible && data?.kind === 'ready' ? data.value : null;
+  const canChoose = !!search && current?.context?.id === id && current.lifecycle?.state !== 'deleted';
+  useLayoutEffect(() => {
+    if (data && live() && router && directoryScope && !canChoose)
+      restoreSubjectChooser(router, directoryScope, detailHref(locale, id), null);
+  }, [data, live, router, directoryScope, canChoose, locale, id]);
   const digest = current?.context?.settings?.release;
   useEffect(() => {
     if (settings) setCaptured(settings);
@@ -994,7 +1064,8 @@ export function ContextDetailView({
                 key={`${id}:${locale}`}
                 id={id}
                 locale={locale}
-                {...(search && current.context.id === id && current.lifecycle?.state !== 'deleted' ? { search } : {})}
+                {...(canChoose && search ? { search } : {})}
+                {...(restoreChoice ? { restoreChoice } : {})}
                 {...(directoryScope ? { directoryScope } : {})}
               />
               <div className="min-w-0 border-t border-border pt-5 @min-[42rem]/contexts:border-s @min-[42rem]/contexts:border-t-0 @min-[42rem]/contexts:ps-6 @min-[42rem]/contexts:pt-0">
