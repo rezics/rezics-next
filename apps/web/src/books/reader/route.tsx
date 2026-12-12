@@ -25,7 +25,7 @@ import { ContentsPagination } from './contents-pagination';
 import { m } from '../../paraglide/messages.js';
 import { localizeHref, type Locale } from '../../paraglide/runtime.js';
 import { NativeHostedBookReader } from './native-hosted-book-reader';
-import { PublicBookOpening } from './public-opening';
+import { PublicBookOpening, type OpeningOrigin } from './public-opening';
 import { NativeBookDownload, offlineChapterHref } from './native-offline';
 import { offlineBookHref } from './offline-source';
 import { ChapterActions } from './reading-actions';
@@ -72,6 +72,8 @@ export function createHostedBookNavigation() {
   const contents = createBookContentsNavigation();
   const catalogues = createBookCatalogueNavigation();
   const passage = createPassageReopen();
+  // One ordinary in-book activation. Shared and new-tab opening links carry no return state.
+  let opening: { href: string; origin: OpeningOrigin } | undefined;
   let scope: { identity: string; preference: BookLanguagePreference | undefined } | null = null;
   let pendingFocus: HostedBookReaderProps['focusOnRead'];
   let pendingChooserOpen = false;
@@ -101,6 +103,15 @@ export function createHostedBookNavigation() {
     contents,
     catalogues,
     passage,
+    stageOpening(href: string, origin: OpeningOrigin) {
+      opening = { href, origin };
+    },
+    openingFor(href: string) {
+      return opening?.href === href ? opening.origin : undefined;
+    },
+    observeOpening(href: string) {
+      if (opening?.href !== href) opening = undefined;
+    },
     stagePassage(owner: string, address: DevicePassageAddress, href: string) {
       cancelFocus();
       const focusOwner = document.activeElement;
@@ -125,6 +136,7 @@ export function createHostedBookNavigation() {
       pendingChooserOpen = false;
     },
     retire() {
+      opening = undefined;
       passage.cancel();
       contents.retire();
       catalogues.retire();
@@ -187,6 +199,7 @@ export function hostedBookNavigationForRouter(
   });
   if (typeof window !== 'undefined') window.addEventListener('pagehide', navigation.retire);
   const stopRoute = router.subscribe('onBeforeLoad', ({ toLocation }) => {
+    navigation.observeOpening(toLocation.publicHref);
     if (toLocation.publicHref) navigation.passage.observe(toLocation.publicHref);
     if (toLocation.pathname === path) return;
     if (/\/books\/[^/]+\/read\/?$/.test(toLocation.pathname)) {
@@ -327,7 +340,11 @@ export function HostedBookVisitView({
   // The originating Contents window owns its locale and cursor.
   const workReturn = bookWorkReturn(location?.search.workReturn, visit.state === 'ready' ? undefined : locale);
   const catalogueReturn = chooser ? null : bookCatalogueReturn(location?.search ?? {});
-  const catalogueScope = chooser ?? catalogueReturn;
+  const openingOrigin =
+    visit.state === 'opening' && !visit.openingRevision
+      ? coordinates.openingFor(hostedBookHref(visit.catalogueId, locale, { view: 'opening' }))
+      : undefined;
+  const catalogueScope = chooser ?? catalogueReturn ?? openingOrigin?.chooser;
   const catalogueIdentity = catalogueScope
     ? JSON.stringify([catalogueScope.subjectId, locale, session.publicReadSnapshot()])
     : null;
@@ -403,6 +420,7 @@ export function HostedBookVisitView({
         key={JSON.stringify([locale, visit.catalogueId, visit.openingRevision])}
         catalogueId={visit.catalogueId}
         expectedRevisionId={visit.openingRevision}
+        origin={openingOrigin}
         locale={locale}
       />
     );
@@ -665,21 +683,17 @@ export function HostedBookVisitView({
   const origin = visit.address.kind === 'contents' ? visit.address : visit.contentsReturn;
   const subjectId = visit.subjectId;
   const viewer = visit.admission.viewer;
-  // Resolve the current publication at activation. Only the reading preference crosses releases.
+  // Only reading preferences and independent discovery returns cross releases.
+  const bookId = visit.address.publication.id;
   const { language, preferred } = hostedBookSearch(visit.address);
-  const currentContentsHref = withBookCatalogueReturn(
-    hostedBookHref(visit.address.publication.id, locale, {
-      view: 'contents',
-      language,
-      preferred,
-      subject: subjectId,
-      workReturn,
-    }),
-    catalogueReturn,
-  );
-  const openingHref = visit.hasPublicOpening
-    ? hostedBookHref(visit.address.publication.id, locale, { view: 'opening' })
-    : null;
+  const contentsHref = (release?: string) =>
+    withBookCatalogueReturn(
+      hostedBookHref(bookId, locale, { view: 'contents', release, language, preferred, subject: subjectId, workReturn }),
+      catalogueReturn,
+    );
+  const currentContentsHref = contentsHref();
+  const openingHref = visit.hasPublicOpening ? hostedBookHref(bookId, locale, { view: 'opening' }) : null;
+  const openingGeneration = session.snapshot();
   const reportVerification = visit.reportVerification;
   const downloadHref = location && offlineChapterHref({ ...location, locale });
   const action = cn(
@@ -698,6 +712,19 @@ export function HostedBookVisitView({
           onClick={(event) => {
             if (!ordinaryActivation(event)) return;
             event.preventDefault();
+            if (session.snapshot() !== openingGeneration) return;
+            coordinates.stageOpening(openingHref, {
+              generation: openingGeneration,
+              chooser: catalogueReturn,
+              chapterHref:
+                visit.address.kind === 'chapter'
+                  ? withBookCatalogueReturn(
+                      hostedBookAddressHref(visit.address, locale, visit.contentsReturn, subjectId, workReturn),
+                      catalogueReturn,
+                    )
+                  : undefined,
+              contentsHref,
+            });
             navigate(openingHref);
           }}
         >

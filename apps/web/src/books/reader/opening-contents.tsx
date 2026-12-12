@@ -12,7 +12,9 @@ export function OpeningContents({
   viewer,
   locale,
   isCurrent,
+  hrefForRelease,
 }: {
+  hrefForRelease?: ((release: string) => string) | undefined;
   catalogueId: string;
   revisionId: string;
   viewer: HostedBookViewer;
@@ -40,7 +42,10 @@ export function OpeningContents({
   if (link?.request !== request || !isCurrent()) return null;
   return (
     <a
-      href={hostedBookHref(catalogueId, locale, { view: 'contents', release: link.release })}
+      href={
+        hrefForRelease?.(link.release) ??
+        hostedBookHref(catalogueId, locale, { view: 'contents', release: link.release })
+      }
       className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-11 max-w-full whitespace-normal' })}
       onClick={(event) => {
         if (!isCurrent()) event.preventDefault();
