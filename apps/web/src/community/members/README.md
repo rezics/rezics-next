@@ -47,7 +47,9 @@ exact account, producer-owned membership interval when selected from a row, and 
 Account ID never supplies an interval. The selected episode stays separate from its nullable interval so the consumer
 can retire changed observations while allowing accepted-work readback to replace them. A reordered or replaced page
 cannot substitute another account. Failed selected lookup shows no fallback identity. Concealment or interval change
-removes the former page observation.
+removes the former page observation. Back from a concealed or changed account reads the same roster coordinate
+under its original authority, preserving predecessor history. If the selection fails currentness validation, the
+roster offers Retry at that coordinate directly. Neither path reopens the account or repeats a command.
 Returning restores keyboard focus to the still-current account button, otherwise the heading.
 
 Realm, caller, session/CSRF epoch, locale, exposure or source replacement retires the old visit and all deferred
@@ -101,7 +103,8 @@ the result. An admitted confirmation refreshes the roster again. Denial or sessi
 - Touches: one page request per explicit page operation, at most one selected request per deliberate selection,
   explicit retry or status check; no identity hydration, global scans, hidden refill, client sorting, accumulation or
   polling. Each roster move and page Retry issues one native GET; selection, exact lookup, selected retry or status
-  readback issues one exact-account GET. Accepted removal and confirmed removal readback each refresh the cursor-free
+  readback issues one exact-account GET. Back after concealment or change issues one roster GET.
+  Other returns reuse the admitted roster. Accepted removal and confirmed removal readback each refresh the cursor-free
   roster with one GET. The unavailable fixture makes zero native requests. The installed route requires the admitted
   browser session and viewer binding.
 - Bound: one native page of at most 20 rows, one O(N) disclosed-row index, one exact selection, at most eight

@@ -409,10 +409,12 @@ export class RealmMembersVisit {
     ) {
       // Currentness changes require a replacement page and a fresh deliberate selection.
       this.rows.clear();
+      stageWindowMove(this.navigation, 'reload', this.value.address, address.authority);
       this.value = { ...this.value, read: { kind: 'unavailable' }, selection: null };
       currentRead = { kind: 'unavailable' };
     } else if (read.kind === 'concealed' || read.kind === 'changed') {
       this.rows.clear();
+      stageWindowMove(this.navigation, 'reload', this.value.address, address.authority);
       this.value = { read: { kind: 'unavailable' }, address: this.value.address, selection: { address, read } };
     } else {
       if (read.kind === 'ready' && (!read.identity.label || !read.identity.reference))
@@ -598,6 +600,11 @@ export class RealmMembersVisit {
 
   closeSelection = () => {
     if (!this.admitted() || this.removalInFlight) return;
+    const move = this.navigation.staged;
+    if (this.value.selection && move?.direction === 'reload') {
+      void this.readPage(move);
+      return;
+    }
     this.selectedOperation++;
     this.value = { ...this.value, selection: null };
     this.emit();
