@@ -677,20 +677,26 @@ export function HostedBookVisitView({
         prepareContentsScope={prepareContentsScope}
         {...(focusOnRead !== undefined ? { focusOnRead } : {})}
         {...(renderProgress !== undefined ? { renderProgress } : {})}
-        {...(catalogueReturn && catalogueReturn.subjectId === subjectId
-          ? {
-              renderDiscussion: (page: Extract<BookPage, { kind: 'chapter' }>, isCurrent: () => boolean) => (
-                <HostedBookDiscussion
-                  address={page.address}
-                  origin={catalogueReturn}
-                  locale={locale}
-                  viewer={viewer}
-                  isCurrent={isCurrent}
-                  navigate={navigate}
-                />
-              ),
-            }
-          : {})}
+        renderDiscussion={(page, isCurrent) => {
+          const work = catalogueReturn?.subjectId === subjectId ? catalogueReturn : null;
+          const { publication, selection } = page.address;
+          const sourcePost =
+            'postId' in selection.body &&
+            !!page.currentReleaseRevisionId &&
+            page.currentReleaseRevisionId === publication.releaseRevisionId &&
+            page.currentStructureRevisionId === publication.structureRevisionId;
+          return work || sourcePost ? (
+            <HostedBookDiscussion
+              address={page.address}
+              origin={work}
+              sourcePost={sourcePost}
+              locale={locale}
+              viewer={viewer}
+              isCurrent={isCurrent}
+              navigate={navigate}
+            />
+          ) : null;
+        }}
         {...(viewer.kind === 'session' && (subjectId || visit.address.kind === 'chapter')
           ? {
               renderCheckpoint: (page: BookPage, isCurrent: () => boolean, position: ReaderPassagePosition) => {
