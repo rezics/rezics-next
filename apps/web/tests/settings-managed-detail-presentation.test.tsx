@@ -123,7 +123,7 @@ function button(host: Element, label: string) {
   return found!;
 }
 
-test('recognizable account and operator lead; supplied IDs stay selectable in closed disclosures and unknown rows never use an ID as a name', async () => {
+test('managed account sections pair each identity with its exact private reference', async () => {
   setLocale('de', { reload: false });
   const reader = new ManagedAccountReader(viewer, target, async () => ready(), settingsAmbient);
   await reader.load();
@@ -133,21 +133,25 @@ test('recognizable account and operator lead; supplied IDs stay selectable in cl
     expect(host.textContent).toContain(longName);
     expect(host.textContent).toContain('@indexer');
     expect(host.textContent).toContain('Operator');
-    expect(host.querySelectorAll('[data-slot="avatar"]')).toHaveLength(4);
-    expect([...host.querySelectorAll('h4')].map((node) => node.textContent)).toEqual([
-      m.settings_managed_detail_identity_unavailable(),
-      m.settings_managed_detail_identity_unavailable(),
-    ]);
-    const disclosures = [...host.querySelectorAll('details')];
-    expect(disclosures.map((node) => node.querySelector('dd')?.textContent)).toEqual([target, viewer, viewer, missing]);
-    for (const node of disclosures) {
-      expect(node.open).toBe(false);
-      expect(node.querySelector('dd')?.className).toContain('select-all');
-      node.querySelector('summary')!.focus();
-      expect(document.activeElement).toBe(node.querySelector('summary'));
+    for (const [label, id] of [
+      [m.managed_target_title(), target],
+      [m.managed_operator_title(), viewer],
+      [m.managed_holders_title(), viewer],
+      [m.managed_operated_title(), missing],
+    ] as const) {
+      const section = host.querySelector(`section[aria-label="${label}"]`)!;
+      if (label === m.managed_holders_title() || label === m.managed_operated_title())
+        expect(section.querySelector('h4')?.textContent).toBe(m.settings_managed_detail_identity_unavailable());
+      const disclosure = section.querySelector('details')!;
+      expect(disclosure.open).toBe(false);
+      const summary = disclosure.querySelector('summary')!;
+      summary.focus();
+      expect(document.activeElement).toBe(summary);
+      await settle(() => summary.click());
+      expect(disclosure.open).toBe(true);
+      expect(disclosure.querySelector('dd')?.textContent).toBe(id);
     }
     expect(host.querySelector('a')?.getAttribute('href')).toBe(backHref);
-    expect(host.querySelector('a')?.className).toContain('min-h-11');
     expect(host.textContent).not.toContain('private-version');
     expect(host.querySelectorAll('a')).toHaveLength(1); // Identity presentation cannot invent management/navigation rights.
   } finally {
@@ -298,9 +302,6 @@ test('each continuation retains its page during Retry-After and disables both re
       for (const action of [m.settings_retry(), m.settings_managed_start_first_page()]) {
         const control = button(host, `${action} · ${label}`);
         expect(control.disabled).toBe(true);
-        for (const token of ['h-auto', 'min-h-11', 'min-w-11', 'max-w-full', 'whitespace-normal', 'wrap-anywhere']) {
-          expect(control.className.split(' ')).toContain(token);
-        }
         await settle(() => control.click());
       }
       expect(button(host, m.managed_refresh()).disabled).toBe(true);

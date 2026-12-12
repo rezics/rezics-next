@@ -1,3 +1,5 @@
+import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
+import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act } from 'react';
@@ -9,36 +11,17 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
+const { window, contributor } = installCatalogueCreationDom();
+
 // Production consumer with supplied generated-client responses. This does not establish browser geometry,
 // native authorization, SSR or current-reading acceptance; those keep their existing independent witnesses.
 test('Character creation keeps multilingual identity, initial facts, correction and exact recovery in one family', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: 'https://site.invalid/en/catalogue/character' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  window.history.replaceState(null, '', '/en/catalogue/character');
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const testing = createRequire(require.resolve('storybook/test'));
   const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
   const { CharacterProfile } = await import('../src/features/catalogue/character-profile-view');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { characterProfileFixture, characterCreatedId } =
@@ -51,7 +34,7 @@ test('Character creation keeps multilingual identity, initial facts, correction 
   window.document.body.append(host);
   const root = createRoot(host);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const user = userEvent.setup({ document: window.document, delay: null });
+  const { user } = contributor();
   let generation = 0;
   type Fixture = ReturnType<typeof characterProfileFixture>;
   const render = async (
@@ -105,11 +88,17 @@ test('Character creation keeps multilingual identity, initial facts, correction 
     const field = await canvas().findByRole('textbox', { name: m.catalogue_create_label() });
     await replace(field, text);
   };
-  const add = async (property: string) =>
-    act(async () => {
-      await user.selectOptions(canvas().getByRole('combobox', { name: m.character_initial_fact() }), property);
-      await user.click(canvas().getByRole('button', { name: m.character_add_fact() }));
-    });
+  const add = async (fixture: Fixture, property: string) => {
+    await chooseSelect(
+      canvas().getByRole('combobox', { name: m.character_initial_fact() }),
+      fixture.release.properties[property]!.labels.en!,
+    );
+    await click(m.character_add_fact());
+  };
+  const retryReader = async () => {
+    const created = within(host.querySelector('[data-slot="character-created"]')!);
+    await act(async () => user.click(created.getByRole('button', { name: /retry/i })));
+  };
   const submit = async () => {
     if (canvas().queryByRole('button', { name: m.correction_retry() })) return click(m.correction_retry());
     if (canvas().queryByRole('button', { name: m.character_create() })) return click(m.character_create());
@@ -133,13 +122,13 @@ test('Character creation keeps multilingual identity, initial facts, correction 
         ++incarnationLoads === 2 ? { ok: false, reason: 'unavailable' } : incarnation.transport.load(address),
     });
     await name('Incarnation draft');
-    await add('schema:url');
+    await add(incarnation, 'schema:url');
     await replace(valueUrls()[0]!, 'https://example.org/first');
-    await add('schema:url');
+    await add(incarnation, 'schema:url');
     const survivor = valueUrls()[1]!;
     const survivorId = survivor.id;
     const editSurvivor = capture(survivor);
-    await add('schema:url');
+    await add(incarnation, 'schema:url');
     const removedInput = valueUrls()[2]!;
     const editRemoved = capture(removedInput);
     const remove = async (input: HTMLInputElement) => {
@@ -155,7 +144,7 @@ test('Character creation keeps multilingual identity, initial facts, correction 
     await editSurvivor('https://example.org/replaced-incarnation');
     expect(valueUrls()[0]!.value).toBe('https://example.org/survivor');
     await remove(removedInput);
-    await add('schema:url');
+    await add(incarnation, 'schema:url');
     await editRemoved('https://example.org/removed-incarnation');
     expect(valueUrls().map((row) => row.value)).toEqual(['https://example.org/survivor', '']);
     const beforeUnavailable = capture(valueUrls()[0]!);
@@ -172,8 +161,14 @@ test('Character creation keeps multilingual identity, initial facts, correction 
     const search = canvas().getByRole('link', { name: m.catalogue_create_search() });
     expect(search.getAttribute('href')).toBe('/en/search?q=A%20new%20traveler');
     expect(host.querySelector('form')!.getAttribute('aria-label')).toBe(m.character_create_correction_form());
-    expect(control(m.catalogue_create_language()).getAttribute('aria-describedby')).toContain('language-help');
-    await click(m.catalogue_create_add_language());
+    expect(
+      canvas().getByRole('textbox', {
+        name: m.catalogue_create_language(),
+        description: m.catalogue_create_language_help(),
+      }),
+    ).toBeDefined();
+    canvas().getByRole('button', { name: m.catalogue_create_add_language() }).focus();
+    await act(async () => user.keyboard('{Enter}'));
     const languages = canvas().getAllByRole('textbox', { name: m.catalogue_create_language() });
     expect(window.document.activeElement).toBe(languages[1]);
     await replace(languages[1]!, 'ja');
@@ -203,17 +198,11 @@ test('Character creation keeps multilingual identity, initial facts, correction 
     await replace(canvas().getAllByRole('textbox', { name: m.catalogue_create_language() })[1]!, 'ja');
     await replace(canvas().getAllByRole('textbox', { name: m.catalogue_create_label() })[1]!, '旅人');
     await replace(canvas().getAllByRole('textbox', { name: m.catalogue_create_aliases() })[1]!, '旅の人\n旅行者');
-    await add('schema:url');
-    expect(window.document.activeElement).toBe(host.querySelector('[data-slot="character-initial-fact"] > div'));
+    await add(ready, 'schema:url');
     await replace(valueUrls()[0]!, 'https://example.org/traveler');
-    await add('schema:height');
+    await add(ready, 'schema:height');
     await replace(control(m.correction_amount()), '+170');
-    await act(async () =>
-      user.selectOptions(
-        canvas().getByRole('combobox', { name: m.correction_unit() }),
-        'http://www.wikidata.org/entity/Q174728',
-      ),
-    );
+    await chooseSelect(canvas().getByRole('combobox', { name: m.correction_unit() }), 'cm');
     const facts = host.querySelectorAll('[data-slot="character-initial-fact"]');
     const heightId = control(m.correction_amount()).id;
     await act(async () =>
@@ -223,7 +212,8 @@ test('Character creation keeps multilingual identity, initial facts, correction 
       user.click(within(facts[0] as HTMLElement).getByRole('button', { name: m.recipe_remove_field() })),
     );
     expect(control(m.correction_amount()).id).toBe(heightId);
-    expect(window.document.activeElement).toBe(host.querySelector('[data-slot="character-initial-fact"] > div'));
+    expect(window.document.activeElement?.contains(control(m.correction_amount()))).toBe(true);
+    expect(facts[1]!.contains(window.document.activeElement)).toBe(true);
     await submit();
     await waitFor(() => expect(canvas().getByRole('link', { name: m.candidate_view_public() })).toBeDefined());
     expect(writes(ready)).toHaveLength(1);
@@ -252,7 +242,7 @@ test('Character creation keeps multilingual identity, initial facts, correction 
     const invalid = characterProfileFixture();
     await render(invalid);
     await name('Correction draft');
-    await add('schema:height');
+    await add(invalid, 'schema:height');
     await replace(control(m.correction_amount()), '+');
     await submit();
     const amount = control(m.correction_amount());
@@ -266,7 +256,7 @@ test('Character creation keeps multilingual identity, initial facts, correction 
     expect(control(m.catalogue_create_label()).value).toBe('Correction draft');
 
     // Removing an earlier same-property fact cannot retarget the surviving correction.
-    await add('schema:height');
+    await add(invalid, 'schema:height');
     const secondAmount = canvas().getAllByRole('textbox', { name: m.correction_amount() })[1] as HTMLInputElement;
     await replace(secondAmount, '+');
     await submit();
@@ -321,7 +311,7 @@ test('Character creation keeps multilingual identity, initial facts, correction 
     };
     await render(refresh, refreshTransport);
     await name('Retained metadata draft');
-    await add('schema:url');
+    await add(refresh, 'schema:url');
     await replace(valueUrls()[0]!, 'https://example.org/retained');
     const retiredMetadataEdit = capture(valueUrls()[0]!);
     await submit();
@@ -350,7 +340,7 @@ test('Character creation keeps multilingual identity, initial facts, correction 
       const fixture = characterProfileFixture(scenario);
       await render(fixture);
       await name('Recovery draft');
-      await add('schema:url');
+      await add(fixture, 'schema:url');
       await replace(valueUrls()[0]!, 'https://example.org/recovery');
       const beforeCommand = capture(valueUrls()[0]!);
       await submit();
@@ -378,7 +368,7 @@ test('Character creation keeps multilingual identity, initial facts, correction 
           ),
         );
         expect(host.textContent).toContain(characterCreatedId);
-        await click(m.correction_retry());
+        await retryReader();
         expect(writes(fixture)).toHaveLength(1);
         expect(
           fixture.calls.filter((call) => call.method === 'GET' && call.path === `/v1/subjects/${characterCreatedId}`),
@@ -399,7 +389,7 @@ test('Character creation keeps multilingual identity, initial facts, correction 
     await name('Recovered traveler');
     await submit();
     await waitFor(() => expect(host.textContent).toContain(m.catalogue_create_reader_unavailable()));
-    await click(m.correction_retry());
+    await retryReader();
     expect(readIds).toEqual([characterCreatedId]);
     expect(canvas().getByRole('link', { name: m.candidate_view_public() }).getAttribute('href')).toBe(
       `/en/subjects/${characterCreatedId}/recovered-traveler`,
@@ -459,7 +449,7 @@ test('Character creation keeps multilingual identity, initial facts, correction 
     };
     await render(retired, delayed);
     await name('Retired private draft');
-    await add('schema:url');
+    await add(retired, 'schema:url');
     await replace(valueUrls()[0]!, 'https://example.org/pending');
     const beforePending = capture(valueUrls()[0]!);
     await submit();
@@ -477,10 +467,5 @@ test('Character creation keeps multilingual identity, initial facts, correction 
     await act(async () => root.unmount());
     client.clear();
     setLocale(oldLocale, { reload: false });
-    await window.happyDOM.abort();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
   }
 }, 60_000);

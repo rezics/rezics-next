@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { Locator } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
+import { chooseBrowserSelect } from '../support/browser-select.ts';
 import {
   createNativeCatalogueRelationsFixture,
   hydrate,
   readPublicStatements,
+  readSlotCandidates,
   type NativeCatalogueRelationsFixture,
 } from './catalogue-relations-fixture.ts';
 
@@ -24,10 +26,10 @@ function posts(label: string) {
   });
 }
 
-async function addPart(group: Locator, property: string, label: RegExp, value: string) {
-  await group.getByLabel('Add citation part', { exact: true }).selectOption(property);
+async function addPart(group: Locator, label: string, value: string) {
+  await chooseBrowserSelect(group.getByRole('combobox', { name: 'Add citation part', exact: true }), label);
   await group.getByRole('button', { name: 'Add', exact: true }).click();
-  const part = group.locator('div[data-statement-addition]').filter({ hasText: label }).last();
+  const part = group.locator('div[data-statement-addition]').filter({ hasText: label });
   await part.getByRole('textbox').fill(value);
 }
 
@@ -77,41 +79,31 @@ test('Character create reviews evidenced multilingual item, retries exact unknow
   await form.getByRole('textbox', { name: 'Name', exact: true }).nth(1).fill('旅人');
   await form.getByRole('textbox', { name: 'Aliases (optional)' }).nth(1).fill('旅の人');
 
-  await form.getByLabel('Optional initial fact').selectOption('schema:height');
+  const fact = form.getByRole('combobox', { name: 'Optional initial fact', exact: true });
+  await chooseBrowserSelect(fact, 'height');
   await form.getByRole('button', { name: 'Add fact', exact: true }).click();
-  const height = form.locator('[data-slot="character-initial-fact"]').first();
+  const height = form.getByRole('group', { name: 'height', exact: true });
   await height.getByLabel('Amount', { exact: true }).fill('+0');
-  await height.getByLabel('Unit', { exact: true }).selectOption('http://www.wikidata.org/entity/Q174728');
-  await height.getByLabel('Rank', { exact: true }).selectOption('preferred');
-  const heightReferences = height.locator('section[id$="-references"]');
-  const heightCitation = heightReferences.getByRole('group', { name: /Citations 1/ });
-  await heightCitation
-    .locator('div[data-statement-addition]')
-    .filter({ hasText: 'URL' })
-    .last()
-    .getByRole('textbox')
-    .fill(heightUrl);
-  await addPart(heightCitation, 'wdt:P648', /Open Library ID/i, 'OL27548W');
-  await addPart(heightCitation, 'schema:inLanguage', /language/i, 'en');
+  await chooseBrowserSelect(height.getByRole('combobox', { name: 'Unit', exact: true }), 'cm');
+  await chooseBrowserSelect(height.getByRole('combobox', { name: 'Rank', exact: true }), 'Preferred');
+  const heightCitation = height.getByRole('group', { name: 'Citations 1', exact: true });
+  await heightCitation.getByRole('textbox', { name: 'URL', exact: true }).fill(heightUrl);
+  await addPart(heightCitation, 'Open Library ID', 'OL27548W');
+  await addPart(heightCitation, 'language', 'en');
 
-  await form.getByLabel('Optional initial fact').selectOption('schema:url');
+  await chooseBrowserSelect(fact, 'URL');
   await form.getByRole('button', { name: 'Add fact', exact: true }).click();
-  const urlRow = form.locator('[data-slot="character-initial-fact"]').nth(1);
+  const urlRow = form.getByRole('group', { name: 'URL', exact: true });
   await urlRow.locator('[id$="-fact"]').getByRole('textbox', { name: 'URL' }).fill(characterUrl);
-  const urlReferences = urlRow.locator('section[id$="-references"]');
-  const urlCitation = urlReferences.getByRole('group', { name: /Citations 1/ });
-  await urlCitation
-    .locator('div[data-statement-addition]')
-    .filter({ hasText: 'URL' })
-    .last()
-    .getByRole('textbox')
-    .fill(pageUrl);
-  await addPart(urlCitation, 'wdt:P648', /Open Library ID/i, 'OL91234W');
-  await addPart(urlCitation, 'schema:inLanguage', /language/i, 'ja');
+  const urlCitation = urlRow.getByRole('group', { name: 'Citations 1', exact: true });
+  await urlCitation.getByRole('textbox', { name: 'URL', exact: true }).fill(pageUrl);
+  await addPart(urlCitation, 'Open Library ID', 'OL91234W');
+  await addPart(urlCitation, 'language', 'ja');
 
   await height.getByRole('button', { name: 'Reuse this reference · Citations 1' }).click();
-  await page.getByRole('checkbox').first().check();
-  await page.getByRole('button', { name: 'Copy onto selected drafts', exact: true }).click();
+  const reuse = page.locator('[data-fact-reuse]');
+  await reuse.getByRole('checkbox', { name: /^URL\b/ }).click();
+  await reuse.getByRole('button', { name: 'Copy onto selected drafts', exact: true }).click();
 
   await form.getByRole('button', { name: 'Review fictional character', exact: true }).click();
   const review = page.getByRole('region', { name: 'Review this character' });
@@ -151,7 +143,8 @@ test('Character create reviews evidenced multilingual item, retries exact unknow
   await page.route('**/_serverFn/**', dropFirstCreateResponse);
   await form.getByRole('button', { name: 'Create fictional character', exact: true }).click();
   await page.getByRole('alert').waitFor({ state: 'visible' });
-  expect(await form.locator('button[type="submit"]').innerText()).toMatch(/retry/i);
+  const retry = form.getByRole('button', { name: /retry/i });
+  await playExpect(retry).toBeEnabled();
 
   await fixture.stack.injectKernelFailureOnce({
     method: 'GET',
@@ -159,7 +152,7 @@ test('Character create reviews evidenced multilingual item, retries exact unknow
     status: 503,
     body: '{"title":"Reader temporarily unavailable","status":503}',
   });
-  await form.getByRole('button', { name: /retry/i }).click();
+  await retry.click();
   await page.unroute('**/_serverFn/**', dropFirstCreateResponse);
   const created = page.locator('[data-slot="character-created"]');
   await playExpect(created).toBeVisible();
@@ -228,9 +221,14 @@ test('Character create reviews evidenced multilingual item, retries exact unknow
     );
   expect(failedRead).toBeDefined();
   const characterId = failedRead!.url.slice('/v1/subjects/'.length);
-  expect(await created.locator('code').innerText()).toBe(characterId);
+  await created.locator('summary').click();
+  await playExpect(created.locator('code')).toHaveText(characterId);
 
   await created.getByRole('button', { name: /retry/i }).click();
+  await playExpect(created.getByRole('link', { name: 'View public subject' })).toHaveAttribute(
+    'href',
+    new RegExp(`^/en/subjects/${characterId}(/|$)`),
+  );
   await fixture.stack.syncKernelRequests();
   expect(posts(label)).toHaveLength(3);
   const createdRead = await readCreated(characterId);
@@ -251,7 +249,7 @@ test('Character create reviews evidenced multilingual item, retries exact unknow
   const associate = page.locator('[data-slot="character-associate"]');
   await playExpect(associate).toBeVisible();
   await associate.getByRole('button', { name: 'Open relation editor', exact: true }).click();
-  await playExpect(associate.getByLabel('Relation', { exact: true })).toHaveValue('schema:character');
+  await playExpect(associate.getByRole('combobox', { name: 'Relation', exact: true })).toHaveText('characters');
   await playExpect(associate.getByRole('combobox', { name: 'Target subject', exact: true })).toHaveValue(characterId);
   await associate.getByLabel('Citation URL', { exact: true }).fill('https://example.org/character-appearance');
   await associate.getByRole('button', { name: 'Add citation', exact: true }).click();
@@ -262,11 +260,16 @@ test('Character create reviews evidenced multilingual item, retries exact unknow
   }
   await confirm.getByRole('button', { name: 'Propose relation', exact: true }).click();
   await playExpect(page.getByRole('status').filter({ hasText: 'Relation proposed.' })).toBeVisible();
-  await playExpect(page.getByRole('heading', { name: 'Review this slot', exact: true })).toBeVisible();
+  await playExpect(page.getByRole('heading', { name: 'Review this relation', exact: true })).toBeVisible();
   await fixture.stack.syncKernelRequests();
   expect(posts(label)).toHaveLength(3);
   expect(await readPublicStatements(fixture.stack, fixture.movie.id, 'schema:character')).toEqual([]);
-  const work = await readCreated(fixture.movie.id);
-  expect(work.statements['schema:character'] ?? []).toEqual([]);
+  const candidates = await readSlotCandidates(fixture.stack, fixture.movie.id, {
+    property: 'schema:character',
+    target: characterId,
+  });
+  expect(candidates).toHaveLength(1);
+  expect(candidates[0]?.decision).toBeNull();
+  expect(candidates[0]?.statement.value).toEqual({ type: 'value', content: characterId });
   await page.close();
 }, 900_000);

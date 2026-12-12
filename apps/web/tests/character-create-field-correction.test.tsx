@@ -1,36 +1,21 @@
+import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
+import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
 import type { CharacterCommand, CharacterTransport } from '../src/features/catalogue/character-profile';
 import type { CreateFailure, CreateResult } from '../src/features/catalogue/create-subject';
 
+const { window, contributor } = installCatalogueCreationDom();
+
 // UNRUN authored actual-renderer coverage. This is not native, browser, visual or SSR acceptance.
 test('CharacterCreate associates exact corrections, retains drafts and attempts, and falls back honestly as controls retire', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://site.test/en/catalogue/character' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    HTMLInputElement: window.HTMLInputElement,
-    HTMLTextAreaElement: window.HTMLTextAreaElement,
-    Element: window.Element,
-    Node: window.Node,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  window.history.replaceState(null, '', '/en/catalogue/character');
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const storybook = dirname(Bun.resolveSync('storybook/test', import.meta.dir));
   const { within } = await import(Bun.resolveSync('@testing-library/dom', storybook));
-  const { default: userEvent } = await import(Bun.resolveSync('@testing-library/user-event', storybook));
   const { CharacterProfileCreate } = await import('../src/features/catalogue/character-profile-create');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { characterProfileFixture } = await import('../src/kernel/fake/catalogue-character-profile');
@@ -42,7 +27,7 @@ test('CharacterCreate associates exact corrections, retains drafts and attempts,
   const root = createRoot(host as unknown as HTMLElement);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   const canvas = within(host as unknown as HTMLElement);
-  const user = userEvent.setup({ document: window.document });
+  const { user } = contributor();
   let mount = 0;
   const fixture = characterProfileFixture();
   let failure: CreateFailure | undefined;
@@ -124,11 +109,13 @@ test('CharacterCreate associates exact corrections, retains drafts and attempts,
     expect(item.textContent).not.toContain('/statements/');
     return item;
   };
-  const addFact = async (property: string) =>
-    act(async () => {
-      await user.selectOptions(canvas.getByRole('combobox', { name: m.character_initial_fact() }), property);
-      await user.click(button(m.character_add_fact()));
-    });
+  const addFact = async (property: string) => {
+    await chooseSelect(
+      canvas.getByRole('combobox', { name: m.character_initial_fact() }),
+      fixture.release.properties[property]!.labels.en!,
+    );
+    await click(m.character_add_fact());
+  };
   try {
     await render();
     const name = input(m.catalogue_create_label());
@@ -151,12 +138,11 @@ test('CharacterCreate associates exact corrections, retains drafts and attempts,
     expect(commands).toHaveLength(0);
     const details = host.querySelector('details')!;
     expect(details.open).toBe(false);
-    await act(async () => {
-      details.querySelector('summary')!.focus();
-      await user.keyboard('{Enter}');
-    });
+    await act(async () => user.click(details.querySelector('summary')!));
     expect(details.open).toBe(true);
-    expect(details.querySelector('code')!.classList.contains('select-all')).toBe(true);
+    const diagnostics = details.querySelector('pre')!;
+    diagnostics.focus();
+    expect(window.document.activeElement).toBe(diagnostics);
     await replace(name, '旅人 — Traveler');
     await replace(description, 'Same description');
     await click(m.catalogue_create_add_language());
@@ -177,7 +163,7 @@ test('CharacterCreate associates exact corrections, retains drafts and attempts,
     await association(amount);
     await association(unit);
     await replace(amount, '+170');
-    await act(async () => user.selectOptions(unit, 'http://www.wikidata.org/entity/Q174728'));
+    await chooseSelect(unit, 'cm');
     // Repeat errors share one stable control, but every diagnostic keeps its own unique association.
     failure = {
       ok: false,
@@ -208,12 +194,7 @@ test('CharacterCreate associates exact corrections, retains drafts and attempts,
     expect(summary().textContent).toContain(m.character_create_correction_fallback());
     expect(technical()).toEqual(failure.errors);
     await replace(replacement, '+171');
-    await act(async () =>
-      user.selectOptions(
-        canvas.getByRole('combobox', { name: m.correction_unit() }),
-        'http://www.wikidata.org/entity/Q174728',
-      ),
-    );
+    await chooseSelect(canvas.getByRole('combobox', { name: m.correction_unit() }), 'cm');
     failure = {
       ok: false,
       reason: 'invalid',
@@ -370,10 +351,5 @@ test('CharacterCreate associates exact corrections, retains drafts and attempts,
     await act(async () => root.unmount());
     client.clear();
     host.remove();
-    await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
   }
 });

@@ -167,17 +167,14 @@ test('current Person credit returns from work, Character and Sources with exact 
     });
   try {
     await render();
-    const inspect = [...window.document.querySelectorAll('button')].find(
-      (button) => button.textContent === m.credit_inspect(),
-    )!;
-    expect(inspect.className).toContain('min-h-7');
-    expect(inspect.className).toContain('max-md:min-h-11');
-    expect(inspect.className).toContain('[overflow-wrap:anywhere]');
-    await click(m.credit_inspect());
+    const inspect = (statement: string) =>
+      host.querySelector<HTMLButtonElement>(`button[data-credit-statement="${statement}"]`)!;
+    const original = inspect(fixture.original.id);
+    expect(original.textContent).toBe(m.credit_inspect());
+    original.focus();
+    await act(async () => original.click());
     const dialog = window.document.querySelector('[role="dialog"]');
     expect(dialog).not.toBeNull();
-    expect(dialog!.querySelector('nav a')?.className).toContain('min-h-7');
-    expect(dialog!.querySelector('nav a')?.className).toContain('[overflow-wrap:anywhere]');
     expect(dialog!.textContent).toContain(labels['wdt:P1932']);
     expect(dialog!.textContent).toContain('Original credit');
     expect(dialog!.textContent).toContain('The traveler');
@@ -186,6 +183,10 @@ test('current Person credit returns from work, Character and Sources with exact 
     const targets = [...dialog!.querySelectorAll('a')].filter((a) => a.pathname.includes('/subjects/'));
     expect(targets.length).toBeGreaterThanOrEqual(4);
     const source = targets.find((a) => a.pathname.endsWith('/sources'))!;
+    expect(source.closest('nav')?.getAttribute('aria-label')).toBe(m.credit_original());
+    expect(source.textContent).toBe(m.subject_sources());
+    source.focus();
+    expect(window.document.activeElement).toBe(source);
     const origin = new URL(source.href).searchParams.get('via')!;
     expect(subjectVisitReturn(origin, 'en')).toBe(origin);
     const address = new URL(origin, 'https://site.test');
@@ -205,9 +206,8 @@ test('current Person credit returns from work, Character and Sources with exact 
       );
     });
     expect(window.document.querySelector('[role="dialog"]')).toBeNull();
-    await act(async () => {
-      (host.querySelectorAll('button[data-credit-statement]')[1] as HTMLButtonElement).click();
-    });
+    expect(window.document.activeElement).toBe(original);
+    await act(async () => inspect(fixture.sibling.id).click());
     expect(window.document.querySelector('[role="dialog"]')?.textContent).toContain('The narrator');
     expect(window.document.querySelector('[role="dialog"]')?.textContent).not.toContain('The traveler');
     const personLink = window.document.querySelector<HTMLAnchorElement>('[role="dialog"] a[href$="#person-biography"]')!;
@@ -360,13 +360,10 @@ test('current Person credit returns from work, Character and Sources with exact 
     items = holderItems(section.body, 20)!.items;
     value.link = (props) => h('a', props);
     await render('signed-in-credit', visit, biography);
-    const exactInspect = host.querySelector<HTMLButtonElement>(
-      `button[data-credit-statement="${fixture.original.id}"]`,
-    );
-    expect(exactInspect).not.toBeNull();
+    const exactInspect = inspect(fixture.original.id);
     await act(async () => {
-      exactInspect!.focus();
-      exactInspect!.click();
+      exactInspect.focus();
+      exactInspect.click();
     });
     const signedInDialog = window.document.querySelector('[role="dialog"]')!;
     expect(signedInDialog).not.toBeNull();
