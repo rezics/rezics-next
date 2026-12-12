@@ -503,7 +503,9 @@ test('canonical Discovery preserves Subject projection and owner identity on the
   expect(subjectsMapping.settings['index.sort.field']).toEqual(['name_sort', 'id']);
   expect(mapping.mappings.dynamic).toBe('strict');
   expect(mapping.mappings._meta.discovery_document_format).toBe(1);
-  const { copy_to: _copy, ...nameMapping } = subjectsMapping.mappings.properties.names;
+  // Only Subject names carry a typeahead index. Public Account names keep the exact field.
+  const { copy_to: _copy, fields, ...names } = subjectsMapping.mappings.properties.names;
+  const nameMapping = { ...names, fields: { exact: fields.exact } };
   expect(mapping.mappings.properties.handle).toEqual(nameMapping);
   expect(mapping.mappings.properties.display_name).toEqual(nameMapping);
   expect(mapping.mappings.properties.revision).toEqual({ type: 'keyword' });
@@ -640,64 +642,66 @@ test('a mounted Book first page owns its combined grant through refusal and resp
       return { status: 'registered', registration, consumer, consumerWork: null, consumerBootstrap: null, cost };
     },
     async closeObservation() {
-      return { status: 'closed', cost };
+      return { status: 'closed', consumerWork: null, cost };
     },
     async release() {
       return { status: 'released', cost };
     },
   }));
-  const prepare = spyOn(nativeBindings, 'advanceNativePublicFilterPreparation').mockImplementation(
-    async (_binding, input) => {
-      assert.ok('rankedBookWorkParts' in input && input.rankedBookWorkParts && input.definition);
-      preparationCalls++;
-      claim = '0:' + crypto.randomUUID();
-      const parts = input.rankedBookWorkParts(claim);
-      assert.ok(parts);
-      initialWork = parts.join(publication);
-      state = scenario === 'pending' ? 'new' : 'opening';
-      if (scenario === 'lost-grant') return { status: 'unavailable', reason: 'owner_unavailable', cost };
-      return {
-        status: 'begun',
-        bootstrap: {
-          id: claim,
-          definition: input.definition,
-          consumer,
-          snapshot: 'pit',
-          covered: { observation: claim },
-          coveragePublication: publication,
+  // Exercise the single-bootstrap overload. Page joins and grouped work have different results.
+  type NativePrepare = typeof nativeBindings.advanceNativePublicFilterPreparation;
+  const one: { advanceNativePublicFilterPreparation(...args: Parameters<NativePrepare>): ReturnType<NativePrepare> } =
+    nativeBindings;
+  const prepare = spyOn(one, 'advanceNativePublicFilterPreparation').mockImplementation(async (_binding, input) => {
+    assert.ok('rankedBookWorkParts' in input && typeof input.rankedBookWorkParts === 'function' && input.definition);
+    preparationCalls++;
+    claim = '0:' + crypto.randomUUID();
+    const parts = input.rankedBookWorkParts(claim);
+    assert.ok(parts);
+    initialWork = parts.join(publication);
+    state = scenario === 'pending' ? 'new' : 'opening';
+    if (scenario === 'lost-grant') return { status: 'unavailable', reason: 'owner_unavailable', cost };
+    return {
+      status: 'begun',
+      bootstrap: {
+        id: claim,
+        definition: input.definition,
+        consumer,
+        snapshot: 'pit',
+        covered: { observation: claim },
+        coveragePublication: publication,
+      },
+      cost: {
+        ...cost,
+        inputKeys: 35,
+        dependencyPoints: 25,
+        rows: 25,
+        resultWrites: 2,
+        statements: 1,
+        bytes: scenario === 'over-budget' ? 4 * 1024 * 1024 + 1 : 0,
+      },
+      freshPit: {
+        independent: true,
+        attachedRank: {
+          unopened: scenario !== 'pending',
+          cost: { ...cost, inputKeys: 22, dependencyPoints: 15, rows: 15, resultWrites: 1 },
+          ...(scenario === 'pending'
+            ? { rankPending: true }
+            : {
+                rankedOwner: {
+                  consumer: custodyModule.encodePublicFilterNativeState(consumer),
+                  cut: { allocation: target.incarnation, lineage: 'test-lineage', lanes: ['0', '0', '0', '0'] },
+                },
+              }),
         },
-        cost: {
-          ...cost,
-          inputKeys: 35,
-          dependencyPoints: 25,
-          rows: 25,
-          resultWrites: 2,
-          statements: 1,
-          bytes: scenario === 'over-budget' ? 4 * 1024 * 1024 + 1 : 0,
+        unopened: noRead,
+        adopt: noRead,
+        async transfer() {
+          return { transferred: true, cost };
         },
-        freshPit: {
-          independent: true,
-          attachedRank: {
-            unopened: scenario !== 'pending',
-            cost: { ...cost, inputKeys: 22, dependencyPoints: 15, rows: 15, resultWrites: 1 },
-            ...(scenario === 'pending'
-              ? { rankPending: true }
-              : {
-                  rankedOwner: {
-                    consumer: custodyModule.encodePublicFilterNativeState(consumer),
-                    cut: { allocation: target.incarnation, lineage: 'test-lineage', lanes: ['0', '0', '0', '0'] },
-                  },
-                }),
-          },
-          unopened: noRead,
-          adopt: noRead,
-          async transfer() {
-            return { transferred: true, cost };
-          },
-        },
-      };
-    },
-  );
+      },
+    };
+  });
   const search: OpenSearch = {
     async request<T>(method: string) {
       methods.push(method);
@@ -751,8 +755,8 @@ test('a mounted Book first page owns its combined grant through refusal and resp
             witness: page.captureWitness?.(),
           }),
         );
-        expect(methods).toEqual(expectedMethods);
-        expect(cleanup).toEqual(expectedCleanup);
+        expect(methods).toEqual([...expectedMethods]);
+        expect(cleanup).toEqual([...expectedCleanup]);
         expect(state).toBe(expectedState);
       } finally {
         await page.dispose();

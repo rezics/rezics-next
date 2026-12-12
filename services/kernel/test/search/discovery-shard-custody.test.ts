@@ -8,7 +8,14 @@ import type { OpenSearch } from '../../src/search/opensearch.ts';
 import { encode } from '../../src/search/public-filter-codec.ts';
 
 const target = { prefix: 'native-', generation: 2, uuid: 'physical-candidate', incarnation: 'allocation' };
-const consumer = { physicalTarget: 'native-discovery-g2', incarnation: target.uuid, readDefinition: 'definition' };
+const consumer = {
+  physicalTarget: 'native-discovery-g2',
+  incarnation: target.uuid,
+  consumerGeneration: '2',
+  projectionGeneration: '2',
+  meaningDigest: null,
+  readDefinition: 'definition',
+};
 const named = { registration: 'home-registration', consumer: encode(consumer), definition: 'definition' };
 const bootstrap = '00000000-0000-0000-0000-000000000001';
 

@@ -119,7 +119,7 @@ test.each([
       await work.register({
         pool,
         clock: () => new Date(),
-        client: { applySchedules: async () => {} } as WorkContext['client'],
+        client: { applySchedules: async () => {} } as unknown as WorkContext['client'],
         env: workerTestEnv({
           OPENSEARCH_URL: engine.url.href,
           KERNEL_SEARCH_PREFIX: prefix,
@@ -273,7 +273,7 @@ test('Search rebuild switches both families to two primary shards and preserves 
         expect([
           [503, 'index_not_ready'],
           [409, 'search_restart_required'],
-        ]).toContainEqual([status, body.code]);
+        ]).toContainEqual([status, body.code!]);
         await Bun.sleep(250);
       } while (Date.now() < deadline);
       throw new Error('Current Book Search did not settle');
@@ -283,7 +283,7 @@ test('Search rebuild switches both families to two primary shards and preserves 
       for (const [alias, physical] of [
         [subjectAlias(prefix), subjectIndexName(prefix, subject)],
         [discoveryAlias(prefix), discoveryIndexName(prefix, discovery)],
-      ]) {
+      ] as const) {
         let covered = false;
         do {
           try {
@@ -387,7 +387,7 @@ test('Search rebuild switches both families to two primary shards and preserves 
         expect([
           [503, 'index_not_ready'],
           [409, 'search_restart_required'],
-        ]).toContainEqual([current.status, current.body.code]);
+        ]).toContainEqual([current.status, current.body.code!]);
         expect(current.body.hits).toBeUndefined();
       }
     } finally {

@@ -23,7 +23,7 @@ test('shared pool retirement drains every observation after a failed close, in i
   const second = settleObservationCloses(pool, [5, 6, 7], close);
   expect(started).toEqual([1, 2]);
   barrier.resolve();
-  const ok = (value: number) => ({ status: 'fulfilled', value });
+  const ok = (value: number) => ({ status: 'fulfilled' as const, value });
   expect(await first).toEqual([ok(1), { status: 'rejected', reason: failure }, ok(3), ok(4)]);
   expect(await second).toEqual([ok(5), ok(6), ok(7)]);
   expect(peak).toBe(2);

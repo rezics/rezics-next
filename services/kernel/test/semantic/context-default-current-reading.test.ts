@@ -289,7 +289,7 @@ test('persisted Context defaults agree across correction readings and rebuilt re
         expect(defaults).not.toBeNull();
         for (const range of [outward, inward, { ...inward, property: null }, { ...outward, property: 'schema:name' }]) {
           const pending = (await pendingRelationRanges(client, [range])).length > 0;
-          expect(await readProof(client, id, range)).toEqual({ defaults, pending });
+          expect(await readProof(client, id, range)).toEqual({ defaults: defaults!, pending });
         }
       }
     });

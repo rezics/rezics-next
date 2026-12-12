@@ -135,7 +135,7 @@ test('default worker publishes and repairs Book cards while Search indexing is u
     expect(published.get(id)?.summary.label?.value).toBe('出版測試');
     await readPublishedBookCards.discard(pool, published);
     const rebuilt = await eventually(async () => (await readPublishedBookCards(pool, [id], languages)).get(id));
-    expect(rebuilt.summary).toEqual(published.get(id)?.summary);
+    expect(rebuilt.summary).toEqual(published.get(id)!.summary);
     await readPublishedBookCards.discard(pool, published);
     expect((await readPublishedBookCards(pool, [id], languages)).has(id)).toBe(true);
   } finally {

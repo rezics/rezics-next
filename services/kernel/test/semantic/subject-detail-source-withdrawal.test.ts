@@ -132,7 +132,7 @@ test('mounted anonymous Detail rechecks the exact imported support before disclo
       expect(activeFenceReads(missing.sql)).toHaveLength(1);
 
       status(await fixture.metadata(origin, record), 201);
-      const present = await traced(book.id, missing.etag);
+      const present = await traced(book.id, missing.etag!);
       sameEnvelope(present, missing.etag);
       expect(present.body.subject.sourceRecords).toEqual([record]);
       expect(present.raw).not.toBe(missing.raw);
@@ -177,7 +177,7 @@ test('mounted anonymous Detail rechecks the exact imported support before disclo
 
       const duringMetadata = async (change: () => Promise<unknown>) => {
         const pause = observed.hold({ statement: metadata.statement }, 'after');
-        const pending = traced(book.id, missing.etag);
+        const pending = traced(book.id, missing.etag!);
         try {
           await Promise.race([
             pause.entered,
@@ -217,7 +217,7 @@ test('mounted anonymous Detail rechecks the exact imported support before disclo
       expect(held.raw).not.toContain(label);
       expect(held.raw).not.toContain(record.url);
       expect(activeFenceReads(held.sql)).toHaveLength(1);
-      const withdrawn = await traced(book.id, missing.etag);
+      const withdrawn = await traced(book.id, missing.etag!);
       sameEnvelope(withdrawn, missing.etag);
       expect(withdrawn.body.subject.labels).toEqual({});
       expect(withdrawn.body.subject.sourceRecords).toEqual([]);
