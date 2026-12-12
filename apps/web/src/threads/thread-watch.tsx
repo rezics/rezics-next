@@ -1,9 +1,8 @@
 import { useLayoutEffect, useRef } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
 import { SignInPrompt } from './write-prompts';
-import { ConversationInspection } from './conversation-presentation';
+import { WatchGuidance, WatchRequest } from './thread-watch-guidance';
 import { useThreadWatchCurrent, type ThreadWatchProps, type ThreadWatchView } from './thread-watch-current';
 
 export type { ThreadWatchProps } from './thread-watch-current';
@@ -18,19 +17,18 @@ function status(view: ThreadWatchView): string {
       : view.confirmation === false
         ? m.thread_watch_confirm_stopped()
         : '';
-  if (view.refreshingAdvice) return `${confirmation} ${m.thread_watch_refreshing()}`.trim();
-  if (view.phase === 'advice-refresh-failed') return `${confirmation} ${m.thread_watch_refresh_failed()}`.trim();
+  const observed =
+    confirmation ||
+    (typeof view.watching === 'boolean' ? (view.watching ? m.thread_watch_watching() : m.thread_watch_not_watching()) : '');
+  if (view.refreshingAdvice) return `${observed} ${m.thread_watch_refreshing()}`.trim();
+  if (view.phase === 'advice-refresh-failed') return `${observed} ${m.thread_watch_refresh_failed()}`.trim();
   switch (view.phase) {
     case 'confirmed':
-      return view.confirmation === true
-        ? m.thread_watch_confirm_started()
-        : view.confirmation === false
-          ? m.thread_watch_confirm_stopped()
-          : view.watching
-            ? m.thread_watch_watching()
-            : m.thread_watch_not_watching();
+      return observed;
+    case 'sending':
+      return m.board_watch_sending();
     case 'unknown':
-      return m.thread_watch_outcome_unknown();
+      return observed ? `${observed} · ${m.thread_watch_outcome_unknown()}` : m.thread_watch_outcome_unknown();
     case 'read-failed':
       return m.thread_watch_read_failed();
     case 'refused':
@@ -103,6 +101,9 @@ export function ThreadWatch(props: ThreadWatchProps) {
               {view.watching ? m.thread_watch_stop() : m.thread_watch_watch()}
             </Button>
           ) : null}
+          {visit.ready && view.command && canRecover ? (
+            <WatchRequest action={view.command.watching ? m.thread_watch_watch() : m.thread_watch_stop()} />
+          ) : null}
           {visit.ready && view.command && (canRecover || busy) ? (
             <Button type="button" size="sm" className={actionClass} disabled={busy} onClick={visit.retry}>
               {m.thread_watch_retry_exact()}
@@ -125,13 +126,7 @@ export function ThreadWatch(props: ThreadWatchProps) {
               {m.thread_watch_check_again()}
             </Button>
           ) : null}
-          {visit.ready &&
-          props.refreshAdvice &&
-          ((view.phase === 'confirmed' && typeof view.confirmation === 'boolean') ||
-            view.phase === 'advice-empty' ||
-            view.phase === 'advice-denied' ||
-            view.phase === 'advice-unavailable' ||
-            view.phase === 'advice-refresh-failed') ? (
+          {visit.ready && props.refreshAdvice && visit.canRefreshAdvice() ? (
             <Button
               type="button"
               variant="outline"
@@ -145,14 +140,7 @@ export function ThreadWatch(props: ThreadWatchProps) {
           ) : null}
         </div>
       ) : null}
-      {signedIn && props.admitted ? (
-        <ConversationInspection label={m.conversation_watch_help()}>
-          <p className="text-xs leading-relaxed text-muted-foreground">{m.thread_watch_guidance()}</p>
-          <a className="inline-flex items-center underline" href={`/${getLocale()}/settings#notifications`}>
-            {m.thread_watch_preferences()}
-          </a>
-        </ConversationInspection>
-      ) : null}
+      {signedIn && props.admitted ? <WatchGuidance scope="thread" /> : null}
     </div>
   );
 }

@@ -388,7 +388,14 @@ of the selected post and its ancestry.
 
 ## Thread watch
 
-A signed-in reader can watch one currently readable thread for preference-governed in-app activity. Watching grants no
+A publication watch covers new discussions in the selected Realm or Global. A thread watch covers later published
+replies in that thread. Each has its own in-app notification preference and still requires readable activity.
+Both controls link to the localized Settings sections for managing watches and choosing notification preferences.
+Stopping one watch leaves the other intact. Publication changes use the original revision and command key for
+exact retries. The acknowledgement describes that operation. Only a current read supplies the displayed state and
+advice for a new action. A failed status read alone says nothing about whether a change was requested.
+
+A signed-in reader can watch one currently readable thread for replies. Watching grants no
 read access and sends no email. The default thread route shows the confirmed state beside its title and offers one
 explicit Watch or Stop action. The mounted control reads private state only for the current thread and viewer/session;
 it uses a no-store read outside SSR/shared caches and retires the result when its target, access or credentials change.
@@ -406,8 +413,10 @@ there is no polling, account inventory, browser watch registry or watch read dur
 Anonymous readers keep the page and receive sign-in guidance without a private watch read. Notification settings remain
 the authority for in-app preferences.
 
-Decision: Current-status recovery is available alongside exact retry, and a failed status read preserves the original
-uncertain action; only a successful current read or command response clears it.
+After an uncertain change, both controls name the requested action and show any freshly observed status separately.
+A status read alone keeps the exact retry and cannot authorize the opposite action. Failed reads drop the previous
+observation. When the thread status differs from the page baseline after a refusal or explicit discard, the reader
+can refresh the existing page guidance before making another change.
 
 The default adapter loads the existing server/client boundary and uses generated `threads({id}).watch.get/put/delete`
 with normal session authentication and CSRF protection. If those generated methods are absent, the unavailable seam
