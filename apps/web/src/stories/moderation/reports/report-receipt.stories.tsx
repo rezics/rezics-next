@@ -86,11 +86,11 @@ export const SubmittedReport: Story = {
     await expect(timeline.textContent).toContain('UTC');
     await expect(page.queryByText(m.reporter_status_pending(), { exact: true })).toBeNull();
     await expect(page.queryByRole('alert')).toBeNull();
-    await expect(page.getByRole('link', { name: m.reporter_status_back() })).toHaveAttribute(
-      'href',
-      localizeHref('/inbox'),
-    );
+    const back = page.getByRole('link', { name: m.reporter_history_return() });
+    await expect(back).toHaveAttribute('href', localizeHref('/moderation/reports'));
     await expect(page.getAllByRole('link')).toHaveLength(1);
+    back.focus();
+    await expect(back).toHaveFocus();
   },
 };
 
