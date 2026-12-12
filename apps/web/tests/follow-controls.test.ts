@@ -60,6 +60,7 @@ test('the complete assigned visible journey uses actual current native data and 
           ? Response.json({ follow: follow(true) })
           : Response.json({ code: 'not_found' }, { status: 404 });
       }
+      expect(next.body).toBeNull();
       expect(next.headers.get('idempotency-key')).toBe(
         JSON.stringify(next.method === 'PUT' ? followIdempotencyKey : idempotencyKey),
       );

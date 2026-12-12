@@ -1,3 +1,4 @@
+import { synchronizeAccountAgent } from '../../../src/access/account-agent-effect.ts';
 import type { PoolClient } from 'pg';
 import type {
   CountFixture,
@@ -211,6 +212,8 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
           } finally {
             await world.native.hold();
           }
+          // Resolve the account through the same native producer used for backfill.
+          await synchronizeAccountAgent(pool, targetAccountId);
           // ID reads intentionally contain attribution only. Resolve the subject through the
           // current handle returned for this immutable Account identity.
           const attribution = await json<{ accounts: { id: string; handle: string | null }[] }>(
@@ -230,8 +233,11 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
             actions: ['account:manage'],
             valid: '(,)',
           };
-          await json(await write(steward, 'POST', '/v1/grants', body), 201);
-          revoke = { by: steward, path: '/v1/grants:revoke', body };
+          // Governance can delegate grant administration, but only the actual
+          // manager holds account management on this target.
+          if (kind !== 'organization') await grant(body.resource, manager.accountId, ['access:grant']);
+          await json(await write(manager, 'POST', '/v1/grants', body), 201);
+          revoke = { by: manager, path: '/v1/grants:revoke', body };
         }
         const fixture: CountFixture = {
           target,
@@ -424,7 +430,8 @@ export async function createFollowCountsDriver(): Promise<NativeFollowCountsDriv
         );
         const effects = (
           await reader.query<CountInspection['effects'][number]>(
-            `SELECT transaction_id AS "transactionId",type,subject,data FROM core.outbox
+            `SELECT basis.transaction_id AS "transactionId",type,subject,data FROM core.outbox
+           JOIN editorial.write_basis AS basis USING (partition_no, epoch, position)
            WHERE subject=$1 AND type LIKE 'com.rezics.library.%' ORDER BY partition_no,position,event_seq`,
             [as.accountId],
           )

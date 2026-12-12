@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 
 test('an old Follow receipt stays exact after Unfollow while private reads and counts show the current edge', async () => {
   const { createKernelClient } = await import('@rezics/client');
-  const { readFollowRecord, writeFollowRecord } = await import('../../../../apps/web/src/library/follow-records.ts');
+  const { readFollowRecord, writeAuthorizedFollow } = await import('../../../../apps/web/src/library/follow-client.ts');
   const { createFollowCountsDriver } = await import('./support/follow-counts-driver.ts');
   const native = await createFollowCountsDriver();
   try {
@@ -21,8 +21,10 @@ test('an old Follow receipt stays exact after Unfollow while private reads and c
           expect(url.pathname).toBe(followPath);
           expect(request.headers.get('authorization')).toBe(authorization);
           const method = request.method;
+          if (method === 'PUT' || method === 'DELETE') expect(request.body).toBeNull();
           const key = method === 'PUT' ? intent.idempotencyKey : method === 'DELETE' ? removal.idempotencyKey : null;
           if (key !== null) expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(key));
+
           const response = await native.request(follower.credential, url.pathname + url.search, {
             method,
             headers: request.headers,
@@ -38,13 +40,7 @@ test('an old Follow receipt stays exact after Unfollow while private reads and c
       ),
     });
     const read = () => readFollowRecord(client, target.targetId, authorization);
-    const write = (command: typeof intent) =>
-      writeFollowRecord(
-        client,
-        new Request('https://web.test/action', { method: 'POST', headers: { authorization } }),
-        {},
-        command,
-      );
+    const write = (command: typeof intent) => writeAuthorizedFollow(client, authorization, command);
 
     expect(await read()).toEqual({ state: 'ready', following: false });
     expect(await write(intent)).toEqual({ ok: false, reason: 'unavailable' });
