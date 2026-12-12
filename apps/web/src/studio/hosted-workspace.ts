@@ -1,5 +1,6 @@
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import type { SourceConsentTransport } from './hosted-source-consent';
+import { sameBookDocument } from './contract';
 import type {
   StudioInput,
   StudioPort,
@@ -9,7 +10,14 @@ import type {
   PublicationTarget,
 } from './contract';
 import type { StudioWorkspaceProps } from './workspace';
+import {
+  hostedBookDocument,
+  hostedOpeningRevisionId,
+  hostedOpeningVisibility,
+  sameHostedViewer,
+} from './hosted-contract';
 import type {
+  HostedOwnerBook,
   HostedBook,
   HostedBookNative,
   HostedOwnedBook,
@@ -52,11 +60,7 @@ function publicationRecord(id: string, book: HostedBook): PublicationRecord {
             ...(book.defaultLanguages?.[placement.occurrenceId]
               ? { bodyLanguage: book.defaultLanguages[placement.occurrenceId]! }
               : {}),
-            document: {
-              postId: placement.target.postId,
-              revisionId: placement.target.revisionId,
-              sha256: placement.target.sha256,
-            },
+            document: hostedBookDocument(placement.target),
           },
         ]
       : [],
@@ -92,9 +96,7 @@ function reviewFor(
       !row ||
       row.placement.target.kind !== 'chapter' ||
       selected.has(chapter.occurrenceId) ||
-      row.placement.target.document.postId !== chapter.document.postId ||
-      row.placement.target.document.revisionId !== chapter.document.revisionId ||
-      row.placement.target.document.sha256 !== chapter.document.sha256
+      !sameBookDocument(row.placement.target.document, chapter.document)
     )
       return null;
     selected.add(chapter.occurrenceId);
@@ -129,6 +131,23 @@ function reviewFor(
   };
 }
 
+function sameOpening(left: HostedOwnerBook, right: HostedOwnerBook): boolean {
+  return (
+    left.catalogueId === right.catalogueId &&
+    left.threadId === right.threadId &&
+    hostedOpeningRevisionId(left) === hostedOpeningRevisionId(right) &&
+    hostedOpeningVisibility(left) === hostedOpeningVisibility(right)
+  );
+}
+
+function sameBookHeads(left: HostedOwnerBook, right: HostedOwnerBook): boolean {
+  return (
+    sameOpening(left, right) &&
+    left.headRevisionId === right.headRevisionId &&
+    left.publicationId === right.publicationId
+  );
+}
+
 /** Bind only after the current book and its owner metadata have both been admitted. */
 export async function openHostedStudio(
   options: {
@@ -156,17 +175,22 @@ export async function openHostedStudio(
       : (await import('./hosted-release-reader-link-public')).admitPublicHostedRelease(address, signal),
   );
   if (!current() || signal.aborted) return ended();
-  const owner = await native.readOwn(options.accountId, options.catalogueId, signal, options.owner?.viewer);
-  if (!current() || signal.aborted) return ended();
+  const readOwner = async (requestSignal: AbortSignal, expected?: HostedOwnerViewer) => {
+    const result = await native.readOwn(options.accountId, options.catalogueId, requestSignal, expected);
+    if (!current() || requestSignal.aborted) return ended();
+    if (!result.ok) return result;
+    if (
+      result.value.viewer.accountId !== options.accountId ||
+      result.value.item.catalogueId !== options.catalogueId ||
+      (expected && !sameHostedViewer(expected, result.value.viewer))
+    )
+      return ended();
+    return result;
+  };
+  const owner = await readOwner(signal, options.owner?.viewer);
   if (!owner.ok) return owner;
   const selected = owner.value.item;
-  if (
-    options.owner &&
-    (options.owner.item.postRevisionId !== selected.postRevisionId ||
-      options.owner.item.postVisibility !== selected.postVisibility ||
-      options.owner.item.headRevisionId !== selected.headRevisionId ||
-      options.owner.item.publicationId !== selected.publicationId)
-  )
+  if (options.owner && !sameBookHeads(options.owner.item, selected))
     return hostedFailure('stale', 'The book changed while it was opening. Reopen the book.');
   const viewer = owner.value.viewer;
   const book = new HostedBookAdapter(
@@ -183,6 +207,7 @@ export async function openHostedStudio(
             (await import('./hosted-source-consent-actions')).hostedSourceConsentTransport,
         }
       : undefined,
+    viewer,
   );
   const loaded = await book.load(options.catalogueId, signal, selected.headRevisionId);
   if (!loaded.ok) return loaded;
@@ -197,15 +222,10 @@ export async function openHostedStudio(
     if (!publication.ok) return publication;
     currentPublication = publicationRecord(publicationId, publication.value);
   }
-  const confirmed = await native.readOwn(options.accountId, options.catalogueId, signal, viewer);
+  const confirmed = await readOwner(signal, viewer);
   if (!current() || signal.aborted) return ended();
   if (!confirmed.ok) return confirmed;
-  if (
-    confirmed.value.item.headRevisionId !== selected.headRevisionId ||
-    confirmed.value.item.publicationId !== selected.publicationId ||
-    confirmed.value.item.postRevisionId !== selected.postRevisionId ||
-    confirmed.value.item.postVisibility !== selected.postVisibility
-  )
+  if (!sameBookHeads(confirmed.value.item, selected))
     return hostedFailure('stale', 'The book changed while it was opening. Reopen the book.');
 
   await releaseReader.confirm(confirmed.value.item, currentPublication, signal);
@@ -231,6 +251,7 @@ export async function openHostedStudio(
     // Native owner metadata only gives the Thread title to its opening Post.
     canEditBookCatalogueSubjects: (postId) =>
       current() &&
+      selected.threadId !== null &&
       postId === options.catalogueId &&
       selected.title !== undefined &&
       selected.postVisibility === 'draft' &&
@@ -266,10 +287,14 @@ export async function openHostedStudio(
       const structure = book.currentStructure();
       if (!structure) return hostedFailure('stale', 'Reload the book structure before reviewing publication.');
       releaseReader.clear();
-      const freshOwner = await native.readOwn(options.accountId, options.catalogueId, requestSignal, viewer);
+      const freshOwner = await readOwner(requestSignal, viewer);
       if (!current() || requestSignal.aborted) return ended();
       if (!freshOwner.ok) return freshOwner;
-      if (freshOwner.value.item.headRevisionId !== structure.revision)
+      if (
+        freshOwner.value.item.headRevisionId !== structure.revision ||
+        (selected.threadId === null &&
+          (selected.visibility !== 'published' || !sameOpening(selected, freshOwner.value.item)))
+      )
         return hostedFailure('stale', 'The book changed. Reload the structure before reviewing publication.');
       const nextPublicationId = freshOwner.value.item.publicationId;
       // Publication can advance independently of the structure being reviewed.
@@ -296,12 +321,13 @@ export async function openHostedStudio(
       if (!structure || request.catalogueId !== options.catalogueId || request.structureRevision !== structure.revision)
         return hostedFailure('stale', 'Reload the current book before reviewing withdrawal.');
       releaseReader.clear();
-      const freshOwner = await native.readOwn(options.accountId, options.catalogueId, requestSignal, viewer);
+      const freshOwner = await readOwner(requestSignal, viewer);
       if (!current() || requestSignal.aborted) return ended();
       if (!freshOwner.ok) return freshOwner;
       const item = freshOwner.value.item;
       if (
-        item.postVisibility !== 'published' ||
+        hostedOpeningVisibility(item) !== 'published' ||
+        (selected.threadId === null && !sameOpening(item, selected)) ||
         item.headRevisionId !== structure.revision ||
         !item.publicationId ||
         item.publicationId !== request.expectedPublicationId
@@ -373,7 +399,7 @@ export async function openHostedStudio(
         if (result.error.kind !== 'uncertain' && result.error.kind !== 'unavailable') pendingPublication = null;
         return result;
       }
-      const freshOwner = await native.readOwn(options.accountId, options.catalogueId, requestSignal, viewer);
+      const freshOwner = await readOwner(requestSignal, viewer);
       if (!current() || requestSignal.aborted) return ended();
       if (!freshOwner.ok)
         return hostedFailure(
@@ -410,9 +436,7 @@ export async function openHostedStudio(
           return (
             reviewed?.occurrenceId === entry.occurrenceId &&
             reviewed.title === entry.title &&
-            reviewed.document.postId === entry.document.postId &&
-            reviewed.document.revisionId === entry.document.revisionId &&
-            reviewed.document.sha256 === entry.document.sha256
+            sameBookDocument(reviewed.document, entry.document)
           );
         })
       )
@@ -434,10 +458,14 @@ export async function openHostedStudio(
       workspace: {
         input: {
           ...input,
-          profile: { kind: 'book', structure: loaded.value },
+          profile: {
+            kind: 'book',
+            structure: loaded.value,
+            ...(selected.threadId === null ? { manuscript: selected.visibility } : {}),
+          },
           canPublish: true,
           currentBookPublication: currentPublication,
-          canWithdrawBook: selected.postVisibility === 'published',
+          canWithdrawBook: hostedOpeningVisibility(selected) === 'published',
           publications: currentPublication
             ? { items: [currentPublication], nextCursor: null }
             : { items: [], nextCursor: null },

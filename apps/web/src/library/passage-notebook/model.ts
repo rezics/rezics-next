@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import { checkpointAddressSchema } from '../../books/reader/checkpoint-api';
+import { readingAddressSchema } from '../../books/reader/checkpoint-api';
 import { hostedId } from '../../books/reader/native-api';
 
 export const passageNotebookBytes = 512 * 1024;
@@ -20,8 +20,7 @@ const passageNotebookSchema = v.strictObject({
           v.maxLength(96),
           v.check((value) => value === value.trim() && value.isWellFormed() && !/\p{Cc}/u.test(value)),
         ),
-        address: v.strictObject({
-          ...checkpointAddressSchema.entries,
+        address: readingAddressSchema({
           documentPosition: v.strictObject({
             blockId: v.pipe(
               v.string(),

@@ -78,7 +78,14 @@ import { progressSessionAddress } from './progress-address';
 import { progressHistoryRecord } from './progress-history-restore';
 import { ProgressSessionWorkspace } from './progress-session-workspace';
 
-const buttonClass = cn(buttonVariants({ variant: 'outline' }), 'h-auto min-h-7 max-w-full whitespace-normal');
+const buttonClass = cn(
+  buttonVariants({ variant: 'outline' }),
+  'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere',
+);
+const returnLink = cn(
+  buttonVariants({ variant: 'link' }),
+  'h-auto min-h-11 max-w-full px-0 whitespace-normal wrap-anywhere',
+);
 
 const { Exposure } = exposure;
 const readDetail = async (data: ProgressDetailAddress, isCurrent: () => boolean) => {
@@ -894,7 +901,10 @@ function ProgressSessionReturnControls({
       )
     : undefined;
   return (
-    <nav className="flex flex-wrap gap-2" aria-label={m.library_progress_return_to_progress()}>
+    <nav
+      className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1"
+      aria-label={m.library_progress_return_to_progress()}
+    >
       <Link
         to="/library/progress"
         search={context ? context.indexSearch : {}}
@@ -904,20 +914,34 @@ function ProgressSessionReturnControls({
                 ({ ...previous, ...progressIndexSelectionLocationState(context, session.startedAt) }) as never,
             }
           : {})}
-        className={buttonClass}
+        className={returnLink}
       >
         {m.library_progress_return_to_progress()}
       </Link>
-      <Link to="/library/progress" search={progressRestartSearch(context, session.subjectId)} className={buttonClass}>
-        {m.library_progress_restart()}
-      </Link>
+      <Exposure operation="progress_session.create">
+        <Link
+          to="/library/progress"
+          search={progressRestartSearch(context, session.subjectId)}
+          {...(subjectReturn && context?.sourceReturnTo
+            ? { state: subjectProgressEntryLocationState(subjectReturn) as never }
+            : {})}
+          className={returnLink}
+        >
+          {m.library_progress_new_session()}
+        </Link>
+      </Exposure>
       {chapterHref ? (
-        <a ref={chapterLink} href={chapterHref} className={buttonClass} onClick={openChapter}>
+        <a
+          ref={chapterLink}
+          href={chapterHref}
+          className={cn(buttonVariants(), 'h-auto min-h-11 max-w-full whitespace-normal')}
+          onClick={openChapter}
+        >
           {m.book_reader_open_chapter()}
         </a>
       ) : null}
       {subjectReturn ? (
-        <a href={subjectReturn} className={buttonClass}>
+        <a href={subjectReturn} className={returnLink}>
           {m.library_progress_return_to_subject()}
         </a>
       ) : null}
@@ -1046,8 +1070,9 @@ function SessionEditor({
       });
   }
 
-  function openUpdate() {
+  function openUpdate(opener: HTMLButtonElement) {
     if (!canHandle() || (commandGuards.record && !commandGuards.record.isCurrent())) return;
+    taskOpenerRef.current = opener;
     const retry = lifetime.current?.custody.retry;
     const recording = retry && retry.kind !== 'finish' ? retry.data : undefined;
     if (!draftOpened) {
@@ -1383,9 +1408,10 @@ function SessionEditor({
     });
   }
 
-  function stage(intent: CapturedIntent) {
+  function stage(intent: CapturedIntent, opener?: HTMLButtonElement) {
     const origin = lifetime.current;
     if (!canHandle() || !isCurrent(origin) || origin.custody.flight) return;
+    if (opener) taskOpenerRef.current = opener;
     setReview(origin.custody.retry ?? freezeCapturedIntent(intent));
     setEditing(true);
   }
@@ -1699,11 +1725,6 @@ function SessionEditor({
 
   const editorContent = (
     <>
-      {offered || draftOpened || pendingCommand ? (
-        <fieldset disabled={busy || pendingCommand || review !== null} className="min-w-0">
-          {recordForm}
-        </fieldset>
-      ) : null}
       {review && review.kind !== 'finish' ? (
         <section className="mt-5 space-y-4">
           <ProgressCorrectionReview
@@ -1716,24 +1737,43 @@ function SessionEditor({
             }}
             onCancel={() =>
               edit(() => {
-                if (!lifetime.current?.custody.retry && !lifetime.current?.custody.flight) setReview(null);
+                if (lifetime.current?.custody.retry || lifetime.current?.custody.flight) return;
+                setReview(null);
+                if (!draftOpened) setEditing(false);
               })
             }
             onReload={() => void reviewLatest()}
           />
         </section>
       ) : null}
+      {draftOpened || (!review && offered) ? (
+        <fieldset disabled={busy || pendingCommand || review !== null} className="min-w-0">
+          {recordForm}
+        </fieldset>
+      ) : null}
+      {returnContext ? (
+        <Link
+          to="/library/progress"
+          search={returnContext.indexSearch}
+          state={(previous) =>
+            ({ ...previous, ...progressIndexSelectionLocationState(returnContext, session.startedAt) }) as never
+          }
+          className={returnLink}
+        >
+          {m.library_progress_return_to_progress()}
+        </Link>
+      ) : null}
     </>
   );
 
   const identity = (
-    <div className="flex items-start gap-5 sm:gap-7">
-      <div className="w-24 shrink-0 sm:w-40">
+    <div className="flex min-w-0 items-start gap-4 sm:gap-6">
+      <div className="w-[4.5rem] shrink-0 sm:w-28">
         <SubjectCover subject={session.subject} ratio={ratio} size="fill" priority />
       </div>
-      <div className="min-w-0 flex-1 space-y-4">
+      <div className="min-w-0 flex-1 space-y-2">
         <div className="space-y-1">
-          <p className="text-2xl font-medium [overflow-wrap:anywhere] sm:text-3xl">
+          <p className="text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-3xl">
             {session.subject ? (
               <Link
                 to={
@@ -1766,7 +1806,7 @@ function SessionEditor({
             ]}
           />
           {session.versionSubjectId ? (
-            <div className="space-y-1 border-l-2 border-border pl-4 text-sm">
+            <div className="flex min-w-0 flex-wrap gap-x-2 text-sm">
               <p className="text-muted-foreground">{m.library_progress_version()}</p>
               {session.versionSubject ? (
                 <Link
@@ -1798,11 +1838,14 @@ function SessionEditor({
             </div>
           ) : null}
         </div>
-        <p className="text-sm font-medium">
-          <span data-progress-state={session.state}>{stateLabel(session.state)}</span>
+        <p data-progress-state={session.state} className="text-sm font-semibold">
+          {stateLabel(session.state)}
         </p>
         {!sessionHasIndependentMeasures(session) ? (
-          <ProgressRow value={progress?.percent == null ? null : progress.percent / 100} label={progressLabel} />
+          <ProgressRow
+            value={session.meaning !== 'known' || progress?.percent == null ? null : progress.percent / 100}
+            label={progressLabel}
+          />
         ) : null}
         {session.meaning !== 'known' ? (
           <p role="status" className="text-sm text-muted-foreground">
@@ -1821,6 +1864,27 @@ function SessionEditor({
               <dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">{session.locator}</dd>
             </div>
           </dl>
+        ) : null}
+        {session.meaning !== 'known' ? (
+          <details className="text-sm text-muted-foreground">
+            <LibraryDisclosureSummary className="focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+              {m.library_progress_details()}
+            </LibraryDisclosureSummary>
+            <dl className="grid min-w-0 grid-cols-2 gap-3">
+              <div>
+                <dt>{m.library_progress_mode()}</dt>
+                <dd>
+                  <code>{session.mode}</code>
+                </dd>
+              </div>
+              <div>
+                <dt>{m.library_progress_unit()}</dt>
+                <dd>
+                  <code className="whitespace-pre-wrap">{session.unit}</code>
+                </dd>
+              </div>
+            </dl>
+          </details>
         ) : null}
         {session.total && session.mode === 'scalar_amount' && session.amount === null ? (
           <p className="text-sm text-muted-foreground">
@@ -1863,9 +1927,9 @@ function SessionEditor({
       {session.state === 'active' ? (
         <>
           {offered || sessionHasIndependentMeasures(session) ? (
-            <Button ref={taskOpenerRef} onClick={openUpdate}>
-              {m.library_progress_update()}
-            </Button>
+            <Exposure operation="progress_session.record">
+              <Button onClick={(event) => openUpdate(event.currentTarget)}>{m.library_progress_update()}</Button>
+            </Exposure>
           ) : null}
           {completeAllowed ? (
             <Button
@@ -1891,11 +1955,14 @@ function SessionEditor({
             <Exposure operation="progress_session.record">
               <Button
                 variant="outline"
-                onClick={() =>
-                  stage({
-                    kind: 'record',
-                    data: { sessionId: session.id, revision: session.revision, idempotencyKey: key, clear: true },
-                  })
+                onClick={(event) =>
+                  stage(
+                    {
+                      kind: 'record',
+                      data: { sessionId: session.id, revision: session.revision, idempotencyKey: key, clear: true },
+                    },
+                    event.currentTarget,
+                  )
                 }
               >
                 {m.library_progress_clear()}
@@ -1907,11 +1974,14 @@ function SessionEditor({
         <Exposure operation="progress_session.record">
           <Button
             variant="outline"
-            onClick={() =>
-              stage({
-                kind: 'record',
-                data: { sessionId: session.id, revision: session.revision, idempotencyKey: key, clear: true },
-              })
+            onClick={(event) =>
+              stage(
+                {
+                  kind: 'record',
+                  data: { sessionId: session.id, revision: session.revision, idempotencyKey: key, clear: true },
+                },
+                event.currentTarget,
+              )
             }
           >
             {m.library_progress_clear()}
@@ -1938,30 +2008,9 @@ function SessionEditor({
         isCurrent={readerIsCurrent}
         lifetime={originating?.lifetime ?? originating}
       />
-      <ProgressRecordingMeaning session={session} />
-      <Exposure operation="progress_session.create">
-        <section className="space-y-2 text-sm">
-          <Link
-            to="/library/progress"
-            search={progressRestartSearch(returnContext, session.subjectId)}
-            {...(session.subject && returnContext?.sourceReturnTo
-              ? {
-                  state: subjectProgressEntryLocationState(
-                    subjectSlotReturnTo(
-                      returnContext.sourceReturnTo,
-                      { id: session.subject.id, label: displayLibraryTitle(session.subject.label, getLocale()).text },
-                      getLocale(),
-                    ),
-                  ) as never,
-                }
-              : {})}
-            className="font-medium text-primary underline underline-offset-4"
-          >
-            {m.library_progress_new_session()}
-          </Link>
-          <p className="text-sm text-muted-foreground">{m.library_progress_new_session_scope()}</p>
-        </section>
-      </Exposure>
+      {session.meaning === 'known' || session.inputRules || session.measures?.length ? (
+        <ProgressRecordingMeaning session={session} />
+      ) : null}
     </>
   );
 
@@ -1971,7 +2020,7 @@ function SessionEditor({
         {m.library_progress_changes()}
       </h2>
       {session.changes.length ? (
-        <ol key={JSON.stringify([session.id, positions.changes])} className="space-y-1">
+        <ol key={JSON.stringify([session.id, positions.changes])} className="divide-y">
           {session.changes.map((change, occurrence) => {
             const record = progressHistoryRecord(session, change);
             return (
@@ -1992,16 +2041,19 @@ function SessionEditor({
                         <Button
                           variant="outline"
                           disabled={busy || pendingCommand}
-                          onClick={() =>
-                            stage({
-                              kind: 'record',
-                              data: {
-                                sessionId: session.id,
-                                revision: session.revision,
-                                idempotencyKey: key,
-                                ...record,
+                          onClick={(event) =>
+                            stage(
+                              {
+                                kind: 'record',
+                                data: {
+                                  sessionId: session.id,
+                                  revision: session.revision,
+                                  idempotencyKey: key,
+                                  ...record,
+                                },
                               },
-                            })
+                              event.currentTarget,
+                            )
                           }
                         >
                           {m.library_progress_review()}
@@ -2091,16 +2143,12 @@ function SessionEditor({
       returnControls={
         <>
           <ProgressSessionReturnControls session={session} returnContext={returnContext} originating={originating} />
-          <Link
-            to="/my/footprints"
-            search={{ progressSessionId: session.id }}
-            className={buttonVariants({ variant: 'outline' })}
-          >
+          <Link to="/my/footprints" search={{ progressSessionId: session.id }} className={returnLink}>
             {m.footprint_title()}
           </Link>
         </>
       }
-      taskHeading={session.state === 'active' ? m.library_progress_update() : m.library_progress_clear()}
+      taskHeading={m.library_progress_discovery_actions()}
       taskStatus={taskStatus}
       taskActions={taskActions}
       secondary={secondary}

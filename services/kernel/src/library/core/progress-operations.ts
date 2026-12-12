@@ -52,7 +52,7 @@ const hostedSourceBytes = size({
     publicationRevisionId: uuid,
     occurrenceId: uuid,
     bodyLanguage: text(MAX_LANGUAGE_KEY_LENGTH),
-    targetPostId: uuid,
+    targetDocumentId: uuid, // The longer of the two exclusive source keys.
     targetRevisionId: uuid,
     targetSha256: 'f'.repeat(64),
   },

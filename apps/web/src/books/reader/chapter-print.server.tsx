@@ -7,7 +7,8 @@ import { carriesSession } from '../../session/csrf';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import { ChapterPrint } from './chapter-print';
 import { chapterPrintOffer, type ChapterPrintBinding } from './chapter-print-offer';
-import { createHostedCatalogueApi, type HostedRead, type HostedRevision } from './native-api';
+import { createHostedCatalogueApi, sameHostedTarget, type HostedRead, type HostedRevision } from './native-api';
+import { nativeBookSelection } from './languages';
 import { bookSelectionFromNative, decodeHostedBookDocument } from './native-mapper';
 import { sameSelection } from './source';
 
@@ -71,10 +72,7 @@ export async function chapterPrintResponse(
         const pinned = {
           kind: 'publication',
           revisionId: release,
-          targetPostId: selection.body.postId,
-          targetRevisionId: selection.body.revisionId,
-          targetSha256: selection.body.sha256,
-          ...(selection.bodyLanguage ? { language: selection.bodyLanguage } : {}),
+          ...nativeBookSelection(selection),
         } as const;
 
         const exact = available(await reader.body(catalogueId, selection.occurrenceId, pinned));
@@ -120,8 +118,8 @@ export async function chapterPrintResponse(
           row.availability !== 'available' ||
           row.kind !== 'chapter' ||
           row.title !== occurrence.title ||
-          row.target.threadId !== occurrence.target.threadId ||
-          !sameSelection(bookSelectionFromNative(row), selection)
+          !sameHostedTarget(row.target, occurrence.target) ||
+          !sameSelection(bookSelectionFromNative(row, catalogueId), selection)
         )
           throw new PrintRefused(404);
         signal.throwIfAborted();

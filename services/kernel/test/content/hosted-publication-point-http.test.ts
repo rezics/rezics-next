@@ -12,7 +12,7 @@ import {
   stageHostedVersionSnapshotRoots,
 } from '../../src/content/hosted-version-store.ts';
 import type { HostedVersionPointValue } from '../../src/content/hosted-version-draft-write.ts';
-import type { HostedChapterTarget } from '../../src/content/hosted-chapters-model.ts';
+import type { HostedPostTarget } from '../../src/content/hosted-chapters-model.ts';
 import type {
   VersionedOutlineSequenceNode,
   VersionedOutlineSequenceReadWriteSet,
@@ -32,7 +32,7 @@ afterAll(async () => {
   await f?.close();
 });
 
-type Item = Readonly<{ occurrenceId: string; title: string; target: HostedChapterTarget }>;
+type Item = Readonly<{ occurrenceId: string; title: string; target: HostedPostTarget }>;
 
 const commandContext = (idempotencyKey = crypto.randomUUID()) => ({
   deadline: Date.now() + 120_000,
@@ -55,7 +55,7 @@ async function transaction<T>(work: (tx: PoolClient) => Promise<T>): Promise<T> 
   }
 }
 
-async function targetFor(thread: Awaited<ReturnType<typeof f.native.thread>>): Promise<HostedChapterTarget> {
+async function targetFor(thread: Awaited<ReturnType<typeof f.native.thread>>): Promise<HostedPostTarget> {
   const revisionId = thread.firstPost.revisionId;
   const digest = await f.native.pool.query<{ sha256: string }>(
     `SELECT encode(r.body_sha256,'hex') AS sha256
@@ -346,7 +346,7 @@ test('native point HTTP publishes, replaces and reads only exact ordered Book se
 
   const revisedA = await f.native.revise(publicA.firstPost, { body: fromPlainText('Public source A revised') });
   expect(revisedA.status).toBe(200);
-  const revisedTargetA: HostedChapterTarget = {
+  const revisedTargetA: HostedPostTarget = {
     ...targetA,
     revisionId: revisedA.value.post.revisionId as string,
     sha256: (

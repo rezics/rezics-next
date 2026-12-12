@@ -1,4 +1,6 @@
 import * as v from 'valibot';
+import type { HostedBookSearch } from '../books/reader/address';
+import { stringifySearch } from '../router-search';
 import { hostedId } from '../books/reader/native-api';
 import type { Locale } from '../paraglide/runtime';
 
@@ -74,8 +76,8 @@ export function narrataEditions(raw: string | undefined): NarrataEdition[] {
   }
 }
 
-export function narrataPlayHref(catalogueId: string, release: string, locale: Locale) {
-  return `/${locale}/books/${encodeURIComponent(catalogueId)}/play?${new URLSearchParams({ release })}`;
+export function narrataPlayHref(catalogueId: string, release: string, locale: Locale, reading: HostedBookSearch = {}) {
+  return `/${locale}/books/${encodeURIComponent(catalogueId)}/play${stringifySearch({ ...reading, release })}`;
 }
 
 export function narrataPlayLabel(locale: Locale) {

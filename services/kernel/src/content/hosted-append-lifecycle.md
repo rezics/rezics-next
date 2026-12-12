@@ -1,19 +1,39 @@
 # Hosted append lifecycle
 
-Decision: retain exact hosted identities and shared bases; extend existing native erasure work with bounded,
-replayable payload disposition before append exposure. A changed head, withdrawal or account tombstone alone
-does not authorize deleting a stream. The bounded persistence/page seam and both native workflow receivers are
-implemented; append exposure remains separate.
-Release selection and exposure remain owned by
-[hosted-chapters.md](hosted-chapters.md#receiving-exposure-and-verification).
+## Ordered drafts and retained sources
 
-Decision: private titles use explicit `(title = NULL, title_redacted = true)` tombstones, authorized only by the
-native irreversible `purge_started_at` fence or retained-published `author_erased` authority; exact 100-row
-revision, placement and self-base stream pages use catalogue-home command receipts for replay.
+A root append creates an ordered occurrence. A chapter pins either a document in this Book or a Post in
+its own thread, with the exact revision and SHA-256 digest. A manuscript opening cannot be a chapter.
+A Post can belong to a different route. A manuscript chapter, its revision and its catalogue share a route.
+A document save changes only its private head. The author explicitly repins a chapter to select a different revision.
 
-Decision: native Post purge drains hosted pages after its irreversible eligibility marker; account erasure drains
-them after each Post's old-body disposition and before locator acknowledgement. Stable exact-anchor page receipts
-resume each range, and completion remains independent of Post-only `purge_completed`.
+The catalogue and occurrence ID permanently bind the kind and source. Moving a subtree carries the pins unchanged.
+A point insert requires a fresh occurrence ID, even after removal. A whole-tree revision can restore an earlier
+occurrence with the same kind and source. A different document or Post requires a new occurrence. Each historical
+draft and publication retains its own exact selection and remains subject to current source access.
+
+The temporal store checks each changed index and occurrence payload against the permanent source before advancing
+the generation. A new or repinned original requires an available local manuscript revision with its exact digest.
+After an individual chapter is erased, the author can still append or point-publish another chapter. A structural
+edit can carry the erased chapter only by copying the same value at each affected key from the selected snapshot.
+A removed occurrence cannot supply that proof. The unavailable slot exposes neither title nor target.
+Post attachment and release checks remain with the Post owner. Ordered reads validate decoded values against
+the enclosing catalogue and occurrence.
+
+Development maintenance reads only retained Post catalogue snapshots, sealed append prefixes and public manifests.
+It refuses original catalogues, which start with ordered drafts. The builder compares disclosed facts to their
+pinned source rows and stores a digest of each bounded page for retries. A repeated cursor with changed facts
+cannot replace the first page. No maintenance command follows a newer document head or converts a source kind.
+
+## Terminal authority
+
+Private titles use one-way tombstones. For original catalogues the ordered title guard locks the opening
+manuscript. A taken-down opening blocks new writes. Redaction requires both erased availability and the
+author-erasure marker. A visibility change, withdrawal or revision replacement cannot authorize redaction.
+For Post catalogues the purge marker or retained-published author-erasure marker authorizes disposition.
+Neither path removes the permanent occurrence or rewrites a historical publication.
+
+See [release selection and exposure](hosted-chapters.md#receiving-exposure-and-verification).
 
 ## Sources and current evidence
 
@@ -79,7 +99,7 @@ Deletes, restoration, retargeting, count/watermark edits and any publication-lab
 Rollback refuses retained tombstones rather than inventing a title. `hostedPlacement` rejects a null tombstone
 instead of constructing an admitted editable placement, available part or publication label.
 
-The trigger requires the exact catalogue anchor and a structure revision. It locks the native Post and accepts
+For retained Post catalogues the trigger requires the exact catalogue anchor and a structure revision. It locks the Post and accepts
 only erased availability with non-null `purge_started_at`, or an available published Post with `author_erased`.
 Native purge start already checks permanent/expired-soft/account-erasure eligibility and becomes irreversible;
 the hosted seam neither sets that fence nor accepts an erasure-bypass flag. A young reversible soft tombstone,
@@ -89,8 +109,8 @@ a live exact draft, replacement, withdrawal, target erasure or an author ID alon
 `redactHostedLifecyclePlacements` and `redactHostedLifecycleStream`. Each runs one catalogue-home command with
 the existing partition epoch/deadline/retry rules. Admission locks the exact catalogue/native anchor and checks
 its original author before receipt lookup, including replay. Receipts bind author, catalogue, operation and exact
-cursor; they freeze returned candidates and the next frontier atomically with redaction. Changed payload pages
-emit the existing mechanical moderation-erasure event without titles or targets. Read-only and duplicate ranges
+cursor. They freeze returned candidates and the next frontier atomically with redaction. Changed pages emit
+the owning source's erasure event without titles or targets. Read-only and duplicate ranges
 use no-effect commands and retain receipts. Each invocation releases its connection before the next action.
 
 Revision inventory includes at most 100 legacy, append and publication headers, ordered by UUID primary key.

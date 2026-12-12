@@ -1,6 +1,6 @@
 import type { Locale } from '../paraglide/runtime.js';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
-import type { HostedOwnedBook } from './hosted-contract';
+import { sameHostedViewer, type HostedOwnedBook } from './hosted-contract';
 import type { ReleaseProgress } from './hosted-release-preparation-contract';
 import type {
   ActivationFailure,
@@ -16,6 +16,7 @@ import { HostedReleaseReaderLinkProjection } from './hosted-release-reader-link'
 export type ActivationReview = Readonly<{
   catalogueId: string;
   title: string;
+  manuscriptOpening: boolean;
   stageId: string;
   sourceRevisionId: string;
   expectedHeadRevisionId: string;
@@ -44,6 +45,7 @@ export function preparedActivationReview(owner: HostedOwnedBook, prepared: Relea
   return {
     catalogueId: prepared.catalogueId,
     title: owner.item.title ?? '',
+    manuscriptOpening: owner.item.threadId === null,
     stageId: prepared.stageId,
     sourceRevisionId: stage.sourceRevisionId,
     expectedHeadRevisionId: stage.expectedHeadRevisionId,
@@ -361,6 +363,7 @@ export class HostedReleaseActivationVisit {
         this.update({ ...this.state, readback: 'unavailable', busy: false, error: result.error });
         return;
       }
+      if (!sameHostedViewer(result.value.viewer, this.options.owner.viewer)) return this.retire('denied');
       const owner = result.value.item;
       const observedPublicationId = owner.publicationId;
       const changed =

@@ -60,7 +60,12 @@ test('owner list and exact get select zero bodies across scopes, coverage recove
   const partial = await get('?scope=all-homes');
   expect(partial.status).toBe(200);
   expect(partial.value.scope.crossHome).toBe('partial');
-  expect(partial.value.items).toEqual([]);
+  expect(partial.value.items.map((item: { catalogueId: string }) => item.catalogueId).sort()).toEqual(
+    books
+      .filter((book) => routeOf(book.id) === routeOf(f.author.actor.accountId))
+      .map((book) => book.id)
+      .sort(),
+  );
   for (const book of books) {
     const exact = await get(`/${book.id}`);
     expect(exact.status).toBe(200);

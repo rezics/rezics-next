@@ -5,6 +5,9 @@ import {
   applyDiscoveryMutation,
   abortDiscoveryMutation,
 } from './discovery-mutation.ts';
+import { globalContextAnchor } from '../semantic/context.ts';
+import { restoreManuscript } from './manuscript-protection.ts';
+import manuscriptPage from './manuscript-protection-appeals.sql';
 import type { Pool } from 'pg';
 import { Value } from 'typebox/value';
 import { deadlineClient, readAccount, notificationAllowed, resourceAuthorization } from './access-port.ts';
@@ -120,6 +123,7 @@ export async function createAppeal(
         statement,
         thread_id: target.thread_id,
         board_id: target.board_id,
+        manuscript_id: decision.target_kind === 'manuscript' ? decision.target_id : null,
         created_at: at,
       });
       if (!added) throw new ProblemError('conflict');
@@ -140,22 +144,36 @@ export async function resolveAppeal(
   const reference = await appealReviewSnapshot(deps.pool, route, context.deadline, (client) =>
     read.run(client, { route, appeal_id: id }),
   );
-  if (!reference.value) throw missing();
-  const admission = await accessCommandAuthorization(
-    deps.access,
-    actor,
-    'moderation:takedown',
-    { route, id: reference.value.target_id },
-    { pool: deps.pool, deadline: context.deadline },
-    () => new GrantDeniedError(),
-  );
+  if (!reference.value?.source_live) throw missing();
+  const manuscript = reference.value.target_kind === 'manuscript';
+  const admission = manuscript
+    ? resourceAuthorization({
+        access: deps.access,
+        actor,
+        action: 'moderation:takedown',
+        anchor: globalContextAnchor,
+        context: { pool: deps.pool, deadline: context.deadline, partition: partitionOf(route) },
+      })
+    : await accessCommandAuthorization(
+        deps.access,
+        actor,
+        'moderation:takedown',
+        { route, id: reference.value.target_id },
+        { pool: deps.pool, deadline: context.deadline },
+        () => new GrantDeniedError(),
+      );
   const authorization: CommandAuthorization = {
     ...admission,
     async authorize(tx, attempt, proof) {
       await admission.authorize(tx, attempt, proof);
       const current = await read.run(tx, { route, appeal_id: id });
-      if (!current || current.target_id !== reference.value!.target_id) throw missing();
-      if (current.revision_id !== reference.value!.revision_id) throw missing();
+      if (!current?.source_live || current.target_id !== reference.value!.target_id) throw missing();
+      if (
+        current.target_kind !== reference.value!.target_kind ||
+        current.decision_id !== reference.value!.decision_id ||
+        current.revision_id !== reference.value!.revision_id
+      )
+        throw missing();
       if (current.decider_account_id === actor.accountId) throw new ProblemError('forbidden');
       return 'execute';
     },
@@ -168,7 +186,7 @@ export async function resolveAppeal(
   };
   const exactRevision = reference.value.revision_id !== null;
   const discovery =
-    input.outcome === 'reverse' && !exactRevision
+    input.outcome === 'reverse' && !exactRevision && !manuscript
       ? await prepareDiscoveryMutation(deps, {
           identity,
           authorization,
@@ -201,7 +219,18 @@ export async function resolveAppeal(
         });
         if (!changed) throw new ProblemError('conflict');
         const events: CommandEvent[] = [];
-        if (input.outcome === 'reverse')
+        if (input.outcome === 'reverse' && manuscript) {
+          const source = reference.value!;
+          events.push(
+            await restoreManuscript(
+              tx,
+              source.target_id,
+              source.decision_id,
+              source.revision_id,
+              authoritativeTimeValue(command.time),
+            ),
+          );
+        } else if (input.outcome === 'reverse')
           await liftTakedown(
             tx,
             {
@@ -231,18 +260,18 @@ async function canAct(
     deps.access,
     context.actor,
     'moderation:takedown',
-    { route, id: row.target_id },
+    row.target_kind === 'manuscript' ? globalContextAnchor.resource : { route, id: row.target_id },
     { pool: deps.pool, deadline: context.deadline },
   );
   return appealReviewSnapshot(deps.pool, route, context.deadline, (client) => check(client));
 }
 
 type AppealSourceRow = NonNullable<Awaited<ReturnType<typeof read.run>>>;
-type AppealScope = Readonly<{ kind: 'board' | 'thread'; id: string }>;
+type AppealScope = Readonly<{ kind: 'board' | 'thread' | 'manuscript'; id: string }>;
 
 async function readAppealReviewRow(client: AccessClient, route: number, appealId: string) {
   const row = await read.run(client, { route, appeal_id: appealId });
-  if (!row) return row;
+  if (!row?.source_live) return null;
   // The existing decision reader owns current statement retention. Its exact
   // join also confirms the appeal's native decision and target references.
   const decision = await readDecision.run(client, { route, decision_id: row.decision_id });
@@ -279,6 +308,9 @@ function provenance(
 }
 
 function belongsToScope(row: AppealSourceRow, scope: AppealScope): boolean {
+  if (scope.kind === 'manuscript')
+    return row.target_kind === 'manuscript' && row.manuscript_id === scope.id && row.target_id === scope.id;
+  if (row.target_kind === 'manuscript') return false;
   return scope.kind === 'board' ? row.board_id === scope.id : row.thread_id === scope.id;
 }
 
@@ -373,7 +405,7 @@ function retainedResolution(row: AppealSourceRow) {
 
 export async function listAppeals(
   deps: AppealDependencies,
-  target: { kind: 'thread'; id: string } | { kind: 'board'; id: string; placeId: string },
+  target: { kind: 'thread' | 'manuscript'; id: string } | { kind: 'board'; id: string; placeId: string },
   context: ReadContext,
   query: { cursor?: string; limit?: number; inspect?: string },
 ) {
@@ -384,7 +416,9 @@ export async function listAppeals(
     deps.access,
     context.actor,
     'moderation:read_reports',
-    { route, id: target.kind === 'board' ? target.placeId : target.id },
+    target.kind === 'manuscript'
+      ? globalContextAnchor.resource
+      : { route, id: target.kind === 'board' ? target.placeId : target.id },
     { pool: deps.pool, deadline: context.deadline },
   );
   const initial = await appealReviewSnapshot(deps.pool, route, context.deadline, (client) => check(client));
@@ -413,7 +447,7 @@ export async function listAppeals(
   }
   const limit = query.limit ?? 20;
   const candidates = await appealReviewSnapshot(deps.pool, route, context.deadline, (client) =>
-    (target.kind === 'board' ? boardPage : threadPage).run(client, {
+    (target.kind === 'board' ? boardPage : target.kind === 'manuscript' ? manuscriptPage : threadPage).run(client, {
       route,
       id: target.id,
       created_at: after?.at ?? 'infinity',
@@ -437,7 +471,9 @@ export async function listAppeals(
   const selectedRead =
     query.inspect === undefined ? undefined : await selectedAppeal(deps, scoped, context, query.inspect);
   const references = selectedRead ? [...admitted, selectedRead] : admitted;
-  const targets = references.map(({ row }) => ({ kind: row.target_kind, id: row.target_id }) as const);
+  const targets = references
+    .filter(({ row }) => row.target_kind !== 'manuscript')
+    .map(({ row }) => ({ kind: row.target_kind, id: row.target_id }) as const);
   const appellantIds = references.map(({ row }) => row.appellant_account_id);
   await readAppealReviewIdentities(deps, appellantIds, context.deadline);
   const targetObservation = await observeAppealReviewTargetContexts(deps, targets, context);
@@ -571,17 +607,21 @@ export function createAppealEffect(pool: Pool): Effect {
           }
         });
       }
-      const boardRoute = routeOf(row.board_id)!;
-      await write(boardRoute, (client) =>
-        project.run(client, {
-          route: boardRoute,
-          board_id: row.board_id,
-          appeal_id: appealId,
-          created_at: new Date(row.created_at).toISOString(),
-          pending: row.outcome === null,
-        }),
-      );
-      if (event.type !== resolvedType) return;
+      if (row.target_kind !== 'manuscript') {
+        if (!row.board_id) throw new Error('Appeal board missing');
+        const boardId = row.board_id;
+        const boardRoute = routeOf(boardId)!;
+        await write(boardRoute, (client) =>
+          project.run(client, {
+            route: boardRoute,
+            board_id: boardId,
+            appeal_id: appealId,
+            created_at: new Date(row.created_at).toISOString(),
+            pending: row.outcome === null,
+          }),
+        );
+      }
+      if (event.type !== resolvedType || !row.source_live) return;
       const recipientRoute = routeOf(row.appellant_account_id)!;
       await withWritableNoticeRoute(
         pool,

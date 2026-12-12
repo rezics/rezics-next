@@ -6,7 +6,9 @@ import type { ReadCredentialMode } from '../../reader/lifetime/contract';
 import { createBookContentsNavigation } from './contents-navigation';
 import { bookCatalogueReturn, createBookCatalogueNavigation, withBookCatalogueReturn } from './catalogue-navigation';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Download, GitBranch, Printer } from 'lucide-react';
+import { cn } from '@rezics/ui/utils';
+import { narrataPlayLabel } from '../../narrata/book';
 import { BookPublicationsList } from './book-publications-list';
 import { ContentsPagination } from './contents-pagination';
 import { m } from '../../paraglide/messages.js';
@@ -16,6 +18,7 @@ import { NativeBookDownload, offlineChapterHref } from './native-offline';
 import { offlineBookHref } from './offline-source';
 import { HostedBookDiscussion } from './discussion';
 import {
+  bodySearch,
   bookWorkReturn,
   hostedBookAddressHref,
   hostedBookHref,
@@ -23,6 +26,7 @@ import {
   hostedBookSubjectHref,
   type HostedBookSearch,
 } from './address';
+import { checkpointBody } from './checkpoint-api';
 import { HostedBookCheckpoint } from './checkpoint';
 import { AccountPassageBookmarks } from './account-passage-bookmarks';
 import { passageBookmarkChapterOf } from './passage-bookmarks';
@@ -315,7 +319,7 @@ export function HostedBookVisitView({
   };
   const options = { locale };
   const linkClass =
-    'inline-flex max-w-full items-center whitespace-normal underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring [overflow-wrap:anywhere]';
+    'inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-medium text-muted-foreground whitespace-normal underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring wrap-anywhere sm:min-h-9';
   const ordinaryActivation = (event: MouseEvent<HTMLElement>) =>
     event.button === 0 && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
   const failure =
@@ -343,7 +347,7 @@ export function HostedBookVisitView({
     return (
       <section
         ref={catalogueRegion}
-        className="mx-auto grid min-w-0 max-w-3xl gap-4 px-4 py-8"
+        className="mx-auto grid min-w-0 max-w-3xl grid-cols-1 gap-4 py-4 sm:py-8"
         lang={locale}
         data-slot="hosted-book-catalogues"
       >
@@ -354,7 +358,11 @@ export function HostedBookVisitView({
           <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
           {m.publication_back({}, options)}
         </a>
-        <h1 ref={catalogueHeading} tabIndex={-1} className="text-2xl font-semibold [overflow-wrap:anywhere]">
+        <h1
+          ref={catalogueHeading}
+          tabIndex={-1}
+          className="font-work-title text-[1.75rem] leading-tight font-semibold tracking-tight wrap-anywhere sm:text-4xl"
+        >
           {m.book_reader_catalogues_heading({}, options)}
         </h1>
         {page ? (
@@ -444,11 +452,13 @@ export function HostedBookVisitView({
         navigate(catalogueReturnHref);
       }}
     >
+      <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
       {m.book_reader_catalogues_return({}, options)}
     </a>
   ) : null;
   const workReturnLink = workReturn ? (
     <a className={linkClass} href={workReturn}>
+      <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
       {m.publication_back({}, options)}
     </a>
   ) : null;
@@ -542,28 +552,43 @@ export function HostedBookVisitView({
   const subjectId = visit.subjectId;
   const viewer = visit.admission.viewer;
   const downloadHref = location && offlineChapterHref({ ...location, locale });
-  return (
-    <div className="min-w-0">
+  const action = cn(
+    buttonVariants({ variant: 'ghost' }),
+    'h-auto min-h-11 max-w-full gap-2 px-2 whitespace-normal text-start wrap-anywhere sm:min-h-9',
+  );
+  const publicationActions = (
+    <div
+      className="mx-auto flex w-full min-w-0 max-w-3xl flex-wrap items-center gap-x-3 gap-y-1 empty:hidden"
+      data-book-reader-tools
+    >
+      {visit.narrataPlayHref ? (
+        <a className={cn(action, 'bg-secondary text-secondary-foreground')} href={visit.narrataPlayHref}>
+          <GitBranch aria-hidden="true" className="size-4 shrink-0" />
+          {narrataPlayLabel(locale)}
+        </a>
+      ) : null}
       {downloadHref && visit.address.kind === 'chapter' && offlineBookHref(visit.address, locale) === downloadHref ? (
         <NativeBookDownload key={downloadHref} href={downloadHref} locale={locale} />
       ) : null}
-      {visit.epubExportHref || visit.printHref ? (
-        <div className="mx-auto flex max-w-[52rem] flex-wrap gap-2 px-4 pt-4 sm:px-8">
-          {visit.epubExportHref ? (
-            <a className={buttonVariants({ variant: 'outline' })} href={visit.epubExportHref} download>
-              {m.book_reader_epub_export({}, options)}
-            </a>
-          ) : null}
-          {visit.printHref ? (
-            <a className={buttonVariants({ variant: 'outline' })} href={visit.printHref}>
-              {m.book_reader_print_view({}, options)}
-            </a>
-          ) : null}
-        </div>
+      {visit.epubExportHref ? (
+        <a className={action} href={visit.epubExportHref} download>
+          <Download aria-hidden="true" className="size-4 shrink-0" />
+          {m.book_reader_epub_export({}, options)}
+        </a>
       ) : null}
+      {visit.printHref ? (
+        <a className={action} href={visit.printHref}>
+          <Printer aria-hidden="true" className="size-4 shrink-0" />
+          {m.book_reader_print_view({}, options)}
+        </a>
+      ) : null}
+    </div>
+  );
+  return (
+    <div className="min-w-0">
       {workReturnLink || catalogueReturnLink ? (
         <nav
-          className="mx-auto flex max-w-[52rem] flex-wrap gap-2 px-4 pt-4 sm:px-8"
+          className="mx-auto flex min-w-0 max-w-3xl flex-wrap gap-x-5 gap-y-1"
           aria-label={
             catalogueReturnLink ? m.book_reader_catalogues_heading({}, options) : m.publication_back({}, options)
           }
@@ -574,6 +599,7 @@ export function HostedBookVisitView({
       ) : null}
       <NativeHostedBookReader
         address={visit.address}
+        publicationActions={publicationActions}
         contentsReturn={visit.contentsReturn}
         admission={admission}
         locale={locale}
@@ -650,9 +676,7 @@ export function HostedBookVisitView({
                                   release: address.publicationRevisionId,
                                   occurrence: address.occurrenceId,
                                   bodyLanguage: address.bodyLanguage,
-                                  bodyPost: address.targetPostId,
-                                  bodyRevision: address.targetRevisionId,
-                                  bodySha256: address.targetSha256,
+                                  ...bodySearch(checkpointBody(address)),
                                   language,
                                   preferred,
                                   workReturn,

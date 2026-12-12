@@ -95,21 +95,21 @@ function TargetSummary({
   const viewNames = presentationViewNames(locale);
 
   return (
-    <dl className="grid min-w-0 gap-2 text-sm sm:grid-cols-2">
-      <div className="min-w-0 rounded-md bg-muted/40 p-3">
+    <dl className="grid min-w-0 gap-x-5 gap-y-3 border-y py-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
+      <div className="min-w-0">
         <dt className="text-muted-foreground">{m.presentation_preview_target({}, options)}</dt>
         <dd className="mt-1 break-words font-medium [overflow-wrap:anywhere]">{kindName(target, options)}</dd>
       </div>
-      <div className="min-w-0 rounded-md bg-muted/40 p-3">
+      <div className="min-w-0">
         <dt className="text-muted-foreground">{m.draft_preview_entered_intent({}, options)}</dt>
         <dd className="mt-1 break-all font-medium">{identity || m.draft_preview_not_entered({}, options)}</dd>
       </div>
-      <div className="min-w-0 rounded-md bg-muted/40 p-3">
+      <div className="min-w-0">
         <dt className="text-muted-foreground">{m.draft_preview_locale_label({}, options)}</dt>
         <dd className="mt-1 break-all font-medium">{locale}</dd>
       </div>
       {kind !== 'route' && (
-        <div className="min-w-0 rounded-md bg-muted/40 p-3">
+        <div className="min-w-0">
           <dt className="text-muted-foreground">{m.draft_preview_view({}, options)}</dt>
           <dd className="mt-1 break-words font-medium [overflow-wrap:anywhere]">
             {viewNames[viewOf(target) ?? 'overview']}
@@ -117,13 +117,13 @@ function TargetSummary({
         </div>
       )}
       {kind === 'subject' && (
-        <div className="min-w-0 rounded-md bg-muted/40 p-3">
+        <div className="min-w-0">
           <dt className="text-muted-foreground">{m.presentation_preview_realm({}, options)}</dt>
           <dd className="mt-1 break-all font-medium">{realmOf(target) ?? m.draft_preview_global_realm({}, options)}</dd>
         </div>
       )}
       {page && (
-        <div className="min-w-0 rounded-md bg-muted/40 p-3">
+        <div className="min-w-0">
           <dt className="text-muted-foreground">{nativeLabel}</dt>
           <dd className="mt-1 break-all font-medium">
             {nativeIdentity ?? m.draft_preview_native_identity_unavailable({}, options)}

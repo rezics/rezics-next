@@ -6,6 +6,7 @@ import type { HostedProgressSource } from '../../library/hosted-checkpoint-sourc
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
+import { nativeBodyTarget } from './languages';
 import type { BookChapterPage } from './source';
 
 type Owner = {
@@ -34,9 +35,7 @@ export function HostedReaderProgress({ page, ...owner }: Owner & { page: BookCha
     publicationRevisionId: publication.releaseRevisionId,
     occurrenceId: selection.occurrenceId,
     ...(selection.bodyLanguage === undefined ? {} : { bodyLanguage: selection.bodyLanguage }),
-    targetPostId: selection.body.postId,
-    targetRevisionId: selection.body.revisionId,
-    targetSha256: selection.body.sha256,
+    ...nativeBodyTarget(selection.body),
   };
   return (
     <StartProgress

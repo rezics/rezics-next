@@ -1,3 +1,4 @@
+import { validateHostedTarget } from './hosted-target.ts';
 import { recordHostedChapterReleases } from './hosted-chapter-release-store.ts';
 import type { QueryResultRow } from 'pg';
 import type { CommandTransaction } from '../command/command.ts';
@@ -399,6 +400,13 @@ function appendOccurrencePage(
 
   for (let index = 0; index < items.length; index += 1) {
     const item = items[index]!;
+    if (item.kind === 'chapter') {
+      if (item.target === null)
+        throw new HostedVersionReleaseCandidateError('invalid-tree', 'Selected chapter has no exact source');
+      validateHostedTarget(item.target, row.catalogue_id);
+    } else if (item.target !== null) {
+      throw new HostedVersionReleaseCandidateError('invalid-tree', 'Selected part cannot bind a chapter source');
+    }
     let parentIndex = -1;
     if (item.parentId !== null) {
       parentIndex = activePath.findIndex((ancestor) => ancestor.occurrenceId === item.parentId);

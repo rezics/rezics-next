@@ -1,3 +1,4 @@
+import { hostedCatalogueAuthorization } from './hosted-catalogue-authorization.ts';
 import type { Actor } from '../request/access.ts';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import {
@@ -8,7 +9,7 @@ import {
 } from '../command/command.ts';
 import { requestDigest } from '../command/request.ts';
 import { newId, partitionOf, routeOf } from '../route/route.ts';
-import { ContentNotFoundError, RevisionPreconditionError, hostedPostAuthorization } from './commands.ts';
+import { ContentNotFoundError, RevisionPreconditionError } from './commands.ts';
 import type { HostedCommandDependencies } from './hosted-chapters-commands.ts';
 import {
   InvalidHostedStructureError,
@@ -16,6 +17,7 @@ import {
   type HostedCommandContext,
   type HostedCommandValue,
 } from './hosted-chapters-model.ts';
+import { sameHostedTarget, validateHostedTarget } from './hosted-target.ts';
 import { hostedCatalogue } from './hosted-chapters-store.ts';
 import { readHostedOccurrenceSelection } from './hosted-chapters-reads.ts';
 import { validateHostedChapterAttachments } from './hosted-chapters-attachments.ts';
@@ -33,11 +35,7 @@ export type HostedChapterLanguageInput = Readonly<{
   makeDefault?: boolean;
 }>;
 
-function sameTarget(a: HostedChapterTarget, b: HostedChapterTarget) {
-  return a.threadId === b.threadId && a.postId === b.postId && a.revisionId === b.revisionId && a.sha256 === b.sha256;
-}
-
-/** One exact association, one draft occurrence update, native receipt and owner CAS. */
+/** One draft occurrence update, native receipt and owner CAS. */
 export async function bindHostedChapterLanguage(
   deps: HostedCommandDependencies,
   actor: Actor,
@@ -60,7 +58,7 @@ export async function bindHostedChapterLanguage(
   const attachments =
     input.target === null
       ? []
-      : orderHostedPlacements(route, [
+      : orderHostedPlacements(catalogueId, [
           {
             occurrenceId,
             parentId: null,
@@ -78,7 +76,7 @@ export async function bindHostedChapterLanguage(
     key: context.idempotencyKey,
     digest: requestDigest(kind, actor, { catalogueId, occurrenceId, input }),
   };
-  const base = hostedPostAuthorization(deps, actor, initial.thread_id, catalogueId, context, receipt);
+  const base = hostedCatalogueAuthorization(deps, actor, initial.thread_id, catalogueId, context);
   const options = {
     ...principalCommandIdentity(actor),
     partition: partitionOf(route),
@@ -109,8 +107,10 @@ export async function bindHostedChapterLanguage(
     ).value
   )
     throw new InvalidHostedStructureError('The chapter has no canonical ordered draft');
-  const isDefault = input.makeDefault || input.language === chapter.bodyLanguages?.defaultLanguage;
-  if (isDefault && input.target !== null && !sameTarget(input.target, chapter.target))
+  validateHostedTarget(chapter.target, catalogueId);
+  const previousDefault = chapter.bodyLanguages?.defaultLanguage ?? null;
+  const isDefault = input.makeDefault || input.language === previousDefault;
+  if (isDefault && input.target !== null && !sameHostedTarget(input.target, chapter.target))
     throw new InvalidHostedStructureError('The canonical default target must remain unchanged');
   const revisionId = newId(route);
   return runCommand<HostedCommandValue>(
@@ -120,7 +120,7 @@ export async function bindHostedChapterLanguage(
       authorization: {
         ...base,
         async prepare(attempt) {
-          await validateHostedChapterAttachments(deps, attachments, { actor, deadline: context.deadline });
+          await validateHostedChapterAttachments(deps, attachments, { actor, deadline: context.deadline }, catalogueId);
           return base.prepare!(attempt);
         },
       },
@@ -128,6 +128,10 @@ export async function bindHostedChapterLanguage(
     async (tx, { transactionId, time }) => {
       const current = await hostedCatalogue(tx, catalogueId, true);
       if (!current || current.head_revision_id !== input.expectedRevisionId) throw new RevisionPreconditionError();
+      // A repin changes the canonical chapter without rewriting its default binding.
+      // Freeze that choice before the new version turns it into an independent alternative.
+      if (input.makeDefault && previousDefault !== null && previousDefault !== input.language)
+        await writeHostedLanguageBinding(tx, catalogueId, occurrenceId, previousDefault, chapter.title, chapter.target);
       const version = await writeHostedLanguageBinding(
         tx,
         catalogueId,
@@ -140,7 +144,7 @@ export async function bindHostedChapterLanguage(
         ? input.language
         : input.target === null && isDefault
           ? null
-          : (chapter.bodyLanguages?.defaultLanguage ?? null);
+          : previousDefault;
       await commitHostedVersionDraftUpdate(tx, catalogueId, {
         revisionId,
         expectedRevisionId: input.expectedRevisionId,

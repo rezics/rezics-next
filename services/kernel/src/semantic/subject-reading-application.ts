@@ -3,6 +3,7 @@ import { readSummaryWitness, summaryPositionRegion } from './summary-currentness
 import type { AccessWorkAccounting } from '../access/work.ts';
 import type { AnonymousSubjectDecision, AnonymousSubjectRead } from '../access/anonymous-subject-read.ts';
 import type { Release } from '@rezics/definitions';
+import { canonicalLanguageKey, MAX_LANGUAGE_PREFERENCES } from '@rezics/definitions/language';
 import type { Source } from '@rezics/definitions/bulk';
 import { readNativeCalendarDate } from '@rezics/filter';
 import type { MediaImportRequest } from '@rezics/definitions/media-import';
@@ -956,21 +957,38 @@ async function readSummaryBatch(
   throw new AccessUnavailableError('contention');
 }
 
-/** Keep composed presentation reads to a fixed set of exact language keys.
- * Include bounded RFC 4647 fallbacks and English; the owner adds the source
- * language separately, so a reader never materializes every label language.
+/** SQL seeks stored language keys exactly. Reserve the bounded slots for canonical
+ * requests and parents first. chooseLabel still ranks the retrieved labels, including
+ * the original language and the display fallback supplied by the native reader.
  */
 function boundedLabelLanguages(languages: readonly string[]): string[] {
+  const requests = languages.slice(0, MAX_LANGUAGE_PREFERENCES);
   const selected = new Set<string>(['en']);
-  for (const language of languages.slice(0, 16)) {
-    const parts = language.toLowerCase().split('-');
+  const include = (range: string) => {
+    const parts = range.split('-');
     while (parts.length && selected.size < 64) {
       selected.add(parts.join('-'));
       parts.pop();
       if (parts.at(-1)?.length === 1) parts.pop();
     }
+  };
+  for (const range of requests) include(canonicalLanguageKey(range) ?? range.toLowerCase());
+  // Subject terms preserve the supplied spelling, including lower-case subtags.
+  for (const range of requests) {
+    include(range.toLowerCase());
+    include(range);
   }
-  return [...selected].slice(0, 64);
+  for (const range of requests) {
+    if (selected.size >= 64) break;
+    try {
+      const maximized = new Intl.Locale(range).maximize().toString();
+      include(maximized);
+      include(maximized.toLowerCase());
+    } catch {
+      // A valid HTTP language range need not be an Intl locale.
+    }
+  }
+  return [...selected];
 }
 
 async function projectSummaries(

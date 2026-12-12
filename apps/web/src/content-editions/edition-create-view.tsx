@@ -189,6 +189,8 @@ export function EditionPublication({
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
   const [sourceLink, setSourceLink] = useState('');
   const [invalidLink, setInvalidLink] = useState(false);
+  const [linkEdited, setLinkEdited] = useState(false);
+  const [choosingRevision, setChoosingRevision] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const sourceId = useId();
   const subjectId = useId();
@@ -441,9 +443,53 @@ export function EditionPublication({
     (source
       ? editionMatchesSource(edition, source, state.targetSubjectId)
       : edition.editionId === state.resumeEditionId);
+  const controls = useRef<HTMLDivElement>(null);
+  const sourceForm = (
+    <section className="space-y-4" aria-label={m.edition_publication_source_heading()}>
+      <p className="text-sm text-muted-foreground">{m.edition_publication_selection_help()}</p>
+      <form
+        className="grid min-w-0 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const identity = editionSourceFromLink(sourceLink, window.location.origin);
+          setInvalidLink(!identity);
+          if (identity) {
+            setLinkEdited(false);
+            setChoosingRevision(false);
+            void controller.select(identity);
+          }
+        }}
+      >
+        <Field data-invalid={invalidLink}>
+          <FieldLabel htmlFor={sourceId}>{m.edition_publication_source_link()}</FieldLabel>
+          <Input
+            id={sourceId}
+            value={sourceLink}
+            onChange={(event) => {
+              setSourceLink(event.target.value);
+              setLinkEdited(!!event.target.value.trim());
+              setInvalidLink(false);
+            }}
+            aria-describedby={invalidLink ? `${sourceId}-error` : undefined}
+            disabled={state.busy}
+            aria-invalid={invalidLink}
+            placeholder={`/${locale}/posts/…/revisions/…`}
+          />
+          {invalidLink ? (
+            <p id={`${sourceId}-error`} role="alert" className="text-sm">
+              {m.edition_publication_invalid_link()}
+            </p>
+          ) : null}
+        </Field>
+        <Button type="submit" disabled={state.busy || !sourceLink.trim()}>
+          {m.edition_publication_load()}
+        </Button>
+      </form>
+    </section>
+  );
   return (
     <article
-      className="mx-auto w-full max-w-3xl space-y-8 text-foreground [overflow-wrap:anywhere]"
+      className="@container/publication mx-auto w-full max-w-6xl space-y-5 text-foreground wrap-anywhere [&_button:not([role=checkbox])]:max-w-full [&_button:not([role=checkbox])]:whitespace-normal [&_button:not([role=checkbox])]:h-auto [&_button:not([role=checkbox])]:min-h-10"
       aria-busy={state.busy}
     >
       {origin ? (
@@ -459,49 +505,54 @@ export function EditionPublication({
             : {})}
         />
       ) : null}
-      <header className="space-y-3">
-        <p className="text-sm font-medium text-muted-foreground">{m.edition_publication_eyebrow()}</p>
+      <header className="space-y-1">
+        {!originToken && (
+          <a
+            href={localizeHref('/editions')}
+            className="inline-flex min-h-10 items-center text-sm font-medium text-muted-foreground underline underline-offset-4"
+            onClick={(event) => {
+              if (
+                !router ||
+                event.defaultPrevented ||
+                event.button !== 0 ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.altKey ||
+                event.shiftKey
+              )
+                return;
+              event.preventDefault();
+              restartInventory();
+            }}
+          >
+            {m.creator_editions_heading()}
+          </a>
+        )}
         <PageHeading>{m.edition_publication_heading()}</PageHeading>
       </header>
       {!edition && !state.intent && state.resumeEditionId === null && initialEditionId === undefined ? (
-        <section className="space-y-4" aria-label={m.edition_publication_source_heading()}>
-          <h2 className="text-lg font-semibold">{m.edition_publication_source_heading()}</h2>
-          <p className="text-sm text-muted-foreground">{m.edition_publication_selection_help()}</p>
-          <form
-            className="space-y-3"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const identity = editionSourceFromLink(sourceLink, window.location.origin);
-              setInvalidLink(!identity);
-              if (identity) void controller.select(identity);
-            }}
+        previewSource ? (
+          <details
+            className="max-w-3xl space-y-3"
+            open={choosingRevision}
+            onToggle={(event) => setChoosingRevision(event.currentTarget.open)}
           >
-            <label className="block text-sm font-medium" htmlFor={sourceId}>
-              {m.edition_publication_source_link()}
-            </label>
-            <Input
-              id={sourceId}
-              value={sourceLink}
-              onChange={(event) => setSourceLink(event.target.value)}
-              disabled={state.busy}
-              aria-invalid={invalidLink}
-              placeholder={`/${locale}/posts/…/revisions/…`}
-            />
-            {invalidLink ? (
-              <p role="alert" className="text-sm">
-                {m.edition_publication_invalid_link()}
-              </p>
-            ) : null}
-            <Button type="submit" variant="outline" disabled={state.busy || !sourceLink.trim()}>
-              {m.edition_publication_load()}
-            </Button>
-          </form>
-        </section>
+            <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center text-sm font-medium text-primary">
+              {m.rw_editions_change_revision()}
+            </NativeDisclosureSummary>
+            {sourceForm}
+          </details>
+        ) : (
+          <div className="max-w-3xl space-y-2">
+            <h2 className="scroll-mt-24 text-lg font-semibold">{m.edition_publication_source_heading()}</h2>
+            {sourceForm}
+          </div>
+        )
       ) : null}
       {state.busy ? <p role="status">{m.edition_publication_loading()}</p> : null}
       {failure ? (
         <section
-          className="space-y-4 rounded-xl bg-muted/40 p-4 sm:p-5"
+          className="max-w-3xl space-y-4 border-s-2 border-destructive ps-4"
           aria-label={m.edition_publication_status_heading()}
         >
           <p role="alert">
@@ -536,246 +587,307 @@ export function EditionPublication({
           </div>
         </section>
       ) : null}
-      {edition && state.resumeEditionId !== null && edition.state !== 'draft' ? (
-        <section className="space-y-4 border-b border-border pb-5" aria-label={m.edition_publication_resume_heading()}>
-          <h2 className="text-lg font-semibold">{m.edition_publication_resume_heading()}</h2>
-          <p className="max-w-prose text-sm text-muted-foreground">{m.edition_publication_resume_help()}</p>
-          <EditionIdentitySummary edition={edition} />
-          <EditionTechnicalDetails edition={edition} />
-          <p className="text-sm">
-            {m.edition_publication_licence()}: {edition.licence}
-          </p>
-          <Button variant="outline" disabled={state.busy} onClick={() => void controller.refresh()}>
-            {m.edition_publication_refresh()}
-          </Button>
-        </section>
-      ) : null}
-      {edition?.state === 'withdrawn' ? (
-        <section className="space-y-3 border-t border-border pt-4 sm:p-5">
-          <h2 ref={resultHeading} tabIndex={-1} className="text-lg font-semibold">
-            {m.edition_publication_withdrawn_heading()}
-          </h2>
-          <p role="status" className="text-sm">
-            {m.edition_publication_withdrawn_help()}
-          </p>
-          <EditionIdentitySummary edition={edition} />
-          <EditionTechnicalDetails edition={edition} />
-        </section>
-      ) : null}
-      {previewSource ? (
-        <section className="min-w-0 space-y-5" aria-label={m.edition_publication_preview()}>
-          <div className="space-y-3 border-b border-border pb-5">
-            <h2 ref={!edition ? resultHeading : undefined} tabIndex={-1} className="text-lg font-semibold">
-              {m.edition_publication_preview()}
-            </h2>
-            <a
-              className="inline-flex items-center text-sm underline underline-offset-4"
-              href={exactRevisionHref(previewSource, locale)}
-            >
-              {m.edition_publication_open_revision()}
-            </a>
-            <p className="text-sm">
-              {m.edition_publication_licence()}: {previewSource.licence}
-            </p>
-            <details className="text-xs">
-              <NativeDisclosureSummary className="cursor-pointer text-muted-foreground">
-                {m.edition_identity_details()}
-              </NativeDisclosureSummary>
-              <dl className="space-y-3">
-                <div>
-                  <dt>{m.exact_revision_post()}</dt>
-                  <dd className="select-all font-mono">{previewSource.postId}</dd>
-                </div>
-                <div>
-                  <dt>{m.exact_revision_id()}</dt>
-                  <dd className="select-all font-mono">{previewSource.revisionId}</dd>
-                </div>
-                <div>
-                  <dt>SHA-256</dt>
-                  <dd className="select-all font-mono">{previewSource.sha256}</dd>
-                </div>
-                {state.targetSubjectId && (
-                  <div>
-                    <dt>{m.edition_publication_subject()}</dt>
-                    <dd className="select-all font-mono">{state.targetSubjectId}</dd>
-                  </div>
-                )}
-              </dl>
-            </details>
-          </div>
-          <DocumentBody
-            document={previewSource.body}
-            locale={locale}
-            renderImage={(occurrence) => (
-              <NativeDocumentImage
-                image={images.get(occurrence.mediaId) ?? null}
-                occurrence={occurrence}
-                alt={occurrence.alt}
-                locale={locale}
-              />
-            )}
-          />
-          <div className="space-y-3">
-            <Field>
-              <FieldLabel htmlFor={subjectId}>{m.edition_publication_subject()}</FieldLabel>
-              <p className="text-sm text-muted-foreground">{m.edition_publication_subject_help()}</p>
-              <SharedSelect.Select
-                value={state.targetSubjectId || null}
-                disabled={state.busy || !!state.intent || !!edition}
-                items={[
-                  { value: null, label: m.edition_publication_choose_subject() },
-                  ...previewSource.subjectIds.map((id, index) => {
-                    const subject = previewSource.recognition?.subjects.find((subject) => subject.id === id);
-                    return {
-                      value: id,
-                      label: `${editionSubjectName(subject)}${subject?.kind !== 'available' ? ` (${index + 1})` : ''}`,
-                    };
-                  }),
-                ]}
-                onValueChange={(value) => controller.chooseSubject(value ?? '')}
+      <div
+        className={
+          previewSource
+            ? 'grid min-w-0 items-start gap-7 border-t pt-5 @min-[54rem]/publication:grid-cols-[minmax(0,1fr)_minmax(19rem,32%)] @min-[54rem]/publication:gap-10'
+            : 'max-w-3xl'
+        }
+      >
+        {previewSource ? (
+          <section className="min-w-0 space-y-5" aria-label={m.edition_publication_preview()}>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b pb-3">
+              <h2
+                ref={!edition ? resultHeading : undefined}
+                tabIndex={-1}
+                className="me-auto scroll-mt-24 text-lg font-semibold"
               >
-                <SharedSelect.SelectTrigger id={subjectId} className="w-full">
-                  <SharedSelect.SelectValue />
-                </SharedSelect.SelectTrigger>
-                <SharedSelect.SelectContent>
-                  <SharedSelect.SelectGroup>
-                    <SharedSelect.SelectItem value={null}>
-                      {m.edition_publication_choose_subject()}
-                    </SharedSelect.SelectItem>
-                    {previewSource.subjectIds.map((id, index) => {
-                      const subject = previewSource.recognition?.subjects.find((subject) => subject.id === id);
-                      return (
-                        <SharedSelect.SelectItem
-                          key={id}
-                          value={id}
-                          disabled={subject?.kind !== 'available'}
-                          lang={subject?.label?.language}
-                        >
-                          {editionSubjectName(subject)}
-                          {subject?.kind !== 'available' ? ` (${index + 1})` : ''}
-                        </SharedSelect.SelectItem>
-                      );
-                    })}
-                  </SharedSelect.SelectGroup>
-                </SharedSelect.SelectContent>
-              </SharedSelect.Select>
-            </Field>
-            <p className="text-sm text-muted-foreground">
-              {m.edition_identity_revision_date({
-                date: editionRevisionDate(previewSource.recognition?.revisionCreatedAt),
-              })}
-            </p>
-            {previewSource.recognition?.subjects.some((subject) => subject.kind !== 'available') ||
-            !previewSource.recognition ? (
-              <p role="status" className="text-sm text-muted-foreground">
-                {m.edition_identity_recovery()}
+                {m.edition_publication_preview()}
+              </h2>
+              <a
+                className="inline-flex items-center text-sm underline underline-offset-4"
+                href={exactRevisionHref(previewSource, locale)}
+              >
+                {m.edition_publication_open_revision()}
+              </a>
+              <p className="basis-full text-sm text-muted-foreground">
+                {m.edition_publication_licence()}: {previewSource.licence}
               </p>
-            ) : null}
-            <Button variant="outline" disabled={state.busy} onClick={() => void controller.refresh()}>
-              {m.edition_publication_refresh()}
-            </Button>
-          </div>
-        </section>
-      ) : null}
-      {state.review && !state.uncertain && (source || edition) ? (
-        <section className="space-y-4 border-t border-border pt-5" aria-label={m.edition_publication_review_heading()}>
-          <h2 className="text-lg font-semibold">{m.edition_publication_review_heading()}</h2>
-          <p className="text-sm">{m.edition_publication_review_help()}</p>
-          {state.review.edition ? (
-            <p className="text-sm">
-              {m.edition_publication_edition_version({ revision: state.review.edition.editionRevision })} ·{' '}
-              {state.review.edition.state === 'draft'
-                ? m.creator_editions_draft()
-                : state.review.edition.state === 'published'
-                  ? m.creator_editions_published()
-                  : m.creator_editions_withdrawn()}
-            </p>
-          ) : null}
-          {state.review.edition && <EditionIdentitySummary edition={state.review.edition} />}
-          <Button disabled={state.busy} onClick={(event) => activate(event, () => controller.acceptReview())}>
-            {m.edition_publication_accept_review()}
-          </Button>
-        </section>
-      ) : null}
-      {source && !failure && !edition && state.resumeEditionId === null ? (
-        <Button
-          disabled={state.busy || !state.targetSubjectId || !recognized}
-          onClick={(event) => activate(event, () => void controller.create())}
-        >
-          {m.edition_publication_create()}
-        </Button>
-      ) : null}
-      {edition?.state === 'draft' ? (
-        <section className="space-y-4 border-t border-border pt-5" aria-label={m.edition_publication_draft_heading()}>
-          <h2 ref={resultHeading} tabIndex={-1} className="text-lg font-semibold">
-            {m.edition_publication_draft_heading()}
-          </h2>
-          <p className="text-sm">{m.edition_publication_draft_help()}</p>
-          <EditionIdentitySummary edition={edition} />
-          <EditionTechnicalDetails edition={edition} />
-          {state.resumeEditionId !== null && (
-            <Button variant="outline" disabled={state.busy} onClick={() => void controller.refresh()}>
-              {m.edition_publication_refresh()}
-            </Button>
-          )}
-          <p className="text-sm">{m.edition_publication_edition_version({ revision: edition.editionRevision })}</p>
-          <label htmlFor={confirmId} className="flex items-start gap-3 text-sm">
-            <Checkbox
-              id={confirmId}
-              className="mt-0.5"
-              checked={confirmed}
-              disabled={state.busy || !!failure || !recognized}
-              onCheckedChange={(checked) => setConfirmed(checked === true)}
+              <details className="min-w-0 flex-1 basis-48 text-xs">
+                <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center text-muted-foreground">
+                  {m.edition_identity_details()}
+                </NativeDisclosureSummary>
+                <dl className="space-y-3">
+                  <div>
+                    <dt>{m.exact_revision_post()}</dt>
+                    <dd className="select-all font-mono">{previewSource.postId}</dd>
+                  </div>
+                  <div>
+                    <dt>{m.exact_revision_id()}</dt>
+                    <dd className="select-all font-mono">{previewSource.revisionId}</dd>
+                  </div>
+                  <div>
+                    <dt>SHA-256</dt>
+                    <dd className="select-all font-mono">{previewSource.sha256}</dd>
+                  </div>
+                  {state.targetSubjectId && (
+                    <div>
+                      <dt>{m.edition_publication_subject()}</dt>
+                      <dd className="select-all font-mono">{state.targetSubjectId}</dd>
+                    </div>
+                  )}
+                </dl>
+              </details>
+              <Button
+                type="button"
+                variant="link"
+                className="px-0 @min-[54rem]/publication:hidden"
+                onClick={() => controls.current?.focus()}
+              >
+                {m.rw_editions_go_to_actions()}
+              </Button>
+            </div>
+            <DocumentBody
+              document={previewSource.body}
+              locale={locale}
+              renderImage={(occurrence) => (
+                <NativeDocumentImage
+                  image={images.get(occurrence.mediaId) ?? null}
+                  occurrence={occurrence}
+                  alt={occurrence.alt}
+                  locale={locale}
+                />
+              )}
             />
-            <span>
-              {recognized
-                ? m.edition_publication_confirm({
-                    revision: editionRevisionDate(edition.identity?.revisionCreatedAt),
-                    licence: edition.licence,
-                    subject: editionSubjectName(target),
-                  })
-                : m.edition_identity_recovery()}
-            </span>
-          </label>
-          <Button
-            disabled={!confirmed || state.busy || !!failure || !recognized}
-            onClick={(event) => activate(event, () => void controller.publish())}
-          >
-            {m.edition_publication_publish()}
-          </Button>
-        </section>
-      ) : null}
-      {published ? (
-        <section
-          className="space-y-4 border-t border-border pt-5"
-          aria-label={m.edition_publication_published_heading()}
-          role="status"
+          </section>
+        ) : null}
+        <div
+          ref={controls}
+          tabIndex={-1}
+          role="group"
+          aria-label={m.edition_publication_heading()}
+          className={
+            previewSource
+              ? 'min-w-0 scroll-mt-24 space-y-4 border-t pt-5 focus-visible:outline-2 focus-visible:outline-ring @min-[54rem]/publication:border-s @min-[54rem]/publication:border-t-0 @min-[54rem]/publication:ps-6 @min-[54rem]/publication:pt-0'
+              : 'min-w-0 space-y-4 empty:hidden'
+          }
         >
-          <h2 ref={resultHeading} tabIndex={-1} className="text-lg font-semibold">
-            {m.edition_publication_published_heading()}
-          </h2>
-          <EditionIdentitySummary edition={edition} />
-          <EditionTechnicalDetails edition={edition} />
-          <div className="flex flex-wrap items-center gap-2">
-            <a
-              className={buttonVariants()}
-              href={localizeHref(`/creator/offers/new?editionId=${encodeURIComponent(edition.editionId)}`)}
-              onClick={handoffToOffer}
+          {edition && state.resumeEditionId !== null ? (
+            <section
+              className="space-y-4 border-b border-border pb-5"
+              aria-label={m.edition_publication_resume_heading()}
             >
-              {m.edition_publication_create_offer()}
-            </a>
-            <a
-              className={buttonVariants({
-                variant: 'link',
-                className: 'h-auto min-h-7 max-w-full whitespace-normal',
-              })}
-              href={`/${locale}/editions/${encodeURIComponent(edition.editionId)}`}
+              <h2 className="scroll-mt-24 text-lg font-semibold">{m.edition_publication_resume_heading()}</h2>
+              <p className="max-w-prose text-sm text-muted-foreground">{m.edition_publication_resume_help()}</p>
+              <p className="text-sm">
+                {m.edition_publication_licence()}: {edition.licence}
+              </p>
+              {!failure && edition.state !== 'draft' && (
+                <Button variant="outline" disabled={state.busy} onClick={() => void controller.refresh()}>
+                  {m.edition_publication_refresh()}
+                </Button>
+              )}
+            </section>
+          ) : null}
+          {edition?.state === 'withdrawn' ? (
+            <section className="space-y-3 border-t border-border pt-4 sm:p-5">
+              <h2 ref={resultHeading} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold">
+                {m.edition_publication_withdrawn_heading()}
+              </h2>
+              <p role="status" className="text-sm">
+                {m.edition_publication_withdrawn_help()}
+              </p>
+              <EditionIdentitySummary edition={edition} />
+              <EditionTechnicalDetails edition={edition} />
+            </section>
+          ) : null}
+          {previewSource && (
+            <div className="space-y-3 empty:hidden">
+              {!edition && (
+                <Field>
+                  <FieldLabel htmlFor={subjectId}>{m.edition_publication_subject()}</FieldLabel>
+                  <p className="text-sm text-muted-foreground">{m.edition_publication_subject_help()}</p>
+                  <SharedSelect.Select
+                    value={state.targetSubjectId || null}
+                    disabled={state.busy || !!state.intent || !!edition}
+                    items={[
+                      { value: null, label: m.edition_publication_choose_subject() },
+                      ...previewSource.subjectIds.map((id, index) => {
+                        const subject = previewSource.recognition?.subjects.find((subject) => subject.id === id);
+                        return {
+                          value: id,
+                          label: `${editionSubjectName(subject)}${subject?.kind !== 'available' ? ` (${index + 1})` : ''}`,
+                        };
+                      }),
+                    ]}
+                    onValueChange={(value) => controller.chooseSubject(value ?? '')}
+                  >
+                    <SharedSelect.SelectTrigger
+                      id={subjectId}
+                      lang={target?.label?.language}
+                      className="w-full min-w-0"
+                    >
+                      <SharedSelect.SelectValue />
+                    </SharedSelect.SelectTrigger>
+                    <SharedSelect.SelectContent>
+                      <SharedSelect.SelectGroup>
+                        <SharedSelect.SelectItem value={null}>
+                          {m.edition_publication_choose_subject()}
+                        </SharedSelect.SelectItem>
+                        {previewSource.subjectIds.map((id, index) => {
+                          const subject = previewSource.recognition?.subjects.find((subject) => subject.id === id);
+                          return (
+                            <SharedSelect.SelectItem
+                              key={id}
+                              className="[&>span]:min-w-0 [&>span]:whitespace-normal [&>span]:wrap-anywhere"
+                              value={id}
+                              disabled={subject?.kind !== 'available'}
+                              lang={subject?.label?.language}
+                            >
+                              {editionSubjectName(subject)}
+                              {subject?.kind !== 'available' ? ` (${index + 1})` : ''}
+                            </SharedSelect.SelectItem>
+                          );
+                        })}
+                      </SharedSelect.SelectGroup>
+                    </SharedSelect.SelectContent>
+                  </SharedSelect.Select>
+                </Field>
+              )}
+              {!edition && recognized && (
+                <p lang={target.label.language} className="text-sm font-medium wrap-anywhere">
+                  {editionSubjectName(target)}
+                </p>
+              )}
+              {!edition && (
+                <p className="text-sm text-muted-foreground">
+                  {m.edition_identity_revision_date({
+                    date: editionRevisionDate(previewSource.recognition?.revisionCreatedAt),
+                  })}
+                </p>
+              )}
+              {previewSource.recognition?.subjects.some((subject) => subject.kind !== 'available') ||
+              !previewSource.recognition ? (
+                <p role="status" className="text-sm text-muted-foreground">
+                  {m.edition_identity_recovery()}
+                </p>
+              ) : null}
+              {!failure && (
+                <Button variant="outline" disabled={state.busy} onClick={() => void controller.refresh()}>
+                  {m.edition_publication_refresh()}
+                </Button>
+              )}
+            </div>
+          )}
+          {state.review && !state.uncertain && (source || edition) ? (
+            <section
+              className="space-y-4 border-t border-border pt-5"
+              aria-label={m.edition_publication_review_heading()}
             >
-              {m.edition_publication_open()}
-            </a>
-          </div>
-        </section>
-      ) : null}
+              <h2 className="scroll-mt-24 text-lg font-semibold">{m.edition_publication_review_heading()}</h2>
+              <p className="text-sm">{m.edition_publication_review_help()}</p>
+              {state.review.edition ? (
+                <p className="text-sm">
+                  {m.edition_publication_edition_version({ revision: state.review.edition.editionRevision })} ·{' '}
+                  {state.review.edition.state === 'draft'
+                    ? m.creator_editions_draft()
+                    : state.review.edition.state === 'published'
+                      ? m.creator_editions_published()
+                      : m.creator_editions_withdrawn()}
+                </p>
+              ) : null}
+              {state.review.edition && <EditionIdentitySummary edition={state.review.edition} />}
+              <Button disabled={state.busy} onClick={(event) => activate(event, () => controller.acceptReview())}>
+                {m.edition_publication_accept_review()}
+              </Button>
+            </section>
+          ) : null}
+          {source && !failure && !edition && state.resumeEditionId === null ? (
+            <Button
+              className="w-full"
+              disabled={state.busy || (choosingRevision && linkEdited) || !state.targetSubjectId || !recognized}
+              onClick={(event) => activate(event, () => void controller.create())}
+            >
+              {m.edition_publication_create()}
+            </Button>
+          ) : null}
+          {edition?.state === 'draft' ? (
+            <section
+              className="space-y-4 border-t border-border pt-5"
+              aria-label={m.edition_publication_draft_heading()}
+            >
+              <h2 ref={resultHeading} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold">
+                {m.edition_publication_draft_heading()}
+              </h2>
+              <p className="text-sm">{m.edition_publication_draft_help()}</p>
+              <EditionIdentitySummary edition={edition} />
+              <EditionTechnicalDetails edition={edition} />
+              {!failure && state.resumeEditionId !== null && (
+                <Button variant="outline" disabled={state.busy} onClick={() => void controller.refresh()}>
+                  {m.edition_publication_refresh()}
+                </Button>
+              )}
+              <p className="text-sm">{m.edition_publication_edition_version({ revision: edition.editionRevision })}</p>
+              <label htmlFor={confirmId} className="flex items-start gap-3 text-sm">
+                <Checkbox
+                  id={confirmId}
+                  className="mt-0.5"
+                  checked={confirmed}
+                  disabled={state.busy || !!failure || !recognized}
+                  onCheckedChange={(checked) => setConfirmed(checked === true)}
+                />
+                <span>
+                  {recognized
+                    ? m.edition_publication_confirm({
+                        revision: editionRevisionDate(edition.identity?.revisionCreatedAt),
+                        licence: edition.licence,
+                        subject: editionSubjectName(target),
+                      })
+                    : m.edition_identity_recovery()}
+                </span>
+              </label>
+              <Button
+                className="w-full"
+                disabled={!confirmed || state.busy || !!failure || !recognized}
+                onClick={(event) => activate(event, () => void controller.publish())}
+              >
+                {m.edition_publication_publish()}
+              </Button>
+            </section>
+          ) : null}
+          {published ? (
+            <section
+              className="space-y-4 border-t border-border pt-5"
+              aria-label={m.edition_publication_published_heading()}
+              role="status"
+            >
+              <h2 ref={resultHeading} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold">
+                {m.edition_publication_published_heading()}
+              </h2>
+              <EditionIdentitySummary edition={edition} />
+              <EditionTechnicalDetails edition={edition} />
+              <div className="flex flex-wrap items-center gap-2">
+                <a
+                  className={buttonVariants({ className: 'h-auto min-h-11 max-w-full whitespace-normal' })}
+                  href={localizeHref(`/creator/offers/new?editionId=${encodeURIComponent(edition.editionId)}`)}
+                  onClick={handoffToOffer}
+                >
+                  {m.edition_publication_create_offer()}
+                </a>
+                <a
+                  className={buttonVariants({
+                    variant: 'link',
+                    className: 'h-auto min-h-7 max-w-full whitespace-normal',
+                  })}
+                  href={`/${locale}/editions/${encodeURIComponent(edition.editionId)}`}
+                >
+                  {m.edition_publication_open()}
+                </a>
+              </div>
+            </section>
+          ) : null}
+        </div>
+      </div>
     </article>
   );
 }

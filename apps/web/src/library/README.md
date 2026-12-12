@@ -45,6 +45,10 @@ confirmation, affected identity, warnings and truthful outcomes together inside 
 native ordering explanations use About this Collection view. Member-read failures and viewer-action availability
 remain at their reading locations. The editing organizer keeps its separate canvas and owner controls.
 
+Filtered curated results expose subjects without editable occurrence IDs or notes. Visitor pages omit concealed
+subjects and retain each visible row's original response index for binding viewer facts. The collection total
+stays withheld on filtered and partial visitor pages.
+
 An exhausted empty first members page shows the Collection or filter empty state. An empty continuing or
 later page reports page-local absence and retains the available continuation. A later page can restart at
 the first members page while preserving layout and accepted filters. Preparing, failed and unavailable reads
@@ -122,9 +126,14 @@ replacing the reader, authorization, locale or route visit cancels the pending h
 
 Available metadata supplies chapter titles. Withheld metadata becomes a neutral unavailable row without a title,
 address or open action. Available links use the hosted reader's public `hostedBookHref` with the exact saved Subject,
-Catalogue, publication revision and occurrence; no latest-publication or latest-chapter fallback is allowed. The
-mounted reader independently rechecks access. External response decoding checks the complete native metadata shape
-and rejects mismatched occurrence or target revision/digest associations before showing titles.
+Catalogue, publication revision, occurrence and saved language. The mounted reader independently rechecks access.
+A saved chapter and a Progress session identify either an original document in that Catalogue (`bodyDocument`)
+or a reused Post (`bodyPost`), together with the exact body revision and digest. The Catalogue opening cannot
+serve as a chapter. Before showing a title, Continue matches the disclosed metadata to the saved source kind,
+document or Post ID, occurrence, revision and digest. For an original it also checks the Catalogue ID.
+A mismatched or incomplete address never falls back to the latest release, another source or another language.
+The checkpoint carries the paragraph position. Progress omits it. Passage notebooks use the same chapter
+address with a required block ID and a zero offset.
 
 The native owner is [hosted-reading](../../../../services/kernel/src/library/contract/hosted-reading.ts).
 Decision: saved Books use the installed generated `client.libraryHostedReading.checkpoints.get(options)` operation
@@ -164,6 +173,8 @@ The curated reader uses its existing actions submenu and the dynamic reader uses
 
 Each Collection identity occurs once within navigation. A state Collection becomes a shortcut only by pinning.
 An unavailable pin keeps its position without a link. The directory owns pin management and pagination.
+Layout sits beside the directory actions unless the first page proves the directory is empty. A sparse
+continuation keeps layout and movement controls. Search remains in the shell.
 Each Collection row has one primary link named for its title. A chevron marks the destination. Sign-in rows
 also name the required action and carry the return address. Pin, copy and rule actions stay independent.
 [Saved queries](saved-query-directory.md) share the same window and pager as the ordinary directory rows.
@@ -179,7 +190,11 @@ supplies counts. The Collection count accompanies All Collections under its own 
 and retries remain visible outside the selector. Changing a state starts on page one with the other explicit
 choices intact. The pre-hydration disclosure uses the same GET links. The Type or independent label stays visible.
 Sort details and saved display preferences expand in place.
-First use has one Browse action and only offers imports admitted for their registered preview operations.
+The summary reads again when Entry-list admission arrives or its dispatch credentials change. A response
+from an earlier grant cannot install counts for the current visit. Only admitted, unfiltered first-page rows
+and a matching zero total establish first use. That view keeps the state and type filters, hides sort and
+layout controls, and offers one Browse action plus imports admitted for their registered preview operations.
+A later empty page keeps its return to the first page. A first page never links back to itself for that empty state.
 
 Continue follows the shelf. Layout and column changes retain the installed page, cursor and selection. Shared
 shelf primitives keep their existing interfaces. Missing progress meaning and finish history use explicit text,
@@ -677,6 +692,27 @@ public producer entries and keep their implementations, including Continue's ind
 The archive application-lifetime regression retains equal-value replacement, A/B/A, query recreation and synchronous
 completed-byte erasure assertions. Its mounted composition case also pins independent section retirement and
 sign-out erasure before React publishes the replacement; returning to the same account never restores retired bytes.
+
+## Progress, reported periods and corrections
+
+A work can have several sessions on the same or different editions. Keep the supplied work, edition, current
+position and recording limits together. Starting another session leaves previous ones intact. Opening a change for
+review captures that session's operands and revision. Cancel from history returns to the change that opened review.
+Cancel from the recording form restores the draft. The [October 31, 2026 BookWyrm study](../../../../docs/research/library-progress-structure-journey.md)
+informs the separate session and edition identities and the choice to publish a snapshot explicitly.
+
+Insights leads with the selected year. Goals compares a saved target with the received completion count only
+when both are available. A full bar can accompany an over-target count. Preserve the exact count in text.
+History, Goals and Insights share a monthly table of reported finish dates. Each month links to its History
+period. Keep year-only finishes in their own row outside the comparison scale. Bar lengths compare months with
+the largest supplied month. All values are readable without the bars. At phone widths, distinct works and repeats
+move into the monthly breakdown with date precision and unknown profiles. Empty months stay reachable.
+Keep all-time, profile, current session and assessment scopes independent of the calendar.
+
+Opening History from a report preserves its year and return destination. From Progress preserve applied filters
+without forwarding the list cursor. Only a current reader can retain a same-year view during refresh. Replacement
+or denial removes the old values and actions. Presentation costs one pass over each bounded response and a fixed
+twelve months plus one year-only row per available year. No row lookups, new reads or cross-page totals are needed.
 
 ## Journal and history reading
 

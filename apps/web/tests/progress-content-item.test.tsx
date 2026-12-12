@@ -176,14 +176,18 @@ test('Shared Progress heading names its exact session link in the displayed lang
   const h = await mount([item]);
   try {
     expect(h.host.querySelectorAll('h1')).toHaveLength(1);
+    expect(h.host.querySelector('h2#progress-index-sessions-heading')?.textContent).toBe(
+      m.library_progress_index_list_heading(),
+    );
+    expect(h.host.querySelector('[data-progress-start]')).toBeNull();
     const row = h.rows()[0]!;
-    const heading = within(row as unknown as HTMLElement).getByRole('heading', { level: 2, name: subject.label.value });
+    const heading = within(row as unknown as HTMLElement).getByRole('heading', { level: 3, name: subject.label.value });
     const link = within(row as unknown as HTMLElement).getByRole('link', { name: subject.label.value, exact: true });
     expect(link.getAttribute('href')).toBe(`/en/library/progress/${encodeURIComponent(item.id)}`);
     expect(link.getAttribute('aria-labelledby')).toBe(heading.id);
     expect(heading.getAttribute('lang')).toBe('ja');
     expect(link.getAttribute('lang')).toBe('ja');
-    expect(row.querySelectorAll('h2')).toHaveLength(1);
+    expect(row.querySelectorAll('h3')).toHaveLength(1);
     expect(row.querySelector('[data-slot="cover"]')).not.toBeNull();
     expect(row.textContent).toContain('Novel');
     expect(row.querySelector('[data-slot="progress-row"]')?.textContent).toContain('0.123456 / 9.654321 pages');
@@ -192,7 +196,7 @@ test('Shared Progress heading names its exact session link in the displayed lang
     admitted.delete('progress_session.read');
     await h.show();
     expect(within(row as unknown as HTMLElement).queryByRole('link')).toBeNull();
-    expect(within(row as unknown as HTMLElement).getByRole('heading', { level: 2 }).textContent).toBe(
+    expect(within(row as unknown as HTMLElement).getByRole('heading', { level: 3 }).textContent).toBe(
       subject.label.value,
     );
     expect(h.body.getByRole('button', { name: m.library_collection_actions() })).toBeDefined();
@@ -227,7 +231,7 @@ test('Shared Progress preserves duplicate-subject sessions, literal positions, u
       `/en/library/progress/${unknown.id}`,
       `/en/library/progress/${completed.id}`,
     ]);
-    expect(rows.map((row) => row.querySelector('h2')?.textContent)).toEqual([subject.label.value, subject.label.value]);
+    expect(rows.map((row) => row.querySelector('h3')?.textContent)).toEqual([subject.label.value, subject.label.value]);
     expect(rows[0]!.querySelector('[data-slot="progress-row"]')?.textContent).toContain('Ch. 3, 9');
     expect(rows[0]!.querySelector('code')?.textContent).toBe('cursor_position / chapters');
     expect(rows[0]!.textContent).toContain(m.library_history_unavailable());

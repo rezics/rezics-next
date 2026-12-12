@@ -10,6 +10,8 @@ const {
   uploadReplyImage,
   uploadAvatar,
   uploadKnowledgeImage,
+  uploadManuscriptImage,
+  resumeManuscriptImageUpload,
   resumeKnowledgeImageUpload,
   createMediaReservationIntent,
   UploadRefusal,
@@ -558,4 +560,30 @@ test('Knowledge uploads and known-outcome recovery keep their native purpose, do
   const postIntent = createMediaReservationIntent({ containerId: documentId }, file, 'post-image', 'knowledge-author');
   await refusal(uploadKnowledgeImage(documentId, file, signal(), { reservation: postIntent }));
   expect(calls).toHaveLength(before);
+});
+
+test('manuscript upload recovery keeps its book and returns the bare managed ID', async () => {
+  const catalogueId = '0192f3a0-6c1e-7b2a-9d4e-000000000031';
+  const reservation = createMediaReservationIntent({ containerId: catalogueId }, file, 'manuscript-image', 'writer');
+  intercept((_path, init) => {
+    if (init.method === 'POST') return media('reserved', mediaId, catalogueId);
+    if (init.method === 'PUT') throw new Error('lost acknowledgement');
+    return media('available', mediaId, catalogueId);
+  });
+  const failure = await refusal(uploadManuscriptImage(catalogueId, file, signal(), { reservation }));
+  expect(failure.mediaId).toBe(mediaId);
+  expect(JSON.parse(String(calls[0]!.init.body))).toMatchObject({
+    purpose: 'manuscript-image',
+    containerId: catalogueId,
+  });
+  expect(await resumeManuscriptImageUpload(catalogueId, mediaId, file, signal(), { reservation })).toEqual({
+    src: mediaId,
+    width: 7,
+    height: 5,
+  });
+  const count = calls.length;
+  await refusal(resumeManuscriptImageUpload(mediaId, mediaId, file, signal(), { reservation }));
+  await refusal(uploadKnowledgeImage(catalogueId, file, signal(), { reservation }));
+  expect(calls).toHaveLength(count);
+  expect(calls.filter(({ init }) => init.method === 'POST')).toHaveLength(1);
 });

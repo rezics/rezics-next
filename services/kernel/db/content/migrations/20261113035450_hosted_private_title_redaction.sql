@@ -43,6 +43,13 @@ BEGIN
   -- purge_started_at is native's irreversible eligibility fence: permanent,
   -- expired soft tombstone, or the account-erasure bypass. A deleted_at or
   -- author identity alone is never sufficient. Serialize against native changes.
+  PERFORM 1 FROM content.manuscript m
+  JOIN content.hosted_catalogue c
+    ON c.route=m.route AND c.catalogue_id=m.catalogue_id AND c.manuscript_id=m.document_id
+  WHERE m.route=OLD.route AND m.catalogue_id=OLD.catalogue_id AND m.document_id=m.catalogue_id
+    AND m.availability='erased'
+  FOR UPDATE OF m;
+  IF FOUND THEN RETURN NEW; END IF;
   PERFORM 1 FROM content.post p
   JOIN content.hosted_catalogue c
     ON c.route = p.route AND c.catalogue_id = p.post_id AND c.thread_id = p.thread_id

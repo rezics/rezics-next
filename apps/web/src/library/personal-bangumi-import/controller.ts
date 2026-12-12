@@ -297,8 +297,22 @@ export function createBangumiJourney(input: { port: BangumiImportPort; visit: Ba
     const command: Extract<BangumiCommand, { kind: 'page' }> = { kind: 'page', uploadId: id, after: cursor };
     pageRequest = { command, loadedStage };
     const response = await run(command, () => port.page(command), retry);
-    if (!response || response.kind !== 'page' || !live() || token !== generation) return snapshot();
+    if (!live() || token !== generation) return snapshot();
+    if (!response || response.kind !== 'page') {
+      if (notice?.kind === 'not-found' || notice?.kind === 'denied') {
+        const reason = notice;
+        if (reason.kind === 'denied') cleanupReceipts = [];
+        else if (outcomes.length) cleanupReceipts = outcomes;
+        clearPrivate(reason.kind === 'not-found' ? 'removed' : 'upload');
+        notice = reason;
+      }
+      return snapshot();
+    }
     const current = response.page;
+    if (current.uploadId !== id) {
+      notice = { kind: 'unavailable' };
+      return snapshot();
+    }
     pageRevision += 1;
     uploadId = current.uploadId;
     page = current.rows;

@@ -6,6 +6,8 @@ import {
   type HostedChapterTarget,
   type HostedChapterLanguages,
 } from './hosted-chapters-model.ts';
+import { validateHostedTarget } from './hosted-target.ts';
+import { assertHostedRepin } from './hosted-version-target.ts';
 import type { HostedVersionPointValue } from './hosted-version-draft-write.ts';
 import {
   HostedVersionHeadChangedError,
@@ -43,12 +45,6 @@ export type HostedVersionDraftUpdateWrite = Readonly<{
   bodyLanguages?: HostedChapterLanguages;
 }>;
 
-type HostedOccurrenceIdentity = Readonly<{
-  kind: 'part' | 'chapter';
-  thread_id: string | null;
-  post_id: string | null;
-}>;
-
 function updateError(error: unknown): never {
   if (error instanceof HostedVersionHeadChangedError || error instanceof HostedVersionRevisionPointerChangedError)
     throw new RevisionPreconditionError();
@@ -59,35 +55,16 @@ function updateError(error: unknown): never {
 
 function nextPointValue(
   current: HostedVersionPointValue,
-  identity: HostedOccurrenceIdentity,
   title: string,
   target: HostedChapterTarget | null,
 ): HostedVersionPointValue {
-  if (identity.kind !== current.kind) throw new Error('Hosted draft update identity kind changed');
   if (current.kind === 'part') {
-    if (current.target !== null || identity.thread_id !== null || identity.post_id !== null) {
-      throw new Error('Hosted draft update part identity is inconsistent');
-    }
-    if (target !== null) {
-      throw new InvalidHostedStructureError('Invalid hosted draft point anchor');
-    }
+    if (target !== null) throw new InvalidHostedStructureError('Invalid hosted draft point anchor');
     return { ...current, title };
   }
-  if (
-    current.target === null ||
-    identity.thread_id === null ||
-    identity.post_id === null ||
-    current.target.threadId !== identity.thread_id ||
-    current.target.postId !== identity.post_id
-  ) {
-    throw new Error('Hosted draft update chapter identity is inconsistent');
-  }
-  if (target === null) {
+  if (current.target === null || target === null)
     throw new InvalidHostedStructureError('Invalid hosted draft point anchor');
-  }
-  if (identity.thread_id !== target.threadId || identity.post_id !== target.postId) {
-    throw new InvalidHostedStructureError('Invalid hosted draft point anchor');
-  }
+  assertHostedRepin(current.target, target);
   return { ...current, title, target };
 }
 
@@ -144,16 +121,9 @@ export async function commitHostedVersionDraftUpdate(
     }
     const occurrence = await readHostedVersionOccurrence<HostedVersionPointValue>(client, snapshot, write.occurrenceId);
     if (!occurrence) throw new InvalidHostedStructureError('Invalid hosted draft point anchor');
-    const identity = (
-      await client.query<HostedOccurrenceIdentity>(
-        `SELECT kind,thread_id,post_id FROM content.hosted_occurrence
-         WHERE route=$1 AND catalogue_id=$2 AND occurrence_id=$3`,
-        [route, catalogueId, write.occurrenceId],
-      )
-    ).rows[0];
-    if (!identity) throw new Error('Hosted draft update occurrence has no permanent identity');
+    if (write.target !== null) validateHostedTarget(write.target, catalogueId);
     const value = {
-      ...nextPointValue(occurrence.value, identity, write.title, write.target),
+      ...nextPointValue(occurrence.value, write.title, write.target),
       ...(write.bodyLanguages === undefined ? {} : { bodyLanguages: write.bodyLanguages }),
     };
 

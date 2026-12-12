@@ -44,6 +44,8 @@ presentation kind and owner/mixed source, including the native fallback after Ty
 
 Review names the new private destination and source title and description, lists the exact selected occurrence notes,
 shows native membership/order completeness and any admitted pin result, then requires a deliberate confirmation.
+A preview without a sealed review offers a fresh review and no Apply control. Approval belongs to the exact
+returned review and is consumed on Apply. Replacing it requires another deliberate confirmation.
 Apply proceeds only from the native review ID and digest. Each click admits the native maximum of 25 steps; the visit
 shows continuation and never polls or refills in the background. Current outcomes are read one page at a time and
 link only to the actual receiving-account Collection ID returned by Native.

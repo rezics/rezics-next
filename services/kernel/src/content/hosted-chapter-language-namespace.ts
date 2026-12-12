@@ -1,8 +1,11 @@
 import type { AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { HOSTED_PAGE_LIMIT } from './hosted-chapters-limits.ts';
+import { validateHostedTarget } from './hosted-target.ts';
 import type { HostedChapterTarget } from './hosted-chapters-model.ts';
 import type { HostedLanguageBinding } from './hosted-chapter-language-store.ts';
+
+type SnapshotBinding = HostedLanguageBinding & Readonly<{ target: HostedChapterTarget }>;
 
 export type HostedLanguageNamespaceRow = Readonly<{
   occurrenceId: string;
@@ -43,6 +46,7 @@ export async function appendHostedLanguageNamespaceRows(
   if (rows.length > HOSTED_PAGE_LIMIT) throw new RangeError('Hosted language namespace step exceeds its page bound');
   const route = routeOf(catalogueId);
   for (const row of rows) {
+    validateHostedTarget(row.target, catalogueId);
     const parameters = [
       route,
       catalogueId,
@@ -123,7 +127,7 @@ export async function readHostedLanguageNamespaceBinding(
   language: string,
   state: 'published' | 'sealed' = 'published',
 ): Promise<HostedLanguageBinding | null> {
-  const result = await client.query<HostedLanguageBinding>(
+  const result = await client.query<SnapshotBinding>(
     `SELECT s.language,s.first_version::text AS "firstVersion",s.title,s.target
      FROM content.hosted_chapter_language_namespace n
      JOIN content.hosted_chapter_language_snapshot s USING (route,catalogue_id,namespace_id)
@@ -131,7 +135,9 @@ export async function readHostedLanguageNamespaceBinding(
        AND s.occurrence_id=$4 AND s.language=$5`,
     [routeOf(catalogueId), catalogueId, namespaceId, occurrenceId, language, state],
   );
-  return result.rows[0] ?? null;
+  const binding = result.rows[0];
+  if (binding) validateHostedTarget(binding.target, catalogueId);
+  return binding ?? null;
 }
 
 /** Bound the raw namespace-key page before metadata/current-target disclosure. */
@@ -146,7 +152,7 @@ export async function pageHostedLanguageNamespaceBindings(
 ): Promise<readonly HostedLanguageBinding[]> {
   if (!Number.isInteger(limit) || limit < 1 || limit > HOSTED_PAGE_LIMIT + 1)
     throw new RangeError('Hosted language namespace page exceeds its bound');
-  const result = await client.query<HostedLanguageBinding>(
+  const result = await client.query<SnapshotBinding>(
     `SELECT s.language,s.first_version::text AS "firstVersion",s.title,s.target
      FROM content.hosted_chapter_language_namespace n
      CROSS JOIN LATERAL (
@@ -172,5 +178,6 @@ export async function pageHostedLanguageNamespaceBindings(
       state,
     ],
   );
+  for (const row of result.rows) validateHostedTarget(row.target, catalogueId);
   return result.rows;
 }

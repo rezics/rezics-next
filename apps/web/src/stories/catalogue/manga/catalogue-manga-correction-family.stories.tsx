@@ -189,6 +189,12 @@ async function editPages(canvasElement: HTMLElement) {
   await userEvent.clear(amount);
   await userEvent.type(amount, '+196');
   await expect(amount).toHaveFocus();
+  for (const title of [m.manga_membership({}, options()), m.manga_publication({}, options())]) {
+    canvas.getByRole('button', { name: title }).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByRole('heading', { level: 2, name: title })).toHaveFocus();
+    await expect(amount).toHaveValue('+196');
+  }
   await expect(
     canvas.getByRole('heading', { level: 2, name: m.facts_selection({ count: 1, limit: 12 }, options()) }),
   ).toBeVisible();
@@ -362,6 +368,7 @@ export const SelectedContext: Story = {
     const choice = canvas.getByRole('link', { name: m.manga_origin_global({}, options()) });
     choice.focus();
     await expect(choice).toHaveFocus();
+    await expect(canvas.queryByRole('button', { name: m.manga_publication({}, options()) })).toBeNull();
     await expect(canvas.queryByRole('textbox')).toBeNull();
   },
 };

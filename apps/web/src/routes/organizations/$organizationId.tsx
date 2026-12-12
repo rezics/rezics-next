@@ -9,6 +9,7 @@ import { readCursors } from '../../accounts/management/data';
 import { AccountManagementPage } from '../../accounts/management/pages';
 
 export const Route = createFileRoute('/organizations/$organizationId')({
+  staticData: { publicCache: false, readingWindowSearch: /^(membersCursor|operatorsCursor)$/ },
   beforeLoad: requireSignedIn,
   validateSearch: readCursors,
   loaderDeps: ({ search }) => search,
@@ -24,10 +25,11 @@ export const Route = createFileRoute('/organizations/$organizationId')({
 function OrganizationRoute() {
   const router = useRouter();
   const cursors = Route.useSearch();
+  const { organizationId } = Route.useParams();
   const window = useManagementWindow({
     read: Route.useLoaderData(),
     cursors,
-    target: Route.useParams().organizationId,
+    target: organizationId,
     navigate: (search) => {
       void router.navigate({ to: '.', search });
     },
@@ -35,7 +37,11 @@ function OrganizationRoute() {
       void router.invalidate();
     },
   });
-  return (
-    <AccountManagementPage page={window.page} cursors={cursors} navigation={window.navigation} retry={window.retry} />
-  );
+  const { page } = window;
+  const current =
+    page.state === 'ready' &&
+    (page.value.account.kind !== 'organization' || page.value.account.id !== organizationId || !page.value.role)
+      ? { state: 'missing' as const }
+      : page;
+  return <AccountManagementPage page={current} cursors={cursors} navigation={window.navigation} retry={window.retry} />;
 }

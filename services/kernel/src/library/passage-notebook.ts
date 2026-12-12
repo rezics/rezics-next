@@ -7,7 +7,7 @@ import { newId, routeOf } from '../route/route.ts';
 import { createLibraryCommandRunner } from './command-support.ts';
 import { PASSAGE_BOOKMARK_CHANGED_EVENT } from './events.ts';
 import { withHostedReadingOwnerHome, type HostedReadingDependencies } from './hosted-reading.ts';
-import { PASSAGE_BOOKMARK_LIMIT, requireReleasedBlock } from './passage-bookmarks.ts';
+import { PASSAGE_BOOKMARK_LIMIT, requireReleasedBlock, samePassage, checkStoredPassage } from './passage-bookmarks.ts';
 import {
   PASSAGE_NOTEBOOK_FORMAT,
   PASSAGE_NOTEBOOK_VERSION,
@@ -69,17 +69,6 @@ const setId = (address: Address) => `${address.catalogueId}:${address.publicatio
 const setKey = (route: number, owner: Owner, address: Address) =>
   [route, owner.accountId, address.catalogueId, address.publicationRevisionId] as const;
 
-function samePassage(left: Address, right: Address) {
-  return (
-    left.occurrenceId === right.occurrenceId &&
-    left.bodyLanguage === right.bodyLanguage &&
-    left.targetPostId === right.targetPostId &&
-    left.targetRevisionId === right.targetRevisionId &&
-    left.targetSha256 === right.targetSha256 &&
-    left.documentPosition.blockId === right.documentPosition.blockId
-  );
-}
-
 async function readSets(
   client: Client,
   route: number,
@@ -107,6 +96,7 @@ async function readSets(
       [...keys],
     );
     set.bookmarks = live.rows[0]?.bookmarks ?? [];
+    for (const bookmark of set.bookmarks) checkStoredPassage(bookmark.address, keys[2], keys[3]);
     const imported = await client.query<{ source_bookmark_id: string }>(
       `SELECT source_bookmark_id FROM library.passage_notebook_import
        WHERE route=$1 AND account_id=$2 AND catalogue_id=$3 AND publication_revision_id=$4
@@ -197,17 +187,23 @@ export function createPassageNotebook(dependencies: Dependencies) {
         owner,
         deadline,
         async (client) => {
-          const result = await client.query<{ bookmark: Bookmark }>(
+          const result = await client.query<{
+            catalogue_id: string;
+            publication_revision_id: string;
+            bookmark: Bookmark;
+          }>(
             `WITH sets AS MATERIALIZED (
              SELECT catalogue_id,publication_revision_id,bookmarks FROM library.passage_bookmark_set
              WHERE route=$1 AND account_id=$2 ORDER BY catalogue_id,publication_revision_id LIMIT $3
            )
-           SELECT entry.value AS bookmark FROM sets
+           SELECT sets.catalogue_id, sets.publication_revision_id, entry.value AS bookmark FROM sets
            CROSS JOIN LATERAL jsonb_array_elements(sets.bookmarks) WITH ORDINALITY AS entry(value, ordinal)
            ORDER BY sets.catalogue_id,sets.publication_revision_id,entry.ordinal LIMIT $3`,
             [route, owner.accountId, PASSAGE_NOTEBOOK_MAX_ROWS + 1],
           );
           if (result.rows.length > PASSAGE_NOTEBOOK_MAX_ROWS) throw new ProblemError('content_too_large');
+          for (const { catalogue_id, publication_revision_id, bookmark } of result.rows)
+            checkStoredPassage(bookmark.address, catalogue_id, publication_revision_id);
           const notebook = {
             format: PASSAGE_NOTEBOOK_FORMAT,
             version: PASSAGE_NOTEBOOK_VERSION,

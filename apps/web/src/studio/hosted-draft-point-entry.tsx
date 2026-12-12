@@ -7,6 +7,7 @@ import type { Locale } from '../paraglide/runtime.js';
 import type { HostedOwnedBook } from './hosted-contract';
 import { hostedBookNative, hostedDraftPointNative, hostedPublicationPointNative } from './hosted-actions';
 import { HostedDraftPicker } from './hosted-draft-picker';
+import { manuscriptNative } from './manuscript-actions';
 import { createPostDocumentPort } from './post-document-port';
 import { HostedDraftPointVisit, type EditableHostedChapter } from './hosted-draft-points';
 import { HostedDraftPointView } from './hosted-draft-point-view';
@@ -27,7 +28,7 @@ type Props = {
   narrataChoices?: (chapter: EditableHostedChapter) => NarrataChoiceBinding | undefined;
 };
 type Mounted = { props: Props; publication: boolean } & (
-  | { kind: 'draft'; visit: HostedDraftPointVisit }
+  | { kind: 'draft'; visit: HostedDraftPointVisit; owner: HostedOwnedBook }
   | { kind: 'publication'; visit: HostedPublicationPointVisit }
   | { kind: 'failed' }
 );
@@ -58,27 +59,30 @@ export function HostedDraftPointEntry(props: Props) {
         setMounted({ props, publication, kind: 'failed' });
         return;
       }
-      const documents = createPostDocumentPort({
-        projectId: owner.item.catalogueId,
-        accountId,
-        locale,
-        source,
-        csrfToken,
-        isCurrent: () => draftVisit?.isCurrent() ?? publicationVisit?.isCurrent() ?? !request.signal.aborted,
-        admitsPost: (postId) =>
-          publicationVisit?.admitsPost(postId) ??
-          (picker?.admitsPost(postId) || draftVisit?.admitsPost(postId) || false),
-      });
+      let posts: ReturnType<typeof createPostDocumentPort> | undefined;
+      const documents = () =>
+        (posts ??= createPostDocumentPort({
+          projectId: owner.item.catalogueId,
+          accountId,
+          locale,
+          source,
+          csrfToken,
+          isCurrent: () => draftVisit?.isCurrent() ?? publicationVisit?.isCurrent() ?? !request.signal.aborted,
+          admitsPost: (postId) =>
+            publicationVisit?.admitsPost(postId) ??
+            (picker?.admitsPost(postId) || draftVisit?.admitsPost(postId) || false),
+        }));
       if (publication) {
         publicationVisit = new HostedPublicationPointVisit({
           owner: fresh.value,
+          manuscripts: manuscriptNative,
           source,
           locale,
           csrfToken,
           native: hostedPublicationPointNative,
           consent: hostedSourceConsentTransport,
           readVersion: (target, signal) =>
-            documents.revision({ projectId: owner.item.catalogueId, document: target }, signal),
+            documents().revision({ projectId: owner.item.catalogueId, document: target }, signal),
           admit: admitPublicHostedRelease,
         });
         setMounted({ props, publication, kind: 'publication', visit: publicationVisit });
@@ -90,22 +94,23 @@ export function HostedDraftPointEntry(props: Props) {
           reader: ownDraftNativeReader,
           locale,
           isCurrent: () => draftVisit?.isCurrent() ?? true,
-          readDocument: (postId, signal) => documents.open({ projectId: owner.item.catalogueId, postId }, signal),
+          readDocument: (postId, signal) => documents().open({ projectId: owner.item.catalogueId, postId }, signal),
         });
         draftVisit = new HostedDraftPointVisit({
           owner: fresh.value,
+          manuscripts: manuscriptNative,
           source,
           locale,
           csrfToken,
           picker,
           native: hostedDraftPointNative,
           readVersion: (selection, signal) =>
-            documents.revision({ projectId: owner.item.catalogueId, document: selection.revision.exact }, signal),
+            documents().revision({ projectId: owner.item.catalogueId, document: selection.revision.exact }, signal),
           readTarget: (target, signal) =>
-            documents.revision({ projectId: owner.item.catalogueId, document: target }, signal),
-          readDraft: (postId, signal) => documents.open({ projectId: owner.item.catalogueId, postId }, signal),
+            documents().revision({ projectId: owner.item.catalogueId, document: target }, signal),
+          readDraft: (postId, signal) => documents().open({ projectId: owner.item.catalogueId, postId }, signal),
         });
-        setMounted({ props, publication, kind: 'draft', visit: draftVisit });
+        setMounted({ props, publication, kind: 'draft', visit: draftVisit, owner: fresh.value });
         const state = draftVisit.snapshot();
         if (state.kind === 'active') void state.outline.load();
       }
@@ -139,7 +144,7 @@ export function HostedDraftPointEntry(props: Props) {
         <HostedDraftPointWorkspace
           key={JSON.stringify([owner.item.catalogueId, owner.item.headRevisionId, owner.viewer, locale, retry])}
           visit={mounted.visit}
-          owner={owner}
+          owner={mounted.owner}
           source={source}
           csrfToken={csrfToken}
           locale={locale}
@@ -180,6 +185,7 @@ function HostedDraftPointWorkspace({
 }) {
   const [selection, setSelection] = useState<{ visit: HostedDraftPointVisit; chapter: EditableHostedChapter }>();
   const chapter = selection?.visit === visit ? selection.chapter : null;
+  const draft = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLButtonElement | null>(null);
   const history = useMemo(
     () => ({
@@ -194,11 +200,11 @@ function HostedDraftPointWorkspace({
     if (chapter || !returnFocus.current) return;
     const target = returnFocus.current;
     returnFocus.current = null;
-    if (visit.isCurrent() && target.isConnected) target.focus();
+    if (visit.isCurrent()) (target.isConnected ? target : draft.current)?.focus();
   }, [chapter, visit]);
   return (
     <>
-      <div hidden={chapter !== null} inert={chapter !== null}>
+      <div ref={draft} tabIndex={-1} hidden={chapter !== null} inert={chapter !== null}>
         <HostedDraftPointView
           visit={visit}
           locale={locale}
@@ -220,7 +226,7 @@ function HostedDraftPointWorkspace({
           source={source}
           csrfToken={csrfToken}
           locale={locale}
-          narrataChoices={narrataChoices?.(chapter)}
+          narrataChoices={'postId' in chapter.item.target ? narrataChoices?.(chapter) : undefined}
           onBack={() => setSelection(undefined)}
         />
       ) : null}

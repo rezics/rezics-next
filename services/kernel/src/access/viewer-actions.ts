@@ -22,6 +22,7 @@ import {
   type AccountAuthorityKind,
 } from './check.ts';
 import { routeOf } from '../route/route.ts';
+import type { ActionCatalogue } from '../request/access.ts';
 
 /** Trusted owner read, shared with its ordinary resource reader. Absence and the
  * public floor are separate: a private resource may still have an explicit grant. */
@@ -68,7 +69,10 @@ export function viewerActionBindingActions(binding: ViewerActionBinding): readon
 
 /** No module-maintained operation list: only mounted direct declarations and
  * explicit different authority anchors participate in this catalogue. */
-export function compileViewerActionBindings(routes: readonly MountedRoute[]): ViewerActionBindings {
+export function compileViewerActionBindings(
+  routes: readonly MountedRoute[],
+  actions?: ActionCatalogue,
+): ViewerActionBindings {
   const result = new Map<string, ViewerActionBinding[]>();
   for (const route of routes) {
     const detail = route.hooks?.detail as Record<string, unknown> | undefined;
@@ -82,7 +86,8 @@ export function compileViewerActionBindings(routes: readonly MountedRoute[]): Vi
     if (authority === 'own-account' && anchor === undefined)
       throw new Error(`${route.method} ${route.path}: own-account requires x-authority-resource-types`);
     const fixedResourceId = fixedGlobalResourceId(detail, route);
-    if (types === undefined) continue;
+    const alternatives = detail['x-alternate-resource-actions'];
+    if (types === undefined && alternatives === undefined) continue;
     if (
       !Array.isArray(types) ||
       !types.length ||
@@ -103,13 +108,47 @@ export function compileViewerActionBindings(routes: readonly MountedRoute[]): Vi
     )
       throw new Error(`${route.method} ${route.path}: invalid x-account-authority`);
     if (typeof detail.operationId !== 'string') throw new Error(`${route.method} ${route.path}: missing operationId`);
-    for (const type of types as string[]) {
+    const exposure = parseExposure(detail);
+    const sources = new Map((types as string[]).map((type) => [type, action]));
+    if (alternatives !== undefined) {
+      // An alternate source is selected by its native owner. Viewer advice can only
+      // reference an existing direct action. It cannot expand the grant catalogue.
+      const invalid = () => new Error(`${route.method} ${route.path}: invalid x-alternate-resource-actions`);
+      if (
+        anchor !== undefined ||
+        authority !== 'resource' ||
+        accountAuthority !== undefined ||
+        fixedResourceId !== undefined ||
+        exposure.kind !== 'public' ||
+        !alternatives ||
+        typeof alternatives !== 'object' ||
+        Array.isArray(alternatives) ||
+        !Object.keys(alternatives).length
+      )
+        throw invalid();
+      const primary = actions?.get(action);
+      if (!primary || primary.authority || primary.replay) throw invalid();
+      for (const [type, alternate] of Object.entries(alternatives)) {
+        const declared = typeof alternate === 'string' && actions?.get(alternate);
+        if (
+          !declared ||
+          declared.authority ||
+          declared.replay ||
+          declared.anonymous !== primary.anonymous ||
+          !declared['x-resource-types']?.includes(type) ||
+          sources.has(type)
+        )
+          throw invalid();
+        sources.set(type, alternate);
+      }
+    }
+    for (const [type, sourceAction] of sources) {
       const bindings = result.get(type) ?? [];
       bindings.push(
         Object.freeze({
-          action,
+          action: sourceAction,
           operationId: detail.operationId,
-          exposure: parseExposure(detail),
+          exposure,
           authority,
           ...(fixedResourceId === undefined ? {} : { fixedResourceId }),
           ...(accountAuthority === undefined ? {} : { accountAuthority: accountAuthority as AccountAuthorityKind }),

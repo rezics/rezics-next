@@ -209,7 +209,7 @@ export async function repairHostedCataloguePage(pool: Pool): Promise<{ complete:
       : (
           await client.query<{ route: number; catalogue_id: string }>(
             `SELECT route,catalogue_id FROM content.hosted_catalogue
-       WHERE ROW(route,catalogue_id)>ROW($1::integer,$2::uuid)
+       WHERE thread_id IS NOT NULL AND ROW(route,catalogue_id)>ROW($1::integer,$2::uuid)
        ORDER BY route,catalogue_id LIMIT 20`,
             [frontier.after_route, frontier.after_catalogue],
           )

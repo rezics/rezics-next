@@ -1,4 +1,12 @@
 import type { AccessClient } from '../request/access.ts';
+import { sameHostedTarget } from './hosted-target.ts';
+import {
+  assertHostedVersionIdentity,
+  hostedVersionBinding,
+  hostedSourceColumns,
+  type HostedOccurrenceIdentity,
+  type HostedVersionBinding,
+} from './hosted-version-target.ts';
 import { routeOf } from '../route/route.ts';
 import {
   createVersionedOutlineSequenceReadAccess,
@@ -42,7 +50,7 @@ type SnapshotRow = {
   placement_count: string;
   chapter_count: string;
 };
-type NodeRow = {
+type NodeRow = HostedOccurrenceIdentity & {
   node_id: string;
   tree_parent_id: string | null;
   node_state: EncodedValue;
@@ -53,7 +61,7 @@ type NodeRow = {
   maximum_subtree_occurrence_id: string | null;
 };
 type ChildDepthRow = { occurrence_id: string; subtree_height: number };
-type OccurrenceRow = {
+type OccurrenceRow = HostedOccurrenceIdentity & {
   occurrence_id: string;
   parent_occurrence_id: string | null;
   subtree_size: string;
@@ -231,10 +239,11 @@ async function readHostedVersionSequenceNode<Value extends object>(
   if (!row || row.is_deleted) return null;
   const state = decodeValue<PersistedSequenceNode<Value>>(row.node_state);
   const storedValue = state.value;
+  assertHostedVersionIdentity(snapshot.catalogueId, row, storedValue);
   return {
+    ...state,
     id: row.node_id,
     treeParentId: row.tree_parent_id,
-    ...state,
     subtreeHeight: row.subtree_height ?? state.subtreeHeight ?? subtreeHeightOf(storedValue),
     maximumSubtreeHeight: row.maximum_subtree_height ?? state.maximumSubtreeHeight ?? null,
     maximumSubtreeOccurrenceId: row.maximum_subtree_occurrence_id ?? state.maximumSubtreeOccurrenceId ?? null,
@@ -268,10 +277,11 @@ async function readHostedVersionSequenceNodes<Value extends object>(
     if (row.is_deleted) continue;
     const state = decodeValue<PersistedSequenceNode<Value>>(row.node_state);
     const storedValue = state.value;
+    assertHostedVersionIdentity(snapshot.catalogueId, row, storedValue);
     nodes.set(row.node_id, {
+      ...state,
       id: row.node_id,
       treeParentId: row.tree_parent_id,
-      ...state,
       subtreeHeight: row.subtree_height ?? state.subtreeHeight ?? subtreeHeightOf(storedValue),
       maximumSubtreeHeight: row.maximum_subtree_height ?? state.maximumSubtreeHeight ?? null,
       maximumSubtreeOccurrenceId: row.maximum_subtree_occurrence_id ?? state.maximumSubtreeOccurrenceId ?? null,
@@ -312,11 +322,13 @@ export async function readHostedVersionOccurrence<Value extends object>(
     ])
   ).rows[0];
   if (!row || row.is_deleted) return null;
+  const value = decodeValue<Value>(row.occurrence_state);
+  assertHostedVersionIdentity(snapshot.catalogueId, row, value);
   return {
     occurrenceId: row.occurrence_id,
     parentOccurrenceId: row.parent_occurrence_id,
     subtreeSize: BigInt(row.subtree_size),
-    value: withStoredSubtreeHeight(decodeValue<Value>(row.occurrence_state), row.subtree_height),
+    value: withStoredSubtreeHeight(value, row.subtree_height),
     sequence: BigInt(row.sequence),
   };
 }
@@ -343,11 +355,13 @@ export async function readHostedVersionOccurrences<Value extends object>(
   const occurrences = new Map<string, HostedVersionOccurrenceValue<Value>>();
   for (const row of rows) {
     if (row.is_deleted) continue;
+    const value = decodeValue<Value>(row.occurrence_state);
+    assertHostedVersionIdentity(snapshot.catalogueId, row, value);
     occurrences.set(row.occurrence_id, {
       occurrenceId: row.occurrence_id,
       parentOccurrenceId: row.parent_occurrence_id,
       subtreeSize: BigInt(row.subtree_size),
-      value: withStoredSubtreeHeight(decodeValue<Value>(row.occurrence_state), row.subtree_height),
+      value: withStoredSubtreeHeight(value, row.subtree_height),
       sequence: BigInt(row.sequence),
     });
   }
@@ -535,6 +549,30 @@ export async function commitHostedVersionWrite<Value extends object>(
   const overlay = overlayFor(write);
   const { snapshot } = write;
   checkSnapshot(snapshot);
+  // Check only payloads written by this overlay. Moves and rotations must carry the same
+  // exact pin into every changed index, including writes with no occurrence-state change.
+  // Offsets let the database verify structural copies against the same physical keys at
+  // the selected sequence without duplicating payloads or re-reading the whole overlay.
+  type Binding = HostedVersionBinding & { nodeOffsets: number[]; occurrenceOffset?: number };
+  const bindings = new Map<string, Binding>();
+  const bind = (id: string, value: unknown) => {
+    const binding = hostedVersionBinding(snapshot.catalogueId, value);
+    const previous = bindings.get(id);
+    if (
+      previous &&
+      (binding.kind !== previous.kind ||
+        (binding.target === null || previous.target === null
+          ? binding.target !== previous.target
+          : !sameHostedTarget(binding.target, previous.target)))
+    ) {
+      throw new InvalidHostedVersionIdentityError();
+    }
+    if (previous) return previous;
+    const entry: Binding = { ...binding, nodeOffsets: [] };
+    bindings.set(id, entry);
+    return entry;
+  };
+  let nodeOffset = 0;
   const nodeRows = [...overlay.sequences].flatMap(([indexKind, sequence]) =>
     [...sequence.nodeWrites.values()].map((node) => {
       const {
@@ -545,6 +583,7 @@ export async function commitHostedVersionWrite<Value extends object>(
         maximumSubtreeOccurrenceId,
         ...state
       } = node;
+      bind(nodeId, node.value).nodeOffsets.push(nodeOffset++);
       return {
         index_kind: indexKind,
         node_id: nodeId,
@@ -557,13 +596,26 @@ export async function commitHostedVersionWrite<Value extends object>(
       };
     }),
   );
-  const occurrenceRows = [...overlay.occurrences.values()].map((row) => ({
-    occurrence_id: row.occurrenceId,
-    parent_occurrence_id: row.parentOccurrenceId,
-    subtree_size: row.subtreeSize.toString(),
-    subtree_height: row.subtreeHeight,
-    occurrence_state: row.value === null ? null : encodeValue(row.value),
-    is_deleted: row.value === null,
+  const occurrenceRows = [...overlay.occurrences.values()].map((row, offset) => {
+    if (row.value !== null) bind(row.occurrenceId, row.value).occurrenceOffset = offset;
+    return {
+      occurrence_id: row.occurrenceId,
+      parent_occurrence_id: row.parentOccurrenceId,
+      subtree_size: row.subtreeSize.toString(),
+      subtree_height: row.subtreeHeight,
+      occurrence_state: row.value === null ? null : encodeValue(row.value),
+      is_deleted: row.value === null,
+    };
+  });
+  const identityRows = [...bindings].map(([occurrence_id, { kind, target, nodeOffsets, occurrenceOffset }]) => ({
+    occurrence_id,
+    kind,
+    ...hostedSourceColumns(target),
+    revision_id: target?.revisionId ?? null,
+    sha256: target?.sha256 ?? null,
+    ...(target && 'documentId' in target && snapshot.sequence > 0n
+      ? { node_offsets: nodeOffsets, occurrence_offset: occurrenceOffset }
+      : {}),
   }));
   const siblingRootRows = [...overlay.siblingRoots.values()].map((row) => ({
     parent_id: row.parentOccurrenceId,
@@ -572,7 +624,7 @@ export async function commitHostedVersionWrite<Value extends object>(
     root_node_id: row.rootNodeId,
   }));
   const row = (
-    await client.query<{ sequence: string }>(commitVersion.sql, [
+    await client.query<{ sequence: string | null }>(commitVersion.sql, [
       snapshot.route,
       snapshot.catalogueId,
       snapshot.generationId,
@@ -585,8 +637,10 @@ export async function commitHostedVersionWrite<Value extends object>(
       overlay.roots.chapterRootId,
       overlay.roots.placementCount.toString(),
       overlay.roots.chapterCount.toString(),
+      JSON.stringify(identityRows),
     ])
   ).rows[0];
   if (!row) throw new HostedVersionHeadChangedError();
+  if (row.sequence === null) throw new InvalidHostedVersionIdentityError();
   return Object.freeze({ ...snapshot, ...overlay.roots, sequence: BigInt(row.sequence) });
 }

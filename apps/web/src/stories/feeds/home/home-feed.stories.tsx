@@ -1,10 +1,13 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within, userEvent, waitFor } from 'storybook/test';
+import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { recordedContinueSessions } from '../../../kernel/fake/library-continue';
+import { progressView } from '../../../library/progress-label';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { book, bookLong, bookSummary } from '../../../kernel/fixtures/book-showcase';
 import { homeKindChoice } from '../../../features/pages/home-feed-kinds';
-import { websiteSignInHref } from '../../../session/return-target';
+import { websiteSignInHref, websiteSignUpHref } from '../../../session/return-target';
 import { PageStory, pagePaths, pageReady } from '../../page';
 import {
   holdHomeFeedContinuation,
@@ -99,7 +102,14 @@ async function checkReadingPage(canvasElement: HTMLElement, long = false) {
 
 export const SignedIn: Story = {
   name: 'Member, one in-progress title',
-  render: () => <PageStory visitor="Signed In" path={pagePaths.home} homeFeedFixture="reading" />,
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path={pagePaths.home}
+      homeFeedFixture="reading"
+      prepareFixture={prepareStoryServerRequests}
+    />
+  ),
   play: async (context) => {
     await pageReady(context);
     const { canvasElement } = context;
@@ -117,8 +127,13 @@ export const SignedIn: Story = {
       'discovery',
       'discovery',
     ]);
-    await expect(rows[0]!.querySelector('[data-slot="home-resume"]')?.getAttribute('href')).toContain(
-      `/${getLocale()}/library/progress/`,
+    const session = recordedContinueSessions(getLocale())[0]!;
+    const progress = progressView(session, getLocale());
+    if (!progress || !session.unitLabel) throw new Error('Expected the recorded progress with its localized unit');
+    await expect(rows[0]!.querySelector('[data-content-item-slot="state"]')).toHaveTextContent(progress.text);
+    await expect(rows[0]!.querySelector('[data-slot="home-resume"]')).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library/progress/${session.id}`,
     );
     await expect(rows[0]!.querySelector('[data-slot="home-work-collections"]')).toBeNull();
     await waitFor(() =>
@@ -136,14 +151,67 @@ export const SignedIn: Story = {
       expect(rows[3]!.querySelector('[data-slot="follow-control"]')).toHaveTextContent(m.library_following()),
     );
     await expect(rows[3]!.querySelector('[data-slot="follow-control"] button')).toBeNull();
+    await expect(rows[5]!.querySelector('[data-slot="follow-control"]')).not.toHaveTextContent(m.library_following());
+    await expect(rows[5]!.querySelector('[data-slot="follow-control"] button')).toBeNull();
     await expect(canvasElement.querySelector('main main')).toBeNull();
+  },
+};
+
+export const MemberStreamReturn: Story = {
+  name: 'Interaction · Following and back to reading',
+  tags: ['interaction'],
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path={pagePaths.home}
+      homeFeedFixture="reading"
+      prepareFixture={prepareStoryServerRequests}
+    />
+  ),
+  play: async (context) => {
+    await pageReady(context);
+    const { canvasElement } = context;
+    const canvas = within(canvasElement);
+    await canvas.findByRole('heading', { name: interfaceThreadTitle });
+    const feed = canvas.getByRole('list', { name: m.home_feed_discovery() });
+    const initial = [...feed.querySelectorAll('[data-feed-id]')].map((row) => row.getAttribute('data-feed-id'));
+    const resume = feed.querySelector('[data-slot="home-resume"]')?.getAttribute('href');
+    if (!resume) throw new Error('Expected a current reading session before changing streams');
+    const following = canvas.getByRole('button', { name: m.home_feed_following() });
+    await userEvent.click(following);
+    await expect(await canvas.findByRole('link', { name: 'Books I come back to' })).toBeVisible();
+    await expect(following).toHaveAttribute('aria-pressed', 'true');
+    await expect(canvasElement.querySelector('[data-slot="home-resume"]')).toBeNull();
+    const toolbar = following.closest('nav');
+    if (!toolbar) throw new Error('Expected the Home stream switcher');
+    const home = within(toolbar).getByRole('button', { name: m.nav_home() });
+    await userEvent.click(home);
+    await canvas.findByRole('heading', { name: interfaceThreadTitle });
+    await expect(home).toHaveAttribute('aria-pressed', 'true');
+    const restored = canvas.getByRole('list', { name: m.home_feed_discovery() });
+    await expect(
+      [...restored.querySelectorAll('[data-feed-id]')].map((row) => row.getAttribute('data-feed-id')),
+    ).toEqual(initial);
+    await expect(restored.querySelector('[data-slot="home-resume"]')).toHaveAttribute('href', resume);
+    await waitFor(() =>
+      expect(restored.querySelector('[data-feed-source="following"] [data-slot="follow-control"]')).toHaveTextContent(
+        m.library_following(),
+      ),
+    );
   },
 };
 
 export const OutlineInteraction: Story = {
   name: 'Interaction · jump to a conversation',
   tags: ['interaction'],
-  render: () => <PageStory visitor="Signed In" path={pagePaths.home} homeFeedFixture="reading" />,
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path={pagePaths.home}
+      homeFeedFixture="reading"
+      prepareFixture={prepareStoryServerRequests}
+    />
+  ),
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
@@ -185,7 +253,14 @@ export const ContinuationInteraction: Story = {
 };
 export const SignedOut: Story = {
   name: 'Signed out',
-  render: () => <PageStory visitor="Signed Out" path={pagePaths.home} homeFeedFixture="reading" />,
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={pagePaths.home}
+      homeFeedFixture="reading"
+      prepareFixture={prepareStoryServerRequests}
+    />
+  ),
   play: async (context) => {
     await pageReady(context);
     await checkReadingPage(context.canvasElement);
@@ -199,7 +274,14 @@ export const SignedOut: Story = {
 };
 
 export const LongTitle: Story = {
-  render: () => <PageStory visitor="Signed Out" path={pagePaths.home} homeFeedFixture="long-reading" />,
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={pagePaths.home}
+      homeFeedFixture="long-reading"
+      prepareFixture={prepareStoryServerRequests}
+    />
+  ),
   play: async (context) => {
     await pageReady(context);
     await checkReadingPage(context.canvasElement, true);
@@ -209,12 +291,21 @@ export const LongTitle: Story = {
 export const GuestLibrary: Story = {
   name: 'Interaction · guest Library return',
   tags: ['interaction'],
-  render: () => <PageStory visitor="Signed Out" path={pagePaths.home} homeFeedFixture="reading" />,
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={pagePaths.home}
+      homeFeedFixture="reading"
+      prepareFixture={prepareStoryServerRequests}
+    />
+  ),
   play: async (context) => {
     await pageReady(context);
     const row = await checkReadingPage(context.canvasElement);
     const button = within(row).getByRole('button', { name: m.feed_action_library() });
-    const destination = row.querySelector('[data-slot="list-row-link"]')!.getAttribute('href');
+    const destination = row.querySelector('[data-slot="list-row-link"]')?.getAttribute('href');
+    if (!destination) throw new Error('A guest Library action requires the work destination');
+    const before = window.location.href;
     button.focus();
     await userEvent.keyboard('{Enter}');
     const account = await within(row.ownerDocument.body).findByRole('dialog', {
@@ -224,25 +315,38 @@ export const GuestLibrary: Story = {
       'href',
       websiteSignInHref(`${destination}?slot=collections`),
     );
+    await expect(within(account).getByRole('link', { name: m.account_action_create_account() })).toHaveAttribute(
+      'href',
+      websiteSignUpHref(`${destination}?slot=collections`),
+    );
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(button).toHaveFocus());
+    await expect(window.location.href).toBe(before);
+    await expect(row.querySelector('[data-slot="list-row-link"]')).toHaveAttribute('href', destination);
   },
 };
 
 const followingIssue = () => m.home_feed_source_unavailable({ source: m.home_feed_following() });
 
+async function partialSourceActions(canvasElement: HTMLElement) {
+  const canvas = within(canvasElement);
+  const partial = (await canvas.findByText(followingIssue())).closest('[role="status"]');
+  if (!partial) throw new Error('The unavailable source must appear in the feed status');
+  await expect(partial).toHaveAttribute('role', 'status');
+  const results = canvas.getByRole('region', { name: m.home_feed_discovery() });
+  await expect(results.querySelector('[data-feed-source="discovery"]')).toBeVisible();
+  const actions = partial.nextElementSibling;
+  if (!(actions instanceof HTMLElement)) throw new Error('The partial feed needs a recovery action group');
+  const retry = within(actions).getByRole('button', { name: m.library_follow_retry() });
+  await expect(retry).toBeEnabled();
+  return { canvas, results, retry };
+}
+
 export const PartialSources: Story = {
   render: () => <PageStory visitor="Signed In" path={pagePaths.home} homeFeedFixture="partial" />,
   play: async (context) => {
     await pageReady(context);
-    const canvas = within(context.canvasElement);
-    const partial = (await canvas.findByText(followingIssue())).closest('[role="status"]')!;
-    await expect(partial).toHaveAttribute('role', 'status');
-    const results = canvas.getByRole('region', { name: m.home_feed_discovery() });
-    await expect(results.querySelector('[data-feed-source="discovery"]')).toBeVisible();
-    const actions = partial.nextElementSibling as HTMLElement;
-    const retry = within(actions).getByRole('button', { name: m.library_follow_retry() });
-    await expect(retry).toBeEnabled();
+    await partialSourceActions(context.canvasElement);
   },
 };
 export const PartialSourcesRetryInteraction: Story = {
@@ -251,14 +355,7 @@ export const PartialSourcesRetryInteraction: Story = {
   render: () => <PageStory visitor="Signed In" path={pagePaths.home} homeFeedFixture="partial" />,
   play: async (context) => {
     await pageReady(context);
-    const canvas = within(context.canvasElement);
-    const partial = (await canvas.findByText(followingIssue())).closest('[role="status"]')!;
-    await expect(partial).toHaveAttribute('role', 'status');
-    const results = canvas.getByRole('region', { name: m.home_feed_discovery() });
-    await expect(results.querySelector('[data-feed-source="discovery"]')).toBeVisible();
-    const actions = partial.nextElementSibling as HTMLElement;
-    const retry = within(actions).getByRole('button', { name: m.library_follow_retry() });
-    await expect(retry).toBeEnabled();
+    const { canvas, results, retry } = await partialSourceActions(context.canvasElement);
     await userEvent.click(retry);
     await expect(results.querySelector('[data-feed-source="discovery"]')).toBeVisible();
     await expect(await canvas.findByText(followingIssue())).toBeVisible();
@@ -390,7 +487,7 @@ async function loadQuestionFilters(canvas: ReturnType<typeof within>) {
   await userEvent.click(await canvas.findByRole('button', { name: m.search_filters() }));
   const dialog = within(await canvas.findByRole('dialog', { name: m.home_filter_title() }));
   await userEvent.click(dialog.getByRole('button', { name: m.home_questions_load() }));
-  await expect(await dialog.findByRole('button', { name: m.home_questions_next() })).toBeEnabled();
+  await waitFor(() => expect(dialog.getByRole('button', { name: m.home_questions_next() })).toBeEnabled());
   return dialog;
 }
 
@@ -465,10 +562,7 @@ export const QuestionChoicesNextPage: Story = {
     await selectSharedOption(select, firstQuestion.label);
     await expect(await chip(firstQuestion.label)).toBeVisible();
     await userEvent.click(next);
-    await waitFor(() => {
-      expect(questions).toHaveAttribute('aria-busy', 'false');
-      expect(next).toBeDisabled();
-    });
+    await waitForLastQuestionPage(dialog);
     await expect(select).toHaveTextContent(firstQuestion.label);
     await expect(await chip(firstQuestion.label)).toBeVisible();
 
@@ -491,6 +585,14 @@ export const QuestionChoicesNextPage: Story = {
   },
 };
 
+async function waitForLastQuestionPage(dialog: ReturnType<typeof within>) {
+  const questions = dialog.getByRole('region', { name: m.home_question_label() });
+  await waitFor(() => {
+    expect(questions).toHaveAttribute('aria-busy', 'false');
+    expect(within(questions).getByRole('button', { name: m.home_questions_next() })).toBeDisabled();
+  });
+}
+
 export const QuestionChoicesSparseContinuation: Story = {
   parameters: {
     docs: {
@@ -509,8 +611,9 @@ export const QuestionChoicesSparseContinuation: Story = {
     const next = dialog.getByRole('button', { name: m.home_questions_next() });
     await expect(next).toBeEnabled();
     await userEvent.click(next);
+    await waitForLastQuestionPage(dialog);
     await userEvent.click(dialog.getByRole('combobox', { name: m.home_question_label() }));
-    await expect(await dialog.findByRole('option', { name: secondQuestion.label, exact: true })).toBeVisible();
+    await expect(await dialog.findByRole('option', { name: secondQuestion.label })).toBeVisible();
     await userEvent.keyboard('{Escape}');
   },
 };
@@ -534,12 +637,10 @@ export const QuestionChoicesSameInputRetry: Story = {
     await userEvent.click(dialog.getByRole('button', { name: m.home_questions_next() }));
     await expect(await dialog.findByText(m.home_questions_unavailable())).toBeVisible();
     await userEvent.click(dialog.getByRole('button', { name: m.home_questions_retry() }));
+    await waitForLastQuestionPage(dialog);
     await userEvent.click(select);
-    await expect(await dialog.findByRole('option', { name: secondQuestion.label, exact: true })).toBeVisible();
-    await expect(dialog.getByRole('option', { name: firstQuestion.label, exact: true })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    await expect(await dialog.findByRole('option', { name: secondQuestion.label })).toBeVisible();
+    await expect(dialog.getByRole('option', { name: firstQuestion.label })).toHaveAttribute('aria-selected', 'true');
     await userEvent.keyboard('{Escape}');
     await expect(select).toHaveTextContent(firstQuestion.label);
   },
@@ -564,9 +665,9 @@ export const QuestionChoicesRestart: Story = {
     await userEvent.click(dialog.getByRole('button', { name: m.home_questions_next() }));
     await expect(await dialog.findByText(m.home_questions_restart())).toBeVisible();
     await userEvent.click(dialog.getByRole('button', { name: m.home_questions_restart_action() }));
-    await expect(await dialog.findByRole('button', { name: m.home_questions_next() })).toBeEnabled();
+    await waitFor(() => expect(dialog.getByRole('button', { name: m.home_questions_next() })).toBeEnabled());
     await userEvent.click(select);
-    await expect(await dialog.findByRole('option', { name: firstQuestion.label, exact: true })).toHaveAttribute(
+    await expect(await dialog.findByRole('option', { name: firstQuestion.label })).toHaveAttribute(
       'aria-selected',
       'true',
     );

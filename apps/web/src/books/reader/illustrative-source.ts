@@ -135,6 +135,8 @@ function illustrativeBody(markdown: readonly string[], postId: string, revisionI
   return createIllustrativeBookBody(fromMarkdown(markdown.join('\n\n'), 'blocks'), postId, revisionId);
 }
 
+type IllustrativePostChapter = BookChapterAddress & { selection: { body: { postId: string } } };
+
 /** Review content is opt-in so existing regression operands and small fixtures stay unchanged. */
 export function createIllustrativeHostedBook(state: IllustrativeBookState = 'nested', review = false) {
   const ids = illustrativeBookIds;
@@ -409,14 +411,14 @@ export function createIllustrativeHostedBook(state: IllustrativeBookState = 'nes
     source,
     ready,
     contents,
-    async chapter(reused = false): Promise<BookChapterAddress> {
+    async chapter(reused = false): Promise<IllustrativePostChapter> {
       return {
         kind: 'chapter',
         publication: illustrativePublication,
         selection: { occurrenceId: reused ? ids.reused : ids.first, body: (await body).exact },
       };
     },
-    async nightChapter(): Promise<BookChapterAddress> {
+    async nightChapter(): Promise<IllustrativePostChapter> {
       const { nightExact } = await ready;
       return {
         kind: 'chapter',

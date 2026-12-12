@@ -272,7 +272,7 @@ test('keeps subtree counts, withholds a private target and its title, and insert
         body: fromPlainText('Other author private opening'),
         licence: 'MIT',
         subjectIds: [],
-        boardId: fixture.native.board.id,
+        placeId: fixture.native.realm.realmId,
         visibility: 'draft',
       },
       { other: true },

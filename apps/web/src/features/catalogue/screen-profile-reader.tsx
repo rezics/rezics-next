@@ -596,9 +596,23 @@ export function ScreenProfileReader({
   return (
     <article
       data-slot="screen-profile-reader"
-      className={compact ? 'min-w-0 space-y-8 sm:space-y-10' : 'min-w-0 space-y-6'}
+      className={
+        unsupportedCorrection
+          ? 'mx-auto w-full max-w-4xl min-w-0 space-y-5 px-4 py-5 sm:px-6 sm:py-8 [overflow-wrap:anywhere]'
+          : compact
+            ? 'min-w-0 space-y-8 sm:space-y-10'
+            : 'min-w-0 space-y-6'
+      }
     >
       <header className="min-w-0 space-y-2">
+        {unsupportedCorrection && publicRead && (
+          <h1
+            className="min-w-0 text-2xl font-semibold tracking-tight [overflow-wrap:anywhere] sm:text-3xl"
+            lang={pickText(publicRead.subject.labels, locale).lang ?? undefined}
+          >
+            {pickText(publicRead.subject.labels, locale).text || m.subject_value_unlabelled({}, o)}
+          </h1>
+        )}
         {visit.grain.text ? (
           <ContentItemHeading
             id="screen-profile-reader-heading"

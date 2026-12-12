@@ -17,7 +17,7 @@ function hostedSubjectCatalogueItemSchema() {
         revisionId: HostedIdSchema,
         kind: t.Literal('publication'),
         sourceRevisionId: nullableIdSchema(),
-        threadId: HostedIdSchema,
+        threadId: nullableIdSchema(),
         title: t.Optional(t.String({ maxLength: 512 })),
       },
       closed,

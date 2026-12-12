@@ -1,5 +1,5 @@
 import { canonicalLanguageKey, parseLanguagePreferences, MAX_LANGUAGE_PREFERENCES } from '@rezics/definitions/language';
-import type { BookChapterAddress, BookSelection } from './source';
+import type { BookBodySelection, BookChapterAddress, BookSelection } from './source';
 
 export const BOOK_LANGUAGE_PAGE_LIMIT = 20;
 export type BookLanguagePreference = Readonly<{
@@ -82,12 +82,25 @@ export function nativeBookPreference(preference: BookLanguagePreference | undefi
     : {};
 }
 
+type NativeBodySource = { targetDocumentId: string } | { targetPostId: string };
+export type NativeBodyTarget = NativeBodySource & { targetRevisionId: string; targetSha256: string };
+
+export function nativeBodySource(body: BookBodySelection): NativeBodySource {
+  return 'documentId' in body ? { targetDocumentId: body.documentId } : { targetPostId: body.postId };
+}
+
+export function nativeBodyTarget(body: BookBodySelection): NativeBodyTarget {
+  return {
+    ...nativeBodySource(body),
+    targetRevisionId: body.revisionId,
+    targetSha256: body.sha256,
+  };
+}
+
 /** A complete tuple always suppresses preference fallback, including the canonical unknown-language default. */
 export function nativeBookSelection(selection: BookSelection) {
   return {
     ...(selection.bodyLanguage ? { language: selection.bodyLanguage } : {}),
-    targetPostId: selection.body.postId,
-    targetRevisionId: selection.body.revisionId,
-    targetSha256: selection.body.sha256,
+    ...nativeBodyTarget(selection.body),
   };
 }

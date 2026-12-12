@@ -18,6 +18,7 @@ import type { CurationEditorTransport } from '../features/pages/curate-view-edit
 import recorded from '../kernel/recorded/subject.json';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { AppShell } from '../shell/shell';
 import { PatternStory } from './page';
 import { presentationViewNames } from '../features/pages/curate-view-editor';
 import { selectSharedOption } from './shared-select-interaction';
@@ -107,7 +108,7 @@ function Connected({
     <PatternStory visitor="Signed In" path="/curate/presentation">
       <QueryClientProvider client={client}>
         <PresentationPreviewContext.Provider value={{ read: async () => ({ ok: false, reason: 'unavailable' }) }}>
-          <div className="mx-auto max-w-6xl p-4 sm:p-8">
+          <AppShell>
             {admissionReplacement && (
               <Button
                 type="button"
@@ -129,7 +130,7 @@ function Connected({
               </Button>
             )}
             <CurationView initial={initial} transport={transport} />
-          </div>
+          </AppShell>
         </PresentationPreviewContext.Provider>
       </QueryClientProvider>
     </PatternStory>
@@ -152,7 +153,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 async function capture(canvasElement: HTMLElement) {
-  const panel = within(canvasElement).getByRole('region', { name: m.draft_preview_title() });
+  const panel = await within(canvasElement).findByRole('region', { name: m.draft_preview_title() });
   const controls = within(panel);
   await userEvent.type(controls.getByRole('textbox', { name: m.draft_preview_address() }), recorded.subject.id);
   await selectSharedOption(
@@ -163,11 +164,32 @@ async function capture(canvasElement: HTMLElement) {
   return controls;
 }
 export const CapturedCompanion: Story = {
+  tags: ['interaction'],
   render: () => <Connected />,
   play: async ({ canvasElement }) => {
     const controls = await capture(canvasElement);
     await expect(controls.getByText('Captured companion')).toBeVisible();
     await expect(within(canvasElement).getByRole('heading', { name: m.presentation_preview_title() })).toBeVisible();
+  },
+};
+export const PreviewAndReturn: Story = {
+  tags: ['interaction'],
+  render: () => <Connected />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const templates = await canvas.findByRole('region', { name: m.curation_templates() });
+    const preview = canvas.getByRole('region', { name: m.draft_preview_title() });
+    expect(templates.compareDocumentPosition(preview) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const jump = canvas.queryByRole('button', { name: m.draft_preview_title() });
+    if (jump) {
+      await userEvent.click(jump);
+      await expect(preview.parentElement).toHaveFocus();
+    }
+    const controls = await capture(canvasElement);
+    await userEvent.click(controls.getByRole('button', { name: m.draft_preview_return_editor() }));
+    await expect(templates).toHaveFocus();
+    await expect(canvas.getByRole('button', { name: m.curation_publish() })).toBeDisabled();
+    expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth);
   },
 };
 export const SourceFailureWithSibling: Story = {

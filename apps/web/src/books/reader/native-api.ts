@@ -2,6 +2,7 @@ import { canonicalLanguageKey } from '@rezics/definitions/language';
 import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';
 import { isPlatformClosedError } from '../../kernel/platform-closed';
+import { sameBookBody } from './source';
 
 /** Validate the third-party wire boundary against Content's installed response contract. */
 export const hostedId = v.pipe(
@@ -14,7 +15,34 @@ const language = v.pipe(
   v.check((value) => canonicalLanguageKey(value) === value),
 );
 const title = v.pipe(v.string(), v.minLength(1), v.maxLength(256));
-const target = v.strictObject({ threadId: hostedId, postId: hostedId, revisionId: hostedId, sha256: digest });
+const bodyRevision = { revisionId: hostedId, sha256: digest };
+export const hostedBodySchema = v.union([
+  v.strictObject({ postId: hostedId, ...bodyRevision }),
+  v.strictObject({ documentId: hostedId, ...bodyRevision }),
+]);
+export const hostedTargetSchema = v.union([
+  v.strictObject({ threadId: hostedId, postId: hostedId, ...bodyRevision }),
+  v.strictObject({ catalogueId: hostedId, documentId: hostedId, ...bodyRevision }),
+]);
+export type HostedTarget = v.InferOutput<typeof hostedTargetSchema>;
+
+export function chapterTargetInBook(target: HostedTarget, catalogueId: string): boolean {
+  return 'documentId' in target
+    ? target.catalogueId === catalogueId &&
+        target.documentId !== catalogueId &&
+        !('postId' in target || 'threadId' in target)
+    : !('catalogueId' in target);
+}
+
+export function sameHostedTarget(a: HostedTarget, b: HostedTarget) {
+  return (
+    sameBookBody(a, b) &&
+    ('documentId' in a
+      ? 'documentId' in b && a.catalogueId === b.catalogueId
+      : 'postId' in b && a.threadId === b.threadId)
+  );
+}
+
 const slot = {
   occurrenceId: hostedId,
   parentId: v.nullable(hostedId),
@@ -28,7 +56,7 @@ const occurrence = v.union([
     kind: v.literal('chapter'),
     availability: v.literal('available'),
     title,
-    target,
+    target: hostedTargetSchema,
     selectedLanguage: v.exactOptional(v.nullable(language)),
   }),
 ]);
@@ -87,13 +115,16 @@ export type HostedLanguagePage = {
   kind: 'structure' | 'publication';
   sourceRevisionId: string | null;
   occurrenceId: string;
-  items: { language: string; title: string; target: v.InferOutput<typeof target>; isDefault: boolean }[];
+  items: { language: string; title: string; target: HostedTarget; isDefault: boolean }[];
   nextCursor: string | null;
 };
 const languagesSchema = v.strictObject({
   ...revision,
   occurrenceId: hostedId,
-  items: v.pipe(v.array(v.strictObject({ language, title, target, isDefault: v.boolean() })), v.maxLength(20)),
+  items: v.pipe(
+    v.array(v.strictObject({ language, title, target: hostedTargetSchema, isDefault: v.boolean() })),
+    v.maxLength(20),
+  ),
   nextCursor: v.nullable(v.pipe(v.string(), v.maxLength(4096))),
 });
 const bodySchema = v.strictObject({ ...resolutionSchema.entries, selectedLanguage: v.nullable(language) });
@@ -110,6 +141,7 @@ export type HostedQuery = Readonly<{
   language?: string;
   preferredLanguages?: string;
   targetPostId?: string;
+  targetDocumentId?: string;
   targetRevisionId?: string;
   targetSha256?: string;
 }>;
@@ -162,17 +194,21 @@ export function createHostedCatalogueApi(
     const result = v.safeParse(revisionSchema, data);
     return result.success ? result.output : null;
   };
+  const validRow = (row: HostedOccurrence, catalogueId: string) =>
+    row.kind !== 'chapter' || row.availability !== 'available' || chapterTargetInBook(row.target, catalogueId);
   const decodePage = (data: unknown): HostedPage | null => {
     const result = v.safeParse(pageSchema, data);
-    return result.success ? result.output : null;
+    if (!result.success) return null;
+    const page = result.output;
+    return page.items.every((row) => validRow(row, page.catalogueId)) ? page : null;
   };
   const decodeMetadata = (data: unknown): HostedMetadata | null => {
     const result = v.safeParse(metadataSchema, data);
-    return result.success ? result.output : null;
+    return result.success && validRow(result.output.occurrence, result.output.catalogueId) ? result.output : null;
   };
   const decodeResolution = (data: unknown): HostedResolution | null => {
     const result = v.safeParse(resolutionSchema, data);
-    return result.success ? result.output : null;
+    return result.success && validRow(result.output.occurrence, result.output.catalogueId) ? result.output : null;
   };
   return {
     languages: (id, occurrenceId, query) =>
@@ -184,7 +220,9 @@ export function createHostedCatalogueApi(
             .languages.get({ ...options, query }),
         (data) => {
           const result = v.safeParse(languagesSchema, data);
-          return result.success ? result.output : null;
+          return result.success && result.output.items.every((row) => chapterTargetInBook(row.target, id))
+            ? result.output
+            : null;
         },
       ),
     body: (id, occurrenceId, query) =>
@@ -196,7 +234,7 @@ export function createHostedCatalogueApi(
             .body.get({ ...options, query }),
         (data) => {
           const result = v.safeParse(bodySchema, data);
-          return result.success ? result.output : null;
+          return result.success && validRow(result.output.occurrence, id) ? result.output : null;
         },
       ),
     catalogue: (id, query) => read(() => client.hostedCatalogues({ id }).get({ ...options, query }), decodeRevision),

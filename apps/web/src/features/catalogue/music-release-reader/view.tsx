@@ -1,7 +1,7 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { cn } from '@rezics/ui/utils';
-import { ContentItemFrame } from '@rezics/ui/content-item';
+import { MusicListingRow } from '../music-listing-row';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
 import { subjectHref } from '../../../subject/subject-href';
@@ -14,7 +14,7 @@ import type {
 } from '../../../subject/candidate-contract';
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
 
-import { MusicReleaseFacts, MusicReleaseOccurrenceFacts, MusicReleaseSlot } from './facts';
+import { MusicReleaseFacts, MusicReleaseOccurrenceFacts } from './facts';
 import { musicReleaseRoute, type MusicReleaseFocus, type MusicReleaseReturn } from './navigation';
 import {
   acceptMusicReleaseAddress,
@@ -174,7 +174,7 @@ export function MusicReleaseReader(props: Props) {
   const recover = async (event: MouseEvent<HTMLButtonElement>) => {
     if (activeRecovery.current || !props.recoverCurrentPage) return;
     const trigger = event.currentTarget;
-    const keyboard = event.detail === 0;
+    const keyboard = !event || event.detail === 0;
     const attempt: Recovery = { token: {}, source: props.source, descriptor, status: 'pending' };
     activeRecovery.current = attempt;
     setRecovery(attempt);
@@ -312,9 +312,6 @@ export function MusicReleaseWindow({
   const [selectedKey, setSelectedKey] = useState<string | null>(
     initialReturn ? musicReleaseOccurrenceKey(initialReturn) : null,
   );
-  const [disclosureKey, setDisclosureKey] = useState<string | null>(
-    initialReturn ? musicReleaseOccurrenceKey(initialReturn) : null,
-  );
   const [previousCount, setPreviousCount] = useState(0);
   const inspectionId = useId();
   const inspectionHeading = useRef<HTMLHeadingElement>(null);
@@ -393,7 +390,6 @@ export function MusicReleaseWindow({
       setPreviousCount(navigation.current.previous.length);
       // Keep an outstanding origin only for the connectedness check on return; never keep a prior row body.
       clearSelection();
-      setDisclosureKey(null);
       setPage(result);
       if (address.expectedRevision !== undefined && returnLocator) {
         const returned = result.rows.find(
@@ -402,7 +398,6 @@ export function MusicReleaseWindow({
         if (returned) {
           const key = musicReleaseOccurrenceKey(returned);
           setSelectedKey(key);
-          setDisclosureKey(key);
           keyboardSelection.current = true;
         }
       }
@@ -438,13 +433,14 @@ export function MusicReleaseWindow({
     (address: MusicReleaseAddress, intent: MusicReleaseWindowIntent) => (event: MouseEvent<HTMLButtonElement>) => {
       if (!busy) void read(address, intent, event.currentTarget, event.detail === 0);
     };
-  const closeInspection = (event: MouseEvent<HTMLButtonElement>) => {
+  const closeInspection = (event?: MouseEvent<HTMLButtonElement>) => {
     const opener = selectionOpener.current;
-    const keyboard = event.detail === 0;
+    const keyboard = !event || event.detail === 0;
     clearSelection();
     if (!keyboard || !current()) return;
     if (opener?.isConnected) opener.focus();
-    else if (document.activeElement === document.body || document.activeElement === event.currentTarget) focusHeading();
+    else if (document.activeElement === document.body || document.activeElement === event?.currentTarget || !event)
+      focusHeading();
   };
   useLayoutEffect(() => {
     if (selectedKey && keyboardSelection.current && current()) {
@@ -476,7 +472,10 @@ export function MusicReleaseWindow({
                 data-stream-key={stream.key}
                 aria-pressed={stream.key === page.stream?.key}
                 disabled={busy}
-                className={cn(buttonVariants({ variant: 'outline' }), action)}
+                className={cn(
+                  buttonVariants({ variant: stream.key === page.stream?.key ? 'secondary' : 'outline' }),
+                  action,
+                )}
                 onClick={request(musicReleaseFirstAddress(base, stream.key), 'start')}
               >
                 <span lang={stream.label.lang ?? undefined}>{stream.label.text || stream.property}</span>
@@ -499,7 +498,6 @@ export function MusicReleaseWindow({
             {page.rows.map((row, rowIndex) => {
               const key = musicReleaseOccurrenceKey(row);
               const summary = row.summary;
-              const type = summary ? page.types[summary.type] : undefined;
               const chosen = selectedKey === key;
               return (
                 <li
@@ -513,99 +511,68 @@ export function MusicReleaseWindow({
                       {m.music_release_withheld({}, o)}
                     </p>
                   ) : (
-                    <ContentItemFrame as="div" className="min-w-0 space-y-3 py-4">
-                      <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
-                        <p className="font-medium" lang={summary.label?.language}>
-                          {summary.label?.value || m.work_parts_unresolved({}, o)}
-                        </p>
-                        <p className="text-sm text-muted-foreground" lang={type?.lang ?? undefined}>
-                          {type?.text || m.work_parts_unresolved({}, o)}
-                        </p>
-                        <MusicReleaseSlot row={row} page={page} locale={locale} />
-                      </div>
-                      <details
-                        open={disclosureKey === key}
-                        onToggle={(event) => {
-                          const open = event.currentTarget.open;
-                          setDisclosureKey((currentKey) => (open ? key : currentKey === key ? null : currentKey));
-                          if (!open && selectedKey === key) clearSelection();
-                        }}
-                        className="min-w-0 border-t border-border pt-3"
-                      >
-                        <NativeDisclosureSummary className={`${action} cursor-pointer`}>
-                          {m.album_tracks_inspect({}, o)}
-                        </NativeDisclosureSummary>
-                        <div className="min-w-0 space-y-3 pt-4">
-                          <button
-                            type="button"
-                            className={cn(buttonVariants({ variant: chosen ? 'secondary' : 'outline' }), action)}
-                            disabled={busy}
-                            aria-pressed={chosen}
-                            aria-expanded={chosen}
-                            aria-controls={chosen ? inspectionId : undefined}
-                            onClick={(event) => {
-                              if (!current() || busy) return;
-                              selectionOpener.current = event.currentTarget;
-                              keyboardSelection.current = event.detail === 0;
-                              setDisclosureKey(key);
-                              setSelectedKey(key);
-                              if (chosen && event.detail === 0) inspectionHeading.current?.focus();
-                            }}
-                          >
-                            {m.music_release_inspect({}, o)}
-                            <span className="sr-only">
-                              {' · '}
-                              {summary.label?.value || m.work_parts_unresolved({}, o)}
-                            </span>
-                          </button>
-                          {chosen && selected ? (
-                            <section
-                              id={inspectionId}
-                              role="region"
-                              aria-labelledby={`${inspectionId}-heading`}
-                              data-slot="music-release-inspection"
-                              className="min-w-0 space-y-4 [overflow-wrap:anywhere]"
+                    <MusicListingRow
+                      kind="release"
+                      row={row}
+                      page={page}
+                      locale={locale}
+                      expanded={chosen}
+                      inspectionId={inspectionId}
+                      busy={busy}
+                      onClose={closeInspection}
+                      onInspect={(event) => {
+                        if (!current() || busy) return;
+                        selectionOpener.current = event.currentTarget;
+                        keyboardSelection.current = event.detail === 0;
+                        setSelectedKey(key);
+                      }}
+                    >
+                      {chosen && selected ? (
+                        <section
+                          id={inspectionId}
+                          role="region"
+                          aria-labelledby={`${inspectionId}-heading`}
+                          data-slot="music-release-inspection"
+                          className="my-3 min-w-0 space-y-4 border-s-2 border-border ps-4 [overflow-wrap:anywhere]"
+                        >
+                          <header className="flex min-w-0 flex-wrap items-start justify-between gap-3">
+                            <h3
+                              id={`${inspectionId}-heading`}
+                              ref={inspectionHeading}
+                              tabIndex={-1}
+                              data-holder={selected.holder}
+                              data-statement-id={selected.statementId}
+                              className="font-semibold"
                             >
-                              <header className="flex min-w-0 items-start justify-between gap-3">
-                                <h3
-                                  id={`${inspectionId}-heading`}
-                                  ref={inspectionHeading}
-                                  tabIndex={-1}
-                                  data-holder={selected.holder}
-                                  data-statement-id={selected.statementId}
-                                  className="font-semibold"
-                                >
-                                  {m.music_release_occurrence({}, o)}
-                                  {' · '}
-                                  <span lang={selected.summary?.label?.language}>
-                                    {selected.summary?.label?.value || m.work_parts_unresolved({}, o)}
-                                  </span>
-                                </h3>
-                                <button
-                                  type="button"
-                                  className={cn(buttonVariants({ variant: 'outline' }), action, 'shrink-0')}
-                                  onClick={closeInspection}
-                                >
-                                  {m.candidate_close({}, o)}
-                                </button>
-                              </header>
-                              <MusicReleaseOccurrenceFacts
-                                row={selected}
-                                page={page}
-                                locale={locale}
-                                realm={realm}
-                                current={currentReturn(page, {
-                                  holder: selected.holder,
-                                  statementId: selected.statementId,
-                                })}
-                                correction={correction}
-                                onNavigate={returnFocus}
-                              />
-                            </section>
-                          ) : null}
-                        </div>
-                      </details>
-                    </ContentItemFrame>
+                              {m.music_release_occurrence({}, o)}
+                              {' · '}
+                              <span lang={selected.summary?.label?.language}>
+                                {selected.summary?.label?.value || m.work_parts_unresolved({}, o)}
+                              </span>
+                            </h3>
+                            <button
+                              type="button"
+                              className={cn(buttonVariants({ variant: 'outline' }), action, 'shrink-0')}
+                              onClick={closeInspection}
+                            >
+                              {m.candidate_close({}, o)}
+                            </button>
+                          </header>
+                          <MusicReleaseOccurrenceFacts
+                            row={selected}
+                            page={page}
+                            locale={locale}
+                            realm={realm}
+                            current={currentReturn(page, {
+                              holder: selected.holder,
+                              statementId: selected.statementId,
+                            })}
+                            correction={correction}
+                            onNavigate={returnFocus}
+                          />
+                        </section>
+                      ) : null}
+                    </MusicListingRow>
                   )}
                 </li>
               );
@@ -688,42 +655,36 @@ function MusicReleaseWindowIdentity({
   const o = { locale: locale as never };
   if (!page.stream) return null;
   return (
-    <dl className="grid min-w-0 gap-3 sm:grid-cols-2 [overflow-wrap:anywhere]">
-      <div>
-        <dt className="text-sm text-muted-foreground">{m.music_release_edition({}, o)}</dt>
-        <dd lang={page.identity.label.lang ?? undefined}>{page.identity.label.text || page.identity.id}</dd>
-      </div>
-      <div>
-        <dt className="text-sm text-muted-foreground">{m.work_parts_relation({}, o)}</dt>
-        <dd>
-          <span lang={page.stream.label.lang ?? undefined}>{page.stream.label.text || page.stream.property}</span>
-          <span className="block text-sm text-muted-foreground">{page.stream.property}</span>
-          <span className="block text-sm">
-            {page.stream.direction === 'forward'
-              ? m.work_parts_order_forward({}, o)
-              : m.work_parts_order_inverse({}, o)}
-          </span>
-        </dd>
-      </div>
-      {page.count ? (
-        <div>
-          <dt className="text-sm text-muted-foreground">{m.music_release_supplied_count({}, o)}</dt>
-          <dd>
-            {m.work_parts_count(
-              {
-                accuracy: page.count.exact ? m.work_parts_exact({}, o) : m.work_parts_at_least({}, o),
-                count: page.count.value,
-              },
-              o,
-            )}
-          </dd>
-        </div>
-      ) : null}
-      <div>
-        <dt className="text-sm text-muted-foreground">{m.music_release_previous_windows({}, o)}</dt>
-        <dd>{previousCount}</dd>
-      </div>
-    </dl>
+    <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2 text-sm [overflow-wrap:anywhere]">
+      <p className="font-medium">
+        <span lang={page.stream.label.lang ?? undefined}>{page.stream.label.text || page.stream.property}</span>
+        {' · '}
+        {page.stream.direction === 'forward' ? m.music_release_forward({}, o) : m.music_release_inverse({}, o)}
+      </p>
+      {page.count && (
+        <p className="tabular-nums">
+          {m.work_parts_count(
+            {
+              accuracy: page.count.exact ? m.work_parts_exact({}, o) : m.work_parts_at_least({}, o),
+              count: page.count.value,
+            },
+            o,
+          )}
+        </p>
+      )}
+      <details className="text-muted-foreground">
+        <NativeDisclosureSummary className="cursor-pointer">
+          {m.catalogue_technical_details({}, o)}
+        </NativeDisclosureSummary>
+        <p>
+          {page.stream.property} ·{' '}
+          {page.stream.direction === 'forward' ? m.work_parts_order_forward({}, o) : m.work_parts_order_inverse({}, o)}
+        </p>
+        <p>
+          {m.music_release_previous_windows({}, o)} · {previousCount}
+        </p>
+      </details>
+    </div>
   );
 }
 

@@ -139,8 +139,11 @@ test('Home composes ordered ContentItems and keeps bounded filters accessible in
     expect(window.location.href).toBe(initialHref);
     const continued = page!.feedItems.find((item) => item.source === 'continue')!;
     const continuedRow = rows.find((row) => row.getAttribute('data-feed-id') === continued.id)!;
+    const progress = continueProgress(continued.continue.activeProgressSession);
+    expect(progress?.mode).toBe('completed_units');
+    expect(progress?.unit).toBe('chapter');
     expect(continuedRow.querySelector('[data-content-item-slot="state"]')?.textContent).toBe(
-      progressView(continueProgress(continued.continue.activeProgressSession), 'en')?.text,
+      `${progressView(progress, 'en')?.text} chapters`,
     );
     expect(continuedRow.querySelector('[data-content-item-slot="actions"] a')?.getAttribute('href')).toBe(
       homeFeedResume(continued, 'en'),

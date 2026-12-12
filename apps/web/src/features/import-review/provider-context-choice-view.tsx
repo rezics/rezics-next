@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { pickText } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel, FieldSet, FieldLegend } from '@rezics/ui/shadcn/field';
@@ -16,13 +17,11 @@ import { m } from '../../paraglide/messages.js';
 
 export function ProviderContextChoiceField({
   source,
-  value,
   locale,
   onChange,
   current = providerAlwaysCurrent,
 }: {
   source: ProviderContextSource;
-  value: ProviderContextChoice | null;
   locale: string;
   onChange: (choice: ProviderContextChoice | null) => void;
   current?: () => boolean;
@@ -35,6 +34,7 @@ export function ProviderContextChoiceField({
     'idle',
   );
   const [resolving, setResolving] = useState(false);
+  useLoadingFeedback(phase === 'loading');
   const sequence = useRef(0);
   const resolution = useRef(0);
   const generation = sequence.current;
@@ -102,11 +102,13 @@ export function ProviderContextChoiceField({
     }
   }
   return (
-    <FieldSet className="flex flex-col gap-3 sm:col-span-2" aria-busy={resolving || phase === 'loading'}>
-      <FieldLegend>{m.provider_scope_context({}, o)}</FieldLegend>
-      <p className="text-sm text-muted-foreground">{m.provider_scope_help({}, o)}</p>
+    <FieldSet
+      className="col-span-full flex min-w-0 flex-col gap-2 @min-[56rem]/queue:col-span-1"
+      aria-busy={resolving || phase === 'loading'}
+    >
+      <FieldLegend className="sr-only">{m.provider_scope_context({}, o)}</FieldLegend>
       <div className="flex flex-wrap items-end gap-2">
-        <Field className="min-w-0 flex-1" data-invalid={phase === 'query'}>
+        <Field className="min-w-0 flex-1 basis-40" data-invalid={phase === 'query'}>
           <FieldLabel htmlFor={id}>{m.provider_scope_search({}, o)}</FieldLabel>
           <Input
             id={id}
@@ -138,10 +140,14 @@ export function ProviderContextChoiceField({
           {m.prq_global({}, o)}
         </Button>
       </div>
-      <p id={`${id}-status`} role={phase === 'query' || phase === 'cursor' ? 'alert' : 'status'}>
+      <p className="text-sm text-muted-foreground">{m.provider_scope_help({}, o)}</p>
+      <p
+        className="empty:hidden"
+        id={`${id}-status`}
+        role={phase === 'query' || phase === 'cursor' ? 'alert' : 'status'}
+      >
         {message}
       </p>
-      {value && <p role="status">{m.provider_scope_selected({ label: value.label }, o)}</p>}
       {page && (
         <ContentItemFrame as="div" className="flex flex-col gap-2 p-3">
           {!page.contexts.length && (
@@ -151,28 +157,27 @@ export function ProviderContextChoiceField({
           )}
           <ul className="flex flex-col gap-2">
             {page.contexts.map((context) => (
-              <li key={context.id}>
-                <ContentItem
-                  title={pickText(context.labels, locale).text || m.provider_scope_unnamed({}, o)}
-                  headingLevel={3}
-                  actions={
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => {
-                        if (
-                          visit.live() &&
-                          generation === sequence.current &&
-                          page.contexts.some((entry) => entry.id === context.id)
-                        )
-                          void choose(context.id);
-                      }}
-                    >
-                      {m.provider_scope_choose({}, o)}
-                    </Button>
-                  }
-                />
-              </li>
+              <ContentItem
+                key={context.id}
+                title={pickText(context.labels, locale).text || m.provider_scope_unnamed({}, o)}
+                headingLevel={3}
+                actions={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      if (
+                        visit.live() &&
+                        generation === sequence.current &&
+                        page.contexts.some((entry) => entry.id === context.id)
+                      )
+                        void choose(context.id);
+                    }}
+                  >
+                    {m.provider_scope_choose({}, o)}
+                  </Button>
+                }
+              />
             ))}
           </ul>
           {page.next !== null && (

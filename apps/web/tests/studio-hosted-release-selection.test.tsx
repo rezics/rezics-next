@@ -91,7 +91,22 @@ function progress(
     candidateReady: false,
   };
 }
-function pages(): HostedOutlineWindowNative {
+const original: HostedOwnedBook = {
+  viewer: owner.viewer,
+  scope: owner.scope,
+  item: {
+    catalogueId: id(1),
+    threadId: null,
+    documentRevisionId: id(3),
+    headRevisionId: id(4),
+    publicationId: id(5),
+    title: 'Field notes',
+    visibility: 'published',
+    createdAt: owner.item.createdAt,
+  },
+};
+
+function pages(book: HostedOwnedBook = owner): HostedOutlineWindowNative {
   return {
     readOutlineWindow: mock(async ({ revision, cursor }) => ({
       ok: true,
@@ -129,7 +144,10 @@ function pages(): HostedOutlineWindowNative {
                   position: 2,
                   availability: 'available',
                   title: 'The quiet bay',
-                  target: { threadId: id(73), postId: id(74), revisionId: id(75), sha256: 'b'.repeat(64) },
+                  target:
+                    book.item.threadId === null
+                      ? { catalogueId: id(1), documentId: id(74), revisionId: id(75), sha256: 'b'.repeat(64) }
+                      : { threadId: id(73), postId: id(74), revisionId: id(75), sha256: 'b'.repeat(64) },
                 },
               ],
         nextCursor: cursor === null ? 'exact-page-two' : null,
@@ -145,7 +163,7 @@ test('author adds two exact pages, replays the identical lost batch and explicit
   let lost = false;
   const receipts = new Map<string, ReleaseProgress>();
   const native: ReleaseTransport = {
-    readOwn: mock(async () => ({ ok: true, value: owner })),
+    readOwn: mock(async () => ({ ok: true, value: original })),
     command: createReleaseCommand(
       createKernelClient('https://kernel.test', {
         fetch: (async (input, init) => {
@@ -184,9 +202,9 @@ test('author adds two exact pages, replays the identical lost batch and explicit
       }),
     ),
   };
-  const selectionNative = pages();
+  const selectionNative = pages(original);
   const visit = new HostedReleasePreparationVisit({
-    owner,
+    owner: original,
     source: session().source,
     csrfToken: 'csrf',
     locale: 'en',
@@ -258,9 +276,13 @@ test('author adds two exact pages, replays the identical lost batch and explicit
     expect(getByText(chapter.closest('li')!, 'fr')).toBeDefined();
     expect(getByText(chapter.closest('li')!, `Pinned version: ${id(72)}`)).toBeDefined();
     expect(getByText(unlabelled.closest('li')!, copy.unlabelledLanguage)).toBeDefined();
+    expect(getByText(chapter.closest('li')!, 'Post ID')).toBeDefined();
+    expect(getByText(unlabelled.closest('li')!, 'Manuscript ID')).toBeDefined();
+    expect(getByText(unlabelled.closest('li')!, id(74))).toBeDefined();
     expect(unavailable.getAttribute('aria-disabled')).toBe('true');
     expect(unavailable.closest('li')!.textContent).not.toContain(copy.defaultLanguage);
     await act(async () => user.click(chapter));
+    await act(async () => user.click(unlabelled));
     await act(async () => visit.freezeSelection());
     expect(calls).toHaveLength(3);
     await act(async () => {
@@ -269,18 +291,18 @@ test('author adds two exact pages, replays the identical lost batch and explicit
         expect(visit.snapshot()).toMatchObject({
           phase: 'selecting',
           selection: { occurrenceIds: [] },
-          progress: { stage: { inputCount: '2' } },
+          progress: { stage: { inputCount: '3' } },
         }),
       );
     });
-    expect(calls.at(-1)!.body.occurrenceIds).toEqual([id(61)]);
+    expect(calls.at(-1)!.body.occurrenceIds).toEqual([id(61), id(63)]);
     await act(async () => getByRole(container, 'button', { name: copy.freeze }).click());
     expect(calls.at(-1)!.url).toEndWith(':freezeSelection');
     expect(calls.at(-1)!.body).toEqual({});
     expect(visit.snapshot()).toMatchObject({ phase: 'paused', selection: null });
     expect(queryByRole(container, 'checkbox')).toBeNull();
     expect(queryByRole(container, 'button', { name: /publish|activate/i })).toBeNull();
-    expect(owner.item.publicationId).toBe(id(5));
+    expect(original.item.publicationId).toBe(id(5));
     expect(selectionNative.readOutlineWindow).toHaveBeenCalledWith(
       {
         revision: { catalogueId: id(1), revisionId: id(4), kind: 'structure', sourceRevisionId: null },
@@ -585,4 +607,27 @@ test('selection transport refuses wrong stage or mode and unacknowledged batches
   release({ ok: true, value: good });
   await appending;
   expect(visit.snapshot()).toEqual({ kind: 'ended', reason: 'session' });
+});
+
+test('resuming an original selection discards a replaced owner epoch before reading chapter names', async () => {
+  const selectionNative = pages(original);
+  const visit = new HostedReleasePreparationVisit({
+    owner: original,
+    source: session().source,
+    csrfToken: 'csrf',
+    locale: 'en',
+    stageId: id(40),
+    selectionNative,
+    native: {
+      readOwn: async () => ({ ok: true, value: { ...original, viewer: { ...original.viewer, authnEpoch: 3 } } }),
+      command: async () => ({ ok: true, value: progress(id(40)) }),
+    },
+  });
+  try {
+    await visit.readProgress();
+    expect(selectionNative.readOutlineWindow).not.toHaveBeenCalled();
+    expect(visit.snapshot()).toEqual({ kind: 'ended', reason: 'denied' });
+  } finally {
+    visit.dispose();
+  }
 });

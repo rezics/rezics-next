@@ -17,6 +17,7 @@
     "content.thread.owner": ["thread:read", "post:create", "media:create"],
     "content.thread.standing": ["post:create", "media:create", "reaction:set", "report:create"],
     "content.post.owner": ["post:read", "post:revise", "post:sell", "post:erase", "media:create"],
+    "content.manuscript.owner": ["manuscript:read", "manuscript:revise", "manuscript:erase"],
     "content.edition.owner": ["edition:read", "edition:sell", "edition:unpublish"],
     "content.knowledge_notebook.reader": ["knowledge_notebook:read"],
     "content.knowledge_notebook.editor": ["knowledge_notebook:read", "knowledge_notebook:revise"],
@@ -56,6 +57,10 @@
     "content.post": {
       "owner": "content.post.owner",
       "standing": ["content.post.standing"]
+    },
+    "content.manuscript": {
+      "owner": "content.manuscript.owner",
+      "standing": []
     },
     "content.edition": {
       "owner": "content.edition.owner",

@@ -2,7 +2,26 @@ import { Type, type Static } from 'typebox';
 
 const UUID = Type.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' });
 
+const manuscriptDecision = Type.Object(
+  {
+    targetKind: Type.Literal('manuscript'),
+    targetId: UUID,
+    securityRevision: Type.String({ pattern: '^[1-9][0-9]*$' }),
+  },
+  { additionalProperties: false },
+);
+
 export const MODERATION_EVENTS = {
+  'com.rezics.content.manuscript.restricted.v1': manuscriptDecision,
+  'com.rezics.content.manuscript.restored.v1': manuscriptDecision,
+  'com.rezics.content.manuscript.erasure-requested.v1': Type.Object(
+    { catalogueId: UUID, documentId: UUID },
+    { additionalProperties: false },
+  ),
+  'com.rezics.content.manuscript.erased.v1': Type.Object(
+    { catalogueId: UUID, documentId: UUID },
+    { additionalProperties: false },
+  ),
   'com.rezics.content.moderation.appeal-created.v1': Type.Object({ appealId: UUID }, { additionalProperties: false }),
   'com.rezics.content.moderation.appeal-resolved.v1': Type.Object({ appealId: UUID }, { additionalProperties: false }),
   'com.rezics.content.moderation.publication-signal-reviewed.v1': Type.Object(

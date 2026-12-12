@@ -5,6 +5,27 @@ revision still choose the chapter snapshots, translations, account and access. N
 and graph projections. Its independent Hosted Book remains the SDK and service reference.
 [Narrata integration contract](https://github.com/rezics/narrata/blob/f0db749c401842db5aa2e89da9ed540fece318b8/docs/integrations/rezics.md)
 
+## Reading and returning
+
+Interactive reading opens from a bound publication as a separate signed-in destination. The play URL carries
+the reader's bounded public selection for the return journey. Only the release enters playback admission.
+The chapter and Contents links rebuild local reader addresses for the same catalogue and release, preserving
+the exact body, selected language, branch window and admitted chooser or work return. Each visit checks access
+again. Direct play links without a chapter return to the release contents. Private blocks, session evidence and
+interactive saves stay out of these links. An older saved artifact does not rewrite the reading origin.
+
+A chapter label uses the [reader address](../books/reader/README.md#production-admission-and-links) for the
+source selected by current publication metadata. A manuscript returns through `bodyDocument` and a reused Post
+through `bodyPost`. For playback, fetch that same occurrence, language, source, revision and digest. If the body
+belongs to another catalogue or source, withhold it even when the bytes match.
+
+Keep the passage, its available decisions, disabled reasons, step controls and save result together. The story
+language changes the controller context independently of the interface language. Native passages use the same
+local display settings as the chapter reader. After a decision or checkout, bring the focused passage heading
+into view. My route and Full story map are optional disclosures. Mount only the selected map. My route requires
+a ready, confirmed save. Full story map requires the publisher's grant. Escape closes the map and returns focus
+to its opener. The Storm Ledger preview keeps its in-memory save separate from the confirmed map fixture.
+
 ## Storybook acceptance
 
 The Storm Ledger is a backend-free Harbor Lights story. Its atlas lets the reviewer drill from eight districts

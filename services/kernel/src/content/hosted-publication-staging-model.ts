@@ -91,12 +91,7 @@ export type HostedPublicationTargetObservation = Readonly<{
   observedAt: string;
 }>;
 export type HostedPublicationActivationTarget = HostedPublicationTargetObservation & Readonly<{ occurrenceId: string }>;
-export type HostedPublicationTargetCursor = Readonly<{
-  threadId: string;
-  postId: string;
-  revisionId: string;
-  sha256: string;
-}>;
+export type HostedPublicationTargetCursor = HostedChapterTarget;
 export type HostedPublicationStagingPage<T, C = string> = Readonly<{
   items: readonly T[];
   next: C | null;
