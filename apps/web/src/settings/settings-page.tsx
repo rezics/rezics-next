@@ -638,6 +638,8 @@ function SettingsSections({
         selected={selected}
         onSelect={selectSection}
         admission={collectionsAdmission}
+        personal={managedTarget === undefined && !managedSelectionUnavailable}
+        shelf={'preferences' in page}
       />
     </>
   );
