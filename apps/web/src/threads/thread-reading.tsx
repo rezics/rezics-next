@@ -286,13 +286,13 @@ export function ThreadReading({
   const postsRegion = useRef<HTMLElement>(null);
   const permalinkPage = useRef({ posts: posts.posts, threadId: thread.id, pageCurrent, isPageCallbackCurrent });
   permalinkPage.current = { posts: posts.posts, threadId: thread.id, pageCurrent, isPageCallbackCurrent };
+  const focusedLocation = useRef<string | undefined>(undefined);
   useEffect(() => {
     const current = permalinkPage.current;
-    if (
-      location.hash.replace(/^#/, '') === threadPostsHeadingId &&
-      current.pageCurrent &&
-      current.isPageCallbackCurrent()
-    ) {
+    const visit = JSON.stringify([location.state.__TSR_key, location.href]);
+    if (focusedLocation.current === visit || !current.pageCurrent || !current.isPageCallbackCurrent()) return;
+    focusedLocation.current = visit;
+    if (location.hash.replace(/^#/, '') === threadPostsHeadingId) {
       postsRegion.current?.focus({ preventScroll: true });
       postsRegion.current?.scrollIntoView?.({ block: 'start' });
       return;
@@ -308,7 +308,7 @@ export function ThreadReading({
       current.pageCurrent,
       current.isPageCallbackCurrent,
     );
-  }, [location]);
+  }, [location, pageCurrent, pageCallbackRevision]);
   const displayTitle = thread.title;
   function setPosts(update: (posts: ThreadReadingPage['posts']) => ThreadReadingPage['posts']) {
     setReading((current) => {
@@ -537,13 +537,24 @@ export function ThreadReading({
     pageCurrent && observationMatches && signedInViewer === page.viewerId ? signedInViewer : undefined;
   const answerSession = observation.read();
   const answerCsrf = authorErasureSessionIsReady(answerSession, answerViewer) ? answerSession.csrfToken : undefined;
-  const writeVisit = useMemo(() => ({}), [thread.id, location.href, readAuthority, observation, sessionRevision]);
+  const writeVisit = useMemo(
+    () => ({}),
+    [thread.id, location.pathname, location.searchStr, readAuthority, observation, sessionRevision],
+  );
   const currentWriteVisit = useRef(writeVisit);
   currentWriteVisit.current = writeVisit;
   const [replyFollowUp, setReplyFollowUp] = useState<object>();
   const [receipt, setReceipt] = useState<{ visit: object; viewer: string; postId: string }>();
   const createdId =
-    pageCurrent && observationMatches && receipt?.visit === writeVisit && receipt.viewer === currentPersonal?.viewerId
+    pageCurrent &&
+    observationMatches &&
+    session === 'signed-in' &&
+    receipt?.visit === writeVisit &&
+    receipt.viewer === readerSubject &&
+    receipt.viewer === signedInViewer &&
+    answerSession?.state === 'signed-in' &&
+    receipt.viewer === answerSession.subject &&
+    (page.viewerId === undefined || receipt.viewer === page.viewerId)
       ? receipt.postId
       : undefined;
   const createdRow = createdId ? replyParents.get(createdId) : undefined;
@@ -861,6 +872,45 @@ export function ThreadReading({
               />
             ) : null}
           </section>
+          {replyLink && createdId ? (
+            <div
+              role="status"
+              data-slot="thread-reply-receipt"
+              className="flex flex-wrap items-center gap-2 text-sm"
+            >
+              <a
+                href={replyLink}
+                className="inline-flex min-h-11 items-center text-primary underline underline-offset-4"
+                onClick={(event) => {
+                  if (!isPageCallbackCurrent() || observation.snapshot() !== sessionRevision) {
+                    event.preventDefault();
+                    return;
+                  }
+                  if (
+                    !onNextPage || event.defaultPrevented || event.button !== 0 ||
+                    event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
+                  )
+                    return;
+                  event.preventDefault();
+                  onNextPage(
+                    threadLocation(
+                      getLocale(),
+                      { id: thread.id, title: displayTitle },
+                      undefined,
+                      createdId,
+                      undefined,
+                      placeReturn,
+                      pollReturn,
+                      subjectReturn,
+                    ),
+                  );
+                }}
+              >
+                {m.thread_reply_view_sent()}
+              </a>
+              <CopyDiscussionLink href={replyLink} copyOnly />
+            </div>
+          ) : null}
           {composer.current ? (
             <section
               id="reply"
@@ -869,34 +919,6 @@ export function ThreadReading({
               hidden={!currentPersonal || !pageCurrent}
               inert={!currentPersonal || !pageCurrent}
             >
-              {replyLink && createdId ? (
-                <div
-                  role="status"
-                  data-slot="thread-reply-receipt"
-                  className="flex flex-wrap items-center gap-2 text-sm"
-                >
-                  <a
-                    href={replyLink}
-                    className="inline-flex min-h-11 items-center text-primary underline underline-offset-4"
-                    onClick={(event) => {
-                      if (!isPageCallbackCurrent() || observation.snapshot() !== sessionRevision) {
-                        event.preventDefault();
-                        return;
-                      }
-                      if (!onNextPage || event.defaultPrevented || event.button !== 0 ||
-                        event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-                      event.preventDefault();
-                      onNextPage(threadLocation(
-                        getLocale(), { id: thread.id, title: displayTitle }, undefined, createdId,
-                        undefined, placeReturn, pollReturn, subjectReturn,
-                      ));
-                    }}
-                  >
-                    {m.thread_reply_view_sent()}
-                  </a>
-                  <CopyDiscussionLink href={replyLink} copyOnly />
-                </div>
-              ) : null}
               <SlowModePortProvider port={publicationSlowMode}>
                 <ThreadReplyComposer
                   key={`${thread.id}:${composer.current.viewerId}`}
@@ -938,7 +960,7 @@ export function ThreadReading({
                   }}
                   onSuccess={(post) => {
                     if (currentWriteVisit.current !== writeVisit || post.threadId !== thread.id) return;
-                    if (currentPersonal && post.availability === 'available' && post.authorId === currentPersonal.viewerId)
+                    if (currentPersonal?.viewerId && post.availability === 'available' && post.authorId === currentPersonal.viewerId)
                       setReceipt({ visit: writeVisit, viewer: currentPersonal.viewerId, postId: post.id });
                     if (!isPageCallbackCurrent()) {
                       // A previous reply's refresh can replace the reader while this reply is in flight.

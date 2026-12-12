@@ -470,9 +470,13 @@ export function ThreadPage() {
     if (isCallbackCurrent()) setPostIds(page.posts.posts.map((post) => post.id));
   }, [page.posts, callbackRevision, caller?.connectionTicket]);
 
+  const restoredLocation = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (isCallbackCurrent() && !location.hash.replace(/^#/, '')) window.scrollTo?.(0, 0);
-  }, [location]);
+    const visit = JSON.stringify([location.state.__TSR_key, location.href]);
+    if (restoredLocation.current === visit || currentPageUnavailable || !isCallbackCurrent()) return;
+    restoredLocation.current = visit;
+    if (!location.hash.replace(/^#/, '')) window.scrollTo?.(0, 0);
+  }, [location, callbackRevision, currentPageUnavailable]);
 
   async function refreshThreadQueries() {
     if (!isCallbackCurrent()) throw new ThreadPageCallerRetired();
