@@ -178,11 +178,17 @@ export function ShelfSummaryNotice({ summary }: { summary: ShelfSummaryPresentat
   );
 }
 
-export function ShelfSummaryFirstUseLinks({ locale }: { locale: string }) {
+export function ShelfSummaryFirstUseLinks({
+  locale,
+  showGuidance = true,
+}: {
+  locale: string;
+  showGuidance?: boolean;
+}) {
   const messageLocale = locales.find((supported) => supported === locale) ?? getLocale();
   return (
     <div className="space-y-3">
-      <p>{m.library_summary_first_use_guidance({}, { locale: messageLocale })}</p>
+      {showGuidance ? <p>{m.library_summary_first_use_guidance({}, { locale: messageLocale })}</p> : null}
       <div className="flex flex-wrap justify-center gap-2">
         <a
           className={buttonVariants({ className: 'min-h-11 max-w-full whitespace-normal' })}
