@@ -9,6 +9,7 @@ import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { PageAuthors } from '../identity/read';
 import { Byline, fullDateTime } from './byline';
+import { useConversationRowControls } from './conversation-visibility';
 import { ExistingReviewNotice } from './write-prompts';
 import type { ThreadPost } from './reads';
 
@@ -47,6 +48,7 @@ export function RemovedPost({
   onRestore?: () => void;
   children?: ReactNode;
 }) {
+  const controls = useConversationRowControls();
   const authorId = 'authorId' in post ? post.authorId : undefined;
   const author = authorId === undefined ? undefined : authors?.[authorId];
   const erasedPost = post.availability === 'erased';
@@ -83,6 +85,7 @@ export function RemovedPost({
               />
             </div>
           ) : null}
+          {controls}
           {children}
           <Withheld shape="passage" labels={{ withheld: m.thread_post_withheld() }} />
           {owner && 'decisionId' in post && typeof post.decisionId === 'string' && post.decisionId ? (
@@ -107,6 +110,7 @@ export function RemovedPost({
         data-slot="content-item-frame"
         className="min-w-0 rounded-xl px-1 py-4 before:inset-0 sm:px-2 sm:py-5"
       >
+        {controls}
         {children}
         <div className="relative">
           <Tombstone

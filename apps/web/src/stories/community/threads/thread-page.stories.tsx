@@ -184,7 +184,16 @@ export const ResumeDraftInteraction: Story = {
     await waitFor(() => expect(editor).toHaveFocus());
     await userEvent.keyboard('I missed that pause until our second reading.');
     await userEvent.tab();
-    await userEvent.click(canvas.getByRole('link', { name: m.rw_discussion_last_reply() }));
+    const tools = within(canvasElement.querySelector<HTMLElement>('[data-slot="conversation-comments"]')!);
+    const search = tools.getByLabelText(m.gapreplysearch_title(), { selector: 'summary' });
+    await expect(search).toHaveTextContent(/^$/);
+    await userEvent.click(search);
+    const field = await tools.findByRole('searchbox', { name: m.gapreplysearch_field() });
+    await waitFor(() => expect(field).toHaveFocus());
+    await userEvent.keyboard('{Escape}');
+    await expect(search).toHaveFocus();
+    await userEvent.click(tools.getByLabelText(m.conversation_scope(), { selector: 'summary' }));
+    await userEvent.click(tools.getByRole('link', { name: m.rw_discussion_last_reply() }));
     await expect(canvasElement.querySelector(`#post-${conversationDiscussionReplies.at(-1)!.id}`)).toHaveFocus();
     await userEvent.click(canvas.getByRole('button', { name: m.conversation_write_reply() }));
     await waitFor(() => expect(editor).toHaveFocus());

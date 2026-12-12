@@ -22,6 +22,7 @@ const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query
 const { sessionQuery } = await import('../src/session/query');
 const { createReadingHistory } = await import('../src/shell/reading-history');
 const { ConversationBranches } = await import('../src/threads/conversation-branches');
+const { useConversationRowControls } = await import('../src/threads/conversation-visibility');
 const { OpeningPostReply, ReplyContext, ReplyParentReader } = await import('../src/threads/reply-context');
 const { ThreadReplyComposer } = await import('../src/threads/reply-context-composer');
 const { m } = await import('../src/paraglide/messages.js');
@@ -47,6 +48,9 @@ let root: ReturnType<typeof createRoot> | undefined;
 let queryClient: InstanceType<typeof QueryClient> | undefined;
 let readingHistory: ReturnType<typeof createReadingHistory> | undefined;
 let scope = {};
+function RowControls() {
+  return useConversationRowControls();
+}
 function Harness({ hash = '', reader }: { hash?: string; reader?: InstanceType<typeof ReplyParentReader> }) {
   const listRef = useRef<HTMLOListElement>(null);
   const [target, setTarget] = useState({ parentId: null as string | null, focusRequest: 0 });
@@ -63,6 +67,7 @@ function Harness({ hash = '', reader }: { hash?: string; reader?: InstanceType<t
         listRef={listRef}
         renderPost={(row) => (
           <li id={row.anchorId} tabIndex={-1}>
+            <RowControls />
             <ReplyContext parentId={row.parentId} parents={parents} reader={reader} />
             <textarea aria-label={`Local draft ${row.index}`} defaultValue="" />
             <OpeningPostReply
@@ -102,8 +107,11 @@ const paint = async (props: ComponentProps<typeof Harness> = {}) => {
   );
 };
 const row = (index: number) => host.querySelector<HTMLElement>(`[data-conversation-row="${index}"]`)!;
+const comments = () => host.querySelector<HTMLElement>('[data-slot="conversation-comments"]')!;
 const button = (container: HTMLElement, text: string) =>
-  [...container.querySelectorAll<HTMLButtonElement>('button')].find((item) => item.textContent?.trim() === text)!;
+  [...container.querySelectorAll<HTMLButtonElement>('button')].find(
+    (item) => (item.getAttribute('aria-label') ?? item.textContent?.trim()) === text,
+  )!;
 const click = (element: HTMLElement) => act(async () => element.click());
 afterEach(async () => {
   if (root) await act(async () => root!.unmount());
@@ -144,7 +152,7 @@ test('follow, exact Reply selection, local collapse and keyboard return retain o
   expect(composerContext.querySelector('a')?.getAttribute('href')).toBe(`#post-${id(4)}`);
   const path = row(3).querySelector<HTMLDetailsElement>('details')!;
   expect(path.open).toBe(false);
-  expect(path.querySelector('summary')?.textContent).toBe(m.conversation_reply_path());
+  expect(path.querySelector('summary')?.getAttribute('aria-label')).toBe(m.conversation_reply_path());
   await click(path.querySelector('summary')!);
   const follow = row(3).querySelector<HTMLAnchorElement>(`a[href="#post-${id(2)}"]`)!;
   follow.focus();
@@ -166,7 +174,7 @@ test('follow, exact Reply selection, local collapse and keyboard return retain o
   expect(navigation).not.toHaveBeenCalled();
   expect([...host.querySelectorAll('[data-conversation-row]')]).toEqual(ordered);
   expect(host.contains(composer)).toBe(true);
-  const collapse = button(row(0), m.thread_branch_collapse({ count: 2 }));
+  const collapse = button(comments(), m.thread_branch_collapse({ count: 2 }));
   await act(async () =>
     collapse.dispatchEvent(
       new browser.KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }) as unknown as KeyboardEvent,
@@ -190,7 +198,7 @@ test('external deep links reveal collapsed rows, modified parent clicks remain n
   await paint();
   const draft = row(3).querySelector('textarea')!;
   draft.value = 'Still mounted';
-  await click(button(row(0), m.thread_branch_collapse({ count: 2 })));
+  await click(button(comments(), m.thread_branch_collapse({ count: 2 })));
   await paint({ hash: `#post-${id(4)}` });
   expect(row(3).hidden).toBe(false);
   await click(row(3).querySelector<HTMLElement>('details summary')!);
@@ -344,9 +352,12 @@ test('page jumps reveal the first and last readable reply and keep the current c
   await paint();
   const draft = row(1).querySelector('textarea')!;
   draft.value = 'My reading notes';
+  expect(row(0).nextElementSibling).toBe(comments());
+  expect(comments().nextElementSibling).toBe(row(1));
+  await click(comments().querySelector('summary')!);
   const jumps = host.querySelectorAll<HTMLAnchorElement>('[data-slot="conversation-jumps"] a');
   expect([...jumps].map((link) => link.getAttribute('href'))).toEqual([`#post-${id(2)}`, `#post-${id(5)}`]);
-  await click(button(row(0), m.thread_branch_collapse({ count: 2 })));
+  await click(button(comments(), m.thread_branch_collapse({ count: 2 })));
   expect(row(1).hidden).toBe(true);
   await click(jumps[0]!);
   expect(row(1).hidden).toBe(false);

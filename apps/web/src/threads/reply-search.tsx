@@ -1,13 +1,15 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
+import { SearchIcon } from 'lucide-react';
 import { useCallback, useId, useLayoutEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { m } from '../paraglide/messages.js';
-import { ConversationInspection } from './conversation-presentation';
+import { ConversationTool } from './conversation-tool';
 import { readReplyPage, replySearchTerm } from './reply-search-page';
 import { ReplySearchResults, type ReplyPage, type ReplyPosition } from './reply-search-results';
 
 type Props = {
+  group: string;
   thread: { id: string; title: string | null };
   viewerId: string | null;
   locale: string;
@@ -21,7 +23,16 @@ const first: ReplyPosition = { cursor: null, previous: [] };
 const control = 'ui-control';
 
 /** One explicitly requested page. The parent keys the disclosure by conversation and reader visit. */
-export function ReplySearch({ thread, viewerId, locale, isCurrent, placeReturn, pollReturn, subjectReturn }: Props) {
+export function ReplySearch({
+  group,
+  thread,
+  viewerId,
+  locale,
+  isCurrent,
+  placeReturn,
+  pollReturn,
+  subjectReturn,
+}: Props) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const summary = useRef<HTMLParagraphElement>(null);
@@ -53,6 +64,9 @@ export function ReplySearch({ thread, viewerId, locale, isCurrent, placeReturn, 
     setDenied(true);
   }, [reset]);
 
+  useLayoutEffect(() => {
+    if (open && current.current()) input.current?.focus();
+  }, [open]);
   useLayoutEffect(() => {
     if (open && !denied && !isCurrent()) retire();
   });
@@ -106,9 +120,10 @@ export function ReplySearch({ thread, viewerId, locale, isCurrent, placeReturn, 
   }
 
   return (
-    <ConversationInspection
+    <ConversationTool
+      icon={SearchIcon}
       label={m.gapreplysearch_title()}
-      className="max-w-full open:basis-full"
+      group={group}
       onOpenChange={(value) => {
         reset('');
         setOpen(value);
@@ -118,9 +133,6 @@ export function ReplySearch({ thread, viewerId, locale, isCurrent, placeReturn, 
         <p role="alert">{m.gapreplysearch_denied()}</p>
       ) : open ? (
         <div className="min-w-0 space-y-2">
-          <p id={id + '-scope'} className="max-w-prose text-xs leading-relaxed text-muted-foreground">
-            {m.gapreplysearch_scope()}
-          </p>
           <form
             role="search"
             aria-label={m.gapreplysearch_title()}
@@ -133,11 +145,14 @@ export function ReplySearch({ thread, viewerId, locale, isCurrent, placeReturn, 
             }}
           >
             <Field className="min-w-0 flex-[1_1_14rem] gap-1">
-              <FieldLabel htmlFor={id}>{m.gapreplysearch_field()}</FieldLabel>
+              <FieldLabel className="sr-only" htmlFor={id}>
+                {m.gapreplysearch_field()}
+              </FieldLabel>
               <Input
                 ref={input}
                 id={id}
                 type="search"
+                placeholder={m.gapreplysearch_field()}
                 dir="auto"
                 autoComplete="off"
                 autoCorrect="off"
@@ -154,6 +169,9 @@ export function ReplySearch({ thread, viewerId, locale, isCurrent, placeReturn, 
               {m.search_submit()}
             </Button>
           </form>
+          <p id={id + '-scope'} className="max-w-prose text-xs leading-relaxed text-muted-foreground">
+            {m.gapreplysearch_scope()}
+          </p>
           <ReplySearchResults
             thread={thread}
             locale={locale}
@@ -169,6 +187,6 @@ export function ReplySearch({ thread, viewerId, locale, isCurrent, placeReturn, 
           />
         </div>
       ) : null}
-    </ConversationInspection>
+    </ConversationTool>
   );
 }
