@@ -41,7 +41,8 @@ import { ConfirmAction } from './confirm-action';
 import { ImportGame } from './create-instance';
 import { GameIcon, instanceMetadata } from './installed-games';
 import { GameArt } from './library-covers';
-import { LauncherMode, useOfflineMode } from './launcher-mode';
+import { CloudWorkspace } from './cloud-workspace';
+import { LauncherMode, useDeviceAccount, useOfflineMode } from './launcher-mode';
 import { OverlayControls, OverlayPreferencePanel } from './overlay-controls';
 import { OpenSourceGames, Packages } from './packages';
 import { ReleaseActivation } from './release-activation';
@@ -65,7 +66,7 @@ import './appearance.css';
 type GameNavigation = { panel: string; focusId?: string };
 
 type View =
-  | { type: 'library' }
+  | { type: 'library'; instanceId?: string }
   | { type: 'installed'; returnId?: string }
   | { type: 'open-source'; from?: Instance }
   | { type: 'extensions' }
@@ -78,6 +79,7 @@ type View =
 
 function Launcher({ account }: { account: ReactNode }) {
   const offline = useOfflineMode();
+  const accountId = useDeviceAccount();
   const [view, setView] = useState<View>({ type: 'installed' });
   const [paletteOpen, setPaletteOpen] = useState(false);
   if (offline && (view.type === 'library' || view.type === 'open-source')) setView({ type: 'installed' });
@@ -390,6 +392,17 @@ function Launcher({ account }: { account: ReactNode }) {
         ) : view.type === 'library' ? (
           <div className="stack">
             <h1>REZICS online</h1>
+            {accountId && (
+              <CloudWorkspace
+                key={JSON.stringify([accountId, view.instanceId])}
+                accountId={accountId}
+                api={api}
+                instances={instances}
+                initialId={view.instanceId}
+                openGame={openGame}
+                refresh={reloadInstances}
+              />
+            )}
             <OnlineSurface api={api}>
               <Button className="self-start" variant="outline" onClick={() => setView({ type: 'open-source' })}>
                 Open-source games
@@ -454,6 +467,7 @@ function Launcher({ account }: { account: ReactNode }) {
             openInstance={created}
             openPanel={openPanel}
             openArchive={openArchive}
+            openCloud={accountId ? () => setView({ type: 'library', instanceId: game.id }) : undefined}
             openCatalogue={() => setView({ type: 'open-source', from: game })}
             preparation={preparations.get(game.id)}
             preparingMinecraft={activePreparations.length > 0}
@@ -516,6 +530,7 @@ function Game({
   openInstance,
   openArchive,
   openCatalogue,
+  openCloud,
   preparation,
   preparingMinecraft,
   initialNavigation,
@@ -529,6 +544,7 @@ function Game({
   openInstance: (instance: Instance) => void;
   openArchive: () => void;
   openCatalogue: () => void;
+  openCloud: (() => void) | undefined;
   preparation: MinecraftPreparation | undefined;
   preparingMinecraft: boolean;
   initialNavigation: GameNavigation | undefined;
@@ -670,6 +686,9 @@ function Game({
           >
             <Heart fill={library.index.favorites.has(instance.id) ? 'currentColor' : 'none'} />
           </Button>
+          {openCloud && (
+            <Button variant="outline" size="sm" onClick={openCloud}>Profile and sync</Button>
+          )}
           <Button variant="outline" size="sm" onClick={() => library.setDialog({ type: 'manage', game: instance })}>
             <FolderKanban />
             Collections and cover

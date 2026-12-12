@@ -2,6 +2,7 @@ import { bundledPluginManifests, type BundledPluginId } from '@rezics/launcher-c
 import type { DesktopApi, DesktopRpc } from './desktop';
 
 export const hostDesktopCommands = [
+  'runCloudCommand',
   'readGameLibrary',
   'scanGameFolder',
   'scanSteamCovers',

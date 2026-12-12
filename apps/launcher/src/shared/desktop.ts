@@ -1,3 +1,4 @@
+import type { CloudBridge } from './cloud';
 import type {
   AutomaticBackupStatus,
   CatalogInstallPreview,
@@ -84,6 +85,7 @@ import type { VisualNovelJournalDesktopApi, VisualNovelCatalogDesktopApi } from 
 import type { LibraryDesktopApi, LibraryImportDesktopApi, MinecraftFolderDesktopApi } from '@rezics/launcher-contract';
 
 export type DesktopApi = WorkbenchDesktopApi &
+  CloudBridge &
   MarketplaceApi &
   RezicsShelfApi &
   LibraryDesktopApi &

@@ -1,3 +1,4 @@
+import { cloudRpc } from './cloud-rpc';
 import {
   bundledPluginManifests,
   isDestinationId,
@@ -125,7 +126,19 @@ export function createDesktopRpc(
   );
   const gameImport = libraryImportDesktop(core.libraryImport, pick, publishInstalled);
   const shelf = createRezicsShelf(shelfOptions, () => core.listInstances());
+  const cloud = cloudRpc({
+    core,
+    overlay,
+    tasks,
+    dataDir: shelfOptions.dataDir,
+    catalogUrl: shelfOptions.catalogUrl,
+    locale: shelfOptions.locale,
+    currentAccount: device.currentAccount,
+    authorize: device.authorize,
+    changed: publishInstalled,
+  });
   const host: HostRpcHandlers = {
+    runCloudCommand: cloud.runCloudCommand,
     ...shelf.handlers,
     ...gameImport.handlers,
     ...workbench.handlers,
@@ -297,7 +310,7 @@ export function createDesktopRpc(
       workbench.abandon();
       gameImport.abandonRendererRequests();
       for (const id of pluginIds) plugins[id].abandonRendererRequests?.();
-      return Promise.all([packageInstalls.abandon(), shelf.abandonRendererRequests()]).then(() => undefined);
+      return Promise.all([cloud.abandonRendererRequests(), packageInstalls.abandon(), shelf.abandonRendererRequests()]).then(() => undefined);
     },
   };
 }
