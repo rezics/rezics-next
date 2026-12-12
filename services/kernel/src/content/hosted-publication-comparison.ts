@@ -258,6 +258,7 @@ export async function readHostedPublicationComparison(
             },
             context,
             language,
+            owner.consents,
           )
         : null;
     const disclosedAfter =
@@ -276,7 +277,15 @@ export async function readHostedPublicationComparison(
       after: after as (Body & { title: string }) | null,
     });
   }
-  anchors.push((await owner.finish(requireCurrent)).anchor);
+  // A later row can outlive an earlier Post consent or manuscript. Close both sides of the
+  // comparison with the stage and opening, without changing the opaque raw-page continuation.
+  const targets: HostedChapterTarget[] = [];
+  for (const { before, after } of items) {
+    if (before) targets.push(before.target);
+    if (after) targets.push(after.target);
+  }
+  const final = await owner.finishChapters(targets, requireCurrent);
+  anchors.push(...final.anchors);
   const next = page.value.next;
   const nextCursor =
     next === null
@@ -294,7 +303,11 @@ export async function readHostedPublicationComparison(
       candidateGenerationId,
       expectedPublicationId,
       sourceRevisionId: owner.view.revisionId,
-      items,
+      items: items.map((item) =>
+        (item.before && !final.admits(item.before.target)) || (item.after && !final.admits(item.after.target))
+          ? { occurrenceId: item.occurrenceId, language: null, change: 'unavailable' as const, before: null, after: null }
+          : item,
+      ),
       nextCursor,
     },
   };

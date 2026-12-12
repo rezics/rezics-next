@@ -24,6 +24,7 @@ import { hostedOwnerBookHref } from './hosted-inventory';
 import { manuscriptNative } from './manuscript-actions';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { ManuscriptList, ManuscriptReadOnly, ManuscriptVersions } from './manuscript-editor-history';
+import { ManuscriptPaste } from './manuscript-editor-paste';
 import { ManuscriptSubjects } from './manuscript-editor-subjects';
 import { ManuscriptRecovery } from './manuscript-editor-recovery';
 import { manuscriptImagesAvailable, manuscriptUploader, useManuscriptImages } from './manuscript-editor-media';
@@ -393,6 +394,9 @@ function Editor({ visit, binding, selection, owner, onBack }: Props & { visit: M
             >
               {history ? workbenchCopy[locale].closeHistory : m.studio_workspace_versions({}, options)}
             </Button>
+            {currentDocument && !placementDirty && visit.canCopyVersion() ? (
+              <ManuscriptPaste key={saved.revisionId} visit={visit} state={state} locale={locale} />
+            ) : null}
             {owner && ((opening && state.acknowledged) || stale) ? <BookLinks owner={owner} locale={locale} /> : null}
           </div>
           {opening && state.acknowledged ? <p className="studio-help">{copy.reopen}</p> : null}

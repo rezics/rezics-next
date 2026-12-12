@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import { boundedReadWindow } from '../database/bounded-read-window.ts';
 import { routeOf } from '../route/route.ts';
+import type { AccessClient } from '../request/access.ts';
 import type { CursorBinding } from '../tokens/cursor.ts';
 import { readHostedReleaseCursor, writeHostedReleaseCursor } from './hosted-release-cursor.ts';
 import { hostedViewerKey } from './hosted-catalogue-subject-cursor.ts';
@@ -18,7 +19,10 @@ import {
   type HostedDependencies,
   type HostedChapterRole,
 } from './hosted-chapters-model.ts';
-import { resolveHostedOccurrenceMetadata, selectHostedCatalogue } from './hosted-chapters-reads.ts';
+import { readHostedOccurrenceSelection, selectHostedCatalogue } from './hosted-chapters-reads.ts';
+import { selectHostedChapterBody } from './hosted-chapter-languages.ts';
+import { closeHostedPostConsents, discloseHostedBookTargetMetadata } from './hosted-book-revision-disclosure.ts';
+import { validateHostedTarget } from './hosted-target.ts';
 import { prepareManuscriptTarget } from './manuscript-disclosure.ts';
 import { hostedCatalogue } from './hosted-chapters-store.ts';
 import { hasHostedReadingSubjectAssociation } from './hosted-reading-association.ts';
@@ -138,39 +142,44 @@ async function disclose(
 ) {
   const { catalogueId, revisionId, workId, editionId, language } = stream;
   try {
-    const result = await resolveHostedOccurrenceMetadata(
+    // Keep the selected occurrence's original consent beyond this metadata read.
+    const { selected, placement, anchor } = await readHostedOccurrenceSelection(
       deps,
       catalogueId,
       occurrenceId,
-      { kind: 'publication', revisionId, ...(language === null ? {} : { language }) },
+      { kind: 'publication', revisionId },
       context,
     );
-    const { occurrence } = result.value;
     if (
-      result.value.catalogueId !== catalogueId ||
-      result.value.revisionId !== revisionId ||
-      occurrence.occurrenceId !== occurrenceId ||
-      occurrence.availability !== 'available' ||
-      occurrence.kind !== 'chapter' ||
-      ('documentId' in occurrence.target &&
-        (occurrence.target.catalogueId !== catalogueId || occurrence.target.documentId === catalogueId)) ||
-      (language !== null && occurrence.selectedLanguage !== language)
+      selected.epoch !== stream.epoch ||
+      selected.view.catalogueId !== catalogueId ||
+      selected.view.revisionId !== revisionId ||
+      placement.occurrenceId !== occurrenceId ||
+      placement.kind !== 'chapter'
     )
       return null;
-    // The opening can remain public while a selected manuscript is restricted during other page reads.
+    const occurrence = await selectHostedChapterBody(
+      deps,
+      selected.view,
+      placement,
+      language === null ? {} : { language },
+      context,
+    );
+    if (!occurrence || (language !== null && occurrence.selectedLanguage !== language)) return null;
+    const { target, selectedLanguage } = occurrence;
+    validateHostedTarget(target, catalogueId);
+    const membership = { catalogueId, publicationId: revisionId, occurrenceId, sourceRevisionId: target.revisionId };
     const guard =
-      'documentId' in occurrence.target
-        ? await prepareManuscriptTarget(deps, occurrence.target, context, false, {
-            membership: {
-              catalogueId,
-              publicationId: revisionId,
-              occurrenceId,
-              sourceRevisionId: occurrence.target.revisionId,
-            },
-            language: occurrence.selectedLanguage ?? null,
-          })
+      'documentId' in target
+        ? await prepareManuscriptTarget(deps, target, context, false, { membership, language: selectedLanguage })
         : undefined;
     if (guard === null) return null;
+    const disclosed = guard
+      ? await guard.final()
+      : await discloseHostedBookTargetMetadata(deps, target, membership, context, selectedLanguage, selected.consents);
+    if (!disclosed) return null;
+    const final = await selected.finishChapters([target]);
+    if (!final.admits(target)) return null;
     const item: HostedChapterRelease = {
       workId,
       editionId,
@@ -179,7 +188,7 @@ async function disclose(
       occurrenceId,
       releasedAt,
       title: occurrence.title,
-      ...('chapterRole' in result && result.chapterRole !== undefined ? { chapterRole: result.chapterRole } : {}),
+      ...(occurrence.chapterRole !== undefined ? { chapterRole: occurrence.chapterRole } : {}),
       language: occurrence.selectedLanguage ?? null,
       ...('documentId' in occurrence.target
         ? { targetDocumentId: occurrence.target.documentId }
@@ -187,7 +196,13 @@ async function disclose(
       targetRevisionId: occurrence.target.revisionId,
       targetSha256: occurrence.target.sha256,
     };
-    return { item, anchors: result.anchors, guard };
+    return {
+      item,
+      anchors: [anchor, disclosed.anchor, ...final.anchors],
+      guard,
+      consents: selected.consents,
+      finish: selected.finish,
+    };
   } catch (error) {
     if (error instanceof ContentNotFoundError) return null;
     throw error;
@@ -196,13 +211,37 @@ async function disclose(
 
 type Disclosure = NonNullable<Awaited<ReturnType<typeof disclose>>>;
 
-async function finishDisclosure({ guard, item, anchors }: Disclosure, currentPublicationId = item.releaseRevisionId) {
-  if (!guard) return { item, anchors };
-  const current = await guard.final(async (client) => {
-    if ((await hostedCatalogue(client, item.catalogueId))?.publication_id !== currentPublicationId)
-      throw new ContentNotFoundError();
-  });
-  return current && { item, anchors: [...anchors, current.anchor] };
+async function finishDisclosure(current: Disclosure, original?: Disclosure | null) {
+  const { item, finish } = current;
+  const anchors = [...current.anchors];
+  try {
+    const requireCurrent = async (client: AccessClient) => {
+      if ((await hostedCatalogue(client, item.catalogueId))?.publication_id !== item.releaseRevisionId)
+        throw new ContentNotFoundError();
+    };
+    for (const entry of original ? [original, current] : [current]) {
+      if (!entry.guard) continue;
+      const closed = await entry.guard.final(requireCurrent);
+      if (!closed) return null;
+      anchors.push(closed.anchor);
+    }
+    // A correction may use a different Post. Both serial witnesses must still
+    // have their own original grants in the same current catalogue snapshot.
+    const consents = original ? new Map([...original.consents, ...current.consents]) : current.consents;
+    if (consents.size) {
+      const closed = await finish(async (client) => {
+        await requireCurrent(client);
+        const posts = await closeHostedPostConsents(client, item.catalogueId, consents);
+        if (posts.withheld.size) throw new ContentNotFoundError();
+        anchors.push(...posts.anchors);
+      });
+      anchors.push(closed.anchor);
+    }
+    return { item, anchors };
+  } catch (error) {
+    if (error instanceof ContentNotFoundError) return null;
+    throw error;
+  }
 }
 
 async function finishStream(deps: HostedDependencies, stream: Stream, context: ReadContext) {
@@ -269,8 +308,7 @@ export async function readHostedBookSerialStarts(
   await boundedReadWindow(witnesses, 4, async (witness) => {
     if (!witness) return;
     const { original, current, startedAt } = witness;
-    if (original && !(await finishDisclosure(original, current.item.releaseRevisionId))) return;
-    if (!(await finishDisclosure(current))) return;
+    if (!(await finishDisclosure(current, original))) return;
     starts.set(current.item.workId, { startedAt, startChapter: current.item });
   });
   return starts;

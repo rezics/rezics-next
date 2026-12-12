@@ -7,8 +7,8 @@ import { cn } from '@rezics/ui/utils';
 import { ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { useEffect, useId, useSyncExternalStore } from 'react';
 import { FeedRows } from '../../features/feed/feed-results';
-import { operationIsAdmitted, useOperationAdmission } from '../../kernel/exposure';
-import { viewerExposureLifetime, viewerExposureQuery, type ViewerExposure } from '../../kernel/viewer-exposure';
+import { useOperationAdmission } from '../../kernel/exposure';
+import { viewerExposureLifetime, viewerExposureQuery } from '../../kernel/viewer-exposure';
 import { FollowTargetControl } from '../../library/follow-target-control';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -24,6 +24,7 @@ import { useTagFilter } from './tag-filter';
 import { TagReference } from './tag-reference';
 import { TagDirectory, tagPaging } from './tag-directory';
 import { realmTagAddress, tagsHref, type RealmTagAddress } from './tag-address';
+import { hasTagAccess, useTagTrail } from './tag-trail';
 
 const standaloneSubscribe = () => () => {};
 const standaloneCurrent = () => true;
@@ -33,11 +34,13 @@ function TaggedDiscussions({
   selected,
   path,
   address,
+  previous,
   current,
 }: {
   selected: NonNullable<RealmThreadTagPage['selection']>;
   path: string;
   address: RealmTagAddress;
+  previous: string | undefined;
   current: () => boolean;
 }) {
   const locale = getLocale();
@@ -101,6 +104,16 @@ function TaggedDiscussions({
               {m.subject_discussion_first_page()}
             </a>
           ) : null}
+          {threadCursor && previous ? (
+            <a
+              className={tagPaging}
+              data-history-return-key="results-previous"
+              data-discovery-focus="results"
+              href={tagsHref(path, { ...first, threadCursor: previous })}
+            >
+              {m.rwtagprev_results()}
+            </a>
+          ) : null}
           {selected.nextThreadCursor ? (
             <a
               className={tagPaging}
@@ -150,7 +163,6 @@ export function RealmCommunityTags({ realm }: { realm: RealmHome }) {
     viewer?.subject,
     viewer?.id,
   ];
-  const exposureKey = viewerExposureQuery(viewer).queryKey;
 
   function current() {
     const observed = readers.getSnapshot();
@@ -164,15 +176,7 @@ export function RealmCommunityTags({ realm }: { realm: RealmHome }) {
       (lifetime && (!lifetime.current() || lifetime.admission.realmId !== realmId))
     )
       return false;
-    const exposure = client.getQueryState<ViewerExposure>(exposureKey);
-    return (
-      exposure?.status === 'success' &&
-      !exposure.isInvalidated &&
-      exposure.data?.subject === viewer.subject &&
-      exposure.data.state !== 'denied' &&
-      exposure.data.state !== 'unavailable' &&
-      operationIsAdmitted('realm.thread_tags', exposure.data.admitted)
-    );
+    return hasTagAccess(client, viewer);
   }
 
   const admitted = admission === 'available' && pageCurrent && current();
@@ -205,15 +209,26 @@ export function RealmCommunityTags({ realm }: { realm: RealmHome }) {
   }
 
   const page = enabled && loaded.isSuccess && !loaded.isFetching && result?.kind === 'ready' ? result.page : null;
+  const owner = JSON.stringify([realmId, path, locale, viewer?.subject, viewer?.id]);
+  const closed = admission === 'denied' || admission === 'unavailable' || !!address.expired;
   const navigation = useDiscoveryNavigation(
-    JSON.stringify([realmId, locale, viewer?.subject, viewer?.id]),
+    owner,
     resultCurrent,
-    admission === 'denied' ||
-      admission === 'unavailable' ||
-      !!address.expired ||
-      (enabled && !loaded.isPending && !loaded.isFetching),
+    closed || (enabled && !loaded.isPending && !loaded.isFetching),
     'tags',
   );
+  const trail = useTagTrail({
+    client,
+    router,
+    reader: viewer,
+    owner,
+    path,
+    address,
+    page,
+    retired: closed || result?.kind === 'stale' || result?.kind === 'denied',
+    current: resultCurrent,
+    visit: navigation.visit,
+  });
   if (page) {
     return (
       <div key={state.__TSR_key} ref={navigation.root} className="@container/discovery min-w-0">
@@ -224,15 +239,9 @@ export function RealmCommunityTags({ realm }: { realm: RealmHome }) {
           )}
           onClick={(event) => {
             const link = event.target instanceof Element ? event.target.closest('a[aria-current="true"]') : null;
-            if (
-              link?.getAttribute('data-discovery-focus') !== 'results' ||
-              event.button !== 0 ||
-              event.metaKey ||
-              event.ctrlKey ||
-              event.shiftKey ||
-              event.altKey
-            )
+            if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
               return navigation.visit(event);
+            if (link?.getAttribute('data-discovery-focus') !== 'results') return trail.follow(event);
             // The current tag already points at this window. Jump without adding a duplicate history entry.
             event.preventDefault();
             if (resultCurrent()) {
@@ -256,7 +265,13 @@ export function RealmCommunityTags({ realm }: { realm: RealmHome }) {
                 {m.rw_discovery_qa_back()}
               </a>
               {page.selection ? (
-                <TaggedDiscussions selected={page.selection} path={path} address={address} current={resultCurrent} />
+                <TaggedDiscussions
+                  selected={page.selection}
+                  path={path}
+                  address={address}
+                  previous={trail.previousResults}
+                  current={resultCurrent}
+                />
               ) : (
                 <p
                   role="status"
@@ -269,7 +284,14 @@ export function RealmCommunityTags({ realm }: { realm: RealmHome }) {
               )}
             </div>
           ) : null}
-          <TagDirectory page={page} path={path} address={address} locale={locale} current={resultCurrent} />
+          <TagDirectory
+            page={page}
+            path={path}
+            address={address}
+            locale={locale}
+            previous={trail.previousTags}
+            current={resultCurrent}
+          />
         </div>
       </div>
     );

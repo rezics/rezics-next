@@ -68,11 +68,16 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-async function pageMarkup(client: QueryClient, requestSession?: Session, path = '/fr/settings?from=account#display') {
+async function pageMarkup(
+  client: QueryClient,
+  requestSession?: Session,
+  path = '/fr/settings?from=account#display',
+  page: PageProps['page'] = prepared,
+) {
   const root = createRootRoute({
     component: () =>
       createElement(SettingsPageView, {
-        page: prepared,
+        page,
         csrfToken: 'ignored-prop',
         content: settingsContent,
         ...(requestSession ? { requestSession } : {}),
@@ -139,6 +144,7 @@ function expectLocalControls(html: string) {
 }
 
 const noPrivateSections = (html: string) => {
+  expect(html).not.toContain('data-slot="settings-viewer"');
   expect(html).not.toMatch(/id="(?:reading|notifications|privacy|verification|profile|public-activity)"/);
   expect(html).not.toMatch(/name="(?:csrf_token|expectedVersion|idempotencyKey)"/);
   expect(html).not.toContain('/auth/sign-out');
@@ -525,6 +531,51 @@ test('a settled signed-out request ignores cached identity and private loader da
         .getAll()
         .map((query) => query.queryKey),
     ).toEqual([sessionQuery.queryKey]);
+    expect(client.isFetching()).toBe(0);
+  } finally {
+    client.clear();
+  }
+});
+
+test('the Settings header identifies only its current viewer and keeps the exact account ID in a disclosure', async () => {
+  const client = new QueryClient();
+  const before = requests;
+  const accountId = '019a0000-0000-7000-8000-00001234abcd';
+  const target = '019a0000-0000-7000-8000-000000000002';
+  const session = { state: 'signed-in' as const, subject: accountId, csrfToken: 'current-token' };
+  const page = { ...prepared, accountId, csrfToken: session.csrfToken };
+  const renameAccount = { accountId, available: true, handle: 'avery', href: 'https://auth.test/account/rename' };
+  const path = `/fr/settings?managedAccount=${target}#account`;
+  client.setQueryData(sessionQuery.queryKey, session);
+  try {
+    const personal = parsed(await pageMarkup(client, session, path, { ...page, renameAccount }));
+    const identity = personal.querySelector('header details[data-slot="settings-viewer"]')!;
+    expect(personal.querySelector('h1')?.textContent).toBe(m.settings_heading());
+    expect(identity.hasAttribute('open')).toBe(false);
+    expect(identity.querySelector('summary bdi')?.textContent).toBe('@avery');
+    expect(identity.querySelector('summary')?.textContent).toContain(m.lifecycle_account_id());
+    expect(identity.querySelector('summary')?.textContent).not.toContain(accountId);
+    expect(identity.querySelector('a')).toBeNull();
+    expect(identity.textContent).not.toContain(target);
+    const field = identity.querySelector('textarea')!;
+    expect(field.hasAttribute('readonly')).toBe(true);
+    expect(field.getAttribute('aria-label')).toBe(m.rm_admit_my_account_id());
+    expect(field.textContent).toBe(accountId);
+
+    for (const context of [null, { ...renameAccount, handle: null }, { ...renameAccount, accountId: target }]) {
+      const result = parsed(await pageMarkup(client, session, path, { ...page, renameAccount: context }));
+      const fallback = result.querySelector('[data-slot="settings-viewer"]')!;
+      expect(fallback.querySelector('summary bdi')?.textContent).toBe('…1234abcd');
+      expect(fallback.textContent).not.toContain('@avery');
+      expect(fallback.querySelector('textarea')?.textContent).toBe(accountId);
+    }
+
+    const replacement = { ...session, subject: target };
+    client.setQueryData(sessionQuery.queryKey, replacement);
+    const retired = await pageMarkup(client, replacement, path, { ...page, renameAccount });
+    noPrivateSections(retired);
+    expect(retired).not.toContain('@avery');
+    expect(requests).toBe(before);
     expect(client.isFetching()).toBe(0);
   } finally {
     client.clear();

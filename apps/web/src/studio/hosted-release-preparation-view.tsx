@@ -2,6 +2,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
+import { hostedOwnerBookHref } from './hosted-inventory';
 import { releaseSelectionCopy } from './hosted-release-selection-copy';
 import { HostedReleaseSelectionView } from './hosted-release-selection-view';
 import { releaseCopy } from './hosted-release-preparation-copy';
@@ -16,8 +17,10 @@ export function HostedReleasePreparationView({
   visit,
   locale,
   activation,
+  resumeStageId,
 }: {
   visit: HostedReleasePreparationVisit;
+  resumeStageId?: string | null;
   locale: Locale;
   activation?: HostedReleaseActivationBinding;
 }) {
@@ -116,6 +119,16 @@ export function HostedReleasePreparationView({
           <p className="studio-help max-w-prose text-pretty">{selectionCopy.languageScope}</p>
         ) : null}
         <p className="text-xl font-semibold">{review?.title ?? owner.item.title}</p>
+        {activation && resumeStageId && state.phase === 'review' && !state.stageId && !state.busy ? (
+          <a
+            className="studio-skip inline-flex items-center"
+            href={localizeHref(`${hostedOwnerBookHref(owner.item, owner.viewer)}&prepare=1&stageId=${resumeStageId}`, {
+              locale,
+            })}
+          >
+            {copy.resume} · {copy.progress}
+          </a>
+        ) : null}
       </header>
       {version ? (
         <section className="space-y-3">

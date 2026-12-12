@@ -15,6 +15,7 @@ import { ListRow } from '@rezics/ui/list-row';
 import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
 import type { SettingsOperationAdmission } from './ports/shell';
+import { useSectionFinder } from './section-finder';
 import type { DraftKind, SettingsNavigationDrafts } from './reading-navigation';
 
 const destinations = {
@@ -142,13 +143,19 @@ export function SectionsNavigation({
   sections,
   admission = 'unknown',
   selected = 'reading',
+  personal = false,
+  shelf = false,
   onSelect,
 }: {
   sections: readonly SettingsSection[];
   admission?: SettingsOperationAdmission;
   selected?: SectionId;
+  personal?: boolean;
+  shelf?: boolean;
   onSelect?: (id: SectionId, event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
+  const finder = useSectionFinder(sections, { personal, shelf });
+  const first = finder.matches.keys().next().value;
   const groups: Record<Group, string> = {
     preferences: m.rw_settings_preferences(),
     updates: m.rw_settings_updates(),
@@ -157,8 +164,9 @@ export function SectionsNavigation({
   };
   return (
     <div data-settings-sections className="min-w-0 space-y-4">
+      {finder.control}
       {Object.entries(groups).map(([group, label]) => {
-        const rows = sections.filter(({ id }) => destinations[id].group === group);
+        const rows = sections.filter(({ id }) => destinations[id].group === group && finder.matches.has(id));
         if (!rows.length) return null;
         return (
           <div key={group}>
@@ -166,12 +174,18 @@ export function SectionsNavigation({
             <ul aria-label={label}>
               {rows.map(({ id, label, status }) => {
                 const Icon = destinations[id].icon;
+                const hint = finder.matches.get(id);
                 return (
                   <ListRow key={id}>
                     <a
+                      ref={id === first ? finder.first : undefined}
                       href={`#${id}`}
                       aria-current={selected === id ? 'location' : undefined}
-                      onClick={(event) => onSelect?.(id, event)}
+                      onClick={(event) => {
+                        onSelect?.(id, event);
+                        if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey)
+                          finder.reset();
+                      }}
                       className={cn(
                         'flex min-h-11 min-w-0 items-center gap-2.5 rounded-lg px-2 py-2 text-start text-sm wrap-anywhere focus-visible:outline-2 focus-visible:outline-ring',
                         'aria-[current=location]:bg-primary/10 aria-[current=location]:font-semibold aria-[current=location]:text-primary',
@@ -180,6 +194,7 @@ export function SectionsNavigation({
                       <Icon className="size-4 shrink-0" aria-hidden="true" />
                       <span className="min-w-0">
                         {label}
+                        {hint ? <span className="block text-xs font-normal text-muted-foreground">{hint}</span> : null}
                         {status ? <span className="block text-xs font-normal">{status}</span> : null}
                       </span>
                     </a>
@@ -187,7 +202,7 @@ export function SectionsNavigation({
                 );
               })}
             </ul>
-            {group === 'visibility' && admission !== 'available' ? (
+            {!finder.searching && group === 'visibility' && admission !== 'available' ? (
               <p role="status" className="px-2 pt-1 text-xs wrap-anywhere text-muted-foreground">
                 {m.settings_privacy_heading()} ·{' '}
                 {admission === 'unknown'

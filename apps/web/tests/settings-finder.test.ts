@@ -1,0 +1,37 @@
+import { expect, test } from 'bun:test';
+import { m } from '../src/paraglide/messages.js';
+import { matchingSections } from '../src/settings/section-finder';
+import { settingsSections } from '../src/settings/sections-navigation';
+
+const personal = { personal: true, shelf: true };
+const full = settingsSections({ notifications: true, collections: true, verification: true });
+
+test('localized labels find the owning settings panel, retaining its ordinary order', () => {
+  expect([...matchingSections(full, '   ', personal).keys()]).toEqual(full.map(({ id }) => id));
+  const avatar = m.settings_profile_avatar();
+  expect(matchingSections(full, '  ' + avatar.toUpperCase() + '  ', personal).get('profile')).toBe(avatar);
+  expect(matchingSections(full, m.shell_contrast(), personal).has('display')).toBe(true);
+  expect(matchingSections(full, m.editor_preferences_heading(), personal).has('display')).toBe(true);
+  expect(matchingSections(full, m.settings_muted_discussions_heading(), personal).has('watches')).toBe(true);
+  expect(matchingSections(full, m.account_security_settings(), personal).has('account')).toBe(true);
+});
+
+test('unavailable sections and personal-only actions supply no additional search targets', () => {
+  const limited = settingsSections({
+    notifications: false,
+    collections: false,
+    verification: false,
+    readingState: 'closed',
+  });
+  for (const [section, label] of [
+    ['privacy', m.settings_privacy_heading()],
+    ['verification', m.settings_verification_heading()],
+    ['notifications', m.settings_notifications_heading()],
+    ['reading', m.settings_spoiler_legend()],
+  ] as const)
+    expect(matchingSections(limited, label, personal).has(section)).toBe(false);
+  const managed = { personal: false, shelf: false };
+  expect(matchingSections(limited, m.account_sign_out(), managed).has('account')).toBe(false);
+  expect(matchingSections(limited, m.settings_shelf_heading(), managed).has('display')).toBe(false);
+  expect(matchingSections(limited, m.settings_account_heading(), managed).has('account')).toBe(true);
+});

@@ -4,6 +4,7 @@ import type { Locale } from '../paraglide/runtime.js';
 import type { EditableHostedChapter } from './hosted-draft-points';
 import { releaseSelectionCopy } from './hosted-release-selection-copy';
 import { useManuscriptImages } from './manuscript-editor-media';
+import { ManuscriptSubjects } from './manuscript-editor-subjects';
 import type { PointManuscript, PointVersion } from './hosted-draft-point-version';
 
 export function HostedPointOccurrence({ item, locale }: { item: EditableHostedChapter['item']; locale: Locale }) {
@@ -80,6 +81,19 @@ export function HostedPointVersion({ version, locale, current }: Props) {
           <>
             <dt>{m.studio_account_review_licence({}, options)}</dt>
             <dd>{version.view.licence}</dd>
+            <dt>{m.own_drafts_subjects({}, options)}</dt>
+            <dd className="min-w-0">
+              {version.view.subjectIds.length ? (
+                <ManuscriptSubjects
+                  key={JSON.stringify([version.viewer, version.exact, locale])}
+                  subjectIds={version.view.subjectIds}
+                  locale={locale}
+                  current={current}
+                />
+              ) : (
+                m.studio_book_history_none({}, options)
+              )}
+            </dd>
           </>
         ) : null}
       </dl>

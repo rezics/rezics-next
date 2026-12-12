@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
 import { useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -9,6 +10,7 @@ import { readerSessionSource, useReaderVisit } from '../../reader/lifetime';
 import { AnonymousSessionContext, sessionQuery, useSession } from '../../session/query';
 import { NativeDocumentImage } from '../../threads/document-media-image';
 import { hostedBookHref } from './address';
+import { followOpeningReturn } from './chapter-return';
 import type { BookCatalogueReturn } from './catalogue-navigation';
 import type { HostedBookViewer } from './native-read';
 import { OpeningContents } from './opening-contents';
@@ -153,6 +155,7 @@ export function PublicBookOpening({
   locale,
   origin,
 }: OpeningProps & { origin?: OpeningOrigin | undefined }) {
+  const router = useRouter({ warn: false });
   const client = useQueryClient();
   const session = readerSessionSource(client);
   const anonymous = useContext(AnonymousSessionContext);
@@ -196,6 +199,7 @@ export function PublicBookOpening({
             className={backClass}
             onClick={(event) => {
               if (!isCurrent()) event.preventDefault();
+              else followOpeningReturn(router, event);
             }}
           >
             <ArrowLeft aria-hidden="true" className="size-4" />

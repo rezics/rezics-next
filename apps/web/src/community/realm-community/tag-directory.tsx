@@ -2,7 +2,7 @@ import type { RealmThreadTagPage } from '@rezics/client';
 import { ListRow } from '@rezics/ui/list-row';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
-import { ArrowRight, ChevronsLeft, Hash, Search } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronsLeft, Hash, Search } from 'lucide-react';
 import { useId } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { useTagLookup } from './tag-concept-lookup';
@@ -18,6 +18,7 @@ type DirectoryProps = {
   path: string;
   address: RealmTagAddress;
   locale: string;
+  previous?: string | undefined;
   current: () => boolean;
 };
 
@@ -26,7 +27,7 @@ export function TagDirectory(props: DirectoryProps) {
   return <DirectoryWindow key={windowKey} {...props} />;
 }
 
-function DirectoryWindow({ page, path, address, locale, current }: DirectoryProps) {
+function DirectoryWindow({ page, path, address, locale, previous, current }: DirectoryProps) {
   const heading = useId();
   const scope = useId();
   const numbers = new Intl.NumberFormat(locale);
@@ -169,6 +170,17 @@ function DirectoryWindow({ page, path, address, locale, current }: DirectoryProp
             >
               <ChevronsLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
               {m.rw_discovery_qa_first()}
+            </a>
+          ) : null}
+          {tagCursor && previous ? (
+            <a
+              className={tagPaging}
+              data-history-return-key="tags-previous"
+              data-discovery-focus="tags"
+              href={tagsHref(path, { ...selection, tagCursor: previous })}
+            >
+              <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
+              {m.rwtagprev_tags()}
             </a>
           ) : null}
           {page.nextTagCursor ? (

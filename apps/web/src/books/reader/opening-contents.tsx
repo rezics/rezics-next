@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { hostedBookHref } from './address';
 import type { HostedBookViewer } from './native-read';
-import { readOpeningContents } from './opening-contents-read';
+import { readOpeningContents, type OpeningContentsResult } from './opening-contents-read';
 
 export function OpeningContents({
   catalogueId,
@@ -25,21 +25,46 @@ export function OpeningContents({
     () => ({ data: { catalogueId, revisionId, viewer, locale }, isCurrent }),
     [catalogueId, revisionId, viewer, locale, isCurrent],
   );
-  const [link, setLink] = useState<{ request: typeof request; release: string }>();
+  const [attempt, setAttempt] = useState(0);
+  const [observation, setObservation] = useState<{
+    request: typeof request;
+    result: OpeningContentsResult;
+    attempt: number;
+  }>();
   useEffect(() => {
     if (!request.isCurrent()) return;
     const controller = new AbortController();
     const { signal } = controller;
-    void readOpeningContents({ data: request.data, signal }).then(
-      (release) => {
-        if (release && !signal.aborted && request.isCurrent()) setLink({ request, release });
-      },
-      () => undefined,
-    );
+    function accept(result: OpeningContentsResult) {
+      if (!signal.aborted && request.isCurrent()) setObservation({ request, result, attempt });
+    }
+    void readOpeningContents({ data: request.data, signal }).then(accept, () => accept({ unavailable: true }));
     return () => controller.abort();
-  }, [request]);
+  }, [request, attempt]);
 
-  if (link?.request !== request || !isCurrent()) return null;
+  if (observation?.request !== request || !observation.result || !isCurrent()) return null;
+  const link = observation.result;
+  if ('unavailable' in link) {
+    const pending = observation.attempt !== attempt;
+    return (
+      <div className="grid justify-items-start gap-2" aria-busy={pending}>
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.studio_book_outline_unavailable({}, { locale })}
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          className="h-auto min-h-11 max-w-full whitespace-normal"
+          disabled={pending}
+          onClick={() => {
+            if (request.isCurrent()) setAttempt(attempt + 1);
+          }}
+        >
+          {m.arc_opening_retry_contents({}, { locale })}
+        </Button>
+      </div>
+    );
+  }
   return (
     <a
       href={

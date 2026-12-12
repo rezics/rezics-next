@@ -10,10 +10,10 @@ discussion opening remain separate choices.
 Returning to **My Books** from a Book opened in that list reloads the same page. Studio focuses
 the Book if it is still listed there. If the page has expired, reopen the list from the beginning.
 
-In the editor, version history, translation review or erasure review, choose **Review public Subject names**
-to inspect the selected references. Studio keeps a reference in place even when its label is
-unavailable. Each published chapter and translation
-uses the references saved with its own pinned version. Readers can open them after the chapter.
+In the editor, version history or a chapter review, choose **Review public Subject names** to inspect
+the selected references. Studio keeps a reference in place even when its label is unavailable. Each
+published chapter and translation uses the references saved with its own pinned version. Readers
+can open them after the chapter.
 
 ## Chapter drafts and the outline
 
@@ -37,6 +37,11 @@ A stale draft or outline requires a new review. Copy any unsaved text before dis
 If another session has saved a newer version, **Copy title and plain text** preserves your wording.
 **Copy body as JSON** keeps the structure of the body. Neither copy includes uploaded files, the
 licence or Subject references. Paste the copy somewhere safe before closing the editor.
+
+To recover structured text, reopen the latest private draft and choose **Paste body JSON** before
+editing. Preview the copy and choose **Use as unsaved body**. This replaces the working text and
+images, keeping the current title, licence and Subject references. Review the result before saving.
+Use a plain text copy for bodies over 1 MiB or with unsupported links, media or references.
 
 After changing a placement, **Find the last edited chapter in this draft** looks up that occurrence
 in the current outline. If a chapter has become unavailable, you can still select its slot for removal.
@@ -82,6 +87,15 @@ To change a published opening, withdraw it first. This suspends public access to
 while retaining the draft and releases. Each confirmed visibility decision advances the opening revision.
 Publishing the opening again can restore access to previously eligible releases. Reopen the Book after
 changing visibility to continue with Studio’s separate chapter release review.
+
+If you leave after preparing a release, reopen the same Book on this device. **Resume preparation**
+checks the saved stage again under your current account. You can also reopen the private preparation
+link. Publication still requires your confirmation.
+
+For a Book with a current release, select a draft chapter in publication review and choose
+**Compare with the current public chapter**. Studio compares that exact placement with the version
+a signed-out reader could open at the time of the check. The same chapter can appear twice with
+different versions. If Studio cannot confirm the public version, refresh the outlines before deciding.
 
 To take down just the current table of contents, choose the withdrawal review and confirm the
 displayed release. This keeps the opening visible. Existing links to earlier releases still require
