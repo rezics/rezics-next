@@ -136,7 +136,7 @@ export async function resolveAppeal(
   deps: AppealDependencies,
   actor: Actor,
   id: string,
-  input: { outcome: 'uphold' | 'reverse'; statement: string },
+  { outcome, statement }: { outcome: 'uphold' | 'reverse'; statement: string },
   context: RequestContext,
 ) {
   const route = routeOf(id);
@@ -182,11 +182,11 @@ export async function resolveAppeal(
   const receipt = {
     kind: 'content.resolve-appeal',
     key: context.idempotencyKey,
-    digest: requestDigest('content.resolve-appeal', actor, { id, ...input }),
+    digest: requestDigest('content.resolve-appeal', actor, { id, outcome, statement }),
   };
   const exactRevision = reference.value.revision_id !== null;
   const discovery =
-    input.outcome === 'reverse' && !exactRevision && !manuscript
+    outcome === 'reverse' && !exactRevision && !manuscript
       ? await prepareDiscoveryMutation(deps, {
           identity,
           authorization,
@@ -212,25 +212,24 @@ export async function resolveAppeal(
         const changed = await resolve.run(tx, {
           route,
           appeal_id: id,
-          outcome: input.outcome === 'uphold' ? 'upheld' : 'reversed',
+          outcome: outcome === 'uphold' ? 'upheld' : 'reversed',
           resolver: actor.accountId,
-          statement: input.statement,
+          statement,
           resolved_at: authoritativeTimeValue(command.time),
         });
         if (!changed) throw new ProblemError('conflict');
         const events: CommandEvent[] = [];
-        if (input.outcome === 'reverse' && manuscript) {
+        if (outcome === 'reverse' && manuscript) {
           const source = reference.value!;
-          events.push(
-            await restoreManuscript(
-              tx,
-              source.target_id,
-              source.decision_id,
-              source.revision_id,
-              authoritativeTimeValue(command.time),
-            ),
+          const restored = await restoreManuscript(
+            tx,
+            source.target_id,
+            source.decision_id,
+            source.revision_id,
+            authoritativeTimeValue(command.time),
           );
-        } else if (input.outcome === 'reverse')
+          if (restored) events.push(restored);
+        } else if (outcome === 'reverse')
           await liftTakedown(
             tx,
             {

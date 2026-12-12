@@ -2,7 +2,7 @@ import type { Pool } from 'pg';
 import { globalContextAnchor } from '../semantic/context.ts';
 import { t } from 'elysia';
 import { Value } from 'typebox/value';
-import { deadlineClient, notificationAllowed } from './access-port.ts';
+import { deadlineClient, notificationAllowed, readAccountCommandState } from './access-port.ts';
 import { CommandUnavailableError } from '../command/command.ts';
 import { discardConnection, withConnection } from '../database/pool.ts';
 import type { Effect } from '../events/effects.ts';
@@ -138,6 +138,11 @@ export async function composeModerationDecision<T extends object>(
     if (partition.epoch !== selected.anchor.epoch) return null;
     const source = await readDecisionSource.run(client, { route, decision_id: id });
     if (!source || !sameDecisionSource(selected.value!, source)) return null;
+    if (source.target_kind === 'manuscript') {
+      if (!source.author_account_id) return null;
+      const author = await readAccountCommandState(client, route, source.author_account_id);
+      if (author?.state !== 'active' || author.fenced) return null;
+    }
     if (check && !(await check(client))) return null;
     return { source, page: await page.value(client, source) };
   });

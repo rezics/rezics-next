@@ -18,6 +18,7 @@ import type { ModerationDependencies } from './moderation.ts';
 
 type Target = {
   catalogue_id: string;
+  available: boolean;
   visibility: 'draft' | 'published' | 'taken_down';
   head_revision_id: string;
 };
@@ -32,11 +33,11 @@ export const manuscriptDecisionType = 'com.rezics.content.manuscript.restricted.
 
 async function lockTarget(tx: CommandTransaction, route: number, id: string) {
   const { rows } = await tx.query<Target>(
-    `SELECT d.catalogue_id, d.visibility, d.head_revision_id
+    `SELECT d.catalogue_id, d.visibility, d.head_revision_id,
+       d.availability='available' AND book.availability='available' AS available
      FROM content.manuscript d JOIN content.manuscript book USING (route,catalogue_id,author_account_id)
      WHERE d.route=$1 AND d.document_id=$2 AND book.document_id=book.catalogue_id
-       AND d.availability='available' AND NOT d.author_erased
-       AND book.availability='available' AND NOT book.author_erased
+       AND NOT d.author_erased AND NOT book.author_erased
        AND NOT EXISTS (SELECT 1 FROM content.erasure_fence f
          WHERE f.route=d.route AND f.account_id=d.author_account_id AND f.closed_at IS NOT NULL)
      FOR UPDATE OF d FOR SHARE OF book`,
@@ -89,6 +90,7 @@ export async function restrictManuscript(
     async authorize(tx, attempt, proof) {
       const mode = await admission.authorize(tx, attempt, proof);
       target = await lockTarget(tx, route, documentId);
+      if (!target.available) throw new ProblemError('not_found');
       return mode;
     },
   };
@@ -164,6 +166,9 @@ export async function restoreManuscript(
 ) {
   const route = routeOf(id)!;
   const target = await lockTarget(tx, route, id);
+  // The decision can be reversed after author-requested erasure. Neither
+  // a terminal document nor a child of a terminal Book can be restored.
+  if (!target.available) return null;
   let visibility = target.visibility;
   if (revisionId !== null) {
     const lifted = await tx.query(

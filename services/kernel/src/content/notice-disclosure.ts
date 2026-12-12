@@ -92,6 +92,13 @@ const withheldTarget = (): NoticeTarget => ({
   boardTitle: null,
 });
 
+function decisionSummary(manuscript: boolean, outcome: 'reversed' | 'upheld' | null) {
+  if (outcome === null) return manuscript ? 'a manuscript restriction was recorded' : 'your content was taken down';
+  if (manuscript)
+    return outcome === 'reversed' ? 'the manuscript decision was reversed' : 'the manuscript decision was upheld';
+  return outcome === 'reversed' ? 'your appeal restored the content' : 'your appeal was upheld';
+}
+
 function contextKey(reference: NoticePostReference): string {
   return `${reference.threadId}/${reference.postId ?? ''}`;
 }
@@ -315,11 +322,7 @@ export async function discloseNoticeCandidates(
         continue;
       }
       if (ref) refs.set(contextKey(ref), ref);
-      const summary = isAppeal
-        ? appeal.outcome === 'reversed'
-          ? 'your appeal restored the content'
-          : 'your appeal was upheld'
-        : 'your content was taken down';
+      const summary = decisionSummary(decision.value.targetKind === 'manuscript', isAppeal ? appeal.outcome : null);
       source.set(candidate.notice_id, {
         summary,
         ...(ref ? { ref } : {}),
@@ -453,11 +456,7 @@ export async function discloseNoticeCandidates(
             after.value.targetKind === before.target.kind &&
             after.value.targetId === before.target.id &&
             after.threadId === before.threadId;
-          const summary = isAppeal
-            ? appeal.outcome === 'reversed'
-              ? 'your appeal restored the content'
-              : 'your appeal was upheld'
-            : 'your content was taken down';
+          const summary = decisionSummary(after.value.targetKind === 'manuscript', isAppeal ? appeal.outcome : null);
           if (sameTarget) source.set(candidate.notice_id, { ...originalTarget, summary });
           else {
             const { ref: _ref, ...withoutPostContext } = originalTarget;

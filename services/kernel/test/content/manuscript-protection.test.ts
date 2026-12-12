@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { fromPlainText } from '@rezics/document';
+import { resolveAppeal } from '../../src/content/appeals.ts';
 import type { HostedDocumentTarget } from '../../src/content/hosted-chapters-model.ts';
 import { createManuscriptErasureEffect, eraseManuscriptPage } from '../../src/content/manuscript-protection-erasure.ts';
 import { createModerationDecisionEffect } from '../../src/content/moderation-decisions.ts';
@@ -131,6 +132,54 @@ async function release() {
     manuscript: { catalogueId, sha256: chapter.sha256, occurrenceId, publicationId },
   };
   return { opening: published, chapter, address, report };
+}
+
+async function pendingRestriction(target: HostedDocumentTarget, viewer: Viewer = 'author') {
+  await call('moderator', mod(target.documentId) + ':restrictRevision', 200, {
+    reason,
+    revisionId: target.revisionId,
+    mode: 'public',
+  });
+  const result = await pool().query<{ decision_id: string }>(
+    `SELECT decision_id FROM content.moderation_decision
+     WHERE route=$1 AND manuscript_id=$2 AND manuscript_revision_id=$3`,
+    [routeOf(target.documentId), target.documentId, target.revisionId],
+  );
+  expect(result.rows).toHaveLength(1);
+  const decisionId = result.rows[0]!.decision_id;
+  const path = '/v1/moderation-decisions/' + decisionId;
+  const { id } = await call<{ id: string }>(viewer, path + ':appeal', 201, {
+    statement: 'Please review this restriction',
+  });
+  const status = '/v1/moderation-appeals/' + id;
+  return { id, decisionId, path, status, resolve: status + ':resolve' };
+}
+
+async function outcomeNotice(id: string, decisionId: string, status: 'upheld' | 'reversed') {
+  const event = await latestEvent('com.rezics.content.moderation.appeal-resolved.v1', id);
+  const effect = createModerationDecisionEffect(pool());
+  await effect.run(event);
+  await effect.run(event);
+  const account = system.actors.author.actor.accountId;
+  const rows = await pool().query(
+    `SELECT notice_id FROM content.notice
+     WHERE route=$1 AND recipient_id=$2 AND decision_id=$3 AND source_id=$4`,
+    [routeOf(account), account, decisionId, id],
+  );
+  expect(rows.rows).toHaveLength(1);
+  const inbox = await call<{ items: Array<{ decisionId: string | null; summary: string }> }>(
+    'author',
+    '/v1/accounts/' + account + '/notifications?limit=50',
+    200,
+  );
+  const notices = inbox.items.filter(
+    (item) => item.decisionId === decisionId && item.summary === 'the manuscript decision was ' + status,
+  );
+  expect(notices).toHaveLength(1);
+  expect(notices[0]).toMatchObject({
+    target: { state: 'withheld', threadId: null, postId: null, boardId: null, threadTitle: null, boardTitle: null },
+    actions: { open: { kind: 'moderation_decision', decisionId } },
+  });
 }
 
 async function appeal(target: HostedDocumentTarget, securityRevision: string) {
@@ -274,6 +323,99 @@ test('only public opening evidence is reportable and a public restriction retain
   await call('anonymous', address, 200);
 });
 
+for (const [outcome, eraseFirst] of [
+  ['uphold', true],
+  ['reverse', true],
+  ['reverse', false],
+] as const) {
+  test(
+    eraseFirst
+      ? 'a live appellant receives one outcome after erasing the opening before ' + outcome
+      : 'a live appellant receives a reversal once when erasure precedes delivery',
+    async () => {
+      const { opening, address } = await release();
+      const pending = await pendingRestriction(opening);
+      const erase = () => call('author', api(opening) + ':erase', 200, {}, { head: opening.revisionId });
+      if (eraseFirst) await erase();
+      const status = outcome === 'uphold' ? 'upheld' : 'reversed';
+      const body = { outcome, statement: 'Independent review' };
+      const key = crypto.randomUUID();
+      const receipt = await call('other', pending.resolve, 200, body, { key });
+      if (!eraseFirst) await erase();
+      const request = await latestEvent('com.rezics.content.manuscript.erasure-requested.v1', opening.documentId);
+      await createManuscriptErasureEffect(pool()).run(request);
+      expect(await call('other', pending.resolve, 200, body, { key })).toEqual(receipt);
+      await outcomeNotice(pending.id, pending.decisionId, status);
+      const hold = await pool().query(
+        `SELECT lifted_at IS NOT NULL AS lifted FROM content.manuscript_revision_restriction
+         WHERE route=$1 AND decision_id=$2`,
+        [routeOf(pending.decisionId), pending.decisionId],
+      );
+      expect(hold.rows).toEqual([{ lifted: !eraseFirst }]);
+      const page = await call('author', pending.path, 200);
+      expect(page).toMatchObject({
+        viewer: { affectedAuthor: true },
+        targetContext: { state: 'unavailable' },
+        appeal: { id: pending.id, outcome: status, statement: body.statement },
+      });
+      expect(JSON.stringify(page)).not.toContain('Private opening');
+      expect(await call('author', pending.status, 200)).toEqual({
+        id: pending.id,
+        decisionId: pending.decisionId,
+        status,
+      });
+      await call('other', pending.path, 404);
+      await call('other', pending.status, 404);
+      await call('author', api(opening), 404);
+      await call('anonymous', address, 404);
+    },
+  );
+}
+
+test('a caller mutation after digest creation cannot change an uphold into a reversal', async () => {
+  const { opening, address } = await release();
+  const pending = await pendingRestriction(opening);
+  const key = crypto.randomUUID();
+  const actor = await system.access.authenticate(system.actors.other.bearer, {
+    pool: pool(),
+    deadline: Date.now() + 10000,
+  });
+  const intent = { outcome: 'uphold' as const, statement: 'Original decision' };
+  const mutable: { outcome: 'uphold' | 'reverse'; statement: string } = { ...intent };
+  let changed = false;
+  const result = await resolveAppeal(
+    {
+      pool: pool(),
+      access: system.access,
+      clock() {
+        // runCommand mints this attempt's time after digest construction and before Access preparation.
+        changed = true;
+        mutable.outcome = 'reverse';
+        mutable.statement = 'Substituted decision';
+        return new Date();
+      },
+    },
+    actor,
+    pending.id,
+    mutable,
+    { deadline: Date.now() + 10000, requestId: crypto.randomUUID(), idempotencyKey: key },
+  );
+  expect(changed).toBe(true);
+  expect(await call('other', pending.resolve, 200, intent, { key })).toEqual(result.value);
+  await call('other', pending.resolve, 422, mutable, { key });
+  expect(await call('author', pending.path, 200)).toMatchObject({
+    appeal: { outcome: 'upheld', statement: intent.statement },
+  });
+  await call('anonymous', address, 404);
+  const events = await pool().query(
+    `SELECT type FROM core.outbox WHERE partition_no=$1 AND
+      ((subject=$2 AND type='com.rezics.content.moderation.appeal-resolved.v1') OR
+       (subject=$3 AND type='com.rezics.content.manuscript.restored.v1'))`,
+    [partitionOf(routeOf(pending.id)!), pending.id, opening.documentId],
+  );
+  expect(events.rows).toEqual([{ type: 'com.rezics.content.moderation.appeal-resolved.v1' }]);
+});
+
 test('explicit erasure rejects stale, foreign and forged requests, stops history and purges only the selected source', async () => {
   const { opening, chapter, address, report } = await release();
   const saved = await call<HostedDocumentTarget>('author', api(chapter), 200, source('Unplaced edit'), {
@@ -361,18 +503,30 @@ test('withdrawal stops old public report receipts and Book erasure covers unplac
   await call('author', path, 200);
   const pending = await call<{ id: string }>('author', path + ':appeal', 201, { statement: 'Pending appeal' });
   await call('author', api(withdrawn) + ':erase', 200, {}, { head: withdrawn.revisionId });
-  // The opening's terminal commit alone stops decisions and late notices.
-  await call('author', path, 404);
-  await call('author', path + ':appeal', 404, { statement: 'Too late' });
-  await call('other', '/v1/moderation-appeals/' + pending.id + ':resolve', 404, {
+  // The Book is terminal before any chapter page runs. The retained case
+  // stays author-only, and the queue can record a reversal without restoration.
+  expect(await call('author', path, 200)).toMatchObject({ targetContext: { state: 'unavailable' } });
+  await call('other', path, 404);
+  expect(await call('other', mod(chapter.documentId) + '/appeals', 200)).toMatchObject({
+    appeals: [{ id: pending.id, canResolve: true, targetContext: { state: 'unavailable' } }],
+  });
+  await call('other', '/v1/moderation-appeals/' + pending.id + ':resolve', 200, {
     outcome: 'reverse',
-    statement: 'Too late',
+    statement: 'The restriction was incorrect',
   });
   expect(await call('other', mod(chapter.documentId) + '/appeals', 200)).toMatchObject({ appeals: [] });
   await createModerationDecisionEffect(pool()).run(restriction);
-  expect(
-    (await pool().query('SELECT 1 FROM content.notice WHERE decision_id=$1', [decision.rows[0]!.decision_id])).rows,
-  ).toEqual([]);
+  await outcomeNotice(pending.id, decision.rows[0]!.decision_id, 'reversed');
+  const terminal = await pool().query(
+    `SELECT visibility,availability FROM content.manuscript WHERE route=$1 AND document_id=$2`,
+    [routeOf(chapter.documentId), chapter.documentId],
+  );
+  expect(terminal.rows).toEqual([{ visibility: 'taken_down', availability: 'available' }]);
+  const restored = await pool().query(
+    `SELECT 1 FROM core.outbox WHERE partition_no=$1 AND subject=$2 AND type='com.rezics.content.manuscript.restored.v1'`,
+    [partitionOf(routeOf(chapter.documentId)!), chapter.documentId],
+  );
+  expect(restored.rows).toEqual([]);
   await call('author', api(unplaced), 404);
   await call('author', api(chapter), 404);
   const effect = createManuscriptErasureEffect(pool());
@@ -410,6 +564,10 @@ test('account disposition requires the committed obligation and resumes an unpla
   const unrelated = await call<HostedDocumentTarget>('other', '/v1/manuscripts', 201, source('Another account'));
   expect(system.actors.other.actor.accountId).not.toBe(accountId);
   await expect(eraseManuscriptPage(pool(), accountId, 1, null)).rejects.toThrow('current fenced participant');
+  const pending = await pendingRestriction(opening, author);
+  await call('other', pending.resolve, 200, { outcome: 'uphold', statement: 'Confirmed' });
+  const decisionEvent = await latestEvent('com.rezics.content.manuscript.restricted.v1', opening.documentId);
+  const outcomeEvent = await latestEvent('com.rezics.content.moderation.appeal-resolved.v1', pending.id);
   const obligation = await deletePersona({ version: 1, pool: pool(), auth: runtime.auth }, author);
   // Start at the participant's manuscript boundary using the real Access
   // obligation. Supply the exact progress and fence that the preceding phases own.
@@ -450,5 +608,17 @@ test('account disposition requires the committed obligation and resumes an unpla
     [route, opening.catalogueId],
   );
   expect(remaining.rows).toEqual([]);
+  const effect = createModerationDecisionEffect(pool());
+  for (const event of [decisionEvent, outcomeEvent, outcomeEvent]) await effect.run(event);
+  expect(
+    (
+      await pool().query('SELECT 1 FROM content.notice WHERE route=$1 AND recipient_id=$2 AND decision_id=$3', [
+        route,
+        accountId,
+        pending.decisionId,
+      ])
+    ).rows,
+  ).toEqual([]);
+  await call('other', pending.path, 404);
   await call('other', api(unrelated), 200);
 });

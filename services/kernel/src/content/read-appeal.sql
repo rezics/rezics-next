@@ -4,8 +4,8 @@ SELECT a.*, d.target_kind, d.target_id, COALESCE(d.manuscript_revision_id,d.revi
          SELECT FROM content.manuscript m JOIN content.manuscript opening USING (route,catalogue_id,author_account_id)
          WHERE m.route=d.route AND m.document_id=d.target_id AND m.document_id=a.manuscript_id
            AND opening.document_id=m.catalogue_id
-           AND m.availability='available' AND NOT m.author_erased
-           AND opening.availability='available' AND NOT opening.author_erased
+           -- A live case does not imply a restorable manuscript.
+           AND NOT m.author_erased AND NOT opening.author_erased
            AND NOT EXISTS (SELECT FROM content.erasure_fence f
              WHERE f.route=m.route AND f.account_id=m.author_account_id AND f.closed_at IS NOT NULL)
        )) AS source_live
