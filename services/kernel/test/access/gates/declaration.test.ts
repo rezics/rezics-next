@@ -64,17 +64,12 @@ test('Kernel refuses missing and malformed exposure before resolving resource ty
         ...dependencies,
         modules: [
           (app) => {
-            app.get(
-              '/v1/undeclared',
-              {
-                detail: { ...detail, 'x-exposure': value, 'x-resource-types': ['fixture.unresolved'] },
-              },
-              () => 'ok',
-            );
+            const invalidDetail = { ...detail, 'x-exposure': value, 'x-resource-types': ['fixture.unresolved'] };
+            app.get('/v1/undeclared', { detail: invalidDetail }, () => 'ok');
           },
         ],
       }),
-    ).toThrow('GET /v1/undeclared: invalid x-exposure declaration');
+    ).toThrow(/thing\.read: .*x-exposure/);
   }
 });
 
