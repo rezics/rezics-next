@@ -1,7 +1,6 @@
 import { expect, mock, test } from 'bun:test';
-import { dirname } from 'node:path';
-import { act, createElement, type ReactNode } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { mountCatalogueReader } from './helpers/catalogue-reader';
+import { act, createElement } from 'react';
 import * as start from '../.storybook/react-start';
 import { gameExample, editionId } from '../src/features/catalogue/game-reader/examples';
 import { workReleaseComparisonExample } from '../src/features/catalogue/game-reader/comparison-example';
@@ -18,73 +17,13 @@ const { GameLeadFacts } = await import('../src/features/catalogue/game-reader/re
 const { isolatedWorkReading } = await import('../src/features/catalogue/work-reading-port');
 const { m } = await import('../src/paraglide/messages.js');
 
-export async function ui() {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({ url: 'https://site.example/en/subjects/game/harbour-game' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Event: window.Event,
-    MouseEvent: window.MouseEvent,
-    MutationObserver: window.MutationObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
+async function ui() {
+  const mounted = await mountCatalogueReader();
+  return {
+    ...mounted,
+    render: (props: Parameters<typeof GameReader>[0]) =>
+      mounted.renderContent(createElement(GameReader, { ...props, reading: isolatedWorkReading })),
   };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-  const { createRoot } = await import('react-dom/client');
-  const host = document.createElement('div');
-  document.body.append(host);
-  const root = createRoot(host);
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  client.setQueryData(['session'], { state: 'signed-out' });
-  const renderContent = async (content: ReactNode) => {
-    await act(async () => {
-      root.render(createElement(QueryClientProvider, { client }, content));
-    });
-  };
-  const render = (props: Parameters<typeof GameReader>[0]) =>
-    renderContent(createElement(GameReader, { ...props, reading: isolatedWorkReading }));
-  const disclose = async (label: string, scope: Element = host, detail = 0) => {
-    const summary = Array.from(scope.querySelectorAll('summary')).find((node) => node.textContent === label);
-    if (!summary) throw new Error(`Missing disclosure: ${label}`);
-    if (detail === 0) summary.focus();
-    await act(async () => {
-      summary.dispatchEvent(new MouseEvent('click', { bubbles: true, detail }));
-    });
-    return summary.parentElement as HTMLDetailsElement;
-  };
-  const click = async (label: string) => {
-    const button = Array.from(host.querySelectorAll('button')).find((node) => node.textContent === label);
-    if (!button) throw new Error(`Missing button: ${label}`);
-    const ancestors: HTMLDetailsElement[] = [];
-    for (let node = button.parentElement; node; node = node.parentElement)
-      if (node.tagName === 'DETAILS' && !(node as HTMLDetailsElement).open)
-        ancestors.unshift(node as HTMLDetailsElement);
-    for (const details of ancestors) await disclose(details.querySelector('summary')!.textContent!, details);
-    button.focus();
-    await act(async () => {
-      button.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }));
-    });
-  };
-  const close = async () => {
-    await act(async () => root.unmount());
-    client.clear();
-    host.remove();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
-    await window.happyDOM.close();
-  };
-  return { host, client, render, renderContent, click, disclose, close };
 }
 
 function readingText(node: Node): string {
@@ -472,7 +411,8 @@ test('authority, source and locale replacement retire pending data, cursors, des
       stale(await fixture.read());
     });
     await act(async () => {
-      mounted.client.setQueryData(['exposure', 'viewer'], { spoilerLevel: 2 });
+      mounted.client.setQueryData(['session'], { state: 'signed-in', subject: 'other', csrfToken: 'new' });
+      mounted.client.setQueryData(['session'], { state: 'signed-out' });
     });
     expect(mounted.host.textContent).not.toContain('Harbour trial');
     expect(mounted.host.querySelector(`a[href*="${editionId}"]`)).toBeNull();

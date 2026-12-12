@@ -4,7 +4,9 @@ import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } fr
 import { createKernelClient, type SubjectRead } from '@rezics/client';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
-import { ui } from './game-reader-view.test';
+import { mountCatalogueReader } from './helpers/catalogue-reader';
+import { withPageVisitHost } from './helpers/subject-render';
+import * as start from '../.storybook/react-start';
 import { gameExample } from '../src/features/catalogue/game-reader/examples';
 import type { GameReaderRead, GameReaderTransport } from '../src/features/catalogue/game-reader/model';
 import {
@@ -18,6 +20,9 @@ import { readingOverviewExample } from '../src/kernel/fake/reading-overview';
 import { defaultReader, type Reader } from '../src/subject/reader';
 import { m } from '../src/paraglide/messages.js';
 
+mock.module('cloudflare:workers', () => ({ env: {} }));
+mock.module('@tanstack/react-start', () => start);
+mock.module('@tanstack/react-start/server', () => start);
 let gameTransport: GameReaderTransport;
 let editionTransport: (address: AlbumEditionAddress) => Promise<AlbumEditionRead>;
 const profile = mock(() => {
@@ -79,7 +84,7 @@ function pageFor(publicRead: SubjectRead, release: Release, links?: ReturnType<t
 }
 
 async function mount(page: Page, reader?: Reader) {
-  const mounted = await ui();
+  const mounted = await mountCatalogueReader();
   type Input = { page: Page; reader?: Reader | undefined };
   let update!: (input: Input) => void;
   function Visit() {
@@ -97,7 +102,7 @@ async function mount(page: Page, reader?: Reader) {
     );
   }
   const router = createRouter({
-    routeTree: createRootRoute({ component: Visit }),
+    routeTree: createRootRoute({ component: withPageVisitHost(Visit) }),
     history: createMemoryHistory({ initialEntries: ['/'] }),
   });
   await router.load();
@@ -334,7 +339,7 @@ test.each(
         ? { ok: true, admitted: true, rows: [editionRow('Retired edition')], next: 'opaque:retired', caughtUp: false }
         : flight.promise;
     const { MusicAlbumOverview } = await import('../src/features/catalogue/music-reader-view');
-    const mounted = await ui();
+    const mounted = await mountCatalogueReader();
     const source = {};
     const props = {
       source,
