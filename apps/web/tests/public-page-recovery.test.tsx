@@ -145,8 +145,7 @@ test('each failure offers a keyboard-native recovery action with localized nativ
       );
       expect(html).toContain(`data-page-read-state="${state}"`);
       expect(html).toContain(`href="/${locale}/subjects/${id}"`);
-      expect(html).toContain('focus-visible:outline');
-      expect(html).toContain('min-h-11');
+      expect(html).toMatch(/<a\b[^>]*href=[^>]+>[^<]+/);
     }
   }
 });

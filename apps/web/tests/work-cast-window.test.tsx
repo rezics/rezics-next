@@ -1,3 +1,4 @@
+import { m as messages } from '../src/paraglide/messages.js';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h, useState } from 'react';
 import type { OverviewValue, Section } from '../src/features/pages/overview';
@@ -346,12 +347,12 @@ test('mounted P725 cast stays on its current window, preserves assertion identit
     expect(host.querySelector('[data-presentation="credit-order"]')).not.toBeNull();
     await act(async () => omitFocusedRow(true));
     await flush();
-    expect(host.textContent).toContain('This cast window has changed since you left.');
+    expect(host.textContent).toContain(messages.work_cast_window_changed());
     expect(host.querySelector('[data-slot="restart-group"]')).not.toBeNull();
     await router.navigate({ href: previous.getAttribute('href')! });
     await flush();
     expect(host.querySelector('[data-slot="previous-group"]')).toBeNull();
-    expect(host.textContent).not.toContain('This cast window has changed since you left.');
+    expect(host.textContent).not.toContain(messages.work_cast_window_changed());
     await click(host.querySelector('[data-slot="continue-group"]') as HTMLAnchorElement);
     expect(held[2]!.request.cursor).toBe('opaque-window-2');
 
