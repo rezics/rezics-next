@@ -58,6 +58,16 @@ export const ContinueAbsent: Story = {
     await expect(canvas.queryByRole('heading', { level: 2, name: m.home_continue_heading() })).toBeNull();
     await expect(canvas.queryByRole('region', { name: m.home_continue_heading() })).toBeNull();
     await expect(canvas.getByRole('heading', { level: 2, name: m.library_tracked_entries() })).toBeVisible();
+    const empty = await canvas.findByRole('heading', { level: 3, name: m.library_entries_page_empty() });
+    const panel = empty.closest<HTMLElement>('[data-slot="empty-state"]')!;
+    await expect(within(panel).getByRole('link', { name: m.library_browse() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/search`,
+    );
+    await expect(canvas.queryByText(m.library_empty_title())).toBeNull();
+    await expect(canvas.queryByRole('group', { name: m.library_layout() })).toBeNull();
+    await expect(canvas.queryByText(m.library_shelf_view_details())).toBeNull();
+    await expect(canvasElement.querySelector('[data-shelf-sort]')).toBeNull();
     await expect(canvas.queryByText(m.library_continue_empty())).toBeNull();
     const destinations = await libraryShortcuts(canvasElement, m.library_nav_tracked_entries());
     const link = within(destinations).getByRole('link', { name: m.library_continue() });

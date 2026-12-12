@@ -1,10 +1,11 @@
-import { useId, useRef, useState, type ReactNode } from 'react';
-import { MessageCircle, Users } from 'lucide-react';
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { MessageCircle, Search, Users, X } from 'lucide-react';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { ListRow, type ListRowLinkProps } from '@rezics/ui/list-row';
 import { RelativeTime } from '@rezics/ui/relative-time';
 import { Badge } from '@rezics/ui/shadcn/badge';
 import { Button } from '@rezics/ui/shadcn/button';
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@rezics/ui/shadcn/input-group';
 import { m } from '../paraglide/messages.js';
 import type { Conversation } from './model';
 
@@ -25,6 +26,12 @@ export function messagingDirectoryCopy() {
 }
 
 export type DirectoryCopy = ReturnType<typeof messagingDirectoryCopy>;
+
+type DirectoryFilter = 'all' | 'unread' | 'incoming';
+
+function searchTitle(value: string, locale: string) {
+  return value.normalize('NFKC').toLocaleLowerCase(locale).trim().replace(/\s+/gu, ' ');
+}
 
 export function MessagingDirectory({
   conversations,
@@ -50,9 +57,49 @@ export function MessagingDirectory({
   const headingId = useId();
   const conversationsId = useId();
   const requestsId = useId();
+  const scopeId = useId();
+  const search = useRef<HTMLInputElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const results = useRef<HTMLDivElement>(null);
+  const focusedRow = useRef<HTMLElement | null>(null);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<DirectoryFilter>('all');
   const number = new Intl.NumberFormat(locale);
-  const active = conversations.filter((conversation) => conversation.membership === 'active');
-  const requests = conversations.filter((conversation) => conversation.membership !== 'active');
+  const term = searchTitle(query, locale);
+  const filtering = !!term || filter !== 'all';
+  const choices = [
+    ['all', m.rw_messages_all()],
+    ['unread', m.rw_messages_unread()],
+    ['incoming', m.rwmessagefind_incoming()],
+  ] as const;
+  const matches = conversations.filter((conversation) => {
+    if (filter === 'incoming' && conversation.membership !== 'invited') return false;
+    if (filter === 'unread' && (conversation.membership !== 'active' || conversation.unreadCount <= 0)) return false;
+    return !term || searchTitle(conversation.title, locale).includes(term);
+  });
+  const active = matches.filter((conversation) => conversation.membership === 'active');
+  const requests = matches.filter((conversation) => conversation.membership !== 'active');
+
+  // A read update may arrive just after keyboard focus returned from the reader.
+  useLayoutEffect(() => {
+    const row = focusedRow.current;
+    if (!row || row.isConnected) return;
+    focusedRow.current = null;
+    if (row.ownerDocument.activeElement === row.ownerDocument.body) {
+      const filterButton = results.current?.querySelector<HTMLButtonElement>('[data-message-filter]');
+      (filterButton ?? heading.current)?.focus();
+    }
+  });
+
+  function refine(value: string, scope: DirectoryFilter) {
+    setQuery(value);
+    setFilter(scope);
+    const viewport = heading.current?.closest('[data-message-directory]');
+    if (viewport && results.current) {
+      const offset = results.current.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+      if (offset < 0) viewport.scrollTop += offset;
+    }
+  }
 
   function row(conversation: Conversation) {
     const selected = selectedId === conversation.id;
@@ -70,6 +117,12 @@ export function MessagingDirectory({
     return (
       <ListRow
         key={conversation.id}
+        onFocusCapture={(event) => {
+          focusedRow.current = event.currentTarget;
+        }}
+        onBlurCapture={() => {
+          focusedRow.current = null;
+        }}
         className={`flex min-w-0 items-center gap-2.5 rounded-lg border-s-2 px-2 py-3 ${selected ? 'border-primary bg-muted' : 'border-transparent'}`}
       >
         {link(conversation, {
@@ -78,6 +131,7 @@ export function MessagingDirectory({
           children: (
             <>
               <bdi>{conversation.title}</bdi>
+              {conversation.kind === 'group' && !request ? ` · ${m.messaging_start_group_label()}` : null}
               {labelSuffix ? ` · ${labelSuffix}` : null}
               {!request ? <bdi> · {preview}</bdi> : null}
             </>
@@ -94,10 +148,12 @@ export function MessagingDirectory({
           )}
         </span>
         <div className="min-w-0 flex-1" aria-hidden>
-          <div className={unread ? 'truncate text-sm font-semibold' : 'truncate text-sm font-medium'}>
+          <div
+            className={`text-sm leading-5 wrap-anywhere ${unread ? 'font-semibold' : 'font-medium'} ${term ? '' : 'line-clamp-2'}`}
+          >
             <bdi>{conversation.title}</bdi>
           </div>
-          <p className="mt-0.5 truncate text-sm text-muted-foreground">
+          <p className={`mt-0.5 text-sm text-muted-foreground ${request ? 'wrap-anywhere' : 'truncate'}`}>
             <bdi>{preview}</bdi>
           </p>
         </div>
@@ -117,17 +173,100 @@ export function MessagingDirectory({
 
   return (
     <section aria-labelledby={headingId} className="min-w-0 space-y-3">
-      <header className="sticky top-0 z-10 space-y-3 border-b bg-background pb-3">
-        <h1 id={headingId} tabIndex={-1} className="text-2xl font-semibold tracking-tight">
+      <header className="space-y-3">
+        <h1 ref={heading} id={headingId} tabIndex={-1} className="text-2xl font-semibold tracking-tight">
           {copy.heading}
         </h1>
         {newChat}
       </header>
-      {conversations.length ? (
-        <div className="space-y-5">
+      {conversations.length || loadMore || filtering || query ? (
+        <div ref={results} className="space-y-3">
+          <div className="sticky top-0 z-10 space-y-1.5 border-b bg-background py-1.5">
+            <InputGroup className="pointer-coarse:min-h-11">
+              <InputGroupAddon>
+                <Search aria-hidden />
+              </InputGroupAddon>
+              <InputGroupInput
+                ref={search}
+                type="search"
+                className="min-w-0 [&::-webkit-search-cancel-button]:hidden"
+                autoComplete="off"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                aria-label={m.rwmessagefind_search()}
+                aria-describedby={scopeId}
+                placeholder={m.rwmessagefind_search()}
+                value={query}
+                onChange={(event) => refine(event.currentTarget.value, filter)}
+                onKeyDown={(event) => {
+                  if (event.key !== 'Escape' || event.nativeEvent.isComposing || !query) return;
+                  event.preventDefault();
+                  refine('', filter);
+                }}
+              />
+              {query ? (
+                <InputGroupAddon align="inline-end">
+                  <InputGroupButton
+                    size="icon-sm"
+                    className="pointer-coarse:size-11"
+                    aria-label={m.rwmessagefind_clear()}
+                    onClick={() => {
+                      refine('', filter);
+                      search.current?.focus();
+                    }}
+                  >
+                    <X aria-hidden />
+                  </InputGroupButton>
+                </InputGroupAddon>
+              ) : null}
+            </InputGroup>
+            <div role="group" aria-label={copy.conversations} className="flex flex-wrap gap-1">
+              {choices.map(([key, label]) => (
+                <Button
+                  key={key}
+                  type="button"
+                  size="sm"
+                  variant={filter === key ? 'secondary' : 'ghost'}
+                  data-message-filter={filtering && filter === key ? '' : undefined}
+                  aria-pressed={filter === key}
+                  className="h-auto min-h-8 max-w-full px-2 whitespace-normal wrap-anywhere pointer-coarse:min-h-11"
+                  onClick={() => refine(query, key)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+          </div>
+          <p id={scopeId} className={loadMore && matches.length ? 'px-2 text-xs text-muted-foreground' : 'sr-only'}>
+            {m.rwmessagefind_scope()}
+          </p>
+          {!matches.length ? (
+            <div className="space-y-2 px-2 py-3">
+              <p role="status" className="text-sm text-muted-foreground">
+                {m.rwmessagefind_empty()}
+              </p>
+              {filtering ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-auto min-h-11 max-w-full whitespace-normal"
+                  onClick={() => {
+                    refine('', 'all');
+                    search.current?.focus();
+                  }}
+                >
+                  {m.refinement_clear()}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
           {requests.length ? (
             <section aria-labelledby={requestsId}>
-              <h2 id={requestsId} className="px-2 pb-1 text-sm font-medium text-muted-foreground">
+              <h2
+                id={requestsId}
+                className={filter === 'incoming' ? 'sr-only' : 'px-2 pb-1 text-sm font-medium text-muted-foreground'}
+              >
                 {copy.requests}
               </h2>
               <ul role="list">{requests.map(row)}</ul>

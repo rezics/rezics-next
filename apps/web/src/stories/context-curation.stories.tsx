@@ -1,6 +1,9 @@
 import { pageText } from '../features/pages/data';
 import { ContextComparisonView } from '../features/catalogue/context-curation-view';
 import { contextFixture } from '../kernel/fake/context-curation';
+import realmRecording from '../kernel/recorded/board-realm-realm.json';
+import definitions from '../kernel/recorded/definitions-release.json';
+import { candidateProperty } from '../kernel/fake/subject-candidates';
 import type { CandidateRead } from '../subject/candidates';
 import { getLocale } from '../paraglide/runtime';
 import { subjectHref } from '../subject/subject-href';
@@ -12,18 +15,25 @@ import { AppShell } from '../shell/shell';
 import { pagePaths, PatternStory } from './page';
 import { selectSharedOption } from './shared-select-interaction';
 
+const { id: subjectId, context: { id: reviewContextId } } = contextFixture();
+
 const meta = {
   title: 'Catalogue/Changes and Corrections/Context Review',
   id: 'pages-catalogue-context-review',
   component: ContextCurationStory,
   decorators: [
-    (Story) => (
-      <PatternStory visitor="Signed In" path={pagePaths.subject}>
-        <AppShell>
-          <Story />
-        </AppShell>
-      </PatternStory>
-    ),
+    (Story, { args }) => {
+      const search = new URLSearchParams({ context: reviewContextId });
+      if (args.realm) search.set('realm', args.realm);
+      if (!args.chooseField) search.set('property', candidateProperty);
+      return (
+        <PatternStory visitor="Signed In" path={`${pagePaths.subject}/context-review?${search}`}>
+          <AppShell>
+            <Story />
+          </AppShell>
+        </PatternStory>
+      );
+    },
   ],
   parameters: { layout: 'fullscreen' },
 } satisfies Meta<typeof ContextCurationStory>;
@@ -54,6 +64,31 @@ export const Inherited: Story = {
     const canvas = await open(canvasElement);
     await canvas.findByText(m.context_inherited());
     expect(canvas.getByRole('link', { name: m.candidate_view_public() })).toBeTruthy();
+  },
+};
+export const ChooseFieldInRealm: Story = {
+  args: { realm: realmRecording.realm.realmId, chooseField: true },
+  play: async ({ canvasElement }) => {
+    const canvas = await open(canvasElement);
+    await canvas.findByText(m.wikicontext_choose());
+    const back = canvas.getByRole('link', { name: m.wikicontext_return_realm() });
+    const target = new URL((back as HTMLAnchorElement).href);
+    await expect(target.pathname).toContain(`/subjects/${subjectId}/`);
+    await expect(target.pathname).not.toContain('/context-review');
+    await expect(target.search).toBe(`?realm=${realmRecording.realm.realmId}`);
+    const global = canvas.getByRole('link', { name: m.candidate_view_public() });
+    await expect(global).toHaveAccessibleDescription(m.context_global());
+    await expect(new URL((global as HTMLAnchorElement).href).search).toBe('');
+    await expect(canvas.queryByRole('region', { name: m.context_selected_values() })).toBeNull();
+    const field = pageText(definitions.release.properties[candidateProperty].labels, getLocale()).text;
+    await selectSharedOption(canvas.getByRole('combobox', { name: m.candidate_field() }), field);
+    await canvas.findByText(m.context_inherited());
+    const name = `${m.candidate_field()} ${field}`;
+    const comparison = within(canvas.getByRole('group', { name }));
+    await expect(comparison.getByRole('status', { name })).toHaveTextContent(m.context_inherited());
+    await expect(comparison.getByRole('region', { name: m.context_global_values() })).toHaveAccessibleDescription(name);
+    await expect(comparison.getByRole('region', { name: m.context_selected_values() })).toHaveAccessibleDescription(name);
+    await expect(canvas.queryByText(m.wikicontext_choose())).toBeNull();
   },
 };
 export const Replaced: Story = {
@@ -205,6 +240,17 @@ async function suppliedComparisonJourney(canvasElement: HTMLElement) {
     await expect(canvas.getByRole('status')).toHaveTextContent(m.context_replaced());
     const sections = panel.querySelectorAll('section');
     await expect(sections).toHaveLength(2);
+    await expect(sections[0]).toHaveAccessibleName(m.context_global_values());
+    await expect(sections[1]).toHaveAccessibleName(m.context_selected_values());
+    await expect(sections[1]).toHaveAccessibleDescription(`${m.candidate_field()} ${suppliedProperty}`);
+    const first = sections[0]!.getBoundingClientRect();
+    const second = sections[1]!.getBoundingClientRect();
+    if (canvasElement.ownerDocument.defaultView!.matchMedia('(min-width: 40rem)').matches) {
+      await expect(Math.abs(first.top - second.top)).toBeLessThan(1);
+      await expect(first.right <= second.left + 1 || second.right <= first.left + 1).toBe(true);
+    } else {
+      await expect(second.top).toBeGreaterThanOrEqual(first.bottom - 1);
+    }
     await expect(sections[0]).toHaveTextContent(publicValue);
     await expect(sections[1]).toHaveTextContent(selectedValue);
     await expect(sections[0]!.querySelector('[data-context-values]')).toHaveClass('group');

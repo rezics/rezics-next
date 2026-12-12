@@ -125,8 +125,9 @@ test('Screen refresh keeps corrections and exact uncertain requests; refusal ret
     expect(task.open).toBe(false);
     await act(async () => user.click(task.querySelector('summary')!));
     const date = admitted.release.properties['schema:datePublished']!.labels.en;
-    await click(m.facts_edit_field(), host.querySelector(`section[aria-label="${date}"]`)!);
-    const year = host.querySelector<HTMLInputElement>(`input[aria-label="${m.correction_year()}"]`)!;
+    const field = task.querySelector(`section[aria-label="${date}"]`)!;
+    await click(m.facts_edit_field(), field);
+    const year = field.querySelector<HTMLInputElement>(`input[aria-label="${m.correction_year()}"]`)!;
     await act(async () => {
       await user.clear(year);
       await user.type(year, '2027');
@@ -135,8 +136,11 @@ test('Screen refresh keeps corrections and exact uncertain requests; refusal ret
     expect(task.open).toBe(false);
     await act(async () => user.click(task.querySelector('summary')!));
     expect(year.isConnected).toBe(true);
-    expect(year.value).toBe('2027');
-    await click(m.facts_submit());
+    expect(year.value).toBe('+2027');
+    expect(task.querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
+    await click(m.facts_review(), task);
+    expect(task.querySelector('[data-fact-review]')).not.toBeNull();
+    await click(m.facts_submit(), task);
     expect(year.closest('fieldset[disabled]')).not.toBeNull();
     let finishRefresh!: (read: ScreenRead) => void;
     pending = new Promise((resolve) => {
@@ -165,11 +169,11 @@ test('Screen refresh keeps corrections and exact uncertain requests; refusal ret
     retired();
     next = structuredClone(admitted);
     await click(m.correction_retry());
-    const recovered = host.querySelector<HTMLInputElement>(`input[aria-label="${m.correction_year()}"]`)!;
-    expect(recovered.value).toBe('2027');
+    const recovered = task.querySelector<HTMLInputElement>(`input[aria-label="${m.correction_year()}"]`)!;
+    expect(recovered.value).toBe('+2027');
     expect(recovered.closest('fieldset[disabled]')).not.toBeNull();
     expect(fixture.facts.date.calls.filter((call) => call.method === 'POST')).toHaveLength(1);
-    await click(m.facts_submit());
+    await click(m.facts_submit(), task);
     const writes = fixture.facts.date.calls.filter((call) => call.method === 'POST');
     expect(writes).toHaveLength(2);
     expect(writes[1]).toEqual(writes[0]);
@@ -181,7 +185,7 @@ test('Screen refresh keeps corrections and exact uncertain requests; refusal ret
         finishScalar = resolve;
       });
     };
-    await click(m.correction_reload());
+    await click(m.correction_reload(), task);
     expect(scalarReadStarted).toBe(true);
     next = structuredClone(admitted);
     next.public!.subject.labels = { en: 'Recovered observatory' };
@@ -219,7 +223,7 @@ test('Screen refresh keeps corrections and exact uncertain requests; refusal ret
     await click(m.correction_retry());
     expect(reading().textContent).toContain('Supplied assertion');
     expect(fixture.facts.date.calls.filter((call) => call.method === 'POST')).toHaveLength(2);
-    await click(m.correction_reload());
+    await click(m.correction_reload(), task);
     retired();
     await click(m.correction_retry());
     expect(reading().textContent).toContain('Supplied assertion');

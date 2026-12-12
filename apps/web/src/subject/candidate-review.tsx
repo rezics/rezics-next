@@ -1,4 +1,4 @@
-import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
+import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from '../features/catalogue/statement-reference-groups';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
 import { useEffect, useId, useRef, useState, type ComponentProps } from 'react';
@@ -137,6 +137,10 @@ function CandidateReviewLive({
   const [actionFailure, setActionFailure] = useState<'denied' | 'unavailable'>();
   const [result, setResult] = useState<CandidateResult & { ok: true }>();
   const confirmationTitle = useId();
+  const overviewId = useId();
+  const comparison = useRef<HTMLDivElement>(null);
+  const lastReviewButton = useRef<HTMLButtonElement>(null);
+  const reviewFocus = useRef<'comparison' | 'list' | null>(null);
   const confirmationRegion = useRef<HTMLElement>(null);
   const confirmationTrigger = useRef<HTMLButtonElement | null>(null);
   const restoreConfirmationFocus = useRef(false);
@@ -499,15 +503,107 @@ function CandidateReviewLive({
     setDrafts((previous) => ({ ...previous, [property]: editCandidateDraft(previous[property]!, choice, rank) }));
   }
 
-  function state(item: Candidate) {
-    if (item.retracted !== null) return m.candidate_retracted({}, options);
-    if (item.decision === 'rejected') return m.candidate_rejected_state({}, options);
-    if (publicStatements.some((statement) => statement.id === item.id))
-      return isContextReview ? m.context_selected({}, options) : m.candidate_selected({}, options);
-    if (item.rank === 'normal' || item.rank === 'preferred')
-      return isContextReview ? m.context_pending({}, options) : m.candidate_pending({}, options);
-    return item.decision === 'accepted' ? m.candidate_unselected({}, options) : m.candidate_unresolved({}, options);
+  const selectedIds = new Set(publicStatements.map((statement) => statement.id));
+  const statusLabels = {
+    retracted: m.candidate_retracted,
+    rejected: m.candidate_rejected_state,
+    selected: isContextReview ? m.context_selected : m.candidate_selected,
+    pending: isContextReview ? m.context_pending : m.candidate_pending,
+    accepted: m.candidate_unselected,
+    undecided: m.candidate_unresolved,
+  };
+  function reviewState(item: Candidate): keyof typeof statusLabels {
+    if (item.retracted !== null) return 'retracted';
+    if (item.decision === 'rejected') return 'rejected';
+    if (selectedIds.has(item.id)) return 'selected';
+    if (item.rank === 'normal' || item.rank === 'preferred') return 'pending';
+    return item.decision === 'accepted' ? 'accepted' : 'undecided';
   }
+
+  // An exact handoff admits only its own comparison, even when the read also carries other draft choices.
+  const loaded = current?.page?.candidates ?? [];
+  const suggestions = exactCandidate ? loaded.filter((item) => item.id === exactCandidate) : loaded;
+  const position = candidate ? suggestions.findIndex((item) => item.id === candidate.id) : -1;
+  const undecided = suggestions.find((item, index) => index > position && reviewState(item) === 'undecided');
+
+  function decisionOffered(item: Candidate, operation: 'accept' | 'reject') {
+    return (
+      item.retracted === null &&
+      item.decision !== (operation === 'accept' ? 'accepted' : 'rejected') &&
+      actionAllowed(operation)
+    );
+  }
+
+  function decisionDisabled(availability: typeof acceptanceAvailability) {
+    return (
+      locked ||
+      requiresReload ||
+      (!!context && (subjectActionUnavailable || availability !== 'allowed')) ||
+      availability === 'denied' ||
+      availability === 'unavailable'
+    );
+  }
+
+  function decisionLabel(item: Candidate) {
+    if (locked || requiresReload || item.retracted !== null) return null;
+    if (!current?.actions || actionProjectionUnavailable || actionFailure === 'unavailable')
+      return m.wikicandidate_unknown({}, options);
+    const accept = decisionOffered(item, 'accept') && !decisionDisabled(acceptanceAvailability);
+    const reject = decisionOffered(item, 'reject') && !decisionDisabled(rejectionAvailability);
+    if (accept && reject) return m.wikicandidate_decide({}, options);
+    if (accept) return m.wikicandidate_accept({}, options);
+    if (reject) return m.wikicandidate_reject({}, options);
+    return acceptanceAvailability === 'unavailable' || rejectionAvailability === 'unavailable'
+      ? m.wikicandidate_unknown({}, options)
+      : m.wikicandidate_read_only({}, options);
+  }
+
+  function summary(item: Candidate) {
+    const status = reviewState(item);
+    const decision = decisionLabel(item);
+    return (
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+        {!result && (
+          <span className={status === 'undecided' ? 'font-semibold text-primary' : 'font-medium'}>
+            {statusLabels[status]({}, options)}
+          </span>
+        )}
+        <span className="text-muted-foreground">
+          {item.statement.references.some((group) => group.parts.length > 0)
+            ? m.wikicandidate_cited({}, options)
+            : m.wikicandidate_uncited({}, options)}
+        </span>
+        {decision && <span className="text-muted-foreground">{decision}</span>}
+      </div>
+    );
+  }
+
+  function positionLabel(index: number) {
+    return exactCandidate
+      ? m.wikicandidate_target({}, options)
+      : m.wikicandidate_number({ number: String(index + 1) }, options);
+  }
+
+  function compare(item: Candidate) {
+    if (!work.live() || locked || running.current || item.retracted !== null) return;
+    reviewFocus.current = 'comparison';
+    setCandidate(item);
+    setLifecycleCandidate(item.id);
+  }
+
+  useEffect(() => {
+    const destination = reviewFocus.current;
+    reviewFocus.current = null;
+    if (!work.live() || !destination) return;
+    if (destination === 'comparison') comparison.current?.querySelector('h3')?.focus();
+    else lastReviewButton.current?.focus();
+  }, [candidate, work]);
+
+  const jump = suggestions.length > 1 && undecided && !requiresReload && (
+    <Button type="button" variant="outline" disabled={locked} onClick={() => compare(undecided)}>
+      {candidate ? m.wikicandidate_next({}, options) : m.wikicandidate_first({}, options)}
+    </Button>
+  );
 
   const confirmationContent = confirmation && (
     <section
@@ -591,7 +687,7 @@ function CandidateReviewLive({
     <section
       id="candidate-review"
       aria-label={m.candidate_title({}, options)}
-      className="min-w-0 space-y-4 [overflow-wrap:anywhere] [&_button]:h-auto [&_button]:min-h-7 [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:text-start [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:[overflow-wrap:anywhere] max-md:[&_a]:inline-flex max-md:[&_a]:items-center pointer-coarse:[&_a]:inline-flex pointer-coarse:[&_a]:items-center [&_a]:focus-visible:outline-2 [&_a]:focus-visible:outline-offset-2 [&_a]:focus-visible:outline-ring"
+      className="min-w-0 space-y-4 [overflow-wrap:anywhere] [&_button]:h-auto [&_button]:min-h-7 max-md:[&_button]:min-h-11 pointer-coarse:[&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:text-start [&_a]:max-w-full [&_a]:whitespace-normal [&_a]:[overflow-wrap:anywhere] max-md:[&_a]:inline-flex max-md:[&_a]:items-center pointer-coarse:[&_a]:inline-flex pointer-coarse:[&_a]:items-center [&_a]:focus-visible:outline-2 [&_a]:focus-visible:outline-offset-2 [&_a]:focus-visible:outline-ring"
     >
       <div className="space-y-1">
         <ContentItemHeading level={2} className="text-xl font-semibold">
@@ -759,42 +855,64 @@ function CandidateReviewLive({
                     <p className="text-sm text-muted-foreground">
                       {isContextReview ? m.context_authority({}, options) : m.candidate_compare_hint({}, options)}
                     </p>
-                    {(!current.page.candidates.length ||
-                      (exactCandidate && !current.page.candidates.some((item) => item.id === exactCandidate))) && (
+                    {!suggestions.length && (
                       <p>{exactCandidate ? m.correction_exact_missing({}, options) : m.candidate_empty({}, options)}</p>
                     )}
-                    {!candidate && (
-                      <ul className="space-y-3">
-                        {current.page.candidates
-                          .filter((item) => !exactCandidate || item.id === exactCandidate)
-                          .map((item) => (
+                    {!candidate && suggestions.length > 0 && (
+                      <>
+                        {suggestions.length > 1 && (
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <ContentItemHeading level={3} className="font-semibold">
+                              {m.wikicandidate_loaded({}, options)}
+                            </ContentItemHeading>
+                            {jump}
+                          </div>
+                        )}
+                        <ul className="divide-y border-y">
+                          {suggestions.map((item, index) => (
                             <li key={item.id} className="min-w-0">
-                              <ContentItemFrame as="div" className="min-w-0 space-y-3 p-3 sm:p-4" data-candidate-item>
-                                <CandidateValue
-                                  snak={item.statement}
-                                  related={(current.contextReview?.reading ?? current.public).related}
-                                  locale={locale}
-                                  subject={id}
-                                  documents={documents?.candidates}
-                                />
-                                <p className="text-sm text-muted-foreground">{state(item)}</p>
-                                <CandidateProvenance candidate={item} read={current} locale={locale} />
+                              <ContentItemFrame
+                                as="div"
+                                className="grid min-w-0 gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start sm:gap-x-4"
+                                data-candidate-item
+                              >
+                                <div id={`${overviewId}-row-${index}`} className="min-w-0 space-y-1">
+                                  <p className="text-xs font-medium text-muted-foreground">
+                                    {positionLabel(index)}
+                                  </p>
+                                  <CandidateValue
+                                    snak={item.statement}
+                                    related={(current.contextReview?.reading ?? current.public).related}
+                                    locale={locale}
+                                    subject={id}
+                                    documents={documents?.candidates}
+                                  />
+                                  {summary(item)}
+                                </div>
                                 <Button
+                                  type="button"
+                                  ref={lifecycleCandidate === item.id ? lastReviewButton : undefined}
+                                  aria-describedby={`${overviewId}-row-${index}`}
                                   variant="outline"
-
+                                  className="scroll-mt-28 justify-self-start"
                                   disabled={locked || item.retracted !== null}
-                                  onClick={() => {
-                                    if (!work.live()) return;
-                                    setCandidate(item);
-                                    setLifecycleCandidate(item.id);
-                                  }}
+                                  onClick={() => compare(item)}
                                 >
                                   {m.candidate_review({}, options)}
                                 </Button>
+                                <div className="min-w-0 sm:col-span-2">
+                                  <CandidateProvenance
+                                    candidate={item}
+                                    read={current}
+                                    locale={locale}
+                                    compact={suggestions.length > 1}
+                                  />
+                                </div>
                               </ContentItemFrame>
                             </li>
                           ))}
-                      </ul>
+                        </ul>
+                      </>
                     )}
                     {current.page.next && (
                       <Button
@@ -808,9 +926,16 @@ function CandidateReviewLive({
                     )}
                   </div>
                   {candidate && (
-                    <div className="space-y-4">
-                      <ContentItemHeading level={3} className="font-semibold">
+                    <div ref={comparison} className="space-y-4">
+                      <ContentItemHeading
+                        level={3}
+                        tabIndex={-1}
+                        className="scroll-mt-24 rounded-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      >
                         {current.fields.find((field) => field.id === property)?.label}
+                        {position >= 0 && (
+                          <span className="ms-2 text-sm text-muted-foreground">{positionLabel(position)}</span>
+                        )}
                       </ContentItemHeading>
                       <div className="grid gap-4 sm:grid-cols-2">
                         <ContentItemFrame
@@ -846,6 +971,7 @@ function CandidateReviewLive({
                         <ContentItemFrame
                           as="div"
                           className="min-w-0 space-y-2 border-t border-primary/40 pt-3"
+                          key={candidate.id}
                           data-candidate-panel="proposed"
                         >
                           <ContentItemHeading level={4} className="text-sm font-semibold">
@@ -858,7 +984,7 @@ function CandidateReviewLive({
                             subject={id}
                             documents={documents?.candidates}
                           />
-                          <p className="text-sm text-muted-foreground">{state(candidate)}</p>
+                          {summary(candidate)}
                           {candidate.statement.qualifiers.map((snak, index) => (
                             <div key={index}>
                               <span className="text-sm text-muted-foreground">
@@ -894,47 +1020,34 @@ function CandidateReviewLive({
                                 {m.correction_title({}, options)}
                               </Button>
                             )}
-                          {candidate.retracted === null &&
-                            candidate.decision !== 'accepted' &&
-                            actionAllowed('accept') && (
-                              <Button
-                                variant="outline"
-
-                                disabled={
-                                  locked ||
-                                  requiresReload ||
-                                  (!!context && (subjectActionUnavailable || acceptanceAvailability !== 'allowed')) ||
-                                  acceptanceAvailability === 'denied' ||
-                                  acceptanceAvailability === 'unavailable'
-                                }
-                                onClick={(event) => openConfirmation('accept', event.currentTarget)}
-                              >
-                                {m.candidate_accept({}, options)}
-                              </Button>
-                            )}
-                          {candidate.retracted === null &&
-                            candidate.decision !== 'rejected' &&
-                            actionAllowed('reject') && (
-                              <Button
-                                variant="outline"
-
-                                disabled={
-                                  locked ||
-                                  requiresReload ||
-                                  (!!context && (subjectActionUnavailable || rejectionAvailability !== 'allowed')) ||
-                                  rejectionAvailability === 'denied' ||
-                                  rejectionAvailability === 'unavailable'
-                                }
-                                onClick={(event) => openConfirmation('reject', event.currentTarget)}
-                              >
-                                {m.candidate_reject({}, options)}
-                              </Button>
-                            )}
+                          {decisionOffered(candidate, 'accept') && (
+                            <Button
+                              variant="outline"
+                              disabled={decisionDisabled(acceptanceAvailability)}
+                              onClick={(event) => openConfirmation('accept', event.currentTarget)}
+                            >
+                              {m.candidate_accept({}, options)}
+                            </Button>
+                          )}
+                          {decisionOffered(candidate, 'reject') && (
+                            <Button
+                              variant="outline"
+                              disabled={decisionDisabled(rejectionAvailability)}
+                              onClick={(event) => openConfirmation('reject', event.currentTarget)}
+                            >
+                              {m.candidate_reject({}, options)}
+                            </Button>
+                          )}
+                          {jump}
                           <Button
+                            type="button"
                             variant="outline"
-
                             disabled={locked}
-                            onClick={() => work.live() && setCandidate(undefined)}
+                            onClick={() => {
+                              if (!work.live() || locked) return;
+                              reviewFocus.current = 'list';
+                              setCandidate(undefined);
+                            }}
                           >
                             {m.candidate_back({}, options)}
                           </Button>
@@ -1174,10 +1287,12 @@ function CandidateProvenance({
   candidate,
   read,
   locale,
+  compact = false,
 }: {
   candidate: Candidate;
   read: Extract<CandidateRead, { ok: true }>;
   locale: string;
+  compact?: boolean;
 }) {
   const options = { locale: locale as never };
   const source = candidate.source;
@@ -1188,15 +1303,17 @@ function CandidateProvenance({
     openlibrary: 'Open Library',
     wikidata: 'Wikidata',
   };
-  return (
-    <div className="min-w-0 space-y-1 break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">
-      <p>
-        {m.candidate_source({}, options)}:{' '}
-        {source && 'source' in source ? (names[source.source] ?? source.source) : m.candidate_editorial({}, options)}
-      </p>
+  const label = (
+    <>
+      {m.candidate_source({}, options)}:{' '}
+      {source && 'source' in source ? (names[source.source] ?? source.source) : m.candidate_editorial({}, options)}
+    </>
+  );
+  const evidence = (
+    <>
       {source && 'source' in source && (
         <details>
-          <NativeDisclosureSummary className="min-h-7 cursor-pointer whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          <NativeDisclosureSummary className="min-h-7 cursor-pointer whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring max-md:min-h-11 pointer-coarse:min-h-11">
             {m.candidate_provenance({}, options)}
           </NativeDisclosureSummary>
           <dl className="min-w-0 space-y-2 py-2">
@@ -1257,6 +1374,18 @@ function CandidateProvenance({
             )}
           </div>
         ))}
+    </>
+  );
+  return (
+    <div className="min-w-0 space-y-1 break-words text-sm text-muted-foreground [overflow-wrap:anywhere]">
+      {compact && ((source && 'source' in source) || candidate.statement.references.length > 0) ? (
+        <NativeDisclosure label={label}>{evidence}</NativeDisclosure>
+      ) : (
+        <>
+          <p>{label}</p>
+          {evidence}
+        </>
+      )}
     </div>
   );
 }

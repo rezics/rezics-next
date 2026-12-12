@@ -392,12 +392,16 @@ suffix and First window deliberately starts at the first address. A direct curso
 or absolute window number. An ancestor token cannot become a forward continuation. Return and browser traversal
 re-read one native address with no-store; a restart/refusal never replays the chain or falls back to Global. Opening
 an existing native result route uses normal browser return, which restores the address and re-reads current data.
-Keyboard activation of a Book title on a continued homepage overlay page also remembers its localized Subject
-link in memory. Back uses the original entry, current reader and cursor. After that page is ready, focus returns
-once to the unique matching title link or to Results if the link is gone. The composer keeps keyboard focus in the
-dialog while the page is loading. Subsequent interaction retires the handoff. The overlay retains its ordinary
-scroll restoration. Discover / Search / Book Results provides Overlay Book Return Desktop and Overlay Book Return
-Phone interactions for the mounted journey.
+Opening a primary result link in the same tab by keyboard or pointer remembers its identity in memory. This
+applies to mixed and filtered overlay results from the first window onward. Back requires the original history
+entry, search, reader, locale and cursor. The composer holds focus while results load. On a ready response,
+focus returns once to the unique matching primary link or to Results if the match is missing or ambiguous.
+Another interaction retires the handoff. The overlay retains its own scroll restoration.
+
+The overlay keeps refresh and any catch-up warning in view. On a ready page with rating controls, About these
+results includes the index status and rating explanation. Window navigation appears for a continuation or a
+page with a next cursor.
+
 Query, ordered languages, predicates, scope and rating population remain in every window address. Activated page
 navigation owns one request-keyed focus handoff to surviving navigation/recovery or the named result region; reader,
 locale or request replacement, cancellation, leaving Search and a reader's focus move retire that handoff.

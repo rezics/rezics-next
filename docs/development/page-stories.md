@@ -680,8 +680,9 @@ Readers Across Languages exercises the public and signed-in home, Categories, Ca
 
 `apps/web/src/stories/discover/search/search-rating.stories.tsx#MemberBookReturn`
 (`pages-discovery-search--member-book-return`) opens a Book with Enter and checks the restored Search address,
-results and composer focus after Back on phone and desktop. SignedOut and SignedIn check both recorded Books
-through an illustrative discovery response. Facets and ActiveFacet cover loading and restoring genre choices.
+query, results and title focus after Back on phone and desktop. SignedOut and SignedIn check both recorded Books
+through an illustrative discovery response. SignedOut also opens the index and rating explanation. Facets loads
+genre choices. ActiveFacet opens the Book by pointer and checks title focus and the selected genre after Back.
 
 NoResults keeps the signed-out reader's unrestricted query visible. MemberNoResults opens an exact Book search
 and follows the localized recovery link with Enter. Only the type selection expands to books, series and editions.

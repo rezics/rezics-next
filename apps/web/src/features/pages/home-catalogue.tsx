@@ -9,6 +9,19 @@ import { SubjectLink, subjectPageMessages } from './route-support';
 
 /** Keep the native Home plan and Search-owned TypeList admission, pagination and canonical destinations. */
 export function HomeCatalogue({ result, locale }: { result?: RoutePageLoad | undefined; locale: string }) {
+  return <CatalogueLists result={result} locale={locale} hostHref={`/${locale}`} />;
+}
+
+/** The public list definitions belong to Home, even when another page hosts them. */
+export function CatalogueLists({
+  result,
+  locale,
+  hostHref,
+}: {
+  result?: RoutePageLoad | undefined;
+  locale: string;
+  hostHref: string;
+}) {
   const o = { locale: locale as never };
   const page = result?.kind === 'page' ? result.page : undefined;
   // These are the route's top-level catalogue slots, never a local search or imported seed manifest.
@@ -47,15 +60,15 @@ export function HomeCatalogue({ result, locale }: { result?: RoutePageLoad | und
           className="space-y-2"
         >
           {failure ? (
-            <PageReadState key={JSON.stringify(failure)} failure={failure} locale={locale} href={`/${locale}`} />
+            <PageReadState key={JSON.stringify(failure)} failure={failure} locale={locale} href={hostHref} />
           ) : result?.kind === 'missing' ? (
             <p>{m.not_found_heading({}, o)}</p>
           ) : null}
         </div>
       )}
       <a
-        href={searchOverlayHref(`/${locale}`)}
-        className="inline-flex max-w-full items-center whitespace-normal text-primary underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
+        href={searchOverlayHref(hostHref)}
+        className="inline-flex min-h-11 max-w-full items-center whitespace-normal text-primary underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
       >
         {m.search_heading({}, o)}
       </a>

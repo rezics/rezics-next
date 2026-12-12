@@ -200,7 +200,12 @@ The summary reads again when Entry-list admission arrives or its dispatch creden
 from an earlier grant cannot install counts for the current visit. Only admitted, unfiltered first-page rows
 and a matching zero total establish first use. That view keeps the state and type filters, hides sort and
 layout controls, and offers one Browse action plus imports admitted for their registered preview operations.
-A later empty page keeps its return to the first page. A first page never links back to itself for that empty state.
+Every successful empty page omits sorting and display controls. Without a confirmed zero, an exhausted,
+unfiltered first page describes only that page and offers Browse and admitted imports. Filtered views keep
+their clear actions. A later empty page keeps its return to the first page and any supplied continuation.
+Collection shortcuts have their own loading and failure feedback. Retry reads only Collections under the
+current viewer and address, keeping the shelf and pins in place. Show the Collection count only when both
+the shortcut read and summary are available.
 
 Continue follows the shelf. Layout and column changes retain the installed page, cursor and selection. Shared
 shelf primitives keep their existing interfaces. Missing progress meaning and finish history use explicit text,

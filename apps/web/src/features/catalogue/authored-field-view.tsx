@@ -148,6 +148,18 @@ function selectedLanguage(current: AuthoredCurrent): string | undefined {
     : undefined;
 }
 
+// Resolve repeated properties once for these citations, without retaining labels across readings.
+function citationLabels(current: AuthoredCurrent, locale: string) {
+  const labels = new Map<string, ReturnType<typeof pageText>>();
+  return (id: string) => {
+    const existing = labels.get(id);
+    if (existing) return existing;
+    const label = pageText(current.release.properties[id]?.labels, locale);
+    labels.set(id, label);
+    return label;
+  };
+}
+
 function DraftReviewCard({
   prepared,
   current,
@@ -207,7 +219,7 @@ function DraftReviewCard({
           <StatementReferenceGroups
             references={prepared.statement.references}
             locale={locale}
-            label={(id) => pageText(current.release.properties[id]?.labels, locale)}
+            label={citationLabels(current, locale)}
             value={(part) => <PartValue part={part} read={read} locale={locale} />}
             emptyGroup={m.authored_no_citations({}, o)}
           />
@@ -907,7 +919,7 @@ function AuthoredFieldLive({
   const navigation = (
     <AuthoredFieldNavigation drafts={drafts} pending={!!command || (busy && !reading)} confirmed={!!proposed} />
   );
-  if (!visible) return <article>{navigation}</article>;
+  if (!visible) return <>{navigation}</>;
   const selectedContent = current?.selected && (
     <>
       <Body body={current.body} locale={locale} includeProvenance={false} />
@@ -920,7 +932,7 @@ function AuthoredFieldLive({
             <StatementReferenceGroups
               references={current.selected.references}
               locale={locale}
-              label={(id) => pageText(current.release.properties[id]?.labels, locale)}
+              label={citationLabels(current, locale)}
               value={(part) => <CandidateValue snak={part} related={current.public.related} locale={locale} />}
               emptyGroup={m.authored_no_citations({}, o)}
             />
@@ -1032,9 +1044,8 @@ function AuthoredFieldLive({
     </nav>
   );
 
-  return (
+  const article = (
     <article className="mx-auto w-full min-w-0 max-w-4xl space-y-5 px-4 py-5 [overflow-wrap:anywhere] sm:px-6 sm:py-8">
-      {navigation}
       <header className="space-y-2">
         {current && (
           <p className="flex min-w-0 flex-wrap items-baseline gap-x-3 text-sm">
@@ -1284,6 +1295,8 @@ function AuthoredFieldLive({
                   </div>
                   <Field orientation="horizontal">
                     <Checkbox
+                      nativeButton
+                      render={<button type="button" />}
                       id={ids.original}
                       aria-labelledby={`${ids.original}-label`}
                       className="shrink-0"
@@ -1515,6 +1528,12 @@ function AuthoredFieldLive({
         </>
       )}
     </article>
+  );
+  return (
+    <>
+      {navigation}
+      {article}
+    </>
   );
 }
 

@@ -1,3 +1,4 @@
+import type { ProfileAdvice } from './profile-correction';
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT, pickText } from '@rezics/composition';
 import type { Release } from '@rezics/definitions';
@@ -28,14 +29,14 @@ export function isScreenType(type: string): boolean {
 export type ScreenAddress = { id?: string | undefined; series?: string | undefined; context?: string | undefined };
 export type ScreenRead =
   | { ok: false; reason: 'concealed' | 'invalid' | 'unavailable' }
-  | {
+  | (ProfileAdvice & {
       ok: true;
       release: Release;
       public: SubjectRead | null;
       series?: SubjectRead | null;
       seriesId?: string | undefined;
       seriesIssue?: 'concealed' | 'invalid' | 'unavailable' | undefined;
-    };
+    });
 export type ScreenItem = InitialSubject & { statements: Record<string, StatementInput[]> };
 export type ScreenCommand = { item: ScreenItem; key: string };
 export type ScreenGroup = 'dates' | 'amounts' | 'credits' | 'parts' | 'classification' | 'text' | 'authored';

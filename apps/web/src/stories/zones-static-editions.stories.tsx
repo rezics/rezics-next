@@ -3,6 +3,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within } from 'storybook/test';
 import { readStaticEdition, zoneEditionDirectoryPath, zoneEditionPath } from '../kernel/fake/zone-static-editions';
+import { m } from '../paraglide/messages.js';
 import { PageStory, pageReady } from './page';
 
 const meta = {
@@ -34,6 +35,12 @@ function story(path: string): Story {
       const name = pickText(known.zone.labels, locale, 'en').text;
       expect(await canvas.findByRole('heading', { level: 1, name })).toBeVisible();
       expect(await canvas.findByText(/^(Specimen|觀察標本|观察样本)$/)).toBeVisible();
+      if (path === zoneEditionDirectoryPath) {
+        const page = canvasElement.querySelector<HTMLElement>('[data-zone-page]');
+        if (!page) throw new Error('The static directory has no admitted page.');
+        expect(within(page).getAllByRole('heading', { level: 2 })).toHaveLength(1);
+        expect(canvas.queryByRole('navigation', { name: m.rwzonespot_on_this_page() })).toBeNull();
+      }
     },
   };
 }

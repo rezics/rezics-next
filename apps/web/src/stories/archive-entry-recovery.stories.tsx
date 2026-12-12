@@ -68,13 +68,15 @@ export const UploadReady: Story = {
 const uploadId = '00000000-0000-4000-8000-000000000041';
 const subjectId = '00000000-0000-4000-8000-000000000042';
 const labelId = '00000000-0000-4000-8000-000000000043';
-type EntryStage = 'review' | 'unsupported' | 'sparse' | 'unknown' | 'complete';
+const archiveName = 'Library export — reading notes and annotations — December 2026.json';
+type EntryStage = 'upload-unknown' | 'review' | 'unsupported' | 'sparse' | 'unknown' | 'complete';
 function EntryStory({ stage }: { stage: EntryStage }) {
   const [journey, setJourney] = useState<ArchiveEntryRecoveryJourney | null>(null);
   useEffect(() => {
     let active = true;
     let reviewRevision = 0;
     let attempts = 0;
+    let firstUpload: { base64: string; key: string } | undefined;
     let choices: ArchiveReviewItem[] = [];
     const status: NativeArchiveStatus = {
       uploadId,
@@ -133,7 +135,18 @@ function EntryStory({ stage }: { stage: EntryStage }) {
       },
     ];
     const port: ArchiveRecoveryPort = {
-      upload: async () => ({ kind: 'ok', value: status }),
+      upload: async (archive, key) => {
+        if (stage === 'upload-unknown') {
+          if (typeof archive === 'string') throw new Error('Expected the original archive bytes');
+          const { base64 } = archive;
+          if (!firstUpload) {
+            firstUpload = { base64, key };
+            return { kind: 'uncertain' };
+          }
+          if (firstUpload.key !== key || firstUpload.base64 !== base64) throw new Error('Expected original upload');
+        }
+        return { kind: 'ok', value: status };
+      },
       status: async () => ({ kind: 'ok', value: status }),
       preview: async (_id, after) => ({
         kind: 'ok',
@@ -257,8 +270,8 @@ function EntryStory({ stage }: { stage: EntryStage }) {
     );
     setJourney(mounted);
     void (async () => {
-      await mounted.upload(new File(['synthetic completed archive'], 'library.json'));
-      if (stage === 'sparse' || stage === 'unsupported') return;
+      await mounted.upload(new File(['synthetic completed archive'], archiveName));
+      if (stage === 'upload-unknown' || stage === 'sparse' || stage === 'unsupported') return;
       mounted.choose({ ordinal: 2, kind: 'label', target: { mode: 'create' } });
       mounted.choose({
         ordinal: 5,
@@ -290,6 +303,22 @@ function EntryStory({ stage }: { stage: EntryStage }) {
     </PatternStory>
   );
 }
+export const InterruptedUpload: Story = {
+  render: () => <EntryStory stage="upload-unknown" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText(m.rwimportsteps_upload_unknown())).toBeVisible();
+    await expect(canvas.getByText(archiveName)).toBeVisible();
+    await expect(canvas.getByLabelText(m.library_archive_choose_file())).toBeDisabled();
+    await expect(canvas.queryByRole('button', { name: m.library_archive_recovery_restart_original() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.library_archive_entry_apply() })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.library_archive_recovery_retry_original() }));
+    await expect(await canvas.findByText(m.rwimportsteps_uploaded())).toBeVisible();
+    await waitFor(() => expect(canvas.getByRole('heading', { name: m.library_archive_entry_records() })).toHaveFocus());
+    await expect(canvas.getByText(archiveName)).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.library_archive_recovery_retry_original() })).toBeNull();
+  },
+};
 export const PopulatedReview: Story = {
   render: () => <EntryStory stage="review" />,
   play: async ({ canvasElement }) => {
@@ -303,6 +332,7 @@ export const PopulatedReview: Story = {
     await expect(apply).toBeEnabled();
     await userEvent.click(canvas.getByRole('button', { name: m.library_archive_entry_edit() }));
     await expect(canvas.getByRole('heading', { name: m.library_archive_entry_records() })).toHaveFocus();
+    await expect(canvas.getByText(m.rwimportsteps_reviewed())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: `3. ${m.library_archive_review_step()}` }));
     await expect(apply).toBeEnabled();
     await userEvent.click(canvas.getByRole('button', { name: m.library_archive_entry_review() }));
@@ -341,11 +371,13 @@ export const SparseContinuation: Story = {
     await expect(subject).toHaveValue(subjectId);
     await expect(incarnation).toHaveValue(labelId);
     await userEvent.click(select);
+    await expect(canvas.getByText(m.rwimportsteps_selected())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.library_archive_entry_selected({ count: 1 }) }));
     const reviewButton = canvas.getByRole('button', { name: m.library_archive_entry_review() });
     await expect(reviewButton).toBeDisabled();
     await userEvent.click(canvas.getByRole('button', { name: m.library_archive_preflight_run() }));
     await expect(await canvas.findByText(m.rw_portability_eligible_count({ count: 1, total: 1 }))).toBeVisible();
+    await expect(canvas.getByText(m.rwimportsteps_checked())).toBeVisible();
     await userEvent.click(reviewButton);
     await expect(await canvas.findByRole('button', { name: m.library_archive_entry_apply() })).toBeDisabled();
   },
@@ -363,6 +395,8 @@ export const UnknownApplicationRecovery: Story = {
     await userEvent.click(canvas.getByRole('button', { name: `4. ${m.library_archive_results_step()}` }));
     await userEvent.click(canvas.getByRole('button', { name: m.library_archive_entry_results_refresh() }));
     await expect(await canvas.findByText(m.library_archive_entry_results_empty())).toBeVisible();
+    await expect(canvas.getByText(m.rwimportsteps_apply_unknown())).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.library_archive_entry_apply() })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.library_archive_entry_cancel() }));
     await expect(canvas.getByRole('button', { name: m.library_archive_recovery_retry_original() })).toBeEnabled();
     await userEvent.click(canvas.getByRole('button', { name: m.library_archive_recovery_retry_original() }));
@@ -373,7 +407,8 @@ export const CompletedResult: Story = {
   render: () => <EntryStory stage="complete" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(await canvas.findByText(m.library_archive_recovery_complete_title())).toBeVisible();
+    await expect(await canvas.findByText(m.rwimportsteps_complete())).toBeVisible();
+    await expect(canvas.queryByText(m.library_archive_recovery_complete_title())).toBeNull();
     await expect(canvas.getByRole('link', { name: m.library_archive_progress_open_session() })).toHaveAttribute(
       'href',
       expect.stringContaining(labelId),

@@ -155,6 +155,18 @@ test('Realm claim keeps current gates, full dates, and independently reachable s
   );
   expect(view.querySelector('[data-content-item-slot="title"]')).not.toBeNull();
   expect(view.querySelector('[data-slot="content-item-frame"]')).not.toBeNull();
+  function labeledDates(region: Element) {
+    return [...region.querySelectorAll('time')].map((date) => [
+      date.closest('dd')?.previousElementSibling?.textContent,
+      date.getAttribute('datetime'),
+    ]);
+  }
+  expect(view.textContent).toContain(m.realm_claim_orphaned());
+  expect(view.textContent).toContain(m.realm_claim_eligibility());
+  expect(labeledDates(view)).toEqual([
+    [m.realm_claim_orphaned_at(), orphan.orphanedAt],
+    [m.realm_claim_eligible_at(), orphan.claimEligibleAt],
+  ]);
   await click(m.realm_claim_request());
   expect(requests).toHaveLength(0);
 
@@ -169,30 +181,18 @@ test('Realm claim keeps current gates, full dates, and independently reachable s
   expect(reads).toBe(0);
   expect(view.textContent).toContain(m.realm_claim_pending());
 
-  const episode = [...view.querySelectorAll('section[aria-labelledby]')].find(
-    (region) =>
-      region.querySelector('h3')?.id === region.getAttribute('aria-labelledby') &&
-      region.querySelector('h3')?.textContent === m.realm_claim_orphaned(),
-  );
   const confirmation = [...view.querySelectorAll('[role="status"]')].find(
     (region) => region.querySelector('h3')?.textContent === m.realm_claim_pending(),
   );
-  function labeledDates(region: Element) {
-    return [...region.querySelectorAll('time')].map((date) => [
-      date.closest('dd')?.previousElementSibling?.textContent,
-      date.getAttribute('datetime'),
-    ]);
-  }
-  expect(labeledDates(episode!)).toEqual([
-    [m.realm_claim_orphaned_at(), orphan.orphanedAt],
-    [m.realm_claim_eligible_at(), orphan.claimEligibleAt],
-  ]);
-  expect(labeledDates(confirmation!)).toEqual([
+  expect(confirmation?.textContent).toContain(m.realm_claim_review_help());
+  expect(view.textContent).toContain(m.realm_claim_orphaned());
+  expect(labeledDates(view)).toEqual([
     [m.realm_claim_orphaned_at(), receipt.orphanedAt],
+    [m.realm_claim_eligible_at(), orphan.claimEligibleAt],
     [m.realm_claim_requested_at(), receipt.requestedAt],
   ]);
   const dates = [...view.querySelectorAll('time')];
-  expect(dates).toHaveLength(4);
+  expect(dates).toHaveLength(3);
   expect(dates.every((date) => date.textContent?.includes('UTC'))).toBe(true);
 
   const details = [...view.querySelectorAll('details')].find(
@@ -218,6 +218,12 @@ test('Realm claim keeps current gates, full dates, and independently reachable s
   );
   expect(details!.contains(statusLink)).toBe(false);
   expect(statusLink?.parentElement?.className).toContain('flex-wrap');
+  expect([...view.querySelectorAll('h3, a, time, summary')]).toEqual([
+    confirmation!.querySelector('h3'),
+    statusLink,
+    ...dates,
+    summary,
+  ]);
 
   if (root) await act(async () => root!.unmount());
   root = null;
@@ -244,7 +250,10 @@ test('Realm claim keeps current gates, full dates, and independently reachable s
     }),
     1280,
   );
-  expect(withheld.querySelector('button')).toBeNull();
+  expect([...withheld.querySelectorAll('button')].map((item) => item.textContent?.trim())).toEqual([
+    m.realm_claim_refresh(),
+  ]);
+  expect(withheld.querySelector('a, details')).toBeNull();
   expect(withheld.textContent).toContain(m.realm_claim_admission_unavailable());
   expect(reads).toBe(0);
   expect(unavailableRequests).toBe(0);

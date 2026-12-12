@@ -307,18 +307,72 @@ export const ReviewAndRetry: Story = {
     await userEvent.type(await canvas.findByLabelText(m.geography_review_candidate()), candidate);
     await userEvent.click(canvas.getByRole('button', { name: m.geography_review_open() }));
     await canvas.findByText(m.rw_geography_accuracy_unknown());
+    const heading = canvas.getByRole('heading', { name: /Taipei/u });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(heading).toHaveTextContent(m.rwgeoentry_proposal());
+    expect(canvas.getByText(area)).toBeVisible();
+    expect(canvas.getByText(candidate)).toBeVisible();
+    expect(canvas.queryByLabelText(m.geography_review_candidate())).toBeNull();
+    expect(canvas.getByRole('link', { name: /Wikidata Q1867 · 22334455/u })).toHaveAttribute(
+      'href',
+      'https://www.wikidata.org/wiki/Q1867',
+    );
+    expect(canvas.getByRole('link', { name: m.geography_open_subject() }).getAttribute('href')).toContain(
+      '/subjects/' + area,
+    );
+    fits(canvasElement);
     await userEvent.click(canvas.getByRole('radio', { name: /121\.5654/u }));
     await userEvent.click(canvas.getByRole('button', { name: m.geography_review_continue() }));
     const confirm = await canvas.findByRole('button', { name: m.geography_review_confirm() });
-    expect(confirm).toHaveFocus();
+    await waitFor(() => expect(confirm).toHaveFocus());
     const summary = within(canvas.getByRole('region', { name: m.rw_geography_decision() }));
+    expect(summary.getByText(area)).toBeVisible();
+    expect(summary.getByText(candidate)).toBeVisible();
     expect(summary.getByText('121.5654, 25.033')).toBeVisible();
     expect(summary.getByText(id(10))).toBeVisible();
     fits(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: m.access_cancel() }));
+    const review = canvas.getByRole('button', { name: m.geography_review_continue() });
+    await waitFor(() => expect(review).toHaveFocus());
+    expect(canvas.getByRole('radio', { name: /121\.5654/u })).toBeChecked();
+    await userEvent.keyboard('{Enter}');
+    const ready = await canvas.findByRole('button', { name: m.geography_review_confirm() });
+    await waitFor(() => expect(ready).toHaveFocus());
     await userEvent.keyboard('{Enter}');
     await canvas.findByText(m.geography_review_uncertain());
+    expect(canvas.queryByRole('link', { name: m.rwgeoentry_another() })).toBeNull();
+    expect(canvas.queryByRole('radio')).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: m.geography_retry() }));
-    await canvas.findByText(m.geography_review_recorded({ version: id(13) }));
+    const receipt = await canvas.findByText(m.geography_review_recorded({ version: id(13) }));
+    await waitFor(() => expect(receipt).toHaveFocus());
+    expect(canvas.queryByText(id(10))).toBeNull();
+    expect(canvas.getByRole('link', { name: m.geography_open_subject() }).getAttribute('href')).toContain(
+      '/subjects/' + area,
+    );
+    fits(canvasElement);
+  },
+};
+
+export const ReviewAnotherCandidate: Story = {
+  render: () => (
+    <PatternStory path={'/geography/review?subject=' + area + '&candidate=' + candidate} visitor="Signed In">
+      <ReviewVisit />
+    </PatternStory>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(await canvas.findByRole('link', { name: m.rwgeoentry_another() }));
+    const field = await canvas.findByLabelText(m.geography_review_candidate());
+    expect(field).toHaveValue('');
+    expect(canvas.getByLabelText(m.geography_review_subject())).toHaveValue(area);
+    expect(canvas.queryByText('Taipei')).toBeNull();
+    await userEvent.type(field, id(31));
+    await userEvent.click(canvas.getByRole('button', { name: m.geography_review_open() }));
+    await canvas.findByText(m.geography_review_missing());
+    expect(canvas.queryByRole('link', { name: m.geography_open_subject() })).toBeNull();
+    expect(canvas.queryByRole('radio')).toBeNull();
+    expect(canvas.queryByText('Taipei')).toBeNull();
+    fits(canvasElement);
   },
 };
 
@@ -334,6 +388,10 @@ export const AccessEnded: Story = {
     expect(canvas.queryByRole('textbox')).toBeNull();
     expect(canvas.queryByRole('radio')).toBeNull();
     expect(canvas.queryByText('Taipei')).toBeNull();
+    expect(canvas.queryByText(area)).toBeNull();
+    expect(canvas.queryByText(candidate)).toBeNull();
+    expect(canvas.queryByRole('link', { name: m.geography_open_subject() })).toBeNull();
+    expect(canvas.queryByRole('link', { name: m.rwgeoentry_another() })).toBeNull();
   },
 };
 

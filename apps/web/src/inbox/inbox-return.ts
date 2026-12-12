@@ -1,4 +1,4 @@
-import type { InboxKindFilter, InboxSelection } from './inbox-read';
+import type { InboxKindFilter, InboxPageQuery, InboxSelection } from './inbox-read';
 
 type ReturnLocation = { pathname: string; href?: string; state: unknown };
 type ReturnRouter = {
@@ -22,7 +22,7 @@ export type InboxReturnReceipt = Readonly<{
   kind?: InboxKindFilter;
   cursor: string | undefined;
   noticeId: string;
-  source?: 'preferences';
+  source?: 'preferences' | 'detail';
   phase: 'armed' | 'departed' | 'arrived';
   focusVersion: number;
   owner: InboxReturnOwner;
@@ -100,6 +100,7 @@ export function armInboxReturn(routerObject: object, input: Omit<InboxReturnRece
         routePath(fromLocation?.pathname ?? '') === '/inbox' &&
         historyKey(fromLocation) === current.historyKey &&
         routePath(toLocation.pathname) !== '/inbox' &&
+        (current.source !== 'detail' || routePath(toLocation.pathname) === '/inbox/notice') &&
         current.owner.admitDeparture()
       ) {
         publish(slot, Object.freeze({ ...current, phase: 'departed' }));
@@ -122,6 +123,20 @@ export function armInboxReturn(routerObject: object, input: Omit<InboxReturnRece
     }
     clear(slot, current.id);
   });
+}
+
+/** Only an uninterrupted visit from this exact Inbox window can use its private history entry. */
+export function canReturnFromNotice(router: object, noticeId: string, address: InboxPageQuery) {
+  const receipt = slots.get(router)?.receipt;
+  return (
+    receipt?.phase === 'departed' &&
+    receipt.source === 'detail' &&
+    receipt.noticeId === noticeId &&
+    receipt.selection === address.selection &&
+    receipt.kind === address.kind &&
+    receipt.cursor === address.cursor &&
+    receipt.owner.isCurrent()
+  );
 }
 
 export function subscribeInboxReturn(router: object, listener: (receipt: InboxReturnReceipt | null) => void) {

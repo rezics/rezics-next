@@ -2565,8 +2565,13 @@ needed for the list. The existing session guard, request-scoped SDK, CSRF and pr
 remain in force. `features/zones/manage/navigation.ts` exports `zonesNavigation` for the shell's existing
 `AppShellProps.navigation` insertion point; these static contributions contain no private state.
 
-Creation requires an explicit inert definitions starter, retains all eight editable names and original
-pages/scopes, and submits empty mounts with private visibility. Native Access/Scope/feature denial and
+Choose a starter to preview its pages and reveal the naming fields. Clearing or replacing the starter
+keeps authored names in the current visit. Creation stays disabled until the primary name and any added
+translations are valid. Check names reveals the first invalid field, including a collapsed translation.
+Review after a conflict returns to the starter without sending a request.
+
+Creation copies the selected inert definition with its original pages and scopes, supports all eight
+editable names and submits empty mounts with private visibility. Native Access/Scope/feature denial and
 source readiness remain authoritative. Trash commands use quoted CAS revisions and retained idempotency
 keys; the native original 30-day deadline is displayed without extending it. Uncertain delivery retries the
 same command; conflicts offer refresh, and expired restores stay unavailable. There is no hard delete.

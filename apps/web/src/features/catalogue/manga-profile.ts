@@ -1,3 +1,4 @@
+import type { ProfileAdvice } from './profile-correction';
 import type { KernelClient, SubjectRead } from '@rezics/client';
 import type { Release } from '@rezics/definitions';
 import { checkSubjectInput, type Violation } from '@rezics/definitions/validate';
@@ -22,7 +23,7 @@ export type MangaItem = InitialSubject & { statements: Record<string, StatementI
 export type MangaCommand = { key: string; item: MangaItem; independent: boolean };
 export type MangaRead =
   | { ok: false; reason: 'concealed' | 'invalid' | 'unavailable' }
-  | { ok: true; release: Release; releaseDigest: string; public: SubjectRead | null };
+  | (ProfileAdvice & { ok: true; release: Release; releaseDigest: string; public: SubjectRead | null });
 export type MangaTransport = {
   load: () => Promise<MangaRead>;
   /** Current parent subject.create observation; missing or malformed data never admits a write. */

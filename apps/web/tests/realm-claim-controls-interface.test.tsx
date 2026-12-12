@@ -7,6 +7,7 @@ import type {
   RealmClaimRead,
   RealmClaimResult,
 } from '../src/community/realm-claim';
+import type { RealmClaimStatus, RealmClaimStatusRead } from '../src/community/realm-claim-status';
 import { eligible, orphan, receipt } from '../src/stories/patterns/realm-claim/example';
 import * as start from '../.storybook/react-start';
 
@@ -48,6 +49,13 @@ const { RealmClaimPanel } = await import('../src/community/realm-claim-panel');
 const { m } = await import('../src/paraglide/messages.js');
 const { setLocale } = await import('../src/paraglide/runtime.js');
 const viewer = (csrfToken = 'original') => ({ state: 'signed-in', subject: 'claimant', csrfToken });
+const identity = {
+  realmId: receipt.realmId,
+  requestId: receipt.requestId,
+  orphanedAt: receipt.orphanedAt,
+  requestedAt: receipt.requestedAt,
+  currentEpisode: true,
+};
 const host = window.document.createElement('main') as unknown as HTMLElement;
 window.document.body.append(host);
 let root: ReturnType<typeof createRoot> | undefined;
@@ -149,6 +157,43 @@ test('A claimant can submit an eligible claim, see its actual result, and resume
   expect(button(m.realm_claim_request())).toBeUndefined();
 });
 
+test.each(['unavailable', 'empty'])('a later %s lookup cannot revive a pending submission', async (scenario) => {
+  let lookup: RealmClaimStatusRead = { kind: 'ready', source: orphan, claimRequest: null };
+  const calls: RealmClaimInput[] = [];
+  const adapter: RealmClaimAdapter = {
+    read: async () => eligible,
+    mine: async () => lookup,
+    request: async (input) => {
+      calls.push(input);
+      return { kind: 'pending', request: receipt };
+    },
+  };
+  await paint(adapter);
+  await click(m.realm_claim_request());
+  expect(host.textContent).toContain(m.realm_claim_pending());
+  const withdrawnAt = '2026-10-31T12:45:00.000Z';
+  lookup = {
+    kind: 'ready',
+    source: orphan,
+    claimRequest: { ...identity, state: 'withdrawn', approvedAt: null, withdrawnAt },
+  };
+  await click(m.realm_claim_refresh());
+  expect(host.querySelector('h3')?.textContent).toBe(m.realm_claim_status_withdrawn());
+  expect(host.querySelector(`time[datetime="${withdrawnAt}"]`)?.textContent).toContain(withdrawnAt);
+  lookup = scenario === 'unavailable' ? { kind: 'unavailable' } : { kind: 'ready', source: orphan, claimRequest: null };
+  await click(m.realm_claim_refresh());
+  expect(host.textContent).toContain(m.rwclaimvisit_lookup());
+  expect(host.querySelector('h3, details')).toBeNull();
+  expect(host.textContent).not.toContain(m.realm_claim_pending());
+  expect(host.querySelector('a')?.getAttribute('href')).toContain(`/claim-requests/${receipt.requestId}`);
+  expect(button(m.realm_claim_request())).toBeUndefined();
+  expect(button(m.realm_claim_retry())).toBeUndefined();
+  expect(calls).toHaveLength(1);
+  lookup = { kind: 'denied' };
+  await click(m.realm_claim_refresh());
+  expect(host.innerHTML).not.toContain(receipt.requestId);
+});
+
 test('bounded recovery replaces uncertainty with the supplied outcome; retired sends cannot publish a receipt', async () => {
   let found = false;
   let reply = deferred<RealmClaimResult>();
@@ -207,7 +252,7 @@ test.each(['keyboard', 'pointer', 'Tab', 'pointerdown', 'focus', 'blur', 'close'
     let denied = deferred<void>();
     let write: () => Promise<void> = () => denied.promise;
     const writes: string[] = [];
-    let currentRequest = receipt;
+    let currentRequest: RealmClaimStatus | null = null;
     clipboardDescriptor = Object.getOwnPropertyDescriptor(window.navigator, 'clipboard');
     Object.defineProperty(window.navigator, 'clipboard', {
       configurable: true,
@@ -276,7 +321,12 @@ test.each(['keyboard', 'pointer', 'Tab', 'pointerdown', 'focus', 'blur', 'close'
     const superseded = deferred<void>();
     write = () => superseded.promise;
     await click(m.realm_claim_copy());
-    currentRequest = { ...receipt, requestId: '018f0000-0000-7000-8000-000000000111' };
+    currentRequest = {
+      ...identity,
+      requestId: '018f0000-0000-7000-8000-000000000111',
+      state: 'pending',
+      approvedAt: null,
+    };
     await click(m.realm_claim_refresh());
     expect(host.textContent).toContain(currentRequest.requestId);
     await act(async () => superseded.resolve());
@@ -308,7 +358,7 @@ test.each(['submit', 'retry', 'pointer', 'move', 'input', 'realm', 'session', 'r
         kind: 'ready',
         source: orphan,
         claimRequest: recovered
-          ? { ...receipt, state: 'approved', approvedAt: '2026-10-31T12:34:56.123456Z', currentEpisode: true }
+          ? { ...identity, state: 'approved', approvedAt: '2026-10-31T12:34:56.123456Z' }
           : null,
       }),
       request: async (input) => {

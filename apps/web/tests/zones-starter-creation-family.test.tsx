@@ -209,6 +209,13 @@ const name = (host: HTMLElement, value: string, locale: Locale = 'en') =>
   settle(() => change(byLabel<HTMLInputElement>(host, m.zone_name_primary({}, { locale })), value));
 const submit = (host: HTMLElement, locale: Locale = 'en') =>
   settle(() => button(host, m.zones_create_submit({}, { locale })).click());
+// Exercise the form guard independently of the absent or disabled Create action.
+const requestInvalidSubmit = (host: HTMLElement) =>
+  settle(() => {
+    const form = host.querySelector('form')!;
+    form.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    form.requestSubmit();
+  });
 function association(host: HTMLElement, locale: Locale) {
   const control = starter(host, locale);
   const label = [...host.querySelectorAll('label')].find((item) => item.htmlFor === control.id)!;
@@ -234,12 +241,13 @@ test('independent visits associate only their own localized starter label/help a
     expect(first.host.querySelector('form')?.noValidate).toBe(true);
     expect(second.host.querySelector('form')?.noValidate).toBe(true);
     expect(first.host.querySelectorAll('input[id^="zone-label-"]')).toHaveLength(0);
-    await submit(second.host, 'de');
+    expect(second.host.querySelector('button[type="submit"]')).toBeNull();
+    await requestInvalidSubmit(second.host);
     await focusFrame();
     expect(document.activeElement).toBe(b.control);
     expect(b.control.getAttribute('aria-invalid')).toBe('true');
     expect(a.control.getAttribute('aria-invalid')).toBe('false');
-    const preview = within(first.host).getByText(m.zones_create_intro()).closest('[aria-live="polite"]')!;
+    const preview = within(first.host).getByText(m.rwzonestart_guide()).closest('[aria-live="polite"]')!;
     expect(preview.getAttribute('aria-atomic')).toBe('true');
     await choose(first.host);
     expect([...preview.querySelectorAll('li')].map((page) => page.textContent)).toEqual([
@@ -317,7 +325,8 @@ test('primary language and optional translations preserve authored drafts, revea
     expect(visit.host.querySelectorAll('input[id^="zone-label-"]')).toHaveLength(1);
     for (const invalid of ['', ' ', '<script>', 'x'.repeat(81)]) {
       await name(visit.host, invalid);
-      await submit(visit.host);
+      expect(button(visit.host, m.zones_create_submit()).disabled).toBe(true);
+      await requestInvalidSubmit(visit.host);
       await focusFrame();
       expect(primary().getAttribute('aria-invalid')).toBe('true');
       expect(document.activeElement?.getAttribute('tabindex')).toBe('-1');
@@ -325,23 +334,35 @@ test('primary language and optional translations preserve authored drafts, revea
       expect(visit.native.calls).toHaveLength(0);
     }
     await name(visit.host, 'English authored name');
+    expect(button(visit.host, m.zones_create_submit()).disabled).toBe(false);
     await selectLanguage(visit.host, m.zone_name_language(), 'ja');
     expect(primary().value).toBe('');
+    expect(button(visit.host, m.zones_create_submit()).disabled).toBe(true);
     expect(primary().lang).toBe('ja');
     await name(visit.host, '私の本棚');
+    await choose(visit.host, '');
+    expect(visit.host.textContent).toContain(m.rwzonestart_resume());
+    expect(within(visit.host).queryByRole('textbox', { name: m.zone_name_primary() })).toBeNull();
+    expect(visit.host.querySelector('button[type="submit"]')).toBeNull();
+    expect(visit.native.calls).toHaveLength(0);
     await choose(visit.host, 'manga');
     expect(primary().value).toBe('私の本棚');
+    expect(primary().lang).toBe('ja');
     const details = visit.host.querySelector('details')!;
     details.open = true;
     await selectLanguage(visit.host, m.zone_name_add(), 'de');
     const german = new Intl.DisplayNames(['en'], { type: 'language' }).of('de')!;
     expect(byLabel<HTMLInputElement>(visit.host, german).value).toBe('');
     details.open = false;
-    await submit(visit.host);
+    expect(button(visit.host, m.zones_create_submit()).disabled).toBe(true);
+    await settle(() => button(visit.host, m.rwzonestart_review()).click());
+    await focusFrame();
     expect(details.open).toBe(true);
     expect(byLabel(visit.host, german).getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(byLabel(visit.host, german));
     expect(visit.native.calls).toHaveLength(0);
     await settle(() => button(visit.host, m.zone_name_remove({ language: german })).click());
+    expect(button(visit.host, m.zones_create_submit()).disabled).toBe(false);
     await selectLanguage(visit.host, m.zone_name_language(), 'en');
     expect(primary().value).toBe('English authored name');
     await selectLanguage(visit.host, m.zone_name_language(), 'ja');
@@ -618,6 +639,13 @@ for (const scenario of ['denied', 'actor', 'closed', 'missing', 'invalid', 'unav
       expect(visit.navigations).toHaveLength(0);
       expect(native.calls).toHaveLength(1);
       expect(starter(visit.host).disabled).toBe(scenario === 'unavailable');
+      if (scenario === 'invalid') {
+        expect(button(visit.host, m.zones_create_submit()).disabled).toBe(true);
+        await requestInvalidSubmit(visit.host);
+        expect(native.calls).toHaveLength(1);
+        await name(visit.host, 'Edited name');
+        expect(button(visit.host, m.zones_create_submit()).disabled).toBe(false);
+      }
     } finally {
       await visit.close();
     }

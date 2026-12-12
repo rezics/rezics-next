@@ -27,7 +27,8 @@ test('selected-value evidence has independent family sections, complete supplied
     await import('../src/kernel/fake/value-explanation');
   const { candidateContext } = await import('../src/subject/candidates');
   const { m } = await import('../src/paraglide/messages.js');
-  const { setLocale } = await import('../src/paraglide/runtime.js');
+  const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
+  const previousLocale = getLocale();
   setLocale('en', { reload: false });
   const container = window.document.createElement('main') as HTMLElement;
   window.document.body.append(container);
@@ -382,8 +383,16 @@ test('selected-value evidence has independent family sections, complete supplied
     await show(await document.transport());
     expect(text(container)).toContain(m.candidate_value_unavailable());
     document.inlineDocument();
-    await show(await document.transport());
+    const authorized = await document.transport();
+    if (authorized.kind !== 'ready' || !authorized.page.statement) throw new Error('Expected a selected document');
+    await show(authorized);
     expect(text(container)).toContain('Authorized original words');
+    await show({
+      ...authorized,
+      page: { ...authorized.page, statement: { ...authorized.page.statement, id: crypto.randomUUID() } },
+    });
+    expect(text(container)).toContain(m.candidate_value_unavailable());
+    expect(text(container)).not.toContain('Authorized original words');
     expect(document.calls.some((call) => call.path.includes('/documents/'))).toBe(false);
 
     // Exercise the unchanged actual loader: no automatic continuation or request on disclosure/focus.
@@ -553,6 +562,7 @@ test('selected-value evidence has independent family sections, complete supplied
   } finally {
     await act(async () => root.unmount());
     focusSentinel.remove();
+    setLocale(previousLocale, { reload: false });
     await window.happyDOM.abort();
     for (const [key, descriptor] of saved) {
       if (descriptor) Object.defineProperty(globalThis, key, descriptor);

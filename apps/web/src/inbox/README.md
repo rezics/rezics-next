@@ -68,6 +68,12 @@ the preview with the individual rows without another read. The original notice d
 and individual acknowledgements stay inside the group. Returning from an unread member reopens its group before
 restoring focus. The account unread summary continues to use its own native observation.
 
+On All, including Mention, First unread and Next unread follow the displayed order on the current page.
+They reveal only the selected conversation, focus its notice and leave filters, acknowledgement and paging
+alone. The end message describes this page only. After keyboard acknowledgement, focus stays with the
+surviving row unless the reader moved elsewhere. An exact detail visit can reuse the private return receipt
+for Back and focus its originating detail link after a fresh read. Direct visits keep the address-based Back link.
+
 On the Unread list, a focused Mark as read or row retry button keeps keyboard focus while pending. When the
 confirmed notice leaves the refreshed page, focus moves to the first surviving Mark as read button that was
 visible after it in the list. If the original conversation group dissolves or no visible successor remains,
