@@ -86,6 +86,7 @@ export function ReportReviewCard({
   const [message, setMessage] = useState('');
   const [failure, setFailure] = useState<Extract<ReportReviewResult, { ok: false }>['state'] | null>(null);
   const [confirmed, setConfirmed] = useState<Confirmation | null>(null);
+  const [failedRead, setFailedRead] = useState<{ generation: unknown; read: () => Promise<void> } | null>(null);
   useAuthoringDeparture(
     () => reviewAction.unresolved || (!reviewAction.receipt && reason !== ''),
     () => reviewAction.unresolved,
@@ -203,7 +204,30 @@ export function ReportReviewCard({
     if (focus && settlementFocus.current === focus) focus.confirmation = confirmation;
     setConfirmed(confirmation);
     if (confirmation.action === 'take-down') onTakenDown();
-    if (onRefresh) void onRefresh().catch(() => setMessage(m.moderation_queue_error()));
+    if (onRefresh) void refreshReceipt(onRefresh);
+  }
+
+  const canRetryRead = () => intentOwner?.canRetryRead(report.id) ?? false;
+  function readBlocked() {
+    if (pending) return true;
+    if (intentOwner && !intentOwner.isCurrent()) return !canRetryRead();
+    return bulkBlocked;
+  }
+
+  async function refreshReceipt(read: () => Promise<void>) {
+    const generation = intentOwner?.generation();
+    const refreshed = await reviewAction.refreshReceipt(read, canRetryRead);
+    if (refreshed !== undefined) setFailedRead(refreshed ? null : { generation, read });
+  }
+
+  async function retryRead() {
+    if (!onRefresh || readBlocked() || !failedRead || intentOwner?.generation() !== failedRead.generation) return;
+    setPending(true);
+    try {
+      await refreshReceipt(failedRead.read);
+    } finally {
+      setPending(false);
+    }
   }
 
   async function retry(source: HTMLButtonElement | null) {
@@ -385,6 +409,26 @@ export function ReportReviewCard({
               </>
             ) : null}
           </div>
+          {confirmed && failedRead && intentOwner?.generation() === failedRead.generation ? (
+            <div className="space-y-2 text-sm" aria-busy={pending}>
+              {pending ? (
+                <p role="status">{m.moderation_queue_loading()}</p>
+              ) : (
+                <p role="alert">{m.moderation_queue_error()}</p>
+              )}
+              {onRefresh ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={control}
+                  disabled={readBlocked()}
+                  onClick={() => void retryRead()}
+                >
+                  {m.moderation_queue_refresh()}
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
         </ModerationActionRegion>
       ) : canReview ? (
         <div className="min-w-0 border-t pt-5">

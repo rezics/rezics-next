@@ -202,7 +202,7 @@ function QueueGeneration({
                   onAction={onAction}
                   intentOwner={controller}
                   bulkBlocked={controller.individualBlocked(report.id)}
-                  {...(onRefresh ? { onRefresh: () => controller.read(onRefresh) } : {})}
+                  {...(onRefresh ? { onRefresh: () => controller.read(onRefresh, report.id) } : {})}
                   onTakenDown={() => setTakenDown((previous) => new Set([...previous, key]))}
                 />
               </li>
