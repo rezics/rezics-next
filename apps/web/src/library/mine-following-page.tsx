@@ -681,7 +681,7 @@ function MineFollowingPageState({
       : undefined;
   const windowStatus = (
     <>
-      {!addressRejected && page.forbidden ? <p role="status">{m.library_my_ratings_denied()}</p> : null}
+      {!addressRejected && page.forbidden ? <p role="status">{m.public_account_denied()}</p> : null}
       {navigation?.unsettledRemoval ? <p role="status">{m.following_navigation_recover_removal()}</p> : null}
       {!addressRejected && status ? (
         <div className="space-y-3">

@@ -114,6 +114,11 @@ export const PrivateList: Story = {
       'href',
       `/${getLocale()}/threads/discussion-1/reading-field-notes?post=post-2#post-post-2`,
     );
+    const search = canvas.getByRole('searchbox', { name: m.favorites_filter_note() });
+    await userEvent.type(search, 'unmatched');
+    await expect(canvas.getByRole('status')).toHaveTextContent(m.favorites_filter_none());
+    await userEvent.click(canvas.getByRole('button', { name: m.favorites_filter_clear() }));
+    await expect(search).toHaveFocus();
     const rows = canvas.getAllByRole('listitem');
     const unavailable = rows[2]!;
     const ownEntry = within(unavailable);
@@ -159,6 +164,8 @@ export const PrivateList: Story = {
 export const Empty: Story = {
   args: { empty: true },
   play: async ({ canvas }) => {
+    await expect(canvas.queryByLabelText(m.favorites_sort())).toBeNull();
+    await expect(canvas.queryByRole('searchbox')).toBeNull();
     await expect(await canvas.findByRole('link', { name: m.board_directory_discussion() })).toHaveAttribute(
       'href',
       `/${getLocale()}/discussions`,
