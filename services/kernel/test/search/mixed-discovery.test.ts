@@ -1,6 +1,7 @@
 import { parseText } from '@rezics/search-text';
-import { afterAll, beforeAll, expect, test } from 'bun:test';
+import { afterAll, beforeAll, expect, spyOn, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import { Client } from 'pg';
 import type { HttpResponse } from '../../../../specs/semantic-driver.ts';
 import {
   createReleasedDiscoveryFixture,
@@ -9,6 +10,7 @@ import {
   type ReleasedDiscoveryFixture,
 } from '../support/released-discovery.ts';
 import { routeOf } from '../../src/route/route.ts';
+import { singlePageControls } from '../../src/search/book-page-controls.ts';
 
 let fixture: ReleasedDiscoveryFixture;
 let person: CreatedSubject;
@@ -86,7 +88,7 @@ afterAll(async () => {
   await fixture?.close();
 }, 180_000);
 
-test('one real mixed request returns an imported Book and matching Character/Person hits across a bound cursor', async () => {
+async function readyMixedIds() {
   const expected = [person.id, character.id, importedWork, fixture.personas.alice.accountId].sort();
   // Await ordinary producer convergence through the public operation, without injecting ready/source state.
   const deadline = Date.now() + 600_000;
@@ -100,6 +102,11 @@ test('one real mixed request returns an imported Book and matching Character/Per
     if (Date.now() >= deadline) throw new Error(`Mixed discovery did not converge: ${JSON.stringify(result.body)}`);
     await Bun.sleep(50);
   }
+  return expected;
+}
+
+test('one real mixed request returns an imported Book and matching Character/Person hits across a bound cursor', async () => {
+  const expected = await readyMixedIds();
   const first = await fixture.request('anonymous', 'POST', '/v1/subjects:search', request());
   expect(hits(first).map(({ id }) => id)).toEqual(expected.slice(0, 2));
   expect(first.body).not.toHaveProperty('subjects');
@@ -144,6 +151,68 @@ test('one real mixed request returns an imported Book and matching Character/Per
   expect(legacy.status).toBe(200);
   expect(legacy.body).toHaveProperty('subjects');
   expect(legacy.body).not.toHaveProperty('hits');
+}, 600_000);
+
+test('a losing mixed continuation cannot close the winning page or strand its successor', async () => {
+  const expected = await readyMixedIds();
+  const send = (cursor?: string) =>
+    fixture.request('anonymous', 'POST', '/v1/subjects:search', { ...request(), limit: 1, ...(cursor && { cursor }) });
+  const next = (response: HttpResponse, index: number) => {
+    expect(hits(response).map(({ id }) => id)).toEqual([expected[index]]);
+    const cursor = response.body.next;
+    if (typeof cursor !== 'string' || !cursor) throw new Error('Expected a live mixed continuation');
+    return cursor;
+  };
+  const refused = (response: HttpResponse) => {
+    expect(response.status, JSON.stringify(response.body)).toBe(409);
+    expect(response.body.code).toBe('search_restart_required');
+    expect(response.body).not.toHaveProperty('hits');
+    expect(response.body).not.toHaveProperty('next');
+  };
+  // Pause only the first request at a real command boundary. Both requests
+  // execute the native SQL and carry the same signed cursor.
+  async function compete(cursor: string, command: string) {
+    const reached = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const queryNative = Client.prototype.query;
+    const sql = spyOn(Client.prototype, 'query');
+    let paused = false;
+    sql.mockImplementation(function (this: Client, ...args: unknown[]) {
+      const query = args[0];
+      if (!paused && record(query) && query.name === command) {
+        paused = true;
+        reached.resolve();
+        return release.promise.then(() => Reflect.apply(queryNative, this, args));
+      }
+      return Reflect.apply(queryNative, this, args);
+    } as typeof queryNative);
+    const first = send(cursor);
+    const other = async () => {
+      try {
+        await Promise.race([reached.promise, first]);
+        expect(paused).toBe(true);
+        return await send(cursor);
+      } finally {
+        release.resolve();
+        sql.mockRestore();
+      }
+    };
+    return Promise.all([first, other()]);
+  }
+
+  const initial = next(await send(), 0);
+  // The live page has committed START and has yet to spend its reservation.
+  const [second, activeLoser] = await compete(initial, singlePageControls.reserve.name);
+  refused(activeLoser);
+  const successor = next(second, 1);
+  refused(await send(initial));
+
+  // This reader already loaded the old work when its peer advances the cursor.
+  const [delayedLoser, third] = await compete(successor, 'search_lock_mixed_continuation_v1');
+  refused(delayedLoser);
+  const last = await send(next(third, 2));
+  expect(hits(last).map(({ id }) => id)).toEqual(expected.slice(3));
+  expect(last.body.next).toBeNull();
 }, 600_000);
 
 test('a committed fence with stale native membership cannot disclose a Person or mint a stale cursor', async () => {

@@ -1824,10 +1824,37 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     ceiling: number,
     prefix?: PublicFilterConsumerRefill,
     previous: string | null = null,
+    continuationWork?: string,
   ) {
-    return pageControl(page, 'plan', use.observation, id, { points: 8, keys: 18, writes: 1 }, () =>
-      pagePlanValues(page, id, use, ceiling, prefix, previous),
-    );
+    const plan = (client?: PoolClient) =>
+      pageControl(
+        page,
+        'plan',
+        use.observation,
+        id,
+        { points: 8, keys: 18, writes: 1 },
+        () => pagePlanValues(page, id, use, ceiling, prefix, previous),
+        client,
+      );
+    // Transactional Book enrollment already holds this lock through START.
+    if (continuationWork === undefined || page.unconfirmedContinuation) return plan();
+    const lockAndPlan = async () => {
+      // A competing page can finish between enrollment and plan. Compare the exact
+      // work under lock, then let plan see committed active pages in a new snapshot.
+      const locked = await pageSql(
+        page,
+        { points: 1, keys: 2, writes: 0 },
+        {
+          name: 'search_lock_mixed_continuation_v1',
+          text: `SELECT 1 FROM search.public_filter_observation
+                 WHERE (partition_no,observation)=($1,$2) AND state='open' AND consumer_work=$3 FOR UPDATE`,
+        },
+        () => [locatorHome(use.observation), use.observation, continuationWork],
+      );
+      if (locked.rowCount !== 1) throw new ConsumerFailure('observation_lost');
+      return plan(page.roleClient);
+    };
+    return page.roleClient ? lockAndPlan() : commitPageTransaction(page, 'READ COMMITTED', lockAndPlan);
   }
   function pagePlanValues(
     page: Page,
@@ -1859,6 +1886,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     previous: string | null,
     ceiling: number,
     restoredCursor: boolean,
+    continuationWork: string | undefined,
     firstWindow?: Readonly<{
       reserve: (client: PoolClient) => Promise<string>;
       confirm?: (client: PoolClient) => Promise<void>;
@@ -1878,9 +1906,9 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     const id = randomUUID();
     const start = async () => {
       try {
-        await planPage(page, id, use, ceiling, prefix, previous);
+        await planPage(page, id, use, ceiling, prefix, previous, continuationWork);
       } catch (error) {
-        if (page.unconfirmedContinuation && error instanceof ConsumerFailure && error.reason === 'observation_lost')
+        if (continuationWork !== undefined && error instanceof ConsumerFailure && error.reason === 'observation_lost')
           page.continuationNotClaimed = true;
         throw error;
       }
@@ -4846,6 +4874,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       let after = 'purpose' in plan ? undefined : plan.after;
       let reused: RetainedWindow['raw'] = [];
       if (prefix) {
+        // An older signed cursor can outlive its retained window. It has no right to
+        // retire the latest page even if the old window has already been reclaimed.
+        if (restoringMixed && page && work.execution !== prefix.execution) {
+          page.continuationNotClaimed = true;
+          return m.unavailable('observation_lost');
+        }
         if (localRefill) previousEncoded = localRefill.window;
         else if (enrolledWindow !== undefined) previousEncoded = enrolledWindow;
         else {
@@ -4873,10 +4907,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (previous.continuation === false) return m.unavailable('observation_lost');
         if (prefix.consumed > previous.raw.length) throw new TypeError('Consumed prefix exceeds retained execution');
         // Only the actual latest execution may branch; a consumed prefix never admits caller keysets.
-        if (work.execution !== prefix.execution) {
-          if (page?.unconfirmedContinuation) page.continuationNotClaimed = true;
-          return m.unavailable('observation_lost');
-        }
+        if (work.execution !== prefix.execution) return m.unavailable('observation_lost');
         reused = previous.raw.slice(prefix.consumed);
         after = prefix.consumed === 0 ? previous.before : previous.raw[prefix.consumed - 1]!.sort;
       }
@@ -5009,6 +5040,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
                   current.previousEncoded,
                   current.allowance,
                   true,
+                  current.loaded.encoded,
                   {
                     reserve: (client) =>
                       reservePage(
@@ -5062,7 +5094,16 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         initialKeyword,
       } = planned;
       if (page && !firstBookHandoff && !firstBookReservation && !reserveAtStart && !resumed) {
-        await beginPage(page, q, activeUse, prefix, previousEncoded, allowance, restoring);
+        await beginPage(
+          page,
+          q,
+          activeUse,
+          prefix,
+          previousEncoded,
+          allowance,
+          restoring,
+          restoringMixed ? loaded.encoded : undefined,
+        );
       }
       const observed = page ? undefined : await observe(q, null, undefined, m, context);
       if (observed && !observationIsDisclosableFromUnknown(observed)) return preparing();
@@ -5091,7 +5132,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           encoded = reserved;
           delete page.firstBookHandoff;
         } else if (rankedBook && reserveAtStart) {
-          const reserved = await beginPage(page, q, activeUse, prefix, previousEncoded, allowance, true, {
+          const reserved = await beginPage(page, q, activeUse, prefix, previousEncoded, allowance, true, loaded.encoded, {
             reserve,
             confirm: (client) => confirmBookFirstWindow(rankedBook, page, q, activeUse, execution, { client }),
           });
