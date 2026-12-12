@@ -1,26 +1,13 @@
 import { expect, test } from 'bun:test';
 import { resolve } from 'node:path';
 import { runVndbMaterializationPublication } from './vndb-materialization-native-fixture.ts';
+import { runImportOutcomes } from '../../../importer/tests/support/import-outcomes.ts';
 
 test('all fourteen current statistic-bearing VNDB table materialization outcomes run through the real producer', async () => {
-  const suite = resolve(import.meta.dir, '../../../../specs/imports-vndb-tables.test.ts');
-  const driver = resolve(import.meta.dir, 'vndb-materialization-native-fixture.ts');
-  const child = Bun.spawn([process.execPath, 'test', '--timeout', '300000', suite], {
-    env: { ...process.env, IMPORT_VNDB_TABLES_DRIVER: driver },
-    stdout: 'pipe',
-    stderr: 'pipe',
+  await runImportOutcomes(import.meta.dir, 'vndb-tables', 14, {
+    timeoutMs: 300_000,
+    driver: resolve(import.meta.dir, 'vndb-materialization-native-fixture.ts'),
   });
-  const [stdout, stderr, code] = await Promise.all([
-    new Response(child.stdout).text(),
-    new Response(child.stderr).text(),
-    child.exited,
-  ]);
-  const output = stdout + stderr;
-  if (code !== 0) console.error(output);
-  expect(code).toBe(0);
-  expect(output).toMatch(/^\s*14 pass$/m);
-  expect(output).toMatch(/^\s*0 fail$/m);
-  expect(output).not.toMatch(/^\s*[1-9]\d* (skip|todo)$/m);
 }, 1_800_000);
 
 test('ordinary VNDB CLI publishes the same durable grouped revision and licensed statistic then safely reopens', async () => {
