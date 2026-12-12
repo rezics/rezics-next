@@ -972,6 +972,13 @@ It performs no detail reads while listing. Native timestamps retain their origin
 and current-release markers are native page observations, not comparisons with the loaded draft. Both revision kinds
 share native ordering. An empty release is shown as a withdrawn release when its exact outline is opened.
 
+In Publication history, the return button focuses the Book title without closing the history or changing pages.
+When a current release matches the listed Book and its inspected window contains an available chapter,
+**Check reader access** can offer a link to that exact public release in a new tab. The action rereads the
+owner and publication pointer, then requests anonymous metadata independently. A withdrawal, changed owner,
+different release or failed admission leaves the link unavailable. Listing and inspecting versions never
+start this check. Leaving the window cancels it.
+
 Each mounted visit owns its opaque cursor and exact inspector. Retry repeats the failed cursor; stale continuation
 requires an explicit restart. Empty first history, empty continuation pages, denied access and unavailable reads have
 distinct presentation. Failed replacement pages remove old rows and outlines. Duplicate/repeated continuations cannot

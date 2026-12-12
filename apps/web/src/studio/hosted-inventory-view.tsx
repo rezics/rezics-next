@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore, type ReactNode } from 'react';
+import { useMemo, useRef, useSyncExternalStore, type ReactNode } from 'react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -40,6 +40,8 @@ function BookRow({
 }) {
   const options = { locale };
   const href = hostedOwnerBookHref(book, page.viewer);
+  const title = useRef<HTMLAnchorElement>(null);
+  const label = book.title?.trim() ? book.title : m.studio_books_open({ id: book.catalogueId }, options);
   const history = useMemo(
     () =>
       section === 'history' && historyNative
@@ -47,6 +49,7 @@ function BookRow({
             native: historyNative,
             accountId: page.viewer.accountId,
             catalogueId: book.catalogueId,
+            inventory: { book, viewer: page.viewer },
             isCurrent: visit.isCurrent,
           }
         : null,
@@ -62,11 +65,11 @@ function BookRow({
   return (
     <li className="grid min-w-0 gap-2 py-4 wrap-anywhere">
       <a
-        aria-label={book.title === '' ? m.studio_books_open({ id: book.catalogueId }, options) : undefined}
-        className="w-fit max-w-full font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+        ref={title}
+        className="w-fit max-w-full scroll-mt-24 font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-ring"
         href={localizeHref(href, options)}
       >
-        {book.title ?? m.studio_books_open({ id: book.catalogueId }, options)}
+        {label}
       </a>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
         <span>{m.rw_studio_catalogue({ visibility }, options)}</span>
@@ -100,7 +103,26 @@ function BookRow({
           </a>
         </div>
       ) : null}
-      {history ? <HostedHistoryDisclosure binding={history} inventory /> : null}
+      {history ? (
+        <HostedHistoryDisclosure
+          binding={history}
+          inventory
+          returnToBook={
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-auto min-h-10 max-w-full whitespace-normal text-start wrap-anywhere"
+              onClick={() => {
+                if (!visit.isCurrent() || !title.current?.isConnected) return;
+                title.current.focus({ preventScroll: true });
+                title.current.scrollIntoView?.({ block: 'start' });
+              }}
+            >
+              {m.arc_history_back_to_book({ title: label }, options)}
+            </Button>
+          }
+        />
+      ) : null}
     </li>
   );
 }
