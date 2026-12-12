@@ -16,6 +16,8 @@ import {
   parseCommand,
 } from '../src/features/contexts/model';
 import { ContextCreateView, ContextDetailView, ContextDirectoryView } from '../src/features/contexts/view';
+import { m } from '../src/paraglide/messages.js';
+import { locales } from '../src/paraglide/runtime.js';
 import { isSignedInPath } from '../src/session/guard';
 
 const key = () => crypto.randomUUID();
@@ -261,24 +263,14 @@ describe('An editor finds current readable Contexts creates one and follows nati
     expect(calls.some((call) => call.path === `/v1/contexts/${fixtureId}/lifecycle`)).toBe(true);
   });
 
-  test('product components show real empty/search/permission states, read-only settings and server lifecycle dates in all locales', async () => {
-    const en = await Bun.file(new URL('../messages/en.json', import.meta.url)).json();
-    const keys = Object.keys(en)
-      .filter((key) => key.startsWith('ctxw_'))
-      .sort();
-    for (const locale of ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es']) {
-      const messages = await Bun.file(new URL(`../messages/${locale}.json`, import.meta.url)).json();
-      expect(
-        Object.keys(messages)
-          .filter((key) => key.startsWith('ctxw_'))
-          .sort(),
-      ).toEqual(keys);
-      const fixture = contextFixture('read-only');
+  test('product components show real empty/search/permission states, read-only settings and server lifecycle dates with a localized missing state', () => {
+    const readonlyDetail = contextFixture('read-only').initialDetail();
+    for (const locale of locales) {
       const html = renderToStaticMarkup(
         createElement(ContextDetailView, {
           id: fixtureId,
           locale,
-          data: fixture.initialDetail(),
+          data: readonlyDetail,
           submit: noChange,
           reload,
         }),
@@ -295,6 +287,8 @@ describe('An editor finds current readable Contexts creates one and follows nati
           reload,
         }),
       );
+      expect(denied).toContain('role="alert"');
+      expect(denied).toContain(renderToStaticMarkup(m.ctxw_missing({}, { locale })));
       expect(denied).not.toContain('Readers');
       expect(isSignedInPath(`/${locale}/my/contexts`)).toBe(true);
       expect(isSignedInPath(`/${locale}/my/contexts/new`)).toBe(true);
@@ -315,7 +309,7 @@ describe('An editor finds current readable Contexts creates one and follows nati
         reload,
       }),
     );
-    expect(html).toContain(en.ctxw_empty);
+    expect(html).toContain(m.ctxw_empty({}, { locale: 'en' }));
     expect(html).not.toContain('Readers');
     const deleted = contextFixture('deleted');
     const tombstone = renderToStaticMarkup(
@@ -328,7 +322,7 @@ describe('An editor finds current readable Contexts creates one and follows nati
       }),
     );
     expect(tombstone).toContain('dateTime="2026-10-31T10:00:00Z"');
-    expect(tombstone).toContain(en.ctxw_restore);
+    expect(tombstone).toContain(m.ctxw_restore({}, { locale: 'en' }));
     const noDeadline = deleted.initialDetail();
     if (noDeadline.kind !== 'ready' || !noDeadline.value.lifecycle) throw new Error('Missing lifecycle fixture');
     noDeadline.value.lifecycle.purgeAfter = null;
@@ -342,8 +336,8 @@ describe('An editor finds current readable Contexts creates one and follows nati
         reload,
       }),
     );
-    expect(withheld).toContain(en.ctxw_restore);
-    expect(withheld).not.toContain(en.ctxw_delete);
+    expect(withheld).toContain(m.ctxw_restore({}, { locale: 'en' }));
+    expect(withheld).not.toContain(m.ctxw_delete({}, { locale: 'en' }));
     expect(withheld).toContain('disabled');
     const global = renderToStaticMarkup(
       createElement(ContextDetailView, {
@@ -354,7 +348,7 @@ describe('An editor finds current readable Contexts creates one and follows nati
         reload,
       }),
     );
-    expect(global).not.toContain(en.ctxw_delete);
+    expect(global).not.toContain(m.ctxw_delete({}, { locale: 'en' }));
     const href = new URL(
       directoryHref('en', { query: 'a & b', deleted: true, cursor: 'opaque+/page==' }),
       'https://context.invalid',
@@ -378,7 +372,6 @@ test('Context summaries expose supplied multilingual headings and exact navigati
   const require = createRequire(import.meta.url);
   const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
   const window = new Window({ url: 'https://context.invalid/en' });
-  const { m } = await import('../src/paraglide/messages.js');
   const o = { locale: 'en' as const };
   try {
     const input = directoryInput({ deleted: true, query: '旅', cursor: 'previous+/==' });

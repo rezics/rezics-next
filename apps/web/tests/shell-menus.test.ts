@@ -1,15 +1,12 @@
+import { readMessages } from './support/locale-messages';
 import { startDevServer } from './support/dev-server.ts';
 import { afterAll, expect, test } from 'bun:test';
-import { join } from 'node:path';
 import { chromium, type Browser, type Locator, type Page } from 'playwright';
 import { resolveAccountSecurity } from '../src/shell/account-menu-security';
 
-const app = join(import.meta.dir, '..');
 const phone = { width: 390, height: 844 };
 const desktop = { width: 1280, height: 860 };
 const timeout = 300_000;
-type Messages = Record<string, string>;
-const messages = async (locale: string) => (await Bun.file(join(app, 'messages', `${locale}.json`)).json()) as Messages;
 
 let browser: Browser | undefined;
 const issuer = Bun.serve({
@@ -57,7 +54,7 @@ afterAll(async () => {
 test(
   'the phone navigation and every shell menu use the responsive bottom sheet; Back closes navigation and restores focus',
   async () => {
-    const en = await messages('en');
+    const en = await readMessages('en');
     const page = await open('/en');
     const route = page.url();
     const navigationTrigger = page.getByRole('button', { name: en.shell_open_navigation!, exact: true });
@@ -103,7 +100,7 @@ test(
 test(
   'signed-out visitors get a direct sign-in action in the header at both viewport sizes',
   async () => {
-    const en = await messages('en');
+    const en = await readMessages('en');
     const page = await open('/en', phone);
     for (const viewport of [phone, desktop]) {
       await page.setViewportSize(viewport);

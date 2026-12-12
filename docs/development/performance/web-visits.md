@@ -258,6 +258,29 @@ missed one second by 453 and 474 ms. Only 19 and 4 ms came after the chapter hea
 Even eliminating all of that alignment work would leave 1,434 and 1,470 ms. Focus on work
 before the heading while retaining an exact current read for the signed-in person.
 
+#### A return without an owner witness
+
+On A `9ddb05ea41aab` the reader saved in 888 ms. Independent readback
+took 111 ms. The [Library offer](../../../apps/web/tests/native/hosted-book-resume.host.test.ts)
+included two returns and one subsequent Contents action. Each return observed
+one entry request and one body request. The final column counts function
+submissions and completions within the observation interval.
+
+| Existing member | Continue link ms | Activation to heading / alignment ms | Entry interval ms | Body interval ms | Browser starts / finishes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| New phone tab | 2,290 | 979 / 998 | 104–341 | 371–739 | 3 / 2 |
+| Fresh desktop sign-in | 30,204 | 960 / 964 | 136–354 | 386–680 | 4 / 5 |
+
+Both reached the required paragraph. Neither qualifies for the one-second
+control. Both had a position read without an observed owner because the
+fixture did not enable the witness. Also, interval totals alone miss a finish
+in one case and include an extra finish in the other. Do not net these across
+devices. The phone and desktop cost ten and twelve Kernel requests, with five
+catalogue calls each. Desktop Contents took 903 ms with nine Kernel requests
+and three completed function calls. Record only completions attributable to
+original starts, keep the visible clock separate and prove the viewer on
+the saved position before removing a shell refresh.
+
 ### Holding the same release through a long session
 
 A signed phone reader on A was due to cross five chapters below 15 Parts five times in
@@ -359,6 +382,41 @@ sensitivities. Measure the two cuts around one exact body, historical
 denials, all visits, the enclosing session and first paragraph separately.
 Reject any loss of withdrawal, selection or visible content.
 
+#### One close per published Post description
+
+A `9ddb05ea41aab` kept the original 11 calls per ordinary move. The Kernel closed
+each ordinary Post description once after selecting the immutable revision.
+[All 50 moves](models/private/9ddb05e/reading_turns.csv) passed including old links,
+withdrawal and the changed head. Neither paired description in Web has been
+eliminated in this arm. [The full session](models/private/9ddb05e/reading_session.csv)
+still used 585 Kernel requests and ten fixture calls. The save took 847 ms and
+private readback 79 ms. Two Web requests failed outside the measured actions.
+[Mounted content](models/private/9ddb05e/reading_memory.csv) stayed at one body,
+28 blocks and 554 DOM nodes. Heap reached 41.0 MB, above the preceding 35.8 MB.
+
+| Move | First paragraph p50 / p95 / p99 ms | Stable p50 / p95 / p99 ms | First / stable within 500 ms |
+| --- | --- | --- | --- |
+| Next × 20 | 467 / 524 / 554 | 543 / 588 / 594 | 13 / 4 |
+| Previous × 20 | 461 / 529 / 543 | 528 / 575 / 625 | 17 / 6 |
+
+[Next admission and body](models/private/9ddb05e/reading_components.csv) medians
+fell to 165 and 277 ms. The fall of 365 ms in first paragraph median exceeds
+the earlier 50–75 ms sensitivity at 25 ms per close. Even the independent
+[Auth startup](models/private/9ddb05e/private_segments.csv) median moved from
+21.18 to 14.84 s. This is a different operating point. Do not attribute the
+full improvement to the removed closes.
+
+For each ordinary move let A be admission and B the body interval. Price one
+of two equal admission rounds and one of four equal body rounds at A/2 + B/4.
+Subtract the chosen fraction of this amount from that move's first and stable
+times. Preserve the gap, rendering and stabilization. At half that price, the
+[later sample](models/private/9ddb05e/reading_waves.csv) predicts 19/20 stable
+Next within 500 ms, p95 498. The [earlier sample](models/private/bfb2379/reading_waves.csv)
+predicts zero, p95 893. Even a full round from each leaves that slower arm at
+one timely stable Next. Removing overlap alone cannot promise half a second.
+Measure the 11 → 9 current-head change independently before joining native
+operations. Preserve byte-free entry, new viewer checks and denial on withdrawal.
+
 ## J5 and J6 · Author and guest observations
 
 B `mxjmtyg6-68d36905` completed three of seven mounted cases. Keep four Studio and prepublished
@@ -445,6 +503,29 @@ can only qualify as a fixture optimization.
 After sign-in the Inbox took 285–393 ms. Next took
 257–288 ms and opening the exact reply took 1,939–2,182 ms. The four failed
 Back samples took 356–427 ms. Do not rank those as successful visits.
+
+#### After restoring the current row
+
+A `9ddb05ea41aab` kept the same devices, visits and arrival plan. All
+[four returns](models/private/9ddb05e/private_inbox.csv) now had zero row
+and scroll error, correct focus, three page reads and one count each.
+No visit marked anything read. The [timed actions](models/private/9ddb05e/private_segments.csv)
+from sign-in confirmation to Inbox took 256–304 ms. Next took 179–246 ms,
+the exact reply 1,576–2,074 ms and Back 307–355 ms. The four Back times
+had p50/p95/p99 of 321 / 355 / 355 ms. The earlier incorrect returns
+supply no speed comparison. A second sample after intervening user input
+is still needed to price cancellation.
+
+All [12 competing searches](models/private/9ddb05e/private_pressure.csv)
+were correct at 135 / 227 / 227 ms. Both independent
+[controls](models/private/9ddb05e/private_controls.csv) passed. Acknowledgement
+took 247 ms locally and 374 through readback. Back after withdrawal took 287 ms.
+[Delivery](models/private/9ddb05e/private_clocks.csv) took 563 ms after the
+last reply. First exact discovery still took 77,091 ms over 142 setup probes.
+The 32 replies, setup work and fresh Auth app startup remain charged.
+The full sign-in through return occupied 22.33–24.14 s. Opening sign-in to
+confirmed Web session alone was 4.80–4.96 s. The largest post-login wait
+was the exact reply on both devices.
 
 ## W1 · One Character across communities
 

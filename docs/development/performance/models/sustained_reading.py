@@ -51,31 +51,48 @@ def descriptions(turns):
         yield dict(action=action, planned=planned, reached=len(issued), **total, original_call_ceiling=gross)
 
 
+def pairs(turns, action):
+    """Use only a single ordered visit and body. Keep missing turns in the planned divisor."""
+    for row in turns:
+        if row['action'] != action or not row['valid'] or not row['activation']:
+            continue
+        frame = row['frames']
+        t = frame['transport']
+        if t['visits'] != 1 or t['bodies'] != 1:
+            continue
+        a, b, c = (t[k] for k in ('admissionEndMs', 'bodyStartMs', 'bodyEndMs'))
+        first = frame['firstUsefulMs']
+        if 0 <= a <= b <= c <= first:
+            yield a, b - a, c - b, first - c, first, frame['stableMs']
+
+
 def components(turns):
     """Subtract exposed time within each paired sample, never a marginal percentile."""
     for action in ('next', 'previous'):
         measured = {name: [] for name in ('admission', 'gap', 'body', 'render', 'first', 'fixed')}
         model = {change: [] for change in (0, 10, 25, 50, 75, 100, 125, 150)}
-        for row in turns:
-            if row['action'] != action or not row['valid'] or not row['activation']:
-                continue
-            frame = row['frames']
-            t = frame['transport']
-            if t['visits'] != 1 or t['bodies'] != 1:
-                continue
-            a, b, c = (t[k] for k in ('admissionEndMs', 'bodyStartMs', 'bodyEndMs'))
-            first = frame['firstUsefulMs']
-            if not 0 <= a <= b <= c <= first:
-                continue
-            for key, value in zip(measured, (a, b-a, c-b, first-c, first, a+first-c), strict=True):
+        for admission, gap, body, render, first, _ in pairs(turns, action):
+            for key, value in zip(measured, (admission, gap, body, render, first, admission + render), strict=True):
                 measured[key].append(value)
             for change, values in model.items():
-                values.append(first - (b-a) - min(c-b, 2*change))
+                values.append(first - gap - min(body, 2 * change))
         for sample, label, elapsed in ((measured, 'observed', True), (model, 'no_gap', False)):
             for key, values in sample.items():
                 yield dict(action=action, kind=label, metric=key if elapsed else 'first',
                            exposed_ms_per_pair=None if elapsed else key, planned=ACTIONS[action],
                            within_500=sum(ms <= 500 for ms in values), **timings(values, ACTIONS[action]))
+
+
+def wave_prices(turns):
+    """Keep the gap, render and stabilization. One wave is priced independently in each interval."""
+    for action in ('next', 'previous'):
+        samples = list(pairs(turns, action))
+        n = ACTIONS[action]
+        for label, column in [('first', 4), ('stable', 5)]:
+            for dose in (0, .25, .5, .75, 1):
+                prices = [r[column] - dose * (r[0] / 2 + r[2] / 4) for r in samples]
+                yield dict(action=action, metric=label, admission_fraction=dose / 2, body_fraction=dose / 4,
+                           planned=n, within_500=sum(p <= 500 for p in prices), **timings(prices, n))
 
 
 def measurements(turns):
@@ -144,6 +161,7 @@ if __name__ == '__main__':
     save(args.out / 'reading_turns.csv', list(measurements(data.get('turn', []))))
     save(args.out / 'reading_calls.csv', list(descriptions(data.get('turn', []))))
     save(args.out / 'reading_components.csv', list(components(data.get('turn', []))))
+    save(args.out / 'reading_waves.csv', list(wave_prices(data.get('turn', []))))
     save(args.out / 'reading_session.csv', [session(data, passed)])
     metrics = ('cycle', 'nodes', 'bodies', 'blocks', 'usedHeap', 'allNodes', 'listeners', 'documents')
     save(args.out / 'reading_memory.csv', [{k: r.get(k) for k in metrics} for r in data.get('memory', [])])

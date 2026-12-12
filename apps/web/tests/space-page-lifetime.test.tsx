@@ -121,6 +121,12 @@ test('the initial browser session can adopt a public page once, then replacement
   named = async () => namedPage(publicReader);
   const request = visit('anonymous');
   const { admission } = await readNamedRealm(request, address);
+  const shared = addressedRealmQuery(address, getLocale(), 'anonymous');
+  const personal = addressedRealmQuery(address, getLocale(), 'session');
+  expect(shared.staleTime).toBe(60_000);
+  expect(personal).toMatchObject({ staleTime: 0, enabled: false });
+  expect(request.client.getQueryData(shared.queryKey)).toBeDefined();
+  expect(request.client.getQueryData(personal.queryKey)).toBeUndefined();
   request.client.setQueryData(sessionQuery.queryKey, session);
   expect(realmPageAdmissionIsCurrent(admission, request.client)).toBe(true);
   request.client.setQueryData(sessionQuery.queryKey, { ...session });

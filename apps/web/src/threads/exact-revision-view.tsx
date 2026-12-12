@@ -149,7 +149,7 @@ export function ExactRevisionView({
             <PreviewImages.Provider value={(id) => revisionDocumentImage(page.documentMedia, page.revision, id)}>
               <PostImageSources locale={locale} enabled={page.revision.mediaIds.length > 0} headingLevel={2}>
                 <PostReadingBody
-                  renderExtension={(occurrence) => renderSubjectExtension(occurrence)}
+                  renderExtension={(occurrence) => renderSubjectExtension(occurrence, { ...identity, immutable: true })}
                   key={`${page.revision.id}:${page.revision.revisionId}`}
                   readerIdentity={readingIdentity ?? page.revision}
                   {...(isReadingCurrent ? { isReaderCurrent: isReadingCurrent } : {})}

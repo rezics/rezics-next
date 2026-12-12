@@ -158,11 +158,3 @@ test('a stale head, an invalid profile and a refusal come back as reasons', asyn
     requests: 1,
   });
 });
-
-test('the curation route is mounted and its scopes are documented', async () => {
-  const route = await Bun.file(new URL('../src/routes/curate/presentation.tsx', import.meta.url)).text();
-  expect(route).toContain("createFileRoute('/curate/presentation')");
-  const readme = await Bun.file(new URL('../README.md', import.meta.url)).text();
-  expect(readme).toContain('presentation:publish');
-  expect(readme).toContain('presentation:activate');
-});

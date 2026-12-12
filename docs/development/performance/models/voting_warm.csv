@@ -1,0 +1,5 @@
+arm,planned,warm_sent,warm_effects,warm_sql,warm_ms,initial_feed,initial_page,recovery_live,recovery_stale,recovery_ok,expected,buyers,buyerPlans,namedContent,setup,watchOK,sql,ended,failed,passes,paired,watch_points,first_watch_at,last_watch_at,watch_current,sibling_groups,widest,priced
+r1-paired-1-base,98,98,98,591,3924.951,True,True,3,1,True,84,84,0,74,84,2,1102,1102,0,4,0,2,42,42,True,0,0,True
+r1-paired-2-both,98,98,98,590,3307.3,True,True,3,1,True,42,42,0,50,42,2,684,684,0,2,2,2,21,21,True,0,0,True
+r1-paired-3-both,98,98,98,590,3536.351,True,True,3,1,True,42,42,0,50,42,2,684,684,0,2,2,2,21,21,True,0,0,True
+r1-paired-4-base,98,98,98,590,3351.717,True,True,3,1,True,84,84,0,74,84,2,1102,1102,0,4,0,2,42,42,True,0,0,True

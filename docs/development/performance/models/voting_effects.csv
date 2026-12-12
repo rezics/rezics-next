@@ -1,0 +1,46 @@
+arm,phase,sequence,strict,explained,attempts,sql,predicted,excess,counter,failed,serial,deadlocks,effect_n,effect_p50,effect_p95,effect_p99,effect_max,counter_to_commit_n,counter_to_commit_p50,counter_to_commit_p95,counter_to_commit_p99,counter_to_commit_max
+r1-paired-1-base,warm,freshBaseline baseline BEGIN partition contribution counter COMMIT,0,1,1,7,6,1,1,0,0,0,1,7.54,7.54,7.54,7.54,1,2.332,2.332,2.332,2.332
+r1-paired-1-base,warm,freshBaseline baseline BEGIN partition freshContribution contribution counter COMMIT,0,1,1,8,6,2,1,0,0,0,1,10.868,10.868,10.868,10.868,1,3.227,3.227,3.227,3.227
+r1-paired-1-base,warm,baseline BEGIN partition contribution counter COMMIT,1,1,96,576,576,0,96,0,0,0,96,3.062,4.986,7.603,7.603,96,1.591,3.203,3.505,3.505
+r1-paired-1-base,1,baseline BEGIN partition contribution counter COMMIT,1,1,24,144,144,0,24,0,0,0,24,3.332,4.891,6.783,6.783,24,2.002,3.236,5.0,5.0
+r1-paired-1-base,2,baseline BEGIN partition contribution counter COMMIT,1,1,24,144,144,0,24,0,0,0,24,2.983,5.805,9.511,9.511,24,1.554,3.381,5.313,5.313
+r1-paired-1-base,3,baseline BEGIN partition contribution counter COMMIT,1,1,24,144,144,0,24,0,0,0,24,3.215,4.674,4.821,4.821,24,1.714,2.775,3.046,3.046
+r1-paired-1-base,4,baseline BEGIN partition contribution counter COMMIT,1,1,22,132,132,0,22,0,0,0,22,3.148,4.179,5.958,5.958,22,1.74,2.694,3.728,3.728
+r1-paired-1-base,4,freshBaseline baseline BEGIN partition freshContribution contribution counter COMMIT,0,1,2,16,12,4,2,0,0,0,2,3.86,4.842,4.842,4.842,2,1.683,2.312,2.312,2.312
+r1-paired-1-base,6,baseline BEGIN partition contribution counter COMMIT,1,1,24,144,144,0,24,0,0,0,24,3.265,4.862,6.27,6.27,24,1.72,2.876,4.122,4.122
+r1-paired-1-base,7,baseline BEGIN partition contribution counter COMMIT,1,1,24,144,144,0,24,0,0,0,24,2.958,4.605,4.686,4.686,24,1.737,2.788,2.83,2.83
+r1-paired-1-base,recovery,baseline BEGIN partition contribution counter COMMIT,1,1,3,18,18,0,3,0,0,0,3,2.233,3.443,3.443,3.443,3,1.451,1.895,1.895,1.895
+r1-paired-1-base,replay,baseline BEGIN partition contribution COMMIT,1,1,1,5,5,0,0,0,0,0,1,1.833,1.833,1.833,1.833,0,,,,
+r1-paired-2-both,warm,freshBaseline baseline BEGIN partition freshContribution contribution counter COMMIT,0,1,1,8,6,2,1,0,0,0,1,8.173,8.173,8.173,8.173,1,2.206,2.206,2.206,2.206
+r1-paired-2-both,warm,baseline BEGIN partition contribution counter COMMIT,1,1,97,582,582,0,97,0,0,0,97,2.807,4.112,7.913,7.913,97,1.451,2.676,3.586,3.586
+r1-paired-2-both,1,baseline BEGIN partition contribution counter COMMIT,1,1,24,144,144,0,24,0,0,0,24,3.727,4.921,5.983,5.983,24,2.198,3.314,4.228,4.228
+r1-paired-2-both,2,baseline BEGIN partition contribution counter COMMIT,1,1,24,144,144,0,24,0,0,0,24,3.692,5.199,5.769,5.769,24,1.783,3.019,3.648,3.648
+r1-paired-2-both,3,baseline BEGIN partition contribution counter COMMIT,1,1,24,144,144,0,24,0,0,0,24,3.151,5.109,5.622,5.622,24,1.78,2.837,4.691,4.691
+r1-paired-2-both,4,baseline BEGIN partition contribution counter COMMIT,1,1,23,138,138,0,23,0,0,0,23,3.207,4.265,5.147,5.147,23,1.831,2.585,2.631,2.631
+r1-paired-2-both,4,freshBaseline baseline BEGIN partition freshContribution contribution counter COMMIT,0,1,1,8,6,2,1,0,0,0,1,5.308,5.308,5.308,5.308,1,1.517,1.517,1.517,1.517
+r1-paired-2-both,6,baseline BEGIN partition contribution counter COMMIT,1,1,24,144,144,0,24,0,0,0,24,3.568,6.123,7.21,7.21,24,2.014,3.318,3.662,3.662
+r1-paired-2-both,7,baseline BEGIN partition contribution counter COMMIT,1,1,24,144,144,0,24,0,0,0,24,3.433,6.972,7.228,7.228,24,1.934,4.495,5.019,5.019
+r1-paired-2-both,recovery,baseline BEGIN partition contribution counter COMMIT,1,1,3,18,18,0,3,0,0,0,3,3.671,3.746,3.746,3.746,3,1.892,2.059,2.059,2.059
+r1-paired-2-both,replay,baseline BEGIN partition contribution COMMIT,1,1,1,5,5,0,0,0,0,0,1,2.74,2.74,2.74,2.74,0,,,,
+r1-paired-3-both,warm,freshBaseline baseline BEGIN partition freshContribution contribution counter COMMIT,0,1,1,8,6,2,1,0,0,0,1,11.105,11.105,11.105,11.105,1,2.979,2.979,2.979,2.979
+r1-paired-3-both,warm,baseline BEGIN partition contribution counter COMMIT,1,1,97,582,582,0,97,0,0,0,97,2.708,6.338,15.598,15.598,97,1.388,4.6,14.583,14.583
+r1-paired-3-both,1,baseline BEGIN partition contribution counter COMMIT,1,1,24,144,144,0,24,0,0,0,24,3.515,6.368,6.582,6.582,24,2.098,3.421,4.311,4.311
+r1-paired-3-both,2,baseline BEGIN partition contribution counter COMMIT,1,1,24,144,144,0,24,0,0,0,24,3.245,4.355,7.289,7.289,24,1.676,3.01,3.627,3.627
+r1-paired-3-both,3,baseline BEGIN partition contribution counter COMMIT,1,1,24,144,144,0,24,0,0,0,24,3.43,7.689,8.239,8.239,24,1.792,3.402,4.052,4.052
+r1-paired-3-both,4,baseline BEGIN partition contribution counter COMMIT,1,1,22,132,132,0,22,0,0,0,22,3.93,5.58,6.636,6.636,22,2.188,3.783,4.588,4.588
+r1-paired-3-both,4,freshBaseline baseline BEGIN partition freshContribution contribution counter COMMIT,0,1,2,16,12,4,2,0,0,0,2,3.475,3.619,3.619,3.619,2,1.385,1.813,1.813,1.813
+r1-paired-3-both,6,baseline BEGIN partition contribution counter COMMIT,1,1,24,144,144,0,24,0,0,0,24,3.327,5.315,5.686,5.686,24,1.674,3.116,3.337,3.337
+r1-paired-3-both,7,baseline BEGIN partition contribution counter COMMIT,1,1,24,144,144,0,24,0,0,0,24,3.007,4.349,5.094,5.094,24,1.552,2.38,3.85,3.85
+r1-paired-3-both,recovery,baseline BEGIN partition contribution counter COMMIT,1,1,3,18,18,0,3,0,0,0,3,3.179,9.583,9.583,9.583,3,1.721,8.382,8.382,8.382
+r1-paired-3-both,replay,baseline BEGIN partition contribution COMMIT,1,1,1,5,5,0,0,0,0,0,1,2.494,2.494,2.494,2.494,0,,,,
+r1-paired-4-base,warm,freshBaseline baseline BEGIN partition freshContribution contribution counter COMMIT,0,1,1,8,6,2,1,0,0,0,1,8.348,8.348,8.348,8.348,1,2.151,2.151,2.151,2.151
+r1-paired-4-base,warm,baseline BEGIN partition contribution counter COMMIT,1,1,97,582,582,0,97,0,0,0,97,2.597,4.478,6.045,6.045,97,1.338,2.104,3.696,3.696
+r1-paired-4-base,1,baseline BEGIN partition contribution counter COMMIT,1,1,24,144,144,0,24,0,0,0,24,3.508,5.758,8.346,8.346,24,1.87,4.035,4.234,4.234
+r1-paired-4-base,2,baseline BEGIN partition contribution counter COMMIT,1,1,24,144,144,0,24,0,0,0,24,2.872,3.787,3.992,3.992,24,1.537,2.201,2.236,2.236
+r1-paired-4-base,3,baseline BEGIN partition contribution counter COMMIT,1,1,24,144,144,0,24,0,0,0,24,2.726,3.899,5.531,5.531,24,1.508,2.39,2.414,2.414
+r1-paired-4-base,4,baseline BEGIN partition contribution counter COMMIT,1,1,22,132,132,0,22,0,0,0,22,3.171,6.241,6.884,6.884,22,1.817,2.685,2.827,2.827
+r1-paired-4-base,4,freshBaseline baseline BEGIN partition freshContribution contribution counter COMMIT,0,1,2,16,12,4,2,0,0,0,2,5.432,5.554,5.554,5.554,2,1.843,2.239,2.239,2.239
+r1-paired-4-base,6,baseline BEGIN partition contribution counter COMMIT,1,1,24,144,144,0,24,0,0,0,24,2.939,4.811,6.245,6.245,24,1.511,2.846,4.294,4.294
+r1-paired-4-base,7,baseline BEGIN partition contribution counter COMMIT,1,1,24,144,144,0,24,0,0,0,24,2.603,3.671,3.819,3.819,24,1.52,2.326,2.417,2.417
+r1-paired-4-base,recovery,baseline BEGIN partition contribution counter COMMIT,1,1,3,18,18,0,3,0,0,0,3,2.536,2.968,2.968,2.968,3,1.271,1.458,1.458,1.458
+r1-paired-4-base,replay,baseline BEGIN partition contribution COMMIT,1,1,1,5,5,0,0,0,0,0,1,1.579,1.579,1.579,1.579,0,,,,

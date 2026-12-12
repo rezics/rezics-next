@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { storybookLaunchPlan, webServeEnvironment, webServeNeedsGeneratedMessages } from './storybook-dev.ts';
+import { ensureMessagesReady, prepareLiveMessages } from './messages-ready.ts';
+import { storybookLaunchPlan, webMessagePreparation, webServeEnvironment } from './storybook-dev.ts';
 import { runWebStartupChild, webStartupSelection } from './web-startup.ts';
 import { ownBunProcess, processIdentity } from '../tests/support/server-custody.ts';
 import { scripts } from '../package.json';
@@ -84,6 +85,7 @@ test('stages the native release bundle through the finite Vite entry', () => {
   const preview = storybookLaunchPlan(['--app'], env, roots);
   expect(build).toEqual({ ...preview, releaseBuild: true });
   expect(preview.kind).toBe('vite');
+  expect(webMessagePreparation(preview.kind, env)).toBeUndefined();
   expect(build.args).not.toContain('--build-bundled');
   expect(() => storybookLaunchPlan(['--app', '--build-bundled'], output, roots)).toThrow('private output directory');
 });
@@ -162,30 +164,12 @@ test('refuses a non-loopback bind address', () => {
   expect(() => storybookLaunchPlan(['--app', '--host=0.0.0.0'], {}, roots)).toThrow('loopback address');
 });
 
-test('Web prepares messages in disposable Bun processes while the live plugin validates its cache', () => {
-  expect(webServeNeedsGeneratedMessages('app')).toBe(true);
-  expect(webServeNeedsGeneratedMessages('vite')).toBe(true);
-  expect(webServeNeedsGeneratedMessages('catalogue-build')).toBe(true);
-  expect(webServeNeedsGeneratedMessages('catalogue-preview')).toBe(false);
-  expect(webServeNeedsGeneratedMessages('storybook')).toBe(false);
-  const source = readFileSync(resolve(import.meta.dir, 'storybook-dev.ts'), 'utf8');
-  const viteConfig = readFileSync(resolve(import.meta.dir, '../vite.config.ts'), 'utf8');
-  const preparation = source.indexOf('await ensureMessagesReady(webRoot, startupEnv');
-  const child = source.indexOf('await runWebStartupChild(plan.command, plan.args, plan.cwd');
-  expect(preparation).toBeGreaterThan(source.indexOf('webServeNeedsGeneratedMessages(plan.kind)'));
-  expect(child).toBeGreaterThan(preparation);
-  expect(source).toContain('signal: interruptions.signal');
-  expect(source.indexOf("webStartupLog('messages-preparation-start'")).toBeLessThan(
-    source.indexOf('await ensureMessagesReady(webRoot, startupEnv'),
-  );
-  expect(viteConfig).toContain('ensureMessagesReady(appRoot, process.env');
-  expect(source).toContain('await prepareLiveMessages(webRoot, startupEnv');
-  expect(viteConfig).toContain('shouldUseStandaloneLocalizationGenerator()');
-  expect(viteConfig).toContain("env.REZICS_TEST_RUNTIME === '1' && Boolean(env.REZICS_PARAGLIDE_COMPILER_MODULE)");
-  expect(viteConfig).toContain('appMessagePlugin(appRoot, paraglide)');
-  expect(viteConfig).toContain('traceWebVitePlugins(');
-  expect(viteConfig).toContain("name: 'web-startup-evidence'");
-  expect(viteConfig).not.toContain('withParaglideGenerateLock');
+test('live and finite launches select their compiler before startup, previews reuse prepared messages', () => {
+  expect(webMessagePreparation('app', {})).toBe(prepareLiveMessages);
+  expect(webMessagePreparation('catalogue-build', {})).toBe(prepareLiveMessages);
+  expect(webMessagePreparation('vite', { REZICS_TEST_RUNTIME: '1' })).toBe(ensureMessagesReady);
+  expect(webMessagePreparation('catalogue-preview', {})).toBeUndefined();
+  expect(webMessagePreparation('storybook', {})).toBeUndefined();
 });
 
 test('the app entry logs before loading check custody and defers operator policy', () => {

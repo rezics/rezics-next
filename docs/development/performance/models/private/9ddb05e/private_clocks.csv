@@ -1,0 +1,7 @@
+arm,journey,clock,planned,timed,ms_p50,ms_p95,ms_p99,offered_ms_p50,offered_ms_p95,offered_ms_p99
+1,J7,after-last-reply-to-delivery,1,1,563.217,563.217,563.217,563.217,563.217,563.217
+1,J7,after-birth-to-first-exact-search,1,1,77091.247,77091.247,77091.247,77091.247,77091.247,77091.247
+1,J7,mark-to-local,1,1,247.411,247.411,247.411,247.411,247.411,247.411
+1,J7,mark-through-summary,1,1,253.901,253.901,253.901,253.901,253.901,253.901
+1,J7,mark-through-readback,1,1,374.216,374.216,374.216,374.216,374.216,374.216
+1,J7,back-after-withdrawal,1,1,286.574,286.574,286.574,286.574,286.574,286.574

@@ -1,0 +1,5 @@
+arm,planned,issued,ordinary_timely,impaired_timely,degraded,controls,faults,next_clean,page_calls,ordinary_page_count,priced_pages,buyers_per_page,original_sql,issuer_cpu_ms,worker_sql,worker_open_at_samples,worker_cpu_ms,confirmed_private,confirmed_public,lag_proven,committed_effects,original_estimate,baseline_probes,contribution_probes,observed_sql,warm_sql,strict
+r1-paired-1-base,864,864,552,208,8,17,16,16,79279,72,96,84,168801,38687.233,68043,2,11698.347,144,108,3,144,864,2,2,868,591,False
+r1-paired-2-both,864,864,552,202,8,17,16,16,49178,72,96,42,128496,33113.457,66018,3,11678.296,144,108,3,144,864,1,1,866,590,False
+r1-paired-3-both,864,864,552,209,8,17,16,16,49183,72,96,42,128161,32728.473,65331,3,11591.057,144,108,3,144,864,2,2,868,590,False
+r1-paired-4-base,864,864,552,211,8,17,16,16,79278,72,96,84,168907,34542.372,66980,4,10374.695,144,108,3,144,864,2,2,868,590,False

@@ -1,19 +1,13 @@
+import { readMessages } from './support/locale-messages';
 import { startDevServer } from './support/dev-server.ts';
 import { afterAll, expect, test } from 'bun:test';
 import AxeBuilder from '@axe-core/playwright';
-import { join } from 'node:path';
 import { chromium, type Browser, type BrowserContextOptions, type Page } from 'playwright';
 
-const app = join(import.meta.dir, '..');
 const locales = ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'] as const;
 const desktop = { width: 1280, height: 860 };
 const phone = { width: 390, height: 844 };
 const timeout = 300_000;
-
-type Messages = Record<string, string>;
-async function messages(locale: string): Promise<Messages> {
-  return (await Bun.file(join(app, 'messages', `${locale}.json`)).json()) as Messages;
-}
 
 let browser: Browser | undefined;
 
@@ -103,7 +97,7 @@ async function violations(page: Page, where: string): Promise<string[]> {
 test(
   'the skip link stays out of sight and takes no space until it is focused',
   async () => {
-    const en = await messages('en');
+    const en = await readMessages('en');
     for (const javaScriptEnabled of [true, false])
       for (const viewport of [desktop, phone]) {
         const where = `${viewport.width}px${javaScriptEnabled ? '' : ' without JavaScript'}`;
@@ -154,7 +148,7 @@ test(
   async () => {
     const page = await open('/en');
     try {
-      const copy = await messages('en');
+      const copy = await readMessages('en');
       const rail = page.getByRole('navigation', { name: copy.shell_navigation!, exact: true });
       await rail.waitFor();
       await page.getByRole('main').evaluate((main) => {
@@ -179,11 +173,11 @@ test(
   'the desktop rail hides its links and releases its width, and the first paint remembers it',
   async () => {
     for (const locale of locales) {
-      const text = await messages(locale);
+      const text = await readMessages(locale);
       expect(text.shell_expand_navigation?.trim(), locale).toBeTruthy();
       expect(text.shell_expand_navigation, locale).not.toBe(text.shell_collapse_navigation);
     }
-    const en = await messages('en');
+    const en = await readMessages('en');
     const nav = en.shell_navigation!;
     const page = await open('/en');
     const home = page
@@ -234,7 +228,7 @@ test(
   'the rail has a visible divider and stays accessible when collapsed in both themes',
   async () => {
     const origin = await site();
-    const en = await messages('en');
+    const en = await readMessages('en');
     const found: string[] = [];
     for (const theme of ['light', 'dark']) {
       const wide = await open('/en', { storageState: themed(origin, theme) });

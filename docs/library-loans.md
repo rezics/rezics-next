@@ -176,9 +176,9 @@ server store and `@inlang/paraglide-js/urlpattern-polyfill`. Copies still aliase
 hooks, and shims remaining CJS, because Workerd's export-type inspection uses
 workerd/worker/module/browser conditions, not `import`. Adding `import` hung Rolldown before
 ready. The nested package and `react-dom/server` stay off include and off exclude; calendar
-packages stay on exclude. Serve reuses current Paraglide output through `messagesCurrent`, skips
-generate under `REZICS_TEST_RUNTIME` unless a test supplies `REZICS_PARAGLIDE_COMPILER_MODULE`,
-and takes a `.temp` lock when it does generate. A focused private-network check warms that cache
+packages stay on exclude. Finite checks prepare Paraglide output under a shared lock before Vite starts.
+The test runtime reads those files without starting a second compiler. The interactive app uses
+the live Paraglide plugin to pick up catalogue edits. A focused private-network check warms that cache
 on the host, then starts one shared Vite for `/en` before the suite. Copies reuses it through
 per-file Worker overlays; signed-in-routes copies that cache into a private config and compiles
 after the shared server. Test Vite startup disables Miniflare's `Request.cf` metadata fetch and

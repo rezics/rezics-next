@@ -137,15 +137,32 @@ were 26.00/1,910.58/1,922.35 ms. Of 184 correct, 183 met 250 ms. All 30
 concealments and 24 citation pairs passed. Citation cost another 32 submissions
 per request and 10.52–24.34 ms at the group medians. Exact denial followed the
 two withdrawals by 5.73/5.59 ms and the redacted citation by 34.47/38.14 ms.
-The observer installed the consumer without the production Context relation
-repair callback. Use the [worker composition](../../../services/kernel/src/semantic/work-module.ts)
-with that callback and the actual route key. Require an advanced checkpoint
-and the complete Character payload. A running relay cannot certify either.
 
-Run `python3 knowledge_visits.py ARTIFACTS --stages` from the models directory for
-stage counts. The default output includes growth comparisons, failed positions and
-private and public costs. Only the actual native exit and all slot proofs together
-can qualify an offer.
+The [third A offer](models/knowledge_relay.csv), `mxkpafk5-45187df1`, supplied
+the Context relation repair callback. The relay paid 2,534 calls and the same
+12 public Character reads still failed. Running the right consumer on the
+fixture template cannot advance the isolated application's checkpoint.
+
+At `20dbe4ead5069`, A `mxkqbyxl-e3f5078f` took the worker connection from the
+[application clone](../../../services/kernel/test/content/support/native-system.ts)
+and kept a separate pool. The [196 planned visits](models/knowledge_clone.csv)
+all completed correctly within 250 ms at 16.74 / 59.19 / 160.54 ms, including
+the 12 public Character reads and 30 expected concealments. The native exit was
+zero. Count 8,310 application and 154 Auth calls in the slots and 603 observed
+worker calls. Shorter waits also change background exposure. This fixes the
+experiment and establishes no production speedup.
+
+The 24 citation pairs still cost 32 more submissions each at the group medians.
+Median time differences ran from −2.93 to +20.99 ms. Withdrawal to the next
+exact denial took 3.57 / 3.46 ms. Redaction followed after 20.43 / 18.78 ms.
+Keep a new writer's private draft, sibling identities and unrelated notes out
+of the public payload. Browser use, larger populations and member erasure
+remain separate.
+
+Run `python3 knowledge_visits.py ARTIFACTS --stages` from the models directory
+for stage counts. To score, supply `--native-exit` with the recorded exit
+instead. The default output includes growth comparisons, failed positions and
+private and public costs. Require the exit and all slot proofs together.
 
 ## Equal-rate interference around a shared Subject
 
