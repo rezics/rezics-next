@@ -54,7 +54,15 @@ export function PostReferenceView({
   const current = selection && references.byPosition.get(selection.position);
   const selected =
     selection && current?.href === selection.href && current.label === selection.label ? selection : null;
-  const exactCitation = selected && isExactRevisionCitation(selected.href, window.location.origin);
+  // Number distinct destinations within the disclosed list only. Repeated occurrences
+  // keep their separate source controls, even when they cite the same revision.
+  const revisions = new Map<string, number>();
+  if (open) {
+    for (const { href } of references.entries) {
+      if (!revisions.has(href) && isExactRevisionCitation(href, window.location.origin))
+        revisions.set(href, revisions.size + 1);
+    }
+  }
 
   useLayoutEffect(() => {
     if (!selection || selected) return;
@@ -206,6 +214,35 @@ export function PostReferenceView({
     setUnavailable(result === 'unavailable');
   }
 
+  function revisionLink(entry: PostReferenceEntry) {
+    const number = revisions.get(entry.href);
+    if (!number) return null;
+    const label = m.post_references_revision_link({}, options);
+    return (
+      <Button
+        key={entry.href}
+        nativeButton={false}
+        variant="outline"
+        className={control}
+        render={
+          <a
+            href={entry.href}
+            aria-describedby={selected ? addressId : `${id}-url-${entry.ordinal}`}
+            target="_blank"
+            rel="noopener noreferrer nofollow ugc"
+            onClick={(event) => {
+              if (!position.isCurrent() || references.byPosition.get(entry.position)?.href !== entry.href)
+                event.preventDefault();
+            }}
+          />
+        }
+      >
+        {revisions.size > 1 ? `${label} #${number} · ` : null}
+        {m.revision_history_open_exact({}, options)}
+      </Button>
+    );
+  }
+
   const finalFocus = () => (position.isCurrent() && !transferFocus.current ? (launcher.current ?? false) : false);
   const list = (
     <div id={id} className="max-h-[min(70vh,32rem)] min-w-0 space-y-3 overflow-y-auto" lang={locale}>
@@ -247,16 +284,7 @@ export function PostReferenceView({
             >
               {m.post_references_follow({}, options)}
             </Button>
-            {exactCitation ? (
-              <Button
-                nativeButton={false}
-                variant="outline"
-                className={control}
-                render={<a href={selected.href} target="_blank" rel="noopener noreferrer nofollow ugc" />}
-              >
-                {m.revision_history_open_exact({}, options)}
-              </Button>
-            ) : null}
+            {revisionLink(selected)}
             <Button
               type="button"
               variant="outline"
@@ -320,13 +348,14 @@ export function PostReferenceView({
                       {entry.destination === 'email' ? (
                         m.post_references_email_destination({}, options)
                       ) : (
-                        <bdi dir="ltr" className="[unicode-bidi:plaintext]">
-                          {webLocation(entry)}
+                        <bdi id={`${id}-url-${entry.ordinal}`} dir="ltr" className="[unicode-bidi:plaintext]">
+                          {revisions.has(entry.href) ? entry.href : webLocation(entry)}
                         </bdi>
                       )}
                     </span>
                   </span>
                 </Button>
+                {revisionLink(entry)}
               </li>
             ))}
           </ol>
