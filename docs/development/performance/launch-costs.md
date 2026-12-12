@@ -227,6 +227,30 @@ Two observations per cell cannot establish tail latency. Use
 `credit_routes.py RETURNED_DIRECTORY --arrays --table ledger`, `price` or `live`
 on the credit-array return. Require the original 23 input and outcome proofs.
 
+### Passing grouped IDs directly to the credit writer
+
+A `mxkpafk5-45187df1` compared a direct batch emitter with the existing
+grouped iteration on `98a0007051185`. Both retained route validation and
+iteration decodes. Only the transfer of each surviving key into a second
+generator changed. [All 84 processes](models/credit_stream_ledger.csv)
+closed, including 92 attempts, eight fresh attempts following the planned
+errors and 16 forced collections. Each arm received 609,028 hits, submitted
+62,510 writes and completed 62,508. Each accepted 599,428 out of 599,920
+offered rows. The four writer and four shard stops across both arms remain
+part of the offer.
+
+The model bypassed 573,296 handoffs. On the [20 ordinary pairs](models/credit_stream_price.csv)
+the emitter used 1,124 against 1,227 ms of process CPU. Aggregate elapsed
+time fell by only 4.12 ms from 647.71 ms. Just 11 pairs finished faster.
+The first write improved in seven and took 9.55 ms longer in total.
+At 65,536 distributed keys the first write regressed by 4.73 and 1.83 ms.
+[Live heap at the first write](models/credit_stream_live.csv) changed by
+less than 0.01 MiB in either order at that size. Keep the existing grouped
+iteration. These are isolated query and writer boundary costs, with no
+measurement of end-user visibility. Run
+`python3 credit_routes.py CREDIT_STREAM --direct --table ledger` and repeat
+with `price` and `live`.
+
 ## Sitemap assembly
 
 The [SEO contract](../../seo.md) publishes a single index. Google's
@@ -333,6 +357,29 @@ The [child entry](../../../services/kernel/test/content/author-erasure-native-op
 now installs the native domain bindings before creating Content Access. Bun's
 parent test preload does not run in the standalone process. Measure again with
 the original operation, workflow, checkpoints, status and surviving author.
+
+A `mxkpafk5-45187df1` at `98a0007051185` ran the same 31-post case
+individual, grouped, grouped, individual. [All four](models/erasure_bound.csv)
+reached a serving worker, bound the original operation, completed removal,
+preserved the other author and retained 62 cleanup receipts and two history
+records each. Individual workflows wrote 68 outputs occupying 22,344 and
+22,088 bytes in the sum of PostgreSQL output row sizes. Grouped workflows wrote nine outputs
+occupying 4,816 and 4,824 bytes. Only the grouped pair met the 64-output
+budget. The predicted counts matched in both orders.
+
+| Interval ms | Individual first | Grouped second | Grouped third | Individual last |
+| --- | ---: | ---: | ---: | ---: |
+| Request through acknowledgement | 55 | 34 | 27 | 25 |
+| Acknowledgement to serving worker | 7,403 | 8,026 | 8,145 | 7,246 |
+| Workflow binding to terminal result | 993 | 862 | 713 | 1,103 |
+| Request to terminal result | 9,134 | 9,667 | 9,698 | 9,116 |
+
+The complete cold request took longer in both comparisons. The binding
+interval excludes startup and work already in flight. Keep the reduced
+output count for its storage bound. Price a running worker separately and
+include the cost of idle service. Retain the earlier failures. Replay after
+a lost group checkpoint and verification after execution retention remain
+open. Run `python3 erasure_work.py --artifacts ARTIFACTS` for the four rows.
 
 The [operation view](../../../services/kernel/src/content/operations.ts)
 can show an empty pending state when the content binding survives removal

@@ -787,6 +787,74 @@ commit. The [reducer](models/reaction_pressure.py) keeps this window outside
 the strict cost comparison. Identify the two extra statements before attributing
 the additional work. This trial predates the pending changes to discussion reads.
 
+### Voting during a full discussion read
+
+A `mxkpafk5-45187df1` used `98a0007051185` with two implementations of the same
+read. Compare the earlier interval and Watch work with both changes enabled,
+then reverse the order. Each of the twenty replies names the opening as its
+parent. The direct-only Post plan cannot explain a difference here. The four
+[reader runs](models/voting_arms.csv) completed. Other selections in the same
+invocation failed. None of the four met the strict cost prediction below.
+
+Each arm starts with [98 warm changes](models/voting_warm.csv) outside the
+offer. Run eight 12-second windows. Use idle, one hot target, separate targets,
+then those three in reverse. Finish with impaired hot and separate windows.
+Each second, issue a member Following page, a member discussion and two guest
+Thread points at each of +250 and +700 ms. In active seconds add two changes
+and two independent personal reads against the original due time. Limit
+dispatch lateness to 200 ms and concurrency to eight chains. Guest points
+observe totals and cannot qualify a guest page.
+
+[All 3,456 positions](models/voting_windows.csv) issued, 3,424 completed with
+full service, 32 degraded as designed and 3,038 met their deadlines with full
+service. Each ordinary arm delivered 552/624 on time. **All 72 signed pages
+missed 250 ms** in each arm. Keep both orders for the 72 matched seconds.
+
+| Ordinary action per arm | Earlier work first, reference → both, p50 / p95 / p99 ms | Both first, reference → both, p50 / p95 / p99 ms |
+| --- | ---: | ---: |
+| 72 member discussions | 506 / 656 / 718 → 361 / 484 / 535 | 449 / 569 / 648 → 396 / 612 / 646 |
+| 72 Following reads | 81 / 112 / 149 → 80 / 112 / 129 | 74 / 101 / 107 → 84 / 113 / 135 |
+| 288 guest points | 47 / 68 / 76 → 43 / 60 / 75 | 41 / 66 / 78 → 48 / 65 / 74 |
+| 96 vote acknowledgements | 53 / 106 / 140 → 48 / 76 / 87 | 42 / 85 / 123 → 52 / 73 / 113 |
+| 96 independent personal reads | 148 / 205 / 236 → 139 / 200 / 228 | 125 / 177 / 228 → 156 / 239 / 248 |
+
+The [per-second pairs](models/voting_pairs.csv) favor both changes on 65/72
+and 44/72 member discussions. On hot targets the counts were 23/24 and 20/24.
+With separate targets they were **24/24 and 5/24**. The second order's p95
+also rose for personal reads. Keep the work reduction. Do not promise repeatable
+tail improvement, attribute all drift to votes, or relax disclosure.
+
+On [384 signed positions](models/voting_counts.csv), both Watch observations
+remained current and buyer work fell from 84 to 42 per page. A typical ordinary
+read went from 1,101 to 683 calls. The extra parent changes the earlier
+412-call saving to 418. Foreground SQL for all originals was 168,801 → 128,496
+and 168,907 → 128,161. Issuer CPU during these windows was 38.69 → 33.11 and
+34.54 → 32.73 seconds. The whole worker submitted 68,043 → 66,018 and 66,980
+→ 65,331 calls, using 11.70 → 11.68 and 10.37 → 11.59 CPU seconds. These
+[window costs](models/voting_phases.csv) include unrelated worker activity.
+Exclude neither that work nor the separately metered warm changes.
+
+All [576 private changes](models/voting_personal.csv) and [432 public target
+rounds](models/voting_public.csv) were observed. All 68 [control positions](models/voting_controls.csv)
+passed. The [64 dependency incidents](models/voting_failures.csv) included 32
+holds of 175 ms and 32 losses across personal and total reads. The latter
+retained readable text on 16 discussions and the retry response on 16 Following
+pages. All companions and all first clean returns were correct. Across the 12
+[paused observations](models/voting_lag.csv) the old value was visible before
+the 500 ms resume boundary. First acknowledgement to confirmed public value
+was 697 / 706 / 706 ms and resume acknowledgement to observation was
+220 / 249 / 249 ms. Both include waiting for a scheduled observation.
+
+The six-statement prediction for 144 committed effects per arm gave 864.
+[Actual counts](models/voting_effects.csv) were 868, 866, 868 and 868.
+Seven effects also checked freshness for the baseline and the contribution.
+This accounts for all fourteen extra submissions in this run. Separate
+worker samples still had 2, 3, 3 and 4 open calls. Do not retroactively assign
+the same cause to older unexplained events or report complete worker attribution.
+Rebuild the counts with `python3 voting_counts.py` in the models directory.
+The [latency comparison](decision-model.md#an-independent-voting-offer)
+uses the earlier fraction without fitting it to these results.
+
 ## J7 participation and return
 
 The [17 first-public cases](../../../apps/web/scripts/first-public-journeys-paths.ts) still require
