@@ -154,6 +154,24 @@ stays on the chapter and allows retry. Ordinary chapter loads and chapter naviga
 The discussion request belongs to the active chapter and viewer. Browser Back restores the exact chapter URL,
 including its language, selected body and chooser coordinates.
 
+### Reporting an original chapter
+
+A reader can choose **Report this chapter** from More actions after the online reader verifies the published
+body. The control requires the configured verification widget and the same signed-in account or anonymous
+session as the admitted reader. The widget loads when the dialog opens. Contents rows, offline copies, withheld
+bodies and reused Posts do not offer this manuscript action. Post reports stay with their own contribution controls.
+
+The [manuscript report](../../../../../services/kernel/src/content/manuscript-protection.md#report-the-source-a-reader-could-open)
+uses the displayed document ID, revision and digest, its catalogue, frozen publication and occurrence, and the
+served language when present. A later release, the current contents location and the reader's preferred language
+cannot replace that selection. An opening report would require the public opening revision and digest. Catalogue
+admission supplies a title alone, so it offers no opening report.
+
+The shared report dialog keeps the submitted evidence, selection and idempotency key together during uncertain
+delivery. Replacing the chapter, viewer or credential retires that retry. Content checks the source again on each
+submission. The handoff adds no reader fetch or local persistence. Each attempt uses the existing session check
+and one report write. Only signed-in reporters can follow the private receipt.
+
 ## Source and retirement
 
 `source.ts` defines the typed consumer projection. Each mounted explicit open, More, Retry or return makes one
