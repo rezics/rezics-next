@@ -1,9 +1,20 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { Page } from 'playwright';
+import { expect as playExpect } from 'playwright/test';
 import { documentText, type DocumentSnapshot } from '@rezics/document';
-import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect, openBrowserSelect } from '../support/browser-select.ts';
+import {
+  changeCreationGrant,
+  creationPosts,
+  creationReadStatuses,
+  expectExactCreationRetry,
+  failNextCreationCheck,
+  failNextIdentitySearch,
+  loseCreationResponse,
+  withCommandRoute,
+  withCreationRevoked,
+} from './catalogue-creation-fixture.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -11,7 +22,7 @@ let stack: Awaited<ReturnType<typeof startNativeWebStack>>;
 let auth: Awaited<ReturnType<typeof startAuthStack>>;
 
 beforeAll(async () => {
-  stack = await startNativeWebStack();
+  stack = await startNativeWebStack({ observePersonalAccess: true });
   auth = await startAuthStack(stack);
 }, 300_000);
 
@@ -36,16 +47,9 @@ async function identity(page: Page, label: string) {
 
 async function review(page: Page) {
   await page.getByRole('button', { name: m.manga_create_review() }).click();
-  await page.locator('[data-manga-create-review]').waitFor({ state: 'visible' });
-}
-
-async function subjectPosts(label: string) {
-  await stack.syncKernelRequests();
-  return stack.kernelRequests().filter((request) => {
-    if (request.method !== 'POST' || request.url !== '/v1/subjects' || !request.body) return false;
-    const body = JSON.parse(request.body) as { labels?: { en?: string } };
-    return body.labels?.en === label;
-  });
+  const region = page.getByRole('region', { name: m.catalogue_create_review_title(), exact: true });
+  await region.waitFor();
+  return region;
 }
 
 async function readCreated(id: string) {
@@ -68,42 +72,6 @@ async function readCreated(id: string) {
   };
 }
 
-async function revokeCreate(accountId: string) {
-  const response = await stack.kernel(
-    '/v1/grants:revoke',
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-      body: JSON.stringify({
-        resource: { route: 0, id: GLOBAL_CONTEXT },
-        subject: { kind: 'account', id: accountId },
-        actions: ['subject:create'],
-        valid: '(,)',
-      }),
-    },
-    'governor',
-  );
-  expect([200, 201, 204, 409]).toContain(response.status);
-}
-
-async function grantCreate(accountId: string) {
-  const response = await stack.kernel(
-    '/v1/grants',
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-      body: JSON.stringify({
-        resource: { route: 0, id: GLOBAL_CONTEXT },
-        subject: { kind: 'account', id: accountId },
-        actions: ['subject:create'],
-        valid: '(,)',
-      }),
-    },
-    'governor',
-  );
-  expect([200, 201, 204, 409]).toContain(response.status);
-}
-
 async function expectGrains(page: Page) {
   const list = await openBrowserSelect(page.getByRole('combobox', { name: m.manga_grain() }));
   expect((await list.getByRole('option').allTextContents()).sort()).toEqual(['manga series', 'volume']);
@@ -120,20 +88,18 @@ test('Manga creation uses current parent authority, exact identity review and na
     .waitFor({ state: 'visible' });
   await expectGrains(guest);
   await guest.getByRole('textbox', { name: m.catalogue_create_label() }).fill('Guest manga');
+  await failNextIdentitySearch(stack);
   await guest.getByRole('button', { name: m.identity_intake_search() }).click();
+  await guest.getByRole('alert').filter({ hasText: m.identity_intake_unavailable() }).waitFor();
   await guest.getByRole('button', { name: m.identity_intake_unverified() }).click();
   await review(guest);
   expect(await guest.locator('#create-subject-submit').isDisabled()).toBe(true);
-  expect(await subjectPosts('Guest manga')).toHaveLength(0);
+  expect(await creationPosts(stack, 'Guest manga')).toHaveLength(0);
   await guest.close();
 
   const { page, journey } = await signedInPage();
-  await stack.injectKernelFailureOnce({
-    method: 'POST',
-    path: '/v1/viewerActions',
-    status: 503,
-    body: '{"title":"Temporarily unavailable","status":503,"code":"dependency_unavailable"}',
-  });
+  await page.getByRole('status').filter({ hasText: m.identity_intake_authority_allowed() }).waitFor();
+  await failNextCreationCheck(stack);
   await page.goto(`${stack.web}/en/catalogue/manga`, { waitUntil: 'domcontentloaded' });
   await page
     .getByRole('alert')
@@ -147,18 +113,18 @@ test('Manga creation uses current parent authority, exact identity review and na
     .waitFor({ state: 'visible' });
 
   const alice = await stack.authPersona('alice');
-  await revokeCreate(alice.accountId);
-  await page.goto(`${stack.web}/en/catalogue/manga`, { waitUntil: 'domcontentloaded' });
-  await page
-    .getByRole('alert')
-    .filter({ hasText: m.identity_intake_authority_refused_permission() })
-    .waitFor({ state: 'visible' });
-  const refusedLabel = `Refused manga ${crypto.randomUUID()}`;
-  await identity(page, refusedLabel);
-  await review(page);
-  expect(await page.locator('#create-subject-submit').isDisabled()).toBe(true);
-  expect(await subjectPosts(refusedLabel)).toHaveLength(0);
-  await grantCreate(alice.accountId);
+  await withCreationRevoked(stack, alice.accountId, async () => {
+    await page.goto(`${stack.web}/en/catalogue/manga`, { waitUntil: 'domcontentloaded' });
+    await page
+      .getByRole('alert')
+      .filter({ hasText: m.identity_intake_authority_refused_permission() })
+      .waitFor({ state: 'visible' });
+    const refusedLabel = `Refused manga ${crypto.randomUUID()}`;
+    await identity(page, refusedLabel);
+    await review(page);
+    expect(await page.locator('#create-subject-submit').isDisabled()).toBe(true);
+    expect(await creationPosts(stack, refusedLabel)).toHaveLength(0);
+  });
 
   // Revoke after the page's current observation and after fresh eligibility, immediately before the native create.
   await page.goto(`${stack.web}/en/catalogue/manga`, { waitUntil: 'domcontentloaded' });
@@ -169,31 +135,30 @@ test('Manga creation uses current parent authority, exact identity review and na
   const staleLabel = `Revoked after review ${crypto.randomUUID()}`;
   await identity(page, staleLabel);
   await review(page);
-  let serverCalls = 0;
-  let revokedDuringSubmit = false;
-  await page.route('**/_serverFn/**', async (route) => {
-    if (route.request().method() === 'POST') {
-      serverCalls++;
-      if (serverCalls === 2 && !revokedDuringSubmit) {
-        revokedDuringSubmit = true;
-        await revokeCreate(alice.accountId);
-      }
-    }
-    await route.continue();
-  });
-  await page.locator('#create-subject-submit').click();
-  await page
-    .getByRole('alert')
-    .filter({ hasText: m.identity_intake_authority_refused_permission() })
-    .waitFor({ state: 'visible' });
-  expect(revokedDuringSubmit).toBe(true);
-  const stalePosts = await subjectPosts(staleLabel);
-  expect(stalePosts).toHaveLength(1);
-  expect(stalePosts[0]?.responseStatus).toBe(403);
-  expect(stalePosts[0]?.access?.authorized).toBe(false);
-  expect(await page.locator('#create-subject-submit').isDisabled()).toBe(true);
-  await page.unroute('**/_serverFn/**');
-  await grantCreate(alice.accountId);
+  const submit = page.locator('#create-subject-submit');
+  let revoked = false;
+  try {
+    await withCommandRoute(
+      page,
+      staleLabel,
+      async (route) => {
+        await changeCreationGrant(stack, alice.accountId, 'revoke');
+        revoked = true;
+        await route.fallback();
+      },
+      async () => {
+        await submit.click();
+        await page.getByRole('alert').filter({ hasText: m.identity_intake_authority_refused_permission() }).waitFor();
+      },
+    );
+    const stalePosts = await creationPosts(stack, staleLabel);
+    expect(stalePosts).toHaveLength(1);
+    expect(stalePosts[0]?.responseStatus).toBe(403);
+    expect(stalePosts[0]?.access).toMatchObject({ actorId: alice.accountId, authenticated: true, authorized: false });
+    expect(await page.locator('#create-subject-submit').isDisabled()).toBe(true);
+  } finally {
+    if (revoked) await changeCreationGrant(stack, alice.accountId, 'restore');
+  }
 
   await page.goto(`${stack.web}/en/catalogue/manga`, { waitUntil: 'domcontentloaded' });
   const seriesLabel = `Native Manga series ${crypto.randomUUID()}`;
@@ -208,36 +173,19 @@ test('Manga creation uses current parent authority, exact identity review and na
     .getByRole('textbox', { name: m.relation_citation() })
     .fill('https://example.org/native-original-manga-text');
   await identity(page, seriesLabel);
-  await review(page);
-  const seriesReview = page.locator('[data-manga-create-review]');
+  const seriesReview = await review(page);
   await seriesReview.getByText(seriesLabel, { exact: true }).waitFor({ state: 'visible' });
   await seriesReview.getByText(seriesText, { exact: false }).waitFor({ state: 'visible' });
 
-  let dropped: { status: number; body: string } | undefined;
-  const dropFirstCreateResponse = async (route: import('playwright').Route) => {
-    if (!dropped && route.request().method() === 'POST' && route.request().postData()?.includes(seriesLabel)) {
-      const response = await route.fetch();
-      dropped = { status: response.status(), body: await response.text() };
-      await route.abort('failed');
-      return;
-    }
-    await route.continue();
-  };
-  await page.route('**/_serverFn/**', dropFirstCreateResponse);
-  await page.locator('#create-subject-submit').click();
-  await page.getByRole('alert').waitFor({ state: 'visible' });
-  await page.locator('#create-subject-submit').click();
+  await loseCreationResponse(page, seriesLabel, () => submit.click());
+  await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
   await page.getByText(m.manga_created(), { exact: true }).waitFor({ state: 'visible' });
   const seriesId = (await page.getByText(/^[0-9a-f-]{36}$/i).innerText()).trim();
   const openSeries = page.getByRole('link', { name: m.candidate_view_public() });
   await openSeries.waitFor({ state: 'visible' });
   expect(await openSeries.getAttribute('href')).toContain(`/subjects/${seriesId}`);
-  await page.unroute('**/_serverFn/**', dropFirstCreateResponse);
-  const seriesAttempts = await subjectPosts(seriesLabel);
-  expect(dropped?.status).toBe(200);
-  expect(seriesAttempts).toHaveLength(2);
-  expect(seriesAttempts[1]?.idempotencyKey).toBe(seriesAttempts[0]?.idempotencyKey);
-  expect(seriesAttempts[1]?.body).toBe(seriesAttempts[0]?.body);
+  const seriesAttempts = await creationPosts(stack, seriesLabel);
+  expectExactCreationRetry(seriesAttempts);
   const series = await readCreated(seriesId);
   expect(series.subject.id).toBe(seriesId);
   expect(series.subject.type).toBe('schema:ComicSeries');
@@ -265,23 +213,23 @@ test('Manga creation uses current parent authority, exact identity review and na
   await page.getByRole('textbox', { name: m.correction_value() }).fill('2');
   await page.getByRole('textbox', { name: m.relation_citation() }).fill('https://example.org/native-volume-membership');
   await identity(page, volumeLabel);
-  await review(page);
-  const volumeReview = page.locator('[data-manga-create-review]');
+  const volumeReview = await review(page);
   await volumeReview.getByText(m.manga_independent(), { exact: false }).waitFor({ state: 'visible' });
   await stack.injectCreatedSubjectReadFailureOnce({
     status: 503,
     body: '{"title":"Reader temporarily unavailable"}',
   });
-  await page.locator('#create-subject-submit').click();
+  await submit.click();
   await page.getByText(m.manga_created(), { exact: true }).waitFor({ state: 'visible' });
   const volumeId = (await page.getByText(/^[0-9a-f-]{36}$/i).innerText()).trim();
   const retryRead = page.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true });
-  expect(await retryRead.isVisible()).toBe(true);
+  await page.getByText(m.catalogue_create_reader_unavailable()).waitFor();
   await retryRead.click();
   const openVolume = page.getByRole('link', { name: m.candidate_view_public() });
   await openVolume.waitFor({ state: 'visible' });
   expect(await openVolume.getAttribute('href')).toContain(`/subjects/${volumeId}`);
-  expect(await subjectPosts(volumeLabel)).toHaveLength(1);
+  expect(await creationPosts(stack, volumeLabel)).toHaveLength(1);
+  expect(await creationReadStatuses(stack, volumeId)).toEqual([503, 200]);
   const volume = await readCreated(volumeId);
   expect(volume.subject.type).toBe('schema:PublicationVolume');
   expect(volume.subject.labels.en).toBe(volumeLabel);
@@ -296,31 +244,38 @@ test('Manga creation uses current parent authority, exact identity review and na
   const retiredLabel = `Retired Manga creator ${crypto.randomUUID()}`;
   await identity(page, retiredLabel);
   await review(page);
-  let releaseResponse!: () => void;
-  let responseCaptured!: () => void;
-  const captured = new Promise<void>((resolve) => (responseCaptured = resolve));
-  const gate = new Promise<void>((resolve) => (releaseResponse = resolve));
-  const holdCreateResponse = async (route: import('playwright').Route) => {
-    if (route.request().method() === 'POST' && route.request().postData()?.includes(retiredLabel)) {
-      const response = await route.fetch();
-      const body = await response.body();
-      responseCaptured();
-      await gate;
-      await route.fulfill({ response, body });
-      return;
-    }
-    await route.continue();
-  };
-  await page.route('**/_serverFn/**', holdCreateResponse);
-  await page.locator('#create-subject-submit').click();
-  await captured;
-  await page.getByRole('link', { name: m.catalogue_create_search() }).click();
-  await page.getByRole('alertdialog').waitFor({ state: 'visible' });
-  await page.getByRole('button', { name: m.thread_authoring_leave() }).click();
-  await page.waitForURL((url) => url.pathname.startsWith('/en/search'));
-  releaseResponse();
-  await page.unroute('**/_serverFn/**', holdCreateResponse);
-  expect(await subjectPosts(retiredLabel)).toHaveLength(1);
+  const release = Promise.withResolvers<void>();
+  let captured = false;
+  await withCommandRoute(
+    page,
+    retiredLabel,
+    async (route) => {
+      const response = await route.fetch({ maxRedirects: 0 });
+      try {
+        expect(response.status()).toBe(200);
+        const body = await response.body();
+        captured = true;
+        await release.promise;
+        await route.fulfill({ response, body });
+      } finally {
+        await response.dispose();
+      }
+    },
+    async () => {
+      try {
+        await submit.click();
+        await playExpect.poll(() => captured, { timeout: 30_000 }).toBe(true);
+        await page.getByRole('link', { name: m.catalogue_create_search() }).click();
+        const dialog = page.getByRole('alertdialog');
+        await dialog.getByRole('button', { name: m.thread_authoring_leave(), exact: true }).click();
+        await page.waitForURL((url) => url.pathname.startsWith('/en/search'));
+      } finally {
+        release.resolve();
+      }
+    },
+  );
+  const retired = await creationPosts(stack, retiredLabel);
+  expect(retired.map((request) => request.responseStatus)).toEqual([201]);
   expect(await page.getByText(m.manga_created(), { exact: true }).count()).toBe(0);
   await journey.context.close();
 }, 900_000);

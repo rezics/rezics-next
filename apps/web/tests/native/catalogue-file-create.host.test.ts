@@ -3,7 +3,13 @@ import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { Page } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
-import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
+import {
+  creationPosts,
+  expectExactCreationRetry,
+  failNextCreationCheck,
+  loseCreationResponse,
+  withCreationRevoked,
+} from './catalogue-creation-fixture.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -28,17 +34,11 @@ async function nameRecord(page: Page, type: string, label: string) {
 }
 
 async function confirmCreate(page: Page, grain: string) {
-  const submit = page.getByRole('button', { name: 'Create subject', exact: true });
+  const submit = page.getByRole('button', { name: m.catalogue_create_submit(), exact: true });
   await submit.click();
-  await playExpect(page.locator('[data-catalogue-file-create-review]').getByText(grain)).toBeVisible();
+  const review = page.getByRole('region', { name: m.catalogue_file_create_review_title(), exact: true });
+  await playExpect(review.getByText(grain)).toBeVisible();
   await submit.click();
-}
-
-function posts(label: string) {
-  return stack.kernelRequests().filter((request) => {
-    if (request.method !== 'POST' || request.url !== '/v1/subjects' || !request.body) return false;
-    return (JSON.parse(request.body) as { labels?: { en?: string } }).labels?.en === label;
-  });
 }
 
 test('File creation reviews grouped evidence, copies a reference, and retries unknown delivery with the same key', async () => {
@@ -78,30 +78,12 @@ test('File creation reviews grouped evidence, copies a reference, and retries un
   await panel.getByRole('button', { name: m.facts_reuse_apply(), exact: true }).click();
   await playExpect(panel.getByText(m.facts_reuse_applied({ count: 1 }))).toBeVisible();
 
-  let droppedStatus: number | undefined;
-  const dropFirstCreateResponse = async (route: import('playwright').Route) => {
-    if (!droppedStatus && route.request().method() === 'POST' && route.request().postData()?.includes(token)) {
-      const response = await route.fetch();
-      droppedStatus = response.status();
-      await route.abort('failed');
-      return;
-    }
-    await route.continue();
-  };
-  await page.route('**/_serverFn/**', dropFirstCreateResponse);
-  await confirmCreate(page, m.catalogue_file_create_file_grain());
-  await page.getByRole('alert').waitFor({ state: 'visible' });
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await loseCreationResponse(page, label, () => confirmCreate(page, m.catalogue_file_create_file_grain()));
+  await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
   await page.waitForURL((url) => url.pathname.includes('/subjects/') && url.pathname.endsWith('/file'));
-  await page.unroute('**/_serverFn/**', dropFirstCreateResponse);
 
-  expect(droppedStatus).toBe(200);
-  await stack.syncKernelRequests();
-  const created = posts(label);
-  expect(created).toHaveLength(2);
-  expect(created[0]?.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
-  expect(created[1]?.idempotencyKey).toBe(created[0]?.idempotencyKey);
-  expect(created[1]?.body).toBe(created[0]?.body);
+  const created = await creationPosts(stack, label);
+  expectExactCreationRetry(created);
   const body = JSON.parse(created[0]!.body!);
   expect(body.type).toBe('schema:MediaObject');
   const references = [
@@ -146,8 +128,7 @@ test('FileGroup creation reviews the group grain and is independently readable',
   await page.waitForURL((url) => url.pathname.includes('/subjects/') && url.pathname.endsWith('/file'));
   const createdId = new URL(page.url()).pathname.match(/^\/en\/subjects\/([^/]+)/)?.[1];
   expect(createdId).toBeTruthy();
-  await stack.syncKernelRequests();
-  const created = posts(label);
+  const created = await creationPosts(stack, label);
   expect(created).toHaveLength(1);
   expect(JSON.parse(created[0]!.body!).type).toBe('rezics:ReleaseGroup');
   const native = await json<{ subject: { id: string; type: string } }>(
@@ -170,12 +151,8 @@ test('guest, unavailable observation, revoked grant, and a stale sealed command 
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/file' });
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(60_000);
-  await stack.injectKernelFailureOnce({
-    method: 'POST',
-    path: '/v1/viewerActions',
-    status: 503,
-    body: '{"title":"Temporarily unavailable","status":503,"code":"dependency_unavailable"}',
-  });
+  await page.getByRole('status').filter({ hasText: m.identity_intake_authority_allowed() }).waitFor();
+  await failNextCreationCheck(stack);
   await page.goto(`${stack.web}/en/catalogue/file`, { waitUntil: 'domcontentloaded' });
   await page.getByText(m.identity_intake_authority_dependency()).waitFor({ state: 'visible' });
   expect(await page.getByLabel('Type', { exact: true }).count()).toBeGreaterThan(0);
@@ -184,101 +161,39 @@ test('guest, unavailable observation, revoked grant, and a stale sealed command 
   await page.getByText(m.identity_intake_authority_allowed()).waitFor({ state: 'visible' });
 
   const alice = await stack.authPersona('alice');
-  const revoked = await stack.kernel(
-    '/v1/grants:revoke',
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-      body: JSON.stringify({
-        resource: { route: 0, id: GLOBAL_CONTEXT },
-        subject: { kind: 'account', id: alice.accountId },
-        actions: ['subject:create'],
-        valid: '(,)',
-      }),
-    },
-    'governor',
-  );
-  expect([200, 201, 204, 409]).toContain(revoked.status);
-  await page.goto(`${stack.web}/en/catalogue/file`, { waitUntil: 'domcontentloaded' });
-  await page.getByText(m.identity_intake_authority_refused_permission()).waitFor({ state: 'visible' });
-  const refusedLabel = `Refused catalogue file ${crypto.randomUUID().slice(0, 8)}`;
-  await nameRecord(page, 'media object', refusedLabel);
-  expect(await page.locator('#create-subject-submit').isDisabled()).toBe(true);
-  expect(posts(refusedLabel)).toHaveLength(0);
-
-  await json(
-    await stack.kernel(
-      '/v1/grants',
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-        body: JSON.stringify({
-          resource: { route: 0, id: GLOBAL_CONTEXT },
-          subject: { kind: 'account', id: alice.accountId },
-          actions: ['subject:create'],
-          valid: '(,)',
-        }),
-      },
-      'governor',
-    ),
-    'restore subject:create',
-  );
+  await withCreationRevoked(stack, alice.accountId, async () => {
+    await page.goto(`${stack.web}/en/catalogue/file`, { waitUntil: 'domcontentloaded' });
+    await page.getByText(m.identity_intake_authority_refused_permission()).waitFor({ state: 'visible' });
+    const refusedLabel = `Refused catalogue file ${crypto.randomUUID().slice(0, 8)}`;
+    await nameRecord(page, 'media object', refusedLabel);
+    expect(await page.locator('#create-subject-submit').isDisabled()).toBe(true);
+    expect(await creationPosts(stack, refusedLabel)).toHaveLength(0);
+  });
 
   await page.goto(`${stack.web}/en/catalogue/file`, { waitUntil: 'domcontentloaded' });
   await page.getByText(m.identity_intake_authority_allowed()).waitFor({ state: 'visible' });
   const staleLabel = `Stale catalogue file ${crypto.randomUUID().slice(0, 8)}`;
   await nameRecord(page, 'media object', staleLabel);
-  await page.getByRole('button', { name: 'Create subject', exact: true }).click();
-  await page.locator('[data-catalogue-file-create-review]').waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: m.catalogue_create_submit(), exact: true }).click();
+  await page.getByRole('region', { name: m.catalogue_file_create_review_title(), exact: true }).waitFor();
   await stack.injectKernelFailureOnce({
     method: 'POST',
     path: '/v1/subjects',
+    bodyIncludes: staleLabel,
     status: 503,
     body: JSON.stringify({ title: 'Overloaded', status: 503, code: 'overloaded', effect_status: 'not_applied' }),
   });
-  await page.getByRole('button', { name: 'Create subject', exact: true }).click();
+  await page.getByRole('button', { name: m.catalogue_create_submit(), exact: true }).click();
   await page.getByRole('alert').filter({ hasText: m.catalogue_create_uncertain() }).waitFor();
-  const sealed = await stack.kernel(
-    '/v1/grants:revoke',
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-      body: JSON.stringify({
-        resource: { route: 0, id: GLOBAL_CONTEXT },
-        subject: { kind: 'account', id: alice.accountId },
-        actions: ['subject:create'],
-        valid: '(,)',
-      }),
-    },
-    'governor',
-  );
-  expect([200, 201, 204, 409]).toContain(sealed.status);
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
-  await page.getByRole('alert').filter({ hasText: m.catalogue_create_denied() }).waitFor();
-  await stack.syncKernelRequests();
-  const stale = posts(staleLabel);
-  expect(stale).toHaveLength(2);
-  expect(stale[0]!.failure?.status).toBe(503);
-  expect(stale[1]!.responseStatus).toBe(403);
-  expect(stale[0]!.idempotencyKey).toBeTruthy();
-  expect(stale[1]!.idempotencyKey).toBe(stale[0]!.idempotencyKey);
-  expect(stale[1]!.body).toBe(stale[0]!.body);
-
-  await json(
-    await stack.kernel(
-      '/v1/grants',
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-        body: JSON.stringify({
-          resource: { route: 0, id: GLOBAL_CONTEXT },
-          subject: { kind: 'account', id: alice.accountId },
-          actions: ['subject:create'],
-          valid: '(,)',
-        }),
-      },
-      'governor',
-    ),
-    'restore subject:create after stale command',
-  );
+  await withCreationRevoked(stack, alice.accountId, async () => {
+    await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
+    await page.getByRole('alert').filter({ hasText: m.catalogue_create_denied() }).waitFor();
+    const stale = await creationPosts(stack, staleLabel);
+    expect(stale).toHaveLength(2);
+    expect(stale[0]!.failure?.status).toBe(503);
+    expect(stale[1]!.responseStatus).toBe(403);
+    expect(stale[0]!.idempotencyKey).toBeTruthy();
+    expect(stale[1]!.idempotencyKey).toBe(stale[0]!.idempotencyKey);
+    expect(stale[1]!.body).toBe(stale[0]!.body);
+  });
 });

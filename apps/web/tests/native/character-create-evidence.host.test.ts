@@ -1,7 +1,13 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
-import type { Locator } from 'playwright';
 import { expect as playExpect } from 'playwright/test';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
+import {
+  addCitationPart,
+  creationPosts,
+  creationReadStatuses,
+  expectExactCreationRetry,
+  loseCreationResponse,
+} from './catalogue-creation-fixture.ts';
 import {
   createNativeCatalogueRelationsFixture,
   hydrate,
@@ -18,20 +24,6 @@ beforeAll(async () => {
 }, 300_000);
 
 afterAll(async () => fixture?.close(), 180_000);
-
-function posts(label: string) {
-  return fixture.stack.kernelRequests().filter((request) => {
-    if (request.method !== 'POST' || request.url !== '/v1/subjects' || !request.body) return false;
-    return (JSON.parse(request.body) as { labels?: { en?: string } }).labels?.en === label;
-  });
-}
-
-async function addPart(group: Locator, label: string, value: string) {
-  await chooseBrowserSelect(group.getByRole('combobox', { name: 'Add citation part', exact: true }), label);
-  await group.getByRole('button', { name: 'Add', exact: true }).click();
-  const part = group.locator('div[data-statement-addition]').filter({ hasText: label });
-  await part.getByRole('textbox').fill(value);
-}
 
 async function readCreated(id: string) {
   const response = await fixture.stack.kernel(`/v1/subjects/${id}`);
@@ -91,8 +83,8 @@ test('Character create reviews evidenced multilingual item, retries exact unknow
   await chooseBrowserSelect(height.getByRole('combobox', { name: 'Rank', exact: true }), 'Preferred');
   const heightCitation = height.getByRole('group', { name: 'Citations 1', exact: true });
   await heightCitation.getByRole('textbox', { name: 'URL', exact: true }).fill(heightUrl);
-  await addPart(heightCitation, 'Open Library ID', 'OL27548W');
-  await addPart(heightCitation, 'language', 'en');
+  await addCitationPart(heightCitation, 'Open Library ID', 'OL27548W');
+  await addCitationPart(heightCitation, 'language', 'en');
 
   await chooseBrowserSelect(fact, 'URL');
   await form.getByRole('button', { name: 'Add fact', exact: true }).click();
@@ -100,15 +92,15 @@ test('Character create reviews evidenced multilingual item, retries exact unknow
   await urlRow.locator('[id$="-fact"]').getByRole('textbox', { name: 'URL' }).fill(characterUrl);
   const urlCitation = urlRow.getByRole('group', { name: 'Citations 1', exact: true });
   await urlCitation.getByRole('textbox', { name: 'URL', exact: true }).fill(pageUrl);
-  await addPart(urlCitation, 'Open Library ID', 'OL91234W');
-  await addPart(urlCitation, 'language', 'ja');
+  await addCitationPart(urlCitation, 'Open Library ID', 'OL91234W');
+  await addCitationPart(urlCitation, 'language', 'ja');
 
   await height.getByRole('button', { name: 'Reuse this reference · Citations 1' }).click();
   const reuse = page.locator('[data-fact-reuse]');
   await reuse.getByRole('checkbox', { name: /^URL\b/ }).click();
   await reuse.getByRole('button', { name: 'Copy onto selected drafts', exact: true }).click();
 
-  await form.getByRole('button', { name: 'Review fictional character', exact: true }).click();
+  await form.getByRole('button', { name: m.character_create_review(), exact: true }).click();
   const review = page.getByRole('region', { name: 'Review this character' });
   await playExpect(review).toBeVisible();
   await playExpect(review).toContainText('旅人');
@@ -119,54 +111,38 @@ test('Character create reviews evidenced multilingual item, retries exact unknow
   await fixture.stack.injectKernelFailureOnce({
     method: 'POST',
     path: '/v1/subjects',
+    bodyIncludes: label,
     status: 422,
     body: JSON.stringify({ title: 'Invalid subject', status: 422, errors: [{ pointer: errorPointer }] }),
   });
-  await form.getByRole('button', { name: 'Create fictional character', exact: true }).click();
+  const create = form.getByRole('button', { name: m.character_create(), exact: true });
+  await create.click();
   const errors = form.getByRole('region', { name: m.character_create_correction_summary(), exact: true });
   await playExpect(amount).toBeEnabled();
   await errors.getByRole('link', { name: /Amount/i }).click();
   await playExpect(amount).toBeFocused();
   await amount.fill('+171');
 
-  await form.getByRole('button', { name: 'Review fictional character', exact: true }).click();
+  await form.getByRole('button', { name: m.character_create_review(), exact: true }).click();
   await playExpect(review).toBeVisible();
 
-  let droppedResponse: { status: number; body: string } | undefined;
-  const dropFirstCreateResponse = async (route: import('playwright').Route) => {
-    if (!droppedResponse && route.request().method() === 'POST') {
-      const response = await route.fetch();
-      droppedResponse = { status: response.status(), body: await response.text() };
-      await route.abort('failed');
-      return;
-    }
-    await route.continue();
-  };
-  await page.route('**/_serverFn/**', dropFirstCreateResponse);
-  await form.getByRole('button', { name: 'Create fictional character', exact: true }).click();
-  await playExpect(form.getByText(m.catalogue_create_uncertain(), { exact: true })).toBeVisible();
+  await loseCreationResponse(page, label, () => create.click());
   const retry = form.getByRole('button', { name: m.catalogue_create_retry(), exact: true });
   await playExpect(retry).toBeEnabled();
 
-  await fixture.stack.injectKernelFailureOnce({
-    method: 'GET',
-    path: '/v1/subjects/*',
+  await fixture.stack.injectCreatedSubjectReadFailureOnce({
     status: 503,
     body: '{"title":"Reader temporarily unavailable","status":503}',
   });
   await retry.click();
-  await page.unroute('**/_serverFn/**', dropFirstCreateResponse);
   const created = page.locator('[data-slot="character-created"]');
   await playExpect(created).toBeVisible();
-  await playExpect(created).toContainText(/created/i);
-  expect(droppedResponse?.status).toBe(200);
+  await playExpect(created.getByRole('status')).toHaveText(m.character_created());
 
-  await fixture.stack.syncKernelRequests();
-  const characterPosts = posts(label);
-  expect(characterPosts.map((request) => request.responseStatus)).toEqual([422, 201, 201]);
-  expect(characterPosts[1]?.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
-  expect(characterPosts[2]?.idempotencyKey).toBe(characterPosts[1]?.idempotencyKey);
-  expect(characterPosts[2]?.body).toBe(characterPosts[1]?.body);
+  const characterPosts = await creationPosts(fixture.stack, label);
+  expect(characterPosts[0]?.responseStatus).toBe(422);
+  expect(characterPosts[1]?.idempotencyKey).not.toBe(characterPosts[0]?.idempotencyKey);
+  expectExactCreationRetry(characterPosts.slice(1));
   const body = JSON.parse(characterPosts[1]!.body!) as {
     type: string;
     labels: Record<string, string>;
@@ -215,24 +191,17 @@ test('Character create reviews evidenced multilingual item, retries exact unknow
     },
   ]);
 
-  const failedRead = fixture.stack
-    .kernelRequests()
-    .findLast(
-      (request) =>
-        request.method === 'GET' && request.failure?.status === 503 && request.url.startsWith('/v1/subjects/'),
-    );
-  expect(failedRead).toBeDefined();
-  const characterId = new URL(failedRead!.url, fixture.stack.kernelOrigin).pathname.slice('/v1/subjects/'.length);
   await created.locator('summary').click();
-  await playExpect(created.locator('code')).toHaveText(characterId);
-
+  const characterId = (await created.locator('code').innerText()).trim();
+  expect(characterId).toMatch(/^[0-9a-f-]{36}$/i);
+  await playExpect(created.getByText(m.catalogue_create_reader_unavailable())).toBeVisible();
   await created.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true }).click();
-  await playExpect(created.getByRole('link', { name: 'View public subject' })).toHaveAttribute(
+  await playExpect(created.getByRole('link', { name: m.candidate_view_public() })).toHaveAttribute(
     'href',
     new RegExp(`^/en/subjects/${characterId}(/|$)`),
   );
-  await fixture.stack.syncKernelRequests();
-  expect(posts(label)).toHaveLength(3);
+  expect(await creationPosts(fixture.stack, label)).toHaveLength(3);
+  expect(await creationReadStatuses(fixture.stack, characterId)).toEqual([200, 503, 200]);
   const createdRead = await readCreated(characterId);
   expect(createdRead.type).toBe('wd:Q95074');
   expect(createdRead.labels.ja).toBe('旅人');
@@ -260,8 +229,7 @@ test('Character create reviews evidenced multilingual item, retries exact unknow
   await confirm.getByRole('button', { name: 'Propose relation', exact: true }).click();
   await playExpect(associate.getByRole('status').filter({ hasText: m.relation_proposed() })).toBeVisible();
   await playExpect(associate.getByRole('heading', { name: m.relation_review_slot(), exact: true })).toBeVisible();
-  await fixture.stack.syncKernelRequests();
-  expect(posts(label)).toHaveLength(3);
+  expect(await creationPosts(fixture.stack, label)).toHaveLength(3);
   expect(await readPublicStatements(fixture.stack, fixture.movie.id, 'schema:character')).toEqual([]);
   const candidates = await readSlotCandidates(fixture.stack, fixture.movie.id, {
     property: 'schema:character',

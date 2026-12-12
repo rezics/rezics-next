@@ -1,8 +1,17 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import type { Page } from 'playwright';
-import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
+import {
+  creationPosts,
+  creationReadStatuses,
+  expectExactCreationRetry,
+  failNextCreationCheck,
+  loseCreationResponse,
+  reviewAndCreate,
+  withCommandRoute,
+  withCreationRevoked,
+} from './catalogue-creation-fixture.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -26,22 +35,8 @@ async function json<T>(response: Response, action: string): Promise<T> {
   return (text ? JSON.parse(text) : {}) as T;
 }
 
-function posts(label: string) {
-  return stack.kernelRequests().filter((request) => {
-    if (request.method !== 'POST' || request.url !== '/v1/subjects' || !request.body) return false;
-    return (JSON.parse(request.body) as { labels?: { en?: string } }).labels?.en === label;
-  });
-}
-
 async function choosePlace(page: Page) {
   await chooseBrowserSelect(page.getByRole('combobox', { name: 'Type', exact: true }), 'place');
-}
-
-async function confirmCreate(page: Page) {
-  const submit = page.getByRole('button', { name: 'Create subject', exact: true });
-  await submit.click();
-  await page.locator('[data-music-context-create-review]').waitFor({ state: 'visible' });
-  await submit.click();
 }
 
 test('a place is created once and independently readable with its initial URL', async () => {
@@ -64,12 +59,11 @@ test('a place is created once and independently readable with its initial URL', 
   await page.getByRole('button', { name: 'Add', exact: true, disabled: false }).click();
   const row = page.locator('[data-slot="music-context-initial-fact"]');
   await row.getByRole('textbox', { name: 'URL', exact: true }).first().fill(`https://example.org/place/${token}`);
-  await confirmCreate(page);
+  await reviewAndCreate(page, m.music_context_create_review_title());
   await page.waitForURL((url) => url.pathname.includes('/subjects/') && !url.pathname.endsWith('/music-context'));
   const createdId = new URL(page.url()).pathname.match(/^\/en\/subjects\/([^/]+)/)?.[1];
   expect(createdId).toBeTruthy();
-  await stack.syncKernelRequests();
-  const created = posts(label);
+  const created = await creationPosts(stack, label);
   expect(created).toHaveLength(1);
   const body = JSON.parse(created[0]!.body!) as {
     type: string;
@@ -102,12 +96,8 @@ test('guest, unavailable observation, revoked grant, and a stale sealed command 
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/music-context' });
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(60_000);
-  await stack.injectKernelFailureOnce({
-    method: 'POST',
-    path: '/v1/viewerActions',
-    status: 503,
-    body: '{"title":"Temporarily unavailable","status":503,"code":"dependency_unavailable"}',
-  });
+  await page.getByRole('status').filter({ hasText: m.identity_intake_authority_allowed() }).waitFor();
+  await failNextCreationCheck(stack);
   await page.goto(`${stack.web}/en/catalogue/music-context`, { waitUntil: 'domcontentloaded' });
   await page
     .getByRole('alert')
@@ -122,50 +112,19 @@ test('guest, unavailable observation, revoked grant, and a stale sealed command 
     .waitFor({ state: 'visible' });
 
   const alice = await stack.authPersona('alice');
-  const revoked = await stack.kernel(
-    '/v1/grants:revoke',
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-      body: JSON.stringify({
-        resource: { route: 0, id: GLOBAL_CONTEXT },
-        subject: { kind: 'account', id: alice.accountId },
-        actions: ['subject:create'],
-        valid: '(,)',
-      }),
-    },
-    'governor',
-  );
-  expect([200, 201, 204, 409]).toContain(revoked.status);
-  await page.goto(`${stack.web}/en/catalogue/music-context`, { waitUntil: 'domcontentloaded' });
-  await page
-    .getByRole('alert')
-    .filter({ hasText: m.identity_intake_authority_refused_permission() })
-    .waitFor({ state: 'visible' });
-  await choosePlace(page);
-  const refusedLabel = `Refused music context ${crypto.randomUUID().slice(0, 8)}`;
-  await page.locator('#create-language-0').fill('en');
-  await page.locator('#create-label-0').fill(refusedLabel);
-  expect(await page.locator('#create-subject-submit').isDisabled()).toBe(true);
-  expect(posts(refusedLabel)).toHaveLength(0);
-
-  await json(
-    await stack.kernel(
-      '/v1/grants',
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-        body: JSON.stringify({
-          resource: { route: 0, id: GLOBAL_CONTEXT },
-          subject: { kind: 'account', id: alice.accountId },
-          actions: ['subject:create'],
-          valid: '(,)',
-        }),
-      },
-      'governor',
-    ),
-    'restore subject:create',
-  );
+  await withCreationRevoked(stack, alice.accountId, async () => {
+    await page.goto(`${stack.web}/en/catalogue/music-context`, { waitUntil: 'domcontentloaded' });
+    await page
+      .getByRole('alert')
+      .filter({ hasText: m.identity_intake_authority_refused_permission() })
+      .waitFor({ state: 'visible' });
+    await choosePlace(page);
+    const refusedLabel = `Refused music context ${crypto.randomUUID().slice(0, 8)}`;
+    await page.locator('#create-language-0').fill('en');
+    await page.locator('#create-label-0').fill(refusedLabel);
+    expect(await page.locator('#create-subject-submit').isDisabled()).toBe(true);
+    expect(await creationPosts(stack, refusedLabel)).toHaveLength(0);
+  });
 
   await page.goto(`${stack.web}/en/catalogue/music-context`, { waitUntil: 'domcontentloaded' });
   await page
@@ -176,59 +135,31 @@ test('guest, unavailable observation, revoked grant, and a stale sealed command 
   const staleLabel = `Stale music context ${crypto.randomUUID().slice(0, 8)}`;
   await page.locator('#create-language-0').fill('en');
   await page.locator('#create-label-0').fill(staleLabel);
-  await page.getByRole('button', { name: 'Create subject', exact: true }).click();
-  await page.locator('[data-music-context-create-review]').waitFor({ state: 'visible' });
-  let dropped = false;
-  await page.route('**/_serverFn/**', async (route) => {
-    if (!dropped && route.request().method() === 'POST') {
-      dropped = true;
+  await page.getByRole('button', { name: m.catalogue_create_submit(), exact: true }).click();
+  await page.getByRole('region', { name: m.music_context_create_review_title(), exact: true }).waitFor();
+  // Block delivery before the kernel can admit this command. Only its retry will reach the revoked grant.
+  let blockedCommand = '';
+  await withCommandRoute(
+    page,
+    staleLabel,
+    async (route) => {
+      blockedCommand = route.request().postData()!;
       await route.abort('failed');
-      return;
-    }
-    await route.continue();
-  });
-  await page.getByRole('button', { name: 'Create subject', exact: true }).click();
-  await page.getByRole('alert').waitFor({ state: 'visible' });
-  const sealed = await stack.kernel(
-    '/v1/grants:revoke',
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-      body: JSON.stringify({
-        resource: { route: 0, id: GLOBAL_CONTEXT },
-        subject: { kind: 'account', id: alice.accountId },
-        actions: ['subject:create'],
-        valid: '(,)',
-      }),
     },
-    'governor',
+    async () => {
+      await page.getByRole('button', { name: m.catalogue_create_submit(), exact: true }).click();
+      await page.getByRole('alert').filter({ hasText: m.catalogue_create_uncertain() }).waitFor();
+    },
   );
-  expect([200, 201, 204, 409]).toContain(sealed.status);
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
-  await page.getByRole('alert').waitFor({ state: 'visible' });
-  await stack.syncKernelRequests();
-  const stale = posts(staleLabel);
-  expect(stale.length).toBeGreaterThanOrEqual(1);
-  expect(stale.every((request) => request.idempotencyKey === stale[0]?.idempotencyKey)).toBe(true);
-  expect(stale.every((request) => request.body === stale[0]?.body)).toBe(true);
-
-  await json(
-    await stack.kernel(
-      '/v1/grants',
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-        body: JSON.stringify({
-          resource: { route: 0, id: GLOBAL_CONTEXT },
-          subject: { kind: 'account', id: alice.accountId },
-          actions: ['subject:create'],
-          valid: '(,)',
-        }),
-      },
-      'governor',
-    ),
-    'restore subject:create after stale command',
-  );
+  expect(await creationPosts(stack, staleLabel)).toHaveLength(0);
+  await withCreationRevoked(stack, alice.accountId, async () => {
+    await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
+    await page.getByRole('alert').filter({ hasText: m.catalogue_create_denied() }).waitFor();
+    const stale = await creationPosts(stack, staleLabel);
+    expect(stale.map((request) => request.responseStatus)).toEqual([403]);
+    expect(stale[0]?.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
+    expect(blockedCommand).toContain(stale[0]!.idempotencyKey!);
+  });
 });
 
 test('unknown delivery retries the same bytes and key; a known acknowledgment retries only the reader', async () => {
@@ -245,28 +176,11 @@ test('unknown delivery retries the same bytes and key; a known acknowledgment re
   const uncertainLabel = `Uncertain music context ${token}`;
   await page.locator('#create-language-0').fill('en');
   await page.locator('#create-label-0').fill(uncertainLabel);
-  let droppedResponse: { status: number; body: string } | undefined;
-  const dropFirstCreateResponse = async (route: import('playwright').Route) => {
-    if (!droppedResponse && route.request().method() === 'POST') {
-      const response = await route.fetch();
-      droppedResponse = { status: response.status(), body: await response.text() };
-      await route.abort('failed');
-      return;
-    }
-    await route.continue();
-  };
-  await page.route('**/_serverFn/**', dropFirstCreateResponse);
-  await confirmCreate(page);
-  await page.getByRole('alert').waitFor({ state: 'visible' });
-  await page.getByRole('button', { name: 'Retry', exact: true }).click();
+  await loseCreationResponse(page, uncertainLabel, () => reviewAndCreate(page, m.music_context_create_review_title()));
+  await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
   await page.waitForURL((url) => url.pathname.includes('/subjects/'));
-  await page.unroute('**/_serverFn/**', dropFirstCreateResponse);
-  expect(droppedResponse?.status).toBe(200);
-  await stack.syncKernelRequests();
-  const uncertain = posts(uncertainLabel);
-  expect(uncertain.length).toBeGreaterThanOrEqual(2);
-  expect(uncertain[1]?.idempotencyKey).toBe(uncertain[0]?.idempotencyKey);
-  expect(uncertain[1]?.body).toBe(uncertain[0]?.body);
+  const uncertain = await creationPosts(stack, uncertainLabel);
+  expectExactCreationRetry(uncertain);
 
   await page.goto(`${stack.web}/en/catalogue/music-context`, { waitUntil: 'domcontentloaded' });
   await choosePlace(page);
@@ -277,13 +191,14 @@ test('unknown delivery retries the same bytes and key; a known acknowledgment re
     status: 503,
     body: '{"title":"Reader temporarily unavailable"}',
   });
-  await confirmCreate(page);
-  const outcome = page.locator('section[role="status"]');
-  await outcome.waitFor({ state: 'visible' });
+  await reviewAndCreate(page, m.music_context_create_review_title());
+  const outcome = page.getByRole('status').filter({ hasText: m.catalogue_create_created() });
+  await outcome.getByText(m.catalogue_create_reader_unavailable()).waitFor();
   const recoveredId = (await outcome.locator('code').innerText()).trim();
   expect(recoveredId).toMatch(/^[0-9a-f-]{36}$/i);
-  expect(await posts(recoveredLabel)).toHaveLength(1);
-  await outcome.getByRole('button', { name: /retry/i }).click();
+  expect(await creationPosts(stack, recoveredLabel)).toHaveLength(1);
+  expect(await creationReadStatuses(stack, recoveredId)).toEqual([503]);
+  await outcome.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true }).click();
   await page.waitForURL((url) => url.pathname.includes(`/subjects/${recoveredId}`));
-  expect(await posts(recoveredLabel)).toHaveLength(1);
+  expect(await creationPosts(stack, recoveredLabel)).toHaveLength(1);
 });

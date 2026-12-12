@@ -1,8 +1,14 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { Page } from 'playwright';
-import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect } from '../support/browser-select.ts';
+import {
+  creationReadStatuses,
+  expectExactCreationRetry,
+  failNextCreationCheck,
+  loseCreationResponse,
+  withCreationRevoked,
+} from './catalogue-creation-fixture.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -20,9 +26,9 @@ afterAll(async () => {
 }, 180_000);
 
 async function confirmAlbum(page: Page) {
-  await page.getByRole('button', { name: 'Review album', exact: true }).click();
-  await page.locator('[data-album-create-review]').waitFor({ state: 'visible' });
-  await page.getByRole('button', { name: 'Create album', exact: true }).click();
+  await page.getByRole('button', { name: m.album_create_review(), exact: true }).click();
+  await page.getByRole('region', { name: m.album_create_review_title(), exact: true }).waitFor();
+  await page.getByRole('button', { name: m.album_create(), exact: true }).click();
 }
 
 async function createdAlbumId(page: Page) {
@@ -37,12 +43,6 @@ async function subjectPosts(label?: string) {
     const body = JSON.parse(request.body) as { type?: string; labels?: { en?: string } };
     return body.type === 'schema:MusicAlbum' && (label === undefined || body.labels?.en === label);
   });
-}
-
-async function json<T>(response: Response, action: string): Promise<T> {
-  const text = await response.text();
-  if (!response.ok) throw new Error(`${action} returned ${response.status}: ${text}`);
-  return (text ? JSON.parse(text) : {}) as T;
 }
 
 async function readCreated(id: string) {
@@ -68,7 +68,7 @@ test('guest eligibility keeps album reading useful and does not create', async (
     .filter({ hasText: m.identity_intake_authority_guest() })
     .waitFor({ state: 'visible' });
   await page.getByRole('heading', { name: m.album_title() }).waitFor({ state: 'visible' });
-  expect(await page.getByRole('button', { name: 'Review album', exact: true }).isDisabled()).toBe(true);
+  expect(await page.getByRole('button', { name: m.album_create_review(), exact: true }).isDisabled()).toBe(true);
   expect(await subjectPosts()).toHaveLength(before.length);
   await page.close();
 }, 300_000);
@@ -99,50 +99,18 @@ test('eligible album create, revoked authority, unknown delivery, and exact-id r
   expect(created.subject.statements['schema:inLanguage']?.[0]?.value).toEqual({ type: 'value', content: 'en' });
 
   const alice = await stack.authPersona('alice');
-  const revoked = await stack.kernel(
-    '/v1/grants:revoke',
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-      body: JSON.stringify({
-        resource: { route: 0, id: GLOBAL_CONTEXT },
-        subject: { kind: 'account', id: alice.accountId },
-        actions: ['subject:create'],
-        valid: '(,)',
-      }),
-    },
-    'governor',
-  );
-  expect([200, 201, 204, 409]).toContain(revoked.status);
-
-  await page.goto(`${stack.web}/en/catalogue/album`, { waitUntil: 'domcontentloaded' });
-  await page.locator('form').waitFor({ state: 'visible' });
-  await page
-    .getByRole('alert')
-    .filter({ hasText: m.identity_intake_authority_refused_permission() })
-    .waitFor({ state: 'visible' });
-  const refusedLabel = `Refused album ${crypto.randomUUID()}`;
-  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(refusedLabel);
-  expect(await page.getByRole('button', { name: 'Review album', exact: true }).isDisabled()).toBe(true);
-  expect(await subjectPosts(refusedLabel)).toHaveLength(0);
-
-  await json(
-    await stack.kernel(
-      '/v1/grants',
-      {
-        method: 'POST',
-        headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-        body: JSON.stringify({
-          resource: { route: 0, id: GLOBAL_CONTEXT },
-          subject: { kind: 'account', id: alice.accountId },
-          actions: ['subject:create'],
-          valid: '(,)',
-        }),
-      },
-      'governor',
-    ),
-    'restore subject:create',
-  );
+  await withCreationRevoked(stack, alice.accountId, async () => {
+    await page.goto(`${stack.web}/en/catalogue/album`, { waitUntil: 'domcontentloaded' });
+    await page.locator('form').waitFor({ state: 'visible' });
+    await page
+      .getByRole('alert')
+      .filter({ hasText: m.identity_intake_authority_refused_permission() })
+      .waitFor({ state: 'visible' });
+    const refusedLabel = `Refused album ${crypto.randomUUID()}`;
+    await page.getByRole('textbox', { name: 'Name', exact: true }).fill(refusedLabel);
+    expect(await page.getByRole('button', { name: m.album_create_review(), exact: true }).isDisabled()).toBe(true);
+    expect(await subjectPosts(refusedLabel)).toHaveLength(0);
+  });
 
   await page.goto(`${stack.web}/en/catalogue/album`, { waitUntil: 'domcontentloaded' });
   await page
@@ -151,26 +119,11 @@ test('eligible album create, revoked authority, unknown delivery, and exact-id r
     .waitFor({ state: 'visible' });
   const uncertainLabel = `Uncertain album ${crypto.randomUUID()}`;
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill(uncertainLabel);
-  let droppedResponse: { status: number; body: string } | undefined;
-  const dropFirstCreateResponse = async (route: import('playwright').Route) => {
-    if (!droppedResponse && route.request().method() === 'POST') {
-      const response = await route.fetch();
-      droppedResponse = { status: response.status(), body: await response.text() };
-      await route.abort('failed');
-      return;
-    }
-    await route.continue();
-  };
-  await page.route('**/_serverFn/**', dropFirstCreateResponse);
-  await confirmAlbum(page);
-  await page.getByRole('alert').waitFor({ state: 'visible' });
+  await loseCreationResponse(page, uncertainLabel, () => confirmAlbum(page));
   await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
   await createdAlbumId(page);
-  await page.unroute('**/_serverFn/**', dropFirstCreateResponse);
   const uncertainPosts = await subjectPosts(uncertainLabel);
-  expect(uncertainPosts).toHaveLength(2);
-  expect(uncertainPosts[1]?.idempotencyKey).toBe(uncertainPosts[0]?.idempotencyKey);
-  expect(uncertainPosts[1]?.body).toBe(uncertainPosts[0]?.body);
+  expectExactCreationRetry(uncertainPosts);
 
   await page.goto(`${stack.web}/en/catalogue/album`, { waitUntil: 'domcontentloaded' });
   const recoveredLabel = `Recovered album ${crypto.randomUUID()}`;
@@ -180,9 +133,10 @@ test('eligible album create, revoked authority, unknown delivery, and exact-id r
   const recoveredId = await createdAlbumId(page);
   await page.getByText(m.catalogue_create_reader_unavailable()).waitFor({ state: 'visible' });
   expect(await subjectPosts(recoveredLabel)).toHaveLength(1);
-  await page.getByRole('button', { name: m.catalogue_create_retry(), exact: true }).click();
+  await page.getByRole('button', { name: m.catalogue_retry_loading_result(), exact: true }).click();
   await open.waitFor({ state: 'visible' });
   expect(await open.getAttribute('href')).toContain(`/subjects/${recoveredId}`);
+  expect(await creationReadStatuses(stack, recoveredId)).toEqual([503, 200]);
   expect(await subjectPosts(recoveredLabel)).toHaveLength(1);
 }, 900_000);
 
@@ -190,12 +144,8 @@ test('temporarily unknown album eligibility keeps the draft and stays separate f
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/album' });
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(30_000);
-  await stack.injectKernelFailureOnce({
-    method: 'POST',
-    path: '/v1/viewerActions',
-    status: 503,
-    body: '{"title":"Temporarily unavailable","status":503,"code":"dependency_unavailable"}',
-  });
+  await page.getByRole('status').filter({ hasText: m.identity_intake_authority_allowed() }).waitFor();
+  await failNextCreationCheck(stack);
   await page.goto(`${stack.web}/en/catalogue/album`, { waitUntil: 'domcontentloaded' });
   await page
     .getByRole('alert')

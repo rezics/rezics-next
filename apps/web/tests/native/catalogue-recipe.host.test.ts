@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { Page } from 'playwright';
-import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import { subjectHref } from '../../src/subject/subject-href.ts';
 import { m } from '../../src/paraglide/messages.js';
 import { chooseBrowserSelect, openBrowserSelect } from '../support/browser-select.ts';
+import { failNextCreationCheck, loseCommandResponse, withCreationRevoked } from './catalogue-creation-fixture.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -12,7 +12,7 @@ const marker = `nativerecipe${crypto.randomUUID().replaceAll('-', '').replace(/[
 const names = {
   recipe: `${marker} stew`,
   ingredient: '200 g rice',
-  corrected: '300 g rice',
+  corrected: `300 g ${marker} rice`,
   diet: `${marker} diet`,
   food: `${marker} rice grain`,
 };
@@ -255,20 +255,13 @@ test('native Recipe website creation selects structured facts; later per-field c
   await ingredientCorrection.getByRole('textbox', { name: 'Value', exact: true }).fill(names.corrected);
   await ingredientCorrection.getByRole('button', { name: 'Review this recipe' }).click();
 
-  let dropped: { status: number; body: string } | undefined;
-  const dropFirst = async (route: import('playwright').Route) => {
-    if (!dropped && route.request().method() === 'POST') {
-      const response = await route.fetch();
-      dropped = { status: response.status(), body: await response.text() };
-      await route.abort('failed');
-      return;
-    }
-    await route.continue();
-  };
-  await page.route('**/_serverFn/**', dropFirst);
-  await ingredientCorrection.getByRole('button', { name: 'Submit proposal' }).click();
   const retry = ingredientCorrection.getByRole('button', { name: m.correction_retry(), exact: true });
-  await retry.waitFor({ state: 'visible' });
+  await loseCommandResponse(
+    page,
+    names.corrected,
+    () => ingredientCorrection.getByRole('button', { name: m.correction_submit(), exact: true }).click(),
+    retry,
+  );
   await cookCorrection
     .getByRole('status')
     .filter({ hasText: m.correction_proposed() })
@@ -278,14 +271,12 @@ test('native Recipe website creation selects structured facts; later per-field c
     .getByRole('status')
     .filter({ hasText: m.correction_proposed() })
     .waitFor({ state: 'visible' });
-  await page.unroute('**/_serverFn/**', dropFirst);
-  expect(dropped?.status).toBe(201);
 
   await stack.syncKernelRequests();
   const proposals = candidatePosts(id!);
   expect(proposals.map((request) => request.responseStatus)).toEqual([201, 201, 201]);
-  expect(proposals[0]?.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
-  expect(proposals[1]?.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
+  expect(proposals[0]?.idempotencyKey).toMatch(/^"[0-9a-f-]{36}"$/i);
+  expect(proposals[1]?.idempotencyKey).toMatch(/^"[0-9a-f-]{36}"$/i);
   expect(proposals[1]?.idempotencyKey).toBe(proposals[2]?.idempotencyKey);
   expect(proposals[1]?.body).toBe(proposals[2]?.body);
   expect(proposals[1]?.idempotencyKey).not.toBe(proposals[0]?.idempotencyKey);
@@ -342,12 +333,8 @@ test('unavailable Recipe create observation keeps the draft; revoked authority d
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/recipe' });
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(30_000);
-  await stack.injectKernelFailureOnce({
-    method: 'POST',
-    path: '/v1/viewerActions',
-    status: 503,
-    body: '{"title":"Temporarily unavailable","status":503,"code":"dependency_unavailable"}',
-  });
+  await page.getByRole('status').filter({ hasText: m.identity_intake_authority_allowed() }).waitFor();
+  await failNextCreationCheck(stack);
   await page.goto(`${stack.web}/en/catalogue/recipe`, { waitUntil: 'domcontentloaded' });
   await page
     .getByRole('alert')
@@ -365,29 +352,16 @@ test('unavailable Recipe create observation keeps the draft; revoked authority d
   expect(await page.getByRole('textbox', { name: 'Name', exact: true }).inputValue()).toBe(kept);
 
   const alice = await stack.authPersona('alice');
-  const revoked = await stack.kernel(
-    '/v1/grants:revoke',
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-      body: JSON.stringify({
-        resource: { route: 0, id: GLOBAL_CONTEXT },
-        subject: { kind: 'account', id: alice.accountId },
-        actions: ['subject:create'],
-        valid: '(,)',
-      }),
-    },
-    'governor',
-  );
-  expect([200, 201, 204, 409]).toContain(revoked.status);
-  await page.goto(`${stack.web}/en/catalogue/recipe`, { waitUntil: 'domcontentloaded' });
-  await page
-    .getByRole('alert')
-    .filter({ hasText: m.identity_intake_authority_refused_permission() })
-    .waitFor({ state: 'visible' });
-  await page.locator('form').waitFor({ state: 'visible' });
-  const refused = `Refused recipe ${crypto.randomUUID()}`;
-  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(refused);
-  expect(await page.getByRole('button', { name: 'Review this recipe' }).isDisabled()).toBe(true);
-  expect(await recipePosts(refused)).toHaveLength(0);
+  await withCreationRevoked(stack, alice.accountId, async () => {
+    await page.goto(`${stack.web}/en/catalogue/recipe`, { waitUntil: 'domcontentloaded' });
+    await page
+      .getByRole('alert')
+      .filter({ hasText: m.identity_intake_authority_refused_permission() })
+      .waitFor({ state: 'visible' });
+    await page.locator('form').waitFor({ state: 'visible' });
+    const refused = `Refused recipe ${crypto.randomUUID()}`;
+    await page.getByRole('textbox', { name: 'Name', exact: true }).fill(refused);
+    expect(await page.getByRole('button', { name: 'Review this recipe' }).isDisabled()).toBe(true);
+    expect(await recipePosts(refused)).toHaveLength(0);
+  });
 }, 300_000);
