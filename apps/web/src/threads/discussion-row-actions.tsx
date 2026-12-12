@@ -13,10 +13,11 @@ type Props = {
   verification?: VerificationConfig | undefined;
   origin: { key: string; isCurrent(): boolean };
   reader: string | null;
+  watch?: boolean;
 };
 
 /** The list owns source admission. Only an explicit Save or Watch opens a personal read. */
-export function DiscussionRowActions({ thread, href, verification, origin, reader }: Props) {
+export function DiscussionRowActions({ thread, href, verification, origin, reader, watch = true }: Props) {
   const client = useContext(QueryClientContext);
   const session = readerSessionSource(client);
   const revision = useSyncExternalStore(session.subscribe, session.snapshot, session.serverSnapshot);
@@ -57,6 +58,7 @@ export function DiscussionRowActions({ thread, href, verification, origin, reade
       <ThreadCardMenu
         {...card}
         shareHref={shareHref}
+        {...(watch ? {} : { watch: false })}
         {...(thread.revisionId ? { revisionId: thread.revisionId } : {})}
         {...(verification ? { verification } : {})}
       />
