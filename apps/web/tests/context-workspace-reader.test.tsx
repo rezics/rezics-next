@@ -37,6 +37,7 @@ const globals = {
   MutationObserver: window.MutationObserver,
   ResizeObserver: window.ResizeObserver,
   Event: window.Event,
+  EventTarget: window.EventTarget,
   KeyboardEvent: window.KeyboardEvent,
   MouseEvent: window.MouseEvent,
   PointerEvent: window.PointerEvent,
@@ -341,6 +342,7 @@ test('directory links preserve exact selection, cursor, native form and independ
       expect(article.querySelector('label')!.htmlFor).toBe(ids[index]);
       const form = article.querySelector('form')!;
       expect(form.getAttribute('action')).toBe(directoryHref('en'));
+      expect(form.getAttribute('aria-label')).toBe(m.ctxw_search({}, o));
       expect(form.getAttribute('method')).toBe('get');
       expect(form.querySelector<HTMLInputElement>('[name="query"]')!.value).toBe(input.query!);
       expect(form.querySelector<HTMLInputElement>('[name="deleted"]')!.value).toBe('true');
@@ -447,6 +449,10 @@ test('confirmed creation exposes an explicit exact detail return without automat
     await act(async () => userEvent.type(input, 'Supplied community name'));
     await act(async () => userEvent.click(button(panel.host, m.ctxw_create({}, o))));
     expect(visibleText(panel.host)).toContain(m.ctxw_confirmed({}, o));
+    const title = panel.host.querySelector('h1')!;
+    expect(title.textContent).toBe('Supplied community name');
+    expect(title.lang).toBe('en');
+    expect(visibleText(panel.host)).not.toContain(m.ctxw_create_help({}, o));
     const links = [...panel.host.querySelectorAll('a')];
     expect(links.map((link) => link.getAttribute('href'))).toEqual([directoryHref('en'), detailHref('en', fixtureId)]);
     recoveryTarget(links[1]!);

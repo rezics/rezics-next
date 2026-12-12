@@ -39,7 +39,7 @@ export function DynamicRuleResultsReview({
   page,
   pageObservation = 0,
   viewerId,
-  resultsHref,
+  editResultsHref,
   read = async (id) => {
     const { readCollectionRule } = await import('../collection-rule-actions');
     return readCollectionRule({ data: id });
@@ -48,7 +48,7 @@ export function DynamicRuleResultsReview({
   page: ResultsPage;
   pageObservation?: number;
   viewerId: string | null;
-  resultsHref: string;
+  editResultsHref: string | undefined;
   read?: (id: string) => Promise<RulePage>;
 }) {
   const owner = useCollectionOwnerCurrent(JSON.stringify(['dynamic-rule-results', page.id]), true);
@@ -166,8 +166,8 @@ export function DynamicRuleResultsReview({
           <RuleEditLink
             collection={{ id: page.id, curatorAccountId: ownerId, membershipKind: 'dynamic' }}
             viewerId={viewerId}
-            allowed={liveOwner()}
-            resultsHref={resultsHref}
+            allowed={visible.phase === 'ready' && liveOwner() && !!editResultsHref}
+            resultsHref={editResultsHref}
             className={buttonClass}
           />
         </div>

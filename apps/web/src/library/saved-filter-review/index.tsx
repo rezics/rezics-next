@@ -22,6 +22,8 @@ import { readSavedFilterReview, type SavedFilterReviewPage } from './read';
 import { Button } from '@rezics/ui/shadcn/button';
 
 export type SavedFilterReviewScope = {
+  /** Supplied only when this result page admits rule editing. */
+  editResultsHref?: string | undefined;
   id: string;
   title: string;
   ownerId: string;
@@ -490,6 +492,7 @@ export function SavedFilterReviewPanel({
           ) : null}
           {shown.phase === 'ready' ? (
             <ReviewContent
+              editResultsHref={authorized ? scope.editResultsHref : undefined}
               page={shown.page}
               labels={shownValues.labels}
               values={shownValues}
@@ -505,6 +508,7 @@ export function SavedFilterReviewPanel({
 }
 
 function ReviewContent({
+  editResultsHref,
   page,
   labels,
   values,
@@ -512,6 +516,7 @@ function ReviewContent({
   onRefresh,
   valueStatusRef,
 }: {
+  editResultsHref: string | undefined;
   page: Extract<SavedFilterReviewPage, { state: 'ready' }>;
   labels: Record<string, Record<string, Record<string, string>>>;
   values: ValueState;
@@ -597,14 +602,17 @@ function ReviewContent({
           <ValueStatus values={values} targetRef={valueStatusRef} />
         </div>
       ) : null}
-      <div className="space-y-2 border-t border-border pt-3">
-        <p className="text-sm text-muted-foreground">{m.saved_filter_review_edit_help()}</p>
-        <RuleEditLink
-          collection={{ id: page.id, curatorAccountId: page.viewerId, membershipKind: 'dynamic' }}
-          viewerId={page.viewerId}
-          allowed
-        />
-      </div>
+      {editResultsHref ? (
+        <div className="space-y-2 border-t border-border pt-3">
+          <p className="text-sm text-muted-foreground">{m.saved_filter_review_edit_help()}</p>
+          <RuleEditLink
+            collection={{ id: page.id, curatorAccountId: page.viewerId, membershipKind: 'dynamic' }}
+            viewerId={page.viewerId}
+            allowed
+            resultsHref={editResultsHref}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

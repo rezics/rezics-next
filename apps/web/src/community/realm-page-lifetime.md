@@ -202,8 +202,10 @@ opening Polls. The Reading menu and its discussion counterpart confer no access.
 
 A current signed-in reader with admitted participation gets a link to `/discussions/new/$placeId`.
 The composer and All discussions link back to Home by publication place ID, which can resolve to the
-Realm's name. For an anonymous reader, the discussion button opens the shared account dialog with the
-composer as its return address. Withhold the action for denied, unavailable or stale observations.
+Realm's name. Recent discussion links carry that same localized ID path in `placeReturn` even on named
+Home. The thread reader can then verify its publication place before offering a return. For an anonymous
+reader, the discussion button opens the shared account dialog with the composer as its return address.
+Withhold the action for denied, unavailable or stale observations.
 
 Join uses its own current `realm:join` advice with the `realm.join` operation. A reader may participate
 without joining, so a denied Join must explain only that restriction. Anonymous Join opens the shared
@@ -211,8 +213,11 @@ account dialog with the current page as its return address.
 
 Follow is in the header's [More actions menu](../../../../docs/development/feature-design.md#shared-interface-components).
 A confirmed follow shows a bell between the discussion and membership actions, with discussion notifications and
-Unfollow in its menu. A current join settles independently of the follow that the same workflow supplies. After join,
-refresh only the current reader's exact Realm follow with up to four point reads. Explicit unfollow
+Unfollow in its menu. Opening discussion notifications dismisses the menu, including during a phone
+sheet's opening animation. Closing the dialog returns focus to the current bell.
+
+A current join settles independently of the follow that the same workflow supplies. After join, refresh
+only the current reader's exact Realm follow with up to four point reads. Explicit unfollow
 remains authoritative. The composed Readers Across Languages stories cover the anonymous action dialog, independent
 follow and unfollow, and a join whose follow appears after membership.
 

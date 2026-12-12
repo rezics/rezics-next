@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, userEvent, within } from 'storybook/test';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import {
   CollectionBrowseRow,
   CollectionCopyMenu,
   type CollectionBrowseRecord,
 } from '../../../library/collection-browser';
 import recording from '../../../kernel/recorded/library-collection.json';
+import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
 import { PatternStory } from '../../page';
 import { recordedBrowseCollection } from './recorded-browse-collection';
@@ -52,20 +53,22 @@ function renderCollection(visibility: 'public' | 'private', empty = false) {
 export const Public: Story = {
   render: () => renderCollection('public'),
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('link', { name: recording.collection.title })).toBeVisible();
+    const link = await within(canvasElement).findByRole('link', { name: recording.collection.title });
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute('href', `/${getLocale()}/collections/${recording.collection.id}`);
     await expect(within(canvasElement).getByText(m.library_collection_item_count({ count: 4 }))).toBeVisible();
   },
 };
 export const Private: Story = {
   render: () => renderCollection('private'),
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText(m.library_visibility_private())).toBeVisible();
+    await expect(await within(canvasElement).findByText(m.library_visibility_private())).toBeVisible();
   },
 };
 export const Empty: Story = {
   render: () => renderCollection('public', true),
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByText(m.library_collection_item_count({ count: 0 }))).toBeVisible();
+    await expect(await within(canvasElement).findByText(m.library_collection_item_count({ count: 0 }))).toBeVisible();
   },
 };
 export const MenuOpen: Story = {
@@ -75,6 +78,7 @@ export const MenuOpen: Story = {
     await userEvent.click(
       await canvas.findByRole('button', { name: `${m.library_collection_actions()}: ${recording.collection.title}` }),
     );
-    await expect(await within(document.body).findByText(m.library_collection_copy(), { exact: true })).toBeVisible();
+    const copy = await within(document.body).findByText(m.library_collection_copy(), { exact: true });
+    await waitFor(() => expect(copy).toBeVisible());
   },
 };

@@ -62,7 +62,9 @@ notice or changing the account's unread summary calculation.
 owner-admitted displayed boundary may mark notices read. Unread continuation does not admit bulk mark-through.
 
 Inbox groups replies, mentions and thread-watch notices when their admitted destinations match the same exact
-thread on the current page. Each expandable group shows its loaded unread count. The original notice destinations
+thread on the current page. Each expandable group shows its loaded unread count. A collapsed group previews
+the first unread member in native order, falling back to the first member when all are read. Expanding replaces
+the preview with the individual rows without another read. The original notice destinations
 and individual acknowledgements stay inside the group. Returning from an unread member reopens its group before
 restoring focus. The account unread summary continues to use its own native observation.
 

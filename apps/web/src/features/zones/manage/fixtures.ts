@@ -22,8 +22,16 @@ export type Scenario =
 export const fixtureZoneId = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e70';
 const otherId = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e71';
 const ownerId = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e72';
+const day = 86_400_000;
+
+function deletionWindow(deletedAt: number | null) {
+  return {
+    deletedAt: deletedAt === null ? null : new Date(deletedAt).toISOString(),
+    restoreUntil: deletedAt === null ? null : new Date(deletedAt + 30 * day).toISOString(),
+  };
+}
+
 export function fixtureZone(deleted = false): OwnedZone {
-  const deletedAt = new Date(Date.now() - 20 * 86_400_000);
   return {
     id: fixtureZoneId,
     revision: '3',
@@ -32,15 +40,14 @@ export function fixtureZone(deleted = false): OwnedZone {
     visibility: 'private',
     appearance: {},
     navigation: [{ route: '' }, { route: 'editions' }],
-    deletedAt: deleted ? deletedAt.toISOString() : null,
-    restoreUntil: deleted ? new Date(deletedAt.getTime() + 30 * 86_400_000).toISOString() : null,
+    ...deletionWindow(deleted ? Date.now() - 20 * day : null),
   };
 }
 
 /** Instance-local synthetic native responses. Nothing is installed in a shared fixture or response cache. */
 export function zonesFixture(scenario: Scenario = 'list') {
   let zones = scenario === 'empty' ? [] : [fixtureZone(['trash', 'expired'].includes(scenario))];
-  if (scenario === 'expired') zones[0]!.restoreUntil = '2026-01-01T12:00:00.000Z';
+  if (scenario === 'expired') Object.assign(zones[0]!, deletionWindow(Date.now() - 31 * day));
   if (scenario === 'list') zones.push({ ...fixtureZone(), id: otherId, visibility: 'public' });
   let attempts = 0;
   const calls: {
@@ -136,8 +143,7 @@ export function zonesFixture(scenario: Scenario = 'list') {
       zone = {
         ...zone,
         revision: String(Number(zone.revision) + 1),
-        deletedAt: deleted ? '2026-10-31T12:00:00.000Z' : null,
-        restoreUntil: deleted ? '2026-11-30T12:00:00.000Z' : null,
+        ...deletionWindow(deleted ? Date.now() : null),
       };
       zones = zones.map((candidate) => (candidate.id === zone.id ? zone : candidate));
     }

@@ -316,7 +316,8 @@ describe("Creator's real private sales history page and statement navigation", (
     expect(websiteRequestedScopes(registration.join(' '))).toContain('commerce_sale:list');
     expect(websiteRequestedScopes('openid offline_access offer:list')).not.toContain('commerce_sale:list');
     const stack = await readFile(new URL('./native/stack.ts', import.meta.url), 'utf8');
-    expect(stack).toContain('websiteRegistrationScopes(actionScopes)');
+    expect(stack).toContain('const { scopes } = mountedWebsiteConfiguration(actionCatalogue(sourceApp))');
+    expect(stack).toMatch(/registerWebsiteClient\(\{[\s\S]*?\bscopes,\s*\}\)/);
     expect(stack).toContain("WEBSITE_SCOPES: scopes.join(' ')");
     const signin = await readFile(new URL('../src/session/routes.ts', import.meta.url), 'utf8');
     expect(signin).toContain('scope: websiteRequestedScopes(env.WEBSITE_SCOPES)');

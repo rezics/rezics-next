@@ -1,4 +1,4 @@
-import { chooseSelectOptionByName, chooseSelectValue, expectSelectValue } from './select-option';
+import { chooseSelectOptionByName, expectSelectValue } from './select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useMemo, useState } from 'react';
 import { expect, fn, mocked, userEvent, within } from 'storybook/test';
@@ -18,30 +18,36 @@ import { RelationSubject } from '../features/catalogue/relation-visit';
 import { subjectHref } from '../subject/subject-href';
 import { subjectPageMessages } from '../features/pages/route-support';
 import { SubjectPage, type SubjectPageData } from '../features/pages/subject';
-import { getLocale } from '../paraglide/runtime';
+import { getLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import recording from '../kernel/recorded/subject-page.json';
 
-function RelationStory({
-  scenario = 'ready',
-  onPublicRead,
-}: {
+function relationIdentity(fixture: ReturnType<typeof relationFixture>, locale: string) {
+  const title = pickText(fixture.publicRead.subject.labels, locale);
+  const href = subjectHref({ id: fixture.id, label: title.text }, locale).href;
+  return { title, href };
+}
+
+type RelationStoryProps = {
   scenario?: RelationScenario;
   onPublicRead?: (read: SubjectRead) => void;
-}) {
+};
+
+function RelationStory(props: RelationStoryProps) {
   const locale = getLocale();
+  return <RelationExample key={`${locale}:${props.scenario ?? 'ready'}`} {...props} locale={locale} />;
+}
+
+function RelationExample({ scenario = 'ready', onPublicRead, locale }: RelationStoryProps & { locale: string }) {
   const fixture = useMemo(() => relationFixture(scenario, locale), [scenario, locale]);
   const [reader, setReader] = useState<SubjectPageData>();
-  const labels = fixture.publicRead.subject.labels;
-  const title = pickText(labels, locale);
-  const href = subjectHref({ id: fixture.id, label: title.text }, locale).href;
+  const { title, href } = relationIdentity(fixture, locale);
   return (
     <PatternStory visitor="Signed In" path={`${href}/relation-edit`}>
       <AppShell>
         <article className="mx-auto w-full max-w-4xl space-y-8 p-4 sm:p-8">
           <RelationSubject title={title.text} lang={title.lang ?? undefined} href={href} />
           <RelationEditor
-            key={`${scenario}:${locale}`}
             id={fixture.id}
             locale={locale}
             transport={fixture.transport}
@@ -103,8 +109,7 @@ async function review(canvasElement: HTMLElement) {
 async function confirm(canvasElement: HTMLElement) {
   const view = await review(canvasElement);
   await userEvent.click(await view.findByRole('button', { name: m.candidate_review() }));
-  await userEvent.click(view.getByRole('button', { name: m.candidate_accept() }));
-  await userEvent.click(view.getByRole('button', { name: m.candidate_accept() }));
+  await confirmAction(view, m.candidate_accept());
   return view;
 }
 async function confirmAction(
@@ -113,7 +118,7 @@ async function confirmAction(
   witness?: (confirmation: ReturnType<typeof within>) => Promise<void>,
 ) {
   await userEvent.click(view.getByRole('button', { name: action }));
-  const confirmation = within(view.getByRole('group', { name: m.candidate_confirm_title({ action }) }));
+  const confirmation = within(await view.findByRole('group', { name: m.candidate_confirm_title({ action }) }));
   await witness?.(confirmation);
   await userEvent.click(confirmation.getByRole('button', { name: action }));
 }
@@ -134,8 +139,7 @@ async function adopt(canvasElement: HTMLElement) {
   await userEvent.click(view.getByRole('button', { name: m.candidate_reload() }));
   await userEvent.click(await view.findByRole('button', { name: m.candidate_review() }));
   await selectPreferredRank(view);
-  await userEvent.click(view.getByRole('button', { name: m.candidate_adopt() }));
-  await userEvent.click(view.getByRole('button', { name: m.candidate_adopt() }));
+  await confirmAction(view, m.candidate_adopt());
   return view;
 }
 export const Journey: Story = {
@@ -207,8 +211,10 @@ export const Journey: Story = {
   },
 };
 function fixturePropertyLabel(property: string) {
-  const fixture = relationFixture();
-  return pickText(fixture.release.properties[property]!.labels, getLocale()).text;
+  const locale = getLocale();
+  const definition = relationFixture('ready', locale).release.properties[property];
+  if (!definition) throw new Error(`Missing relation property ${property}`);
+  return pickText(definition.labels, locale).text;
 }
 export const Ready: Story = {
   play: async ({ canvasElement }) => {
@@ -294,7 +300,11 @@ export const Unresolved: Story = {
     const canvas = within(canvasElement);
     const view = within(await canvas.findByRole('region', { name: m.relation_title() }));
     await userEvent.click(view.getByRole('button', { name: m.relation_open() }));
-    await chooseSelectValue(await view.findByRole('combobox', { name: m.relation_property() }), 'schema:author');
+    await selectNamedValue(
+      await view.findByRole('combobox', { name: m.relation_property() }),
+      fixturePropertyLabel('schema:author'),
+      'schema:author',
+    );
     await userEvent.click(view.getByRole('button', { name: m.relation_edit_existing() }));
     await view.findByText(m.relation_unresolved());
     await userEvent.click(view.getByRole('button', { name: m.relation_review_slot() }));
@@ -332,36 +342,38 @@ function IndependentRelationStory({
   accepted?: boolean;
 }) {
   const locale = getLocale();
-  const fixtures = useMemo(
-    () =>
-      [0, 1, 2].map(() => {
-        const fixture = relationFixture('ready', locale);
-        if (accepted) fixture.candidate.decision = 'accepted';
-        if (consent) fixture.publicRead.subject.type = 'schema:Person';
-        else
-          for (const statement of [fixture.original, fixture.candidate.statement, fixture.draft]) {
-            statement.qualifiers[1] = {
-              property: { id: 'wdt:P1932', data_type: 'string' },
-              value: { type: 'value', content: completeCredit },
-            };
-            statement.qualifiers.push({
-              property: { id: 'schema:position', data_type: 'string' },
-              value: { type: 'value', content: '2' },
-            });
-            statement.references[0]!.parts[0]!.value = { type: 'value', content: completeReference };
-          }
-        return fixture;
-      }),
-    [locale, consent, accepted],
-  );
-  const href = subjectHref({ id: fixture.id, label: title.text }, locale).href;
+  const { fixtures, title, href } = useMemo(() => {
+    function createEditor() {
+      const fixture = relationFixture(consent ? 'consent' : 'ready', locale);
+      if (consent) return fixture;
+      if (accepted) fixture.candidate.decision = 'accepted';
+      for (const statement of [fixture.original, fixture.candidate.statement, fixture.draft]) {
+        statement.qualifiers[1] = {
+          property: { id: 'wdt:P1932', data_type: 'string' },
+          value: { type: 'value', content: completeCredit },
+        };
+        statement.qualifiers.push({
+          property: { id: 'schema:position', data_type: 'string' },
+          value: { type: 'value', content: '2' },
+        });
+        statement.references[0]!.parts[0]!.value = { type: 'value', content: completeReference };
+      }
+      return fixture;
+    }
+    const standalone = createEditor();
+    return {
+      ...relationIdentity(standalone, locale),
+      fixtures: [standalone, createEditor(), ...(consent ? [] : [createEditor()])],
+    };
+  }, [locale, consent, accepted]);
   return (
     <PatternStory visitor="Signed In" path={`${href}/relation-edit`}>
       <AppShell>
         <article dir={rtl ? 'rtl' : 'ltr'} className="mx-auto w-full max-w-4xl space-y-10 p-4 sm:p-8">
-          {fixtures.slice(0, consent ? 2 : 3).map((fixture, index) => (
+          <RelationSubject title={title.text} lang={title.lang ?? undefined} href={href} />
+          {fixtures.map((fixture, index) => (
             <RelationEditor
-              key={`${locale}:${consent}:${index}`}
+              key={`${locale}:${consent}:${accepted}:${index}`}
               id={fixture.id}
               locale={locale}
               embedded={index === 1}
@@ -393,20 +405,30 @@ function assertOwnNativeAssociations(region: HTMLElement) {
     expect([...region.ownerDocument.querySelectorAll('[id]')].filter((node) => node.id === label.htmlFor)).toHaveLength(
       1,
     );
-    expect(control!.matches('input,select,[role="checkbox"]')).toBe(true);
+    expect(control).toBe(label.control);
+    expect(control?.matches('input,button[role="combobox"][data-slot="select-trigger"],[role="checkbox"]')).toBe(true);
   }
   expect(region.querySelector('[data-slot="list-row-link"]')).toBeNull();
 }
 
 async function independentDrafts(canvasElement: HTMLElement) {
-  const regions = within(canvasElement).getAllByRole('region', { name: m.relation_title() });
+  const canvas = within(canvasElement);
+  const regions = await canvas.findAllByRole('region', { name: m.relation_title() });
+  await expect(regions).toHaveLength(3);
+  const locale = getLocale();
+  const subject = relationFixture('ready', locale).publicRead.subject;
+  const label = pickText(subject.labels, locale).text;
+  await expect(canvas.getByRole('link', { name: label })).toHaveAttribute(
+    'href',
+    subjectHref({ id: subject.id, label }, locale).href,
+  );
   for (const [index, region] of regions.entries()) {
     const view = within(region);
     await userEvent.click(view.getByRole('button', { name: m.relation_open() }));
     const property = await view.findByRole('combobox', { name: m.relation_property() });
     expect(property).toHaveAttribute('data-slot', 'select-trigger');
     if (index !== 2) {
-      await chooseSelectValue(property, relationProperty);
+      await selectNamedValue(property, fixturePropertyLabel(relationProperty), relationProperty);
       await userEvent.click(view.getAllByRole('button', { name: m.relation_edit_existing() })[0]!);
     }
     assertOwnNativeAssociations(region);
@@ -474,7 +496,7 @@ export const CompleteExactSlotReview: Story = {
       // Real geometry assertions are authored for later browser execution; DOM creation is not their result.
       expect(region.scrollWidth).toBeLessThanOrEqual(region.clientWidth + 1);
       for (const button of within(region).getAllByRole('button')) {
-        if (!(button as HTMLButtonElement).disabled) {
+        if (!button.matches(':disabled')) {
           const rect = button.getBoundingClientRect();
           expect(rect.height).toBeGreaterThanOrEqual(44);
           expect(rect.width).toBeGreaterThanOrEqual(44);
@@ -492,7 +514,9 @@ export const CompleteProposalConfirmation: Story = {
     for (const region of regions) {
       const view = within(region);
       await userEvent.click(view.getByRole('button', { name: m.relation_propose() }));
-      const group = view.getByRole('group', { name: m.candidate_confirm_title({ action: m.relation_propose() }) });
+      const group = await view.findByRole('group', {
+        name: m.candidate_confirm_title({ action: m.relation_propose() }),
+      });
       expect(
         within(group).getByRole('heading', {
           level: 2,
@@ -525,19 +549,23 @@ export const IndependentOwnConsent: Story = {
   parameters: relationFamilyParameters,
   render: () => <IndependentRelationStory consent />,
   play: async ({ canvasElement }) => {
-    const regions = within(canvasElement).getAllByRole('region', { name: m.relation_title() });
+    const regions = await within(canvasElement).findAllByRole('region', { name: m.relation_title() });
+    await expect(regions).toHaveLength(2);
     for (const region of regions) {
       const view = within(region);
       await userEvent.click(view.getByRole('button', { name: m.relation_open() }));
-      await chooseSelectValue(await view.findByRole('combobox', { name: m.relation_property() }), 'rezics:penNameOf');
+      await selectNamedValue(
+        await view.findByRole('combobox', { name: m.relation_property() }),
+        fixturePropertyLabel('rezics:penNameOf'),
+        'rezics:penNameOf',
+      );
       assertOwnNativeAssociations(region);
       expect(view.getByText(m.statement_consent_unsourced())).toBeVisible();
     }
     const first = within(regions[0]!).getByRole('checkbox', { name: m.statement_consent_own() });
     const second = within(regions[1]!).getByRole('checkbox', { name: m.statement_consent_own() });
-    const label = [...regions[1]!.querySelectorAll<HTMLLabelElement>('label')].find(
-      (node) => node.htmlFor === second.id,
-    )!;
+    const label = within(regions[1]!).getByText(m.statement_consent_own(), { selector: 'label' });
+    await expect(label).toHaveAttribute('for', second.id);
     await userEvent.click(label);
     expect(second).toBeChecked();
     expect(second.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
@@ -584,7 +612,7 @@ export const IndependentAdoptionControls: Story = {
         expect(other.contains(document.activeElement)).toBe(false);
       expect(view.queryByRole('link', { name: m.candidate_view_public() })).toBeNull();
     }
-    await chooseSelectValue(within(regions[0]!).getByRole('combobox', { name: m.relation_rank() }), 'preferred');
+    await selectPreferredRank(within(regions[0]!));
     for (const region of regions.slice(1))
       await expectSelectValue(within(region).getByRole('combobox', { name: m.relation_rank() }), 'normal');
   },
@@ -593,7 +621,10 @@ export const IndependentAdoptionControls: Story = {
 export const ReviewAndReturnToDraft: Story = {
   play: async ({ canvasElement }) => {
     const view = await review(canvasElement);
-    await userEvent.click(await view.findByRole('button', { name: m.rw_relations_back_draft() }));
+    const slot = await view.findByRole('region', { name: m.relation_review_slot() });
+    await expect(slot).toHaveTextContent('Aoi Yuki');
+    await expect(slot).toHaveTextContent('The traveler');
+    await userEvent.click(within(slot).getByRole('button', { name: m.rw_relations_back_draft() }));
     await expect(view.getByRole('group', { name: m.relation_draft() })).toHaveFocus();
     await expect(view.getByRole('heading', { name: m.relation_review_slot() })).toBeVisible();
   },
