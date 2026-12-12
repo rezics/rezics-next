@@ -1,3 +1,4 @@
+import { previewUploads } from '@rezics/document';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DocumentImageRenderer } from '@rezics/editor';
@@ -12,6 +13,7 @@ import { readImagePresentationBatches } from './media-presentation-batches';
 function imageIds(document: DocumentSnapshot): string[] {
   const ids = new Set<string>();
   const visit = (node: DocumentNode) => {
+    for (const id of previewUploads(node)) ids.add(id);
     if (
       node.type === 'image' &&
       typeof node.attrs?.src === 'string' &&
@@ -29,6 +31,7 @@ export function useEditorImagePresentation(
   document: DocumentSnapshot,
   enabled = true,
 ): {
+  images: ReadonlyMap<string, DocumentImagePresentation> | undefined;
   renderImage: DocumentImageRenderer;
   visitKey: string;
 } {
@@ -101,5 +104,5 @@ export function useEditorImagePresentation(
     },
     [key, locale, observed],
   );
-  return { renderImage, visitKey: identity };
+  return { renderImage, visitKey: identity, images: observed?.key === key ? observed.images : undefined };
 }

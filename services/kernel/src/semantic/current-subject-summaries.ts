@@ -14,6 +14,7 @@ import {
   type SubjectSummary,
   type SummaryReaderDependencies,
 } from './summaries.ts';
+import type { SummaryReadOptions } from './subject-reading-application.ts';
 import statesRead from './subject-summary-states.sql';
 
 type State = Awaited<ReturnType<typeof statesRead.run>>[number];
@@ -24,6 +25,7 @@ type State = Awaited<ReturnType<typeof statesRead.run>>[number];
 export async function readCurrentSubjectSummaries(
   deps: SummaryReaderDependencies,
   originals: readonly string[],
+  options: Pick<SummaryReadOptions, 'languages' | 'artwork'> = {},
 ): Promise<{ summaries: Map<string, SubjectSummary | null>; verify(): Promise<void> }> {
   if (originals.length > 100) throw new RangeError('Current subject summaries accept at most 100 originals');
   const ids = [...new Set(originals)];
@@ -151,7 +153,7 @@ export async function readCurrentSubjectSummaries(
   const terminals = [...new Set(resolved.values())];
   if (terminals.length && !(await activeRelease(deps.pool))) throw new ProblemError('dependency_unavailable');
   // One shared display batch, bounded by the original raw-key allowance.
-  const projected = await readSubjectSummaries(deps, terminals);
+  const projected = await readSubjectSummaries(deps, terminals, options);
   const summaries = new Map<string, SubjectSummary | null>();
   for (const id of ids) {
     const terminal = resolved.get(id);

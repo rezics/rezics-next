@@ -1,3 +1,6 @@
+import { PreviewImages } from '../editor/preview-images';
+import { PreviewScope } from './subject-boards/preview-scope';
+import { renderSubjectExtension } from './subject-boards/reader';
 import { PostImageSources } from './document-image-credit';
 import { PostReadingBody } from './post-reading-body';
 import { ContentItemFrame } from '@rezics/ui/content-item';
@@ -142,25 +145,30 @@ export function ExactRevisionView({
               <span className="select-text font-medium text-foreground">{page.revision.licence}</span>
             </p>
           </div>
-          <PostImageSources locale={locale} enabled={page.revision.mediaIds.length > 0} headingLevel={2}>
-            <PostReadingBody
-              key={`${page.revision.id}:${page.revision.revisionId}`}
-              readerIdentity={readingIdentity ?? page.revision}
-              {...(isReadingCurrent ? { isReaderCurrent: isReadingCurrent } : {})}
-              wideVisitKey={`immutable-revision:${identity.postId}:${identity.revisionId}`}
-              document={page.revision.body}
-              mentions={page.mentions}
-              locale={locale}
-              renderImage={(occurrence) => (
-                <NativeDocumentImage
-                  image={revisionDocumentImage(page.documentMedia, page.revision, occurrence.mediaId)}
-                  occurrence={occurrence}
-                  alt={occurrence.alt}
+          <PreviewScope identity={readingIdentity ?? page.revision}>
+            <PreviewImages.Provider value={(id) => revisionDocumentImage(page.documentMedia, page.revision, id)}>
+              <PostImageSources locale={locale} enabled={page.revision.mediaIds.length > 0} headingLevel={2}>
+                <PostReadingBody
+                  renderExtension={(occurrence) => renderSubjectExtension(occurrence)}
+                  key={`${page.revision.id}:${page.revision.revisionId}`}
+                  readerIdentity={readingIdentity ?? page.revision}
+                  {...(isReadingCurrent ? { isReaderCurrent: isReadingCurrent } : {})}
+                  wideVisitKey={`immutable-revision:${identity.postId}:${identity.revisionId}`}
+                  document={page.revision.body}
+                  mentions={page.mentions}
                   locale={locale}
+                  renderImage={(occurrence) => (
+                    <NativeDocumentImage
+                      image={revisionDocumentImage(page.documentMedia, page.revision, occurrence.mediaId)}
+                      occurrence={occurrence}
+                      alt={occurrence.alt}
+                      locale={locale}
+                    />
+                  )}
                 />
-              )}
-            />
-          </PostImageSources>
+              </PostImageSources>
+            </PreviewImages.Provider>
+          </PreviewScope>
           <Collapsible className="min-w-0 border-t pt-3">
             <CollapsibleTrigger
               aria-controls={detailsId}

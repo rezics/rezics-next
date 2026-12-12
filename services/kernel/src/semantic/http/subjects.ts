@@ -24,6 +24,8 @@ import { isInstalledSubjectReadingApplication, nativeSubjectReadingApplication }
 import { PendingSubjectDetails } from './pending-subject-details.ts';
 import { canBatchSummaryDecisions, prepareSummaryDecisions, summaryAuthorization } from '../summaries.ts';
 import { languageRanges } from '../language.ts';
+import { readCurrentSubjectSummaries } from '../current-subject-summaries.ts';
+import { artworkLimit, artworkRoles, previewSubjectsLimit, type SubjectPreviewDetails } from '../subject-artwork.ts';
 import { CoverSummarySchema, RelatedSubjectSummarySchema, SubjectSummarySchema } from './summaries.ts';
 import { SourceSchema, BatchReferenceSchema } from '@rezics/definitions/bulk';
 import { admitMergeSubjects, observeSubjectIdentityOperation } from '../merges.ts';
@@ -1277,6 +1279,84 @@ function subjectRoutes(
       },
     )
     .get(
+      '/v1/subjects/previews',
+      {
+        query: t.Object(
+          {
+            ids: t.String({ minLength: 36, maxLength: 37 * previewSubjectsLimit - 1 }),
+          },
+          { additionalProperties: false },
+        ),
+        response: {
+          200: t.Object(
+            {
+              previews: t.Array(
+                t.Object(
+                  {
+                    original: t.String({ format: 'uuid' }),
+                    summary: SubjectSummarySchema,
+                    typeLabel: t.String(),
+                    artwork: t.Array(
+                      t.Object(
+                        {
+                          role: t.Unsafe<(typeof artworkRoles)[number]>(
+                            t.Union(artworkRoles.map((role) => t.Literal(role))),
+                          ),
+                          cover: CoverSummarySchema.anyOf[0],
+                          zoom: t.Optional(t.Integer({ minimum: 100, maximum: 300 })),
+                        },
+                        { additionalProperties: false },
+                      ),
+                      { maxItems: artworkLimit },
+                    ),
+                  },
+                  { additionalProperties: false },
+                ),
+                { maxItems: previewSubjectsLimit },
+              ),
+            },
+            { additionalProperties: false },
+          ),
+          400: problemSchema('invalid_request'),
+          401: unauthorized(),
+          403: problemSchema('forbidden'),
+          503: problemSchema('dependency_unavailable', 'overloaded', 'partition_unavailable', 'deadline_exceeded'),
+        },
+        detail: {
+          operationId: 'subject.previews',
+          [requiresNativeAdmission]: true,
+          'x-exposure': 'public',
+          'x-action': 'subject:read',
+          security: [{ bearerAuth: [] }, {}],
+        },
+      },
+      async ({ query, admission, job, actor, set, request }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        const ids = query.ids.split(',');
+        if (
+          ids.length > previewSubjectsLimit ||
+          ids.some((id) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id))
+        )
+          throw new ProblemError('invalid_request', { errors: [{ pointer: '/ids', code: 'invalid_format' }] });
+        const languages = languageRanges(request.headers.get('accept-language'));
+        return admission.run('normal', job, async () => {
+          const artwork = new Map<string, SubjectPreviewDetails>();
+          const read = await readCurrentSubjectSummaries(
+            { pool, access: access(), actor, routeKey, deadline: job.deadline },
+            ids.filter((id) => routeOf(id) !== null),
+            { languages, artwork },
+          );
+          await read.verify();
+          requireLiveJob(job);
+          const previews = [...read.summaries].flatMap(([original, summary]) => {
+            const details = summary && artwork.get(summary.id);
+            return summary && details ? [{ original, summary, ...details }] : [];
+          });
+          return { previews };
+        });
+      },
+    )
+    .get(
       '/v1/subjects/isbn',
       {
         query: t.Object({ isbn: t.String({ pattern: '^97[89][0-9]{10}$' }) }, { additionalProperties: false }),
@@ -1798,8 +1878,19 @@ function subjectRoutes(
             },
           });
           try {
-            const result = await admission.run('normal', job, () =>
-              proposeStatement(pool, {
+            const result = await admission.run('normal', job, async () => {
+              const selectedArtwork = new Set<string>();
+              if (property === 'schema:image') {
+                const artwork = new Map<string, SubjectPreviewDetails>();
+                const read = await readCurrentSubjectSummaries(
+                  { pool, access: access(), actor, routeKey, deadline: job.deadline },
+                  [params.id],
+                  { artwork },
+                );
+                await read.verify();
+                for (const choice of artwork.get(params.id)?.artwork ?? []) selectedArtwork.add(choice.cover.media);
+              }
+              return proposeStatement(pool, {
                 subject: params.id,
                 statement: body.statement,
                 actor,
@@ -1808,10 +1899,11 @@ function subjectRoutes(
                 release: active,
                 authorization,
                 expectedRevision: nextRevision,
+                selectedArtwork,
                 deadline: job.deadline,
                 clock,
-              }),
-            );
+              });
+            });
             session.record(result.component);
             set.status = 201;
             return { candidate: result.candidate, revision: result.revision };

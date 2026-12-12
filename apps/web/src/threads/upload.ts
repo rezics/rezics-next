@@ -1,3 +1,4 @@
+import { previewUploads } from '@rezics/document';
 import { knowledgeMediaSource } from '@rezics/definitions/knowledge-media';
 import type { ZoneImagePurpose } from '@rezics/composition';
 import type { FutureThreadUploadEpisode } from './thread-upload-episode/episode';
@@ -818,6 +819,7 @@ async function resumePresentationImageUpload(
 export function imageSources(snapshot: DocumentSnapshot): string[] {
   const sources: string[] = [];
   const visit = (node: DocumentNode): void => {
+    for (const id of previewUploads(node)) if (!sources.includes(id)) sources.push(id);
     if (node.type === 'image') {
       const src = node.attrs?.src;
       if (typeof src === 'string' && src.length > 0 && !sources.includes(src)) sources.push(src);

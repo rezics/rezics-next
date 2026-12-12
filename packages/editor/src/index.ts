@@ -36,3 +36,14 @@ export type {
   DocumentImageRenderer,
   DocumentMediaRenderer,
 } from './components/document-media.tsx';
+export type {
+  DocumentExtensionOccurrence,
+  DocumentExtensionContext,
+  DocumentExtensionInput,
+  DocumentExtensionRenderer,
+} from './components/document-extension.ts';
+export type {
+  EditorExtensionControls,
+  EditorExtensionRenderer,
+  EditorExtensionTools,
+} from './components/editor-extension-commands.ts';

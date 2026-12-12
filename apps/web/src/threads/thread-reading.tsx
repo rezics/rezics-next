@@ -41,6 +41,8 @@ import { conversationPageModel } from './conversation-page-model';
 import { threadPageViewerMatches } from './thread-page-advice';
 import { replyToThread } from './actions';
 import { csrfHeaders, draftFetch } from './composer';
+import { ComparisonScope } from './subject-boards/compare';
+import { PreviewScope } from './subject-boards/preview-scope';
 import type { ReplyQuoteReceiver } from './reply-quote-blocks';
 import { ThreadReplyComposer } from './reply-context-composer';
 import { useReplyLock } from './reply-lock';
@@ -568,7 +570,16 @@ export function ThreadReading({
       return { threadId: thread.id, viewerId: answerViewer, csrfToken: answerCsrf, pageDenied };
     if (signedOutReader) return { threadId: thread.id, viewerId: null, pageDenied };
     return;
-  }, [readableDiscussion, thread.id, answerViewer, answerCsrf, signedOutReader, pageDenied, writeVisit, pageCallbackRevision]);
+  }, [
+    readableDiscussion,
+    thread.id,
+    answerViewer,
+    answerCsrf,
+    signedOutReader,
+    pageDenied,
+    writeVisit,
+    pageCallbackRevision,
+  ]);
   const replyLock = useReplyLock(
     lockOwner,
     () => isPageCallbackCurrent() && observation.snapshot() === sessionRevision,
@@ -576,14 +587,14 @@ export function ThreadReading({
   );
   const replyAvailable = replyAdvised && !replyLock.blocked;
   // An unavailable lock lookup cannot turn an explicit page refusal into a sign-in invitation.
-  const guestReplyBlocked = replyLock.blocked || (
-    session === 'signed-out' &&
-    pageCurrent &&
-    page.composed?.viewer.kind === 'anonymous' &&
-    page.composed.currentness.actions === 'current' &&
-    page.composed.actions.state === 'current' &&
-    (page.composed.actions.reply.state === 'denied' || page.composed.actions.reply.state === 'withheld')
-  );
+  const guestReplyBlocked =
+    replyLock.blocked ||
+    (session === 'signed-out' &&
+      pageCurrent &&
+      page.composed?.viewer.kind === 'anonymous' &&
+      page.composed.currentness.actions === 'current' &&
+      page.composed.actions.state === 'current' &&
+      (page.composed.actions.reply.state === 'denied' || page.composed.actions.reply.state === 'withheld'));
   const replyReaderReady =
     pageCurrent &&
     observationMatches &&
@@ -730,7 +741,7 @@ export function ThreadReading({
     ? admittedPollDirectoryReturn(pollReturn, { locale: getLocale(), realmId: page.realm?.id ?? null })
     : undefined;
 
-  return (
+  const article = (
     <article data-slot="thread-reading" className="mx-auto w-full min-w-0 text-foreground [overflow-wrap:anywhere]">
       <div
         className={
@@ -1061,9 +1072,7 @@ export function ThreadReading({
               hidden={!currentPersonal || !pageCurrent}
               inert={!currentPersonal || !pageCurrent}
             >
-              {replyLock.locked ? (
-                <p className="mb-2 text-sm font-medium">{m.gaplock_locked()}</p>
-              ) : null}
+              {replyLock.locked ? <p className="mb-2 text-sm font-medium">{m.gaplock_locked()}</p> : null}
               <SlowModePortProvider port={publicationSlowMode}>
                 <ThreadReplyComposer
                   key={`${thread.id}:${composer.current.viewerId}`}
@@ -1188,5 +1197,10 @@ export function ThreadReading({
         ) : null}
       </div>
     </article>
+  );
+  return (
+    <PreviewScope identity={branchScope}>
+      <ComparisonScope identity={branchScope}>{article}</ComparisonScope>
+    </PreviewScope>
   );
 }

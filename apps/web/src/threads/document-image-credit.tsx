@@ -1,4 +1,4 @@
-import { createContext, useContext, useId, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useState, type ReactNode } from 'react';
 import { ImageCreditText } from '@rezics/ui/cover';
 import { createPortal } from 'react-dom';
 import { m } from '../paraglide/messages.js';
@@ -11,6 +11,26 @@ export function DocumentImageCredit({ credit, locale }: CreditProps) {
 }
 
 const PostSources = createContext<HTMLUListElement | null>(null);
+const RequestSources = createContext<((requested: boolean) => void) | null>(null);
+
+/** A catalogue image can require attribution even on posts with no attachments. */
+export function PostPreviewSource({ description, children }: { description: string; children: ReactNode }) {
+  const list = useContext(PostSources);
+  const request = useContext(RequestSources);
+  useEffect(() => {
+    if (!list) request?.(true);
+  }, [list, request]);
+  if (!list) return null;
+  return createPortal(
+    <li>
+      <bdi className="me-2 inline-block max-w-full truncate align-bottom sm:max-w-60" title={description}>
+        {description}
+      </bdi>
+      {children}
+    </li>,
+    list,
+  );
+}
 
 /** Each disclosed image owns its entry. Concealment, failure and replacement remove it with the image. */
 export function PostImageSources({
@@ -25,12 +45,13 @@ export function PostImageSources({
   headingLevel?: 2 | 3 | 4 | 5;
 }) {
   const [list, setList] = useState<HTMLUListElement | null>(null);
+  const [requested, request] = useState(false);
   const heading = useId();
   const Heading = `h${headingLevel}` as const;
   return (
     <PostSources.Provider value={list}>
-      {children}
-      {enabled ? (
+      <RequestSources.Provider value={request}>{children}</RequestSources.Provider>
+      {enabled || requested ? (
         <section
           aria-labelledby={heading}
           data-slot="post-image-sources"

@@ -1,0 +1,96 @@
+import {
+  boardDefinition,
+  isSubjectBoard,
+  isSubjectPreview,
+  subjectDefinition,
+  type BoardLayoutKind,
+  type SubjectBoard,
+  type SubjectPreview,
+} from '@rezics/document';
+import type { DocumentExtensionInput } from '@rezics/editor';
+import { m } from '../../paraglide/messages.js';
+import { pollSubjectLookup } from '../community-poll-subject';
+import { resetBoard } from './layout-model';
+
+export function boardNames(): Record<BoardLayoutKind, string> {
+  return {
+    tier: m.board_layout_tiers(),
+    ranking: m.board_layout_ranked(),
+    matrix: m.board_layout_matrix(),
+    grid: m.board_layout_grid(),
+  };
+}
+
+export function subjectInput(payload: SubjectPreview): DocumentExtensionInput {
+  return {
+    inline: true,
+    definition: subjectDefinition,
+    version: '1',
+    payload,
+    fallback: payload.label?.trim() || m.home_card_kind_subject(),
+  };
+}
+
+export function pastedSubject(text: string) {
+  const input = text.trim();
+  if (!input.includes('/')) return null;
+  const lookup = pollSubjectLookup(input, location.origin);
+  return lookup.kind === 'exact' ? subjectInput({ subjectId: lookup.subjectId }) : null;
+}
+
+export function boardInput(payload: SubjectBoard): DocumentExtensionInput {
+  return {
+    inline: false,
+    definition: boardDefinition,
+    version: '1',
+    payload,
+    fallback: payload.title.trim() || boardNames()[payload.kind],
+  };
+}
+
+export function readInput(input: DocumentExtensionInput) {
+  if (input.version !== '1') return null;
+  if (input.inline && input.definition === subjectDefinition && isSubjectPreview(input.payload)) return input.payload;
+  if (!input.inline && input.definition === boardDefinition && isSubjectBoard(input.payload)) return input.payload;
+  return null;
+}
+
+/** A new author must supply their own Post media. Catalogue choices remain references, never copied pixels. */
+export function reuseBoard(board: SubjectBoard, blank: boolean): SubjectBoard {
+  const start = blank ? resetBoard(board) : board;
+  return {
+    ...start,
+    items: start.items.map((item) => {
+      if (!item.style?.upload) return item;
+      const { upload, ...style } = item.style;
+      return { ...item, style };
+    }),
+  };
+}
+
+export function downloadTemplate(board: SubjectBoard) {
+  const documentData = boardInput(reuseBoard(board, true));
+  const url = URL.createObjectURL(new Blob([JSON.stringify(documentData)], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'template.rezics-board.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export async function importTemplate(file: File): Promise<SubjectBoard> {
+  if (file.size > 512 * 1024) throw new Error('Template exceeds size limit');
+  const data: unknown = JSON.parse(await file.text());
+  if (
+    !data ||
+    typeof data !== 'object' ||
+    !('payload' in data) ||
+    !('definition' in data) ||
+    data.definition !== boardDefinition ||
+    !('version' in data) ||
+    data.version !== '1' ||
+    !isSubjectBoard(data.payload)
+  )
+    throw new Error('Invalid template');
+  return reuseBoard(data.payload, true);
+}

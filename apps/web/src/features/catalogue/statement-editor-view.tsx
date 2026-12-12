@@ -1,3 +1,4 @@
+import { SubjectArtworkEditor, artworkQualifiers } from '../../subject/artwork-editor';
 import { firstStatementControl } from './statement-focus';
 import { FormActions } from '@rezics/ui/form-layout';
 import { SubjectEditHeading } from './subject-edit-layout';
@@ -736,6 +737,11 @@ export function StatementFields({
 }) {
   const o = { locale: locale as never };
   const lifetime = useEditorLifetime();
+  const imageSubject =
+    draft.property.id === 'schema:image' &&
+    artworkQualifiers.every((id) => current.release.properties[draft.property.id]?.qualifiers.includes(id))
+      ? current.public.subject.id
+      : undefined;
   const additionFocus = useRef<{
     key: number;
     scope: HTMLElement;
@@ -1032,64 +1038,82 @@ export function StatementFields({
               <p className="text-sm text-muted-foreground">
                 <DefinitionMeaning values={definition?.descriptions} locale={locale} />
               </p>
-              {valueControl ?? (
-                <ScalarControl
-                  part={draft}
-                  feedback={scalarFeedback('fact')}
-                  definition={definition}
-                  read={current}
+              {imageSubject ? (
+                <SubjectArtworkEditor
+                  subject={imageSubject}
+                  current={current}
+                  draft={draft}
                   locale={locale}
-                  unitLabel={unitLabel}
-                  onChange={(value) => change({ ...draft, value })}
+                  change={change}
                 />
+              ) : (
+                (valueControl ?? (
+                  <ScalarControl
+                    part={draft}
+                    feedback={scalarFeedback('fact')}
+                    definition={definition}
+                    read={current}
+                    locale={locale}
+                    unitLabel={unitLabel}
+                    onChange={(value) => change({ ...draft, value })}
+                  />
+                ))
               )}
               <p className="text-sm text-muted-foreground">
                 {definition?.multivalued ? m.correction_multiple({}, o) : m.correction_single({}, o)}
               </p>
             </ContentItemFrame>
           </section>
-          <section {...section('qualifiers')} className={sectionClassName}>
+          <section
+            {...section('qualifiers')}
+            className={sectionClassName}
+            hidden={
+              !!imageSubject && !(draft.qualifiers ?? []).some((part) => !artworkQualifiers.includes(part.property.id))
+            }
+          >
             <ContentItemHeading level={Heading === 'h4' ? 4 : 2} className={headingClassName}>
               {m.correction_qualifiers({}, o)}
             </ContentItemHeading>
-            {(draft.qualifiers ?? []).map((part, index) => (
-              <PartEditor
-                localKey={identity(part).key}
-                control={partControl}
-                feedback={scalarFeedback(`qualifier-${index}`, part)}
-                key={identity(part).key}
-                part={part}
-                read={current}
-                locale={locale}
-                unitLabel={unitLabel}
-                removal={
-                  identity(part).added && (
-                    <>
-                      <Button
-                        className={actionClassName}
-                        type="button"
-                        variant="ghost"
-                        onClick={(event) => remove(event.currentTarget, part, 'qualifier')}
-                      >
-                        {m.correction_remove_qualifier({}, o)}
-                      </Button>
-                      {choice(identity(part).key, 'qualifier')}
-                    </>
-                  )
-                }
-                onChange={(value) =>
-                  change({
-                    ...draft,
-                    qualifiers: draft.qualifiers!.map((item, i) =>
-                      i === index ? revision(item, { ...item, value }) : item,
-                    ),
-                  })
-                }
-              />
-            ))}
+            {(draft.qualifiers ?? []).map((part, index) =>
+              imageSubject && artworkQualifiers.includes(part.property.id) ? null : (
+                <PartEditor
+                  localKey={identity(part).key}
+                  control={partControl}
+                  feedback={scalarFeedback(`qualifier-${index}`, part)}
+                  key={identity(part).key}
+                  part={part}
+                  read={current}
+                  locale={locale}
+                  unitLabel={unitLabel}
+                  removal={
+                    identity(part).added && (
+                      <>
+                        <Button
+                          className={actionClassName}
+                          type="button"
+                          variant="ghost"
+                          onClick={(event) => remove(event.currentTarget, part, 'qualifier')}
+                        >
+                          {m.correction_remove_qualifier({}, o)}
+                        </Button>
+                        {choice(identity(part).key, 'qualifier')}
+                      </>
+                    )
+                  }
+                  onChange={(value) =>
+                    change({
+                      ...draft,
+                      qualifiers: draft.qualifiers!.map((item, i) =>
+                        i === index ? revision(item, { ...item, value }) : item,
+                      ),
+                    })
+                  }
+                />
+              ),
+            )}
             <AddPart
               allowItems={!!partControl}
-              ids={definition?.qualifiers ?? []}
+              ids={definition?.qualifiers.filter((id) => !imageSubject || !artworkQualifiers.includes(id)) ?? []}
               read={current}
               locale={locale}
               label={m.correction_add_qualifier({}, o)}

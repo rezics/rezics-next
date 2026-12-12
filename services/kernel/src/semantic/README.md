@@ -1687,6 +1687,41 @@ native proof, not an executed pass in the implementation typing stage.
 
 Global and community Context subject reads return `summary` beside `subject`. Their related subject fills retain `labels` and any redirect and add `type`, `types` and `cover`. Property definitions retain their label-only shape. Cover summaries contain media ids and authored display metadata; variant URLs are built by clients through the media route.
 
+### Subject artwork for Post previews
+
+A catalogue image is an existing Content media reference on a Global selection. Optional
+`schema:image` qualifiers distinguish `avatar`, `cover`, `icon`, `logo`, `banner`, `background` and
+`gallery`. A Subject can use one source in several roles and keep several gallery choices. Each
+selection can carry its own horizontal and vertical focus (integer percentages from the top left)
+and zoom (100–300 percent). These settings leave the source file and its credit intact. The role
+distinction follows the uses of [Steam store artwork](https://partner.steamgames.com/doc/store/assets)
+and [TMDB movie images](https://developer.themoviedb.org/reference/movie-images). The focal point
+serves the same purpose as [Wagtail’s focal area](https://docs.wagtail.org/en/stable-7.4.x/topics/images.html)
+when fitting a source into another frame.
+
+The ordinary summary chooses an explicit cover first, otherwise an unqualified image. Preferred
+rank wins within either group. Other roles cannot displace that image or prevent representative
+edition fallback. A cited correction may reuse a currently disclosed image belonging to the
+same Subject. The command binds that selection to the observed revision, rechecks its Content
+reference and rejects nested media. Adding new files still requires the sourced Content claim.
+Normal proposal, acceptance and adoption apply. To keep multiple roles, select their individual
+candidates together. A local Post override never edits these selections.
+
+`GET /v1/subjects/previews?ids=…` admits up to 32 original UUIDs per request, retaining the original
+key for a visible redirect. Missing or withheld Subjects are omitted. It uses the current reader,
+summary access checks and final revision verification. Only the preview read additionally looks up
+the optional gallery slot. It omits deprecated, hidden, spoiler-bearing and unavailable artwork.
+Distinct roles get one choice first, then alternatives fill the seven-image bound. Each disclosed
+choice passes candidate-source and exact media-source fences on the summary snapshot. Native
+dimensions, variants, credits and focus are projected with the selected crop. The response is
+private and uncached. It carries neither variant URLs nor reusable permission.
+
+At most 32 Subjects × (7 choices + 1 ordinary cover) address 256 media keys. The extra probes
+are one Global gallery slot per requested terminal and at most 224 candidate source keys. A
+150-Subject board uses five pages with at most two in flight. The regression in
+`test/semantic/subject-artwork.test.ts` exercises role priority, a shared source with a distinct
+crop, cross-Subject and nested-media refusals, current adoption and source withdrawal.
+
 ### Context slot reads
 
 An explicit Context choice takes precedence over the property default. Suppression returns

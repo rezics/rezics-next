@@ -42,6 +42,10 @@ properties:
   wdt:P1365: 前身
   wdt:P1366: 後継
   schema:image: 画像
+  rezics:imageRole: '画像の用途'
+  rezics:imageFocusX: '横方向の焦点'
+  rezics:imageFocusY: '縦方向の焦点'
+  rezics:imageZoom: '画像の拡大率'
   wdt:P648: Open Library識別子
   wdt:P5732: 番組計画主題識別子
   wdt:P6298: 番組計画人物識別子
@@ -145,6 +149,10 @@ propertyDescriptions:
   wdt:P1365: 'この制作組織が置き換える組織。値は前身です。単なる年代順の隣接点ではなく、方向のある交代です。'
   wdt:P1366: 'この制作組織を置き換える組織。値は後継であり、前身の文とは独立した方向として保ちます。'
   schema:image: '対象を描いたアップロード済みのメディア。外部画像のURLではなくメディア値を指定します。'
+  rezics:imageRole: '同じ画像を用途ごとに切り抜く場合は、用途ごとに別の記述を作成します。'
+  rezics:imageFocusX: '焦点の横位置を 0（左端）から 100（右端）までの整数で指定します。'
+  rezics:imageFocusY: '焦点の縦位置を 0（上端）から 100（下端）までの整数で指定します。'
+  rezics:imageZoom: '焦点を中心に 100% から 300% の範囲で拡大します。'
   wdt:P648: 'OL45804W、OL7353617M、OL23919AなどのOpen Library識別子。ページのURLではありません。'
   wdt:P5732: '123など、Bangumiの作品を表す数字の識別子。人物やキャラクターのIDとは別です。'
   wdt:P6298: 'Bangumiの人物を表す数字の識別子。作品やキャラクターのIDとは区別します。'

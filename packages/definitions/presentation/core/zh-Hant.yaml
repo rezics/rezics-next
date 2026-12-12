@@ -42,6 +42,10 @@ properties:
   wdt:P1365: 前身
   wdt:P1366: 繼任者
   schema:image: 圖像
+  rezics:imageRole: '圖片用途'
+  rezics:imageFocusX: '水平焦點'
+  rezics:imageFocusY: '垂直焦點'
+  rezics:imageZoom: '圖片縮放'
   wdt:P648: 開放圖書館識別碼
   wdt:P5732: Bangumi主題識別碼
   wdt:P6298: Bangumi人物識別碼
@@ -145,6 +149,10 @@ propertyDescriptions:
   wdt:P1365: '此製作方所取代的組織。值為前身；這是有方向的更替，不是單純按時間相鄰的鄰居。'
   wdt:P1366: '取代此製作方的組織。值為繼任者，作為與前身陳述相互獨立的方向保存。'
   schema:image: '描繪此對象的已上傳媒體物件；使用媒體值，而非外部圖片 URL。'
+  rezics:imageRole: '同一張圖需要不同裁切時，請為每種用途分別新增一筆陳述。'
+  rezics:imageFocusX: '由左至右以 0 到 100 的整數指定水平焦點。'
+  rezics:imageFocusY: '由上至下以 0 到 100 的整數指定垂直焦點。'
+  rezics:imageZoom: '以焦點為中心，在 100% 到 300% 之間縮放。'
   wdt:P648: 'Open Library 識別碼，例如 OL45804W、OL7353617M 或 OL23919A；填入識別碼而非頁面 URL。'
   wdt:P5732: 'Bangumi 條目的數字識別碼，例如 123；與人物及角色識別碼分開。'
   wdt:P6298: 'Bangumi 人物的數字識別碼，與條目和角色識別碼各自獨立。'

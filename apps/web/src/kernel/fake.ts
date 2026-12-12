@@ -507,6 +507,8 @@ async function selectRecording(
   if (community) return community;
   const conversation = littlePrinceConversationRecording(request.method, pathname, recordings);
   if (conversation) return conversation;
+  if (request.method === 'GET' && pathname === '/v1/subjects/previews')
+    return previewRead(request, Array.isArray(recordings.search?.subjects) ? recordings.search.subjects : []);
   if (request.method === 'GET' && pathname === '/v1/subjects:suggest') {
     const subjects = Array.isArray(recordings.search?.subjects) ? recordings.search.subjects : [];
     return suggestionRead(subjects, request);
@@ -1168,6 +1170,16 @@ export function createFakeKernelFetch(given: Fixtures, observe?: (call: FakeKern
       realm: realmRecording,
     });
     if (sitemap) return recordedResponse(sitemap);
+    if (request.method === 'GET' && url.pathname === '/v1/subjects/previews')
+      return recordedResponse(
+        previewRead(
+          request,
+          fixtures.subjects.map((subject) => ({
+            summary: fixtures.summaries?.[subject.id] ?? searchHit(fixtures, subject).summary,
+          })),
+          fixtures.redirects,
+        ),
+      );
     if (request.method === 'GET' && url.pathname === '/v1/subjects:suggest')
       return recordedResponse(
         suggestionRead(
@@ -1223,6 +1235,25 @@ export function createFakeKernelFetch(given: Fixtures, observe?: (call: FakeKern
     const payload = subjectPayload(fixtures, id);
     return payload ? Response.json(payload) : notFound();
   }) as typeof fetch;
+}
+
+/** Reuse fixture summaries, including missing covers and a single redirect. */
+function previewRead(
+  request: Request,
+  subjects: readonly unknown[],
+  redirects: Record<string, string> = {},
+): KernelRecording {
+  const ids = new URL(request.url).searchParams.get('ids')?.split(',') ?? [];
+  const previews = [...new Set(ids.slice(0, 32))].flatMap((original) => {
+    const id = redirects[original] ?? original;
+    const hit = subjects.find((hit) => isRecord(hit) && isRecord(hit.summary) && hit.summary.id === id);
+    if (!isRecord(hit) || !isRecord(hit.summary)) return [];
+    const { summary } = hit;
+    return [
+      { original, summary, typeLabel: '', artwork: summary.cover ? [{ role: 'cover', cover: summary.cover }] : [] },
+    ];
+  });
+  return { status: 200, previews };
 }
 
 /** The bounded suggestion read, using the same summaries as the fake kernel's search results. */

@@ -83,6 +83,13 @@ import {
   type LinkVisitRange,
 } from './editor-link.tsx';
 import { ImageInsert, withMediaViews } from './editor-image.tsx';
+import type { DocumentExtensionInput } from './document-extension.ts';
+import {
+  insertExtension,
+  type EditorExtensionRenderer,
+  type EditorExtensionTools,
+} from './editor-extension-commands.ts';
+import { ExtensionTools, type ExtensionShortcutHandler } from './editor-extension-tools.tsx';
 import { EditorUploadControls } from './editor-upload-controls.tsx';
 import type { DocumentImageRenderer, DocumentMediaRenderer } from './document-media.tsx';
 import { refreshEditorMediaViews, type EditorMediaPorts } from './editor-media-runtime.ts';
@@ -146,6 +153,10 @@ export interface RichTextEditorProps {
   upload?: ImageUploader;
   renderImage?: DocumentImageRenderer;
   renderMedia?: DocumentMediaRenderer;
+  renderExtension?: EditorExtensionRenderer;
+  renderExtensionTools?: (tools: EditorExtensionTools) => ReactNode;
+  extensionShortcuts?: readonly string[];
+  resolveExtensionPaste?: (text: string) => DocumentExtensionInput | null;
   mediaVisitKey?: unknown;
   lookupMention?: MentionSource;
   onUploadState?: (state: UploadState, count: number, attachments?: number) => void;
@@ -336,6 +347,10 @@ export function RichTextEditor({
   upload,
   renderImage,
   renderMedia,
+  renderExtension,
+  renderExtensionTools,
+  extensionShortcuts,
+  resolveExtensionPaste,
   mediaVisitKey,
   onUploadState,
   renderUpload,
@@ -488,14 +503,20 @@ export function RichTextEditor({
   const labelsRef = useRef(resolvedLabels);
   labelsRef.current = resolvedLabels;
   const mediaSource = useRef(mediaVisitKey);
+  const mediaRevision = useRef(0);
+  if (!Object.is(mediaSource.current, mediaVisitKey)) mediaRevision.current++;
   mediaSource.current = mediaVisitKey;
   const mediaAdmission = useRef<() => boolean>(() => false);
+  const extensionShortcut = useRef<ExtensionShortcutHandler | null>(null);
+  const extensionPaste = useRef(resolveExtensionPaste);
+  extensionPaste.current = resolvedPreferences.pasteMode === 'plain' ? undefined : resolveExtensionPaste;
   const mediaPorts = useRef<EditorMediaPorts>({ labels: resolvedLabels, isCurrent: () => mediaAdmission.current() });
   mediaPorts.current = {
     labels: resolvedLabels,
     isCurrent: () => mediaAdmission.current(),
     ...(renderImage ? { renderImage } : {}),
     ...(renderMedia ? { renderMedia } : {}),
+    ...(renderExtension ? { renderExtension } : {}),
     visit: mediaVisitKey,
   };
   const slashHandlers = useRef(idleSlashHandlers);
@@ -644,9 +665,24 @@ export function RichTextEditor({
             return false;
           },
         },
+        handleTextInput: (...args) => extensionShortcut.current?.(...args) ?? false,
         handlePaste: (view, event) => {
           const files = Array.from(event.clipboardData?.files ?? []);
-          if (!files.length) return false;
+          if (!files.length) {
+            const current = renderedEditor.current;
+            if (
+              !extensionPaste.current ||
+              !view.editable ||
+              !current ||
+              !mediaAdmission.current() ||
+              current.view !== view ||
+              !view.state.schema.nodes.extensionInline ||
+              event.clipboardData?.getData('text/html')
+            )
+              return false;
+            const input = extensionPaste.current(event.clipboardData?.getData('text/plain') ?? '');
+            return input ? insertExtension(current, input, mediaAdmission.current) : false;
+          }
           if (view.editable) {
             if (!view.state.schema.nodes.image || !latest.current.upload || !uploads.current)
               rejectContent('structuredPaste');
@@ -1252,6 +1288,8 @@ export function RichTextEditor({
   const handleKeyDown = useCallback(
     (event: KeyboardEvent<HTMLDivElement>) => {
       if (
+        !event.currentTarget.contains(event.target as Node) ||
+        (event.target instanceof Element && event.target.closest('[data-editor-extension-host]')) ||
         event.nativeEvent.isComposing ||
         event.nativeEvent.keyCode === 229 ||
         ['Process', 'Dead'].includes(event.key) ||
@@ -1308,10 +1346,21 @@ export function RichTextEditor({
   const coarsePointer = useCoarsePointer();
   useLayoutEffect(() => {
     if (editor && !editor.isDestroyed) refreshEditorMediaViews(editor);
-  }, [editor, renderImage, renderMedia, resolvedLabels, mediaVisit]);
+  }, [editor, renderImage, renderMedia, renderExtension, resolvedLabels, mediaVisit]);
   const editorFocused = useEditorFocus(editor);
   const showPrimaryToolbar = editable && toolbarMode !== 'hidden' && (toolbarMode !== 'floating' || coarsePointer);
   const touchBarDocked = showPrimaryToolbar && coarsePointer && (editorFocused || toolbarFocused || touchSheetOpen);
+  const extensionTools =
+    editor && editable && renderExtensionTools && value.profile === 'blocks' ? (
+      <ExtensionTools
+        key={`${visit}-${mediaRevision.current}`}
+        editor={editor}
+        isCurrent={isCurrent}
+        render={renderExtensionTools}
+        shortcuts={extensionShortcuts}
+        handleShortcut={extensionShortcut}
+      />
+    ) : null;
   const imageControl =
     editor && editable && upload && availableCommands([imageCommand], editor).length > 0 ? (
       <Button
@@ -1441,9 +1490,10 @@ export function RichTextEditor({
         onKeyDownCapture={handleKeyDown}
         onCompositionEnd={handleCompositionEnd}
       />
-      {imageControl || (!readOnly && actions) ? (
+      {imageControl || extensionTools || (!readOnly && actions) ? (
         <div className="mt-3 flex w-full min-w-0 flex-wrap items-center gap-2">
           {imageControl}
+          {extensionTools}
           {!readOnly && actions ? (
             <div className="flex w-full min-w-0 max-w-full flex-wrap items-center gap-2 overflow-x-auto sm:ms-auto sm:w-auto sm:flex-1 sm:justify-end">
               {actions}

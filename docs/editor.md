@@ -94,6 +94,20 @@ empty leaf elements. Host media insertion/rendering and known component capabili
 service or wire node. Unknown implementations remain opaque and preserve their original data. Media ingestion,
 cropping services and executable user plugins do not become prerequisites for this repair.
 
+Hosts can supply insertion tools and registered renderers for the existing Blocks extension atoms. Both
+writing and compact editors expose the tools beside attachment actions. A literal shortcut such as `[[` or
+`/subject` stays in the text until a choice replaces its exact range. Account mentions keep their own trigger.
+A host can recognize a plain pasted link. Explicit plain-text mode and structured clipboard input keep their
+existing behavior. Inline components inherit the surrounding spoiler. The reader waits for disclosure before
+mounting the interactive host, including inside footnotes. A table cell, a paragraph containing only the
+reference and a reference within prose provide distinct display contexts without rewriting the payload.
+
+Insertion, payload edits and removal go through document validation and undo. Inserting a block leaves a
+writing position after it, including in an empty reply. A control bound to a retired editor, occurrence or media
+visit cannot change the current draft. Host controls own their internal drag, file paste and keyboard gestures.
+Declining a definition or version keeps the authored fallback. The host remains responsible for resolving
+current subjects and media, with no retained presentation data in the editor.
+
 Rich clipboard exchange preserves supported node/mark attributes and opaque version/payload/fallback. Structured
 content that cannot be represented is rejected visibly before mutation, or converted only through an explicitly
 chosen plain-text paste mode. Sanitization is property-aware and does not silently erase supported formatting.
