@@ -95,6 +95,33 @@ function consentFixture() {
   return { ...s, native, visit };
 }
 
+test('an author can recover and revoke the exact permission in a later visit without issuing it again', async () => {
+  const { source } = session();
+  const write = mock(answer);
+  const lookup = mock(async () =>
+    ok({ state: 'issued' as const, catalogueId: receipt.catalogueId, disclosureId: receipt.disclosureId }),
+  );
+  const visit = new HostedSourceConsentVisit({
+    source,
+    viewer: owner.viewer,
+    csrfToken: 'current-csrf',
+    isCurrent: () => true,
+    native: Object.assign(write, { lookup }),
+  });
+  visit.select({ catalogueId: receipt.catalogueId, target });
+  expect(lookup).not.toHaveBeenCalled();
+  await visit.lookup();
+  expect(visit.snapshot()).toMatchObject({ phase: 'issued', operation: 'lookup' });
+  expect(write).not.toHaveBeenCalled();
+  await visit.revoke();
+  expect(write).toHaveBeenCalledTimes(1);
+  expect(write.mock.calls[0]?.[0]).toMatchObject({
+    kind: 'revoke',
+    body: { catalogueId: receipt.catalogueId, target, disclosureId: receipt.disclosureId },
+  });
+  visit.dispose();
+});
+
 function pointFixture() {
   const s = session();
   const chapter = {

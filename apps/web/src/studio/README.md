@@ -1328,12 +1328,16 @@ reload and narrow lost-batch recovery with the existing published release unchan
 
 ## Exact source permission in point review
 
-Decision: the exact saved-version point review offers an explicit source Post issue command for one version and
-one Book, followed by explicit revoke of only the receipt acknowledged in that author visit. Initial native state
-is unknown: there is no consent lookup, durable list or extra request for an already-public source. The selected
-thread/Post/revision/digest and Book are frozen with a new key per deliberate command; uncertain replies replay
-that same command and CSRF binding. Source, account, session or visit replacement clears receipts and fences late
-replies. Raw receipts, locators and command keys stay in memory, outside rendered copy, URLs and storage.
+The Post author can grant permission for one saved version and one Book. On a later visit, select that
+same source and choose **Check existing permission**. Studio asks Content for one exact disclosure.
+Only a confirmed active permission enables **Revoke permission for this version and Book**. An unsuccessful
+lookup leaves the status unknown. Checking never issues permission or publishes either resource.
+
+The thread, Post, revision, digest and Book stay fixed for a deliberate command. An uncertain reply
+allows retry of the same command with its original key and CSRF binding. Source, account, session or visit
+replacement clears receipts and fences late replies. Raw receipts and command keys stay out of the UI,
+navigation addresses and storage. The [source Post](../../../../services/kernel/src/content/hosted-chapters.md#private-to-public-boundary)
+owns lookup, issue and revoke.
 
 Issue does not publish the source or Book, retry publication or confer client-side source authority. Native Post
 admission decides issue/revoke and exposes denial independently of native Book publication and current Access.
