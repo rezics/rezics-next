@@ -94,3 +94,26 @@ export function comparison(activity: Activity, days: Days) {
   const { current, previous } = periods(activity.observedAt, days);
   return { current: summarize(activity, current), previous: summarize(activity, previous) };
 }
+
+export type Series = Publication['change'] | 'filing' | 'resolution';
+
+export function series(event: Event): Series {
+  return event.kind === 'publication' ? event.revision.change : event.kind;
+}
+
+/** Each segment represents dated events, never distinct cases or a measure such as pending now. */
+export function dailyActivity({ period, events }: ReturnType<typeof summarize>) {
+  const days = Array.from({ length: (period.until - period.from) / day }, (_, index) => ({
+    from: period.from + index * day,
+    until: period.from + (index + 1) * day,
+    events: [] as Event[],
+    segments: new Map<Series, number>(),
+  }));
+  for (const event of events) {
+    const bucket = days[Math.floor((Date.parse(event.at) - period.from) / day)]!;
+    const key = series(event);
+    bucket.events.push(event);
+    bucket.segments.set(key, (bucket.segments.get(key) ?? 0) + 1);
+  }
+  return days;
+}
