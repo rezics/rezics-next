@@ -331,10 +331,12 @@ function BookReaderView({
       if (!reader.current() || reader.getSnapshot() !== state || intent.current !== pending) return;
       const active = document.activeElement;
       if (active !== pending.owner && !(active === document.body && !pending.owner?.isConnected)) return;
-      const target =
+      const row =
         state.focus?.kind === 'occurrence' && state.focus.occurrenceId
-          ? (rows.current.get(state.focus.occurrenceId) ?? heading.current)
-          : heading.current;
+          ? rows.current.get(state.focus.occurrenceId)
+          : null;
+      // The same placement can offer a different translation from the pinned chapter.
+      const target = row?.getAttribute('aria-current') === 'location' ? row : heading.current;
       intent.current = null;
       target?.focus();
     });
@@ -915,10 +917,15 @@ function Contents({
   destination: BookDestination;
 }) {
   const options = { locale: locale as never };
+  // An exact body mismatch alone does not establish that the occurrence moved.
+  const samePosition =
+    page.selected?.state === 'moved' &&
+    page.selected.contents.parentOccurrenceId === page.address.parentOccurrenceId &&
+    page.rows.some((row) => 'chapter' in row && row.occurrenceId === page.address.selection?.occurrenceId);
   return page.selected && page.selected.state !== 'unavailable' ? (
     <div className="mx-auto flex w-full min-w-0 max-w-3xl flex-wrap items-center gap-3 border-y py-3">
       {destination(page.selected.chapter, m.book_reader_return_chapter({}, options))}
-      {page.selected.state === 'moved' ? (
+      {page.selected.state === 'moved' && !samePosition ? (
         <>
           <p className="text-sm leading-relaxed text-muted-foreground">{m.book_reader_moved({}, options)}</p>
           {page.currentReleaseRevisionId && page.currentReleaseRevisionId === page.address.publication.releaseRevisionId
