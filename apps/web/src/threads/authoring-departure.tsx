@@ -9,6 +9,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { threadSearch } from './thread-href';
 import { QueryClientContext } from '@tanstack/react-query';
 import { useBlocker, useRouter } from '@tanstack/react-router';
 import {
@@ -53,8 +54,11 @@ type NavigationMessages = {
   discardAction?: string;
 };
 // A citation or continuation can replace the mounted posts without changing the thread slug.
-const defaultNavigationContext: NavigationContext = ({ routeId, pathname, search }) =>
-  routeId === '/threads/$id_/$slug' ? JSON.stringify([pathname, search.cursor, search.post]) : pathname;
+const defaultNavigationContext: NavigationContext = ({ routeId, pathname, search }) => {
+  if (routeId !== '/threads/$id_/$slug') return pathname;
+  const { cursor, post } = threadSearch(search);
+  return JSON.stringify([pathname, cursor, post]);
+};
 
 /** A page-local registry keeps editors' state in their owners while presenting one shared decision. */
 export class AuthoringDepartureState {

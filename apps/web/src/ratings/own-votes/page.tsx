@@ -29,7 +29,11 @@ function matchesVoteObservation(entry: OwnVoteEntry, read: Extract<OwnVoteReadba
   return (
     read.revision <= 2_147_483_647 &&
     validOwnVoteUnits(read.units, entry.question.scale) &&
-    (read.revision > entry.own.revision || (read.revision === entry.own.revision && read.units === entry.own.units))
+    Number.isFinite(Date.parse(read.at)) &&
+    (read.revision > entry.own.revision ||
+      (read.revision === entry.own.revision &&
+        read.units === entry.own.units &&
+        Date.parse(read.at) === Date.parse(entry.own.at)))
   );
 }
 

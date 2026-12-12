@@ -22,6 +22,7 @@ import { DiscussionQuestionEntry } from '../threads/discussion-question-entry';
 import { DiscussionRows } from '../threads/discussion-rows';
 import { SavedDiscussions } from '../threads/saved-discussions';
 import { StartDiscussion } from '../threads/discussion-start';
+import { useDiscussionRestoration, useDiscussionTrail } from '../threads/discussion-trail';
 import { DiscussionWatchEntry } from '../threads/discussion-watch-entry';
 import {
   discussionSearch,
@@ -108,6 +109,11 @@ function emptyResults(search: DiscussionSearch, next: string | null) {
 }
 
 function GlobalDiscussions() {
+  const generation = useDiscussionRestoration();
+  return <GlobalWindow key={generation} />;
+}
+
+function GlobalWindow() {
   // Keep the rows, filters and order on the committed window until the new loader settles.
   const { search, result } = Route.useLoaderData();
   const updating = useContext(ReadingUpdateContext);
@@ -123,17 +129,17 @@ function GlobalDiscussions() {
   useLoadingFeedback(retrying);
   const hash = useLocation({ select: (location) => location.hash.replace(/^#/, '') });
   const region = useRef<HTMLElement>(null);
-  const previous = useRef(search);
   const returnHref = discussionWindowHref(locale, search);
+  const trail = useDiscussionTrail(
+    discussionWindowHref(locale, firstPage),
+    search.cursor,
+    state === 'ready' && page.state === 'ready' ? page.next : null,
+    () => !updating && state === 'ready',
+  );
 
   useEffect(() => {
     if (updating || !region.current) return;
-    const cursorChanged =
-      (previous.current.sort ?? 'new') === sort &&
-      previous.current.query === search.query &&
-      previous.current.questionStatus === search.questionStatus &&
-      previous.current.cursor !== search.cursor;
-    previous.current = search;
+    const cursorChanged = trail.takeFocus();
     const returning = hash.startsWith('discussion-');
     if (!returning && !cursorChanged) return;
     const rows = region.current.querySelectorAll<HTMLElement>('[data-content-item-link="discussion"]');
@@ -245,20 +251,22 @@ function GlobalDiscussions() {
           <>
             {filtered && page.pinnedThreads.length === 0 && page.threads.length === 0 ? (
               <p role="status" className="py-8 text-sm text-muted-foreground">
-                {emptyResults(search, page.next)}
+                {emptyResults(search, trail.next)}
               </p>
             ) : (
               <DiscussionRows key={returnHref} page={page} returnHref={returnHref} verification={data.verification} />
             )}
-            {page.next || search.cursor ? (
+            {trail.next || search.cursor ? (
               <nav
                 aria-label={m.rw_discussion_pages()}
                 className="flex flex-wrap items-center justify-between gap-2 border-t py-4"
               >
-                {search.cursor ? (
+                {search.cursor && trail.previous !== null ? (
                   <Link
                     to="/discussions"
                     search={firstPage}
+                    preload={false}
+                    onClick={trail.onFirst}
                     activeOptions={{ exact: true }}
                     className={buttonVariants({
                       variant: 'outline',
@@ -269,10 +277,24 @@ function GlobalDiscussions() {
                     {m.board_directory_restart()}
                   </Link>
                 ) : null}
-                {page.next ? (
+                {trail.previous !== undefined ? (
                   <Link
                     to="/discussions"
-                    search={{ ...firstPage, cursor: page.next }}
+                    search={trail.previous ? { ...firstPage, cursor: trail.previous } : firstPage}
+                    preload={false}
+                    onClick={trail.onPrevious}
+                    className={buttonVariants({ variant: 'outline', className: 'min-h-11' })}
+                  >
+                    <ArrowLeftIcon aria-hidden="true" className="rtl:rotate-180" />
+                    {m.board_directory_previous()}
+                  </Link>
+                ) : null}
+                {trail.next ? (
+                  <Link
+                    to="/discussions"
+                    search={{ ...firstPage, cursor: trail.next }}
+                    preload={false}
+                    onClick={trail.onNext}
                     className={buttonVariants({
                       variant: 'outline',
                       className: 'ms-auto h-auto min-h-11 max-w-full whitespace-normal',

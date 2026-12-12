@@ -90,10 +90,11 @@ function safeLink(value: unknown): boolean {
       if (credentialName.test(name)) return false;
     }
     // Fragments can hold response parameters directly or after a client-side route.
-    if (url.hash.includes('=')) {
-      const parameters = new URLSearchParams(url.hash.slice(1).replaceAll('?', '&'));
-      for (const name of parameters.keys()) {
-        if (credentialName.test(name)) return false;
+    const hash = url.hash.slice(1);
+    for (const fragment of [hash, decodeURIComponent(hash)]) {
+      for (const field of fragment.split(/[?&]/u)) {
+        const equals = field.indexOf('=');
+        if (equals > 0 && credentialName.test(decodeURIComponent(field.slice(0, equals)))) return false;
       }
     }
     return true;

@@ -473,7 +473,8 @@ export function KnowledgeDiscoveryCaller({
     };
     window.addEventListener('pagehide', onPageHide);
     setReading(instance);
-    void instance.open(null);
+    // Wait for the owner's layout effect to bind this visit. A replaced instance rejects the deferred open.
+    queueMicrotask(() => void instance.open(null));
     return () => {
       window.removeEventListener('pagehide', onPageHide);
       instance.retire();
