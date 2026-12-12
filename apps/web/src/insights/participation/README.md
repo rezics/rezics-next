@@ -8,6 +8,18 @@ distinct names. The [2026-12-12 comparison](../../../../../ref/web/reference-str
 informs two choices. Reddit separates community activity from moderation decisions. The LINUX DO
 directory puts the next conversation within reach of its date. A bounded page cannot support its posting rates.
 
+## Follow up
+
+Open Active discussions to browse the Realm by recent activity across all dates, even on an empty
+comparison page. When the native discussion page supplies a valid question list (including an empty one),
+offer separate links for questions with no public replies and those with replies but no accepted answer.
+Both open the active listing with its own access check and pagination. Back restores the comparison and
+focuses the same link if it survives, otherwise the heading.
+
+Show the last observed question status beside a dated opening only when supplied for that thread.
+An absent or malformed list leaves the general active link and the comparison intact. Neither the links
+nor the labels count replies, measure response time or describe question status at the end of a period.
+
 ## What counts
 
 Use the [Insights periods](../README.md#decisions-and-coverage). A manager selects 7 or 28 completed UTC

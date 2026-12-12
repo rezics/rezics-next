@@ -3,6 +3,7 @@ import * as v from 'valibot';
 import { discussionCursor, realmPlace } from '../../community/realm-community/discussion-address';
 import { isPlatformClosedError, isPlatformClosedProblem } from '../../kernel/platform-closed';
 import { problemCode } from '../../kernel/problem-code';
+import { receiveBoardQuestions } from '../../threads/board-question-status';
 import { isPublicationScopeId } from '../../threads/publication-scope';
 import { inPeriod, periods } from '../activity';
 import type { Discussion, Failure, Result, Selection } from './contract';
@@ -93,7 +94,15 @@ function project(page: PublicationThreadsResponse, selection: Selection, observe
       else if (inPeriod(item.publishedAt, span)) discussions.push({ ...item, publishedAt: item.publishedAt });
     }
   }
-  return { discussions, missingDates, next: page.next };
+  // An empty native projection still enables question filters. Keep out-of-period IDs private.
+  const questions = receiveBoardQuestions(page.questions, new Set(seen.keys()));
+  const projected = new Set(discussions.map((row) => row.id));
+  return {
+    discussions,
+    missingDates,
+    next: page.next,
+    ...(questions !== undefined ? { questions: questions.filter((row) => projected.has(row.threadId)) } : {}),
+  };
 }
 
 /** Settings requires current realm:read and realm:manage. Report and roster data never enter this read. */

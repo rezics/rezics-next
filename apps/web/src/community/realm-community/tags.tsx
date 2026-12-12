@@ -20,6 +20,7 @@ import type { RealmHome } from '../realm-page-model';
 import { useRealmPageLifetime } from '../realm-page-lifetime';
 import { useDiscoveryNavigation } from './discovery-navigation';
 import { readRealmTags } from './tag-transport';
+import { useTagFilter } from './tag-filter';
 import { TagDirectory, tagPaging } from './tag-directory';
 import { realmTagAddress, tagsHref, type RealmTagAddress } from './tag-address';
 
@@ -40,6 +41,8 @@ function TaggedDiscussions({
 }) {
   const locale = getLocale();
   const heading = useId();
+  const title = (discussion: (typeof selected.discussions)[number]) => discussion.title ?? m.threads_untitled();
+  const { matches, control } = useTagFilter(selected.discussions, title, m.realm_tags_filter_titles(), locale);
   const { threadCursor, ...first } = address;
   return (
     <section aria-labelledby={heading} className="min-w-0 space-y-3">
@@ -64,23 +67,24 @@ function TaggedDiscussions({
         </div>
         <FollowTargetControl key={selected.id} targetId={selected.id} disabled={!current()} />
       </header>
-      {selected.discussions.length ? (
+      {control}
+      {matches.length ? (
         <FeedRows aria-label={selected.name}>
-          {selected.discussions.map((discussion) => (
+          {matches.map((discussion) => (
             <ContentItem
               key={discussion.id}
               headingLevel={3}
-              title={discussion.title ?? m.threads_untitled()}
+              title={title(discussion)}
               primaryLinkDataSlot={discussion.id}
               href={threadLocation(locale, discussion)}
             />
           ))}
         </FeedRows>
-      ) : (
+      ) : !selected.discussions.length ? (
         <p role="status" className="py-4 text-sm text-muted-foreground">
           {selected.nextThreadCursor ? m.board_threads_page_empty() : m.board_discussion_search_end()}
         </p>
-      )}
+      ) : null}
       {threadCursor || selected.nextThreadCursor ? (
         <nav aria-label={selected.name} className="flex flex-wrap gap-2">
           {threadCursor ? (
@@ -208,13 +212,31 @@ export function RealmCommunityTags({ realm }: { realm: RealmHome }) {
   );
   if (page) {
     return (
-      <div ref={navigation.root} className="@container/discovery min-w-0">
+      <div key={state.__TSR_key} ref={navigation.root} className="@container/discovery min-w-0">
         <div
           className={cn(
             'grid min-w-0 items-start gap-8',
             address.tag && '@3xl/discovery:grid-cols-[minmax(0,1.2fr)_minmax(19rem,0.8fr)]',
           )}
-          onClick={navigation.visit}
+          onClick={(event) => {
+            const link = event.target instanceof Element ? event.target.closest('a[aria-current="true"]') : null;
+            if (
+              link?.getAttribute('data-discovery-focus') !== 'results' ||
+              event.button !== 0 ||
+              event.metaKey ||
+              event.ctrlKey ||
+              event.shiftKey ||
+              event.altKey
+            )
+              return navigation.visit(event);
+            // The current tag already points at this window. Jump without adding a duplicate history entry.
+            event.preventDefault();
+            if (resultCurrent()) {
+              const heading = event.currentTarget.querySelector<HTMLElement>('[data-discovery-heading="results"]');
+              heading?.focus();
+              heading?.scrollIntoView?.({ block: 'nearest' });
+            }
+          }}
           onAuxClick={navigation.guard}
           onContextMenu={navigation.guard}
         >
@@ -223,7 +245,7 @@ export function RealmCommunityTags({ realm }: { realm: RealmHome }) {
               <a
                 href={tagsHref(path, address.tagCursor ? { tagCursor: address.tagCursor } : {})}
                 data-history-return-key="directory"
-                data-discovery-focus="tags"
+                data-discovery-focus={page.selection ? `tag-${page.selection.id}` : 'tags'}
                 className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />

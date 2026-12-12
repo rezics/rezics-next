@@ -2,6 +2,7 @@ import * as v from 'valibot';
 import { discussionCursor, realmPlace } from '../../community/realm-community/discussion-address';
 import type { PrivateReaderOrigin } from '../../moderation/private-reader-origin';
 import { locales } from '../../paraglide/runtime.js';
+import type { BoardQuestion } from '../../threads/board-question-status';
 import { inPeriod, periods, type Days, type Period } from '../activity';
 
 export const participationInput = v.strictObject({
@@ -19,6 +20,7 @@ export type Observation = {
   address: string | null;
   observedAt: string;
   discussions: Discussion[];
+  questions?: BoardQuestion[];
   missingDates: boolean;
   next: string | null;
 };

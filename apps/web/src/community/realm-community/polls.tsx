@@ -8,8 +8,10 @@ import {
   PaginationLink,
   PaginationNext,
 } from '@rezics/ui/shadcn/pagination';
+import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
+import { Input } from '@rezics/ui/shadcn/input';
 import { cn } from '@rezics/ui/utils';
-import { useEffect, useId, useSyncExternalStore, type MouseEvent } from 'react';
+import { useEffect, useId, useState, useSyncExternalStore, type MouseEvent } from 'react';
 import type { OperationAdmission } from '../../kernel/exposure';
 import { viewerExposureLifetime, viewerExposureQuery } from '../../kernel/viewer-exposure';
 import { m } from '../../paraglide/messages.js';
@@ -17,9 +19,14 @@ import { getLocale } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
 import { threadLocation } from '../../threads/thread-href';
 import { useRealmPageLifetime } from '../realm-page-lifetime';
-import { pollDirectoryHref, pollDirectoryReturnHref, pollDirectorySearch } from './polls-address';
+import {
+  pollDirectoryHref,
+  pollDirectoryReturnHref,
+  pollDirectorySearch,
+  type PollDirectorySearch,
+} from './polls-address';
 import { currentPollDirectoryViewer } from './polls-admission';
-import type { PollDirectoryResult } from './polls-server';
+import type { PollDirectoryPage, PollDirectoryResult } from './polls-server';
 import { realmVisit } from './views';
 
 const statuses = ['open', 'closed'] as const;
@@ -109,8 +116,24 @@ export function RealmCommunityPolls({
           : !directory.data
             ? { state: 'loading' }
             : directory.data;
+  // Re-read the admitted window at a deadline. Only the server moves a poll to Closed.
+  const openPage = view.state === 'ready' && status === 'open' ? view.page : undefined;
+  const { refetch, dataUpdatedAt } = directory;
+  useEffect(() => {
+    if (!openPage) return;
+    const next = Math.min(...openPage.items.map(closingTime).filter((time) => time > dataUpdatedAt));
+    if (!Number.isFinite(next)) return;
+    let timer: ReturnType<typeof setTimeout>;
+    function schedule() {
+      const remaining = next + 250 - Date.now();
+      if (remaining > 0) timer = setTimeout(schedule, Math.min(remaining, 2_147_483_647));
+      else void refetch({ cancelRefetch: false });
+    }
+    schedule();
+    return () => clearTimeout(timer);
+  }, [openPage, refetch, dataUpdatedAt]);
+
   const heading = useId();
-  const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
   const navigate = useNavigate();
   const href = pollDirectoryHref(path, { status });
   function resultIsCurrent() {
@@ -141,7 +164,7 @@ export function RealmCommunityPolls({
           {m.realm_view_polls()}
         </h2>
         {authorized && view.state !== 'denied' ? (
-          <nav aria-label={m.realm_polls_status()} className="flex gap-1">
+          <nav aria-label={m.realm_polls_status()} className="flex flex-wrap gap-1">
             {statuses.map((filter) => (
               <a
                 key={filter}
@@ -156,6 +179,19 @@ export function RealmCommunityPolls({
                 {statusLabel(filter)}
               </a>
             ))}
+            {view.state === 'ready' ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={directory.isFetching}
+                onClick={() => {
+                  if (resultIsCurrent()) void refetch();
+                }}
+              >
+                {m.thread_poll_refresh()}
+              </Button>
+            ) : null}
           </nav>
         ) : null}
       </header>
@@ -163,42 +199,17 @@ export function RealmCommunityPolls({
       {view.state === 'ready' ? (
         <>
           {view.page.items.length ? (
-            <ul role="list" className="divide-y divide-border">
-              {view.page.items.map((poll) => (
-                <li key={poll.threadId} className="min-w-0 space-y-1 py-3 first:pt-0">
-                  <h3 className="text-base font-semibold [overflow-wrap:anywhere]">
-                    <a
-                      href={threadLocation(
-                        locale,
-                        { id: poll.threadId, title: poll.title },
-                        undefined,
-                        undefined,
-                        undefined,
-                        undefined,
-                        pollDirectoryReturnHref(locale, realmId, search),
-                      )}
-                      className="inline-flex min-h-8 items-center rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11"
-                      onClick={(event) => {
-                        if (!resultIsCurrent()) event.preventDefault();
-                      }}
-                    >
-                      {poll.question}
-                    </a>
-                  </h3>
-                  {poll.title && poll.title !== poll.question ? (
-                    <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{poll.title}</p>
-                  ) : null}
-                  {poll.state === 'open' && poll.closesAt ? (
-                    <p className="text-sm text-muted-foreground">
-                      {m.thread_poll_closes_at({ time: dates.format(new Date(poll.closesAt)) })}
-                    </p>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
+            <PollRows
+              key={JSON.stringify(queryKey)}
+              items={view.page.items}
+              search={search}
+              locale={locale}
+              realmId={realmId}
+              resultIsCurrent={resultIsCurrent}
+            />
           ) : (
             <p role="status" className="text-sm text-muted-foreground">
-              {m.realm_polls_empty()}
+              {cursor || view.page.next ? m.realm_polls_page_empty() : m.realm_polls_empty()}
             </p>
           )}
           {cursor || view.page.next ? (
@@ -258,4 +269,98 @@ export function RealmCommunityPolls({
       )}
     </section>
   );
+}
+
+function PollRows({
+  items,
+  search,
+  locale,
+  realmId,
+  resultIsCurrent,
+}: {
+  items: PollDirectoryPage['items'];
+  search: PollDirectorySearch;
+  locale: string;
+  realmId: string;
+  resultIsCurrent: () => boolean;
+}) {
+  const id = useId();
+  const [filter, setFilter] = useState('');
+  const dates = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
+  const fold = (value: string) => value.normalize('NFC').toLocaleLowerCase(locale);
+  const term = fold(filter.trim());
+  const matches = items.filter((poll) => fold(poll.question).includes(term) || fold(poll.title ?? '').includes(term));
+  const timed = search.status === 'open' && matches.some((poll) => poll.closesAt);
+  if (timed) matches.sort((a, b) => closingTime(a) - closingTime(b));
+
+  return (
+    <>
+      <Field>
+        <FieldLabel htmlFor={id}>{m.realm_polls_filter_page()}</FieldLabel>
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            id={id}
+            type="search"
+            autoComplete="off"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+            className="min-w-0 flex-1"
+          />
+          {filter ? (
+            <Button type="button" variant="outline" size="sm" onClick={() => setFilter('')}>
+              {m.board_discussion_reset()}
+            </Button>
+          ) : null}
+        </div>
+      </Field>
+      {timed && matches.length > 1 ? (
+        <p className="text-sm text-muted-foreground">{m.realm_polls_soonest()}</p>
+      ) : null}
+      {matches.length ? (
+        <ul role="list" className="divide-y divide-border">
+          {matches.map((poll) => (
+            <li key={poll.threadId} className="min-w-0 space-y-1 py-3 first:pt-0">
+              <h3 className="text-base font-semibold [overflow-wrap:anywhere]">
+                <a
+                  href={threadLocation(
+                    locale,
+                    { id: poll.threadId, title: poll.title },
+                    undefined,
+                    undefined,
+                    undefined,
+                    undefined,
+                    pollDirectoryReturnHref(locale, realmId, search),
+                  )}
+                  className="inline-flex min-h-8 items-center rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11"
+                  onClick={(event) => {
+                    if (!resultIsCurrent()) event.preventDefault();
+                  }}
+                >
+                  {poll.question}
+                </a>
+              </h3>
+              {poll.title && poll.title !== poll.question ? (
+                <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{poll.title}</p>
+              ) : null}
+              {poll.state === 'open' ? (
+                <p className="text-sm text-muted-foreground">
+                  {poll.closesAt
+                    ? m.thread_poll_closes_at({ time: dates.format(new Date(poll.closesAt)) })
+                    : m.realm_polls_no_deadline()}
+                </p>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.realm_polls_no_matches()}
+        </p>
+      )}
+    </>
+  );
+}
+
+function closingTime(poll: PollDirectoryPage['items'][number]) {
+  return poll.closesAt ? Date.parse(poll.closesAt) : Infinity;
 }
