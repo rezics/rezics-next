@@ -298,6 +298,7 @@
   "album_tracks_unavailable": "專輯的這一頁無法使用。請再試一次這一頁。",
   "album_tracks_unconfigured": "曲目或發行詳情無法使用。並未假定曲目列表。",
   "album_tracks_withheld": "此專輯或成員關係未向你揭露。",
+  "arc_activate_withdraw_opening": "這會撤下目前的目錄，開篇的公開設定維持不變。",
   "arc_author_compare_excerpt": "可見內文中的第一處變更",
   "arc_author_compare_subject_order": "主題引用的順序已變更。",
   "arc_author_compare_subjects": "主題引用 · 新增 {added} 個，移除 {removed} 個",

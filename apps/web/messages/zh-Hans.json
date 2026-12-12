@@ -298,6 +298,7 @@
   "album_tracks_unavailable": "专辑的此页不可用。请重试此页。",
   "album_tracks_unconfigured": "曲目或发行详情不可用。并未假定存在曲目列表。",
   "album_tracks_withheld": "此专辑或成员关系未向你披露。",
+  "arc_activate_withdraw_opening": "这会撤下当前目录，开篇的公开设置保持不变。",
   "arc_author_compare_excerpt": "可见正文中的首处改动",
   "arc_author_compare_subject_order": "主题引用的顺序已更改。",
   "arc_author_compare_subjects": "主题引用 · 新增 {added} 个，移除 {removed} 个",

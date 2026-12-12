@@ -298,6 +298,7 @@
   "album_tracks_unavailable": "This page of the album is unavailable. Try this page again.",
   "album_tracks_unconfigured": "Track or release details are unavailable. No track list has been assumed.",
   "album_tracks_withheld": "This album or membership is not disclosed to you.",
+  "arc_activate_withdraw_opening": "This withdraws the current table of contents. The opening keeps its current visibility.",
   "arc_author_compare_excerpt": "First change in visible text",
   "arc_author_compare_subject_order": "The order of Subject references changed.",
   "arc_author_compare_subjects": "Subject references · {added} added, {removed} removed",

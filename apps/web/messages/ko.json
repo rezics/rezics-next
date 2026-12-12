@@ -298,6 +298,7 @@
   "album_tracks_unavailable": "이 앨범 페이지를 사용할 수 없습니다. 이 페이지를 다시 시도하세요.",
   "album_tracks_unconfigured": "트랙 또는 발매 정보를 사용할 수 없습니다. 트랙 목록은 가정하지 않았습니다.",
   "album_tracks_withheld": "이 앨범 또는 소속은 회원님에게 공개되지 않습니다.",
+  "arc_activate_withdraw_opening": "현재 목차를 내립니다. 머리말의 공개 설정은 그대로 유지됩니다.",
   "arc_author_compare_excerpt": "표시되는 본문에서 처음 바뀐 부분",
   "arc_author_compare_subject_order": "주제 참조 순서가 바뀌었습니다.",
   "arc_author_compare_subjects": "주제 참조 · {added}개 추가, {removed}개 삭제",
