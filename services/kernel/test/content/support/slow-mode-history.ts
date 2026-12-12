@@ -29,4 +29,3 @@ export async function seedSlowPermits(database: GrowthDatabase, count: number, p
     [board.route, board.board_id, actorKeys, commandKeys, requestDigests],
   );
 }
-

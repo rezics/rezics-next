@@ -4650,7 +4650,10 @@ Concealed or unknown sources return 404. An admitted missing watch state returns
 - **Growth check:** `board-watch-page-journey.test.ts` independently grows unrelated account watches, Board
   subscribers, tombstones/rewatches, publications and Access/Accounts history at 256/1024/4096. It asserts the
   initial/final Board and selected-watch reads, nested Access preparations/evaluations, retained DTO, copy and
-  serialized bytes, and indexed physical work. Its measured result is deferred to integrated acceptance.
+  serialized bytes, and indexed physical work. The Access and Accounts fixture makes 15 indexed account
+  lookups and 136 indexed grant lookups (36 candidate and 100 final formula probes). The growth check counts
+  actual PostgreSQL index loops at each scale before allowing one additional level per descent. This allowance
+  applies only to that fixture's logarithmic block series. The row, statement and byte bounds stay constant.
 
 Publication watch PUT sets an explicit `watching` boolean with `expectedRevision`. Management requires
 `kind=thread|publication`, and an unavailable row retains only its personal removal identity and subscription metadata.
