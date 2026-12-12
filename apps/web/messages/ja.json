@@ -9719,6 +9719,7 @@
   "own_media_intro": "アップロードしたメディアと、それを開ける場所です。ファイルが利用できても、取得または使用されたわけではありません。",
   "own_media_kind_avatar": "アカウント画像",
   "own_media_kind_cover": "インポートした表紙",
+  "rw_copies_knowledge_image": "ナレッジ文書の画像",
   "own_media_kind_post_image": "投稿画像",
   "own_media_kind_realm_banner": "Realm バナー",
   "own_media_kind_realm_icon": "Realm アイコン",

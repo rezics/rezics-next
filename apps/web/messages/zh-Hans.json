@@ -9742,6 +9742,7 @@
   "own_media_intro": "你上传的媒体，以及可以打开它的位置。文件可用，并不表示已被认领或使用。",
   "own_media_kind_avatar": "账号头像",
   "own_media_kind_cover": "导入的封面",
+  "rw_copies_knowledge_image": "知识文档图片",
   "own_media_kind_post_image": "帖子图片",
   "own_media_kind_realm_banner": "Realm 横幅",
   "own_media_kind_realm_icon": "Realm 图标",
