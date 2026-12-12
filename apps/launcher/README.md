@@ -115,7 +115,9 @@ entry uses in-memory Minecraft credentials. Another host embedding the API can s
 port. Running games and showing Overlay require their normal operating-system facilities. The command writes URLs
 to stderr for the caller to open where needed.
 
-The desktop opens local games with or without a Subject link. **REZICS online** opens the Web Library.
+The desktop opens local games with or without a Subject link. In **REZICS online**, use a
+[named device session](../../docs/launcher/rezics-shelf.md) or open the Web Library. Protected sign-in
+storage is optional. The command line never reads the desktop credential.
 An agent can use available, authorized REZICS CLI or MCP operations for online work and pass selected Subject
 IDs to the local host. Those REZICS clients are provisioned independently of Launcher.
 For a local batch, start with `discover-vn` or `list-installed`. Query REZICS for ambiguous titles or records,
@@ -131,8 +133,7 @@ an optional `installedOnly` boolean. Kernel must expose Personal Library and Rea
 sign in, enter the code and verify the displayed account and permissions before deciding whether to approve.
 The account needs a platform grant for Launcher device authorization. The command keeps its short-lived credential
 in memory for the read and handles cancellation with Ctrl+C. When you need to revoke the session through Auth,
-append `--revoke` after the query file. Revocation advances the account's authentication floor and can invalidate
-other active API tokens for that account.
+append `--revoke` after the query file. This revokes the session for that read. Other devices retain their access.
 For the development stack, set `REZICS_AUTH_URL` and `REZICS_CATALOG_URL` to the issuer and Kernel loopback HTTP origins.
 
 For `read-library`, supply a short-lived bearer credential with `library_entry:list` and `progress_session:list`

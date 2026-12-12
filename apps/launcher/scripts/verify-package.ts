@@ -80,7 +80,7 @@ async function boot(first: boolean) {
       assert.equal(await page.getByText(/mock account/i).count(), 0);
       await capture('first-launch');
       await context.setOffline(false);
-      await page.getByText('Sign-in opens your REZICS library in your browser.', { exact: true }).waitFor();
+      await page.getByText('Choose permissions, then approve this device in your browser.', { exact: true }).waitFor();
       assert.equal(await button('Sign in to REZICS').isEnabled(), true);
       await context.setOffline(true);
       await page.getByText('No connection. You can still use your local library.', { exact: true }).waitFor();

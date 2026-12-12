@@ -1,0 +1,49 @@
+import type { LAUNCHER_DEVICE_SCOPES } from '@rezics/auth-contract';
+
+export const devicePermissions = [
+  { label: 'Read Library shelves and progress', scopes: ['library_entry:list', 'progress_session:list'] },
+  { label: 'Read online collections', scopes: ['collection:read', 'subject:read'] },
+  { label: 'Read Launcher settings, profiles and journals', scopes: ['app_data:read'] },
+  { label: 'Save or remove Launcher data', scopes: ['app_data:write'] },
+  { label: 'Read private saves and worlds', scopes: ['private_file:read'] },
+  { label: 'Upload or remove private saves and worlds', scopes: ['private_file:write'] },
+  { label: 'Read Footprints', scopes: ['footprint:read'] },
+  { label: 'Write Footprints', scopes: ['footprint:write'] },
+  { label: 'Read Library entries and sessions', scopes: ['library_entry:read', 'progress_session:read'] },
+  {
+    label: 'Update Library entries',
+    scopes: ['library_entry:update'],
+  },
+  { label: 'Record and update progress', scopes: ['progress_session:create', 'progress_session:update'] },
+  { label: 'Rate games', scopes: ['rating:vote'] },
+  { label: 'Report extension releases', scopes: ['launcher:report'] },
+] as const satisfies readonly { label: string; scopes: readonly (typeof LAUNCHER_DEVICE_SCOPES)[number][] }[];
+
+export type DeviceRequest = { name: string; remember: boolean; scopes: string[] };
+
+export type DeviceState = {
+  account?: { id: string; name: string; scopes: string[]; remembered: boolean };
+  offer?: { userCode: string; verificationUri: string };
+  connected: boolean;
+  warning?: string;
+  blocked?: true;
+};
+
+export interface RezicsDeviceApi {
+  readRezicsDevice(): Promise<DeviceState>;
+  setRezicsConnected(connected: boolean): Promise<void>;
+  signInRezicsDevice(id: string, request: DeviceRequest): Promise<void>;
+  openRezicsVerification(id: string): Promise<void>;
+  cancelRezicsSignIn(id: string): Promise<void>;
+  signOutRezicsDevice(revoke: boolean): Promise<void>;
+  onRezicsDeviceChanged(listener: () => void): () => void;
+}
+
+export const deviceCommands = [
+  'readRezicsDevice',
+  'setRezicsConnected',
+  'signInRezicsDevice',
+  'openRezicsVerification',
+  'cancelRezicsSignIn',
+  'signOutRezicsDevice',
+] as const satisfies readonly (keyof RezicsDeviceApi)[];

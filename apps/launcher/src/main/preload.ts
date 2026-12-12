@@ -14,6 +14,7 @@ import {
   overlayStatusChannel,
   packageInstallProgressChannel,
   releaseActivationChannel,
+  rezicsDeviceChannel,
   rpcChannel,
   saveHistoryChangedChannel,
   sessionChannel,
@@ -37,6 +38,11 @@ const commands = Object.fromEntries(
 
 const api: DesktopApi = {
   ...commands,
+  onRezicsDeviceChanged(listener) {
+    const receive = () => listener();
+    ipcRenderer.on(rezicsDeviceChannel, receive);
+    return () => ipcRenderer.removeListener(rezicsDeviceChannel, receive);
+  },
   onSession: (listener) => {
     const receive = (_event: Electron.IpcRendererEvent, value: Parameters<typeof listener>[0]) => listener(value);
     ipcRenderer.on(sessionChannel, receive);

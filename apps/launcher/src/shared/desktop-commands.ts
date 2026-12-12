@@ -1,10 +1,12 @@
 import { bundledPluginManifests, type BundledPluginId } from '@rezics/launcher-contract';
+import { deviceCommands } from './rezics-device';
 import type { DesktopApi, DesktopRpc } from './desktop';
 
 export const hostDesktopCommands = [
   'readGameLibrary',
   'scanGameFolder',
   'scanSteamCovers',
+  ...deviceCommands,
   'beginRezicsShelf',
   'finishRezicsShelf',
   'openRezicsShelfVerification',

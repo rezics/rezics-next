@@ -3,6 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowRight, ExternalLink, ShieldCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { RezicsShelfApi, ShelfFailure, ShelfKind, ShelfOffer, ShelfPage } from '../shared/rezics-shelf';
+import { useDeviceAccount } from './launcher-mode';
 import { Failure, Pending, useAction } from './actions';
 
 const shelves = { 'video-games': 'Video games', 'visual-novels': 'Visual novels' } as const;
@@ -18,7 +19,7 @@ const messages: Record<ShelfFailure['status'], string> = {
   unavailable: 'Could not read the REZICS shelf. Check your connection and try again.',
   cancelled: 'The shelf request was cancelled.',
 };
-type View = { status: 'idle' | 'starting' } | ShelfFailure | (ShelfOffer & { request: string }) | ShelfPage;
+type View = { status: 'idle' | 'starting' | 'reading' } | ShelfFailure | (ShelfOffer & { request: string }) | ShelfPage;
 
 function Verification({ api, request, offer }: { api: RezicsShelfApi; request: string; offer: ShelfOffer }) {
   const browser = useAction();
@@ -160,11 +161,12 @@ export function RezicsShelf({
   instances: readonly Instance[];
   openGame: (instance: Instance) => void;
 }) {
+  const accountId = useDeviceAccount();
   const [kind, setKind] = useState<ShelfKind>('video-games');
   const [view, setView] = useState<View>({ status: 'idle' });
   const [cancelError, setCancelError] = useState<string>();
   const request = useRef<{ id: string; pending: boolean } | undefined>(undefined);
-  const pending = view.status === 'starting' || view.status === 'waiting';
+  const pending = view.status === 'starting' || view.status === 'reading' || view.status === 'waiting';
 
   useEffect(
     () => () => {
@@ -199,11 +201,11 @@ export function RezicsShelf({
           ? await api.beginRezicsShelf(operation.id, kind, previous.id)
           : await api.beginRezicsShelf(operation.id, kind);
       if (request.current !== operation) return;
-      if (offer.status !== 'waiting') {
+      if (offer.status !== 'waiting' && offer.status !== 'reading') {
         setView(offer);
         return;
       }
-      setView({ ...offer, request: operation.id });
+      setView(offer.status === 'waiting' ? { ...offer, request: operation.id } : offer);
       const result = await api.finishRezicsShelf(operation.id);
       if (request.current === operation) setView(result);
     } catch {
@@ -223,8 +225,10 @@ export function RezicsShelf({
           <ShieldCheck aria-hidden="true" size={18} /> Read a Library shelf
         </h2>
         <p className="muted">
-          Approve one page at a time in your browser. Launcher requests read access to Library and reading progress. It
-          matches linked games locally. Leaving this page clears the results.
+          {accountId
+            ? 'Use this device’s Library and progress permissions to read each page.'
+            : 'Approve one page at a time in your browser. Launcher requests read access to Library and reading progress.'}{' '}
+          Linked games are matched locally. Leaving this page clears the results.
         </p>
       </div>
       <div className="actions" role="group" aria-label="Choose a shelf">
@@ -246,14 +250,25 @@ export function RezicsShelf({
           </Button>
         ))}
       </div>
-      {view.status === 'starting' && <Pending>Requesting a device code…</Pending>}
+      {view.status === 'starting' && <Pending>{accountId ? 'Opening shelf…' : 'Requesting a device code…'}</Pending>}
+      {view.status === 'reading' && <Pending>Reading shelf…</Pending>}
       {view.status === 'waiting' && <Verification api={api} request={view.request} offer={view} />}
       {view.status === 'ready' && (
         <Results page={view} instances={instances} openGame={openGame} next={() => void read(true)} />
       )}
-      {view.status !== 'idle' && view.status !== 'starting' && view.status !== 'waiting' && view.status !== 'ready' && (
-        <Failure error={messages[view.status]} />
-      )}
+      {view.status !== 'idle' &&
+        view.status !== 'starting' &&
+        view.status !== 'reading' &&
+        view.status !== 'waiting' &&
+        view.status !== 'ready' && (
+          <Failure
+            error={
+              accountId && view.status === 'authorization-required'
+                ? 'Review your device access. Sign in again with Library and progress permissions.'
+                : messages[view.status]
+            }
+          />
+        )}
       <Failure error={cancelError} />
       <div className="actions">
         {pending ? (
@@ -263,7 +278,7 @@ export function RezicsShelf({
         ) : (
           <>
             <Button variant={view.status === 'ready' ? 'outline' : 'default'} onClick={() => void read()}>
-              {view.status === 'ready' ? 'Request first page' : 'Request access'}
+              {view.status === 'ready' ? 'Request first page' : accountId ? 'Read shelf' : 'Request access'}
             </Button>
             {view.status === 'ready' && (
               <Button variant="ghost" onClick={clear}>

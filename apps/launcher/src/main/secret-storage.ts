@@ -7,10 +7,10 @@ type AsyncStorage = Pick<
 >;
 
 const linuxBackends = new Set(['gnome_libsecret', 'kwallet', 'kwallet5', 'kwallet6']);
-const unavailable = 'Protected Minecraft storage is unavailable.';
+const unavailable = 'Protected account storage is unavailable.';
 
-// Constructed after app readiness. Delay OS key access until Minecraft accounts are first requested.
-export function minecraftSecretStorage(storage: AsyncStorage, platform = process.platform) {
+// Constructed after app readiness. Delay OS key access until protected accounts are requested.
+export function desktopSecretStorage(storage: AsyncStorage, platform = process.platform) {
   function supported() {
     return (
       platform === 'win32' ||
@@ -32,7 +32,7 @@ export function minecraftSecretStorage(storage: AsyncStorage, platform = process
     async isAvailable() {
       try {
         if (!(await storage.isAsyncEncryptionAvailable()) || !supported()) return false;
-        return platform !== 'linux' || protectedBytes(await storage.encryptStringAsync('Minecraft storage check'));
+        return platform !== 'linux' || protectedBytes(await storage.encryptStringAsync('Protected storage check'));
       } catch {
         return false;
       }

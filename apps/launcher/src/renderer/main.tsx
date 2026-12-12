@@ -41,7 +41,7 @@ import { ConfirmAction } from './confirm-action';
 import { ImportGame } from './create-instance';
 import { GameIcon, instanceMetadata } from './installed-games';
 import { GameArt } from './library-covers';
-import { LauncherMode, useOfflineMode } from './launcher-mode';
+import { LauncherMode, useDeviceAccount, useOfflineMode } from './launcher-mode';
 import { OverlayControls, OverlayPreferencePanel } from './overlay-controls';
 import { OpenSourceGames, Packages } from './packages';
 import { ReleaseActivation } from './release-activation';
@@ -78,6 +78,7 @@ type View =
 
 function Launcher({ account }: { account: ReactNode }) {
   const offline = useOfflineMode();
+  const accountId = useDeviceAccount();
   const [view, setView] = useState<View>({ type: 'installed' });
   const [paletteOpen, setPaletteOpen] = useState(false);
   if (offline && (view.type === 'library' || view.type === 'open-source')) setView({ type: 'installed' });
@@ -394,7 +395,12 @@ function Launcher({ account }: { account: ReactNode }) {
               <Button className="self-start" variant="outline" onClick={() => setView({ type: 'open-source' })}>
                 Open-source games
               </Button>
-              <p className="muted">Your browser handles sign-in and online collections separately from this device.</p>
+              {accountId && (
+                <p className="wrap-anywhere">
+                  Device account <bdi>{accountId}</bdi>
+                </p>
+              )}
+              <p className="muted">Your browser can use a different account from Launcher.</p>
               <Button
                 className="self-start"
                 disabled={libraryAction.pending}
@@ -403,7 +409,7 @@ function Launcher({ account }: { account: ReactNode }) {
                 Open REZICS Library <ExternalLink aria-hidden="true" data-icon="inline-end" />
               </Button>
               <Failure error={libraryAction.error} />
-              <RezicsShelf api={api} instances={instances} openGame={openGame} />
+              <RezicsShelf key={accountId} api={api} instances={instances} openGame={openGame} />
             </OnlineSurface>
           </div>
         ) : view.type === 'open-source' ? (
@@ -829,7 +835,7 @@ export function LauncherApp({ development }: { development: boolean }) {
       {window.launcher ? (
         <LoadingFeedbackProvider label="Loading">
           <AppearanceProvider>
-            <LauncherMode api={window.launcher} development={development}>
+            <LauncherMode api={window.launcher} device={window.launcher} development={development}>
               {(account) => <Launcher account={account} />}
             </LauncherMode>
           </AppearanceProvider>

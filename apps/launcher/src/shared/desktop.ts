@@ -76,6 +76,7 @@ export type OverlayStatus =
     ));
 
 import type { MarketplaceApi } from './marketplace';
+import type { RezicsDeviceApi } from './rezics-device';
 import type { RezicsShelfApi } from './rezics-shelf';
 import type { MinecraftContentDesktopApi } from '@rezics/launcher-contract';
 import type { MinecraftModelsDesktopApi } from '@rezics/launcher-contract';
@@ -85,6 +86,7 @@ import type { LibraryDesktopApi, LibraryImportDesktopApi, MinecraftFolderDesktop
 
 export type DesktopApi = WorkbenchDesktopApi &
   MarketplaceApi &
+  RezicsDeviceApi &
   RezicsShelfApi &
   LibraryDesktopApi &
   MinecraftJarDesktopApi &
@@ -226,6 +228,7 @@ export type DesktopApi = WorkbenchDesktopApi &
 
 export type DesktopRpc = Omit<
   DesktopApi,
+  | 'onRezicsDeviceChanged'
   | 'onSession'
   | 'onOverlayStatus'
   | 'onOverlayPreferences'
@@ -243,6 +246,7 @@ export type DesktopRpc = Omit<
 >;
 export type RpcResult<T> = { ok: true; value: T } | { ok: false; error: string };
 export const rpcChannel = 'rezics-launcher:call';
+export const rezicsDeviceChannel = 'rezics-launcher:device';
 export const sessionChannel = 'rezics-launcher:session';
 export const overlayStatusChannel = 'rezics-launcher:overlay-status';
 export const overlayPreferencesChannel = 'rezics-launcher:overlay-preferences';
