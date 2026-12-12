@@ -17,11 +17,19 @@ test('public destinations do not depend on management and private sections fail 
   expect(managementSearch({})).toEqual({});
   expect(managementSearch({ section: ['bans', 'appearance'] })).toEqual({ section: 'invalid' });
   expect(managementSearch({ section: 'appearance', manage: 'true' })).toEqual({ section: 'appearance' });
-  expect(permittedSections(noAccess, true)).toEqual([]);
-  expect(permittedSections({ ...noAccess, reports: true }, true)).toEqual(['overview', 'moderation']);
-  expect(permittedSections({ ...noAccess, discussions: true }, true)).toEqual(['overview', 'moderation']);
-  expect(permittedSections({ ...noAccess, bans: true }, true)).toEqual(['overview', 'bans']);
-  expect(permittedSections({ ...noAccess, manage: true }, false)).toEqual([
+  expect(permittedSections({ ...noAccess, manage: true }, true, false)).toEqual([
+    'overview',
+    'community',
+    'schedule',
+    'settings',
+    'appearance',
+    'lifecycle',
+  ]);
+  expect(permittedSections(noAccess, true, true)).toEqual([]);
+  expect(permittedSections({ ...noAccess, reports: true }, true, true)).toEqual(['overview', 'moderation']);
+  expect(permittedSections({ ...noAccess, discussions: true }, true, true)).toEqual(['overview', 'moderation']);
+  expect(permittedSections({ ...noAccess, bans: true }, true, true)).toEqual(['overview', 'bans']);
+  expect(permittedSections({ ...noAccess, manage: true }, false, true)).toEqual([
     'overview',
     'community',
     'publishing',

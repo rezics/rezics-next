@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import { act, createContext, useContext, useSyncExternalStore, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import type { NativeRealmHomeOperations, NativeRealmHomePage } from '../src/community/realm-home-native';
+import type { FollowControlProps } from '../src/library/follow-control';
 import type { RealmJoinAdvice } from '../src/community/native-operations';
 import type { RealmPageData } from '../src/community/realm-page-model';
 import { createKernelClient } from '@rezics/client';
@@ -831,6 +832,47 @@ test('publication retry reuses the sparse cursor and leaves category continuatio
   expect(calls.at(-1)).toBe('publications:characters-one');
   await settle(() => publicationButton().click());
   expect(calls.at(-1)).toBe('publications:publications-two');
+});
+
+test('a social Realm keeps the feed and management without mounting catalogue or category reads', async () => {
+  const configured = fixture(0, 'member', { manage: true });
+  const social: NativeRealmHomePage = {
+    ...configured,
+    realm: { ...configured.realm, contextId: null },
+    presentation: { ...configured.presentation, contextId: null },
+    publications: { items: [], next: null },
+    discussions: { state: 'current', complete: true, pinRevision: '0', threads: [] },
+  };
+  const source = { ...operations, home: async () => ({ status: 200, data: social }) };
+  const path = '/en/realms/by-address/realm';
+  for (const suffix of [
+    '',
+    '?view=categories',
+    '?view=catalogue',
+    '?view=publications',
+    '?node=characters&cursor=stale',
+  ]) {
+    router.history.push(path + suffix);
+    await router.load();
+    const page = await readNativeRealmHome(source, input);
+    await paint(page, source, undefined, true);
+    if (!suffix) {
+      expect(host.querySelector('[data-slot="realm-discussion-feed"]')).not.toBeNull();
+      expect(host.querySelector(`a[href*="/discussions/new/${id(1)}"]`)).not.toBeNull();
+      expect(host.querySelector('[data-entry="overview"]')).not.toBeNull();
+    } else {
+      expect(host.textContent).toContain(m.realm_catalogue_not_configured());
+      expect(host.querySelector('a[href*="section=settings"]')).not.toBeNull();
+    }
+    expect(
+      host.querySelector('a[href*="view=categories"], a[href*="view=publications"], a[href*="view=catalogue"]'),
+    ).toBeNull();
+    expect(
+      host.querySelector('#realm-published-heading, #realm-catalogue-works, #realm-characters-heading'),
+    ).toBeNull();
+  }
+  expect(calls).toEqual([]);
+  expect(new Set(followTargets)).toEqual(new Set([id(1)]));
 });
 
 test('Characters continue through a sparse category page and open Discussion with the supplying window as the return', async () => {

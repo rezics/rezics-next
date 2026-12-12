@@ -181,16 +181,19 @@ test('the review deep link targets the current action without exposing an unavai
   client.clear();
 });
 
-describe('Companion Subject views retain the complete supplied title, original title, view heading and native continuation at phone width without changing view navigation, action gates or Library placement.', () => {
+describe('Companion Subject views retain the complete supplied title, original title, view heading and native continuation at phone width with secondary navigation, gated actions and Library access.', () => {
   test('the mounted frame keeps all identity text, languages, metadata and the actual view heading', async () => {
     const { html, frame, base } = await mount();
     const header = region(html, 'header', 'subject-header');
     expect(header).toMatch(/<a[^>]*lang="de"/);
-    expect(header).toContain(`${escaped(translated)}</a>`);
-    expect(header).toContain(escaped(original));
-    expect(header).toMatch(/<span lang="ja"/);
-    expect(header).toContain('Book');
-    expect(header).toContain(frame.date!);
+    expect(header).toContain(`${escaped(translated)}</span></a>`);
+    const tools = region(html, 'details', 'subject-tools');
+    expect(header).toContain('line-clamp-2');
+    expect(header).not.toContain(escaped(original));
+    expect(tools).toContain(escaped(original));
+    expect(tools).toMatch(/<span lang="ja"/);
+    expect(tools).toContain('Book');
+    expect(tools).toContain(frame.date!);
     expect(hrefs(header)).toContain(base);
     expect(header).not.toContain('<h1');
     expect(html.match(/<h1\b/g)).toHaveLength(1);
@@ -217,9 +220,10 @@ describe('Companion Subject views retain the complete supplied title, original t
       `/auth/sign-in?return_to=${encodeURIComponent(contextHref(`${base}/credits`, qualifiedRealm))}`,
     );
     expect(hrefs(region(html, 'nav', 'page-context'))).toEqual([`/en/realms/${qualifiedRealm}`, `${base}/credits`]);
-    expect(html.indexOf('data-slot="subject-header"')).toBeLessThan(html.indexOf('data-slot="subject-library"'));
-    expect(html.indexOf('data-slot="subject-library"')).toBeLessThan(html.indexOf('data-slot="view-tabs"'));
-    expect(html.indexOf('data-slot="view-tabs"')).toBeLessThan(html.indexOf('<h1'));
+    expect(html.indexOf('data-slot="subject-header"')).toBeLessThan(html.indexOf('data-slot="subject-tools"'));
+    expect(html.indexOf('data-slot="subject-tools"')).toBeLessThan(html.indexOf('data-slot="view-tabs"'));
+    expect(html.indexOf('data-slot="view-tabs"')).toBeLessThan(html.indexOf('data-slot="subject-library"'));
+    expect(html.indexOf('data-slot="subject-library"')).toBeLessThan(html.indexOf('<h1'));
     expect(html).not.toContain('data-slot="subject-contribute"');
     expect(hrefs(html)).toContain(`/auth/sign-in?return_to=${encodeURIComponent(`/en/subjects/${frame.id}/reviews`)}`);
   });
@@ -320,7 +324,7 @@ describe('Companion Subject views retain the complete supplied title, original t
   test('missing cover and label use the disclosed fallback without adding an original title or exposing the id as text', async () => {
     const { html, base } = await mount({ missing: true, session: 'unavailable', realm: qualifiedRealm });
     const header = region(html, 'header', 'subject-header');
-    expect(header).toContain(`${escaped(m.subject_value_unlabelled({}, { locale: 'en' }))}</a>`);
+    expect(header).toContain(`${escaped(m.subject_value_unlabelled({}, { locale: 'en' }))}</span></a>`);
     expect(header).toContain('data-state="placeholder"');
     expect(header).not.toContain('lang="ja"');
     expect(header).not.toContain(original);

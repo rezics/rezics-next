@@ -1,3 +1,4 @@
+import { catalogueContext, realmContinuity } from './helpers/realm-continuity';
 import { afterAll, afterEach, expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act } from 'react';
@@ -53,6 +54,7 @@ const added = (_kind: string, id = 'new-entry') => ({
 const page: RealmPageData = {
   realm: {
     id: 'realm',
+    continuity: realmContinuity('realm', catalogueContext),
     title: 'Realm',
     summary: '',
     visibility: 'public',

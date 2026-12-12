@@ -1113,7 +1113,7 @@ function mountKernel(dependencies: KernelDependencies): Kernel {
           category.realmId,
           { deadline },
         );
-        return realm
+        return realm && realm.contextId !== null
           ? {
               id: category.id,
               realmId: realm.realmId,

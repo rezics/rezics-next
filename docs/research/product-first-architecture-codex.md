@@ -1,8 +1,9 @@
 # Can a workshop skip the encyclopedia and a novelist skip the forum?
 
 Open research for the [module owners](../architecture.md#modules-and-boundaries). The observations below
-use revision `b036a26712fefa1a356dba411999103b184a6ce6`. The proposed changes need product decisions.
-The current [release scope](../scope.md) and owner contracts still apply.
+describe revision `b036a26712fefa1a356dba411999103b184a6ce6`. For current behavior see
+[Realm setup](../../services/kernel/src/community/README.md#realm-setup-and-settings),
+[Content and communities](../goals/content.md) and the [release scope](../scope.md).
 
 **Change two product boundaries first.** Let people start a community without selecting an encyclopedia
 view. Let authors save and publish an original book without creating a discussion. Keep adoption of a
@@ -61,7 +62,7 @@ workshop, admit a writer, moderate a reply, remove membership and reopen the sav
 shared entry, revoke its source and detach just one adoption. Reject any leaked label, stale reply,
 changed second group or broken recovery.
 
-**Separate correctness risk.** The [ban result](../../services/kernel/src/community/membership.ts#L915)
+**Separate correctness risk at the studied revision.** The [ban result](../../services/kernel/src/community/membership.ts#L915)
 supplies a publication transaction but omits the Realm ID expected by the
 [release callback](../../services/kernel/src/access/membership-work.ts#L246). Passing that value to the
 [follow cleanup guard](../../services/kernel/src/library/follows.ts#L109) failed in a pinned function probe.

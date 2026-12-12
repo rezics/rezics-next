@@ -1,5 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -19,6 +20,7 @@ import {
 import {
   applySetupResult,
   setupAttempt,
+  setupMetadataChanges,
   retainSetupAttempt,
   type SetupSnapshot,
   type SetupFailure,
@@ -106,6 +108,8 @@ function RealmSetupFormVisit({
   const [saved, setSaved] = useState(false);
   const inFlight = useRef(false);
   const { realm, permitted } = snapshot;
+  const readOnly = realm?.governanceReadOnly;
+  const showSettings = loaded && !created && !readOnly && (!realm || permitted.settings);
   const [title, setTitle] = useState(realm?.title ?? '');
   const [summary, setSummary] = useState(realm?.summary ?? '');
   const [address, setAddress] = useState(realm?.address ?? '');
@@ -114,30 +118,30 @@ function RealmSetupFormVisit({
     () => transport.contexts ?? unavailableContextChoiceSource((id) => transport.choice('context', id)),
     [transport],
   );
-  const picker = useMemo(() => createSetupContextPicker(source, realm?.contextId), [source]);
+  const catalogue = useRef<HTMLDetailsElement>(null);
+  const [catalogueOpen, setCatalogueOpen] = useState(false);
+  const picker = useMemo(() => createSetupContextPicker(source, realm?.contextId ?? ''), [source]);
   const context = useSyncExternalStore(picker.subscribe, picker.getSnapshot, picker.getSnapshot);
   const selectionVersion = picker.selectionVersion();
   useCallerLayoutEffect(() => picker.connect(), [picker]);
   useCallerLayoutEffect(() => {
-    void picker.current(realm?.contextId ?? null, realm?.head);
-  }, [picker, realm?.contextId, realm?.head]);
-  const contextId =
-    context.selected === null ? realm?.contextId : context.selected.phase === 'ready' ? context.selected.id : undefined;
-  const changed =
-    title !== (realm?.title ?? '') ||
-    summary !== (realm?.summary ?? '') ||
-    address !== (realm?.address ?? '') ||
-    visibility !== (realm?.visibility ?? 'public') ||
-    context.reference !== (realm?.contextId ?? '') ||
-    (context.selected !== null && context.selected.id !== realm?.contextId);
+    if (showSettings && catalogueOpen && realm) void picker.current(realm.contextId, realm.head);
+  }, [showSettings, catalogueOpen, picker, realm]);
+  const contextId = context.selected?.phase === 'ready' ? context.selected.id : undefined;
+  const incomplete = context.edited && !contextId;
+  const metadata = setupMetadataChanges(realm, { title, summary, visibility });
+  const settingsChanged = Object.keys(metadata).length > 0 || context.edited;
+  const addressChanged = address !== (realm?.address ?? '');
+  const changed = settingsChanged || addressChanged;
   const active = caller.current();
   const readReady = caller.binding.readReady ?? caller.binding.ready;
   const commandReady = caller.binding.commandReady ?? caller.binding.ready;
   const locked = busy || pending !== null || needsRefresh || !active || !commandReady;
+  const settingsDisabled = locked || !title.trim() || incomplete || (realm !== null && !settingsChanged);
   const departure = useAuthoringDeparture(
     active && loaded && (changed || pending !== null),
     pending !== null,
-    JSON.stringify([title, summary, address, visibility, context.reference, contextId, pending?.key, revision]),
+    JSON.stringify([title, summary, address, visibility, selectionVersion, contextId, pending?.key, revision]),
   );
   useCallerLayoutEffect(() => {
     const unsubscribe = caller.subscribe(() => {
@@ -151,14 +155,6 @@ function RealmSetupFormVisit({
     if (created) resultHeading.current?.focus();
   }, [created]);
 
-  function adoptDraft(current: SetupSnapshot) {
-    setTitle(current.realm?.title ?? '');
-    setSummary(current.realm?.summary ?? '');
-    setAddress(current.realm?.address ?? '');
-    setVisibility(current.realm?.visibility ?? 'public');
-    picker.reference(current.realm?.contextId ?? '');
-  }
-
   async function refresh() {
     if (inFlight.current || !readReady || !caller.current()) return;
     const ticket = caller.ticket();
@@ -169,10 +165,18 @@ function RealmSetupFormVisit({
       if (!caller.owns(ticket)) return;
       if (current.kind === 'failure') {
         setProblem(current);
-        if (current.reason === 'denied') setLoaded(false);
+        if (current.reason === 'denied') {
+          setCatalogueOpen(false);
+          setLoaded(false);
+        }
         return;
       }
-      if (!loaded) adoptDraft(current);
+      setTitle(metadata.title ?? current.realm?.title ?? '');
+      setSummary(metadata.summary ?? current.realm?.summary ?? '');
+      setVisibility(metadata.visibility ?? current.realm?.visibility ?? 'public');
+      if (!addressChanged) setAddress(current.realm?.address ?? '');
+      if (!picker.getSnapshot().edited) picker.reset(current.realm?.contextId ?? null);
+      if (!current.permitted.settings && current.realm) setCatalogueOpen(false);
       setSnapshot(current);
       setLoaded(true);
       setProblem(null);
@@ -188,13 +192,12 @@ function RealmSetupFormVisit({
   async function submit(draft: SetupDraftCommand | SetupCommand) {
     if (inFlight.current || !commandReady || !caller.current() || (needsRefresh && !pending)) return;
     const command = setupAttempt(pending, draft, crypto.randomUUID());
-    if (
-      !pending &&
-      command.step !== 'address' &&
-      command.contextId !== realm?.contextId &&
-      !picker.selection(command.contextId, selectionVersion)
-    )
-      return;
+    if (!pending && command.step !== 'address') {
+      if (picker.selectionVersion() !== selectionVersion) return;
+      if (command.contextId === undefined) {
+        if (picker.getSnapshot().edited) return;
+      } else if (!picker.selection(command.contextId, selectionVersion)) return;
+    }
     const ticket = caller.ticket();
     inFlight.current = true;
     setPending(command);
@@ -216,7 +219,7 @@ function RealmSetupFormVisit({
         setTitle(result.realm.title);
         setSummary(result.realm.summary);
         setVisibility(result.realm.visibility);
-        picker.reference(result.realm.contextId);
+        picker.reset(result.realm.contextId);
       }
       if (command.step === 'realm') setCreated(true);
       else setSaved(true);
@@ -238,7 +241,8 @@ function RealmSetupFormVisit({
           {m.realm_setup_retry()}
         </Button>
       ) : null}
-      {(!loaded || needsRefresh) && !pending ? (
+      {loaded && readOnly ? <p role="status">{m.realm_claim_orphaned()}</p> : null}
+      {(!loaded || needsRefresh || readOnly) && !pending ? (
         <Button type="button" onClick={() => void refresh()} disabled={!active || !readReady || busy}>
           {m.realm_setup_refresh()}
         </Button>
@@ -254,23 +258,29 @@ function RealmSetupFormVisit({
             {m.realm_setup_home()}
           </Link>
           {created ? (
-            <Link className="text-primary underline underline-offset-4" to="/realms/new" search={{ realmId: realm.id }}>
+            <Link
+              className="text-primary underline underline-offset-4"
+              to="/realms/$id/manage"
+              params={{ id: realm.id }}
+              search={{ section: 'settings' }}
+              preload={false}
+            >
               {m.realm_setup_entry()}
             </Link>
           ) : null}
         </div>
       ) : null}
-      {loaded && !created && (!realm || permitted.settings) ? (
+      {showSettings ? (
         <form
           className="space-y-5"
           onSubmit={(event) => {
             event.preventDefault();
-            if (!contextId || locked) return;
-            const settings = { title, summary, visibility, contextId };
+            if (settingsDisabled) return;
+            const choice = contextId ? { contextId } : {};
             void submit(
               realm
-                ? { step: 'settings', realmId: realm.id, head: realm.head, ...settings }
-                : { step: 'realm', ...settings },
+                ? { step: 'settings', realmId: realm.id, head: realm.head, ...metadata, ...choice }
+                : { step: 'realm', title, summary, visibility, ...choice },
             );
           }}
         >
@@ -309,13 +319,52 @@ function RealmSetupFormVisit({
               </label>
             ))}
           </fieldset>
-          <SetupContextPickerField picker={picker} disabled={locked} />
-          <Button type="submit" disabled={locked || !contextId}>
+          <div className="min-w-0 space-y-2 border-y">
+            <NativeDisclosure
+              ref={catalogue}
+              label={realm?.contextId ? m.setup_context_configured() : m.setup_context_optional()}
+              onToggle={(event) => {
+                if (event.target === event.currentTarget) setCatalogueOpen(event.currentTarget.open);
+              }}
+            >
+              <div className="space-y-4">
+                <FieldDescription>{m.setup_context_hint()}</FieldDescription>
+                {!realm ? <FieldDescription>{m.realm_setup_authority()}</FieldDescription> : null}
+                {catalogueOpen ? <SetupContextPickerField picker={picker} disabled={locked} /> : null}
+              </div>
+            </NativeDisclosure>
+            {context.edited ? (
+              <div className="flex flex-wrap items-center gap-2 pb-3">
+                {incomplete ? (
+                  <p role="status" className="text-sm">
+                    {context.selected?.phase === 'loading' ? m.realm_setup_loading() : m.setup_context_incomplete()}
+                  </p>
+                ) : !catalogueOpen ? (
+                  <p className="min-w-0 text-sm">
+                    {m.setup_context_selected()} · <bdi>{context.selected?.choice?.label}</bdi>
+                  </p>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-auto max-w-full whitespace-normal"
+                  disabled={locked}
+                  onClick={(event) => {
+                    picker.reset(realm?.contextId ?? null, selectionVersion);
+                    if (event.detail === 0) catalogue.current?.querySelector('summary')?.focus();
+                  }}
+                >
+                  {m.setup_context_discard()}
+                </Button>
+              </div>
+            ) : null}
+          </div>
+          <Button type="submit" disabled={settingsDisabled}>
             {realm ? m.realm_setup_save_settings() : m.realm_setup_create_realm()}
           </Button>
         </form>
       ) : null}
-      {loaded && realm && permitted.address ? (
+      {loaded && realm && !readOnly && permitted.address ? (
         <form
           className="space-y-4 border-t pt-5"
           onSubmit={(event) => {

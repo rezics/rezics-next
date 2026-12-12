@@ -16,7 +16,7 @@ export type BookBirthDisposition = 'ordinary' | 'covered' | {
 type Dispatch = (writes: BookBirthWrite[]) => Promise<PromiseSettledResult<BookBirthDisposition>[]>;
 export declare const MAX_BOOK_BIRTH_ITEM_BYTES: number;
 /** Nominate compatible homes at relay intake and dispatch only the writes ready on the first ready turn. */
-export declare function createBookBirthAdmission(dispatch: Dispatch): (home: number) => {
+export declare function createBookBirthAdmission(dispatch: Dispatch, waitForPeer?: (result: Promise<BookBirthDisposition>) => Promise<BookBirthDisposition>): (home: number) => {
     grouped: () => boolean;
     skip(): void;
     dispatch(write: Omit<BookBirthWrite, 'home'>): Promise<BookBirthDisposition>;

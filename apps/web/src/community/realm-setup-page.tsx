@@ -286,7 +286,7 @@ export function RealmSetupPage({
       <div data-slot="realm-setup-workspace" className="grid min-w-0 items-start gap-x-10 border-t border-border pt-5">
         <div data-slot="realm-setup-guide" className="min-w-0 space-y-3 pb-4">
           <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-            {realmId ? m.setup_context_hint() : m.realm_setup_authority()}
+            {realmId ? m.realm_setup_realm_hint() : m.realm_setup_title_hint()}
           </p>
           <NativeDisclosure label={m.realm_setup_details_heading()} className="@min-[48rem]/setup:hidden">
             <VisibilityGuide />

@@ -68,6 +68,7 @@ export type HostedPublicationStagedCandidate = Readonly<{
     kind: 'part' | 'chapter';
     title: string | null;
     target: HostedChapterTarget | null;
+    chapterRole?: import('./hosted-chapters-model.ts').HostedChapterRole;
     bodyLanguages?: HostedChapterLanguages;
 }>;
 export type HostedPublicationTargetObservation = Readonly<{

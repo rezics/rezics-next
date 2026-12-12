@@ -1,5 +1,5 @@
 import type { FeedItem, FeedPage } from '../pages/home-feed-read';
-import { voteKinds } from '@rezics/ui/reactions';
+import { isEnabledContentVote } from '@rezics/client';
 import type { FeedReaction } from './vote-control';
 
 type FeedOrigin = { key: string; reader: string | null; isCurrent(): boolean };
@@ -8,7 +8,6 @@ type FeedOrigin = { key: string; reader: string | null; isCurrent(): boolean };
 type ReactionRow = Extract<FeedItem, { destination: { kind: 'thread' | 'post' } }>;
 export const homeNativeReactionAdviceInstalled: 'reactionAdvice' extends keyof ReactionRow['summary'] ? true : false =
   true;
-const isVoteKind = (value: unknown): value is (typeof voteKinds)[number] => voteKinds.some((kind) => kind === value);
 const record = (value: unknown): Record<string, unknown> | undefined =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
 
@@ -80,7 +79,7 @@ function nativeAdvice(
     return { personalReady: !input.signedIn, signInAllowed: !input.signedIn };
   if (advice.state !== 'current' || !input.signedIn || Object.keys(advice).length !== 3) return unavailable;
   const allowed = advice.allowed;
-  if (!Array.isArray(allowed) || !allowed.every(isVoteKind) || new Set(allowed).size !== allowed.length)
+  if (!Array.isArray(allowed) || !allowed.every(isEnabledContentVote) || new Set(allowed).size !== allowed.length)
     return unavailable;
   return {
     personalReady: allowed.length > 0,

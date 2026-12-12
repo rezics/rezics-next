@@ -10,7 +10,7 @@ import {
 } from '../src/features/pages/subject.tsx';
 import type { RelationDefinition } from '../src/subject/relations.ts';
 import { subjectTabs } from '../src/features/pages/views.ts';
-import { ViewTabs, type ViewTabLabels } from '../src/features/pages/view-tabs.tsx';
+import { SubjectViewDirectory, ViewTabs, type ViewTabLabels } from '../src/features/pages/view-tabs.tsx';
 import { withPageVisitHost } from './helpers/subject-render';
 
 const SubjectPage = withPageVisitHost(SubjectPageContent);
@@ -51,7 +51,7 @@ const tabLabels: ViewTabLabels = { views: 'Subject views', names };
 
 test('Subject navigation separates reading tasks from admitted destinations, including direct visits', () => {
   const base = `/en/subjects/${subject}/night-train`;
-  const renderBar = (views: View[], active: View | 'questions', book = false) =>
+  const renderBar = (views: View[], active: View, book = false) =>
     renderToString(
       createElement(ViewTabs, {
         active,
@@ -64,7 +64,16 @@ test('Subject navigation separates reading tasks from admitted destinations, inc
     );
   const destinations = (html: string) => [...html.matchAll(/data-view="([^"]+)"/g)].map((match) => match[1]);
   const promoted = (html: string) => destinations(html.split('<details')[0]!);
-  const rich: View[] = ['overview', 'contents', 'characters', 'credits', 'relations', 'reviews', 'discussion', 'details'];
+  const rich: View[] = [
+    'overview',
+    'contents',
+    'characters',
+    'credits',
+    'relations',
+    'reviews',
+    'discussion',
+    'details',
+  ];
   const screen = renderBar(rich, 'credits');
   expect(promoted(screen)).toEqual(['overview', 'contents', 'reviews']);
   expect(destinations(screen).sort()).toEqual([...rich].sort());
@@ -81,8 +90,22 @@ test('Subject navigation separates reading tasks from admitted destinations, inc
     'overview',
     'appearances',
   ]);
-  const questions = renderBar(rich, 'questions', true);
-  expect(promoted(questions)).toEqual(['overview', 'contents', 'reviews']);
+  expect(promoted(renderBar(rich, 'overview', true))).toEqual(['overview', 'contents', 'reviews']);
+  const book = renderBar(['overview', 'works', 'discussion'], 'overview', true);
+  expect(promoted(book)).toEqual(['overview']);
+  expect(destinations(book)).toEqual(['overview', 'works', 'discussion']);
+  const questions = renderToString(
+    createElement(SubjectViewDirectory, {
+      base,
+      locale: 'en',
+      labels: tabLabels,
+      tabs: rich.map((view) => ({ view })),
+      active: 'questions',
+    }),
+  );
+  expect(destinations(questions)).toEqual(rich);
+  expect(questions).not.toContain('sticky');
+  expect(questions).not.toContain('subject-other-views');
   expect(questions).not.toContain('aria-current');
   expect(questions).not.toContain('/questions');
   expect(questions).toContain(`href="${base}/discussion"`);

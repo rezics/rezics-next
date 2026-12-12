@@ -396,6 +396,18 @@ afterAll(async () => {
   await driver?.close();
 });
 
+test('a social-only Realm cannot select a catalogue page or quietly substitute Global', async () => {
+  const created = await write('/v1/realms', { title: 'Workshop', visibility: 'public' });
+  status(created, 201);
+  const workshop = record(created.body.realm);
+  expect(workshop.contextId).toBeNull();
+  const result = await page(reader, { subject: book, realm: workshop.realmId });
+  status(result, 404);
+  expect(result.body).not.toHaveProperty('context');
+  expect(result.body).not.toHaveProperty('reads');
+  status(await page(reader, { subject: book }), 200);
+});
+
 test('Realm subject page selects only the current authorized published Context with unchanged caller and public candidate audience', async () => {
   const native = await selectedSubject(book, contextA);
   const incoming = native.headers.get(SESSION)!;

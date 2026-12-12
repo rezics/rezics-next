@@ -44,6 +44,7 @@ export type ContextResolution = {
 export type ContextPickerState = {
   query: string;
   reference: string;
+  edited: boolean;
   page: { phase: Phase; contexts: readonly SetupChoice[]; next: string | null; cursor?: string };
   current: ContextResolution | null;
   selected: ContextResolution | null;
@@ -54,6 +55,7 @@ export function createSetupContextPicker(source: ContextChoiceSource, reference 
   let state: ContextPickerState = {
     query: '',
     reference,
+    edited: false,
     page: { phase: 'idle', contexts: [], next: null },
     current: null,
     selected: null,
@@ -136,6 +138,7 @@ export function createSetupContextPicker(source: ContextChoiceSource, reference 
     update({
       ...state,
       page: { phase: 'idle', contexts: [], next: null },
+      edited: true,
       selected: { id, phase: 'loading', choice: null },
     });
     const selected = await resolve(id);
@@ -171,6 +174,13 @@ export function createSetupContextPicker(source: ContextChoiceSource, reference 
             : state.selected,
       });
     if (selectionCurrentRead === generation) selectionCurrentRead = null;
+  }
+  function setReference(reference: string, edited: boolean) {
+    referenceGeneration++;
+    cancelSearch();
+    selectionCurrentRead = null;
+    selectionGeneration++;
+    update({ ...state, reference, edited, selected: null, page: { phase: 'idle', contexts: [], next: null } });
   }
   return {
     getSnapshot: () => state,
@@ -330,11 +340,12 @@ export function createSetupContextPicker(source: ContextChoiceSource, reference 
       if (!active()) return;
       if (expectedReference !== undefined && state.reference !== expectedReference) return;
       if (expectedVersion !== undefined && expectedVersion !== referenceGeneration) return;
-      referenceGeneration++;
-      cancelSearch();
-      selectionCurrentRead = null;
-      selectionGeneration++;
-      update({ ...state, reference: value, selected: null, page: { phase: 'idle', contexts: [], next: null } });
+      setReference(value, true);
+    },
+    /** Only a saved baseline or explicit discard may abandon an unresolved edit. */
+    reset(savedId: string | null, expectedVersion?: number) {
+      if (!active() || (expectedVersion !== undefined && selectionGeneration !== expectedVersion)) return;
+      setReference(savedId ?? '', false);
     },
     clear(expectedId?: string, expectedVersion?: number) {
       if (!active()) return;

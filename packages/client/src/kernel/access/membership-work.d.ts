@@ -1,9 +1,8 @@
 import { type CommittedSessionRevocationWorkflow } from './session-revocation-work.ts';
-import type { MembershipWorkInput, MembershipWorkResult, MembershipWorkflowPorts } from '@rezics/auth-contract';
-import type { CommandEvent, CommandTransaction } from '../command/command.ts';
+import type { MembershipWorkInput, MembershipWorkPublication, MembershipWorkResult, MembershipWorkflowPorts } from '@rezics/auth-contract';
 import type { WorkClient } from '../work/client.ts';
 import type { WorkContext, WorkModule } from '../work/registry.ts';
-import { type RealmMembershipAuthority, type MembershipReservation } from './membership-inverse.ts';
+import { type RemoveMembershipFollow, type RealmMembershipAuthority, type MembershipReservation } from './membership-inverse.ts';
 import { type RealmMembershipTransition } from './realm-membership-transition.ts';
 import type { Access } from '../request/access.ts';
 import { type LifecycleRequest } from './lifecycle.ts';
@@ -29,7 +28,7 @@ export type RealmMembershipCommands = {
     authorize(reference: string, input: MembershipWorkInput): Promise<LifecycleRequest>;
     publish(context: LifecycleRequest, input: Extract<MembershipWorkInput, {
         kind: 'membership';
-    }>, reservation: MembershipReservation, key: string): Promise<unknown>;
+    }>, reservation: MembershipReservation, key: string): Promise<MembershipWorkPublication>;
     terminalize(reservation: MembershipReservation, key: string): Promise<unknown>;
 };
 type MembershipWorkContext = Pick<WorkContext, 'pool' | 'env'>;
@@ -37,7 +36,7 @@ type Options = {
     authorize?: MembershipAuthorization;
     access?: Access;
     realm?: RealmMembershipCommands;
-    removeMembershipFollow?: (tx: CommandTransaction, accountId: string, realmId: string) => Promise<CommandEvent | null>;
+    removeMembershipFollow?: RemoveMembershipFollow;
     sessionRevocation?: CommittedSessionRevocationWorkflow;
 };
 /** Native Access-only ports. Direct component construction defers approval

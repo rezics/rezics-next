@@ -33,7 +33,12 @@ export async function hydrateOwnRealms(
       });
       if (observation) observations.set(member.realmId, observation);
     }
-    const presentations = await readCommunityPresentations(deps, [...observations.keys()], { ...context, actor });
+    const presentations = await readCommunityPresentations(
+      deps,
+      [...observations.keys()],
+      { ...context, actor },
+      { includeJoin: false },
+    );
     for (const member of members) {
       const observation = observations.get(member.realmId);
       if (!observation) continue;
@@ -42,6 +47,7 @@ export async function hydrateOwnRealms(
       const presentation = presentations.get(member.realmId);
       if (
         !presentation ||
+        presentation.contextId !== current.realm.contextId ||
         presentation.name !== current.realm.title ||
         presentation.description !== current.realm.summary
       )

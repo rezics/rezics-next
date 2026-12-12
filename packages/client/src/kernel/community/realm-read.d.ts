@@ -16,4 +16,6 @@ export declare function readRealm(deps: Pick<RealmDependencies, 'pool' | 'access
 /** Boolean Realm-read checks conceal eligibility not_found as a closed miss. */
 export declare function allowRealmRead(check: AccessCheck, client: AccessClient, time?: AuthoritativeTime): Promise<boolean>;
 export declare function realmReadEligibility(identity: Resource): ResourceEligibility;
-export declare const realmViewerActionResource: import('../access/viewer-actions.ts').ViewerActionResource;
+type RealmViewerResource = import('../access/viewer-actions.ts').ViewerActionResource;
+export declare const realmViewerActionResource: RealmViewerResource;
+export {};

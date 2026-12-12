@@ -49,7 +49,7 @@ export type RealmAppearanceSnapshot = RealmAppearanceDraft &
     realmId: string;
     head: string;
     title: string;
-    contextId: string;
+    contextId: string | null;
     state: 'active' | 'removed' | 'orphaned';
     canManage: boolean;
   }>;

@@ -171,6 +171,8 @@ export function checkInRoutes(app: CheckInApp, { pool, access }: { pool: Pool; a
             })
           : null;
 
+      const claimContext = realm ? boundRealm?.contextId : GLOBAL_SUBJECT_CONTEXT;
+
       async function run(client: PoolClient) {
         const admission = { accountId, scope };
         if (action.kind === 'claim' && routeOf(action.subjectId) === null)
@@ -179,7 +181,7 @@ export function checkInRoutes(app: CheckInApp, { pool, access }: { pool: Pool; a
           action.kind === 'claim'
             ? await lockNativeCheckInAdmission(client, {
                 ...admission,
-                sourceIds: [action.subjectId, boundRealm?.contextId ?? GLOBAL_SUBJECT_CONTEXT],
+                sourceIds: claimContext ? [action.subjectId, claimContext] : [],
               })
             : !write || (await lockNativeCheckInAccount(client, admission));
         if (!allowed) throw new ProblemError('forbidden');
@@ -205,19 +207,12 @@ export function checkInRoutes(app: CheckInApp, { pool, access }: { pool: Pool; a
           if (existing.completedSubjectId === action.subjectId) return representedXp(scope, existing);
           throw new ProblemError('check_in_ineligible');
         }
-        if (!(await readCheckIn(client, key)).checkedIn) throw new ProblemError('check_in_ineligible');
-        let contextId: string = GLOBAL_SUBJECT_CONTEXT;
+        if (!claimContext || !(await readCheckIn(client, key)).checkedIn) throw new ProblemError('check_in_ineligible');
         let publishedAt: string | null = null;
         if (realm) {
           const current = await readCheckInRealm(client, realm, true);
-          if (
-            !current ||
-            !boundRealm ||
-            current.realmId !== boundRealm.realmId ||
-            current.contextId !== boundRealm.contextId
-          )
+          if (!current || !boundRealm || current.realmId !== boundRealm.realmId || current.contextId !== claimContext)
             throw new ProblemError('check_in_ineligible');
-          contextId = current.contextId;
           publishedAt = await readCheckInPublicationTime(client, {
             route: realm.route,
             realmId: current.realmId,
@@ -228,7 +223,7 @@ export function checkInRoutes(app: CheckInApp, { pool, access }: { pool: Pool; a
         }
         const observed = await readCheckInSubjectEvidence(client, {
           accountId,
-          contextId,
+          contextId: claimContext,
           subjectId: action.subjectId,
         });
         // Both source owners return precise UTC timestamps in the same sortable format.

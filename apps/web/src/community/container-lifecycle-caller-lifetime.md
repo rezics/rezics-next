@@ -50,6 +50,8 @@ read and deliberate review before a new request. An uncertain retry reuses the o
 
 Show a confirmed restoration immediately while checking the destination. A fresh same-target active read
 must match the restored head and successor lifecycle version. The destination reader verifies current
-Realm and Context access and rechecks the revision and ordinary read. Only that result supplies Open
-restored page. A withheld destination leaves the receipt and a refresh action. Refresh never replays
+Realm access and rechecks the revision and ordinary read. Both reads must agree on the Context.
+An explicit null skips editorial checks. A configured Realm also requires current access to that exact
+Context, including Global. Missing or denied reads never count as an unconfigured Realm.
+Only a confirmed destination supplies Open restored page. A withheld destination leaves the receipt and a refresh action. Refresh never replays
 the restoration or guesses a public address.

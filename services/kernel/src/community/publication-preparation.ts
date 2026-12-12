@@ -138,7 +138,7 @@ export const PublicationPreparationSchema = t.Object(
 );
 export const PublicationPreparationResponseSchema = t.Object({ preparation: PublicationPreparationSchema }, closed);
 
-type Row = NonNullable<Awaited<ReturnType<typeof read.run>>>;
+type Row = NonNullable<Awaited<ReturnType<typeof read.run>>> & { context_id: string };
 type Observation = Readonly<{ row: Row; component: SessionComponent }>;
 type Account = Extract<Actor, { kind: 'account' }>;
 
@@ -182,9 +182,9 @@ async function observe(
         subject: subjectId,
         at: authoritativeTimeValue(time),
       });
-      if (!row || row.ownership_state !== 'owned') return null;
+      if (!row || row.context_id === null || row.ownership_state !== 'owned') return null;
       return {
-        row,
+        row: { ...row, context_id: row.context_id },
         component: {
           partition: partition.partitionNo,
           epoch: partition.epoch,
