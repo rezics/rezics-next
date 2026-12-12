@@ -2581,46 +2581,33 @@ unavailable.
 
 ### Current authority and dispatch
 
-Resolve `community/realm.ts`'s actual `readRealm(deps, actor, realmId, {deadline})` first. Its `RealmView` includes
-`contextId` and `headRevisionId`. A null result conceals with 404, including unknown, denied and currently banned
-readers of protected Realms, even when an independent grant exists. The similarly named board-scheme reader is not
-this authority; it lacks the protected-Realm ban check.
+Use `community/publication.ts`'s `readPagePublication` for both opening and closing selection.
+First obtain an authorized Realm anchor through the ordinary Realm eligibility and protected-ban
+check. An unknown, denied or unconfigured Realm conceals the page with 404 before any publication
+lookup. A protected ban takes precedence over an independent grant. A Realm with a null
+`contextId` can still discuss a Subject.
 
-A readable Realm with `contextId: null` has no catalogue view. A selected Realm page returns 404
-before publication or Context resolution. Only a configured Realm can use the missing-publication
-fallback described below. Ordinary Realm discussions can still reference a Subject independently.
+Read the publication for the exact Realm and Subject. An occupied slot requires current Realm and
+Subject authority in its snapshot. After releasing that snapshot, recheck Realm visibility, bans,
+the Context, lifecycle version, revision and publication binding. Use the title from this last
+authorized Realm read. An empty slot needs this final check too. Only a verified empty slot on a
+configured readable Realm can select Global. The ordinary nullable publication lookup cannot
+distinguish that case from lost authority. Authorize Global independently and keep all Realm
+metadata out of the fallback.
 
-Then use `community/publication.ts`'s actual
-`readPublication(deps, realmId, subjectId, {actor,deadline})`. It returns the current adopted `PublicationHead` or
-null and rechecks Realm and subject readability in its own snapshot. Its protected-Realm check delegates
-`realmReadEligibility`: a current ban throws `ProblemError(not_found)`; the snapshot rolls back and rethrows.
-`readRealm` catches its internal `RealmReadDeniedError` into null, but `readPublication` does not. A thrown
-`not_found` from either reader conceals the whole page with standard 404, never Global fallback. Other native
-deadline or unavailable errors retain their typing; no catch-all conversion to null is permitted. Genuine null
-publication conflates missing or unreadable slots, withdraw and reject; it certifies neither permission nor
-unpublished status. Only after a readable Realm and genuine null publication may the page independently authorize
-a current Global subject read. A denied Global subject remains concealed.
-Never carry Realm labels into that fallback.
+A publication pointer and a Realm grant do not authorize the Context. Use `readContext`,
+`publicContextEligibility` and native Context lifecycle authority. Current Subject deletion, hiding,
+candidate moderation and Context deletion remain effective. Apply the selected Context's existing
+inherit, replace and suppress semantics.
 
-A publication pointer and a Realm grant do not authorize the Context. For a Realm result use actual `readContext`,
-`publicContextEligibility` and native Context lifecycle authority. Current subject deletion, hiding, candidate
-moderation and Context deletion remain effective. Apply the selected Context's existing inherit, replace and
-suppress semantics. An operation locator or old Context id supplies no current authority.
-
-These reads use separate snapshots. Before any Realm response, re-read the actual `realm.ts` Realm and compare its
-current Context and head revision. Denial conceals; a change requires bounded retry or readiness failure, never a
-successful stale Context A response after a change to B. Comparing both `contextId` and `headRevisionId` is necessary but insufficient: publication withdrawal,
-rejection and a protected ban can leave both unchanged. Revalidate current publication and protected-ban authority
-after selected subject and links execution and before returning Realm output. A late withdrawal or rejection
-requires independently authorized current Global subject and links with exact Global metadata, or a truthful typed
-503 with no result and standard Retry-After. A later healthy read must return current Global, not permanent
-preparing. A late protected ban requires standard whole-page 404 without context, reads, Realm metadata, selected
-facts or private reason, even while the independent Realm read grant remains. The same concealment applies when
-a ban commits after the initial delegated Realm read but before publication: publication's thrown `not_found`
-never becomes Global 200. Reuse the existing deadline and retry policy without a new numerical allowance
-or a clock bypass. Final authority work remains charged inside the same bounds; this specification supplies
-no runtime growth pass. Runtime growth evidence must include late authority paths at the existing geometric
-scales and current owner populations, including final guard costs.
+Repeat selection and Context authority after the Subject and links reads. Compare the exact Realm,
+Subject, Context, Realm revision, lifecycle version and publication identity across both observations.
+Removal followed by restoration can leave the revision unchanged. Keep this evidence internal.
+Discard all page data on a change. A denial conceals the whole page with standard 404 and no private
+reason, even if the publication disappeared. On a conflicting binding use typed 503 with Retry-After.
+After a withdrawal or rejection a fresh eligible visit can select Global. Preserve native deadline
+and unavailability failures. Charge the final checks to the same request budget and include them
+at every geometric scale.
 
 Internal subject and links descriptors carry only the server-resolved current Context. That Context participates
 in actual probe reuse, descriptor deduplication, dispatched requests and session binding. Subject and links must
