@@ -1,5 +1,5 @@
 import { DocumentImageCaption } from './document-image-credit';
-import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { documentImageSrc } from '../media/manuscript';
 import { m } from '../paraglide/messages.js';
@@ -18,6 +18,8 @@ type DocumentImageProps = {
   feedHref?: string;
   tile?: boolean;
   occurrence?: DocumentImageOccurrence;
+  /** A selected overview image can place its caption in the page bibliography. */
+  caption?: ReactNode;
   /** Fit the admitted pixels into a bounded carousel stage and move controls onto that stage. */
   stage?: boolean;
 };
@@ -37,6 +39,7 @@ function DocumentImageDisclosure({
   locale,
   mediaId,
   occurrence,
+  caption,
   inspectable = true,
   feedHref,
   tile = false,
@@ -152,7 +155,9 @@ function DocumentImageDisclosure({
       data-media-id={admitted ? image.id : mediaId}
       data-state={available ? 'ready' : 'unavailable'}
       aria-busy={recovering || undefined}
-      aria-label={!available && !decorative ? (description ? `${unavailable} — ${description}` : unavailable) : undefined}
+      aria-label={
+        !available && !decorative ? (description ? `${unavailable} — ${description}` : unavailable) : undefined
+      }
       tabIndex={-1}
       className={
         tile
@@ -218,9 +223,9 @@ function DocumentImageDisclosure({
           stageImage={stage && !feedHref ? picture : null}
         />
       ) : null}
-      {credit ? (
-        <DocumentImageCaption credit={credit} locale={locale} description={description} stage={stage} />
-      ) : null}
+      {credit
+        ? (caption ?? <DocumentImageCaption credit={credit} locale={locale} description={description} stage={stage} />)
+        : null}
     </figure>
   );
 }

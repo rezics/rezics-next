@@ -17,6 +17,7 @@ import { m } from '../../../paraglide/messages.js';
 import { NativeDocumentImage, type DocumentImagePresentation } from '../../../threads/document-media';
 import type { Reader } from '../../../subject/reader';
 import type { Stmt } from '../../pages/shared';
+import { PreviewSource } from './preview-source';
 import { ArtworkReaderContext } from './session';
 
 const compactWrap = 'h-auto min-h-6 max-w-full justify-start whitespace-normal text-start [overflow-wrap:anywhere]';
@@ -294,7 +295,14 @@ function ArtworkFact({
         </p>
       ) : null}
       {revealed && result?.kind === 'ready' ? (
-        <ArtworkImage image={result.image} alt={alt} locale={locale} fallback={fallback} stage={stage} />
+        <ArtworkImage
+          image={result.image}
+          alt={alt}
+          locale={locale}
+          fallback={fallback}
+          stage={stage}
+          preview={preview}
+        />
       ) : (
         <Button
           type="button"
@@ -326,7 +334,9 @@ function ArtworkImage({
   locale,
   fallback,
   stage,
+  preview,
 }: {
+  preview: boolean;
   image: DocumentImagePresentation;
   alt: string;
   locale: string;
@@ -346,5 +356,13 @@ function ArtworkImage({
     },
     [fallback, image.id],
   );
-  return <NativeDocumentImage image={image} alt={alt} locale={locale} stage={stage} />;
+  return (
+    <NativeDocumentImage
+      image={image}
+      alt={alt}
+      locale={locale}
+      stage={stage}
+      caption={preview && image.credit ? <PreviewSource label={alt} credit={image.credit} /> : undefined}
+    />
+  );
 }

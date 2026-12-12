@@ -8,6 +8,7 @@ import type { MemberPageTarget } from './member-list-query';
 import type { DocumentSnapshot } from '@rezics/document';
 import { documentExcerpt } from './document-excerpt';
 import { LITERARY_REVIEW_PREVIEW_LIMIT, PAGE_GLOBAL_CONTEXT, type SelectedContext } from '@rezics/composition';
+import { useGallerySource } from '../catalogue/subject-artwork/preview-source';
 import { OverviewContext, viewHref } from './overview-context';
 import { ScreenReadingBinding } from './screen-reading-binding';
 import type { ScreenReadingPort } from '../catalogue/screen-reading-port';
@@ -1779,11 +1780,19 @@ export function SourcesSection({
   const Link = value.link;
   const profile = value.account && value.profile?.id === value.account.id ? value.profile : undefined;
   const credit = profile ? coverSource(profile.avatar) : sources.credit;
+  const gallerySource = useGallerySource(value.locale);
   const imageLabel = profile
     ? m.settings_profile_avatar({}, { locale: value.locale as never })
     : value.labels.cover.credit || value.cover;
   const records = sources.records.map(sourceRecordRow).filter((record) => record !== null);
-  if (!credit && records.length === 0 && sources.urls.length === 0 && sources.identifiers.length === 0) return null;
+  if (
+    !credit &&
+    !gallerySource &&
+    records.length === 0 &&
+    sources.urls.length === 0 &&
+    sources.identifiers.length === 0
+  )
+    return null;
   const details = value.readingView !== 'details' && viewHref(value, 'details');
   return (
     <OverviewSection
@@ -1800,6 +1809,7 @@ export function SourcesSection({
             <CoverCreditLine credit={credit} label={imageLabel} via={value.coverVia} />
           </li>
         )}
+        {gallerySource}
         {records.map((record, index) => (
           <li key={index}>
             <h3 className="inline font-medium text-foreground">
