@@ -1127,11 +1127,15 @@ Storybook, ordinary acceptance, root and growth checks remain deferred.
 
 ## Chapter body-language associations
 
-A chapter's organization menu opens one central language-association form. It consumes the current clean saved
-selection or the existing Versions inspector's admitted historical exact revision; account draft browsing and
-Post editing keep their existing owners. Authors enter the published language/title, inspect exact source details
-and explicitly attach. The canonical default can declare a language only with its unchanged exact target; other
-bodies remain alternatives. No Post ID entry, new picker, body copy or Post write is added.
+Open **Chapter body languages** from a chapter’s outline menu. In an original Book, **Chapter drafts** lists
+saved chapters in this Book, including unplaced drafts. Choose **Use saved version** on a chapter or on an
+earlier version in **Version history**. Studio checks the exact revision and digest with the current author’s
+[private manuscript reader](manuscript-contract.md). The opening and documents from other Books are excluded.
+For a reused Post, the form takes the clean saved Post or the historical version inspected in Versions.
+
+Check the selected version, enter its language code and title, then choose **Attach saved version**. This
+replaces any existing alternative for that language in the private outline. Only the unchanged canonical body
+can declare the default language. Choosing a version leaves the editor, saved documents and releases unchanged.
 
 To remove a language alternative from the draft, enter its canonical language code and review the removal in the
 same form. Confirmation sends the exact draft head and chapter occurrence through the existing language command.

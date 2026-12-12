@@ -336,6 +336,7 @@
   "arc_reader_unavailable": "Diese Ansicht ist nicht verfügbar. Versuchen Sie es erneut.",
   "arc_reader_unsupported": "Diese Version enthält diese Ansicht nicht. Die verfügbaren Fakten finden Sie unter Details.",
   "arc_reader_withheld": "Diese Ansicht wird Ihnen nicht offengelegt.",
+  "arc_webt_language_help": "Wähle eine gespeicherte Kapitelversion aus diesem Buch oder verwende einen gespeicherten Beitrag. Das Anhängen ersetzt die bisherige Alternative für diese Sprache.",
   "author_erasure_action": "Meine Beiträge in diesem Thread endgültig löschen…",
   "author_erasure_admission_unavailable": "Die Löschung ist nicht verfügbar, weil die Berechtigung zum Löschen hier nicht geprüft werden kann.",
   "author_erasure_back_thread": "Zurück zum Thread",

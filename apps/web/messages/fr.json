@@ -336,6 +336,7 @@
   "arc_reader_unavailable": "Cette lecture est indisponible. Réessayez.",
   "arc_reader_unsupported": "Cette version n’inclut pas cette lecture. Continuez dans Détails pour les faits disponibles.",
   "arc_reader_withheld": "Cette lecture ne vous est pas divulguée.",
+  "arc_webt_language_help": "Choisissez une version enregistrée d’un chapitre de ce livre ou utilisez une publication enregistrée. Associer cette version remplace toute autre variante déjà enregistrée pour cette langue.",
   "author_erasure_action": "Effacer mes messages dans cette discussion…",
   "author_erasure_admission_unavailable": "L’effacement est indisponible parce que l’autorisation d’effacer ne peut pas être vérifiée ici.",
   "author_erasure_back_thread": "Retour à la discussion",

@@ -336,6 +336,7 @@
   "arc_reader_unavailable": "這次閱讀無法使用。請再試一次。",
   "arc_reader_unsupported": "此版本不包含這項閱讀。請經由「詳細資料」繼續，查看可用的事實。",
   "arc_reader_withheld": "這次閱讀未向你揭露。",
+  "arc_webt_language_help": "選擇本書已儲存的章節版本，或使用已儲存的貼文。連結新版本會取代該語言現有的替代版本。",
   "author_erasure_action": "抹除我在這個討論串中的貼文…",
   "author_erasure_admission_unavailable": "無法抹除，因為這裡不能檢查抹除權限。",
   "author_erasure_back_thread": "返回討論串",
