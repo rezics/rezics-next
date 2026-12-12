@@ -9,12 +9,18 @@ let f: Awaited<ReturnType<typeof replyNoticeFixture>>;
 let effects: ReturnType<typeof registerEffects>;
 beforeAll(async () => {
   f = await replyNoticeFixture();
+  // Native Auth provisioned the accounts and credentials. Release its
+  // in-process executor before registering Content's durable workflows.
+  await DBOS.shutdown({ deregister: true });
   effects = registerEffects([createReplyNoticeEffect(f.db.pool, f.accounts.access)], f.db.pool);
-  await launchWork({ databaseUrl: process.env.DATABASE_URL!, systemDatabasePool: f.db.pool });
+  await launchWork({ databaseUrl: f.db.url, systemDatabasePool: f.db.pool });
 });
 afterAll(async () => {
-  await shutdownWork();
-  await f?.close();
+  try {
+    await shutdownWork();
+  } finally {
+    await f?.close();
+  }
 });
 async function deliver(postId: string) {
   const envelope = await f.envelope(postId);
