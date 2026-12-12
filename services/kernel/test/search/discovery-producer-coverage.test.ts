@@ -60,7 +60,7 @@ test('mixed replay can retry the metadata population lookup on the same projecti
       return {
         async query(text: string, values: unknown[]) {
           expect(text).toContain('search.discovery_population');
-          expect(values).toEqual(['retry-', 1, ['collection', 'review', 'realm']]);
+          expect(values).toEqual(['retry-', 1, ['collection', 'review', 'realm', 'template']]);
           if (++reads === 1) throw failure;
           return { rows: [{ owner: 'collection' }] };
         },

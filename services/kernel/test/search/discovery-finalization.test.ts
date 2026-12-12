@@ -117,7 +117,7 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
   };
   const prefix = `home-cuts-${crypto.randomUUID().slice(0, 8)}-`;
   const homes = 64;
-  const kinds = ['collection', 'review', 'realm'];
+  const kinds = ['collection', 'realm', 'review', 'template'];
   const generation = 1;
   const index = discoveryIndexName(prefix, generation);
 
@@ -185,7 +185,9 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
           [prefix, generation],
         )
       ).rows,
-    ).toEqual(['accounts', 'collection', 'review', 'semantic', 'realm'].map((owner) => ({ owner, homes: 4096 })));
+    ).toEqual(
+      ['accounts', 'collection', 'realm', 'review', 'semantic', 'template'].map((owner) => ({ owner, homes: 4096 })),
+    );
     const options = {
       pool,
       search,
@@ -233,7 +235,7 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
     });
     const earlyCertified = new Set(earlyAccounts.rows.filter((row) => row.certified).map((row) => row.partition));
     expect(earlyCertified.size).toBeGreaterThan(32);
-    const owners = ['accounts', 'collection', 'review', 'semantic', 'realm'];
+    const owners = ['accounts', 'collection', 'realm', 'review', 'semantic', 'template'];
     let heldReview = false;
     for (let turn = 0; turn < 16; turn++) {
       const counts = await pool.query<{ owner: string; certified: number }>(
@@ -293,6 +295,7 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
       collection_position: row.position,
       review_position: row.position,
       realm_position: row.position,
+      template_position: row.position,
     }));
     const planned = maintenanceCutCandidates(twoPositionCuts);
     expect(planned.candidates).toEqual(twoPositionCuts.slice(0, 32));
@@ -329,6 +332,9 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
     expect(current.native['realm-batch']?.homes).toBe(homes);
     expect(current.native['realm-batch']?.calls).toBe(1);
     expect(current.native.realm).toBeUndefined();
+    expect(current.native['template-batch']?.homes).toBe(homes);
+    expect(current.native['template-batch']?.calls).toBe(1);
+    expect(current.native.template).toBeUndefined();
     const reviewReader = resolved.metadataProducers.review!;
     const partial = await check(cuts, {
       ...resolved.metadataProducers,
@@ -350,6 +356,7 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
     stale[2]!.collection_position = String(BigInt(cuts[2]!.collection_position!) + 1n);
     stale[3]!.review_position = String(BigInt(cuts[3]!.review_position!) + 1n);
     stale[4]!.realm_position = String(BigInt(cuts[4]!.realm_position!) + 1n);
+    stale[5]!.template_position = String(BigInt(cuts[5]!.template_position!) + 1n);
     // Compare the native batched cuts with the per-home fallbacks on the same changed inventory.
     const batched = await check(stale);
     const { readEmptyStamps, ...collection } = resolved.metadataProducers.collection!;
@@ -358,14 +365,24 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
     expect(typeof readEmptyPositions).toBe('function');
     const { readEmptyPositions: readRealmPositions, ...realm } = resolved.metadataProducers.realm!;
     expect(typeof readRealmPositions).toBe('function');
-    const { checks, native } = await check(stale, { ...resolved.metadataProducers, collection, review, realm });
+    const { readEmptyPositions: readTemplatePositions, ...template } = resolved.metadataProducers.template!;
+    expect(typeof readTemplatePositions).toBe('function');
+    const { checks, native } = await check(stale, {
+      ...resolved.metadataProducers,
+      collection,
+      review,
+      realm,
+      template,
+    });
     expect(checks).toEqual(batched.checks);
     expect(native.collection?.calls).toBe(homes);
     expect(native['review-batch']).toBeUndefined();
     expect(native.review?.calls).toBe(homes - 2);
     expect(native['realm-batch']).toBeUndefined();
     expect(native.realm?.calls).toBe(homes - 3);
-    expect(checks.slice(0, 5)).toEqual([
+    expect(native['template-batch']).toBeUndefined();
+    expect(native.template?.calls).toBe(homes - 4);
+    expect(checks.slice(0, 6)).toEqual([
       {
         state: 'native',
         partition: 0,
@@ -375,8 +392,9 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
       { state: 'metadata', partition: 2, kind: 'collection' },
       { state: 'metadata', partition: 3, kind: 'review' },
       { state: 'metadata', partition: 4, kind: 'realm' },
+      { state: 'metadata', partition: 5, kind: 'template' },
     ]);
-    expect(checks.slice(5).every((row) => row.state === 'current')).toBe(true);
+    expect(checks.slice(6).every((row) => row.state === 'current')).toBe(true);
 
     // A real Semantic notification at a certified empty home advances every native cut.
     // Model a lost generation-1 notification from a pre-upgrade sender.

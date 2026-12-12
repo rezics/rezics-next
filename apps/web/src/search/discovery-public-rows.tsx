@@ -1,4 +1,7 @@
 import type { ReactNode } from 'react';
+import { FileText, LayoutGrid } from 'lucide-react';
+import { detailHref } from '../templates/address';
+import { languageName } from '../subject/language';
 import { ReviewContextDetails } from './review-context-details';
 import { localizedLabel, SubjectMeta } from './results';
 import { RealmEntryAvatar } from './realm-entry/presentation';
@@ -212,6 +215,47 @@ export function DiscoveryPublicRow({
           targetTypes={targetTypes}
         />
       );
+    case 'template': {
+      const template = summary.value;
+      const board = template.templateKind === 'board';
+      const Icon = board ? LayoutGrid : FileText;
+      const type = board ? m.board_preview_board({}, options(locale)) : m.tpl_gallery_document({}, options(locale));
+      return (
+        <ContentItem
+          as="div"
+          data-discovery-template={id}
+          title={template.title}
+          titleLang={template.language}
+          href={detailHref(locale, id)}
+          context={
+            <span className="inline-flex flex-wrap items-center gap-2">
+              <Icon className="size-4" aria-hidden />
+              <span>{kind === 'template' ? m.tpl_gallery_title({}, options(locale)) : kind}</span>
+              <span>{type}</span>
+              <span>{languageName(template.language, locale) ?? template.language}</span>
+            </span>
+          }
+          preview={
+            template.description ? (
+              <p lang={template.language} className="line-clamp-2 wrap-anywhere">
+                {template.description}
+              </p>
+            ) : undefined
+          }
+          metadata={
+            template.tags.length ? (
+              <span className="flex min-w-0 flex-wrap gap-x-3 gap-y-1">
+                {template.tags.map((tag, index) => (
+                  <bdi key={index} className="wrap-anywhere">
+                    #{tag}
+                  </bdi>
+                ))}
+              </span>
+            ) : undefined
+          }
+        />
+      );
+    }
     case 'realm':
       return <RealmRow id={id} summary={summary.value} kind={kind} locale={locale} actions={actions} />;
   }

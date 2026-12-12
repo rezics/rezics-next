@@ -1,21 +1,21 @@
 # Discovery union owner contract
 
-The registry keeps catalogue kinds release-driven and the existing `subject` and `account` response variants
-unchanged. Second-scope metadata kinds use fixed owner slots: Commerce owns `collection`; Content owns `review` and
-`space`. Each slot is explicitly `unavailable` or carries a ready owner adapter. A kind is not admitted by metadata
-registration alone, and an absent port is never represented by a ready adapter that returns an empty population.
+The registry combines released catalogue kinds and Accounts with ready public metadata adapters. A metadata
+slot is explicitly unavailable or has a current reader. Its producer must also cover the published generation
+before the kind enters the executable directory.
 
-Canonical keys retain `{owner, kind, route, id}`. The UUID is validated against its route, and both owner and kind stay
-in the key so a Collection, Review, Space, Subject, or Account with the same UUID remains distinct. A Review uses its
-thread UUID with kind `review`. A Realm-backed Space contributes one result keyed by its native Space UUID with kind
-`space`; the Realm is not a second result.
+| Native key | Public key | Current selection |
+| --- | --- | --- |
+| `commerce / collection` | `library / collection` | The disclosed Collection card |
+| `content / review` | `content / review` | A public review thread and permitted opening context |
+| `content / realm` | `community / realm` | The current Realm and its public destination |
+| `content / template` | `templates / template` | The selected public template revision and its searchable metadata |
 
-An admitted owner adapter reads current eligibility and returns only the closed public metadata envelope `{id, title,
-summary}`. The shared hydration assembly matches each summary to its requested canonical ID and drops absent results.
-Commerce and Content adapter outcomes own source eligibility, disclosure, and producer validation; this module does
-not create their populations. Until those adapters are supplied, the three registry slots remain unavailable and
-cannot create successful discovery.
+Canonical keys retain `{owner, kind, route, id}`. Validate the UUID against its route and keep the owner and kind
+throughout hydration so equal UUIDs from different resources stay distinct. An edition change keeps the template
+identity and requires a fresh indexed revision. A current read must still authorize the selection at final
+disclosure. Each owner supplies its own closed summary and retains authority over the destination.
 
-These kinds initially support only `text` and `kind` conditions. Subject-only predicates are inapplicable, including
-under `NOT`. The shared condition grammar and universal admission rules remain in the
+Every metadata kind supports text and exact kind. Only Collection additionally supports the Collection directory.
+Subject-only predicates remain inapplicable under `NOT`. See the [mixed query](discovery-query.md) and the
 [public filter consumer contract](public-filter-consumer-contract.md).

@@ -92,6 +92,7 @@ function collectionRegistry(readCurrent: DiscoveryOwnerAdapter<'collection', 'co
       },
       review: { readiness: 'unavailable' },
       realm: { readiness: 'unavailable' },
+      template: { readiness: 'unavailable' },
     },
   });
 }

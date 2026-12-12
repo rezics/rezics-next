@@ -21,6 +21,7 @@ import { SubjectHitSchema, admitSubjectHit } from './subject.ts';
 import { AccountHitSchema, admitAccountHit } from './account.ts';
 import { CollectionHitSchema, admitCollectionHit } from './collection.ts';
 import { ReviewHitSchema, admitReviewHit } from './review.ts';
+import { TemplateHitSchema, admitTemplateHit } from './template.ts';
 import { RealmHitSchema, admitRealmHit, admitRealmEntries } from './realm.ts';
 function count() {
   return memoizedValue(count, () =>
@@ -40,7 +41,14 @@ export function DiscoveryPageSchema() {
       {
         realmEntries: t.Optional(RealmEntryPageSchema),
         hits: t.Array(
-          t.Union([SubjectHitSchema(), AccountHitSchema(), CollectionHitSchema(), ReviewHitSchema(), RealmHitSchema()]),
+          t.Union([
+            SubjectHitSchema(),
+            AccountHitSchema(),
+            CollectionHitSchema(),
+            ReviewHitSchema(),
+            RealmHitSchema(),
+            TemplateHitSchema(),
+          ]),
           {
             maxItems: PAGE_HITS_LIMIT,
           },
@@ -69,7 +77,7 @@ export function DiscoveryPageSchema() {
                   },
                   closed,
                 ),
-                { maxItems: 3 },
+                { maxItems: 4 },
               ),
             ),
             next: continuation(),
@@ -126,6 +134,8 @@ export function admitDiscoveryHit(value: unknown): asserts value is DiscoveryUni
       return admitCollectionHit(value);
     case 'review':
       return admitReviewHit(value);
+    case 'template':
+      return admitTemplateHit(value);
     case 'realm':
       return admitRealmHit(value);
     default:
