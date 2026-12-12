@@ -3,7 +3,13 @@ import { dirname } from 'node:path';
 import { act, createElement } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import * as start from '../.storybook/react-start';
-import { workReleaseComparisonExample } from '../src/features/catalogue/game-reader/comparison-example';
+import {
+  longCitation,
+  longPublisher,
+  longReleaseTitle,
+  longVersion,
+  workReleaseComparisonExample,
+} from '../src/features/catalogue/game-reader/comparison-example';
 import type { GameReaderTransport } from '../src/features/catalogue/game-reader/model';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -151,6 +157,55 @@ test('mounted TBA and withheld age stay visible as distinct states', async () =>
     await ui.render(workReleaseComparisonExample('withheld'));
     expect(ui.host.textContent).toContain(m.game_reader_compare_withheld());
     expect(ui.host.textContent).toContain('Harbour Digital');
+  } finally {
+    await ui.close();
+  }
+});
+
+test('the current release keeps long facts and association evidence separate through keyboard and pointer inspection', async () => {
+  const ui = await mounted();
+  try {
+    const fixture = workReleaseComparisonExample('long');
+    await ui.render(fixture);
+    const calls = fixture.calls.length;
+    const editions = ui.host.querySelector<HTMLDetailsElement>('details[data-slot="game-release-destination"]')!;
+    const comparison = editions.querySelector<HTMLDetailsElement>('details[data-slot="work-release-comparison"]')!;
+    for (const disclosure of [editions, comparison]) {
+      expect(disclosure.open).toBe(false);
+      await act(async () => disclosure.querySelector('summary')!.click());
+      expect(disclosure.open).toBe(true);
+    }
+    expect(editions.querySelector('h3')?.textContent).toBe(longReleaseTitle);
+    expect(comparison.textContent).toContain(longPublisher);
+    expect(comparison.textContent).not.toContain(longVersion);
+    expect(comparison.querySelector('time')?.dateTime).toBe('2024-05');
+    const evidence = [...comparison.querySelectorAll('summary[aria-label]')].map((node) =>
+      node.getAttribute('aria-label'),
+    );
+    expect(evidence).toContain(m.game_reader_evidence() + ' · ' + m.game_reader_compare_publisher_label());
+    const inspect = editions.querySelector<HTMLButtonElement>('button[aria-expanded]')!;
+    expect(inspect.getAttribute('aria-expanded')).toBe('false');
+    inspect.focus();
+    await ui.click(m.game_reader_inspect());
+    const panel = editions.querySelector<HTMLElement>('[data-slot="game-edition-inspection"]')!;
+    expect(inspect.getAttribute('aria-controls')).toBe(panel.id);
+    expect(inspect.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(panel.querySelector('h4'));
+    expect(panel.textContent).toContain(longVersion);
+    expect(panel.querySelector('a[href="' + longCitation + '"]')).not.toBeNull();
+    await ui.click(m.game_reader_close_inspection());
+    expect(document.activeElement).toBe(inspect);
+    expect(inspect.getAttribute('aria-expanded')).toBe('false');
+    expect(inspect.hasAttribute('aria-controls')).toBe(false);
+    expect(panel.isConnected).toBe(false);
+    for (const expanded of ['true', 'false']) {
+      await act(async () => {
+        inspect.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+      });
+      expect(inspect.getAttribute('aria-expanded')).toBe(expanded);
+      expect(comparison.open).toBe(true);
+    }
+    expect(fixture.calls).toHaveLength(calls);
   } finally {
     await ui.close();
   }

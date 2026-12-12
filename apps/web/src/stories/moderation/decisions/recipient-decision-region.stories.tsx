@@ -4,6 +4,7 @@ import { expect, fn, userEvent, within, waitFor, type Mock } from 'storybook/tes
 import { DecisionPageView, DecisionReadStatus, type DecisionAppealAction } from '../../../moderation/decision-page';
 import type { DecisionPage } from '../../../moderation/decision-read';
 import { m } from '../../../paraglide/messages.js';
+import { localizeHref } from '../../../paraglide/runtime.js';
 import { Button } from '@rezics/ui/shadcn/button';
 import {
   decisionNow,
@@ -65,8 +66,12 @@ const fullResolvedDecision = (outcome: 'reversed' | 'upheld') => {
 export const Open: Story = {
   args: { page: fullOpenDecision },
   play: async ({ canvasElement }) => {
-    const view = within(canvasElement);
-    await expect(view.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    const canvas = within(canvasElement);
+    const article = await canvas.findByRole('article', { name: m.decision_heading() });
+    const view = within(article);
+    await expect(canvas.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    const back = view.getByRole('link', { name: m.decision_back() });
+    await expect(back).toHaveAttribute('href', localizeHref('/inbox'));
     await expect(view.getByRole('heading', { level: 2, name: m.decision_current_outcome() })).toBeVisible();
     await expect(view.getByRole('heading', { level: 2, name: m.decision_original_heading() })).toBeVisible();
     await expect(view.getByRole('heading', { level: 2, name: m.decision_current_target() })).toBeVisible();
@@ -76,8 +81,15 @@ export const Open: Story = {
       canvasElement.querySelector('#decision-reasons')?.parentElement?.querySelector('blockquote')?.textContent,
     ).toBe(fullDecisionReason);
     await expect(view.getByText(m.decision_target_concealed())).toBeVisible();
-    await expect(view.getByRole('textbox')).toBeVisible();
-    await expect(view.queryByRole('link', { name: /affected by this decision/ })).toBeNull();
+    const form = within(view.getByRole('form', { name: m.decision_appeal_heading() }));
+    const statement = form.getByRole('textbox', { name: m.decision_appeal_prompt() });
+    await expect(statement).toBeVisible();
+    await expect(statement).toHaveAccessibleDescription(
+      `${m.decision_appeal_count({ count: 0 })} ${m.decision_authority_hint()}`,
+    );
+    await expect(form.getByRole('button', { name: m.decision_appeal_submit() })).toBeVisible();
+    await expect(view.getAllByRole('link')).toHaveLength(1);
+    await expect(article.innerHTML).not.toContain(fullOpenDecision.decision.targetId);
   },
 };
 export const Pending: Story = {

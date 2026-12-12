@@ -39,12 +39,17 @@ export function CharacterRow({
       id={`realm-character-${subject.id}`}
       ref={itemRef}
       tabIndex={-1}
-      className="flex min-w-0 scroll-my-24 items-center gap-3 rounded-lg px-2 py-3 focus-visible:outline-2 focus-visible:outline-ring"
+      className="flex min-h-11 min-w-0 scroll-my-28 items-center gap-3 rounded-lg px-2 py-2 sm:min-h-14 focus-visible:outline-2 focus-visible:outline-ring"
       onClickCapture={guard}
       onAuxClickCapture={guard}
       onContextMenu={guard}
     >
-      <ListRowLink href={href} aria-labelledby={label} aria-describedby={`${label}-action`} />
+      <ListRowLink
+        className="inset-y-0 sm:inset-y-1"
+        href={href}
+        aria-labelledby={label}
+        aria-describedby={`${label}-action`}
+      />
       {subject.cover && usableCoverVariants(subject.cover.variants).length ? (
         <Cover
           size="xs"
@@ -57,18 +62,13 @@ export function CharacterRow({
           labels={{ withheld: m.subject_cover_withheld(), reveal: m.subject_cover_reveal() }}
         />
       ) : (
-        <span
-          aria-hidden="true"
-          className="grid size-12 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground"
-        >
-          <UserRound className="size-6" strokeWidth={1.6} />
-        </span>
+        <UserRound aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
       )}
       <div className="min-w-0 flex-1">
         <h3 id={label} className="text-base leading-snug font-semibold wrap-anywhere">
           <bdi>{title}</bdi>
         </h3>
-        <span id={`${label}-action`} className="text-sm text-muted-foreground">
+        <span id={`${label}-action`} className="sr-only">
           {m.subject_discussion()}
         </span>
       </div>

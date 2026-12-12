@@ -280,7 +280,7 @@ export function WorkbenchCaseDetail({
   useSyncExternalStore(controller.subscribe, controller.getSnapshot, controller.getSnapshot);
   return (
     <AuthoringDepartureBoundary sessionBound={false} navigationContext={reportReviewNavigationContext}>
-      <main className="mx-auto w-full max-w-6xl space-y-5 px-4 py-6 sm:px-8 sm:py-10">
+      <div className="mx-auto w-full min-w-0 max-w-6xl space-y-5 py-3 sm:py-6">
         <WorkbenchCaseReturnLink href={queueHref} {...(onReturnQueue ? { onReturnQueue } : {})}>
           {m.moderation_workbench_history_return()}
         </WorkbenchCaseReturnLink>
@@ -320,7 +320,7 @@ export function WorkbenchCaseDetail({
                   >
                     {destination.threadId ? (
                       <a
-                        className={moderationLink}
+                        className={`${moderationLink} min-h-11`}
                         href={localizeHref(`/threads/${encodeURIComponent(destination.threadId)}`)}
                       >
                         {m.moderation_current_thread({ id: destination.threadId })}
@@ -342,7 +342,7 @@ export function WorkbenchCaseDetail({
           {...(actionAdvice ? { actionAdvice } : {})}
           {...(onRefresh ? { onRefresh } : {})}
         />
-      </main>
+      </div>
     </AuthoringDepartureBoundary>
   );
 }
@@ -373,7 +373,7 @@ export function WorkbenchCaseStatus({
               ? m.moderation_queue_error()
               : m.moderation_target_unavailable();
   return (
-    <main className="mx-auto w-full max-w-3xl space-y-5 px-4 py-6 sm:px-8 sm:py-10">
+    <div className="mx-auto w-full min-w-0 max-w-3xl space-y-5 py-3 sm:py-6">
       <WorkbenchCaseReturnLink href={queueHref} {...(onReturnQueue ? { onReturnQueue } : {})}>
         {m.moderation_workbench_history_return()}
       </WorkbenchCaseReturnLink>
@@ -389,7 +389,7 @@ export function WorkbenchCaseStatus({
           </Button>
         ) : null}
       </ModerationReadNotice>
-    </main>
+    </div>
   );
 }
 
@@ -414,7 +414,7 @@ function WorkbenchCaseReturnLink({
   );
   return (
     <a
-      className={moderationLink}
+      className={`${moderationLink} min-h-11`}
       href={href}
       onClick={(event: MouseEvent<HTMLAnchorElement>) => {
         if (!onReturnQueue || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)

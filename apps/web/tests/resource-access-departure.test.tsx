@@ -34,6 +34,7 @@ const { createMemoryHistory, createRootRoute, createRoute, createRouter, Link, O
   await import('@tanstack/react-router');
 const { within, userEvent } = await import('storybook/test');
 const { ResourceAccessPage } = await import('../src/accounts/resource-access/page');
+const { findGrantAction } = await import('../src/stories/account/account-access/grant-action');
 const { AuthoringDepartureProvider } = await import('../src/threads/authoring-departure');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
@@ -224,7 +225,7 @@ test('owner transfer confirmation survives Stay, then completes and leaves norma
   io.transfer = mock(async () => ({ status: 'saved', current: { status: 'ready', page } }));
   await mount({ status: 'ready', page }, io);
   await click(button(m.access_grant_actions()));
-  await click(within(document.body).getByRole('menuitem', { name: m.access_transfer_owner() }));
+  await click(await findGrantAction(m.access_transfer_owner()));
   await type(within(host).getByLabelText(m.access_handle()), 'aki');
   await click(button(m.access_find_account()));
   await click(button(m.access_transfer_owner(), host));

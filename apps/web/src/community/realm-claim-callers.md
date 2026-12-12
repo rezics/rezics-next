@@ -75,6 +75,15 @@ The reviewer returns through the admitted Realm name. Without public presentatio
 and offer Your Realms. Each row identifies the claimant, account, request time and review action. Expand
 the row for the original dates and references. Exact review replaces the list in place with the selected
 account, full chronology and the effect of approval. Cancel restores the same row on the same page.
+The named queue and its article stay inside the shell's single main landmark. Each review button
+describes its own claimant, account reference and request date, including when names repeat. A keyboard
+selection made as soon as the row mounts moves focus to the matching confirmation. A later focus
+change, a different visit or a pointer selection cannot inherit that pending focus move.
+
+The requester and reviewer receipt frames keep their decoration inside the available width. The native
+request details disclosure remains keyboard reachable, and cancelling withdrawal returns focus to the
+same receipt's withdrawal button.
+
 A confirmed receipt precedes the option to resume the refreshed queue. An uncertain reply requires
 inspection before recovery. Neither page infers permission from a date.
 

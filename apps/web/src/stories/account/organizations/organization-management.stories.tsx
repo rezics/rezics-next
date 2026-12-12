@@ -82,14 +82,23 @@ function owner() {
     />
   );
 }
-async function inspectOptions(canvasElement: HTMLElement) {
-  const view = within(canvasElement);
-  const disclosure = view.getByText(m.managed_changes_title(), { selector: 'summary' });
-  disclosure.focus();
-  await userEvent.keyboard('{Enter}');
-  await expect(view.getByText(m.managed_options_guidance())).toBeVisible();
-  await expect(view.getByText(m.managed_operation_status())).toBeVisible();
-  await userEvent.keyboard(' ');
+async function inspectOptions(canvasElement: HTMLElement, role: 'owner' | 'member') {
+  const main = within(within(canvasElement).getByRole('main'));
+  const membership = main.getByText(m.managed_your_role());
+  await expect(within(membership).getByText(role === 'owner' ? m.managed_owner() : m.managed_member())).toBeVisible();
+  const summary = main.getByText(m.managed_changes_title(), { selector: 'summary' });
+  const details = summary.closest('details')!;
+  await expect(details.open).toBe(false);
+  summary.focus();
+  await expect(summary).toHaveFocus();
+  // Synthetic key events do not run the browser's native summary activation.
+  await userEvent.click(summary);
+  await expect(details.open).toBe(true);
+  await expect(within(details).getByText(m.managed_options_guidance())).toBeVisible();
+  await expect(within(details).getByText(m.managed_operation_status())).toBeVisible();
+  await userEvent.click(summary);
+  await expect(details.open).toBe(false);
+  await expect(summary).toHaveFocus();
 }
 
 export const Owner: Story = {
@@ -101,9 +110,10 @@ export const Owner: Story = {
       'href',
       `/${getLocale()}/settings?managedAccount=${encodeURIComponent(organization.id)}#account`,
     );
-    await inspectOptions(context.canvasElement);
+    await inspectOptions(context.canvasElement, 'owner');
     const canvas = within(context.canvasElement);
-    await expect(canvas.getByRole('link', { name: m.managed_back() })).toHaveAttribute(
+    const back = canvas.getByRole('link', { name: m.managed_back() });
+    await expect(back).toHaveAttribute(
       'href',
       `/${getLocale()}/accounts?organizationsCursor=groups-2&operatorsCursor=operators-2`,
     );
@@ -131,6 +141,20 @@ export const Owner: Story = {
     );
     await expect(holder.querySelector('[data-content-item-slot="metadata"]')).toHaveTextContent(`@${human.handle}`);
     await expect(holder.querySelector('[data-content-item-slot="state"]')).toHaveTextContent(m.managed_owner());
+
+    back.focus();
+    await expect(back).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    const identity = await canvas.findByRole('region', { name: m.managed_your_account() });
+    await expect(within(identity).getByRole('link', { name: human.displayName })).toBeVisible();
+    const directory = within(canvas.getByRole('region', { name: m.managed_organizations_title() }));
+    const reopen = directory.getByRole('link', { name: organization.displayName });
+    await expect(reopen).toHaveAttribute(
+      'href',
+      `/${getLocale()}/organizations/${organization.id}?fromOrganizations=groups-2&fromOperators=operators-2`,
+    );
+    await userEvent.click(reopen);
+    await expect(await canvas.findByRole('searchbox', { name: m.rw_access_filter_members() })).toHaveValue('');
   },
 };
 export const Member: Story = {
@@ -150,7 +174,8 @@ export const Member: Story = {
       'href',
       `/${getLocale()}/settings?managedAccount=${encodeURIComponent(organization.id)}#account`,
     );
-    await inspectOptions(context.canvasElement);
+    await inspectOptions(context.canvasElement, 'member');
+    await expect(view.getByRole('link', { name: m.managed_back() })).toHaveAttribute('href', `/${getLocale()}/accounts`);
   },
 };
 export const LongNames: Story = {

@@ -920,7 +920,9 @@ test('Characters continue through a sparse category page and open Discussion wit
   expect(row.querySelector('h3')?.textContent).toBe('Adopted character');
   expect(row.querySelector('[data-slot="cover"]')).toBeNull();
   expect(row.querySelectorAll('a')).toHaveLength(1);
-  expect(document.getElementById(link.getAttribute('aria-describedby')!)?.textContent).toBe(m.subject_discussion());
+  const action = document.getElementById(link.getAttribute('aria-describedby')!);
+  expect(action?.textContent).toBe(m.subject_discussion());
+  expect(action?.classList.contains('sr-only')).toBe(true);
   const destination = new URL(link.href);
   expect(destination.pathname).toBe(`/en/subjects/${character.summary.id}/adopted-character/discussion`);
   expect(destination.searchParams.get('realm')).toBe(id(1));

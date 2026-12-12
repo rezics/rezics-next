@@ -117,6 +117,8 @@ test('selected-edition editor stays inside the shared frame and cannot create af
     expect(normal).toContain('CC-BY-4.0');
     expect(normal).toContain(editionId);
     expect(normal).toContain(m.creator_create());
+    expect(normal).toContain('role="combobox"');
+    expect(normal).toContain(m.creator_edition_details_summary());
     expect(normal).toMatch(/disabled/);
     expect(normal).not.toContain('max-w-xs');
 
@@ -166,6 +168,8 @@ test('selected-edition editor stays inside the shared frame and cannot create af
       MutationObserver: window.MutationObserver,
       ResizeObserver: window.ResizeObserver,
       getComputedStyle: window.getComputedStyle.bind(window),
+      requestAnimationFrame: window.requestAnimationFrame.bind(window),
+      cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
       HTMLElement: window.HTMLElement,
       HTMLInputElement: window.HTMLInputElement,
       HTMLButtonElement: window.HTMLButtonElement,
