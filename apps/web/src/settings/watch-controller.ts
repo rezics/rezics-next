@@ -425,7 +425,7 @@ export class WatchController {
     const credential = this.owner.credential();
     if (!this.canRemove() || this.state.read !== 'ready' || this.state.command || !row || !credential) return;
     const command = this.intent(row.command, credential);
-    this.update({ command, batch: null, write: 'sending' });
+    this.update({ command, batch: null, write: 'sending', returnOutcome: null, returnFocus: null });
     await this.send(command, false);
   };
 
@@ -463,6 +463,8 @@ export class WatchController {
     this.update({
       command,
       batch: { total: selected.length, attempted: 1, confirmed: 0 },
+      returnOutcome: null,
+      returnFocus: null,
       write: 'sending',
       writeProblem: null,
     });
@@ -472,7 +474,7 @@ export class WatchController {
   retryOriginal = async () => {
     if (!this.canRetryOriginal()) return;
     const command = this.state.command!;
-    this.update({ write: 'sending' });
+    this.update({ write: 'sending', returnOutcome: null, returnFocus: null });
     await this.send(command, true);
   };
   private async send(command: StopWatchIntent, replay: boolean, sequence?: WatchSequence): Promise<void> {

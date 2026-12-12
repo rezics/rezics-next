@@ -503,6 +503,19 @@ function OwnedWatches({
                     {m.settings_retry()}
                   </Button>
                 )}
+                {state.cursor !== null && (state.read === 'failed' || state.read === 'unavailable') ? (
+                  <Button
+                    className={controlClass}
+                    variant="outline"
+                    disabled={readWaiting || state.write === 'sending'}
+                    onClick={(event) => {
+                      rememberWindowFocus(event);
+                      void controller.first();
+                    }}
+                  >
+                    {m.settings_watches_first()}
+                  </Button>
+                ) : null}
               </AlertDescription>
             </Alert>
           ) : null}

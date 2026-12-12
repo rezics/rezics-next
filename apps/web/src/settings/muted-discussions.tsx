@@ -90,6 +90,7 @@ class MutedDiscussionsInventory {
   }
 
   first = () => this.load({ cursor: null, previous: [] });
+  canRestart = () => this.state.kind === 'unavailable' && this.address.cursor !== null;
   refresh = () => this.load(this.state.kind === 'invalid-cursor' ? { cursor: null, previous: [] } : this.address);
 
   previous = () => {
@@ -366,6 +367,20 @@ function OwnedMutedDiscussions({ controller, canClear }: { controller: MutedDisc
                 ? m.settings_watches_restart()
                 : m.settings_muted_discussions_refresh()}
           </Button>
+          {controller.canRestart() && (
+            <Button
+              type="button"
+              variant="outline"
+              className={controlClass}
+              onClick={(event) => {
+                returnTo.current = null;
+                moveFocus(event);
+                void controller.first();
+              }}
+            >
+              {m.settings_watches_first()}
+            </Button>
+          )}
           {state.kind === 'ready' && state.page.items.length > 1 && state.page.items.some((item) => item.target) ? (
             <MutedTitleFinder
               items={state.page.items}
