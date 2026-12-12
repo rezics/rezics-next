@@ -23,7 +23,7 @@ import {
   AuthorContributionActionsResponseSchema,
 } from './author-contribution-actions-schema.ts';
 import { listOwnDrafts, resumeOwnDraft } from './own-drafts.ts';
-import { listBoardThreads, type ContentBoardDependencies } from './boards.ts';
+import { InvalidPublicationCursorError, listBoardThreads, type ContentBoardDependencies } from './boards.ts';
 import { BoardPinLimitError } from './board-pin.ts';
 import { publicationPlaceControlRoutes } from './publication-place-controls.ts';
 import { readPublicationPolicy } from './publication-policy.ts';
@@ -464,7 +464,8 @@ function contentFailure(error: unknown): never {
   if (error instanceof MediaUnavailableError) throw new ProblemError('media_unavailable');
   if (error instanceof CommandNotFoundError || error instanceof ReadNotFoundError) throw new ProblemError('not_found');
   if (error instanceof ContentForbiddenError || error instanceof GrantDeniedError) throw new ProblemError('forbidden');
-  if (error instanceof InvalidSitemapCursorError) throw new ProblemError('invalid_cursor');
+  if (error instanceof InvalidSitemapCursorError || error instanceof InvalidPublicationCursorError)
+    throw new ProblemError('invalid_cursor');
   if (error instanceof BoardPinLimitError) throw new ProblemError('conflict');
   if (error instanceof ReviewConflictError) throw new ProblemError('conflict');
   if (error instanceof RevisionPreconditionError) throw new ProblemError('precondition_failed');

@@ -48,25 +48,29 @@ export function MixedResults({ sources, locale, current, busy, retry }: ResultsP
       onContextMenuCapture={guard}
       onDragStartCapture={guard}
     >
-      <p className="text-muted-foreground">{m.gapmix_order()}</p>
+      <p className="max-w-prose text-muted-foreground">{m.gapmixpages_order()}</p>
       <ul className="divide-y rounded-md border px-3">
         {sources.map(({ page, number }) => {
           const source = m.gapmix_source({ number: String(number) });
-          if (page.state === 'unavailable')
+          if (page.state === 'expired' || page.state === 'unavailable')
             return (
               <li key={page.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1">
                 <span className="font-medium">{source}</span>
-                <span role="status">{m.realm_board_recent_unavailable()}</span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={busy}
-                  className="h-auto min-h-11 whitespace-normal sm:min-h-9"
-                  onClick={() => retry(page.id)}
-                >
-                  {m.status_retry()}
-                  <span className="sr-only"> {source}</span>
-                </Button>
+                <span role="status">
+                  {page.state === 'expired' ? m.gapmixpages_expired() : m.gapmixpages_unavailable()}
+                </span>
+                {page.state === 'unavailable' && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={busy}
+                    className="h-auto min-h-11 whitespace-normal sm:min-h-9"
+                    onClick={() => retry(page.id)}
+                  >
+                    {m.status_retry()}
+                    <span className="sr-only"> {source}</span>
+                  </Button>
+                )}
               </li>
             );
           return (
@@ -85,7 +89,7 @@ export function MixedResults({ sources, locale, current, busy, retry }: ResultsP
                   <span className="sr-only"> {page.title}</span>
                   {hint}
                 </a>
-                {page.next && (
+                {page.state === 'ready' && page.next && (
                   <a {...external} href={realmDiscussionsHref(locale, page.id, 'new', page.next)} className={link}>
                     {m.threads_next_page()}
                     <span className="sr-only"> {page.title}</span>
@@ -93,17 +97,19 @@ export function MixedResults({ sources, locale, current, busy, retry }: ResultsP
                   </a>
                 )}
               </div>
-              {!page.discussions.length && (
+              {page.state === 'end' ? (
+                <p className="pb-2 text-muted-foreground">{m.gapmixpages_end()}</p>
+              ) : !page.discussions.length ? (
                 <p role="status" className="pb-2 text-muted-foreground">
                   {page.next ? m.board_threads_page_empty() : m.gapmix_empty()}
                 </p>
-              )}
+              ) : null}
             </li>
           );
         })}
       </ul>
       {rows.length > 0 && (
-        <ol className="divide-y" aria-label={m.realm_board_recent()}>
+        <ol className="divide-y" aria-label={m.gapmix_title()}>
           {rows.map(({ row, page }) => {
             const source = realmDiscussionsHref(locale, page.id);
             return (

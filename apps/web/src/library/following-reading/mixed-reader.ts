@@ -7,6 +7,7 @@ import {
 import { checkDocument } from '@rezics/document';
 import { discussionCursor, realmPlace } from '../../community/realm-community/discussion-address';
 import { documentExcerpt } from '../../features/pages/document-excerpt';
+import { problemCode } from '../../kernel/problem-code';
 import { readWithin } from '../../kernel/read-deadline';
 import { MediaProblem } from '../../media/kernel';
 import type { SessionEnv } from '../../session/client';
@@ -65,8 +66,11 @@ export type MixedDiscussion = {
   title: string | null;
   excerpt: string;
 };
+export type MixedPosition = 'latest' | 'end' | { cursor: string };
 export type MixedSource =
   | { id: string; state: 'unavailable' }
+  | { id: string; state: 'expired' }
+  | { id: string; state: 'end'; title: string; address: string | null }
   | {
       id: string;
       state: 'ready';
@@ -76,14 +80,14 @@ export type MixedSource =
       next: string | null;
     };
 
-function openings(page: PublicationThreadsResponse, id: string) {
+function openings(page: PublicationThreadsResponse, id: string, cursor: string | undefined) {
   if (
     page.placeId !== id ||
     !Array.isArray(page.threads) ||
     page.threads.length > limit ||
     !Array.isArray(page.pinnedThreads) ||
-    page.pinnedThreads.length > 5 ||
-    (page.next !== null && !discussionCursor(page.next))
+    page.pinnedThreads.length > (cursor ? 0 : 5) ||
+    (page.next !== null && (!discussionCursor(page.next) || page.next === cursor))
   )
     return null;
   let boardId: string | undefined;
@@ -195,18 +199,25 @@ export async function readMixedSource(
   client: KernelClient,
   reader: string,
   id: string,
+  position: MixedPosition,
   signal: AbortSignal,
 ): Promise<MixedSource> {
   const unavailable = { state: 'unavailable', id } as const;
   const realm = await readFollowedRealm(client, reader, id, signal);
   if (!realm) return unavailable;
+  // The directory link still needs a current identity. An exhausted source has no board page to fetch.
+  if (position === 'end') return { id, state: 'end', ...realm };
+  const cursor = position === 'latest' ? undefined : position.cursor;
+  if (cursor !== undefined && !discussionCursor(cursor)) return unavailable;
   const result = await client['publication-places']({ placeId: id }).threads.get({
-    query: { kind: 'discussion', sort: 'newest', limit },
+    query: { kind: 'discussion', sort: 'newest', limit, ...(cursor ? { cursor } : {}) },
     fetch: { cache: 'no-store', redirect: 'manual', signal },
   });
   signal.throwIfAborted();
   requireReader(result.status, result.error?.value);
+  if (cursor && result.status === 400 && problemCode(result.error) === 'invalid_cursor')
+    return { id, state: 'expired' };
   if (result.status !== 200 || result.error || !result.data) return unavailable;
-  const page = openings(result.data, id);
+  const page = openings(result.data, id, cursor);
   return page ? { id, state: 'ready', ...realm, ...page } : unavailable;
 }

@@ -119,7 +119,12 @@ export async function readGlobalDiscussions(
     signal?.throwIfAborted();
     if (result.error) {
       if (isPlatformClosedProblem(result.status, result.error.value)) return { state: 'closed' };
-      if (result.status === 400 && isRecord(result.error.value) && result.error.value.code === 'invalid_cursor')
+      if (
+        cursor &&
+        result.status === 400 &&
+        isRecord(result.error.value) &&
+        result.error.value.code === 'invalid_cursor'
+      )
         return { state: 'expired' };
       return { state: 'unavailable' };
     }
