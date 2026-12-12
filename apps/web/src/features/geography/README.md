@@ -22,7 +22,8 @@ stays separate from the exact current page pins and list. Movement cancels the p
 empty or incomplete cluster replies leave the existing pins and list in use.
 
 Map navigation writes its camera, exact selected location version and native page position to the address.
-Copied map links omit the viewer-bound continuation. A new viewport query starts
+Copied map links omit the viewer-bound continuation. Retrying a failed page keeps its continuation. A separate
+first-page action starts over with the same filters. A new viewport query starts
 when the reader chooses **Search this area**. Subject links use normal route history, so going back reopens the
 same address and reauthorizes the result. MapLibre and its same-origin Worker load inside the admitted workspace.
 The background uses the installed [regional basemap](../../../../../tools/geo-basemap/README.md) with its licensed
@@ -32,7 +33,9 @@ result geometry, and the list remains available when the renderer fails.
 Nearby uses the map center or asks the browser once after the reader chooses **Use device location**.
 Device coordinates live in the POST body for that query. The client keeps them out of the route, copied links,
 browser storage, browser query cache, basemap, and saved subscriptions. A late fix is ignored after a viewer or
-visit change. The map may center on an admitted result. Area subscriptions open their own native surface from an
+visit change. The map may center on an admitted result. Nearby selection stays local and leaving Nearby restores
+the original visit. A failed nearby search requires another explicit center or device choice.
+Area subscriptions open their own native surface from an
 exact administrative area. The hosted Android WebView uses its system location prompt after the same control.
 Electron uses the same map-center and text queries under its current location policy.
 

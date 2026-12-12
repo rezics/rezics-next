@@ -36,6 +36,7 @@ type ResultListProps = {
   headingId: string;
   selectionTarget: RefObject<HTMLButtonElement | null>;
   applied: GeoQuery['search'] | undefined;
+  bounded: boolean;
   replacing: boolean;
   locale: Locale;
   page: GeoPage | undefined;
@@ -58,6 +59,7 @@ export function GeoResultList({
   headingId,
   selectionTarget,
   applied,
+  bounded,
   replacing,
   locale,
   page,
@@ -84,19 +86,22 @@ export function GeoResultList({
     scrollRegion.current?.scrollTo({ top: 0 });
     onPage(trail);
   }
-  const fallback = unavailable
-    ? m.geography_results_failed({}, localized)
-    : page
-      ? m.geography_no_results({}, localized)
-      : m.geography_loading_results({}, localized);
+  const fallback = busy || (!page && !unavailable)
+    ? m.geography_loading_results({}, localized)
+    : unavailable
+      ? m.geography_results_failed({}, localized)
+      : nearby || bounded || applied?.area
+        ? m.geography_no_results({}, localized)
+        : m.search_no_results({}, localized);
+  const unfiltered = !bounded && !applied?.q && !applied?.layer;
   return (
     <section aria-labelledby={headingId} className="min-w-0">
       <div className="flex min-h-10 flex-wrap items-center justify-between gap-2 border-b pb-2">
         <h2 id={headingId} className="scroll-mt-24 text-lg font-semibold tracking-tight" tabIndex={-1} ref={heading}>
           {m.geography_results({}, localized)}
         </h2>
-        {page && !nearby && !busy && (
-          <span className="text-xs text-muted-foreground tabular-nums">
+        {!!page?.items.length && !busy && (
+          <span role="status" className={nearby ? 'sr-only' : 'text-xs text-muted-foreground tabular-nums'}>
             {m.geography_result_count({ count: page.items.length }, localized)}
           </span>
         )}
@@ -118,13 +123,6 @@ export function GeoResultList({
           {m.rwgeoarea_missing({}, localized)}
         </p>
       )}
-      <div className="sr-only" role="status">
-        {busy
-          ? m.geography_loading_results({}, localized)
-          : page
-            ? m.geography_result_count({ count: page.items.length }, localized)
-            : fallback}
-      </div>
       <div
         ref={scrollRegion}
         data-scroll-restoration-id="geography-results"
@@ -168,21 +166,25 @@ export function GeoResultList({
                   )}
                 </button>
                 {row.id === selected?.id && (
-                  <GeographyDetails key={row.id} {...{ row, port, locale, zone, onArea, onDenied }} />
+                  <GeographyDetails
+                    key={row.id}
+                    currentScope={unfiltered ? applied : undefined}
+                    {...{ row, port, locale, zone, onArea, onDenied }}
+                  />
                 )}
               </ListRow>
             ))}
           </ul>
         ) : (
           <div className="flex flex-wrap items-center gap-2 py-6 text-sm text-muted-foreground">
-            {fallback}
+            {!(busy && page) && <span role="status">{fallback}</span>}
             {!page && !unavailable && (
               <div className="w-full space-y-3" aria-hidden="true">
                 <Skeleton className="h-5 w-3/4 motion-reduce:animate-none" />
                 <Skeleton className="h-4 w-1/3 motion-reduce:animate-none" />
               </div>
             )}
-            {unavailable && (
+            {unavailable && !nearby && !busy && (
               <Button type="button" variant="ghost" onClick={onDefault}>
                 {m.geography_retry({}, localized)}
               </Button>
@@ -192,20 +194,21 @@ export function GeoResultList({
       </div>
       {(cursors.length > 0 || page?.next) && (
         <div className="mt-3 flex flex-wrap justify-between gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy || cursors.length === 0}
-            onClick={() => {
-              changePage(cursors.slice(0, -1));
-            }}
-          >
-            {m.geography_previous({}, localized)}
-          </Button>
+          {cursors.length > 0 && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => changePage(unavailable ? [] : cursors.slice(0, -1))}
+            >
+              {unavailable ? m.av_first_page({}, localized) : m.geography_previous({}, localized)}
+            </Button>
+          )}
           {page?.next && (
             <Button
               type="button"
               variant="outline"
+              className="ms-auto"
               disabled={busy}
               onClick={() => {
                 const next = page.next;
@@ -223,13 +226,17 @@ export function GeoResultList({
 }
 
 function GeographyDetails({
+  currentScope,
   row,
   port,
   locale,
   zone,
   onArea,
   onDenied,
-}: Pick<ResultListProps, 'port' | 'locale' | 'zone' | 'onArea' | 'onDenied'> & { row: GeoRow }) {
+}: Pick<ResultListProps, 'port' | 'locale' | 'zone' | 'onArea' | 'onDenied'> & {
+  row: GeoRow;
+  currentScope: ResultListProps['applied'];
+}) {
   const localized = { locale };
   const [retry, setRetry] = useState(0);
   const [details, setDetails] = useState<GeoDetails | null>();
@@ -285,7 +292,7 @@ function GeographyDetails({
             {m.geography_directions({}, localized)}
           </a>
         )}
-        {onArea && (row.kind === 'cities' || row.kind === 'areas') && (
+        {onArea && currentScope?.area !== row.subjectId && (row.kind === 'cities' || row.kind === 'areas') && (
           <Button
             type="button"
             variant="link"
@@ -296,14 +303,16 @@ function GeographyDetails({
             {m.geography_view_area({}, localized)}
           </Button>
         )}
-        <Link
-          className="inline-flex min-h-10 items-center font-medium underline underline-offset-4"
-          to="/geography"
-          search={{ subject: row.subjectId, ...(zone ? { zone } : {}) }}
-          preload={false}
-        >
-          {m.geography_open_map_link({}, localized)}
-        </Link>
+        {currentScope?.subject !== row.subjectId && (
+          <Link
+            className="inline-flex min-h-10 items-center font-medium underline underline-offset-4"
+            to="/geography"
+            search={{ subject: row.subjectId, ...(zone ? { zone } : {}) }}
+            preload={false}
+          >
+            {m.geography_open_map_link({}, localized)}
+          </Link>
+        )}
       </div>
       {details === undefined && (
         <p role="status" className="text-muted-foreground">
@@ -340,7 +349,7 @@ function GeographyDetails({
           <ul className="flex flex-wrap gap-2">
             {details.areas.map((area) => (
               <li className="min-w-0 max-w-full" key={area.subjectId}>
-                {onArea ? (
+                {onArea && currentScope?.area !== area.subjectId ? (
                   <Button
                     size="sm"
                     type="button"
