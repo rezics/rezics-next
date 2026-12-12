@@ -20,6 +20,7 @@ import {
   normalizeCommandKey,
   principalCommandIdentity,
   runCommand,
+  type CommandAttempt,
   type CommandAuthorization,
   type CommandOutcome,
   type CommandPrincipal,
@@ -325,10 +326,19 @@ export async function createReport(
     throw new TypeError('Invalid report evidence');
   // Snapshot caller-owned values before any asynchronous admission work.
   const target: ReportTarget = Object.freeze({ kind: input.target.kind, id: input.target.id });
+  const manuscript = input.manuscript;
   const semantic = {
     target,
     revisionId: input.revisionId ?? null,
-    ...(input.manuscript === undefined ? {} : { manuscript: { ...input.manuscript } }),
+    ...(manuscript && {
+      manuscript: {
+        catalogueId: manuscript.catalogueId,
+        sha256: manuscript.sha256,
+        ...(manuscript.publicationId !== undefined && { publicationId: manuscript.publicationId }),
+        ...(manuscript.occurrenceId !== undefined && { occurrenceId: manuscript.occurrenceId }),
+        ...(manuscript.language !== undefined && { language: manuscript.language }),
+      },
+    }),
     ...(input.profileVersion === undefined ? {} : { profileVersion: input.profileVersion }),
     reason: input.reason,
     evidence: input.evidence ?? null,
@@ -359,10 +369,16 @@ export async function createReport(
     if (!proof.ok && proof.reason === 'unavailable') throw new ReportProofUnavailableError();
   }
   let observed: TargetFacts | undefined;
-  async function discloseReportSource() {
+  async function discloseReportSource(attempt?: CommandAttempt) {
     if (target.kind === 'manuscript') {
-      const source = await prepareManuscriptReport(dependencies, target.id, semantic.revisionId, semantic.manuscript,
-        { actor, deadline: context.deadline });
+      const source = await prepareManuscriptReport(
+        dependencies,
+        target.id,
+        semantic.revisionId,
+        semantic.manuscript,
+        { actor, deadline: context.deadline },
+        attempt,
+      );
       if (!source) throw new ReportUnavailableError();
       return source;
     }
@@ -438,7 +454,7 @@ export async function createReport(
     async prepare(attempt) {
       // Resolve disclosure inside each live command attempt before report:create
       // authorization can turn an unreadable target into a generic denial.
-      observed = await discloseReportSource();
+      observed = await discloseReportSource(attempt);
       if (target.kind === 'subject') {
         subjectReadCheck = await accessCheck(
           dependencies.access,
@@ -465,6 +481,17 @@ export async function createReport(
           throw new ReportUnavailableError();
       }
       return prepared;
+    },
+    async authorize(tx, attempt, proof) {
+      const mode = await accessAuthorization.authorize(tx, attempt, proof);
+      // Global admission prepared on a released connection. Require the exact
+      // public source to remain valid at the writer before receipt lookup.
+      if (target.kind === 'manuscript') {
+        const partition = await readPartition(tx, partitionOf(route(target.id)));
+        if (!partition || partition.writeState === 'moved' || !(await observed?.verify?.(tx)))
+          throw new ReportUnavailableError();
+      }
+      return mode;
     },
   };
   const receipt: PrincipalCommandReceipt = {

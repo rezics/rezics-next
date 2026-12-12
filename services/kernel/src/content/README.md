@@ -1726,6 +1726,9 @@ Responses are private/no-store and the history is not a public feed or search so
 
 ## Appeals
 
+For original Books, [manuscript protection](manuscript-protection.md) covers exact reports, Global review,
+restoration, title disposal and account erasure.
+
 Each thread or post takedown stores a decision with its target, action, moderator's statement (the takedown
 `reason`), internal decider identity and time. The takedown response exposes only `securityRevision`; the author's
 inbox supplies the decision link. Its author can read the decision even though the target is taken down, including

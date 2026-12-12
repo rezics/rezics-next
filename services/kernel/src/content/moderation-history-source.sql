@@ -18,6 +18,15 @@ LEFT JOIN content.publication_policy b
 LEFT JOIN content.manuscript m
   ON d.target_kind='manuscript' AND m.route=d.route AND m.document_id=d.target_id
     AND NOT m.author_erased AND m.availability='available'
+    AND EXISTS (
+      SELECT FROM content.manuscript opening
+      WHERE opening.route=m.route AND opening.catalogue_id=m.catalogue_id
+        AND opening.document_id=m.catalogue_id AND opening.author_account_id=m.author_account_id
+        AND opening.availability='available' AND NOT opening.author_erased
+    ) AND NOT EXISTS (
+      SELECT FROM content.erasure_fence f
+      WHERE f.route=m.route AND f.account_id=m.author_account_id AND f.closed_at IS NOT NULL
+    )
 LEFT JOIN content.thread t
   ON d.target_kind = 'thread' AND t.route = d.route AND t.thread_id = d.target_id
 LEFT JOIN content.post p

@@ -1,3 +1,4 @@
+import { MAX_LANGUAGE_KEY_LENGTH } from '@rezics/definitions/language';
 import { memoizedValue } from '../memoized.ts';
 import { CommunityPollInputSchema } from './community-poll-schemas.ts';
 import { SUBJECT_REVIEW_TITLE_LIMIT, ZONE_IMAGE_PURPOSES } from '@rezics/composition';
@@ -143,19 +144,34 @@ const reportReason = t.Union([
   t.Literal('other'),
 ]);
 const reportCreationTarget = t.Object(
-    { ...reportTarget.properties, kind: t.Union([t.Literal('thread'), t.Literal('post'), t.Literal('subject'), t.Literal('realm'), t.Literal('account'), t.Literal('manuscript')]) },
-    closed,
-  );
+  {
+    ...reportTarget.properties,
+    kind: t.Union([
+      t.Literal('thread'),
+      t.Literal('post'),
+      t.Literal('subject'),
+      t.Literal('realm'),
+      t.Literal('account'),
+      t.Literal('manuscript'),
+    ]),
+  },
+  closed,
+);
 const reportInput = {
   target: reportTarget,
   revisionId: t.Optional(ContentIdSchema),
-  manuscript: t.Optional(t.Object({
-    catalogueId: ContentIdSchema,
-    sha256: t.String({ pattern: '^[a-f0-9]{64}$' }),
-    publicationId: t.Optional(ContentIdSchema),
-    occurrenceId: t.Optional(ContentIdSchema),
-    language: t.Optional(t.String({ minLength: 1, maxLength: 64 })),
-  }, closed)),
+  manuscript: t.Optional(
+    t.Object(
+      {
+        catalogueId: ContentIdSchema,
+        sha256: t.String({ pattern: '^[a-f0-9]{64}$' }),
+        publicationId: t.Optional(ContentIdSchema),
+        occurrenceId: t.Optional(ContentIdSchema),
+        language: t.Optional(t.String({ minLength: 1, maxLength: MAX_LANGUAGE_KEY_LENGTH })),
+      },
+      closed,
+    ),
+  ),
   profileVersion: t.Optional(t.String({ pattern: '^[a-f0-9]{64}$' })),
   botToken: t.Optional(t.String({ minLength: 1, maxLength: 2048 })),
 };
@@ -171,7 +187,7 @@ export const ReportInputSchema = t.Object(
     allOf: [
       {
         if: { properties: { target: { properties: { kind: { const: 'manuscript' } } } } },
-        then: { required: ['manuscript','revisionId'] },
+        then: { required: ['manuscript', 'revisionId'] },
         else: { not: { required: ['manuscript'] } },
       },
       {

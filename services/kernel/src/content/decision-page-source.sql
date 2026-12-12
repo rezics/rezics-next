@@ -42,6 +42,15 @@ LEFT JOIN content.thread parent
   ON d.target_kind = 'post' AND parent.route = p.route AND parent.thread_id = p.thread_id
 WHERE d.route = :route::integer AND d.decision_id = :decision_id::uuid
   AND ((d.target_kind = 'board' AND b.board_id IS NOT NULL)
-    OR (d.target_kind = 'manuscript' AND m.document_id IS NOT NULL AND NOT m.author_erased AND m.availability='available')
+    OR (d.target_kind = 'manuscript' AND m.document_id IS NOT NULL AND NOT m.author_erased AND m.availability='available'
+    AND EXISTS (
+      SELECT FROM content.manuscript opening
+      WHERE opening.route=m.route AND opening.catalogue_id=m.catalogue_id
+        AND opening.document_id=m.catalogue_id AND opening.author_account_id=m.author_account_id
+        AND opening.availability='available' AND NOT opening.author_erased
+    ) AND NOT EXISTS (
+      SELECT FROM content.erasure_fence f
+      WHERE f.route=m.route AND f.account_id=m.author_account_id AND f.closed_at IS NOT NULL
+    ))
     OR (d.target_kind = 'thread' AND t.thread_id IS NOT NULL)
     OR (d.target_kind = 'post' AND p.post_id IS NOT NULL AND parent.thread_id IS NOT NULL));

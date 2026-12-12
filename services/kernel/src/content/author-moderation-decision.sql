@@ -13,4 +13,13 @@ UNION ALL
 SELECT m.author_account_id, NULL::uuid, NULL::uuid, NULL::uuid
 FROM content.manuscript m CROSS JOIN input i
 WHERE i.kind='manuscript' AND m.route=i.route AND m.document_id=i.id
-  AND NOT m.author_erased AND m.availability='available';
+  AND NOT m.author_erased AND m.availability='available'
+    AND EXISTS (
+      SELECT FROM content.manuscript opening
+      WHERE opening.route=m.route AND opening.catalogue_id=m.catalogue_id
+        AND opening.document_id=m.catalogue_id AND opening.author_account_id=m.author_account_id
+        AND opening.availability='available' AND NOT opening.author_erased
+    ) AND NOT EXISTS (
+      SELECT FROM content.erasure_fence f
+      WHERE f.route=m.route AND f.account_id=m.author_account_id AND f.closed_at IS NOT NULL
+    );
