@@ -37,8 +37,9 @@ test('a Book chosen from a search continuation keeps its exact identity through 
     expect(second.subjects).toMatchObject([
       { id: ids[1], base: { id: ids[1], url: { id: ids[1] }, title: { value: title, language: 'en' } } },
     ]);
-    const [{ base: linked }] = second.subjects as { base: { url: { id: string } } }[];
-    const subjectRoute = `/v1/subjects/${linked!.url.id}`;
+    const [selected] = second.subjects as { base: { url: { id: string } } }[];
+    if (!selected) throw new Error('Expected the selected Book on the second page');
+    const subjectRoute = `/v1/subjects/${selected.base.url.id}`;
     const detail = status(await world.request('alice', 'GET', subjectRoute), 200, 'Open exactly the selected Book');
     expect(detail.subject).toMatchObject({ id: ids[1], type: 'schema:Book', labels: { en: title } });
 

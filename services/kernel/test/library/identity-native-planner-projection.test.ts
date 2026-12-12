@@ -111,7 +111,8 @@ test('one admitted tagged SQL dispatch funds each owner RAW page with its origin
         exhausted: true,
       });
       expect(sent).toHaveLength(1);
-      const [{ text: sql, values }] = sent as (QueryConfig & { values: unknown[] })[];
+      const { text: sql, values } = sent[0]!;
+      if (!values) throw new Error('Expected native query parameters');
       expect(sql).toBe(statement['~standard'].query.text);
       expect(values[limitIndex]).toBe(String(limit));
       expect(footprint(sql, values)).toMatchObject({
@@ -189,9 +190,10 @@ test('a mixed-home directory closes two sentinel seeks without spending its none
             ];
           }
           if (text === dir.copy) rows = [{ copy_transaction_id: crypto.randomUUID() }];
-          if (text === time['~standard'].query.text) rows = [{ at: new Date().toISOString() }];
+          // The compiled controls use PostgreSQL array mode with raw text codecs.
+          if (text === time['~standard'].query.text) rows = [[new Date().toISOString()]];
           if (text === noEffectFence['~standard'].query.text || text === fence['~standard'].query.text)
-            rows = [{ epoch: 1, position: '22' }];
+            rows = [['1', '22']];
           if (text === nativeCommit.sql || text === dir.insert) rows = [{ transaction_id: values[1] }];
           if (text === dir.insert) saved = JSON.parse(String(values[5]));
           return { rows, rowCount: rows.length, command: text.split(' ')[0] };

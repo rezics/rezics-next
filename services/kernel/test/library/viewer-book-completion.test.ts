@@ -39,8 +39,8 @@ test('Book and Edition completion uses the role in the exact accepted Definition
   for (const [acceptingType, profileId] of [
     ['schema:Book', 'book.reading'],
     ['bf:Instance', 'book.edition'],
-  ]) {
-    const raw = { provenance: 'profile', releaseDigest: digest, acceptingType, profileId };
+  ] as const) {
+    const raw = { provenance: 'profile', releaseDigest: digest, acceptingType, profileId } as const;
     const pin = readBookProfilePin(raw)!;
     expect(pin).toEqual(raw);
     expect(isCompletedBookState({ digest, release }, pin, 'finished')).toBe(true);
