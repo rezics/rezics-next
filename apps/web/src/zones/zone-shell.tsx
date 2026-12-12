@@ -1004,7 +1004,7 @@ function ZoneSubjectPage({
                 zoneListReturn={listReturn?.href}
                 geographyZone={zone.id}
                 invitation={m.subject_empty()}
-                {...(personal?.library ? { actions } : {})}
+                actions={actions}
                 {...(personal?.verification ? { verification: personal.verification } : {})}
                 {...(nonce !== undefined ? { nonce } : {})}
                 renderJsonLd={false}

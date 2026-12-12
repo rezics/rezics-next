@@ -269,6 +269,7 @@ describe('Storybook catalogue', () => {
       for (const path of [
         '/story/pages-books-catalogue--anonymous-browse',
         '/story/pages-library-books--rich-member',
+        '/story/book-works-review-composer--write-a-review',
         '/story/patterns-collection-editor--details',
         '/story/zones-books--home',
         '/story/zones-candidates-anime--admitted-preview-deferred',

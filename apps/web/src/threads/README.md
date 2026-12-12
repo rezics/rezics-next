@@ -28,6 +28,17 @@ The existing editing journey captures bounded client errors and failed request p
 owned server's diagnostics on failure, and closes a context when opening fails before its caller can own it. This
 preserves the original hydration and editing assertions while preventing timed-out opens from accumulating browsers.
 
+## Writing a work review
+
+The reading page offers a rating and a direct link to the dedicated review composer. The link preserves
+the current work, publication place and return region. Guests authenticate with that composer as their
+destination. The composer reads fresh publication advice before showing the work and editor. Authors can
+change from Global to a joined Realm or back before writing. A change uses guarded navigation, so drafts
+and optional rating citations remain scoped to their original place and work.
+
+An existing review conflict opens the native review link. Keep the author's draft available until a
+confirmed publication. A successful review opens its Thread with the original reading return address.
+
 ## Community polls
 
 The discussion composer adds the optional poll to the original thread creation command. It keeps Subject selection

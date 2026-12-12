@@ -1,4 +1,5 @@
 import { expect } from 'bun:test';
+import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { Pool } from 'pg';
@@ -251,7 +252,7 @@ nativeTest(
       const reviewer = readerVisit.continueOnPage();
       writer.setDefaultTimeout(30_000);
       reviewer.setDefaultTimeout(30_000);
-      // Join establishes membership for the Book picker's joined-Realm list.
+      // The author can switch to this joined Realm from the review editor.
       await joinQuestionRealm({
         page: writer,
         web: stack.web,
@@ -261,10 +262,17 @@ nativeTest(
         stage: (stage) => (evidence.stage = stage),
       });
 
-      evidence.stage = 'choose the exact review Realm from Book Overview';
+      evidence.stage = 'open a review directly from the Book and choose its publication Realm';
       const overview = new URL(subjectHref(book.id, book.label), stack.web);
       await openBook(writer, overview, book.label);
-      await writer.getByRole('button', { name: 'Write a review', exact: true }).click();
+      await writer.getByRole('link', { name: 'Write a Review', exact: true }).click();
+      await writer.waitForURL(
+        (url) => url.pathname === `/en/subjects/${book.id}/publish/${PAGE_GLOBAL_CONTEXT}/review`,
+      );
+      await hydrated(writer);
+      const entry = new URL(writer.url()).searchParams.get('returnTo');
+      expect(entry).toContain(book.id);
+      await writer.getByRole('button', { name: 'Change destination', exact: true }).click();
       await writer.getByRole('button', { name: realm.realmTitle, exact: true }).click();
       evidence.stage = 'publish the mounted Book review composer';
       await writer.waitForURL(
@@ -274,14 +282,15 @@ nativeTest(
       await hydrated(writer);
       const composer = new URL(writer.url());
       expect(composer.searchParams.has('board')).toBe(false);
+      expect(composer.searchParams.get('returnTo')).toBe(entry);
       await browserExpect(writer.getByText(`Reviewing: ${book.label}`, { exact: true })).toBeVisible();
       const query = 'Lantern Index & marginal notes';
       const canonicalQuery = 'lantern index & marginal notes';
       const title = `${query} in the final chapter`;
       const body = 'The index turns each margin into a second path through the book.';
       await writer.getByRole('textbox', { name: 'Title', exact: true }).fill(title);
-      await writer.getByRole('textbox', { name: 'Thread body', exact: true }).fill(body);
-      await writer.getByRole('button', { name: 'Send', exact: true }).click();
+      await writer.getByRole('textbox', { name: 'Your review', exact: true }).fill(body);
+      await writer.getByRole('button', { name: 'Publish review', exact: true }).click();
       await writer.waitForURL(
         (url) => url.origin === overview.origin && /^\/en\/threads\/[0-9a-f-]{36}\//i.test(url.pathname),
       );

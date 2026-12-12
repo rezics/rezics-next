@@ -98,6 +98,7 @@ const config: StorybookConfig = {
             'Published and Web Novels',
             'Manga Chapters and Volumes',
             'Ratings and Reviews',
+            'Review Composer',
             'Author and Similar Books',
             'Missing Metadata',
             'Long Multilingual Titles',

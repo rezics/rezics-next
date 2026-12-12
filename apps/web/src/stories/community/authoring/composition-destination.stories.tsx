@@ -77,7 +77,8 @@ export const Review = {
       view.getByText(m.thread_review_details_selected_subject({ title: communitySubject.label })),
     ).toBeVisible();
     await expect(view.queryByRole('button', { name: m.thread_poll_add() })).not.toBeInTheDocument();
-    await expect(view.getByRole('button', { name: m.thread_write_send() })).toBeDisabled();
+    await expect(view.getByRole('button', { name: m.thread_review_change_place() })).toBeEnabled();
+    await expect(view.getByRole('button', { name: m.thread_review_publish() })).toBeDisabled();
   },
 };
 
