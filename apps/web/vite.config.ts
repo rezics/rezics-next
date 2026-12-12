@@ -16,7 +16,6 @@ import { geoBasemapProxy } from './scripts/geo-basemap-proxy.ts';
 import { devResponseCompression } from './scripts/dev-bundled-transport.ts';
 import { devDocumentStylesheet } from './scripts/dev-document-stylesheet.ts';
 import { bundledWebStartupPlugin, catalogueWebOutputEnv, releaseWebOutput } from './scripts/bundled-web-startup.ts';
-import { ensureMessagesReady } from './scripts/messages-ready.ts';
 import { messageImports } from './scripts/message-imports.ts';
 import { generatedMessageSourceMaps } from './scripts/generated-message-source-maps.ts';
 import { shareCardFontAssets } from './scripts/share-card-font-assets.ts';
@@ -265,11 +264,6 @@ function pinWorkerSsrOptimizeDeps(environment?: { optimizeDeps?: Record<string, 
     exclude: [...workerSsrOptimizeDeps.exclude],
     entries: [],
   };
-}
-
-export function shouldUseStandaloneLocalizationGenerator(env: NodeJS.ProcessEnv = process.env): boolean {
-  // Normal serve uses Paraglide's content-validated Vite cache; only custom test compilers need the standalone runner.
-  return env.REZICS_TEST_RUNTIME === '1' && Boolean(env.REZICS_PARAGLIDE_COMPILER_MODULE);
 }
 
 let inspectorPort: number | false = false;
@@ -597,16 +591,6 @@ export default defineConfig((context) => {
           };
         },
       } satisfies Plugin,
-      {
-        name: 'generate-localization',
-        async config(_config, { command }) {
-          // A normal serve is compiled by Paraglide's Vite plugin below. Keep the standalone runner for test seams.
-          if (command !== 'serve' || !shouldUseStandaloneLocalizationGenerator()) return;
-          const traceId = webStartupTraceId();
-          const code = await ensureMessagesReady(appRoot, process.env, traceId ? { traceId } : {});
-          if (code !== 0) throw new Error(`Paraglide generation exited ${code} before Vite started`);
-        },
-      },
       // Finite checks and catalogue walks prepare messages before starting the Worker.
       ...(!testRuntime && !context.isPreview && process.env[webDevRestartEnv] === '1' && process.send
         ? [supervisedWebRestart()]

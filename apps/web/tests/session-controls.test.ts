@@ -1,14 +1,13 @@
+import { readMessages, type Messages } from './support/locale-messages';
 import { startDevServer } from './support/dev-server.ts';
 import { waitForPersonalRead } from './session-token';
 import { afterAll, expect, test } from 'bun:test';
 import AxeBuilder from '@axe-core/playwright';
 import { createHash, randomUUID } from 'node:crypto';
-import { join } from 'node:path';
 import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
 import { chromium, type Browser, type BrowserContext, type BrowserContextOptions, type Page } from 'playwright';
 import { cleanupAll, withCleanup } from './support/server-custody.ts';
 
-const app = join(import.meta.dir, '..');
 const locales = ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es'] as const;
 const timeout = 300_000;
 const clientId = 'rezics-website';
@@ -19,11 +18,6 @@ const resource = 'https://api.rezics.test';
 const scopes = ['media:create', 'media:read_reservation', 'media:read', 'media:complete', 'media:erase'];
 const desktop = { width: 1280, height: 860 };
 const phone = { width: 390, height: 844 };
-
-type Messages = Record<string, string>;
-async function messages(locale: string): Promise<Messages> {
-  return (await Bun.file(join(app, 'messages', `${locale}.json`)).json()) as Messages;
-}
 
 // The website client's key, which only the Worker holds, and the issuer's signing key.
 const clientKeys = await generateKeyPair('ES256', { extractable: true });
@@ -367,12 +361,12 @@ lifetimeTest(
   'a signed-out page offers sign-in that returns to the page it was opened from',
   async () => {
     for (const locale of locales) {
-      const own = await messages(locale);
+      const own = await readMessages(locale);
       for (const key of ['account_sign_in', 'account_sign_out'])
         expect(own[key]?.trim(), `${locale} ${key}`).toBeTruthy();
     }
     const origin = await site();
-    const de = await messages('de');
+    const de = await readMessages('de');
     const page = await open('/de/no-such-page?from=test');
     await openAccountMenu(page, de);
     const returnTo = async () => {
@@ -389,7 +383,7 @@ lifetimeTest(
     await eventually(returnTo, '/de');
     await closeContext(page.context());
 
-    const ja = await messages('ja');
+    const ja = await readMessages('ja');
     const small = await open('/ja', { javaScriptEnabled: false, viewport: phone });
     expect(await signInLink(small, ja).count()).toBe(0);
     expect(await small.getByRole('link', { name: ja.account_menu!, exact: true }).getAttribute('href')).toBe(
@@ -404,7 +398,7 @@ lifetimeTest(
   'signing in returns to the same page signed in, and signing out revokes the session and ends it at Auth',
   async () => {
     const origin = await site();
-    const ja = await messages('ja');
+    const ja = await readMessages('ja');
     const page = await open('/ja/no-such-page', { locale: 'ja' });
     await signIn(page, ja);
     const refreshToken = signInRefreshTokens.at(-1)!;
@@ -452,13 +446,13 @@ lifetimeTest(
   'the hydrated header keeps sign-out and security settings in an account menu; script-free pages link to Account',
   async () => {
     for (const locale of locales) {
-      const own = await messages(locale);
+      const own = await readMessages(locale);
       for (const key of ['account_menu', 'account_security_settings'])
         expect(own[key]?.trim(), `${locale} ${key}`).toBeTruthy();
     }
 
     const origin = await site();
-    const en = await messages('en');
+    const en = await readMessages('en');
     for (const javaScriptEnabled of [true, false]) {
       const page = await open('/en', { javaScriptEnabled });
       if (!javaScriptEnabled) {
@@ -510,7 +504,7 @@ lifetimeTest(
   'pages read the signed-in state without contacting Auth or refreshing tokens',
   async () => {
     const origin = await site();
-    const en = await messages('en');
+    const en = await readMessages('en');
     const page = await open('/en');
     expiresIn = 1;
     try {
@@ -543,7 +537,7 @@ lifetimeTest(
   'the session controls have no accessibility violations signed in or out, in either theme at phone and desktop widths',
   async () => {
     const origin = await site();
-    const en = await messages('en');
+    const en = await readMessages('en');
     const page = await open('/en');
     await signIn(page, en);
     const session = (await page.context().cookies()).filter((cookie) => cookie.name === sessionCookie);

@@ -1,12 +1,12 @@
 import { startDevServer } from './support/dev-server.ts';
 import { browserSessionToken } from './session-token';
 import { afterAll, expect, test } from 'bun:test';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import type { KernelClient } from '@rezics/client';
 import AxeBuilder from '@axe-core/playwright';
 import { chromium, type Browser, type Page } from 'playwright';
-import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
+import { sessionCookieName as session, websiteIssuer } from './support/website-issuer.ts';
 import { slug } from '@rezics/definitions/slug';
 import { fixedEditionTerms } from '../src/kernel/fake/entitlements';
 import { recordedStripeUnit } from '../src/kernel/fake/creator-offers';
@@ -14,34 +14,9 @@ import { m } from '../src/paraglide/messages.js';
 
 const app = join(import.meta.dir, '..');
 const timeout = 300_000;
-const clientId = 'rezics-website';
-const session = '__Host-rezics_session';
-const login = '__Host-rezics_login';
-// The API's RFC 8707 resource identifier in tests; production uses https://api.rezics.com.
-const resource = 'https://api.rezics.test';
 const scopes = ['order:create', 'order:read'];
 
-// The website client's key, which only the Worker holds, and the issuer's signing key.
-const clientKeys = await generateKeyPair('ES256', { extractable: true });
-const clientJwk = { ...(await exportJWK(clientKeys.privateKey)), alg: 'ES256', kid: 'website-1' };
-const issuerKeys = await generateKeyPair('ES256', { extractable: true });
-const issuerJwk = { ...(await exportJWK(issuerKeys.publicKey)), alg: 'ES256', kid: 'issuer-1', use: 'sig' };
-
-type Grant = {
-  challenge: string;
-  nonce: string;
-  redirectUri: string;
-  scope: string;
-  sub: string;
-  expiresIn: number;
-  idNonce?: string;
-};
-type Family = { sub: string; current: string; expiresIn: number; revoked: boolean };
-const codes = new Map<string, Grant>();
-const families = new Map<string, Family>();
-const assertions = new Set<string>();
-const accessTokens: string[] = [];
-let counter = 0;
+const website = await websiteIssuer(scopes);
 
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
@@ -211,8 +186,7 @@ async function kernel(request: Request, url: URL): Promise<Response> {
     };
     return json(result);
   }
-  if (!call.authorization || !accessTokens.some((token) => call.authorization === `Bearer ${token}`))
-    return problem(401, 'unauthorized');
+  if (!website.subjectFor(call.authorization)) return problem(401, 'unauthorized');
   if (orderStart) {
     const offerId = (body as { offerId?: string }).offerId;
     if (offerId === id(8) && (body as { expectedOfferRevision: number }).expectedOfferRevision === 3) {
@@ -247,120 +221,13 @@ async function kernel(request: Request, url: URL): Promise<Response> {
   return problem(404, 'not_found');
 }
 
-// OpenID provider copied from session.test.ts, including PKCE and private_key_jwt validation.
 const fake = Bun.serve({
   port: 0,
   hostname: '127.0.0.1',
   async fetch(request) {
     const url = new URL(request.url);
     if (url.pathname === '/v1/platform/exposure') return json({ admitted: ['purchases'] });
-    const issuer = `${url.origin}/auth`;
-    const tokenEndpoint = `${issuer}/token`;
-    const client = async (form: URLSearchParams) => {
-      if (form.get('client_assertion_type') !== 'urn:ietf:params:oauth:client-assertion-type:jwt-bearer') return false;
-      try {
-        // Auth's contract: the registered kid, iss = sub = the client, aud exactly the issuer, at most 120 seconds.
-        const { payload, protectedHeader } = await jwtVerify(form.get('client_assertion') ?? '', clientKeys.publicKey, {
-          issuer: clientId,
-          subject: clientId,
-          audience: issuer,
-          algorithms: ['ES256'],
-          maxTokenAge: '120s',
-        });
-        if (
-          protectedHeader.kid !== clientJwk.kid ||
-          payload.aud !== issuer ||
-          !payload.jti ||
-          assertions.has(payload.jti) ||
-          !payload.exp ||
-          !payload.iat ||
-          payload.exp - payload.iat > 120
-        )
-          return false;
-        assertions.add(payload.jti);
-        return true;
-      } catch {
-        return false;
-      }
-    };
-    const issue = async (family: Family, nonce?: string) => {
-      counter += 1;
-      const access = `access-${counter}`,
-        refresh = `refresh-${counter}`;
-      family.current = refresh;
-      families.set(refresh, family);
-      accessTokens.push(access);
-      const body: Record<string, unknown> = {
-        access_token: access,
-        token_type: 'Bearer',
-        expires_in: family.expiresIn,
-        refresh_token: refresh,
-        scope: `openid offline_access ${scopes.join(' ')}`,
-      };
-      if (nonce !== undefined) {
-        body.id_token = await new SignJWT({ nonce })
-          .setProtectedHeader({ alg: 'ES256', kid: 'issuer-1' })
-          .setIssuer(issuer)
-          .setSubject(family.sub)
-          .setAudience(clientId)
-          .setIssuedAt()
-          .setExpirationTime('5m')
-          .sign(issuerKeys.privateKey);
-      }
-      return json(body);
-    };
-
-    if (url.pathname === '/auth/.well-known/openid-configuration')
-      return json({
-        issuer,
-        authorization_endpoint: `${issuer}/authorize`,
-        token_endpoint: tokenEndpoint,
-        jwks_uri: `${issuer}/jwks`,
-        revocation_endpoint: `${issuer}/revoke`,
-        end_session_endpoint: `${issuer}/end-session`,
-        response_types_supported: ['code'],
-        code_challenge_methods_supported: ['S256'],
-        id_token_signing_alg_values_supported: ['ES256'],
-        token_endpoint_auth_methods_supported: ['private_key_jwt'],
-        token_endpoint_auth_signing_alg_values_supported: ['ES256'],
-      });
-    if (url.pathname === '/auth/jwks') return json({ keys: [issuerJwk] });
-    if (url.pathname === '/auth/token' && request.method === 'POST') {
-      const form = new URLSearchParams(await request.text());
-      if (!(await client(form))) return json({ error: 'invalid_client' }, 401);
-      if (form.get('grant_type') === 'authorization_code') {
-        const grant = codes.get(form.get('code') ?? '');
-        codes.delete(form.get('code') ?? '');
-        const verifier = form.get('code_verifier') ?? '';
-        if (
-          !grant ||
-          form.get('redirect_uri') !== grant.redirectUri ||
-          createHash('sha256').update(verifier).digest('base64url') !== grant.challenge
-        )
-          return json({ error: 'invalid_grant' }, 400);
-        return issue(
-          { sub: grant.sub, current: '', expiresIn: grant.expiresIn, revoked: false },
-          grant.idNonce ?? grant.nonce,
-        );
-      }
-      if (form.get('grant_type') === 'refresh_token') {
-        const family = families.get(form.get('refresh_token') ?? '');
-        // Reusing a rotated refresh token revokes its whole family.
-        if (!family || family.revoked || family.current !== form.get('refresh_token')) {
-          if (family) family.revoked = true;
-          return json({ error: 'invalid_grant' }, 400);
-        }
-        return issue(family);
-      }
-      return json({ error: 'unsupported_grant_type' }, 400);
-    }
-    if (url.pathname === '/auth/revoke' && request.method === 'POST') {
-      const form = new URLSearchParams(await request.text());
-      if (!(await client(form))) return json({ error: 'invalid_client' }, 401);
-      const family = families.get(form.get('token') ?? '');
-      if (family) family.revoked = true;
-      return new Response(null, { status: 200 });
-    }
+    if (url.pathname.startsWith('/auth/')) return website.handle(request, url);
     if (url.pathname.startsWith('/v1/')) return kernel(request, url);
     return new Response(null, { status: 404 });
   },
@@ -375,10 +242,7 @@ function site(): Promise<string> {
     env: {
       KERNEL_ORIGIN: fake.url.origin,
       AUTH_ISSUER: `${fake.url.origin}/auth`,
-      WEBSITE_CLIENT_ID: clientId,
-      WEBSITE_CLIENT_KEY: JSON.stringify(clientJwk),
-      API_RESOURCE: resource,
-      WEBSITE_SCOPES: scopes.join(' '),
+      ...website.clientEnv,
     },
     warmUpPaths: [],
   }).then((running) => {
@@ -388,37 +252,10 @@ function site(): Promise<string> {
   return started;
 }
 
-// Sign-in and cookie helpers copied from session.test.ts.
-const cookieValue = (response: Response, name: string) =>
-  response.headers
-    .getSetCookie()
-    .find((line) => line.startsWith(`${name}=`))
-    ?.split(';')[0]!
-    .slice(name.length + 1);
-async function signIn(returnTo = offerPath()) {
-  const origin = await site();
-  const start = await fetch(`${origin}/auth/sign-in?return_to=${encodeURIComponent(returnTo)}`, { redirect: 'manual' });
-  const params = new URL(start.headers.get('location')!).searchParams;
-  const code = `code-${randomUUID()}`;
-  codes.set(code, {
-    challenge: params.get('code_challenge')!,
-    nonce: params.get('nonce')!,
-    redirectUri: params.get('redirect_uri')!,
-    scope: params.get('scope')!,
-    sub: 'alice',
-    expiresIn: 3600,
-  });
-  const answer = await fetch(`${params.get('redirect_uri')}?code=${code}&state=${params.get('state')}`, {
-    redirect: 'manual',
-    headers: { cookie: `${login}=${cookieValue(start, login)}` },
-  });
-  expect(answer.status, 'OpenID fixture completes sign-in').toBe(303);
-  const value = cookieValue(answer, session);
-  expect(value, 'OpenID fixture creates a session').toBeDefined();
-  return { value: value!, access: accessTokens.at(-1)!, answer };
+async function signIn() {
+  return website.signIn(await site(), offerPath());
 }
 
-// Browser context and navigation steps copied from the browser tests; checkout needs scripts enabled.
 let browser: Browser | undefined;
 async function open(
   path: string,
@@ -501,7 +338,7 @@ test(
   async () => {
     const auth = await signIn();
     calls.length = 0;
-    const page = await open(offerPath(), auth.value);
+    const page = await open(offerPath(), auth.session);
     try {
       expect(await buy(page).count()).toBe(1);
       const html = await page.content();
@@ -548,16 +385,7 @@ test(
       expect(new URL(start!).searchParams.get('return_to')).toBe(path);
       expect(starts()).toHaveLength(0);
       const params = new URL(page.url()).searchParams;
-      const code = `code-${randomUUID()}`;
-      codes.set(code, {
-        challenge: params.get('code_challenge')!,
-        nonce: params.get('nonce')!,
-        redirectUri: params.get('redirect_uri')!,
-        scope: params.get('scope')!,
-        sub: 'alice',
-        expiresIn: 3600,
-      });
-      await page.goto(`${params.get('redirect_uri')}?code=${code}&state=${params.get('state')}`);
+      await page.goto(website.callbackFor(params, 'alice'));
       await page.locator('html[data-hydrated]').waitFor();
       await buy(page).waitFor();
       expect(page.url()).toBe(`${await site()}${path}`);
@@ -576,7 +404,7 @@ test(
     const auth = await signIn();
     for (const n of [2, 3]) {
       calls.length = 0;
-      const page = await open(offerPath(n), auth.value);
+      const page = await open(offerPath(n), auth.session);
       try {
         if (n === 3) {
           expect(await buy(page).count()).toBe(1);
@@ -611,7 +439,7 @@ test(
     const auth = await signIn();
     for (const n of [5, 4]) {
       calls.length = 0;
-      const page = await open(offerPath(n), auth.value);
+      const page = await open(offerPath(n), auth.session);
       try {
         expect(await buy(page).count()).toBe(1);
         const html = await page.content();
@@ -671,7 +499,7 @@ test(
     for (const n of [10, 11]) {
       calls.length = 0;
       settlePending = false;
-      const page = await open(`/en/orders/${id(n)}?checkout=success`, auth.value);
+      const page = await open(`/en/orders/${id(n)}?checkout=success`, auth.session);
       try {
         if (n === 11) {
           expect(await page.locator('main').innerText()).toMatch(/waiting|pending|processing/i);
@@ -701,7 +529,7 @@ test(
   async () => {
     const auth = await signIn();
     calls.length = 0;
-    const page = await open(`/en/orders/${id(12)}?checkout=canceled`, auth.value);
+    const page = await open(`/en/orders/${id(12)}?checkout=canceled`, auth.session);
     try {
       expect(await page.locator('main').innerText()).toMatch(/cancel(?:ed|led)/i);
       const back = page.locator(`main a[href="${offerPath()}"]`);
@@ -726,12 +554,12 @@ test(
     const auth = await signIn();
     calls.length = 0;
     const response = await fetch(`${await site()}/en/orders/${id(13)}?checkout=success`, {
-      headers: { cookie: `${session}=${auth.value}` },
+      headers: { cookie: `${session}=${auth.session}` },
     });
     expect(response.status).toBe(404);
     expect(reads(13)).toHaveLength(1);
     expect(reads(13)[0]!.authorization).toBe(`Bearer ${auth.access}`);
-    const page = await open(`/en/orders/${id(13)}?checkout=success`, auth.value);
+    const page = await open(`/en/orders/${id(13)}?checkout=success`, auth.session);
     try {
       expect(await page.getByRole('heading', { level: 1 }).textContent()).toBe('Page not found');
       expect(await page.locator('main').innerText()).toContain('The page you requested could not be found.');
@@ -790,7 +618,7 @@ test(
       [7, bookLabels.en!, true],
     ] as const) {
       calls.length = 0;
-      const page = await open(offerPath(n), auth.value);
+      const page = await open(offerPath(n), auth.session);
       try {
         expect(await page.getByRole('heading', { level: 1 }).textContent()).toBe(
           linked ? bookLabels.en : offer.offer.title,
@@ -852,7 +680,7 @@ test(
     ] as const) {
       calls.length = 0;
       settlePending = false;
-      const page = await open(`/${locale}/orders/${id(n)}?checkout=success`, auth.value);
+      const page = await open(`/${locale}/orders/${id(n)}?checkout=success`, auth.session);
       try {
         expect(await page.locator('main').innerText()).toContain(bookLabels[locale]);
         const sources = page.locator('main picture source');
@@ -890,7 +718,7 @@ test(
   async () => {
     const auth = await signIn();
     calls.length = 0;
-    const page = await open(`/en/orders/${orderWithoutSubject}?checkout=success`, auth.value);
+    const page = await open(`/en/orders/${orderWithoutSubject}?checkout=success`, auth.session);
     try {
       expect(await page.getByRole('heading', { level: 1 }).count()).toBe(1);
       const cover = page.locator('main [data-slot="cover"]');
@@ -918,7 +746,7 @@ test(
     ] as const) {
       calls.length = 0;
       const response = await fetch(`${await site()}/orders/${id(n)}/status`, {
-        headers: { accept: 'application/json', cookie: `${session}=${auth.value}` },
+        headers: { accept: 'application/json', cookie: `${session}=${auth.session}` },
       });
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ id: id(n), offerId: id(1), settlement });
@@ -935,7 +763,7 @@ test(
     const auth = await signIn();
     repricedOfferReviewed = false;
     calls.length = 0;
-    const page = await open(offerPath(8), auth.value);
+    const page = await open(offerPath(8), auth.session);
     try {
       await buy(page).click();
       const review = page.getByRole('button', { name: 'Reload and review terms', exact: true });

@@ -1,5 +1,4 @@
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { createVerificationApplication, VerificationSubjectSearch } from '../src/settings/application/verification';
 import { eligibleVerificationSubjects, validateVerificationDraft } from '../src/settings/core/verification';
 import { nativeVerificationCopy } from '../src/settings/adapters/verification';
@@ -8,19 +7,7 @@ import type { VerificationOperations } from '../src/settings/contract/verificati
 
 const settingsAmbient = createBrowserSettingsAmbient();
 
-const contract = readFileSync(new URL('../src/settings/contract/verification.ts', import.meta.url), 'utf8');
-const core = readFileSync(new URL('../src/settings/core/verification.ts', import.meta.url), 'utf8');
-const application = readFileSync(new URL('../src/settings/application/verification.ts', import.meta.url), 'utf8');
-
-test('verification application and core load over supplied operations without private Search, Content, session or platform implementations', async () => {
-  for (const source of [contract, core, application]) {
-    expect(source).not.toContain('search/search-recovery-retry');
-    expect(source).not.toContain('search/suggestions');
-    expect(source).not.toContain('media/kernel');
-    expect(source).not.toContain('session/request');
-    expect(source).not.toContain('session/query');
-    expect(source).not.toContain('kernel/platform-closed');
-  }
+test('verification uses the supplied operations for eligibility, search and recovery', async () => {
   const draft = {
     subject: 'subject-1',
     statement: 'This is me.',

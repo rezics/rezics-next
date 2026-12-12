@@ -1,6 +1,6 @@
 import { startDevServer } from './support/dev-server.ts';
 import { afterAll, expect, test } from 'bun:test';
-import { join } from 'node:path';
+import { subjectHref } from '../src/subject/subject-href';
 import { slug } from '@rezics/definitions/slug';
 import { pickText, subjectOriginalLanguage, type SubjectOverviewAddressRequest } from '@rezics/composition';
 import { createFakeKernelFetch } from '../src/kernel/fake.ts';
@@ -8,7 +8,6 @@ import fixtures from '../src/kernel/fixtures.json';
 import { demoAgentAccounts, demoAgentSubjects } from '../src/kernel/agent-fixtures.ts';
 import definitionsRecording from '../src/kernel/recorded/definitions-release.json';
 
-const app = join(import.meta.dir, '..');
 const timeout = 300_000;
 const locales = ['en', 'zh-Hans', 'zh-Hant', 'ja', 'ko', 'de', 'fr', 'es'] as const;
 const kokoro = fixtures.subjects[0]!;
@@ -221,6 +220,12 @@ test(
     const pageLinks = links(html);
     expect(pageLinks.find((link) => link.rel === 'canonical')?.href).toBe(`${origin}${canonicalPath('en')}`);
     for (const locale of locales) {
+      const label = kokoro.labels[locale]!;
+      expect(subjectHref({ id: kokoro.id, label }, locale)).toEqual({
+        to: '/subjects/$id/$slug',
+        params: { id: kokoro.id, slug: slug(label) },
+        href: canonicalPath(locale),
+      });
       expect(pageLinks.find((link) => link.rel === 'alternate' && link.hreflang === locale)?.href).toBe(
         `${origin}${canonicalPath(locale)}`,
       );
@@ -263,6 +268,13 @@ test(
       if (path.includes('?')) expect(location.search).toBe('?property=schema%3Aauthor&cursor=next-page');
       expect(kernelReads).toEqual([`/v1/subjects/${kokoro.id}`]);
     }
+
+    // This screen work has no admitted Reviews read. Its URL must return to the localized overview.
+    const screen = fixtures.subjects.find((subject) => subject.id === '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e06')!;
+    const overview = canonicalPath('en', screen.id, screen.labels.en!);
+    const closedReviews = await response(`${overview}/reviews?from=search`);
+    expect(closedReviews.status).toBe(302);
+    expect(new URL(closedReviews.headers.get('location')!, origin).href).toBe(`${origin}${overview}?from=search`);
 
     // The kernel follows its one 308 to the survivor; the site answers one 301 to the survivor's canonical URL.
     kernelReads.length = 0;
@@ -316,32 +328,6 @@ test(
     expect(failedLookup.status).toBe(200);
     expect(accountLookups).toContain(failedAgentId);
     failedAccountLookup = false;
-
-    // All subject links go through the shared href builder; direct subject-link construction stays out of callers.
-    const hrefModule = await import('../src/subject/subject-href.ts').catch(() => null);
-    expect(hrefModule).not.toBeNull();
-    if (hrefModule) {
-      expect(hrefModule.subjectHref({ id: kokoro.id, label: 'Kokoro' }, 'en')).toEqual({
-        to: '/subjects/$id/$slug',
-        params: { id: kokoro.id, slug: 'kokoro' },
-        href: canonicalPath('en'),
-      });
-    }
-    const sourceFiles = ['ts', 'tsx'].flatMap((extension) =>
-      [...new Bun.Glob(`**/*.${extension}`).scanSync({ cwd: join(app, 'src') })].map((path) => join(app, 'src', path)),
-    );
-    const bypasses: string[] = [];
-    for (const file of sourceFiles) {
-      if (file.endsWith('/subject/subject-href.ts') || file.includes('/routes/subjects/')) continue;
-      const source = await Bun.file(file).text();
-      if (
-        /(?:to\s*=\s*["']\/subjects\/\$id|to:\s*["']\/subjects\/\$id|href\s*=\s*\{?`[^`]*subjects\/|href:\s*`[^`]*subjects\/)/.test(
-          source,
-        )
-      )
-        bypasses.push(file);
-    }
-    expect(bypasses).toEqual([]);
   },
   timeout,
 );

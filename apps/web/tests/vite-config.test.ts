@@ -8,7 +8,6 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from 'bun:test';
 import { createServer as createViteServer, type Plugin, type ViteDevServer } from 'vite';
 import { resolveWebViteConfig } from './support/vite-config';
-import { shouldUseStandaloneLocalizationGenerator } from '../vite.config.ts';
 import {
   bindViteDepCacheAlign,
   elysiaTypeboxLiveModuleCode,
@@ -84,7 +83,6 @@ function isWithin(parent: string, child: string): boolean {
 test('test Worker bindings are startup-only and production has no fixture header path', async () => {
   const serverSource = readFileSync(join(appRoot, 'src/server.ts'), 'utf8');
   const bindingsSource = readFileSync(join(appRoot, 'src/test-runtime-bindings.ts'), 'utf8');
-  const viteSource = readFileSync(join(appRoot, 'vite.config.ts'), 'utf8');
   expect(serverSource).not.toContain('x-rezics-test-env');
   expect(serverSource).not.toContain('readTestFixtureOverlay');
   expect(serverSource).not.toContain('./test-runtime-bindings.ts');
@@ -93,7 +91,6 @@ test('test Worker bindings are startup-only and production has no fixture header
   expect(bindingsSource).not.toContain('active');
   expect(bindingsSource).not.toContain('depth');
   expect(bindingsSource).not.toContain('request.headers');
-  expect(viteSource).toContain('testWorkerBindingsEnvName');
 
   const previous = process.env.REZICS_TEST_RUNTIME;
   const previousBindings = process.env.WEB_TEST_WORKER_BINDINGS;
@@ -109,6 +106,8 @@ test('test Worker bindings are startup-only and production has no fixture header
     expect(testRuntime.optimizeDeps?.holdUntilCrawlEnd).toBe(false);
     expect(testRuntime.optimizeDeps?.entries).toEqual(['src/server.ts', 'src/session/routes.ts']);
     expect(pluginNames(testRuntime)).toContain('rezics-test-env-bindings');
+    expect(pluginNames(testRuntime)).not.toContain('unplugin-paraglide-js');
+    expect(pluginNames(testRuntime)).toContain('paraglide-message-imports');
     expect(testRuntime.define).not.toHaveProperty('__REZICS_TEST_WORKER_BINDINGS__');
     const plugins = (testRuntime.plugins ?? []).flatMap((plugin) => (Array.isArray(plugin) ? plugin : [plugin]));
     const bindingsPlugin = plugins.find(
@@ -348,7 +347,7 @@ test('native interactive serve does not hold listening on a full route dependenc
     expect(webViteClientOptimizeDepsFor({}, 'serve')).toEqual(webViteWalkClientOptimizeDeps);
     expect(config.optimizeDeps?.entries).toEqual([]);
     expect(config.optimizeDeps?.holdUntilCrawlEnd).toBe(false);
-    expect(pluginNames(config).some((name) => name.includes('paraglide'))).toBe(true);
+    expect(pluginNames(config)).toContain('unplugin-paraglide-js');
     expect(pluginNames(config)).not.toContain('rezics-test-env-bindings');
     expect(pluginNames(config)).toContain('web-startup-evidence');
   } finally {
@@ -636,23 +635,8 @@ test('installed Worker configs bound SSR optimization and resolve ESM aliases an
   expect(result.exitCode, result.stdout.toString() + result.stderr.toString()).toBe(0);
 }, 60_000);
 
-test('standalone Paraglide generation is limited to test runtime custom compilers', () => {
-  expect(shouldUseStandaloneLocalizationGenerator({ REZICS_TEST_RUNTIME: '1' })).toBe(false);
-  expect(
-    shouldUseStandaloneLocalizationGenerator({
-      REZICS_TEST_RUNTIME: '1',
-      REZICS_PARAGLIDE_COMPILER_MODULE: '/tmp/compiler.mjs',
-    }),
-  ).toBe(true);
-  expect(shouldUseStandaloneLocalizationGenerator({})).toBe(false);
-  expect(shouldUseStandaloneLocalizationGenerator({ REZICS_PARAGLIDE_COMPILER_MODULE: '/tmp/compiler.mjs' })).toBe(
-    false,
-  );
-});
-
-test('vite.config identity stays Node-loadable without Bun process custody', () => {
+test('Vite keeps fixture process custody out of the Node config', () => {
   const source = readFileSync(join(appRoot, 'vite.config.ts'), 'utf8');
-  expect(source).toContain("from './tests/support/vite-dep-cache.ts'");
   expect(source).not.toContain('vite-dep-cache-build');
   expect(source).not.toContain('server-custody');
   expect(source).not.toMatch(/from ['"]bun:/);

@@ -51,7 +51,7 @@ test('a workspace that imports a package its package.json does not declare fails
         'src/reexport.ts': "export { value } from '@fixture/missing/reexport';\n",
         'src/side-effect.ts': "import '@fixture/missing/side-effect';\n",
         'src/dynamic.ts': "const module = import('@fixture/missing/dynamic');\n",
-        'src/require.ts': "const module = require('@fixture/missing/require');\n",
+        'src/require.cts': "const module = require('@fixture/missing/require');\n",
         'src/import-type.ts': "type Value = import('@fixture/missing/type').Value;\n",
         'src/import-equals.ts': "import module = require('@fixture/missing/equals');\n",
         'src/export-all.ts': "export * from '@fixture/missing/all';\n",
@@ -60,18 +60,18 @@ test('a workspace that imports a package its package.json does not declare fails
 
     expect(checkWorkspaceImports(root)).toEqual(
       [
-        'dynamic',
-        'export-all',
-        'import-equals',
-        'import-type',
-        'reexport',
-        'require',
-        'side-effect',
-        'static',
-        'type',
+        'dynamic.ts',
+        'export-all.ts',
+        'import-equals.ts',
+        'import-type.ts',
+        'reexport.ts',
+        'require.cts',
+        'side-effect.ts',
+        'static.ts',
+        'type.ts',
       ].map(
         (file) =>
-          `error: @fixture/web apps/web/src/${file}.ts imports @fixture/missing, which its package.json does not declare`,
+          `error: @fixture/web apps/web/src/${file} imports @fixture/missing, which its package.json does not declare`,
       ),
     );
   } finally {
@@ -213,11 +213,9 @@ test('root specs are checked against the root package.json', () => {
 });
 
 test(
-  'the repository passes except for the imports listed in this brief',
+  'each workspace and the root specs declare their imported packages',
   () => {
-    // Only imports outside the known list fail.
-    const known = new Set<string>();
-    expect(checkWorkspaceImports(repositoryRoot).filter((line) => !known.has(line))).toEqual([]);
+    expect(checkWorkspaceImports(repositoryRoot)).toEqual([]);
   },
   // This assertion parses every workspace, including generated declarations, rather than a small fixture.
   60_000,
