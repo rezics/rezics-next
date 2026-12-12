@@ -100,35 +100,34 @@ export async function listThreadReadingPositions(
     epoch = decoded.epoch;
   }
 
-  const select = () =>
+  const select = (limit: number) =>
     snapshot(deps, owner.id, { deadline }, async (client) => {
       const result = await client.query<{ threadId: string; postId: string }>(
         `SELECT thread_id AS "threadId", post_id AS "postId"
          FROM content.thread_reading_position
          WHERE route=$1 AND account_id=$2 AND thread_id>$3::uuid
          ORDER BY thread_id LIMIT $4`,
-        [owner.route, owner.id, after, THREAD_POSITION_PAGE_SIZE + 1],
+        [owner.route, owner.id, after, limit],
       );
       return result.rows;
     });
-  const selected = await select();
+  const selected = await select(THREAD_POSITION_PAGE_SIZE);
   if (epoch !== undefined && epoch !== selected.anchor.epoch) throw new ProblemError('invalid_cursor');
-  const rows = selected.value.slice(0, THREAD_POSITION_PAGE_SIZE);
+  const rows = selected.value;
   const targets = await readThreadPositionTargets(deps, rows, { actor, deadline });
-  // A cleared or replaced position must not survive the asynchronous disclosure rounds.
-  const current = await select();
+  // Confirm every examined position. A concurrent save beyond this page affects only continuation.
+  const current = await select(THREAD_POSITION_PAGE_SIZE + 1);
   if (current.anchor.epoch !== selected.anchor.epoch) throw new ProblemError('partition_unavailable');
+  const confirmed = current.value.slice(0, THREAD_POSITION_PAGE_SIZE);
   if (
-    current.value.length !== selected.value.length ||
-    current.value.some(
-      (row, i) => row.threadId !== selected.value[i]!.threadId || row.postId !== selected.value[i]!.postId,
-    )
+    confirmed.length !== rows.length ||
+    confirmed.some((row, i) => row.threadId !== rows[i]!.threadId || row.postId !== rows[i]!.postId)
   )
     throw new ProblemError('dependency_unavailable');
 
   // The last examined thread may be concealed. Only the encrypted list token carries that boundary.
   const next =
-    selected.value.length > rows.length
+    current.value.length > rows.length
       ? await encodeListCursor(
           deps.tokens,
           binding,
