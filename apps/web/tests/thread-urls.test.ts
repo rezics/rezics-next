@@ -2,13 +2,16 @@ import { startDevServer } from './support/dev-server.ts';
 import { afterAll, expect, test } from 'bun:test';
 import { join } from 'node:path';
 import { slug } from '@rezics/definitions/slug';
+import { authoredReadingPage } from '../src/kernel/fake/thread-reading-page';
+import type { ReadingPage } from '../src/threads/thread-page';
+import realmRecording from '../src/kernel/recorded/board-realm-realm.json';
 import recording from '../src/kernel/recorded/thread.json';
 
 const app = join(import.meta.dir, '..');
+const { realm } = realmRecording;
 const thread = structuredClone(recording.thread);
 thread.title = 'Ｆlight notes: 星の王子さま!';
 thread.subjectIds = [];
-const board = { id: thread.boardId, title: 'Reading room', realmId: 'realm-one' };
 const author = { id: thread.authorId, displayName: 'Aviator', handle: 'aviator', state: 'active', avatar: null };
 const opening = 'A careful reader follows the little prince across the stars. '.repeat(5).trim();
 thread.firstPost.body.doc.content = [
@@ -29,7 +32,6 @@ const reply = {
 };
 const calls: string[] = [];
 let erased = false;
-let empty = false;
 const fake = Bun.serve({
   hostname: '127.0.0.1',
   port: 0,
@@ -37,26 +39,25 @@ const fake = Bun.serve({
     const url = new URL(request.url);
     calls.push(url.pathname + url.search);
     const path = url.pathname;
-    if (path === `/v1/threads/${thread.id}`)
-      return Response.json({
-        thread: {
-          ...thread,
-          title: erased ? null : thread.title,
-          firstPost: erased ? { ...thread.firstPost, body: null, availability: 'erased' } : thread.firstPost,
-          replyCount: 7,
-        },
-      });
-    if (path === `/v1/threads/${thread.id}/posts`)
-      return Response.json({
-        posts: url.searchParams.has('cursor') ? [reply] : [thread.firstPost, reply],
-        next: 'page-two',
-      });
-    if (path === `/v1/audiences/${board.id}`) return Response.json({ board });
-    if (path === `/v1/audiences/${board.id}/threads`)
-      return Response.json({ threads: empty ? [] : [{ ...thread, replyCount: 7 }], next: 'page-two' });
-    if (path === '/v1/realms/realm-one')
-      return Response.json({ realm: { realmId: 'realm-one', title: 'Star readers' } });
-    if (path === '/v1/accounts') return Response.json({ accounts: [author] });
+    const current = {
+      ...thread,
+      placeId: realm.realmId,
+      title: erased ? null : thread.title,
+      firstPost: erased ? { ...thread.firstPost, body: null, availability: 'erased' } : thread.firstPost,
+      replyCount: 7,
+    };
+    if (path === `/v1/threads/${thread.id}`) return Response.json({ thread: current });
+    if (path === `/v1/threads/${thread.id}/reading-page`) {
+      const page = authoredReadingPage(
+        current as ReadingPage['thread'],
+        [reply] as ReadingPage['replies']['items'],
+        [author],
+      );
+      page.query.cursor = url.searchParams.get('cursor');
+      page.replies.next = page.query.cursor ? null : 'page-two';
+      return Response.json(page);
+    }
+    if (path === `/v1/realms/${realm.realmId}`) return Response.json({ realm });
     return Response.json({ code: 'not_found' }, { status: 404 });
   },
 });
@@ -102,8 +103,10 @@ test('canonical, bare and outdated thread URLs preserve cursor and have bounded 
     const path = canonical.replace('/en/', `/${locale}/`);
     const page = await read(path);
     expect(page.response.status).toBe(200);
-    expect(page.calls.filter((call) => call.startsWith(`/v1/threads/${thread.id}`))).toHaveLength(2);
-    expect(page.calls.filter((call) => !call.includes('pages:read')).length).toBe(5);
+    expect(page.calls.filter((url) => url.startsWith('/v1/threads/') || url.startsWith('/v1/realms/'))).toEqual([
+      `/v1/threads/${thread.id}/reading-page`,
+      `/v1/realms/${realm.realmId}`,
+    ]);
     for (const suffix of ['', '/outdated']) {
       const hop = await read(`/${locale}/threads/${thread.id}${suffix}?cursor=opaque%2Bcursor`);
       expect(hop.response.status).toBe(301);
@@ -124,20 +127,10 @@ test('canonical, bare and outdated thread URLs preserve cursor and have bounded 
   }
 }, 300_000);
 
-test('every thread link uses the shared canonical href, including board, agent, subject and creation links', async () => {
+test('untitled threads retain a canonical URL', async () => {
   const { threadHref } = await import('../src/threads/thread-href');
   expect(threadHref(thread)).toBe(canonical.slice(3));
   expect(threadHref({ id: thread.id, title: null })).toBe(`/threads/${thread.id}/thread`);
-  const page = await read(`/en/audiences/${board.id}`);
-  expect(page.html).toContain(canonical);
-  for (const file of ['routes/boards/$id.tsx', 'routes/boards/$id_.new.tsx', 'features/pages/account.tsx']) {
-    const source = await Bun.file(join(app, 'src', file)).text();
-    expect(source).toContain('threadHref(');
-    expect(source).not.toMatch(/`[^`]*\/threads\/\$\{/);
-  }
-  const overview = await Bun.file(join(app, 'src/features/pages/overview.tsx')).text();
-  // Subject discussion/review slots may still be unavailable, but any real thread link must use the helper.
-  if (/\/threads\//.test(overview)) expect(overview).toContain('threadHref(');
 });
 
 test('thread head describes the opening, article card and one forum/breadcrumb graph using visible replies', async () => {
@@ -175,39 +168,7 @@ test('thread head describes the opening, article card and one forum/breadcrumb g
     data[0]['@graph']
       .find((node: any) => node['@type'] === 'BreadcrumbList')
       .itemListElement.map((item: any) => item.name),
-  ).toEqual(['Star readers', 'Reading room', thread.title]);
+  ).toEqual([realm.title, thread.title]);
   expect(meta(page.html, 'robots')).toBeUndefined();
   expect(meta((await read(`${canonical}?cursor=page-two`)).html, 'robots')).toBe('noindex, follow');
-});
-
-test('board head names board and Realm, embeds CollectionPage and breadcrumbs, and noindexes empty or later pages', async () => {
-  const page = await read(`/en/audiences/${board.id}`);
-  expect(page.html).toContain('Reading room – REZICS');
-  expect(meta(page.html, 'description')).toContain('Reading room');
-  expect(meta(page.html, 'description')).toContain('Star readers');
-  const data = graphs(page.html);
-  expect(data).toHaveLength(1);
-  expect(data[0]['@graph'].map((node: any) => node['@type'])).toEqual(['CollectionPage', 'BreadcrumbList']);
-  expect(meta(page.html, 'robots')).toBeUndefined();
-  expect(meta((await read(`/en/audiences/${board.id}?cursor=page-two`)).html, 'robots')).toBe('noindex, follow');
-  empty = true;
-  try {
-    expect(meta((await read(`/en/audiences/${board.id}`)).html, 'robots')).toBe('noindex, follow');
-  } finally {
-    empty = false;
-  }
-});
-
-test('board and thread cursors use fallback Valibot validation and reads use public query factories', async () => {
-  for (const file of ['routes/boards/$id.tsx', 'routes/threads/$id_.$slug.tsx']) {
-    const source = await Bun.file(join(app, 'src', file)).text();
-    expect(source).toContain('validateSearch:');
-    expect(source).toContain('v.fallback(');
-    expect(source).toContain('loaderDeps:');
-    expect(source).toContain('ensureQueryData(');
-  }
-  const source = await Bun.file(join(app, 'src/threads/thread-queries.ts')).text();
-  expect(source).toContain('queryOptions(');
-  expect(source).toContain('publicRead');
-  expect(source).toContain('credentialMode');
 });

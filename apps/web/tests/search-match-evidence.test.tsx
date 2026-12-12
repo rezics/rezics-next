@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
-import { discoveryDocument } from './support/discovery-dom';
+import { renderedDocument } from './support/rendered-document';
 import { DiscoveryResults } from '../src/search/discovery-results';
 import { parseDiscoveryPage, type DiscoveryPage } from '../src/search/discovery';
 
@@ -30,7 +30,7 @@ test('the live mixed result row shows current alias and description matches as s
   const html = renderToStaticMarkup(
     createElement(DiscoveryResults, { state: { status: 'ready', page: page! }, locale: 'en' }),
   );
-  const document = discoveryDocument(html);
+  const document = renderedDocument(html);
   const alias = document.querySelector('[lang="zh-Hant"] mark');
   expect(alias?.textContent).toBe('Harbor');
   expect(alias?.parentElement?.textContent).toBe('<Harbor> & Silence');
@@ -114,7 +114,7 @@ test('a Chinese alias keeps its language and targets the Japanese-titled book be
   const html = renderToStaticMarkup(
     createElement(DiscoveryResults, { state: { status: 'ready', page: page! }, locale: 'en' }),
   );
-  const document = discoveryDocument(html);
+  const document = renderedDocument(html);
   const book = document.querySelector(`a[href^="/en/subjects/${source.key.id}/"]`)!;
   const manga = document.querySelector(`a[href^="/en/subjects/${mangaId}/"]`)!;
   for (const link of [book, manga]) {

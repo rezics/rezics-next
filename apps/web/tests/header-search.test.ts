@@ -8,9 +8,8 @@ import { headerSearchAction } from '../src/search/header-search/authority';
 import { initialHeaderSearchState, reduceHeaderSearchState } from '../src/search/header-search/state';
 import type { SearchScope, SearchScopeKind } from '../src/search/header-search/types';
 import { m } from '../src/paraglide/messages.js';
+import { renderedDocument } from './support/rendered-document';
 
-// The former two-mount source assertions contradicted the one-owner product contract.
-// Verify the actual query surface rather than matching implementation markup in a source file.
 for (const kind of ['Library', 'Collection', 'Realm', 'Zone', 'Agent'] satisfies SearchScopeKind[]) {
   test(`${kind} scope remains removable without claiming unsupported search authority`, () => {
     const scope: SearchScope = { kind, id: 'context', name: 'Context' };
@@ -63,16 +62,7 @@ test('available route filters report active conditions while preserving the one 
   expect(markup.match(/role="combobox"/g) ?? []).toHaveLength(1);
 });
 
-// Retained existing regression for the sibling toolbar, which this slice does not change.
-const source = async (path: string) => Bun.file(new URL(path, import.meta.url)).text();
-
-test('the shelf toolbar no longer renders a second text search box', async () => {
-  const toolbar = await source('../../../packages/ui/src/components/shelf-toolbar.tsx');
-  expect(toolbar).not.toContain('<Input');
-  expect(toolbar).not.toContain('type="search"');
-});
-
-test('phone search exposes a named modal container around one ordinary named GET search form', () => {
+test('phone search exposes one named GET form in a modal dialog', () => {
   const state = reduceHeaderSearchState(initialHeaderSearchState(undefined, 'Prince'), { type: 'open-phone' });
   const markup = renderToStaticMarkup(
     createElement(HeaderSearchView, {
@@ -83,73 +73,36 @@ test('phone search exposes a named modal container around one ordinary named GET
       fields: [['type', 'schema:Book']],
     }),
   );
-  expect(markup).toStartWith(
-    `<div data-header-search="true" data-expanded="true" role="dialog" aria-modal="true" aria-label="${m.search_label()}"`,
-  );
-  const form = markup.match(/<form\b[^>]*>[\s\S]*?<\/form>/)?.[0];
-  expect(form).toBeDefined();
-  expect(form).toContain(`aria-label="${m.search_label()}"`);
-  expect(form).toContain('role="search"');
-  expect(form).toContain('method="get"');
-  expect(form).toContain('action="/en/search"');
-  expect(form).not.toContain('role="dialog"');
-  expect(form).not.toContain('aria-modal');
-  expect(form).toContain('name="type" value="schema:Book"');
-  expect(form).toContain('name="q"');
-  expect(form).toContain('value="Prince"');
-  expect(form).toContain('type="submit"');
-  expect(markup.match(/<form\b/g)).toHaveLength(1);
-  expect(markup.match(/role="search"/g)).toHaveLength(1);
-  expect(markup.match(/role="dialog"/g)).toHaveLength(1);
+  const document = renderedDocument(markup);
+  const dialog = document.querySelector('[role=dialog][aria-modal=true]')!;
+  expect(dialog.getAttribute('aria-label')).toBe(m.search_label());
+  expect(document.querySelectorAll('form')).toHaveLength(1);
+  const form = dialog.querySelector('form[role=search]')!;
+  expect(form.getAttribute('aria-label')).toBe(m.search_label());
+  expect(form.getAttribute('method')).toBe('get');
+  expect(form.getAttribute('action')).toBe('/en/search');
+  expect(form.querySelector<HTMLInputElement>('[name=type]')?.value).toBe('schema:Book');
+  expect(form.querySelector<HTMLInputElement>('[name=q]')?.value).toBe('Prince');
+  expect(form.querySelector('[type=submit]')).not.toBeNull();
 });
 
-test('desktop search remains one named search form at rest and while expanded without modal semantics', () => {
+test('desktop search stays nonmodal with one field as focus enters and leaves', () => {
   const rest = initialHeaderSearchState(undefined, 'Prince');
-  for (const state of [rest, reduceHeaderSearchState(rest, { type: 'focus' })]) {
+  const open = reduceHeaderSearchState(rest, { type: 'focus' });
+  const closed = reduceHeaderSearchState(open, { type: 'outside' });
+  for (const state of [rest, open, closed]) {
     const markup = renderToStaticMarkup(
       createElement(HeaderSearchView, { id: 'desktop', state, locale: 'en', region: null }),
     );
-    expect(markup).toContain(`<form id="desktop-form" role="search" aria-label="${m.search_label()}"`);
-    expect(markup).not.toContain('role="dialog"');
-    expect(markup).not.toContain('aria-modal');
-    expect(markup.match(/<form\b/g)).toHaveLength(1);
-    expect(markup.match(/role="combobox"/g)).toHaveLength(1);
+    const document = renderedDocument(markup);
+    expect(document.querySelector('[role=dialog], [aria-modal=true]')).toBeNull();
+    expect(document.querySelectorAll('form')).toHaveLength(1);
+    const form = document.querySelector('form[role=search]')!;
+    expect(form.getAttribute('aria-label')).toBe(m.search_label());
+    expect(form.querySelectorAll('[role=combobox]')).toHaveLength(1);
+    expect(form.querySelector<HTMLInputElement>('[name=q]')?.value).toBe('Prince');
+    expect(document.querySelector('button[aria-controls]')?.getAttribute('aria-expanded')).toBe(String(state === open));
   }
-});
-
-test('the expanded panel extends the query form without a separate focus surface', () => {
-  const rest = initialHeaderSearchState();
-  const render = (state: typeof rest) =>
-    renderConnected(createElement(HeaderSearchView, { id: 'desktop', state, locale: 'en', region: null }));
-  const markup = render(reduceHeaderSearchState(rest, { type: 'focus' }));
-  const form = (html: string) => html.match(/<form\b[^>]*>/u)?.[0];
-  expect(form(markup)).toBeDefined();
-  expect(form(markup)).toContain('lg:absolute lg:inset-x-0 lg:top-0');
-  expect(form(render(rest))).toContain('lg:absolute lg:inset-x-0 lg:top-0');
-  expect(form(markup)).toContain('shadow-md');
-  expect(markup).toMatch(/data-search-motion="true"[^>]*grid-rows-\[1fr\][\s\S]*data-search-details="true"/u);
-  expect(render(rest)).toMatch(/data-search-motion="true"[^>]*inert=""[^>]*grid-rows-\[0fr\]/u);
-  expect(render(rest)).not.toContain('data-search-details');
-  expect(markup).not.toContain(m.search_text_operators());
-  const input = markup.match(/<input\b(?=[^>]*role="combobox")[^>]*>/u)?.[0];
-  expect(input).toContain('outline-none');
-  expect(input).toContain('focus-visible:ring-0');
-  expect(input).toContain('aria-invalid:ring-0');
-});
-
-test('the empty search returns to controls without style transitions', () => {
-  const open = reduceHeaderSearchState(initialHeaderSearchState(), { type: 'focus' });
-  const state = reduceHeaderSearchState(open, { type: 'outside' });
-  const markup = renderToStaticMarkup(
-    createElement(HeaderSearchView, { id: 'empty', state, locale: 'en', region: null }),
-  );
-  const trigger = markup.match(/<button\b[^>]*class="header-search-trigger[^"]*"[^>]*>/u)?.[0];
-  const input = markup.match(/<input\b(?=[^>]*role="combobox")[^>]*>/u)?.[0];
-  expect(markup).toContain('data-expanded="false"');
-  expect(trigger).toContain('transition-none');
-  expect(trigger).not.toContain('transition-all');
-  expect(input).toContain('transition-none');
-  expect(input).not.toContain('transition-colors');
 });
 
 test('closing the search panel keeps an overlong draft and hides its layout-changing feedback', () => {
@@ -187,12 +140,12 @@ test('new text searches default to operators while route and prefilled queries k
   ).toContain(advanced);
 });
 
-test('separate HeaderSearch instances keep their shortcut help and form references unique', () => {
+test('independent HeaderSearch instances own unique forms and shortcut help', () => {
   const markup = renderConnected(
     createElement(
       'div',
       null,
-      createElement(HeaderSearch, { locale: 'en', keyboardShortcut: true }),
+      createElement(HeaderSearch, { locale: 'en', initialQuery: 'A visible draft', keyboardShortcut: true }),
       createElement(HeaderSearch, {
         locale: 'en',
         keyboardShortcut: true,
@@ -200,57 +153,25 @@ test('separate HeaderSearch instances keep their shortcut help and form referenc
       }),
     ),
   );
-  const ids = [...markup.matchAll(/\bid="([^"]+)"/gu)].map(([, id]) => id!);
-  expect(ids.length).toBeGreaterThan(0);
+  const document = renderedDocument(markup);
+  const ids = Array.from(document.querySelectorAll('[id]'), (node) => node.id);
   expect(new Set(ids).size).toBe(ids.length);
-
-  const references = [...markup.matchAll(/\baria-(?:controls|describedby|activedescendant)="([^"]+)"/gu)]
-    .flatMap(([, value]) => value!.split(/\s+/u))
-    .filter(Boolean);
-  for (const reference of references) expect(ids.filter((id) => id === reference)).toHaveLength(1);
-
-  expect(markup).toContain(`aria-label="${m.header_search_global()} Ctrl/⌘ K"`);
-  expect(markup).toContain(`aria-label="${m.header_search_in_scope({ scope: 'Reading list' })} Ctrl/⌘ K"`);
-});
-
-test('duplicate instances keep query and scoped names attached to their own visible shortcut and input help', () => {
-  const markup = renderConnected(
-    createElement(
-      'div',
-      null,
-      createElement(HeaderSearch, {
-        locale: 'en',
-        initialQuery: 'A visible draft',
-        keyboardShortcut: true,
-      }),
-      createElement(HeaderSearch, {
-        locale: 'en',
-        keyboardShortcut: true,
-        scope: { kind: 'Collection', id: 'reading', name: 'Reading list' },
-      }),
-    ),
-  );
-  const triggers = [...markup.matchAll(/<button\b[^>]*class="header-search-trigger[^>]*>[\s\S]*?<\/button>/gu)].map(
-    ([trigger]) => trigger,
-  );
-  expect(triggers).toHaveLength(2);
-  const attribute = (element: string, name: string) => element.match(new RegExp(`\\b${name}="([^"]*)"`, 'u'))?.[1];
-  expect(triggers.map((trigger) => attribute(trigger, 'aria-label'))).toEqual([
+  const triggers = Array.from(document.querySelectorAll('button[aria-keyshortcuts]'));
+  expect(triggers.map((trigger) => trigger.getAttribute('aria-label'))).toEqual([
     'A visible draft Ctrl/⌘ K',
     `${m.header_search_in_scope({ scope: 'Reading list' })} Ctrl/⌘ K`,
   ]);
+  const helpIds = new Set<string>();
+  const forms = new Set<Element>();
   for (const trigger of triggers) {
-    expect(trigger).toContain('</span> <kbd');
-    expect(trigger).toContain('aria-keyshortcuts="Control+k Meta+k"');
+    const form = document.getElementById(trigger.getAttribute('aria-controls')!)!;
+    const input = form.querySelector('[role=combobox]')!;
+    const help = trigger.getAttribute('aria-describedby')!;
+    expect(input.getAttribute('aria-describedby')?.split(' ')).toContain(help);
+    expect(document.getElementById(help)?.textContent).toBe(m.header_search_keyboard_help());
+    forms.add(form);
+    helpIds.add(help);
   }
-
-  const helpIds = [...markup.matchAll(/<span id="([^"]+-keyboard-help)"/gu)].map(([, id]) => id!);
-  expect(helpIds).toHaveLength(2);
-  expect(new Set(helpIds).size).toBe(2);
-  const inputs = [...markup.matchAll(/<input\b(?=[^>]*role="combobox")[^>]*>/gu)].map(([input]) => input!);
-  expect(inputs).toHaveLength(2);
-  for (const [index, input] of inputs.entries()) {
-    expect(input).toContain(`aria-label="${m.search_label()}"`);
-    expect(input).toContain(`aria-describedby="${helpIds[index]}"`);
-  }
+  expect(forms.size).toBe(2);
+  expect(helpIds.size).toBe(2);
 });

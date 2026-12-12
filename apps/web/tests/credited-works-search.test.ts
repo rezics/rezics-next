@@ -2,7 +2,7 @@ import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import * as v from 'valibot';
-import { discoveryDocument } from './support/discovery-dom';
+import { renderedDocument } from './support/rendered-document';
 import { DiscoveryResults } from '../src/search/discovery-results';
 import {
   characterPersonHref,
@@ -106,7 +106,7 @@ test('a credited work shows the matched name, language and role, and links the c
     const html = renderToStaticMarkup(
       createElement(DiscoveryResults, { locale: 'en', state: { status: 'ready', page }, creditRoleLabels: roles }),
     );
-    const document = discoveryDocument(html);
+    const document = renderedDocument(html);
     return { page, text: document.body.textContent, document };
   };
 
