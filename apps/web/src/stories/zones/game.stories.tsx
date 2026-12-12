@@ -18,7 +18,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Home, Categories and Catalogue use an illustrated Game Zone preview. The gated source examples render the routed Zone reader with fictional catalogue responses.',
+          'Choose a game for your group and hardware, or find recording software for a session. The editorial preview uses fictional games. The configured Zone reader has separate gated source responses.',
       },
     },
   },
@@ -28,9 +28,23 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Home: Story = zonePreviewState('', 'Games');
-export const Categories: Story = { ...zonePreviewState('topics', 'Find something to play') };
+export const Categories: Story = {
+  args: { path: 'topics', search: 'collection=co-op' },
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole('heading', { name: 'Find something to play', level: 1 })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: 'Stream a session' })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/zones/preview/software/tasks/record-and-stream?mode=stream`,
+    );
+    await expect(canvas.getByRole('link', { name: 'Back to home' })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/zones/preview/games?collection=co-op`,
+    );
+  },
+};
 export const Catalogue: Story = { ...zonePreviewState('games', 'All Games') };
 export const CataloguePageTwo: Story = {
+  tags: ['!dev', 'interaction'],
   args: { path: 'games', search: 'sort=title&page=2' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -46,36 +60,80 @@ export const CataloguePageTwo: Story = {
     await expect(canvas.getByRole('combobox', { name: 'Sort' })).toHaveValue('title');
   },
 };
-export const GenreWithMode: Story = { ...zonePreviewState('games/puzzles', 'Puzzles', 'mode=local-co-op') };
-export const AnyCoOpOnSwitch: Story = { ...zonePreviewState('games/co-op', 'Play together', 'platform=switch') };
+export const GenreWithMode: Story = {
+  name: 'Solve puzzles together',
+  ...zonePreviewState('games/puzzles', 'Puzzles', 'mode=local-co-op', 'Braid and Bridge'),
+};
+export const AnyCoOpOnSwitch: Story = {
+  tags: ['!dev'],
+  ...zonePreviewState('games/co-op', 'Play together', 'platform=switch', 'Beacon Crews'),
+};
 export const LocalCoOpOnSwitch: Story = {
-  ...zonePreviewState('games/local-co-op', 'Local co-op', 'platform=switch'),
+  name: 'Local co-op on Switch',
+  ...zonePreviewState('games/local-co-op', 'Local co-op', 'platform=switch', 'Two Lanterns'),
 };
 export const OnlineCoOpOnLinux: Story = {
-  ...zonePreviewState('games/online-co-op', 'Online co-op', 'platform=linux'),
+  name: 'Online co-op on Linux',
+  ...zonePreviewState('games/online-co-op', 'Online co-op', 'platform=linux', 'Counterweight Coast'),
 };
 export const NoSearchMatches: Story = {
-  ...zonePreviewState('games', 'All Games', 'q=unlisted-sample-title', 'No works match these filters.'),
+  name: 'No VR matches for Harbour Lights',
+  ...zonePreviewState('games', 'All Games', 'q=Harbour+Lights&platform=vr', 'No works match these filters.'),
 };
 export const InvalidFilterAndPage: Story = {
+  tags: ['!dev'],
   ...zonePreviewState('games', 'All Games', 'platform=unknown&sort=invalid&page=999999'),
 };
-export const NintendoSwitch: Story = { ...zonePreviewState('games', 'All Games', 'platform=switch') };
-export const PC: Story = { name: 'PC', ...zonePreviewState('games', 'All Games', 'platform=pc') };
+export const NintendoSwitch: Story = {
+  tags: ['!dev'],
+  ...zonePreviewState('games', 'All Games', 'platform=switch', 'Two Lanterns'),
+};
+export const PC: Story = {
+  name: 'PC',
+  tags: ['!dev'],
+  ...zonePreviewState('games', 'All Games', 'platform=pc', 'Harbour Lights'),
+};
 export const PlayStation: Story = {
+  tags: ['!dev'],
   ...zonePreviewState('games', 'All Games', 'platform=playstation', 'Pilgrim Tide'),
 };
-export const VR: Story = { name: 'VR', ...zonePreviewState('games', 'All Games', 'platform=vr', 'Orbital Dive') };
+export const VR: Story = {
+  name: 'VR',
+  tags: ['!dev'],
+  ...zonePreviewState('games', 'All Games', 'platform=vr', 'Orbital Dive'),
+};
 export const BeyondTheMap: Story = {
   ...zonePreviewState('games/hidden-maps', 'Beyond the Map', '', 'Harbour Lights'),
 };
 export const MoreToExplore: Story = { ...zonePreviewState('games/new', 'More to explore', '', 'Beacon Crews') };
-export const PaperMapClub: Story = { ...zonePreviewState('collections/paper-maps', 'Paper Map Club picks') };
-export const StarterGuide: Story = { ...zonePreviewState('guides/first-puzzles', 'Start with story puzzles') };
+export const PaperMapClub: Story = {
+  tags: ['!dev'],
+  ...zonePreviewState('collections/paper-maps', 'Paper Map Club picks', '', 'Pocket Harbour'),
+};
+export const StarterGuide: Story = {
+  ...zonePreviewState('guides/first-puzzles', 'Start with story puzzles', '', 'Reflection Station'),
+};
 export const MissingCollection: Story = { ...zonePreviewState('collections/missing', 'Page not found') };
 export const HomeBrowsingInteraction: Story = {
   tags: ['!dev', 'interaction'],
-  play: discoveryHomePlay('Games', 'Play on the go', 'Find your next game'),
+  play: async ({ canvasElement, canvas }) => {
+    await discoveryHomePlay('Games', 'Play on the go', 'Find your next game')({ canvasElement });
+    await userEvent.click(canvas.getByRole('tab', { name: 'Popular' }));
+    await canvas.findByRole('tabpanel', { name: 'Popular' });
+    await userEvent.click(canvas.getByRole('tab', { name: 'Co-op' }));
+    const shelf = within(await canvas.findByRole('tabpanel', { name: 'Co-op' }));
+    await activateByKeyboard(shelf.getByRole('link', { name: 'More co-op games' }));
+    await canvas.findByRole('heading', { name: 'Play together', level: 1 });
+    await userEvent.selectOptions(canvas.getByRole('combobox', { name: 'Compatible platform' }), 'switch');
+    await userEvent.click(canvas.getByRole('button', { name: 'Apply filters' }));
+    await canvas.findByRole('link', { name: 'Clear filters' });
+    await expect(canvas.getByRole('heading', { name: 'Two Lanterns' })).toBeVisible();
+    await expect(canvas.queryByRole('heading', { name: 'Paper Boat Post' })).toBeNull();
+    await activateByKeyboard(canvas.getByRole('link', { name: 'Back to home' }));
+    const returned = within(await canvas.findByRole('tabpanel', { name: 'Co-op' }));
+    await waitFor(() => expect(returned.getByRole('link', { name: 'More co-op games' })).toHaveFocus());
+    await expect(canvas.getByRole('tab', { name: 'Popular' })).toHaveAttribute('aria-selected', 'true');
+  },
 };
 
 const previewPath = `/zones/${videoGameZoneIds.admittedPreview}`;
@@ -162,6 +220,7 @@ export const GatedSourceJourney: Story = {
 };
 
 export const StaticAddOns: Story = {
+  tags: ['!dev'],
   name: 'Add-ons Guide',
   render: () => page(`${previewPath}/add-ons`),
   play: async ({ canvasElement }) => {
@@ -174,6 +233,7 @@ export const StaticAddOns: Story = {
 };
 
 export const StaticReleases: Story = {
+  tags: ['!dev'],
   name: 'Releases Guide',
   render: () => page(`${previewPath}/releases`),
   play: async ({ canvasElement }) => {
@@ -186,6 +246,7 @@ export const StaticReleases: Story = {
 };
 
 export const ReadyEmpty: Story = {
+  tags: ['!dev'],
   name: 'Empty Home',
   render: () => page(zonePath(videoGameZoneIds.readyEmpty)),
   parameters: {
@@ -204,6 +265,7 @@ export const ReadyEmpty: Story = {
 };
 
 export const SparseHome: Story = {
+  tags: ['!dev'],
   name: 'Sparse Home',
   render: () => page(zonePath(videoGameZoneIds.sparse)),
   parameters: {
@@ -222,6 +284,7 @@ export const SparseHome: Story = {
 };
 
 export const PlatformClosed: Story = {
+  tags: ['!dev'],
   name: 'Platform Closed',
   render: () => page(zonePath(videoGameZoneIds.platformClosed)),
   parameters: {
@@ -235,6 +298,7 @@ export const PlatformClosed: Story = {
 };
 
 export const SemanticNotReady: Story = {
+  tags: ['!dev'],
   name: 'Source Unavailable',
   render: () => page(zonePath(videoGameZoneIds.semanticNotReady)),
   parameters: {
@@ -253,6 +317,7 @@ export const SemanticNotReady: Story = {
 };
 
 export const ConcealedPrivate: Story = {
+  tags: ['!dev'],
   name: 'Concealed Private Zone',
   render: () => page(zonePath(videoGameZoneIds.concealedPrivate)),
   parameters: {
@@ -263,6 +328,7 @@ export const ConcealedPrivate: Story = {
 };
 
 export const MissingTarget: Story = {
+  tags: ['!dev'],
   name: 'Missing Zone',
   render: () => page(zonePath(videoGameZoneIds.missing)),
   parameters: {

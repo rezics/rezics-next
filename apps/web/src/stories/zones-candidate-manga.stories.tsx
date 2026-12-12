@@ -3,7 +3,7 @@ import { expect, userEvent, within } from 'storybook/test';
 import { PageStory, pageReady } from './page';
 import { followZoneHome, followZoneMenu } from './zone-navigation';
 import { mangaCandidateIds } from '../zones/candidates/manga';
-import { mangaOngoingCatalogueRoute } from '../zones/candidates/manga-discovery';
+import { mangaCatalogueRoutes } from '../zones/candidates/manga-discovery';
 import { m } from '../paraglide/messages.js';
 
 const meta = {
@@ -14,7 +14,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The routed Manga home with development fixtures. Browse illustrated short reads, fantasy and ongoing series, open the Catalogue, or visit the static Volumes guide.',
+          'Browse fictional manga by genre, chapter count or publication status. The signed-out reader can return from a work to the same list or catalogue window. The Volumes guide explains how chapters are collected.',
       },
     },
   },
@@ -43,7 +43,7 @@ export const AdmittedPreview = {
 } satisfies Story;
 
 export const Catalogue = {
-  render: () => <MangaPreview route="catalogue" />,
+  render: () => <MangaPreview route={mangaCatalogueRoutes.all} />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await view.findByRole('heading', { name: 'Manga catalogue', level: 1 });
@@ -53,7 +53,7 @@ export const Catalogue = {
 } satisfies Story;
 
 export const OngoingCatalogue = {
-  render: () => <MangaPreview route={mangaOngoingCatalogueRoute} />,
+  render: () => <MangaPreview route={mangaCatalogueRoutes.ongoing} />,
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const view = within(canvasElement);
@@ -68,16 +68,32 @@ export const NavigationInteraction = {
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const view = within(canvasElement);
-    await userEvent.click(await view.findByRole('link', { name: 'Browse ongoing manga' }));
+    const ongoing = await view.findByRole('link', { name: 'Browse ongoing manga' });
+    const selection = ongoing.getAttribute('href');
+    await userEvent.click(ongoing);
     await view.findByRole('heading', { name: 'Ongoing' });
     await userEvent.click(await view.findByRole('link', { name: /^Paper Lantern Derby/ }));
     await view.findByRole('heading', { name: 'Paper Lantern Derby' });
+    const back = await view.findByRole('link', { name: m.zone_subject_return({ name: 'Ongoing' }) });
+    await expect(back).toHaveAttribute('href', selection);
+    await userEvent.click(back);
+    await view.findByRole('heading', { name: 'Ongoing' });
+    await view.findByRole('link', { name: /^Paper Lantern Derby/ });
+    await expect(view.queryByRole('link', { name: /^Moonlit Postcards/ })).toBeNull();
     await followZoneMenu(canvasElement, 'Catalogue');
     await view.findByRole('heading', { name: 'Manga catalogue' });
+    await view.findByRole('heading', { name: 'All manga' });
     await view.findByRole('link', { name: /^Clockwork Kites/ });
     await followZoneMenu(canvasElement, 'Volumes');
     await view.findByRole('heading', { name: 'Volumes', level: 2 });
-    await view.findByText(/This is a static guide route/);
+    await view.findByText(/A volume collects chapters/);
+    await userEvent.click(await view.findByRole('link', { name: 'One-shots' }));
+    await view.findByRole('heading', { name: 'One-shots' });
+    await view.findByRole('link', { name: /^Moonlit Postcards/ });
+    await userEvent.click(await view.findByRole('link', { name: 'Completed series' }));
+    await view.findByRole('heading', { name: 'Completed series' });
+    await view.findByRole('link', { name: /^Tea at Low Tide/ });
+    await expect(view.queryByRole('link', { name: /^Moonlit Postcards/ })).toBeNull();
     await followZoneHome(canvasElement);
     await view.findByRole('heading', { name: 'Discover manga' });
     for (const title of ['Clockwork Kites', 'Moonlit Postcards']) {
@@ -91,7 +107,7 @@ export const NavigationInteraction = {
 
 export const CatalogueContinuation = {
   tags: ['!dev', 'interaction'],
-  render: () => <MangaPreview route="catalogue" />,
+  render: () => <MangaPreview route={mangaCatalogueRoutes.all} />,
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     const more = await view.findByRole('link', { name: m.library_more() });
@@ -126,7 +142,7 @@ export const ReadyEmpty = {
     await pageReady({ canvasElement });
     const view = within(canvasElement);
     await view.findByRole('heading', { name: 'Manga' });
-    await view.findByText(/Fictional examples for a gated development preview/);
+    await view.findByText(/Browse manga by title and compare chapter counts/);
     await expect(view.queryByRole('link', { name: /^Clockwork Kites/ })).not.toBeInTheDocument();
     await expect(view.queryByRole('link', { name: /^Moonlit Postcards/ })).not.toBeInTheDocument();
   },
