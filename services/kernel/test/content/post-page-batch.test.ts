@@ -316,8 +316,10 @@ test('a reply page rechecks its off-page ancestors and exact buyer evidence befo
       const hydration = trace.records.findIndex(({ statement }) => statement === counts.sql);
       expect(hydration).toBeGreaterThan(0);
       const postDecisions = trace.records.flatMap((record, index) => {
-        // Direct and general decisions bind the same resource and action at different positions.
-        const query = [permission, discussionPermission].find(({ sql }) => record.statement === sql);
+        // Match the wire text and decode the bindings of the plan that actually executed.
+        const query = [permission, discussionPermission].find(
+          (candidate) => record.statement === candidate['~standard'].query.text || record.statement === candidate.sql,
+        );
         if (!query || record.parameters[query.params.indexOf('action')] !== 'post:read') return [];
         return [{ id: permissionResourceId(record, query.params), beforeHydration: index < hydration }];
       });

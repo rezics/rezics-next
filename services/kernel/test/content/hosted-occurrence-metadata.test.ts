@@ -325,7 +325,8 @@ test('a current description detects withdrawal and replacement while an exact re
       if (expected === 200) expect(observed.value.revisionId).toBe(first.revisionId);
       else {
         expect(observed.value).not.toHaveProperty('revisionId');
-        expect(observed.value).not.toHaveProperty('title');
+        expect(observed.value).toMatchObject({ status: 412, code: 'precondition_failed', title: 'Precondition Failed' });
+        expect(observed.value).not.toHaveProperty('sourceRevisionId');
       }
       const fresh = await get(head);
       expect(fresh.status).toBe(200);
@@ -426,7 +427,9 @@ test('public Post descriptions close the retained opening once after selecting t
     }
     const hidden = await pending;
     expect(hidden.status).toBe(404);
-    expect(hidden.value).not.toHaveProperty('title');
+    expect(hidden.value).toMatchObject({ status: 404, code: 'not_found', title: 'Not Found' });
+    expect(hidden.value).not.toHaveProperty('revisionId');
+    expect(hidden.value).not.toHaveProperty('sourceRevisionId');
     expect((await f.native.call('GET', exact, undefined, { anonymous: true })).status).toBe(404);
   } finally {
     await observer.close();
