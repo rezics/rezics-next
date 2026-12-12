@@ -1,0 +1,158 @@
+import type { RealmThreadTagPage } from '@rezics/client';
+import type { QueryClient } from '@tanstack/react-query';
+import type { AnyRouter } from '@tanstack/react-router';
+import { useLayoutEffect, useRef, useSyncExternalStore, type MouseEvent } from 'react';
+import { operationIsAdmitted } from '../../kernel/exposure';
+import {
+  viewerExposureLifetime,
+  viewerExposureQuery,
+  type ViewerExposure,
+  type ViewerObservation,
+} from '../../kernel/viewer-exposure';
+import { realmTagAddress, tagsHref, type RealmTagAddress } from './tag-address';
+
+const depth = 8;
+type Trail = { tags: readonly string[]; results: readonly string[] };
+type Entry = { href: string; trail: Trail };
+type History = {
+  router: AnyRouter;
+  reader: ViewerObservation;
+  owner: string;
+  entries: Map<string, Entry>;
+  subscribe: (listener: () => void) => () => void;
+  clear: () => void;
+};
+const histories = new WeakMap<QueryClient, History>();
+const idle = () => () => {};
+const empty = () => undefined;
+
+export function hasTagAccess(client: QueryClient, reader: ViewerObservation) {
+  const exposure = client.getQueryState<ViewerExposure>(viewerExposureQuery(reader).queryKey);
+  return (
+    exposure?.status === 'success' &&
+    !exposure.isInvalidated &&
+    exposure.data?.subject === reader.subject &&
+    exposure.data.state !== 'denied' &&
+    exposure.data.state !== 'unavailable' &&
+    operationIsAdmitted('realm.thread_tags', exposure.data.admitted)
+  );
+}
+
+// A Realm remount can temporarily remove the exposure query. An observed refusal retires the entire trail.
+function start(client: QueryClient, router: AnyRouter, reader: ViewerObservation, owner: string) {
+  histories.get(client)?.clear();
+  const readers = viewerExposureLifetime(client);
+  const exposure = viewerExposureQuery(reader).queryKey;
+  const listeners = new Set<() => void>();
+  const stop = client.getQueryCache().subscribe(({ type, query }) => {
+    if (type !== 'updated' && type !== 'removed') return;
+    const active = readers.getSnapshot();
+    if (active.state !== 'signed-in' || active.observation !== reader) return clear();
+    if (!exposure.every((part, index) => part === query.queryKey[index])) return;
+    if (type === 'removed' && query.getObserversCount()) clear();
+    if (type === 'updated' && query.state.status !== 'pending' && !hasTagAccess(client, reader)) clear();
+  });
+  function clear() {
+    stop();
+    if (histories.get(client) === history) histories.delete(client);
+    for (const notify of listeners) readers.publish(notify);
+    listeners.clear();
+  }
+  function subscribe(listener: () => void) {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  }
+  const history: History = { router, reader, owner, entries: new Map(), subscribe, clear };
+  histories.set(client, history);
+  return history;
+}
+
+function move(before: readonly string[], cursor: string | undefined, target: string | undefined, next: string | null) {
+  // First already covers the null operand, including on the second page.
+  if (!target || !cursor) return [];
+  if (target === cursor) return before;
+  if (target === before.at(-1)) return before.slice(0, -1);
+  if (target !== next || before.includes(target)) return [];
+  return [...before, cursor].slice(-depth);
+}
+
+export function useTagTrail(options: {
+  client: QueryClient;
+  router: AnyRouter;
+  reader: ViewerObservation | undefined;
+  owner: string;
+  path: string;
+  address: RealmTagAddress;
+  page: RealmThreadTagPage | null;
+  retired: boolean;
+  current: () => boolean;
+  visit: (event: MouseEvent<HTMLElement>) => void;
+}) {
+  const { client, router, reader, owner, path, address, page, retired, current, visit } = options;
+  const location = router.state.location;
+  const key = location.state.__TSR_key;
+  const cancellation = useRef<(() => void) | undefined>(undefined);
+  const saved = useSyncExternalStore(histories.get(client)?.subscribe ?? idle, () => histories.get(client), empty);
+  const history =
+    saved && saved.reader === reader && saved.router === router && saved.owner === owner ? saved : undefined;
+  const entry = key ? history?.entries.get(key) : undefined;
+  const trail = entry && entry.href === location.publicHref ? entry.trail : undefined;
+
+  useLayoutEffect(() => () => cancellation.current?.(), []);
+  useLayoutEffect(() => {
+    if (retired && history && router.latestLocation.state.__TSR_key === key) history.clear();
+  }, [retired, history, router, key]);
+
+  function follow(event: MouseEvent<HTMLElement>) {
+    cancellation.current?.();
+    if (trail && histories.get(client) !== history) return event.preventDefault();
+    const link = event.target instanceof Element ? event.target.closest('a[data-discovery-focus]') : null;
+    const href = link?.getAttribute('href');
+    if (!href || !page || !reader || !key || event.defaultPrevented || !current()) return visit(event);
+    const target = realmTagAddress(new URL(href, 'https://rezics.invalid').searchParams);
+    if (target.expired || href !== tagsHref(path, target)) return visit(event);
+    const tags = move(trail?.tags ?? [], address.tagCursor, target.tagCursor, page.nextTagCursor);
+    const results =
+      page.selection && page.selection.id === target.tag
+        ? move(trail?.results ?? [], address.threadCursor, target.threadCursor, page.selection.nextThreadCursor)
+        : [];
+    if (!tags.length && !results.length) return visit(event);
+
+    // Transfer operands only to the exact new entry. A direct visit to its URL has no predecessor.
+    const stop = router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
+      dispose();
+      const destination = toLocation.state.__TSR_key;
+      const observed = viewerExposureLifetime(client).getSnapshot();
+      if (
+        !destination ||
+        destination === key ||
+        histories.get(client) !== saved ||
+        observed.state !== 'signed-in' ||
+        observed.observation !== reader ||
+        !hasTagAccess(client, reader) ||
+        !fromLocation ||
+        fromLocation.state.__TSR_key !== key ||
+        fromLocation.publicHref !== location.publicHref ||
+        toLocation.publicHref !== href
+      )
+        return;
+      const active = history ?? start(client, router, reader, owner);
+      active.entries.set(destination, { href, trail: { tags, results } });
+      if (active.entries.size > depth + 1) active.entries.delete(active.entries.keys().next().value!);
+    });
+    function dispose() {
+      stop();
+      cancellation.current = undefined;
+    }
+    cancellation.current = dispose;
+    visit(event);
+    // Discovery navigation leaves non-current history entries to the browser.
+    if (!event.defaultPrevented) dispose();
+  }
+
+  return {
+    previousTags: page ? trail?.tags.at(-1) : undefined,
+    previousResults: page?.selection ? trail?.results.at(-1) : undefined,
+    follow,
+  };
+}

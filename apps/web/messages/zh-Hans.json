@@ -12563,6 +12563,8 @@
   "rwtaglink_copy": "复制链接",
   "rwtaglink_label": "标签链接",
   "rwtaglink_manual": "无法自动复制。请选择链接并手动复制。",
+  "rwtagprev_results": "上一页",
+  "rwtagprev_tags": "上一页标签",
   "rwtermsresolve_decisions": "前往各字段的处理选项",
   "rwtermsresolve_empty": "空值",
   "rwtermsresolve_jump": "前往首个待处理字段",
