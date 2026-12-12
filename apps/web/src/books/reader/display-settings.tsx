@@ -95,8 +95,8 @@ export function bookDisplayAttributes(display: BookDisplay) {
 }
 
 type DisplayOwner = ReturnType<typeof useBookDisplay>;
-const control = 'h-auto min-h-11 min-w-0 max-w-full whitespace-normal text-start wrap-anywhere sm:min-h-8';
-const sizeControl = 'min-h-11 min-w-11 sm:min-h-8 sm:min-w-8';
+const control = 'ui-control-sm min-w-0 text-start';
+const sizeControl = 'ui-touch-target';
 
 export function BookDisplaySettings({ display, change, storageAvailable, locale }: DisplayOwner & { locale: string }) {
   const options = { locale: locale as never };
@@ -129,7 +129,7 @@ export function BookDisplaySettings({ display, change, storageAvailable, locale 
     <details data-slot="book-display-settings" className="group/appearance min-w-0 open:basis-full open:pb-3">
       <NativeDisclosureSummary
         title={m.book_reader_display_settings({}, options)}
-        className="flex min-h-11 min-w-11 w-fit max-w-full items-center justify-center gap-2 px-2 text-sm font-medium wrap-anywhere no-underline hover:bg-muted sm:min-h-8 sm:min-w-8"
+        className="ui-control-sm flex min-w-8 w-fit items-center justify-center gap-2 px-2 text-sm font-medium no-underline hover:bg-muted"
       >
         <Type aria-hidden="true" className="size-4 shrink-0" />
         <span className="book-tool-label">{m.book_reader_display_settings({}, options)}</span>

@@ -61,7 +61,7 @@ export function CopyTextReader({
           aria-expanded={expanded}
           aria-controls={id}
           variant="link"
-          className="h-auto min-h-11 max-w-full px-0 text-start whitespace-normal [overflow-wrap:anywhere]"
+          className="ui-control px-0 text-start"
           onBlur={() => {
             if (!expanded) measure();
           }}

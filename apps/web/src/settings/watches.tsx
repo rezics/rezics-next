@@ -32,7 +32,7 @@ import { WatchController, type WatchReturnReceipt } from './watch-controller';
 import { readWatchInventory, removeWatchSubscription } from './actions';
 import type { WatchManagementIO } from './watch-native';
 
-const controlClass = 'h-auto max-w-full whitespace-normal break-words text-start min-h-7';
+const controlClass = 'ui-control text-start';
 
 type BoardPlace = Readonly<{ placeId: string; title: string | null }>;
 

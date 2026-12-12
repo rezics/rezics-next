@@ -27,7 +27,7 @@ type CompareProps = {
   author?: string | undefined;
 };
 
-const action = 'h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11';
+const action = 'ui-control-sm';
 const cell = 'px-1.5 py-2 text-start whitespace-normal wrap-anywhere sm:px-3';
 const serverRevision = () => 0;
 
@@ -167,7 +167,7 @@ function Comparison({
         <Menu
           title={m.board_compare_with()}
           trigger={
-            <Button type="button" variant="outline" className={`${action} justify-self-start`}>
+            <Button type="button" variant="outline" className="ui-control justify-self-start">
               <span className="min-w-0">
                 {m.board_compare_with()} · {names.get(peer)}
               </span>
@@ -189,7 +189,7 @@ function Comparison({
           type="search"
           aria-label={m.board_compare_search()}
           placeholder={m.board_compare_search()}
-          className="min-w-28 flex-1 pointer-coarse:min-h-11"
+          className="min-w-28 flex-1"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />

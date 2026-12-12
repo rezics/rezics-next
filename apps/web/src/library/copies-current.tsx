@@ -251,7 +251,7 @@ function CurrentCopiesRead({
           <Button
             type="button"
             variant="outline"
-            className="h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+            className="ui-control"
             onClick={() => {
               if (origin.isCurrent()) void query.refetch();
             }}

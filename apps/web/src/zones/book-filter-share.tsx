@@ -50,7 +50,7 @@ export function BookFilterShare({ href, locale }: { href: string; locale: Locale
       <Button
         type="button"
         variant="outline"
-        className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+        className="ui-control"
         aria-disabled={busy}
         aria-busy={busy}
         onClick={() => void copy()}
@@ -66,7 +66,7 @@ export function BookFilterShare({ href, locale }: { href: string; locale: Locale
           readOnly
           spellCheck={false}
           dir="ltr"
-          className="min-h-11 basis-full"
+          className="basis-full"
           aria-label={m.bd_share_address({}, { locale })}
           aria-describedby={status}
           value={manual}

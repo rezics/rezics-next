@@ -29,7 +29,7 @@ export function MessagingStatus({ state, retry }: { state: 'pending' | 'denied' 
         density="compact"
       />
       {retry ? (
-        <Button type="button" variant="outline" onClick={retry}>
+        <Button className="ui-control" type="button" variant="outline" onClick={retry}>
           {m.messaging_page_retry()}
         </Button>
       ) : null}

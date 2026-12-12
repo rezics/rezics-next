@@ -103,11 +103,11 @@ function AddressField({
           onChange={(event) => setDraft(event.currentTarget.value)}
         />
       </div>
-      <Button type="submit" variant="outline" disabled={pending}>
+      <Button className="ui-control" type="submit" variant="outline" disabled={pending}>
         {m.library_progress_address_apply()}
       </Button>
       {onReset ? (
-        <Button type="button" variant="outline" disabled={pending} onClick={onReset}>
+        <Button className="ui-control" type="button" variant="outline" disabled={pending} onClick={onReset}>
           {m.library_progress_address_clear()}
         </Button>
       ) : null}

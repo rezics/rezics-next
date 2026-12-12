@@ -18,8 +18,7 @@ import {
   type FactsCurrent,
 } from './subject-facts';
 
-const wrap = 'h-auto min-h-7 max-md:min-h-11 pointer-coarse:min-h-11 max-w-full whitespace-normal break-words';
-const batchAction = 'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const batchAction = 'ui-control';
 
 /** A fresh batch needs review of its exact operands and reading. Sealed-only replay keeps its original custody. */
 export function useFactBatchReview(drafts: FactDraft[], read: FactsCurrent | undefined) {
@@ -186,7 +185,7 @@ export function FactsChangedReview({
                     <StatementSummary statement={item.statement} read={read} locale={locale} />
                   </section>
                 </div>
-                <Button type="button" variant="outline" className={wrap} onClick={() => onJump(item.holder)}>
+                <Button type="button" variant="outline" size="sm" className="ui-control-sm" onClick={() => onJump(item.holder)}>
                   {m.facts_review_open_field({}, o)}
                 </Button>
               </ContentItemFrame>
@@ -308,7 +307,8 @@ export function FactsResultBoard({
                     <Button
                       type="button"
                       variant="link"
-                      className={`${wrap} justify-start px-0 text-start underline underline-offset-4 [overflow-wrap:anywhere]`}
+                      size="sm"
+                      className="ui-control-sm justify-start px-0 text-start underline underline-offset-4"
                       disabled={busy}
                       onClick={() => onJump(draft)}
                     >

@@ -106,10 +106,10 @@ function RouterCreateNavigationGuard({ latest }: { latest: MutableRefObject<Crea
       <p>{m.zone_editor_leave({}, options)}</p>
       {latest.current.requestMayComplete ? <p>{m.zones_create_uncertain({}, options)}</p> : null}
       <div className="flex flex-wrap gap-2">
-        <Button ref={stay} onClick={() => resolve(false)}>
+        <Button className="ui-control" ref={stay} onClick={() => resolve(false)}>
           {m.zone_editor_stay({}, options)}
         </Button>
-        <Button variant="outline" onClick={() => resolve(true)}>
+        <Button className="ui-control" variant="outline" onClick={() => resolve(true)}>
           {m.zone_editor_discard({}, options)}
         </Button>
       </div>

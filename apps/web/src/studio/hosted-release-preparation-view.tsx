@@ -11,7 +11,7 @@ import type { HostedReleasePreparationVisit } from './hosted-release-preparation
 import { HostedReleaseActivationEntry, type HostedReleaseActivationBinding } from './hosted-release-activation-entry';
 import { activationCopy } from './hosted-release-activation-copy';
 
-const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start';
+const control = 'ui-control text-start';
 const valueStyle = 'min-w-0 break-all font-mono text-sm';
 
 export function HostedReleasePreparationView({

@@ -279,7 +279,7 @@ function CollectionContentLifetime({
         <CollectionAccessState state="unavailable" />
         {retryPendingMove ? (
           <Button
-            className="mx-auto h-auto min-h-7 max-w-full whitespace-normal"
+            className="ui-control mx-auto"
             variant="outline"
             type="button"
             disabled={sessionPage.isFetching}

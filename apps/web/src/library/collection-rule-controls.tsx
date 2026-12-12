@@ -34,7 +34,7 @@ export function CollectionRuleControls({
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <Button
         type="submit"
-        className="h-auto min-h-9 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+        className="ui-control"
         aria-busy={pending}
         disabled={pending || conflict || !hasFilter || !!savedId}
       >
@@ -58,7 +58,7 @@ export function CollectionRuleControls({
         <a
           className={cn(
             buttonVariants({ variant: 'link' }),
-            'h-auto min-h-9 max-w-full whitespace-normal [overflow-wrap:anywhere]',
+            'ui-control',
           )}
           href={`/${getLocale()}/collections/${encodeURIComponent(id!)}/rule`}
         >
@@ -68,7 +68,7 @@ export function CollectionRuleControls({
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-9 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+          className="ui-control"
           disabled={pending}
           onClick={refresh}
         >
@@ -79,7 +79,7 @@ export function CollectionRuleControls({
         <a
           className={cn(
             buttonVariants({ variant: savedId ? 'default' : 'link' }),
-            'h-auto min-h-9 max-w-full whitespace-normal [overflow-wrap:anywhere]',
+            'ui-control',
           )}
           href={href}
         >

@@ -13,9 +13,8 @@ import { capturedPageLabels, offerReviewHref, subjectOfferKey } from './subject-
 import { OfferCaptureLabel, OfferObservedRevision, OfferPriceSummary } from './subject-offer-review/terms';
 import type { SubjectOffer } from './subject-offers';
 
-const row =
-  'flex min-h-11 min-w-0 items-center justify-between gap-3 rounded-lg p-3 text-start text-sm wrap-anywhere hover:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring';
-const primary = 'h-auto min-h-11 min-w-0 flex-1 shrink rounded-e-none whitespace-normal wrap-anywhere';
+const row = 'ui-menu-row';
+const primary = 'ui-control-lg min-w-0 flex-1 shrink';
 
 /** Only the currently admitted discovery page supplies native offers. Navigation never submits an order. */
 export function SubjectBuyButton({
@@ -32,7 +31,11 @@ export function SubjectBuyButton({
   const native = offers.filter(
     (offer) =>
       UUID.test(offer.id) &&
-      hasPurchaseTerms(offer.moneyUnit, offer.taxBehavior, capturedBenefit(offer.contentEdition, offer.targetSubjectId)),
+      hasPurchaseTerms(
+        offer.moneyUnit,
+        offer.taxBehavior,
+        capturedBenefit(offer.contentEdition, offer.targetSubjectId),
+      ),
   );
   const external = channels.flatMap(({ platform, url, market, language, itemId, listing }, index) => {
     const destination = purchaseDestination(url);
@@ -46,7 +49,7 @@ export function SubjectBuyButton({
     return [
       <div key={index} className="min-w-0">
         <a className={row} href={destination.href} {...outbound}>
-          <span className="grid min-w-0 gap-1">
+          <span className="grid min-w-0 flex-1 gap-1">
             <bdi className="font-semibold">{platform}</bdi>
             {(market || language || itemId) && <bdi>{[market, language, itemId].filter(Boolean).join(' · ')}</bdi>}
             <bdi dir="ltr" className="text-muted-foreground">
@@ -78,7 +81,7 @@ export function SubjectBuyButton({
     if (current && !current()) event.preventDefault();
   };
   const options = (includeStores: boolean) => (
-    <div className="grid min-w-0 divide-y">
+    <div className="ui-menu-list grid min-w-0 divide-y">
       {native.map((offer) => (
         <a key={offer.id} href={offerReviewHref(offer, locale)} onClick={check} className={row}>
           <div className="min-w-0 space-y-1">
@@ -105,7 +108,7 @@ export function SubjectBuyButton({
           data-slot="button"
           href={offerReviewHref(single, locale)}
           onClick={check}
-          className={cn(buttonVariants(), primary)}
+          className={cn(buttonVariants({ size: 'lg' }), primary)}
           aria-label={nativeTitle}
         >
           {buy}
@@ -115,7 +118,7 @@ export function SubjectBuyButton({
           title={native.length ? nativeTitle : title}
           closeOnNavigation
           trigger={
-            <Button type="button" className={primary}>
+            <Button type="button" size="lg" className={primary}>
               {buy}
             </Button>
           }
@@ -129,7 +132,8 @@ export function SubjectBuyButton({
           <Button
             type="button"
             aria-label={title}
-            className="relative h-auto min-h-11 w-11 shrink-0 rounded-s-none before:absolute before:inset-y-2 before:start-0 before:w-px before:bg-primary-foreground/40"
+            size="icon-lg"
+            className="ui-touch-target relative h-auto shrink-0 before:absolute before:inset-y-2 before:start-0 before:w-px before:bg-primary-foreground/40"
           >
             <ChevronDown aria-hidden="true" className="size-4" />
           </Button>

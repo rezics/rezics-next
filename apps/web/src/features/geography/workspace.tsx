@@ -147,7 +147,7 @@ function AreaFollow({
         search={{ area }}
         preload={false}
         aria-describedby={description}
-        className="inline-flex min-h-11 max-w-full items-center gap-2 font-medium underline underline-offset-4"
+        className="inline-flex ui-control max-w-full items-center gap-2 font-medium underline underline-offset-4"
       >
         <BellIcon className="size-4 shrink-0" aria-hidden="true" />
         {m.rw_geography_follow({}, { locale })}
@@ -510,7 +510,7 @@ export function GeographyWorkspace({
           title={m.rw_geography_tools({}, localized)}
           backLabel={m.library_menu_back({}, localized)}
           trigger={
-            <Button type="button" variant="outline" size="icon-lg" aria-label={m.rw_geography_tools({}, localized)}>
+            <Button className="ui-touch-target" type="button" variant="outline" size="icon-lg" aria-label={m.rw_geography_tools({}, localized)}>
               <EllipsisIcon aria-hidden="true" />
             </Button>
           }
@@ -519,7 +519,7 @@ export function GeographyWorkspace({
       {searchVisit ? (
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-sm font-medium">{m.guide_search_results({}, localized)}</p>
-          <Button type="button" variant="outline" onClick={leaveSearchVisit}>
+          <Button className="ui-control" type="button" variant="outline" onClick={leaveSearchVisit}>
             {m.geography_clear({}, localized)}
           </Button>
         </div>
@@ -541,9 +541,9 @@ export function GeographyWorkspace({
               maxLength={120}
               aria-label={m.geography_search_label({}, localized)}
               placeholder={m.geography_search_label({}, localized)}
-              className="h-10 min-w-0 flex-1"
+              className="min-w-0 flex-1"
             />
-            <Button type="submit" size="lg" aria-label={m.geography_search({}, localized)}>
+            <Button className="ui-control-lg" type="submit" size="lg" aria-label={m.geography_search({}, localized)}>
               <SearchIcon aria-hidden="true" />
               <span className="hidden @lg:inline">{m.geography_search({}, localized)}</span>
             </Button>
@@ -562,7 +562,7 @@ export function GeographyWorkspace({
             <Button
               type="button"
               variant="ghost"
-              className="h-auto min-h-10 max-w-full whitespace-normal"
+              className="ui-control"
               onClick={() => changeFilters('clear')}
             >
               {m.geography_clear({}, localized)}
@@ -626,7 +626,7 @@ export function GeographyWorkspace({
           {basemapUnavailable && (
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground" role="status">
               <p>{m.geography_basemap_unavailable({}, localized)}</p>
-              <Button type="button" variant="ghost" size="sm" onClick={() => setBasemapRetry((attempt) => attempt + 1)}>
+              <Button className="ui-control-sm" type="button" variant="ghost" size="sm" onClick={() => setBasemapRetry((attempt) => attempt + 1)}>
                 {m.geography_retry({}, localized)}
               </Button>
             </div>
@@ -634,6 +634,7 @@ export function GeographyWorkspace({
           <div className="mt-2 flex flex-wrap items-center gap-2">
             {!searchVisit && !fixedScope && (
               <Button
+                className="ui-control"
                 type="button"
                 variant="outline"
                 disabled={!viewport || busy || replacing}
@@ -648,6 +649,7 @@ export function GeographyWorkspace({
               </Button>
             )}
             <Button
+              className="ui-control"
               type="button"
               variant="ghost"
               onClick={copyMapLink}
@@ -670,7 +672,7 @@ export function GeographyWorkspace({
             <NativeDisclosure label={m.geography_nearby({}, localized)} className="mt-1">
               <fieldset
                 aria-label={m.geography_nearby({}, localized)}
-                className="flex min-w-0 flex-wrap items-end gap-2 [&>button]:h-auto [&>button]:min-h-10 [&>button]:max-w-full [&>button]:whitespace-normal"
+                className="flex min-w-0 flex-wrap items-end gap-2"
               >
                 <div className="min-w-0 max-w-full">
                   <GeoChoice<Radius>
@@ -683,6 +685,7 @@ export function GeographyWorkspace({
                   />
                 </div>
                 <Button
+                  className="ui-control"
                   type="button"
                   variant="outline"
                   aria-describedby={locationNoticeId}
@@ -694,6 +697,7 @@ export function GeographyWorkspace({
                 </Button>
                 {viewport && (
                   <Button
+                    className="ui-control"
                     type="button"
                     variant="ghost"
                     disabled={busy}

@@ -113,6 +113,7 @@ function CurrentLinks({ reader, collectionId, isCurrent }: Destination & { reade
         <div className="flex flex-wrap items-center gap-2">
           <p role="status">{m.favorites_state_failed()}</p>
           <Button
+            className="ui-control"
             type="button"
             variant="outline"
             disabled={busy}
@@ -150,9 +151,10 @@ function CurrentLinks({ reader, collectionId, isCurrent }: Destination & { reade
                 {canRemove ? (
                   <div className="ms-auto flex flex-wrap gap-2">
                     <Button
+                      size="sm"
                       type="button"
                       variant="ghost"
-                      className="min-h-10 pointer-coarse:min-h-11"
+                      className="ui-control-sm"
                       aria-expanded={confirming}
                       disabled={busy}
                       onClick={() => setRemoving(confirming ? undefined : { visit, entry })}
@@ -162,9 +164,10 @@ function CurrentLinks({ reader, collectionId, isCurrent }: Destination & { reade
                     </Button>
                     {confirming ? (
                       <Button
+                        size="sm"
                         type="button"
                         variant="destructive"
-                        className="min-h-10 pointer-coarse:min-h-11"
+                        className="ui-control-sm"
                         disabled={busy}
                         onClick={() =>
                           void command.run(
@@ -195,12 +198,12 @@ function CurrentLinks({ reader, collectionId, isCurrent }: Destination & { reade
       {cursor || next ? (
         <nav className="mt-2 flex flex-wrap gap-2" aria-label={m.favorites_collection_links()}>
           {cursor ? (
-            <Button type="button" variant="outline" disabled={busy} onClick={() => changePage()}>
+            <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={() => changePage()}>
               {m.footprint_first()}
             </Button>
           ) : null}
           {next ? (
-            <Button type="button" variant="outline" disabled={busy} onClick={() => changePage(next)}>
+            <Button className="ui-control" type="button" variant="outline" disabled={busy} onClick={() => changePage(next)}>
               {m.favorites_next()}
             </Button>
           ) : null}

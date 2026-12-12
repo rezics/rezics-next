@@ -119,6 +119,7 @@ export function DiscoveryCard(props: DiscoveryCardProps) {
           {title.text}
         </ContentItemHeading>
         <Button
+          className="ui-control-lg"
           variant="secondary"
           size="lg"
           nativeButton={false}
@@ -140,7 +141,7 @@ export function DiscoveryCard(props: DiscoveryCardProps) {
                 variant="link"
                 size="lg"
                 nativeButton={false}
-                className="h-auto min-h-8 max-w-full wrap-anywhere whitespace-normal underline"
+                className="ui-control-lg underline"
                 render={<a role="link" href={href} lang={lang} />}
               >
                 {text}

@@ -151,7 +151,7 @@ export function EditionInspection({
       )}
       <button
         type="button"
-        className={cn(buttonVariants({ variant: 'outline' }), action, 'min-h-11 md:pointer-fine:min-h-8')}
+        className={cn(buttonVariants({ variant: 'outline' }), action)}
         onClick={(event) => {
           if (!current()) return;
           const restore =

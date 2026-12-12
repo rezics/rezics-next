@@ -64,7 +64,7 @@ function TaggedDiscussions({
         <FollowTargetControl key={selected.id} targetId={selected.id} disabled={!current()} />
         <div className="flex min-w-0 basis-full flex-wrap items-center gap-x-4 gap-y-2">
           <a
-            className="inline-flex min-h-11 items-center gap-1 rounded-sm text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            className="inline-flex ui-control items-center gap-1 rounded-sm text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
             href={subjectHref({ id: selected.id, label: selected.name }, locale).href}
             data-history-return-key="concept"
           >
@@ -259,7 +259,7 @@ export function RealmCommunityTags({ realm }: { realm: RealmHome }) {
                 href={tagsHref(path, address.tagCursor ? { tagCursor: address.tagCursor } : {})}
                 data-history-return-key="directory"
                 data-discovery-focus={page.selection ? `tag-${page.selection.id}` : 'tags'}
-                className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                className="inline-flex ui-control items-center gap-2 rounded-sm text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <ArrowLeft aria-hidden="true" className="size-4 rtl:rotate-180" />
                 {m.rw_discovery_qa_back()}
@@ -325,6 +325,7 @@ export function RealmCommunityTags({ realm }: { realm: RealmHome }) {
           <p role="status">{m.realm_tags_unavailable()}</p>
           {unavailable ? (
             <Button
+              className="ui-control-sm"
               size="sm"
               variant="outline"
               onClick={() => {

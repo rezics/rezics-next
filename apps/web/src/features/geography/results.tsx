@@ -107,7 +107,7 @@ export function GeoResultList({
           </span>
         )}
         {nearby && (
-          <Button type="button" size="sm" variant="ghost" onClick={onDefault} disabled={busy}>
+          <Button className="ui-control-sm" type="button" size="sm" variant="ghost" onClick={onDefault} disabled={busy}>
             {m.geography_leave_nearby({}, localized)}
           </Button>
         )}
@@ -186,7 +186,7 @@ export function GeoResultList({
               </div>
             )}
             {unavailable && !nearby && !busy && (
-              <Button type="button" variant="ghost" onClick={onDefault}>
+              <Button className="ui-control" type="button" variant="ghost" onClick={onDefault}>
                 {m.geography_retry({}, localized)}
               </Button>
             )}
@@ -197,6 +197,7 @@ export function GeoResultList({
         <div className="mt-3 flex flex-wrap justify-between gap-2">
           {cursors.length > 0 && (
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               disabled={busy}
@@ -209,7 +210,7 @@ export function GeoResultList({
             <Button
               type="button"
               variant="outline"
-              className="ms-auto"
+              className="ui-control ms-auto"
               disabled={busy}
               onClick={() => {
                 const next = page.next;
@@ -264,14 +265,14 @@ function GeographyDetails({
       <div className="flex flex-wrap items-center gap-2">
         {zone ? (
           <a
-            className={buttonVariants({ size: 'sm', className: 'min-h-10 h-auto whitespace-normal' })}
+            className={buttonVariants({ size: 'sm', className: 'ui-control-sm' })}
             href={`/${locale}/zones/${zone}/subjects/${row.subjectId}`}
           >
             {m.geography_open_subject({}, localized)}
           </a>
         ) : (
           <Link
-            className={buttonVariants({ size: 'sm', className: 'min-h-10 h-auto whitespace-normal' })}
+            className={buttonVariants({ size: 'sm', className: 'ui-control-sm' })}
             to="/subjects/$id"
             params={{ id: row.subjectId }}
             preload={false}
@@ -284,7 +285,7 @@ function GeographyDetails({
             className={buttonVariants({
               variant: 'outline',
               size: 'sm',
-              className: 'min-h-10 h-auto whitespace-normal',
+              className: 'ui-control-sm',
             })}
             href={directions.href}
             rel="noreferrer"
@@ -298,7 +299,7 @@ function GeographyDetails({
             type="button"
             variant="link"
             size="sm"
-            className="h-auto min-h-10 whitespace-normal px-0"
+            className="ui-control-sm px-0"
             onClick={() => onArea(row.subjectId)}
           >
             {m.geography_view_area({}, localized)}
@@ -326,6 +327,7 @@ function GeographyDetails({
             {m.geography_details_failed({}, localized)}
           </p>
           <Button
+            className="ui-control-sm"
             type="button"
             variant="outline"
             size="sm"
@@ -355,7 +357,7 @@ function GeographyDetails({
                     size="sm"
                     type="button"
                     variant="outline"
-                    className="h-auto min-h-10 max-w-full whitespace-normal wrap-anywhere"
+                    className="ui-control-sm"
                     onClick={() => onArea(area.subjectId)}
                   >
                     {area.label}

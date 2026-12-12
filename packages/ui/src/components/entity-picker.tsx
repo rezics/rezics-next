@@ -370,7 +370,7 @@ export function EntityPicker({
           placeholder={placeholder}
           disabled={isDisabled}
           showTrigger={false}
-          className="w-full"
+          className="ui-touch-target w-full"
           onKeyDown={(event) => {
             // The popup is portaled past the picker's other controls.
             if (
@@ -415,7 +415,7 @@ export function EntityPicker({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-auto whitespace-normal py-1"
+                className="ui-control-sm"
                 onKeyDown={(event) => {
                   if (event.key === 'Tab' && event.shiftKey) {
                     event.preventDefault();
@@ -440,7 +440,7 @@ export function EntityPicker({
           type="button"
           variant="outline"
           size="sm"
-          className="justify-self-start"
+          className="ui-control-sm justify-self-start"
           disabled={isDisabled}
           tabIndex={open ? -1 : undefined}
           onClick={() => {
@@ -467,6 +467,7 @@ export function EntityPicker({
                     type="button"
                     variant="ghost"
                     size="icon-sm"
+                    className="ui-touch-target"
                     disabled={isDisabled}
                     aria-label={t.remove.replace('{title}', subject.title)}
                     onClick={() => change(selected.filter((entry) => entry.id !== subject.id))}

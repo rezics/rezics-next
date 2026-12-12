@@ -153,7 +153,7 @@ export function BookReleases({ language, select }: { language: string; select: (
             type="button"
             variant="outline"
             disabled={!selected}
-            className="h-auto min-h-11 max-w-full whitespace-normal"
+            className="ui-control"
             onClick={apply}
           >
             {existing ? m.bd_quick_existing({}, options) : m.bd_quick_add({}, options)}

@@ -32,7 +32,7 @@ function MapsInPost({
     ) : (
       <div className="flex flex-wrap items-center gap-2">
         <p role="alert">{m.atlas_studio_missing_map()}</p>
-        <Button type="button" variant="outline" onClick={result.retry}>
+        <Button className="ui-control" type="button" variant="outline" onClick={result.retry}>
           {m.board_directory_retry()}
         </Button>
       </div>
@@ -58,7 +58,7 @@ function MapsInPost({
             <Button
               type="button"
               size="sm"
-              className={actionSize}
+              className="ui-control-sm"
               variant="secondary"
               disabled={replace ? sameSource(replace, source) : sheets.length >= sheetLimit}
               aria-label={
@@ -176,7 +176,7 @@ export function PickSheets(props: Picker) {
           <Button
             type="button"
             size="sm"
-            className={actionSize}
+            className="ui-control-sm"
             variant={props.replace ? 'ghost' : props.sheets.length ? 'outline' : 'default'}
             disabled={!props.replace && props.sheets.length >= sheetLimit}
           />

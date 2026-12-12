@@ -67,7 +67,7 @@ function Filters({ address, change }: Controls) {
     <div className="min-w-0 space-y-3" role="search" aria-label={m.tpl_gallery_title()}>
       <div className="flex flex-wrap items-center gap-2">
         <Input
-          className="w-auto min-w-36 flex-1 pointer-coarse:min-h-11"
+          className="w-auto min-w-36 flex-1"
           type="search"
           maxLength={queryLimit}
           value={draft.q ?? ''}
@@ -159,6 +159,7 @@ function Filters({ address, change }: Controls) {
               <div className="flex items-center gap-1">
                 <SubjectName id={draft.subjectId} />
                 <Button
+                  className="ui-touch-target"
                   size="icon-sm"
                   type="button"
                   variant="ghost"
@@ -235,7 +236,7 @@ function GalleryEntry({
                 type="button"
                 size="sm"
                 variant="ghost"
-                className={actionClass + ' text-muted-foreground'}
+                className="ui-control-sm text-muted-foreground"
                 onClick={() => filterTag(tag)}
               >
                 #{tag}
@@ -249,7 +250,7 @@ function GalleryEntry({
           <Button
             type="button"
             size="sm"
-            className={actionClass}
+            className="ui-control-sm"
             disabled={!enabled}
             onClick={() => choose(card.id, card.revision)}
           >
@@ -385,7 +386,7 @@ function List({ address, change, choose }: { choose?: Choose } & Controls) {
     );
   if (!canRead)
     return (
-      <a className={buttonVariants()} href={websiteSignInHref(galleryHref(locale, address))}>
+      <a className={buttonVariants({ className: 'ui-control' })} href={websiteSignInHref(galleryHref(locale, address))}>
         {m.account_sign_in()}
       </a>
     );

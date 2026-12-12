@@ -1,6 +1,7 @@
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
+import { choiceGridGroupClass, choiceGridItemClass } from '@rezics/ui/choice-controls';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -119,8 +120,8 @@ export function SourceFieldIndex({
               if (next === 'all' || next === 'every' || next === 'partial' || next === 'none') setFilter(next);
             }}
             variant="outline"
-            spacing={1}
-            className="grid w-full min-w-0 grid-cols-2 items-stretch sm:flex sm:flex-wrap"
+            spacing={0}
+            className={choiceGridGroupClass}
           >
             {choices.map(([value, text]) => (
               <ToggleGroupItem
@@ -128,7 +129,7 @@ export function SourceFieldIndex({
                 value={value}
                 aria-label={text}
                 aria-describedby={`${prefix}-count-${value}`}
-                className="h-auto min-h-11 min-w-0 max-w-full gap-2 px-3 py-1 text-start whitespace-normal wrap-anywhere md:pointer-fine:min-h-9"
+                className={`${choiceGridItemClass} flex-wrap gap-x-2 text-start`}
               >
                 {text}
                 <span id={`${prefix}-count-${value}`} className="tabular-nums">

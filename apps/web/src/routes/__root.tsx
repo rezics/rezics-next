@@ -242,7 +242,7 @@ export function Root({ children }: { children: ReactNode }) {
           className="border-b border-border bg-background p-4 text-foreground"
         >
           <p>{m.shell_client_unavailable({}, options)}</p>
-          <Button type="button" variant="outline" className="mt-2">
+          <Button type="button" variant="outline" className="ui-control mt-2">
             {m.shell_client_reload({}, options)}
           </Button>
         </div>

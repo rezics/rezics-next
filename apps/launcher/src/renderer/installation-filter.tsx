@@ -28,6 +28,7 @@ export function InstallationFilters({
   return (
     <div className="actions">
       <Button
+        className="ui-control-sm"
         size="sm"
         variant={installed ? 'secondary' : 'outline'}
         aria-pressed={installed}

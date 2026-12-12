@@ -103,7 +103,7 @@ export function InboxUnreadSummary() {
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+          className="ui-control"
           disabled={blocked || isFetching || !viewer.isCurrent()}
           onClick={() => {
             if (!viewer.isCurrent() || unreadCountFetchBlocked(viewer, now()) || isFetching) return;

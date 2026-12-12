@@ -28,8 +28,7 @@ type State =
       selected: SourceObservationItem | null;
       request: SourceObservationRequest;
     };
-const controlClass =
-  'h-auto min-h-11 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere] md:pointer-fine:min-h-8';
+const controlClass = 'ui-control justify-start text-start';
 const linkClass = cn(
   buttonVariants({ variant: 'link' }),
   controlClass,
@@ -390,7 +389,8 @@ export function SourceObservationReader({
                       {retained.inspection.history.items.map((item) => (
                         <li key={item.digest} className="min-w-0">
                           <Button
-                            className={controlClass}
+                            size="sm"
+                            className="ui-control-sm justify-start text-start"
                             variant={retained.selected?.digest === item.digest ? 'default' : 'outline'}
                             aria-pressed={retained.selected?.digest === item.digest}
                             aria-controls={`${titleId}-comparison`}

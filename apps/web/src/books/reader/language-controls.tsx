@@ -7,7 +7,7 @@ import { bookPreferredLanguages, type BookLanguageSource } from './languages';
 import { createBookLanguageVisit } from './language-state';
 import type { BookChapterAddress, BookChapterPage } from './source';
 
-const control = 'h-auto min-h-11 max-w-full whitespace-normal text-start [overflow-wrap:anywhere] sm:min-h-8';
+const control = 'ui-control-sm text-start';
 
 export function BookLanguageControls({
   source,
@@ -53,7 +53,7 @@ export function BookLanguageControls({
     >
       <NativeDisclosureSummary
         title={m.book_reader_language_heading({}, options)}
-        className="flex min-h-11 w-fit min-w-11 max-w-full items-center gap-2 px-2 text-sm font-medium wrap-anywhere no-underline hover:bg-muted sm:min-h-8 sm:min-w-8"
+        className="ui-control-sm flex min-w-8 w-fit items-center gap-2 px-2 text-sm font-medium no-underline hover:bg-muted"
       >
         <Languages aria-hidden="true" className="size-4 shrink-0" />
         <span className="book-tool-label">{m.book_reader_language_heading({}, options)}</span>
@@ -75,6 +75,7 @@ export function BookLanguageControls({
           </p>
         ) : null}
         <Button
+          size="sm"
           type="button"
           variant="outline"
           className={control}
@@ -93,7 +94,7 @@ export function BookLanguageControls({
         {state.state === 'unavailable' ? (
           <div className="space-y-2">
             <p role="status">{m.book_reader_language_unavailable({}, options)}</p>
-            <Button type="button" variant="outline" className={control} onClick={() => void visit.load(state.cursor)}>
+            <Button size="sm" type="button" variant="outline" className={control} onClick={() => void visit.load(state.cursor)}>
               {m.book_reader_language_retry({}, options)}
             </Button>
           </div>
@@ -109,6 +110,7 @@ export function BookLanguageControls({
             {state.choices.map((choice) => (
               <li key={choice.language}>
                 <Button
+                  size="sm"
                   type="button"
                   variant="ghost"
                   className={`${control} w-full justify-start gap-3 aria-pressed:bg-muted`}
@@ -129,12 +131,12 @@ export function BookLanguageControls({
           </ul>
         ) : null}
         {state.state === 'ready' && state.nextCursor ? (
-          <Button type="button" variant="outline" className={control} onClick={() => void visit.load(state.nextCursor)}>
+          <Button size="sm" type="button" variant="outline" className={control} onClick={() => void visit.load(state.nextCursor)}>
             {m.book_reader_language_more({}, options)}
           </Button>
         ) : null}
         {state.cursor !== null && !busy ? (
-          <Button type="button" variant="ghost" className={control} onClick={() => void visit.load(null)}>
+          <Button size="sm" type="button" variant="ghost" className={control} onClick={() => void visit.load(null)}>
             {m.book_reader_language_first({}, options)}
           </Button>
         ) : null}

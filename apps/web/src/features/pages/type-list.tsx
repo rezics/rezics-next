@@ -29,7 +29,7 @@ export const TypeListContext = createContext<{
 /** An admitted configured Zone route can lend its native locator to its authored geographic TypeLists. */
 export const ZoneGeoClusterContext = createContext<Omit<ZoneTypeListClusterScope, 'node'> | undefined>(undefined);
 
-const controlClass = `${buttonVariants({ variant: 'link', size: 'sm' })} h-auto min-h-6 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]`;
+const controlClass = buttonVariants({ variant: 'link', size: 'sm', className: 'ui-control-sm text-start' });
 
 /** Render the native window and its supplied public comparison context without hydrating its targets. */
 export function TypeList({

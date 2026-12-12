@@ -11,7 +11,7 @@ type PublicationAction =
   | { kind: 'select'; selected: boolean; onClick: () => void };
 
 const rowClass =
-  'flex min-h-11 w-full min-w-0 items-center gap-3 rounded-md px-3 py-2 text-start text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring';
+  'ui-control-sm flex w-full min-w-0 items-center gap-3 rounded-md px-3 py-2 text-start text-sm hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring';
 
 export function BookPublicationsList({
   items,

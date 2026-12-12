@@ -36,7 +36,7 @@ export function InboxNoticeBackLink({
       ref={ref}
       onClick={onBack}
       href={inboxNoticeBackHref(selection, cursor, kind)}
-      className={buttonVariants({ variant: 'link', className: 'h-auto min-h-11 w-fit max-w-full whitespace-normal' })}
+      className={buttonVariants({ variant: 'link', className: 'h-auto min-h-11 min-w-11 w-fit max-w-full whitespace-normal' })}
     >
       <ArrowLeft aria-hidden="true" className="shrink-0 rtl:rotate-180" />
       <span className="min-w-0 wrap-anywhere">{m.inbox_notice_back()}</span>
@@ -159,7 +159,7 @@ export function InboxNoticeDetailView({
                   <a
                     ref={continuationRef}
                     href={destination}
-                    className={buttonVariants({ className: 'h-auto min-h-11 max-w-full whitespace-normal' })}
+                    className={buttonVariants({ className: 'h-auto min-h-11 min-w-11 max-w-full whitespace-normal' })}
                   >
                     <ArrowRight aria-hidden="true" className="shrink-0 rtl:rotate-180" />
                     <span className="min-w-0 wrap-anywhere">{m.inbox_notice_open_destination()}</span>

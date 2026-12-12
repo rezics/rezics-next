@@ -31,7 +31,7 @@ type Selection = {
   loading: string[];
   sourceRevision: number;
 };
-const control = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9';
+const control = 'ui-control';
 
 /** A replacement of the enclosing FULL page also replaces this entire visit. */
 export function MixedRealmDesk({ rows, ...props }: PanelProps & { rows: FollowingRow[] }) {

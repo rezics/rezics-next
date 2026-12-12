@@ -239,7 +239,7 @@ export function RealmDiscussionFeed({
               onClick={navigation.visit}
               onAuxClick={navigation.guard}
               onContextMenu={navigation.guard}
-              className={cn(buttonVariants({ variant: 'outline' }), 'w-full pointer-coarse:min-h-11')}
+              className={cn(buttonVariants({ variant: 'outline' }), 'ui-control w-full')}
             >
               {m.rw_discover_all()}
             </a>

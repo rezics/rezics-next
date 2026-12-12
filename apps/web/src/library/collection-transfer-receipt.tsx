@@ -6,7 +6,7 @@ import type { CollectionTransferReceipt } from './collection-placement-journey/t
 
 const link = cn(
   buttonVariants({ variant: 'outline' }),
-  'h-auto min-h-7 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]',
+  'ui-control',
 );
 
 function admissionStatus(receipt: CollectionTransferReceipt) {
@@ -66,7 +66,7 @@ export function CollectionTransferReceiptPanel({
           <Button
             type="button"
             variant="outline"
-            className="max-w-full whitespace-normal break-words [overflow-wrap:anywhere]"
+            className="ui-control"
             disabled={pending}
             onClick={onReread}
           >

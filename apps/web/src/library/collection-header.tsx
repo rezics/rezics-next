@@ -123,7 +123,7 @@ export function CollectionHeader({
       {actions ? (
         <div
           data-slot="collection-actions"
-          className="col-span-full flex min-w-0 flex-wrap items-center gap-2 sm:col-start-2 [&_button]:max-w-full [&_button]:whitespace-normal"
+          className="col-span-full flex min-w-0 flex-wrap items-center gap-2 sm:col-start-2"
         >
           {actions}
         </div>

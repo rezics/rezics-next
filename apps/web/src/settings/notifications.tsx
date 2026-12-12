@@ -28,7 +28,7 @@ import { useSettingsAmbient } from './adapters/ambient-view.tsx';
 import { useSettingsCurrent, useSettingsReadCurrent, useSettingsDisposal } from './settings-session-owner';
 import type { NotificationPreferenceKind } from './notification-target';
 
-const preferenceActionClassName = 'h-auto max-w-full whitespace-normal wrap-anywhere min-h-11';
+const preferenceActionClassName = 'ui-control';
 
 type NotificationFocusAction = 'edit' | 'restore' | 'apply' | 'keep-current' | 'retry' | 'reload';
 type NotificationFocusRequest = {
@@ -446,7 +446,7 @@ export function NotificationsCard({
                       </div>
                     ) : null}
                     <Button
-                      className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+                      className="ui-control-sm"
                       type="submit"
                       form={formId}
                       size="sm"
@@ -771,7 +771,7 @@ export function NotificationsCard({
           <a
             href="#watches"
             onClick={onOpenWatches}
-            className="inline-flex min-h-11 items-center text-sm underline underline-offset-4 wrap-anywhere"
+            className="inline-flex ui-control items-center text-sm underline underline-offset-4"
           >
             {m.settings_notifications_watches_destination()}
           </a>

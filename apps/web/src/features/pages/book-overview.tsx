@@ -174,7 +174,7 @@ export function BookDetailsDisclosure({
         {children}
         {href && (
           <a
-            className="inline-flex min-h-11 items-center gap-2 rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            className="inline-flex ui-touch-target min-h-9 items-center gap-2 rounded-sm text-sm font-medium text-primary hover:underline focus-visible:outline-2 focus-visible:outline-ring"
             href={href}
           >
             {m.subject_details({}, options)}

@@ -192,7 +192,7 @@ export function ZoneShell({
                 className={buttonVariants({
                   variant: 'ghost',
                   size: 'sm',
-                  className: 'min-h-9 min-w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+                  className: 'ui-control-sm',
                 })}
               >
                 <MapIcon aria-hidden className="size-4" />

@@ -59,8 +59,7 @@ import {
 // Presentation only: each action keeps its own target and focus, with no stretched row action.
 const relationSurface = [
   'min-w-0 space-y-6 [overflow-wrap:anywhere]',
-  '[&_button]:h-auto [&_button]:min-h-11 [&_button]:min-w-11 [&_button]:whitespace-normal',
-  '[&_[data-slot=select-trigger]]:w-full [&_[data-slot=select-trigger]]:min-h-11',
+  '[&_[data-slot=select-trigger]]:w-full',
   '[&_[data-slot=select-value]]:line-clamp-none [&_[data-slot=select-value]]:min-w-0 [&_[data-slot=select-value]]:whitespace-normal',
   '[&_summary]:cursor-pointer',
   '[&_a]:inline-flex [&_a]:max-w-full [&_a]:items-center',
@@ -1375,7 +1374,7 @@ function RelationEditorLive({
             {m.relation_title({}, options)}
           </h2>
           {onClose && (
-            <Button ref={closeButton} variant="outline" disabled={closeLocked} onClick={requestCompositionClose}>
+            <Button className="ui-control" ref={closeButton} variant="outline" disabled={closeLocked} onClick={requestCompositionClose}>
               {m.work_parts_draft_close({}, options)}
             </Button>
           )}
@@ -1396,10 +1395,10 @@ function RelationEditorLive({
           <p>{m.work_parts_draft_discard_confirmation({}, options)}</p>
           {closeLocked && <p role="status">{m.work_parts_draft_discard_locked({}, options)}</p>}
           <div className="flex flex-wrap gap-2">
-            <Button disabled={closeLocked} onClick={() => confirmCompositionClose(closeConfirmation)}>
+            <Button className="ui-control" disabled={closeLocked} onClick={() => confirmCompositionClose(closeConfirmation)}>
               {m.work_parts_draft_discard({}, options)}
             </Button>
-            <Button variant="outline" onClick={() => cancelCompositionClose(closeConfirmation)}>
+            <Button className="ui-control" variant="outline" onClick={() => cancelCompositionClose(closeConfirmation)}>
               {m.candidate_cancel({}, options)}
             </Button>
           </div>
@@ -1448,12 +1447,13 @@ function RelationEditorLive({
             )}
             <div className="flex flex-wrap gap-2">
               <Button
+                className="ui-control"
                 disabled={nativeFrozen || !decisionIsCurrent(draftDecision)}
                 onClick={() => confirmDraftDecision(draftDecision)}
               >
                 {draftDecisionAction}
               </Button>
-              <Button variant="outline" disabled={nativeFrozen} onClick={() => cancelDraftDecision(draftDecision)}>
+              <Button className="ui-control" variant="outline" disabled={nativeFrozen} onClick={() => cancelDraftDecision(draftDecision)}>
                 {m.candidate_cancel({}, options)}
               </Button>
             </div>
@@ -1480,7 +1480,7 @@ function RelationEditorLive({
           </ContentItemFrame>
         </div>
       )}
-      {!current && !reading.current && !busy && <Button onClick={open}>{m.relation_open({}, options)}</Button>}
+      {!current && !reading.current && !busy && <Button className="ui-control" onClick={open}>{m.relation_open({}, options)}</Button>}
       {current &&
       current.authority?.actions.state === 'available' &&
       current.authority.actions.context !== current.public.subject.context ? (
@@ -1600,6 +1600,7 @@ function RelationEditorLive({
                                       locale={locale}
                                     />
                                     <Button
+                                      className="ui-control"
                                       variant="outline"
                                       onClick={(event) => {
                                         if (!editable()) return;
@@ -1654,6 +1655,7 @@ function RelationEditorLive({
                                 <code className="break-all">{createdCreditIdentity.id}</code>
                               </p>
                               <Button
+                                className="ui-control"
                                 type="button"
                                 variant="outline"
                                 disabled={!editable() || !handoffReaderLive?.()}
@@ -1679,6 +1681,7 @@ function RelationEditorLive({
                                 {createdRelatedWork.label}
                               </a>
                               <Button
+                                className="ui-control"
                                 ref={chooseRelatedWork}
                                 type="button"
                                 variant="outline"
@@ -1698,6 +1701,7 @@ function RelationEditorLive({
                             !!handoffReaderLive?.() &&
                             creditIdentityTypes.some((type) => field.targets.includes(type)) && (
                               <Button
+                                className="ui-control"
                                 type="button"
                                 variant="outline"
                                 disabled={!editable()}
@@ -1716,6 +1720,7 @@ function RelationEditorLive({
                             !!handoffReader &&
                             !!handoffReaderLive?.() && (
                               <Button
+                                className="ui-control"
                                 type="button"
                                 variant="outline"
                                 disabled={!editable()}
@@ -1781,6 +1786,7 @@ function RelationEditorLive({
                                   </fieldset>
                                 </div>
                                 <Button
+                                  className="ui-control"
                                   variant="outline"
                                   disabled={
                                     !!composition &&
@@ -1843,6 +1849,7 @@ function RelationEditorLive({
                               </SelectContent>
                             </Select>
                             <Button
+                              className="ui-control"
                               type="button"
                               variant="outline"
                               disabled={!qualifierDefinition && !qualifierHandoff}
@@ -1896,6 +1903,7 @@ function RelationEditorLive({
                         )}
                         <div className="flex flex-wrap gap-2">
                           <Button
+                            className="ui-control"
                             variant="outline"
                             disabled={!/^https?:\/\/\S+$/.test(citation)}
                             onClick={() => {
@@ -1920,6 +1928,7 @@ function RelationEditorLive({
                             {m.relation_add_citation({}, options)}
                           </Button>
                           <Button
+                            className="ui-control"
                             variant="outline"
                             disabled={!draftSlot()}
                             onClick={() => (slot ? reload() : load(draftSlot()))}
@@ -1927,6 +1936,7 @@ function RelationEditorLive({
                             {m.relation_review_slot({}, options)}
                           </Button>
                           <Button
+                            className="ui-control"
                             disabled={
                               !draftSlot() ||
                               invalidListing ||
@@ -1958,7 +1968,7 @@ function RelationEditorLive({
                       <Button
                         type="button"
                         variant="link"
-                        className="min-h-11 px-0"
+                        className="ui-control px-0"
                         onClick={() => draftBoundary.current?.focus()}
                       >
                         {m.rw_relations_back_draft({}, options)}
@@ -2046,6 +2056,7 @@ function RelationEditorLive({
                               )}
                             </details>
                             <Button
+                              className="ui-control"
                               variant="outline"
                               disabled={frozen || item.retracted !== null || item.rank === 'deprecated'}
                               onClick={() => {
@@ -2072,6 +2083,7 @@ function RelationEditorLive({
                     </ul>
                     {current.page.next && (
                       <Button
+                        className="ui-control"
                         variant="outline"
                         disabled={frozen}
                         onClick={(event) => load(slot, current.page!.next!, nativeSession.current, event)}
@@ -2171,6 +2183,7 @@ function RelationEditorLive({
                             )}
                             <div className="flex flex-wrap gap-2">
                               <Button
+                                className="ui-control"
                                 disabled={
                                   frozen ||
                                   candidate.retracted !== null ||
@@ -2188,6 +2201,7 @@ function RelationEditorLive({
                               </Button>
                               {candidate.decision !== 'rejected' && (
                                 <Button
+                                  className="ui-control"
                                   variant="outline"
                                   disabled={frozen || !allows('reject')}
                                   onClick={() => editable() && allows('reject') && setConfirmation('reject')}
@@ -2253,12 +2267,14 @@ function RelationEditorLive({
           )}
           <div className="flex flex-wrap gap-2">
             <Button
+              className="ui-control"
               disabled={busy || targetChecking || (!!failure && failure.reason !== 'unavailable')}
               onClick={confirm}
             >
               {action}
             </Button>
             <Button
+              className="ui-control"
               variant="outline"
               disabled={busy || !!request.current}
               onClick={() => lifetime.active() && !running.current && !request.current && setConfirmation(undefined)}
@@ -2270,11 +2286,12 @@ function RelationEditorLive({
       )}
       {(current || reading.current) && !uncertain && (
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" disabled={busy || targetChecking} onClick={reload}>
+          <Button className="ui-control" variant="outline" disabled={busy || targetChecking} onClick={reload}>
             {failure && reading.current ? m.statement_consent_retry_page({}, options) : m.candidate_reload({}, options)}
           </Button>
           {reading.current?.slot && (
             <Button
+              className="ui-control"
               variant="outline"
               disabled={busy || targetChecking}
               onClick={(event) => load(slot, undefined, nativeSession.current, event)}

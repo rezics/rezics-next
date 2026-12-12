@@ -44,7 +44,7 @@ import type { InitialSubject } from './create-subject';
 import { CreateTermsReview, type EditCreateTerm } from './create-terms-review';
 import type { Violation } from '@rezics/definitions/validate';
 
-const wrap = 'h-auto min-h-7 max-w-full whitespace-normal break-words';
+const wrap = 'ui-control';
 
 function asFactDraft(
   fact: GenericCreateFact,
@@ -580,7 +580,7 @@ export function GenericCreateFactsWorkspace({
         <div role="status" className="min-w-0 space-y-3">
           <p>{m.catalogue_create_specialized_notice({}, options)}</p>
           <a
-            className={buttonVariants({ size: 'lg', className: 'h-auto min-h-11 max-w-full whitespace-normal' })}
+            className={buttonVariants({ size: 'lg', className: 'ui-control-lg' })}
             href={`/${locale}${specializedPath}`}
             title={m.guide_new_tab({}, options)}
             target="_blank"

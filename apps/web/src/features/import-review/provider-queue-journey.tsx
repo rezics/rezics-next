@@ -144,6 +144,7 @@ export function ProviderQueueJourney({
       <div className="flex flex-col gap-3 p-6">
         <p role="status">{m.prq_denied()}</p>
         <Button
+          className="ui-control"
           type="button"
           onClick={() => {
             if (admission && source.current(admission)) {
@@ -199,7 +200,7 @@ export function ProviderQueueJourney({
       >
         <a
           href="#provider-review-queue"
-          className="mb-2 inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground underline underline-offset-4"
+          className="mb-2 inline-flex ui-touch-target min-h-9 items-center text-sm font-medium text-muted-foreground underline underline-offset-4"
         >
           {m.prq_return_to_queue()}
         </a>

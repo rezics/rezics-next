@@ -54,8 +54,9 @@ export const Editable: Story = {
     const canvas = within(canvasElement);
     const sortTitle = canvas.getByRole('button', { name: 'Title' });
     const { height, width } = sortTitle.getBoundingClientRect();
-    expect(height).toBeGreaterThanOrEqual(24);
-    expect(width).toBeGreaterThanOrEqual(24);
+    const touch = matchMedia('(width < 768px), (pointer: coarse)').matches;
+    expect(height).toBeGreaterThanOrEqual(touch ? 44 : 32);
+    expect(width).toBeGreaterThanOrEqual(touch ? 44 : 24);
     await userEvent.click(sortTitle);
     await expect(canvas.getByRole('columnheader', { name: 'Title' })).toHaveAttribute('aria-sort', 'ascending');
     await expect(canvasElement.querySelector('[data-slot="shelf-sort-direction"]')).toHaveAttribute(

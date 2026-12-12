@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { choiceGroupClass, choiceItemClass } from '@rezics/ui/choice-controls';
 import { ToggleGroup, ToggleGroupItem } from '@rezics/ui/shadcn/toggle-group';
 import { cn } from '@rezics/ui/utils';
 import type { VndbWorkTagDisplayRow, VndbWorkTagSnapshot } from '@rezics/definitions/vndb-work-tag-snapshot';
@@ -31,16 +32,12 @@ export function WorkTagHierarchy({ data, locale }: { data: VndbWorkTagSnapshot; 
           onValueChange={([value]) => {
             if (value === '0' || value === '1' || value === '2') setThreshold(Number(value) as 0 | 1 | 2);
           }}
-          size="sm"
-          spacing={1}
-          className="min-w-0 max-w-full flex-wrap"
+          variant="outline"
+          spacing={0}
+          className={choiceGroupClass}
         >
           {labels.map((label, index) => (
-            <ToggleGroupItem
-              key={label}
-              value={String(index)}
-              className="h-auto min-h-8 whitespace-normal text-start text-xs sm:text-sm"
-            >
+            <ToggleGroupItem key={label} value={String(index)} className={choiceItemClass}>
               {label}
             </ToggleGroupItem>
           ))}

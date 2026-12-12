@@ -112,7 +112,7 @@ export function PrivateFollowCountsPageView({
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-11 max-w-full text-left whitespace-normal wrap-anywhere focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="ui-control text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               disabled={busy}
               onClick={onReload}
             >
@@ -172,7 +172,7 @@ export function PrivateFollowCountsPageView({
               ) : null}
               {page.target?.state === 'ready' ? (
                 <details className="text-sm text-muted-foreground">
-                  <LibraryDisclosureSummary className="min-h-11 cursor-pointer">
+                  <LibraryDisclosureSummary className="cursor-pointer">
                     {context.targetType === 'collection'
                       ? m.library_follow_count_context_collection()
                       : context.targetType === 'realm'

@@ -254,7 +254,7 @@ export function AccountPassageBookmarks({
               type="button"
               variant="ghost"
               size="sm"
-              className="h-auto min-h-11 min-w-0 flex-wrap justify-start whitespace-normal wrap-anywhere text-start sm:min-h-8"
+              className="ui-control-sm min-w-0 flex-wrap justify-start text-start"
               disabled={busy}
               onClick={() => void open(id, address)}
             >
@@ -264,7 +264,7 @@ export function AccountPassageBookmarks({
               type="button"
               variant="ghost"
               size="icon"
-              className="size-11 shrink-0 sm:size-9"
+              className="ui-touch-target shrink-0"
               aria-label={m.book_reader_bookmarks_remove({ name }, options)}
               disabled={busy}
               onClick={() => change({ kind: 'remove', id })}
@@ -314,7 +314,6 @@ export function AccountPassageBookmarks({
               <label className="grid min-w-0 flex-[1_1_12rem] gap-1 text-sm">
                 {m.book_reader_bookmarks_name({}, options)}
                 <Input
-                  className="min-h-11 sm:min-h-9"
                   readOnly={busy}
                   value={name}
                   onChange={(event) => setName(event.target.value)}
@@ -324,7 +323,7 @@ export function AccountPassageBookmarks({
               <Button
                 type="submit"
                 size="sm"
-                className="h-auto min-h-11 max-w-full py-1 whitespace-normal wrap-anywhere sm:min-h-8"
+                className="ui-control-sm py-1"
                 disabled={busy || !name.trim()}
               >
                 {m.book_reader_bookmarks_save({}, options)}
@@ -357,7 +356,7 @@ export function AccountPassageBookmarks({
             type="button"
             size="sm"
             variant="outline"
-            className="w-fit"
+            className="ui-control-sm w-fit"
             onClick={() => void request(retryIntent ?? undefined)}
           >
             {retryIntent ? m.access_retry_operation({}, options) : m.library_follow_retry({}, options)}

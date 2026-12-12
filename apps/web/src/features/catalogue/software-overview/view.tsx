@@ -62,7 +62,7 @@ export function SoftwareProjectAction({ reading, locale }: { reading: SoftwareOv
   return (
     <a
       data-slot="software-website"
-      className={cn(buttonVariants(), 'h-auto min-h-11 w-fit max-w-full whitespace-normal [overflow-wrap:anywhere]')}
+      className={buttonVariants({ size: 'lg', className: 'ui-control-lg w-fit' })}
       href={reading.website}
     >
       {m.editor_open_link({}, { locale: locale as never })}

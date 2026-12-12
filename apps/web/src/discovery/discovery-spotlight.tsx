@@ -24,7 +24,7 @@ function BrowseLink({ kind, locale, zoneId, catalogue = false }: Destination & {
     preload: false as const,
     className: catalogue
       ? 'group flex min-h-14 items-center gap-3 py-2 text-xl font-bold tracking-tight hover:underline'
-      : 'inline-flex min-h-11 items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground',
+      : 'inline-flex ui-touch-target min-h-9 items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground',
     children: catalogue ? (
       <>
         {label}
@@ -61,7 +61,7 @@ export function DiscoverySpotlight({ items, ...destination }: Destination & { it
   ));
   const more = items.slice(count);
   const options = { locale };
-  const relatedClass = 'inline-flex min-h-11 items-center gap-2 text-sm font-medium hover:underline';
+  const relatedClass = 'inline-flex ui-touch-target min-h-9 items-center gap-2 text-sm font-medium hover:underline';
   return (
     <div data-slot="discovery-spotlight" className="@container min-w-0 space-y-6 wrap-anywhere">
       <div className="grid gap-4 @3xl:grid-cols-[minmax(0,2fr)_minmax(14rem,1fr)]">

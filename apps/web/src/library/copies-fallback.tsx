@@ -11,7 +11,7 @@ import { copyConditionChoices, kindAdmitsCondition } from './copy-condition';
 import { getLocale } from '../paraglide/runtime.js';
 import { displayLibraryTitle } from './title';
 
-const controlWrap = 'h-auto min-h-7 max-w-full whitespace-normal break-words';
+const controlWrap = 'ui-control';
 
 /** Each ordinary form offers one advertised kind's statuses; the kernel still validates the current pair. */
 export function CopiesFallback({ page, csrfToken }: { page: CopiesPageData; csrfToken?: string | null | undefined }) {

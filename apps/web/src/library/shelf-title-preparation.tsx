@@ -65,7 +65,7 @@ export function ShelfTitlePreparation({
               ? m.library_title_prepare_progress({ prepared: progress.prepared })
               : m.library_title_order_preparing()}
       </p>
-      <Button type="button" variant="outline" disabled={busy || !isCurrent()} onClick={() => void run('prepare')}>
+      <Button className="ui-control" type="button" variant="outline" disabled={busy || !isCurrent()} onClick={() => void run('prepare')}>
         {busy
           ? m.library_title_prepare_running()
           : failure === 'step'
@@ -75,7 +75,7 @@ export function ShelfTitlePreparation({
               : m.library_title_prepare_start()}
       </Button>
       {progress?.installation === 'installed' ? (
-        <Button type="button" variant="outline" disabled={busy || !isCurrent()} onClick={() => void run('refresh')}>
+        <Button className="ui-control" type="button" variant="outline" disabled={busy || !isCurrent()} onClick={() => void run('refresh')}>
           {m.library_window_retry()}
         </Button>
       ) : null}

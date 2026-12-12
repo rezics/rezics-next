@@ -47,7 +47,7 @@ function ComparisonSale({ sale, locale, reading }: { sale: CreatorSale; locale: 
       <div className="flex flex-wrap gap-3 border-t pt-4">
         <Button
           variant="outline"
-          className="h-auto min-h-7 whitespace-normal"
+          className="ui-control"
           aria-describedby={`comparison-${sale.orderId}`}
           onClick={(event) => reading.select(sale.orderId, event.currentTarget)}
         >
@@ -55,7 +55,7 @@ function ComparisonSale({ sale, locale, reading }: { sale: CreatorSale; locale: 
         </Button>
         <Button
           variant="ghost"
-          className="h-auto min-h-7 whitespace-normal"
+          className="ui-control"
           aria-describedby={`comparison-${sale.orderId}`}
           onClick={() => reading.toggleComparison(sale.orderId)}
         >
@@ -195,6 +195,7 @@ export function CreatorSalesComparisonSelection({
               <span className="line-clamp-2 whitespace-pre-wrap wrap-anywhere">{sale.title}</span>
               <span className="block select-text font-mono [overflow-wrap:anywhere]">{sale.orderId}</span>
               <Button
+                className="ui-control"
                 variant="ghost"
                 onClick={() => {
                   if (!reading.sourceIsCurrent()) return;
@@ -219,7 +220,7 @@ export function CreatorSalesComparisonSelection({
         <Button
           ref={openButton}
           variant="outline"
-          className="h-auto min-h-7 whitespace-normal"
+          className="ui-control"
           disabled={reading.comparisonIds.length < 2}
           aria-expanded={reading.comparisonOpen}
           aria-controls={reading.comparisonOpen ? 'creator-sales-comparison' : undefined}
@@ -229,7 +230,7 @@ export function CreatorSalesComparisonSelection({
         </Button>
         <Button
           variant="ghost"
-          className="h-auto min-h-7 whitespace-normal"
+          className="ui-control"
           disabled={reading.comparisonIds.length === 0}
           onClick={() => {
             if (!reading.sourceIsCurrent()) return;

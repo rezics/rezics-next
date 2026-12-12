@@ -38,7 +38,7 @@ import { recoverySelectionLimit } from './selection';
 import { TransferPreview } from './transfer-preview';
 import type { RecoveryBinding } from './visit';
 
-const control = 'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere] sm:min-h-9';
+const control = 'ui-control';
 const uuidPattern = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 type RecoveryArea = 'records' | 'review' | 'results';
 type FocusIntent = {
@@ -99,6 +99,7 @@ export function ArchiveEntryRecoveryPage() {
         <PageHeading>{m.library_archive_title()}</PageHeading>
         <p role="status">{m.library_archive_unavailable()}</p>
         <Button
+          className="ui-control"
           variant="outline"
           onClick={() => {
             setFailed(null);

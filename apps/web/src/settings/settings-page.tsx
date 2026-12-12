@@ -109,7 +109,7 @@ export function ManagedAccountSelectionUnavailable({
         <a
           className={cn(
             buttonVariants({ variant: 'link' }),
-            'h-auto min-h-11 max-w-full justify-start whitespace-normal wrap-anywhere',
+            'ui-control justify-start',
           )}
           href={backHref}
           onClick={onBack}
@@ -224,7 +224,7 @@ function SettingsFailure({
             <Button
               type="button"
               variant="outline"
-              className="h-auto max-w-full whitespace-normal wrap-anywhere text-start min-h-11"
+              className="ui-control text-start"
               disabled={waiting}
               onClick={onRetry}
             >
@@ -548,7 +548,7 @@ function SettingsSections({
                     <Button
                       type="button"
                       variant="outline"
-                      className="h-auto max-w-full whitespace-normal wrap-anywhere text-start min-h-11"
+                      className="ui-control text-start"
                       onClick={() => void router.invalidate()}
                     >
                       {m.settings_retry()}
@@ -614,7 +614,7 @@ function SettingsSections({
                 onClick={(event) => {
                   if (!owner.isCurrent()) event.preventDefault();
                 }}
-                className="inline-flex min-h-11 w-fit max-w-full items-center gap-2 rounded-md text-sm font-medium wrap-anywhere underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                className="inline-flex ui-control w-fit items-center gap-2 rounded-md text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
               >
                 {m.proposal_recovery_find()}
                 <ChevronRightIcon aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
@@ -629,7 +629,7 @@ function SettingsSections({
     <Link
       to="/accounts"
       preload={false}
-      className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-md px-2 text-sm font-medium wrap-anywhere hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+      className="inline-flex ui-control items-center gap-2 rounded-md px-2 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
     >
       <ArrowLeft className="size-4 shrink-0 rtl:rotate-180" aria-hidden="true" />
       {m.managed_title()}
@@ -663,7 +663,7 @@ function SettingsSections({
           {hydrated && Workspace ? <Workspace current={current.label}>{navigation}</Workspace> : null}
         </div>
         <details className="group/viewer min-w-0 text-sm" data-slot="settings-viewer">
-          <NativeDisclosureSummary className="flex min-h-11 w-fit max-w-full cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-sm py-1 text-muted-foreground no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+          <NativeDisclosureSummary className="flex ui-control w-fit cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 rounded-sm py-1 text-muted-foreground no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
             <span className="inline-flex min-w-0 max-w-full items-center gap-2">
               <CircleUserRound aria-hidden="true" className="size-4 shrink-0" />
               <span className="min-w-0 wrap-anywhere">
@@ -700,7 +700,7 @@ function SettingsSections({
             .filter(({ id }) => id === selected || id === 'notifications' || id === 'account')
             .map(({ id, label }) => (
               <a
-                className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
+                className="inline-flex ui-control items-center text-sm underline underline-offset-4"
                 key={id}
                 href={`#${id}`}
               >
@@ -807,7 +807,7 @@ export function SettingsSessionRecovery({
         <Button
           type="button"
           variant="outline"
-          className="h-auto max-w-full whitespace-normal wrap-anywhere text-start min-h-11"
+          className="ui-control text-start"
           disabled={pending}
           onClick={onRetry}
         >

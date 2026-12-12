@@ -41,7 +41,7 @@ export function nativePageMessage(failure: NativePageFailure, locale: string): s
   }
 }
 
-const actionClass = `${buttonVariants({ variant: 'link', size: 'sm' })} h-auto min-h-6 max-w-full whitespace-normal [overflow-wrap:anywhere]`;
+const actionClass = buttonVariants({ variant: 'link', size: 'sm', className: 'ui-control-sm' });
 
 /** Retry the original address explicitly; the native minimum delay only enables the action. */
 export function PageReadState({

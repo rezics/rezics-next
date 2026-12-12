@@ -29,7 +29,7 @@ export function RealmMembersEntry({
     <Link
       to="/realms/$id/members"
       params={{ id: realmId }}
-      className={cn(buttonVariants({ variant: 'outline' }), 'h-auto min-h-7 max-w-full whitespace-normal')}
+      className={cn(buttonVariants({ variant: 'outline' }), 'ui-control')}
     >
       {m.realm_members_heading()}
     </Link>

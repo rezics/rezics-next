@@ -231,7 +231,7 @@ export function WorkspaceNavigation({ scope, days, ready, visit }: Props) {
       <a
         className={buttonVariants({
           variant: 'ghost',
-          className: '-ms-2 h-auto min-h-10 max-w-full px-2 text-start whitespace-normal pointer-coarse:min-h-11',
+          className: 'ui-control -ms-2 px-2 text-start',
         })}
         href={localizeHref(back)}
         onClick={scope.kind === 'version' && ready ? visit?.back : undefined}

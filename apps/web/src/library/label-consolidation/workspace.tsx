@@ -218,6 +218,7 @@ export function ConsolidationWorkspace({
         <section aria-label={m.library_consolidation_heading()} className="space-y-2">
           <p className="text-sm text-muted-foreground">{m.library_consolidation_hint()}</p>
           <Button
+            className="ui-control"
             ref={launcher}
             variant="outline"
             disabled={!controls || busy}
@@ -238,7 +239,7 @@ export function ConsolidationWorkspace({
           count={picked.length}
           label={(count) => m.library_selection_count({ count })}
           actions={null}
-          primaryAction={<Button onClick={() => setOpen(true)}>{m.library_consolidation_open()}</Button>}
+          primaryAction={<Button className="ui-control" onClick={() => setOpen(true)}>{m.library_consolidation_open()}</Button>}
           onCancel={reset}
           cancelLabel={m.library_selection_review_close()}
           moreLabel={m.library_entry_actions({ title: page.label.name })}

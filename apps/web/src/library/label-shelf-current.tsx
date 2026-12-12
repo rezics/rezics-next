@@ -535,7 +535,7 @@ function LabelShelfRead({
           href={`/${encodeURIComponent(locale)}/library/labels`}
           className={buttonVariants({
             variant: 'ghost',
-            className: 'h-auto min-h-7 max-w-full whitespace-normal',
+            className: 'ui-control',
           })}
           onClick={(event) => {
             if (!isCurrent()) event.preventDefault();

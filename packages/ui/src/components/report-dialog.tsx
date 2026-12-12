@@ -347,7 +347,7 @@ export function ReportDialog({
               <DialogClose
                 render={
                   <Button
-                    className="h-auto min-h-9 py-2 text-center whitespace-normal"
+                    className="ui-control"
                     disabled={pending}
                     variant="outline"
                   />
@@ -357,7 +357,8 @@ export function ReportDialog({
               </DialogClose>
               <Button
                 aria-busy={pending}
-                className="h-auto min-h-9 py-2 text-center whitespace-normal"
+                className="ui-control-lg"
+                size="lg"
                 disabled={!canSubmit}
                 type="submit"
               >

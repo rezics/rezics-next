@@ -13,7 +13,7 @@ export function PaymentMethodsLink() {
         {/* The card page needs its own document CSP when it mounts Stripe. */}
         <a
           href={`/${getLocale()}/settings/payment-methods`}
-          className="flex min-h-11 items-center justify-between gap-3 rounded-md px-2 font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+          className="flex ui-control items-center justify-between gap-3 rounded-md px-2 font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
         >
           {m.payment_methods_title()}
           <ChevronRight size={18} aria-hidden="true" className="shrink-0 rtl:rotate-180" />

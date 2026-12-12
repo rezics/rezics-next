@@ -67,9 +67,9 @@ function LabelExposure({
   const name = `library_label.${operation}` as const;
   return page.operations.includes(name) && (!current || current(name)) ? children : null;
 }
-const fieldClass = 'min-h-11 min-w-0 max-w-full sm:min-h-9';
+const fieldClass = 'min-w-0 max-w-full';
 const actionClass =
-  'h-auto min-h-11 min-w-11 max-w-full whitespace-normal [overflow-wrap:anywhere] text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9 sm:min-w-0';
+  'ui-control text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 type LabelAction = {
   operation: 'rename' | 'delete';
   label: LabelsPage['labels'][number];
@@ -938,7 +938,7 @@ export function LabelsPageView({
                             }}
                             variant="ghost"
                             size="icon"
-                            className="size-11 sm:size-9"
+                            className="ui-touch-target"
                             disabled={busy}
                             aria-label={m.library_label_actions({ name: label.name })}
                           >

@@ -75,7 +75,7 @@ function ChooseSubject() {
       >
         <h2 className="text-base font-semibold">{m.knowledge_private_subject()}</h2>
         <ProgressPicker label={m.search_label()} value={selected} onValueChange={setSelected} />
-        <Button type="submit" className="min-h-11 justify-self-start" disabled={!selected.length}>
+        <Button type="submit" className="ui-control justify-self-start" disabled={!selected.length}>
           {m.knowledge_private_choose_notebook()}
         </Button>
       </form>

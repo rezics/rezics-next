@@ -95,6 +95,7 @@ function SimilarRail({
           <div className="flex max-w-full flex-wrap justify-end gap-0.5">
             {Array.from({ length: position.pages }, (_, index) => (
               <Button
+                className="ui-touch-target"
                 key={index}
                 type="button"
                 variant="ghost"
@@ -136,13 +137,13 @@ function SimilarRail({
           <>
             {position.current > 0 && (
               <CarouselPrevious
-                className="left-2 top-[min(28%,8rem)] bottom-auto z-20 m-0 min-h-11 min-w-11"
+                className="left-2 top-[min(28%,8rem)] bottom-auto z-20 m-0 ui-touch-target"
                 aria-label="Previous similar books"
               />
             )}
             {position.current + 1 < position.pages && (
               <CarouselNext
-                className="right-2 top-[min(28%,8rem)] bottom-auto z-20 m-0 min-h-11 min-w-11"
+                className="right-2 top-[min(28%,8rem)] bottom-auto z-20 m-0 ui-touch-target"
                 aria-label="Next similar books"
               />
             )}
@@ -152,7 +153,7 @@ function SimilarRail({
           <a
             href={href}
             lang="en"
-            className="inline-flex min-h-11 items-center gap-1 rounded-sm text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring"
+            className="inline-flex ui-touch-target min-h-9 items-center gap-1 rounded-sm text-sm font-medium focus-visible:outline-2 focus-visible:outline-ring"
           >
             All similar books <ChevronRight aria-hidden="true" className="size-4 rtl:rotate-180" />
           </a>

@@ -53,7 +53,7 @@ export function ExactLoanCurrent({
         state={(previous) => ({ ...previous, loanReviewId: reviewId })}
         resetScroll={!reviewId}
         preload={false}
-        className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4"
+        className="ui-control inline-flex items-center text-sm text-primary underline underline-offset-4"
       >
         {m.library_copy_exact_back_to_loans()}
       </Link>
@@ -166,7 +166,7 @@ function ExactLoanRead({
   return (
     <div className="space-y-3">
       <p role="alert">{m.library_loans_unavailable()}</p>
-      <Button type="button" variant="outline" onClick={(event) => refresh(event.currentTarget)}>
+      <Button className="ui-control" type="button" variant="outline" onClick={(event) => refresh(event.currentTarget)}>
         {m.subject_view_retry()}
       </Button>
     </div>

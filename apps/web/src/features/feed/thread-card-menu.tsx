@@ -132,7 +132,7 @@ export function ThreadCardMenu({
                 isCurrent={origin.isCurrent}
               />
             )}
-            <DialogClose render={<Button type="button" variant="outline" />}>
+            <DialogClose render={<Button className="ui-control" type="button" variant="outline" />}>
               {m.report_copy_recovery_close()}
             </DialogClose>
           </DialogContent>

@@ -13,7 +13,7 @@ export function ExistingReviewNotice({ reviewId }: { reviewId: string }) {
         href={`/${locale}/threads/${reviewId}`}
         className={cn(
           buttonVariants({ variant: 'link', size: 'sm' }),
-          'h-auto min-h-6 max-w-full whitespace-normal [overflow-wrap:anywhere]',
+          'ui-control-sm',
         )}
       >
         {m.thread_review_existing()}
@@ -39,7 +39,7 @@ export function SignInPrompt({
         href={href}
         className={cn(
           buttonVariants({ variant: 'outline', size: 'sm' }),
-          'h-auto min-h-6 max-w-full whitespace-normal [overflow-wrap:anywhere]',
+          'ui-control-sm',
         )}
       >
         {text}
@@ -47,7 +47,7 @@ export function SignInPrompt({
     );
   return (
     <p className="min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-      <a href={href} className={cn(buttonVariants({ variant: 'link' }), 'h-auto min-h-7 max-w-full whitespace-normal')}>
+      <a href={href} className={cn(buttonVariants({ variant: 'link' }), 'ui-control')}>
         {text}
       </a>
     </p>

@@ -5,12 +5,12 @@ import { getLocale } from '../paraglide/runtime.js';
 import type { BulkOperation } from './bulk-operation-recovery-native';
 
 export const operationLayout = 'mx-auto w-full min-w-0 max-w-4xl space-y-5 px-4 py-5 [overflow-wrap:anywhere] sm:py-7';
-export const operationAction = 'h-auto min-h-11 max-w-full shrink whitespace-normal [overflow-wrap:anywhere]';
+export const operationAction = 'ui-control shrink';
 
 export function OperationDetailsLink({ id }: { id: string }) {
   return (
     <a
-      className={buttonVariants({ variant: 'link', size: 'sm' })}
+      className={buttonVariants({ variant: 'link', size: 'sm', className: 'ui-control-sm' })}
       href={`/${getLocale()}/library/operations/${encodeURIComponent(id)}`}
     >
       {m.library_filtered_add_recovery()}
@@ -23,7 +23,7 @@ export function OperationReturn({ id }: { id?: string }) {
   return (
     <a
       href={id ? `${library}/operations/${encodeURIComponent(id)}` : library}
-      className="inline-flex min-h-11 items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+      className="ui-control inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
     >
       <ChevronLeftIcon className="size-4 shrink-0" aria-hidden />
       {id ? m.library_bulk_recovery_heading() : m.library_heading()}

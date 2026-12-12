@@ -6,7 +6,7 @@ import { queueLabel } from './navigation';
 import { moderationDirectoryPage, type ModerationDirectoryPage } from './directory';
 import { workbenchDirectorySearch, workbenchQueueHref, workbenchSearch, type WorkbenchSearch } from './scope';
 
-const control = 'h-auto min-h-7 max-w-full whitespace-normal break-words text-start';
+const control = 'ui-control text-start';
 
 /** Only source advice creates a selection control. Exact selected reads remain independent. */
 export function ModerationDirectory({

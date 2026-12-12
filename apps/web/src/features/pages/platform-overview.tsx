@@ -18,7 +18,7 @@ const client = 'rezics:clientOf';
 const actionClass = buttonVariants({
   variant: 'outline',
   size: 'sm',
-  className: 'h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11',
+  className: 'ui-control-sm',
 });
 
 function MyCopies({ platformId, locale }: { platformId: string; locale: string }) {

@@ -102,7 +102,7 @@ function DiscussionSortLink({
       className={buttonVariants({
         variant: 'ghost',
         className:
-          'min-h-11 rounded-none border-b-2 border-transparent text-muted-foreground aria-[current=page]:border-b-primary aria-[current=page]:text-foreground',
+          'ui-control rounded-none border-b-2 border-transparent text-muted-foreground aria-[current=page]:border-b-primary aria-[current=page]:text-foreground',
       })}
     >
       <Icon aria-hidden="true" />
@@ -286,7 +286,7 @@ function GlobalWindow() {
               activeOptions={{ exact: true }}
               className={buttonVariants({
                 variant: 'outline',
-                className: 'h-auto min-h-11 max-w-full whitespace-normal',
+                className: 'ui-control',
               })}
             >
               {m.board_directory_restart()}
@@ -297,6 +297,7 @@ function GlobalWindow() {
           <div className="flex flex-wrap items-center gap-3 py-6" role="status">
             <span>{m.rw_discussion_unavailable()}</span>
             <Button
+              className="ui-control"
               variant="outline"
               disabled={isFetching}
               onClick={() => {
@@ -337,7 +338,7 @@ function GlobalWindow() {
                     activeOptions={{ exact: true }}
                     className={buttonVariants({
                       variant: 'outline',
-                      className: 'min-h-11 h-auto whitespace-normal max-w-full',
+                      className: 'ui-control',
                     })}
                   >
                     <ArrowLeftIcon aria-hidden="true" className="rtl:rotate-180" />
@@ -350,7 +351,7 @@ function GlobalWindow() {
                     search={trail.previous ? { ...firstPage, cursor: trail.previous } : firstPage}
                     preload={false}
                     onClick={trail.onPrevious}
-                    className={buttonVariants({ variant: 'outline', className: 'min-h-11' })}
+                    className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
                   >
                     <ArrowLeftIcon aria-hidden="true" className="rtl:rotate-180" />
                     {m.board_directory_previous()}
@@ -364,7 +365,7 @@ function GlobalWindow() {
                     onClick={trail.onNext}
                     className={buttonVariants({
                       variant: 'outline',
-                      className: 'ms-auto h-auto min-h-11 max-w-full whitespace-normal',
+                      className: 'ui-control ms-auto',
                     })}
                   >
                     {filtered ? m.board_discussion_search_next() : m.board_directory_next()}

@@ -211,9 +211,10 @@ export function IndependentMeasuresEditor({
                   <Exposure operation="progress_session.record">
                     {draft.clear ? (
                       <Button
+                        size="sm"
                         type="button"
                         variant="outline"
-                        className="h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+                        className="ui-control-sm"
                         disabled={busy}
                         onClick={() => onDraft(measure.unit, measure.amount ?? '')}
                       >
@@ -221,9 +222,10 @@ export function IndependentMeasuresEditor({
                       </Button>
                     ) : (
                       <Button
+                        size="sm"
                         type="button"
                         variant="outline"
-                        className="h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+                        className="ui-control-sm"
                         disabled={busy || measure.amount === null}
                         onClick={() => onClear(measure.unit)}
                       >
@@ -255,7 +257,7 @@ export function IndependentMeasuresEditor({
           <Exposure operation="progress_session.record">
             <Button
               type="button"
-              className="h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]"
+              className="ui-control"
               disabled={busy || !edits.length}
               onClick={onReview}
             >

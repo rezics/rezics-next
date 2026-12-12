@@ -113,7 +113,7 @@ export function useReceivedAssignmentReading(source: ReceivedReadSource) {
         type="button"
         variant="outline"
         size="sm"
-        className="relative z-20 h-auto min-h-6 max-w-full whitespace-normal break-words"
+        className="ui-control-sm relative z-20"
         data-received-assignment-trigger=""
         aria-label={m.library_received_reading_open_named({ position, title })}
         aria-controls={reading.selected.length ? readerId : undefined}

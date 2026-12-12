@@ -162,7 +162,7 @@ function Withdrawal({
     <>
       {!review && phase !== 'sending' && phase !== 'uncertain' ? children : null}
       {phase === 'nonempty' || phase === 'expired' ? (
-        <Button type="button" variant="outline" onClick={() => void prepare()}>
+        <Button className="ui-control" type="button" variant="outline" onClick={() => void prepare()}>
           {m.studio_withdraw_review({}, options)}
         </Button>
       ) : null}
@@ -185,10 +185,10 @@ function Withdrawal({
             {m.studio_withdraw_confirm({}, options)}
           </label>
           <div className="studio-action-row">
-            <Button type="button" variant="destructive" disabled={!confirmed} onClick={() => void submit()}>
+            <Button className="ui-control" type="button" variant="destructive" disabled={!confirmed} onClick={() => void submit()}>
               {m.studio_withdraw_action({}, options)}
             </Button>
-            <Button type="button" variant="outline" onClick={() => setPhase('nonempty')}>
+            <Button className="ui-control" type="button" variant="outline" onClick={() => setPhase('nonempty')}>
               {m.library_collection_move_cancel_review({}, options)}
             </Button>
           </div>
@@ -199,7 +199,7 @@ function Withdrawal({
         <>
           <p className="studio-break">{m.studio_book_history_release_title({ revision: publicationId }, options)}</p>
           <p role="alert">{m.studio_workspace_failure_uncertain({}, options)}</p>
-          <Button type="button" onClick={() => void submit()}>
+          <Button className="ui-control" type="button" onClick={() => void submit()}>
             {m.studio_workspace_retry({}, options)}
           </Button>
         </>

@@ -271,7 +271,7 @@ export function ThreadReadingHeader({
               directoryReturn,
               subjectReturn,
             )}
-            className="inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+            className="inline-flex ui-control items-center font-medium underline underline-offset-4"
           >
             {m.thread_posts_heading()}
           </a>
@@ -722,7 +722,7 @@ export function ThreadPage() {
       {currentPageUnavailable ? (
         <div role="alert" className="mx-auto max-w-3xl space-y-3 p-4">
           <p>{m.thread_post_unavailable()}</p>
-          <Button onClick={() => void refreshThreadPage(true).catch(() => {})}>{m.thread_post_refresh()}</Button>
+          <Button className="ui-control" onClick={() => void refreshThreadPage(true).catch(() => {})}>{m.thread_post_refresh()}</Button>
         </div>
       ) : null}
       <ThreadFavoriteProvider
@@ -1425,7 +1425,7 @@ export function ThreadReadingPost({
             {post.revisionId ? (
               <a
                 href={exactRevisionHref({ postId: post.id, revisionId: post.revisionId }, getLocale())}
-                className="inline-flex min-h-9 items-center text-sm underline underline-offset-4 pointer-coarse:min-h-11"
+                className="ui-touch-target inline-flex min-h-9 items-center text-sm underline underline-offset-4"
               >
                 {m.exact_revision_heading()}
               </a>
@@ -1618,7 +1618,7 @@ export function ThreadReadingPost({
       ) : (
         <>
           {titleReadbackCurrent && titleReadback?.pending === false ? (
-            <Button type="button" variant="outline" onClick={() => void refreshRevisedTitle(lifetime, ticket)}>
+            <Button className="ui-control" type="button" variant="outline" onClick={() => void refreshRevisedTitle(lifetime, ticket)}>
               {m.thread_post_refresh()}
             </Button>
           ) : null}

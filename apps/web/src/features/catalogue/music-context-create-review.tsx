@@ -14,7 +14,7 @@ import {
 } from './music-context-create';
 import type { Release } from '@rezics/definitions';
 
-const actionClass = 'h-auto min-h-7 max-w-full whitespace-normal break-words';
+const actionClass = 'ui-control';
 
 export { StatementSummary as MusicContextStatementSummary } from './statement-summary';
 

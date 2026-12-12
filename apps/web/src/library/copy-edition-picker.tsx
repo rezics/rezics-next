@@ -166,7 +166,7 @@ export function CopyEditionPicker({
           variant="link"
           size="sm"
           disabled={disabled}
-          className="h-auto min-h-6 justify-self-start px-0 whitespace-normal"
+          className="ui-control-sm justify-self-start px-0"
           onClick={() => search(text)}
         >
           {m.subject_view_retry()}
@@ -199,6 +199,7 @@ export function CopyPlatformPicker({
           <Button
             type="button"
             size="sm"
+            className="ui-control-sm"
             variant="outline"
             disabled={disabled}
             onClick={() => {

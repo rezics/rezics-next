@@ -48,7 +48,7 @@ function ItemLabel({
     return (
       <>
         <bdi dir="ltr">{id}</bdi> · {m.condition_entity_label_unavailable({}, options)}
-        <Button type="button" variant="link" size="sm" onClick={() => setRetry(retry + 1)}>
+        <Button className="ui-control-sm" type="button" variant="link" size="sm" onClick={() => setRetry(retry + 1)}>
           {m.zone_editor_retry({}, options)}
         </Button>
       </>
@@ -105,6 +105,7 @@ function ItemConditions({ field, value, onChange, readOnly }: FilterInput) {
           </p>
           <div className="flex flex-wrap gap-1">
             <Button
+              className="ui-control-sm"
               type="button"
               size="sm"
               variant="outline"
@@ -116,7 +117,14 @@ function ItemConditions({ field, value, onChange, readOnly }: FilterInput) {
             >
               {replace === index ? m.action_cancel({}, options) : m.catalogue_terms_replace({}, options)}
             </Button>
-            <Button type="button" size="sm" variant="ghost" disabled={readOnly} onClick={() => change(index)}>
+            <Button
+              className="ui-control-sm"
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={readOnly}
+              onClick={() => change(index)}
+            >
               {m.condition_remove({}, options)}
             </Button>
           </div>

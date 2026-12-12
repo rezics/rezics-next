@@ -5,7 +5,7 @@ import { locales } from '../../paraglide/runtime.js';
 import { ClassificationEditor, type ClassificationCommands } from './editor';
 import type { OwnClassification } from './types';
 
-export const classificationControl = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9';
+export const classificationControl = 'ui-control';
 
 /** Supplied detail belongs to exactly one original inventory occurrence. */
 export function ClassificationInspection({

@@ -46,7 +46,13 @@ export function PlatformPicker({
             submit();
           }}
         />
-        <Button type="button" variant="outline" disabled={disabled || !term.trim()} onClick={submit}>
+        <Button
+          className="ui-control"
+          type="button"
+          variant="outline"
+          disabled={disabled || !term.trim()}
+          onClick={submit}
+        >
           Find platform
         </Button>
       </div>
@@ -63,7 +69,7 @@ export function PlatformPicker({
             type="button"
             size="sm"
             variant="outline"
-            className="h-auto max-w-full whitespace-normal wrap-anywhere"
+            className="ui-control-sm"
             disabled={disabled}
             onClick={() => choose(platform)}
           >

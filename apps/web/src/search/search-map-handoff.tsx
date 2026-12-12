@@ -28,7 +28,7 @@ export function SearchMapHandoff({
   return (
     <a
       href={href}
-      className={buttonVariants({ variant: 'outline', size: 'sm', className: 'h-auto min-h-9 whitespace-normal' })}
+      className={buttonVariants({ variant: 'outline', className: 'ui-touch-target h-auto min-h-9 whitespace-normal' })}
       onClick={(event) => {
         if (!isCurrent() || !admission.isCurrent()) {
           event.preventDefault();

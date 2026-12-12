@@ -320,7 +320,7 @@ export function WorkbenchCaseDetail({
             ) : threadId ? (
               <nav aria-label={m.moderation_current_destination()}>
                 <a
-                  className={`${moderationLink} min-h-11`}
+                  className={moderationLink}
                   href={threadLocation(getLocale(), { id: threadId }, undefined, postId)}
                 >
                   {postId ? m.moderation_signals_open() : m.board_feed_open_thread()}
@@ -411,7 +411,7 @@ function WorkbenchCaseReturnLink({
   );
   return (
     <a
-      className={`${moderationLink} min-h-11`}
+      className={moderationLink}
       href={href}
       onClick={(event: MouseEvent<HTMLAnchorElement>) => {
         if (!onReturnQueue || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)

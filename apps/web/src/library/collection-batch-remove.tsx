@@ -32,8 +32,8 @@ export function CollectionBatchRemoveConfirmation({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{m.library_collection_cancel()}</AlertDialogCancel>
-          <AlertDialogAction variant="destructive" disabled={count < 1 || count > 100} onClick={onConfirm}>
+          <AlertDialogCancel className="ui-control">{m.library_collection_cancel()}</AlertDialogCancel>
+          <AlertDialogAction className="ui-control" variant="destructive" disabled={count < 1 || count > 100} onClick={onConfirm}>
             {m.library_collection_save()}
           </AlertDialogAction>
         </AlertDialogFooter>

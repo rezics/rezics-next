@@ -85,7 +85,7 @@ function IdentifiersProfileLive({
               <p role="status">{m.identifiers_intro({}, o)}</p>
               {editorHref && (
                 <a
-                  className="inline-flex min-h-11 items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+                  className="inline-flex ui-touch-target min-h-9 items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
                   href={websiteSignInHref(editorHref)}
                 >
                   {m.account_sign_in({}, o)}
@@ -105,7 +105,7 @@ function IdentifiersProfileLive({
             <Button
               type="button"
               variant="link"
-              className="h-auto min-h-11 justify-start whitespace-normal text-start"
+              className="ui-control justify-start text-start"
               onClick={() => void query.refetch()}
             >
               {m.correction_reload({}, o)}
@@ -144,7 +144,7 @@ function IdentifiersProfileLive({
                     <a
                       className={buttonVariants({
                         variant: 'link',
-                        className: 'h-auto min-h-11 justify-start whitespace-normal',
+                        className: 'ui-control justify-start',
                       })}
                       href={originHref}
                     >
@@ -158,7 +158,7 @@ function IdentifiersProfileLive({
                   <a
                     className={buttonVariants({
                       variant: 'link',
-                      className: 'h-auto min-h-11 justify-start whitespace-normal',
+                      className: 'ui-control justify-start',
                     })}
                     href={globalHref ?? identifierOriginHref({ id, label }, locale)}
                   >

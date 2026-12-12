@@ -26,7 +26,7 @@ export { accountProfileHref } from './address';
 export type AccountProfilePresentation = typeof ProfilePresentation;
 
 const linkClass =
-  'inline-flex min-h-11 min-w-0 max-w-full items-center gap-1.5 rounded-sm text-sm font-medium text-primary underline-offset-4 wrap-anywhere hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'inline-flex ui-control min-w-0 items-center gap-1.5 rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 function LoadingProfile() {
   useLoadingFeedback(true, 'cover');
@@ -268,7 +268,7 @@ export function AccountProfileView({
               ) : null}
               <Button
                 variant="outline"
-                className="h-auto min-h-11 max-w-full justify-self-start whitespace-normal"
+                className="ui-control justify-self-start"
                 disabled={state.phase === 'reloading' || readWaiting}
                 onClick={() => void editor.reload()}
               >

@@ -183,12 +183,12 @@ function WindowReturn({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {previous ? (
-        <Button type="button" variant="outline" disabled={disabled} onClick={(event) => previous(event.detail === 0)}>
+        <Button className="ui-control" type="button" variant="outline" disabled={disabled} onClick={(event) => previous(event.detail === 0)}>
           {m.realm_question_window_previous()}
         </Button>
       ) : null}
       {first ? (
-        <Button type="button" variant="outline" disabled={disabled} onClick={(event) => first(event.detail === 0)}>
+        <Button className="ui-control" type="button" variant="outline" disabled={disabled} onClick={(event) => first(event.detail === 0)}>
           {m.realm_question_window_first()}
         </Button>
       ) : null}
@@ -350,6 +350,7 @@ export function QuestionManagementContent({
         <div className="space-y-2" role="status">
           <p>{m.realm_question_action_uncertain()}</p>
           <Button
+            className="ui-control"
             type="button"
             disabled={actionBusy || requireFreshInspection}
             onClick={() => onRetryOriginal?.(action)}
@@ -372,6 +373,7 @@ export function QuestionManagementContent({
   const historyBusy = historyLoading || navigationBusy || actionBusy;
   const backToDefinition = page.selected ? (
     <Button
+      className="ui-control"
       type="button"
       variant="ghost"
       aria-describedby="realm-question-selected-heading"
@@ -382,7 +384,7 @@ export function QuestionManagementContent({
     </Button>
   ) : null;
   return (
-    <article className="@container mx-auto w-full min-w-0 max-w-5xl space-y-5 px-4 py-4 text-foreground [overflow-wrap:anywhere] sm:px-6 sm:py-6 [&_button]:max-w-full [&_button:not([role=combobox])]:h-auto [&_button]:min-h-10 [&_button]:whitespace-normal">
+    <article className="@container mx-auto w-full min-w-0 max-w-5xl space-y-5 px-4 py-4 text-foreground [overflow-wrap:anywhere] sm:px-6 sm:py-6 [&_button:not([role=combobox])]:h-auto">
       <header className="space-y-2 border-b pb-4">
         <div className="flex flex-wrap items-center justify-between gap-x-4">
           <GovernanceReturn realmId={page.realmId} section={canManage ? 'publishing' : undefined} />
@@ -398,7 +400,7 @@ export function QuestionManagementContent({
             {page.selected ? (
               <Button
                 type="button"
-                className="@3xl:hidden"
+                className="ui-control @3xl:hidden"
                 variant="ghost"
                 onClick={() => directoryHeading.current?.focus()}
               >
@@ -408,6 +410,7 @@ export function QuestionManagementContent({
             ) : null}
             {page.actions.create && onCreate && !createOpen ? (
               <Button
+                className="ui-control"
                 ref={createButton}
                 type="button"
                 disabled={changing || actionBusy || requireFreshInspection || createState === 'uncertain'}
@@ -570,13 +573,14 @@ export function QuestionManagementContent({
                 </fieldset>
                 <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
                   <Button
+                    className="ui-control"
                     type="submit"
                     variant="outline"
                     disabled={actionBusy || requireFreshInspection || !createValid}
                   >
                     {m.realm_question_review_definition()}
                   </Button>
-                  <Button type="button" variant="ghost" disabled={createState === 'uncertain'} onClick={cancelCreate}>
+                  <Button className="ui-control" type="button" variant="ghost" disabled={createState === 'uncertain'} onClick={cancelCreate}>
                     {m.container_lifecycle_cancel()}
                   </Button>
                 </div>
@@ -586,11 +590,12 @@ export function QuestionManagementContent({
             {createReview ? (
               <div className="flex flex-wrap items-center gap-2">
                 {createState === 'uncertain' ? null : (
-                  <Button type="button" disabled={actionBusy || requireFreshInspection} onClick={create}>
+                  <Button className="ui-control" type="button" disabled={actionBusy || requireFreshInspection} onClick={create}>
                     {m.realm_question_confirm_create()}
                   </Button>
                 )}
                 <Button
+                  className="ui-control"
                   type="button"
                   variant="ghost"
                   disabled={actionBusy || createState === 'uncertain'}
@@ -599,6 +604,7 @@ export function QuestionManagementContent({
                   {m.access_review_edit()}
                 </Button>
                 <Button
+                  className="ui-control"
                   type="button"
                   variant="ghost"
                   disabled={actionBusy || createState === 'uncertain'}
@@ -636,6 +642,7 @@ export function QuestionManagementContent({
                 >
                   {!captionOpen ? (
                     <Button
+                      className="ui-control"
                       ref={captionButton}
                       type="button"
                       variant="outline"
@@ -697,12 +704,13 @@ export function QuestionManagementContent({
                       <div className="flex flex-wrap items-center gap-2">
                         {captionReview ? (
                           captionState === 'uncertain' ? null : (
-                            <Button type="button" disabled={actionBusy || requireFreshInspection} onClick={saveCaption}>
+                            <Button className="ui-control" type="button" disabled={actionBusy || requireFreshInspection} onClick={saveCaption}>
                               {m.realm_question_caption_save()}
                             </Button>
                           )
                         ) : (
                           <Button
+                            className="ui-control"
                             type="button"
                             variant="outline"
                             disabled={actionBusy || requireFreshInspection || !captionValid}
@@ -713,6 +721,7 @@ export function QuestionManagementContent({
                         )}
                         {captionReview && captionState !== 'uncertain' ? (
                           <Button
+                            className="ui-control"
                             type="button"
                             variant="outline"
                             disabled={actionBusy || requireFreshInspection}
@@ -722,6 +731,7 @@ export function QuestionManagementContent({
                           </Button>
                         ) : null}
                         <Button
+                          className="ui-control"
                           type="button"
                           variant="ghost"
                           disabled={actionBusy || captionState === 'uncertain'}
@@ -766,6 +776,7 @@ export function QuestionManagementContent({
                   {notice(lifecycleAction, lifecycleState)}
                   {lifecycleConfirm === null ? (
                     <Button
+                      className="ui-control"
                       ref={lifecycleButton}
                       type="button"
                       variant="outline"
@@ -784,6 +795,7 @@ export function QuestionManagementContent({
                     <div className="flex flex-wrap items-center gap-2">
                       {lifecycleState === 'uncertain' ? null : (
                         <Button
+                          className="ui-control"
                           type="button"
                           variant={lifecycleConfirm === 'retire' ? 'destructive' : 'default'}
                           disabled={actionBusy || requireFreshInspection}
@@ -793,6 +805,7 @@ export function QuestionManagementContent({
                         </Button>
                       )}
                       <Button
+                        className="ui-control"
                         type="button"
                         variant="ghost"
                         disabled={actionBusy || lifecycleState === 'uncertain'}
@@ -875,6 +888,7 @@ export function QuestionManagementContent({
                       />
                       {history.page.next ? (
                         <Button
+                          className="ui-control"
                           type="button"
                           variant="outline"
                           disabled={historyBusy}
@@ -892,7 +906,7 @@ export function QuestionManagementContent({
                 {history?.state === 'stale-cursor' ? (
                   <div className="space-y-2" role="status">
                     <p>{m.realm_question_history_stale()}</p>
-                    <Button type="button" variant="outline" onClick={onRestartHistory}>
+                    <Button className="ui-control" type="button" variant="outline" onClick={onRestartHistory}>
                       {m.realm_question_history_restart()}
                     </Button>
                   </div>
@@ -900,7 +914,7 @@ export function QuestionManagementContent({
                 {history?.state === 'unavailable' ? (
                   <div className="space-y-2" role="status">
                     <p>{m.realm_question_history_unavailable()}</p>
-                    <Button type="button" variant="outline" onClick={onRetryHistory}>
+                    <Button className="ui-control" type="button" variant="outline" onClick={onRetryHistory}>
                       {m.home_questions_retry()}
                     </Button>
                   </div>
@@ -971,6 +985,7 @@ export function QuestionManagementContent({
             />
             {page.directory.next ? (
               <Button
+                className="ui-control"
                 type="button"
                 variant="outline"
                 disabled={navigationBusy}
@@ -1576,11 +1591,11 @@ export function QuestionManagementPage({
         }
       >
         {staleCursor ? (
-          <Button type="button" variant="outline" onClick={restart}>
+          <Button className="ui-control" type="button" variant="outline" onClick={restart}>
             {m.home_questions_restart_action()}
           </Button>
         ) : (
-          <Button type="button" variant="outline" onClick={() => isVisitCurrent() && setRetry((value) => value + 1)}>
+          <Button className="ui-control" type="button" variant="outline" onClick={() => isVisitCurrent() && setRetry((value) => value + 1)}>
             {m.home_questions_retry()}
           </Button>
         )}

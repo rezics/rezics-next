@@ -1341,6 +1341,7 @@ export function ShelfPreferencesCard({
               ) : null}
               {state.phase === 'uncertain' && state.pending ? (
                 <Button
+                  className="ui-control"
                   type="button"
                   variant="outline"
                   disabled={!controller.canRetryOriginal() || !writeCurrent() || writeRetryWaiting || waiting}
@@ -1350,6 +1351,7 @@ export function ShelfPreferencesCard({
                 </Button>
               ) : null}
               <Button
+                className="ui-control"
                 type="button"
                 variant="outline"
                 disabled={!canRead || waiting || readRetryWaiting}
@@ -1359,10 +1361,10 @@ export function ShelfPreferencesCard({
               </Button>
               {state.current && !state.pending && (state.phase === 'review' || state.comparison) ? (
                 <>
-                  <Button type="button" onClick={() => controller.keepLocal()}>
+                  <Button className="ui-control" type="button" onClick={() => controller.keepLocal()}>
                     {m.settings_shelf_keep_local()}
                   </Button>
-                  <Button type="button" variant="ghost" onClick={() => controller.useCurrent()}>
+                  <Button className="ui-control" type="button" variant="ghost" onClick={() => controller.useCurrent()}>
                     {m.settings_shelf_use_current()}
                   </Button>
                 </>
@@ -1375,7 +1377,7 @@ export function ShelfPreferencesCard({
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
-              className="max-w-full whitespace-normal"
+              className="ui-control"
               disabled={disabled || writeRetryWaiting || !!state.pending || !state.dirty.size || !canWrite}
               onClick={() => void controller.submit()}
             >
@@ -1384,7 +1386,7 @@ export function ShelfPreferencesCard({
             <Button
               type="button"
               variant="outline"
-              className="max-w-full whitespace-normal"
+              className="ui-control"
               disabled={disabled || writeRetryWaiting || !!state.pending || !canWrite}
               onClick={() => void controller.submit(true)}
             >

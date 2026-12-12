@@ -126,7 +126,7 @@ function ScopePanel({
       size="sm"
       type="button"
       variant="outline"
-      className="min-h-11"
+      className="ui-control-sm"
       disabled={read.isFetching}
       onClick={() => {
         if (!current()) return;
@@ -151,7 +151,7 @@ function ScopePanel({
         {scope.kind === 'realm' && data && (
           <a
             href={`/${getLocale()}/realms/${encodeURIComponent(scope.realmId)}`}
-            className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
+            className="inline-flex ui-control items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline"
           >
             {m.my_realms_open()}
             <ArrowUpRight className="size-4" aria-hidden="true" />
@@ -169,7 +169,7 @@ function ScopePanel({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Button
               type="button"
-              className="min-h-11"
+              className="ui-control"
               variant={data.checkedIn ? 'secondary' : 'default'}
               disabled={!canSubmit || data.checkedIn}
               onClick={(event) => void run({ kind: 'check-in' }, event.detail === 0)}
@@ -245,10 +245,10 @@ function ScopePanel({
                       autoCapitalize="none"
                       autoCorrect="off"
                       spellCheck={false}
-                      className="min-h-11 min-w-0 flex-1 basis-44 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)]"
+                      className="min-w-0 flex-1 basis-44 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)]"
                       disabled={busy}
                     />
-                    <Button type="submit" className="min-h-11" disabled={!canSubmit || !subjectId}>
+                    <Button type="submit" className="ui-control" disabled={!canSubmit || !subjectId}>
                       {m.checkin_claim()}
                     </Button>
                   </div>
@@ -439,7 +439,7 @@ function CheckInScopes({
                 size="sm"
                 type="button"
                 variant="outline"
-                className="min-h-11"
+                className="ui-control-sm"
                 onClick={() => {
                   if (!viewer.current()) return;
                   pickerHeading.current?.focus();
@@ -461,7 +461,7 @@ function CheckInScopes({
               id={selectId}
               value={currentRealm?.id ?? ''}
               onChange={(event) => selectRealm(event.currentTarget.value)}
-              className="w-full min-w-0 max-w-full [&_select]:min-h-11 [&_select]:scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] [&_select]:truncate"
+              className="w-full min-w-0 max-w-full [&_select]:scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] [&_select]:truncate"
             >
               <NativeSelectOption value="">
                 {resolving ? m.checkin_scope_loading() : m.checkin_realm_choose()}
@@ -494,7 +494,7 @@ function CheckInScopes({
                   size="sm"
                   type="button"
                   variant="outline"
-                  className="h-auto min-h-11 max-w-full whitespace-normal"
+                  className="ui-control-sm"
                   onClick={() => showPage([])}
                 >
                   {m.checkin_restart_realms()}
@@ -504,7 +504,7 @@ function CheckInScopes({
                   size="sm"
                   type="button"
                   variant="outline"
-                  className="min-h-11"
+                  className="ui-control-sm"
                   onClick={() => {
                     if (!viewer.current()) return;
                     anchorPicker();
@@ -528,7 +528,7 @@ function CheckInScopes({
                 size="sm"
                 type="button"
                 variant="outline"
-                className="h-auto min-h-11 max-w-full whitespace-normal"
+                className="ui-control-sm"
                 disabled={query.isPlaceholderData || (pageFailed && query.isFetching)}
                 onClick={() => showPage(cursors.slice(0, -1))}
               >
@@ -540,7 +540,7 @@ function CheckInScopes({
                 size="sm"
                 type="button"
                 variant="outline"
-                className="h-auto min-h-11 max-w-full whitespace-normal"
+                className="ui-control-sm"
                 disabled={query.isPlaceholderData}
                 onClick={() => showPage([...cursors, next])}
               >

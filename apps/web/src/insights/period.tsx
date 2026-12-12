@@ -23,7 +23,7 @@ export function DurationSelector({ days, controls, busy = false, onDays }: Props
           aria-controls={controls}
           disabled={busy}
           focusableWhenDisabled
-          className="h-auto min-h-10 max-w-full whitespace-normal pointer-coarse:min-h-11"
+          className="ui-control"
           variant={days === value ? 'default' : 'ghost'}
           onClick={(event) => {
             if (!busy && days !== value) onDays(value, event);

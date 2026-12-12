@@ -240,6 +240,7 @@ function FilteredStatusForm({
           </p>
         </div>
         <Button
+          className="ui-control"
           type="submit"
           variant="outline"
           disabled={!write('preview') || !libraryEntryStateWrite(requestedState) || !!journey}
@@ -268,6 +269,7 @@ function FilteredStatusForm({
           </p>
           {['preparing', 'unavailable', 'preview_uncertain'].includes(state.phase) ? (
             <Button
+              className="ui-control-sm"
               type="button"
               variant="outline"
               size="sm"
@@ -289,6 +291,7 @@ function FilteredStatusForm({
       ) : null}
       {state?.operation && !operation ? (
         <Button
+          className="ui-control-sm"
           type="button"
           variant="outline"
           size="sm"
@@ -327,6 +330,7 @@ function FilteredStatusForm({
           </p>
           {state?.phase === 'previewed' ? (
             <Button
+              className="ui-control-sm"
               type="button"
               size="sm"
               disabled={!write('confirm') || !journey?.canConfirm || busy}
@@ -343,6 +347,7 @@ function FilteredStatusForm({
             <div role="status">
               <p>{m.library_filtered_status_confirmation_uncertain()}</p>
               <Button
+                className="ui-control-sm"
                 type="button"
                 size="sm"
                 disabled={!write('confirm') || busy}
@@ -388,6 +393,7 @@ function FilteredStatusForm({
             </li>
           </ul>
           <Button
+            className="ui-control-sm"
             type="button"
             variant="outline"
             size="sm"
@@ -424,6 +430,7 @@ function FilteredStatusForm({
               </ol>
               {result.page.next ? (
                 <Button
+                  className="ui-control-sm"
                   type="button"
                   size="sm"
                   variant="outline"

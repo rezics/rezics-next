@@ -50,11 +50,11 @@ import {
   type GuidePageRead,
 } from './definition-guide';
 
-const actionClassName = 'h-auto min-h-11 min-w-11 max-w-full whitespace-normal';
+const actionClassName = 'ui-control';
 const recoveryClassName = 'rounded-sm focus:outline-2 focus:outline-offset-4 focus:outline-ring';
 const linkClassName = buttonVariants({
   variant: 'link',
-  className: 'h-auto min-h-11 min-w-11 max-w-full justify-start whitespace-normal text-start',
+  className: 'ui-control justify-start text-start',
 });
 const summaryClassName = 'min-h-11 min-w-11 max-w-full content-center whitespace-normal';
 
@@ -575,7 +575,6 @@ function GuideFields({
             <Input
               id={inputId}
               type="search"
-              className="min-h-11"
               value={filter}
               onChange={(event) => setFilter(event.target.value)}
             />
@@ -922,7 +921,6 @@ function ActiveGuide({
             <FieldLabel htmlFor={prefixId}>{m.guide_prefix_label({}, o)}</FieldLabel>
             <Input
               id={prefixId}
-              className="min-h-11"
               maxLength={512}
               value={search.draft}
               placeholder={m.guide_prefix_placeholder({}, o)}
@@ -938,7 +936,7 @@ function ActiveGuide({
             <FieldLabel htmlFor={exactId}>{m.guide_exact_id_label({}, o)}</FieldLabel>
             <Input
               id={exactId}
-              className="min-h-11 font-mono text-sm"
+              className="font-mono text-sm"
               required
               maxLength={guideIdentifierLimit}
               value={searchExactDraft}
@@ -1371,7 +1369,7 @@ export function DefinitionGuideContent({
                 }
               >
                 <SelectTrigger
-                  className="min-h-11 w-full min-w-0 max-w-full whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:min-w-0"
+                  className="w-full min-w-0 max-w-full whitespace-normal data-[size=default]:h-auto *:data-[slot=select-value]:line-clamp-none *:data-[slot=select-value]:min-w-0"
                   id={typeId}
                   aria-describedby={type ? `${typeId}-meaning` : undefined}
                 >

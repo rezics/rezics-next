@@ -124,7 +124,7 @@ function GeographyRoute() {
       <PageHeading id="geography-access-heading">{m.geography_title()}</PageHeading>
       <p role="status">{message}</p>
       {observation && (isChecking || admission.state !== 'unknown') && (
-        <Button type="button" variant="outline" disabled={pending} onClick={() => void checkAccess()}>
+        <Button className="ui-control" type="button" variant="outline" disabled={pending} onClick={() => void checkAccess()}>
           {m.geography_check_access()}
         </Button>
       )}

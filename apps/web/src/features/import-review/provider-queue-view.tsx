@@ -152,13 +152,13 @@ export function ProviderQueue({
   };
   const loadedCurrent = useMemo(() => () => visit.live() && active.current === load?.id, [visit, load?.id]);
   return (
-    <section className="@container/queue mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-5 wrap-anywhere [&_button:not([role=checkbox])]:h-auto [&_button:not([role=checkbox])]:min-h-10 [&_button:not([role=checkbox])]:max-w-full [&_button:not([role=checkbox])]:whitespace-normal">
+    <section className="@container/queue mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-5 wrap-anywhere">
       <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
         <PageHeading>{m.prq_title()}</PageHeading>
         {personReviewHref && (
           <a
             href={personReviewHref}
-            className="inline-flex min-h-11 items-center text-sm font-medium underline underline-offset-4"
+            className="inline-flex ui-touch-target min-h-9 items-center text-sm font-medium underline underline-offset-4"
           >
             {m.person_review_title({}, { locale })}
           </a>
@@ -282,7 +282,7 @@ export function ProviderQueue({
               }}
             />
             <div className="col-span-full flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
-              <Button type="submit" disabled={!choice || changingContext}>
+              <Button className="ui-control" type="submit" disabled={!choice || changingContext}>
                 {m.prq_load()}
               </Button>
             </div>
@@ -670,6 +670,7 @@ function ProviderQueueResults({
               <>
                 {page.state === 'unavailable' && (
                   <Button
+                    className="ui-control"
                     type="button"
                     disabled={busy || custodyLocked || actionHeld || !canWrite}
                     onClick={() => void prepare()}
@@ -679,6 +680,7 @@ function ProviderQueueResults({
                 )}
                 {canRetry && (
                   <Button
+                    className="ui-control"
                     type="button"
                     variant="outline"
                     disabled={busy || custodyLocked || actionHeld}
@@ -693,6 +695,7 @@ function ProviderQueueResults({
                 )}
                 {page.state === 'invalid' && (
                   <Button
+                    className="ui-control"
                     type="button"
                     variant="outline"
                     disabled={busy || custodyLocked || actionHeld}
@@ -703,6 +706,7 @@ function ProviderQueueResults({
                 )}
                 {history.index > 0 && (
                   <Button
+                    className="ui-control"
                     type="button"
                     variant="outline"
                     disabled={busy || custodyLocked || actionHeld}
@@ -713,6 +717,7 @@ function ProviderQueueResults({
                 )}
                 {page.state === 'idle' && (
                   <Button
+                    className="ui-control"
                     type="button"
                     variant="outline"
                     disabled={busy || custodyLocked || actionHeld}
@@ -730,6 +735,7 @@ function ProviderQueueResults({
           <div className="flex flex-wrap gap-2">
             {(page.page.candidates.length > 0 || providerQueueCursor(history) !== undefined) && (
               <Button
+                className="ui-control"
                 type="button"
                 variant="outline"
                 disabled={busy || custodyLocked || actionHeld}
@@ -739,12 +745,13 @@ function ProviderQueueResults({
               </Button>
             )}
             {(!page.page.candidates.length || providerQueueCursor(history) !== undefined || returnCandidate) && (
-              <Button type="button" variant="ghost" disabled={busy || custodyLocked || actionHeld} onClick={startOver}>
+              <Button className="ui-control" type="button" variant="ghost" disabled={busy || custodyLocked || actionHeld} onClick={startOver}>
                 {page.page.candidates.length ? m.prq_start_over() : m.prq_refresh()}
               </Button>
             )}
             {history.index > 0 && (
               <Button
+                className="ui-control"
                 type="button"
                 variant="outline"
                 disabled={busy || custodyLocked || actionHeld}
@@ -754,7 +761,7 @@ function ProviderQueueResults({
               </Button>
             )}
             {page.page.next && (
-              <Button type="button" variant="outline" disabled={busy || custodyLocked || actionHeld} onClick={nextPage}>
+              <Button className="ui-control" type="button" variant="outline" disabled={busy || custodyLocked || actionHeld} onClick={nextPage}>
                 {m.prq_next()}
               </Button>
             )}
@@ -764,7 +771,7 @@ function ProviderQueueResults({
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
               <p role="status">{returned ? m.prq_return_found() : m.prq_return_moved()}</p>
               {returned && (
-                <Button type="button" variant="link" onClick={() => jumpTo(returned)}>
+                <Button className="ui-control" type="button" variant="link" onClick={() => jumpTo(returned)}>
                   {m.wikiqueue_returned()}
                 </Button>
               )}
@@ -847,7 +854,7 @@ function ProviderQueueResults({
               </strong>
               {!locked && browsing && (
                 <Link
-                  className="inline-flex min-h-11 max-w-full items-center gap-1 rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                  className="inline-flex ui-touch-target min-h-9 max-w-full items-center gap-1 rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
                   to={href as never}
                   onClick={(event) => {
                     if (!canBrowse()) {
@@ -870,6 +877,7 @@ function ProviderQueueResults({
               )}
               {showJump && (
                 <Button
+                  className="ui-control"
                   type="button"
                   variant="ghost"
                   onClick={() => {
@@ -959,7 +967,7 @@ export function ProviderQueueView({
           role="alert"
           title={providerOutcomeText(current, locale)}
           actions={
-            <Button variant="outline" disabled={busy} onClick={() => void retry()}>
+            <Button className="ui-control" variant="outline" disabled={busy} onClick={() => void retry()}>
               {m.provider_refresh({}, o)}
             </Button>
           }

@@ -19,7 +19,7 @@ import {
   insightLink,
 } from './panels';
 
-const control = 'h-auto min-h-11 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const control = 'ui-control';
 
 export function ReadingInsightsView({
   year,
@@ -95,7 +95,7 @@ export function ReadingInsightsView({
             onChange={(event) => setDraft(event.target.value)}
             aria-invalid={invalid || state.kind === 'invalid'}
             aria-describedby={invalid || state.kind === 'invalid' ? 'insights-year-error' : undefined}
-            className="min-h-11 w-24"
+            className="w-24"
           />
         </div>
         <Button type="submit" className={control}>

@@ -10,7 +10,7 @@ export function LibraryReturnLink() {
       href={localizeHref(canOpenLibrary ? '/library' : '/')}
       className={buttonVariants({
         variant: 'link',
-        className: 'h-auto min-h-11 min-w-11 max-w-full shrink whitespace-normal [overflow-wrap:anywhere]',
+        className: 'ui-control shrink',
       })}
     >
       {canOpenLibrary ? m.library_export_return_library() : m.status_home()}

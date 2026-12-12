@@ -110,7 +110,7 @@ function ChatTimeline(props: TimelineProps) {
         role="alert"
         actions={
           onRetryHistory ? (
-            <Button type="button" variant="outline" onClick={onRetryHistory}>
+            <Button className="ui-control" type="button" variant="outline" onClick={onRetryHistory}>
               {copy.retryHistory}
             </Button>
           ) : null
@@ -175,7 +175,7 @@ function LoadedHistory({
               type="button"
               variant="ghost"
               size="sm"
-              className="h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11"
+              className="ui-control-sm"
               aria-disabled={loadingOlder}
               onClick={() => {
                 if (!loadingOlder) onLoadOlder();
@@ -292,7 +292,7 @@ function LoadedHistory({
                             type="button"
                             variant="ghost"
                             size="sm"
-                            className="pointer-coarse:min-h-11"
+                            className="ui-control-sm"
                             onClick={() => onRetryMessage(message.clientMessageId)}
                           >
                             {copy.retryMessage}
@@ -305,7 +305,7 @@ function LoadedHistory({
               ))}
             </MessageScrollerContent>
           </MessageScrollerViewport>
-          <MessageScrollerButton size="icon" className="pointer-coarse:size-11">
+          <MessageScrollerButton size="icon" className="ui-touch-target">
             <ArrowDown aria-hidden="true" />
             <span className="sr-only">{copy.jumpToLatest}</span>
           </MessageScrollerButton>
@@ -404,7 +404,7 @@ export function MessagingComposer({
         disabled={disabled}
       >
         <InputGroupAddon align="inline-end" className="self-end pe-1 ps-0 pb-1">
-          <Button type="submit" className="min-h-11" aria-keyshortcuts="Control+Enter Meta+Enter" disabled={!canSend}>
+          <Button type="submit" className="ui-control" aria-keyshortcuts="Control+Enter Meta+Enter" disabled={!canSend}>
             <Send data-icon="inline-start" aria-hidden="true" className="rtl:-scale-x-100" />
             <span className="max-sm:sr-only">{copy.send}</span>
           </Button>

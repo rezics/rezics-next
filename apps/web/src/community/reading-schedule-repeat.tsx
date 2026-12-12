@@ -45,7 +45,7 @@ export function RepeatMeetings(props: Props) {
       <Button
         type="button"
         variant="outline"
-        className="h-auto min-h-11 max-w-full whitespace-normal"
+        className="ui-control"
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen(!open)}
@@ -116,7 +116,7 @@ function RepeatPreview({ locale, date, editionId, rows, remaining, onAdd }: Prop
       </div>
       <Button
         type="button"
-        className="h-auto min-h-11 max-w-full whitespace-normal"
+        className="ui-control"
         disabled={dates.length !== count}
         onClick={() => {
           if (dates.length === count) onAdd(dates);

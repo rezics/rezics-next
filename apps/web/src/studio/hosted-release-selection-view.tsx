@@ -10,7 +10,7 @@ import { hostedOwnerBookHref } from './hosted-inventory';
 import type { HostedReleasePreparationVisit, ReleaseState } from './hosted-release-preparation';
 import { releaseSelectionCopy } from './hosted-release-selection-copy';
 
-const control = 'h-auto min-h-7 max-w-full whitespace-normal text-start';
+const control = 'ui-control text-start';
 const valueStyle = 'min-w-0 break-all font-mono text-sm';
 
 function firstDestinationIssue(items: HostedOutlineWindowPage['items']) {

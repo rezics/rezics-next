@@ -7,7 +7,7 @@ import { m } from '../paraglide/messages.js';
 import { usePreviews } from '../threads/subject-boards/preview-scope';
 import { atlasHref, type Remote } from './api';
 
-export const control = 'h-auto min-h-9 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11';
+export const control = 'ui-control';
 export const link = 'text-sm underline underline-offset-4 wrap-anywhere';
 
 type Status = Remote<unknown>['status'];
@@ -50,7 +50,7 @@ export function AtlasSubject({ id, href }: { id: string; href?: string }) {
   const record = batch.get(id);
   if (batch.error(id))
     return (
-      <Button type="button" size="sm" variant="outline" className={control} onClick={batch.retry}>
+      <Button type="button" size="sm" variant="outline" className="ui-control-sm" onClick={batch.retry}>
         {m.board_directory_retry()}
       </Button>
     );

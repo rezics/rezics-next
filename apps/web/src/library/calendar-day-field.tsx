@@ -201,6 +201,7 @@ function DayGrid({
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <Button
+          className="ui-touch-target"
           type="button"
           size="icon-sm"
           variant="ghost"
@@ -214,6 +215,7 @@ function DayGrid({
           {caption}
         </p>
         <Button
+          className="ui-touch-target"
           type="button"
           size="icon-sm"
           variant="ghost"
@@ -325,7 +327,7 @@ export function CalendarDayField({
               type="button"
               id={id}
               variant="outline"
-              className="w-full max-w-full min-w-0 justify-start font-normal"
+              className="ui-control w-full min-w-0 justify-start font-normal"
               aria-label={label}
               aria-describedby={describedBy}
               aria-expanded={isOpen}

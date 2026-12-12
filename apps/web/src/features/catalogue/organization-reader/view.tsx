@@ -33,7 +33,7 @@ import { OverviewSection } from '../../pages/overview-section';
 
 const outlineControl = cn(
   buttonVariants({ variant: 'outline' }),
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
+  'ui-control justify-start text-start',
 );
 
 type Selection = {
@@ -286,7 +286,7 @@ export function OrganizationReader({
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto min-h-11 whitespace-normal"
+                className="ui-control"
                 onClick={() => {
                   if (!episode.current()) return;
                   setChanged(false);
@@ -418,7 +418,7 @@ function Inspection({
       <div className="space-y-3 border-t pt-3">
         <p className="text-sm leading-relaxed text-muted-foreground">{m.organization_reader_navigation({}, o)}</p>
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <Button type="button" variant="outline" className="h-auto min-h-11 whitespace-normal" onClick={close}>
+          <Button type="button" variant="outline" className="ui-control" onClick={close}>
             {m.organization_reader_return({}, o)}
           </Button>
           <Link href={correction} className={control}>
@@ -638,7 +638,7 @@ function OrganizationFacts({
               <Button
                 type="button"
                 variant="link"
-                className="h-auto min-h-11 max-w-full justify-start whitespace-normal px-0 text-start underline decoration-border underline-offset-4 [overflow-wrap:anywhere]"
+                className="ui-control justify-start px-0 text-start underline decoration-border underline-offset-4"
                 onClick={(event) => (inspecting ? close() : open(fact, event))}
                 aria-expanded={inspecting}
                 data-organization-property={field.id}

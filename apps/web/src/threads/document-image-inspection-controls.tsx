@@ -26,6 +26,7 @@ export function DocumentImageInspectionControls({
         className="flex flex-wrap items-center gap-2"
       >
         <Button
+          className="ui-control-sm"
           type="button"
           size="sm"
           variant={mode === 'fit' ? 'default' : 'outline'}
@@ -35,6 +36,7 @@ export function DocumentImageInspectionControls({
           {m.document_image_inspection_fit({}, options)}
         </Button>
         <Button
+          className="ui-control-sm"
           type="button"
           size="sm"
           variant={mode === 'actual' ? 'default' : 'outline'}

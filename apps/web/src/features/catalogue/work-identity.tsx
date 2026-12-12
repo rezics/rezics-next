@@ -12,7 +12,7 @@ import { correctionProposalAvailability } from './statement-editor';
 import type { FactsCurrent } from './subject-facts';
 
 export const workLink =
-  'inline-flex min-h-11 min-w-11 md:pointer-fine:min-h-8 md:pointer-fine:min-w-0 max-w-full items-center text-start whitespace-normal underline decoration-border underline-offset-4 wrap-anywhere hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'inline-flex ui-touch-target min-h-9 max-w-full items-center text-start whitespace-normal underline decoration-border underline-offset-4 wrap-anywhere hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 
 /** Render only the caller's current released identity. Recovery holders never supply this summary. */
 export function WorkIdentity({

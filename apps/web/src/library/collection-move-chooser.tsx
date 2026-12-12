@@ -21,10 +21,10 @@ import type { CollectionMoveAnchor, CollectionMoveChoice } from './collection-pl
 
 export type { CollectionMoveAnchor, CollectionMoveChoice };
 
-const controlClass = 'h-auto min-h-7 max-w-full whitespace-normal break-words text-start [overflow-wrap:anywhere]';
+const controlClass = 'ui-control text-start';
 const linkClass = cn(
   buttonVariants({ variant: 'link' }),
-  'h-auto min-h-7 max-w-full whitespace-normal break-words [overflow-wrap:anywhere]',
+  'ui-control',
 );
 
 type ReadAttempt =

@@ -723,6 +723,7 @@ function StudioWorkbenchVisit({
         <div className="studio-header-actions">
           {input.canCreateDraft && canvas !== 'create' ? (
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               disabled={blocked && !nativeCreationPending}
@@ -735,7 +736,7 @@ function StudioWorkbenchVisit({
             <Button
               type="button"
               variant="ghost"
-              className="h-auto whitespace-normal"
+              className="ui-control"
               disabled={startingBook}
               onClick={returnToDocument}
             >
@@ -744,6 +745,7 @@ function StudioWorkbenchVisit({
           ) : null}
           {organization.draft ? (
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               aria-pressed={canvas === 'organize'}
@@ -771,6 +773,7 @@ function StudioWorkbenchVisit({
             {pendingLanguage ? (
               canvas !== 'organize' ? (
                 <Button
+                  className="ui-control"
                   type="button"
                   variant="outline"
                   disabled={Boolean(state.operation)}
@@ -781,6 +784,7 @@ function StudioWorkbenchVisit({
               ) : null
             ) : unresolved && !(creatingNative && nativeCreationPending) ? (
               <Button
+                className="ui-control"
                 type="button"
                 variant="outline"
                 disabled={Boolean(state.operation)}
@@ -790,7 +794,7 @@ function StudioWorkbenchVisit({
               </Button>
             ) : null}
             {!unresolved && state.failedDocumentCursor ? (
-              <Button type="button" variant="outline" onClick={() => void controller.retry()}>
+              <Button className="ui-control" type="button" variant="outline" onClick={() => void controller.retry()}>
                 {m.own_drafts_retry({}, { locale: getLocale() })}
               </Button>
             ) : null}
@@ -810,6 +814,7 @@ function StudioWorkbenchVisit({
           </p>
           <div className="studio-action-row">
             <Button
+              className="ui-control"
               type="button"
               variant="destructive"
               disabled={blocked || organization.pending}
@@ -818,6 +823,7 @@ function StudioWorkbenchVisit({
               {m.studio_workspace_discard_switch({}, options)}
             </Button>
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               onClick={() => {
@@ -841,6 +847,7 @@ function StudioWorkbenchVisit({
           <p>{m.studio_workspace_switch_help({}, options)}</p>
           <div className="studio-action-row">
             <Button
+              className="ui-control"
               type="button"
               disabled={
                 blocked ||
@@ -851,6 +858,7 @@ function StudioWorkbenchVisit({
               {m.studio_workspace_save_switch({}, options)}
             </Button>
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               disabled={blocked || Boolean(selected?.uploading)}
@@ -859,6 +867,7 @@ function StudioWorkbenchVisit({
               {m.studio_workspace_discard_switch({}, options)}
             </Button>
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               onClick={() => {
@@ -923,6 +932,7 @@ function StudioWorkbenchVisit({
                 ))}
               {state.documents.nextCursor ? (
                 <Button
+                  className="ui-control"
                   type="button"
                   variant="outline"
                   disabled={blocked}
@@ -948,7 +958,7 @@ function StudioWorkbenchVisit({
             aria-label={m.studio_book_organize({}, options)}
             className="studio-organization-canvas studio-stack"
           >
-            <Button type="button" variant="outline" onClick={returnToDocument}>
+            <Button className="ui-control" type="button" variant="outline" onClick={returnToDocument}>
               {copy.returnToDocument}
             </Button>
             <BookOrganizationCanvas
@@ -974,7 +984,7 @@ function StudioWorkbenchVisit({
             className="studio-creation-canvas studio-stack"
           >
             {!discussion ? (
-              <Button type="button" variant="outline" onClick={returnToDocument}>
+              <Button className="ui-control" type="button" variant="outline" onClick={returnToDocument}>
                 {copy.returnToDocument}
               </Button>
             ) : null}
@@ -1046,6 +1056,7 @@ function StudioWorkbenchVisit({
                   <div className="studio-action-row" role="group" aria-label={m.studio_workspace_views({}, options)}>
                     {!historyOpen ? (
                       <Button
+                        className="ui-control"
                         key="preview"
                         type="button"
                         variant="outline"
@@ -1059,6 +1070,7 @@ function StudioWorkbenchVisit({
                       </Button>
                     ) : null}
                     <Button
+                      className="ui-control"
                       key="history"
                       type="button"
                       variant="ghost"
@@ -1076,6 +1088,7 @@ function StudioWorkbenchVisit({
                   </div>
                   {conflictKey ? (
                     <Button
+                      className="ui-control"
                       ref={conflictButton}
                       type="button"
                       variant="outline"
@@ -1086,6 +1099,7 @@ function StudioWorkbenchVisit({
                     </Button>
                   ) : null}
                   <Button
+                    className="ui-control"
                     type="button"
                     disabled={
                       !selected.source.permissions.edit ||
@@ -1160,6 +1174,7 @@ function StudioWorkbenchVisit({
                 {draftDeviceIdentity && editPosition.hasPosition ? (
                   <div className="studio-action-row">
                     <Button
+                      className="ui-control-sm"
                       type="button"
                       size="sm"
                       variant="outline"
@@ -1289,6 +1304,7 @@ function StudioWorkbenchVisit({
                       <>
                         <p>{m.studio_workspace_discard_prompt({}, options)}</p>
                         <Button
+                          className="ui-control"
                           type="button"
                           variant="destructive"
                           disabled={blocked || selected.uploading}
@@ -1299,12 +1315,13 @@ function StudioWorkbenchVisit({
                         >
                           {m.studio_workspace_discard({}, options)}
                         </Button>
-                        <Button type="button" variant="outline" onClick={() => setDiscard(false)}>
+                        <Button className="ui-control" type="button" variant="outline" onClick={() => setDiscard(false)}>
                           {m.studio_workspace_keep_changes({}, options)}
                         </Button>
                       </>
                     ) : (
                       <Button
+                        className="ui-control"
                         type="button"
                         variant="outline"
                         disabled={blocked || !selected.dirty || selected.uploading}
@@ -1314,6 +1331,7 @@ function StudioWorkbenchVisit({
                       </Button>
                     )}
                     <Button
+                      className="ui-control"
                       type="button"
                       variant="outline"
                       disabled={blocked || selected.dirty || selected.snapshotPending || selected.uploading}
@@ -1578,7 +1596,7 @@ function NewDraft({
           setForm(next);
         }}
       />
-      <Button type="submit" disabled={disabled || pending || !form.title.trim()}>
+      <Button className="ui-control" type="submit" disabled={disabled || pending || !form.title.trim()}>
         {m.studio_workspace_create({}, options)}
       </Button>
       {disabled ? <p className="studio-help">{m.studio_workspace_create_wait({}, options)}</p> : null}

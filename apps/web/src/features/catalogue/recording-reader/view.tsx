@@ -19,17 +19,17 @@ import { useRecordingFactSelection } from './review/selection';
 
 const actionClass = cn(
   buttonVariants({ variant: 'link' }),
-  'h-auto min-h-11 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
+  'ui-control justify-start text-start',
   'underline',
 );
 const buttonActionClass = cn(
   buttonVariants({ variant: 'outline' }),
-  'h-auto min-h-11 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
+  'ui-control justify-start text-start',
   'justify-center',
 );
 const navigationActionClass = cn(
   buttonVariants({ variant: 'outline' }),
-  'h-auto min-h-11 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
+  'ui-control justify-start text-start',
   'w-full justify-center sm:w-auto sm:justify-start',
 );
 
@@ -303,7 +303,7 @@ function FactInspection({
         <button
           type="button"
           aria-label={m.recording_reader_close_inspection({}, options(locale))}
-          className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'size-11 shrink-0')}
+          className={cn(buttonVariants({ variant: 'ghost', size: 'icon' }), 'ui-touch-target shrink-0')}
           onClick={onClose}
         >
           <X aria-hidden="true" />

@@ -251,7 +251,7 @@ export function SetupContextPickerField({ picker, disabled }: { picker: SetupCon
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-7 max-w-full text-start whitespace-normal"
+              className="ui-control text-start"
               aria-describedby={`${id}-current-reading`}
               disabled={disabled || current.phase === 'loading'}
               onClick={() => void picker.retryCurrent(current.id, currentVersion)}
@@ -262,7 +262,7 @@ export function SetupContextPickerField({ picker, disabled }: { picker: SetupCon
               <Button
                 type="button"
                 variant="ghost"
-                className="h-auto min-h-7 max-w-full text-start whitespace-normal"
+                className="ui-control text-start"
                 aria-describedby={`${id}-current-reading`}
                 disabled={disabled}
                 onClick={(event) =>
@@ -301,7 +301,7 @@ export function SetupContextPickerField({ picker, disabled }: { picker: SetupCon
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto min-h-7 max-w-full text-start whitespace-normal"
+                className="ui-control text-start"
                 aria-describedby={`${id}-selected-label ${id}-selected-description`}
                 disabled={disabled}
                 onClick={(event) =>
@@ -316,7 +316,7 @@ export function SetupContextPickerField({ picker, disabled }: { picker: SetupCon
             <Button
               type="button"
               variant="ghost"
-              className="h-auto min-h-7 max-w-full text-start whitespace-normal"
+              className="ui-control text-start"
               aria-describedby={`${id}-selected-label ${id}-selected-description`}
               disabled={disabled}
               onClick={(event) =>
@@ -393,7 +393,7 @@ export function SetupContextPickerField({ picker, disabled }: { picker: SetupCon
                             }),
                           )
                         }
-                        className="h-auto min-h-7 w-full max-w-full flex-col items-start gap-1 whitespace-normal text-start"
+                        className="ui-control w-full flex-col items-start gap-1 text-start"
                       >
                         <span className="min-w-0 max-w-full text-sm font-medium leading-relaxed">
                           <bdi>{choice.label}</bdi>
@@ -412,7 +412,7 @@ export function SetupContextPickerField({ picker, disabled }: { picker: SetupCon
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-auto min-h-7 max-w-full text-start whitespace-normal"
+                  className="ui-control text-start"
                   disabled={disabled}
                   aria-describedby={`${id}-results-reading`}
                   onClick={(event) =>
@@ -440,7 +440,7 @@ export function SetupContextPickerField({ picker, disabled }: { picker: SetupCon
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-auto min-h-7 max-w-full text-start whitespace-normal"
+                  className="ui-control text-start"
                   aria-describedby={`${id}-page-error-reading`}
                   disabled={disabled}
                   onClick={(event) =>
@@ -459,7 +459,7 @@ export function SetupContextPickerField({ picker, disabled }: { picker: SetupCon
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-auto min-h-7 max-w-full text-start whitespace-normal"
+                    className="ui-control text-start"
                     aria-describedby={`${id}-page-error-reading`}
                     disabled={disabled}
                     onClick={(event) =>
@@ -521,7 +521,7 @@ export function SetupContextPickerField({ picker, disabled }: { picker: SetupCon
             <Button
               type="button"
               variant="outline"
-              className="h-auto min-h-7 max-w-full text-start whitespace-normal"
+              className="ui-control text-start"
               aria-describedby={`${id}-reference-hint`}
               disabled={
                 disabled ||

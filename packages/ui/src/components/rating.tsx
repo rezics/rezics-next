@@ -383,7 +383,7 @@ export function RatingSummary(props: RatingSummaryProps) {
           {others.length > visible ? (
             <Button
               aria-expanded={expanded}
-              className="w-fit"
+              className="ui-control-sm w-fit"
               onClick={() => setExpanded((open) => !open)}
               size="sm"
               variant="link"
@@ -650,7 +650,7 @@ export function RatingInput(props: RatingInputProps) {
           <span className="font-medium text-sm" id={`${id}-label`}>
             {labels.label}
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 wrap-anywhere">
             <output
               aria-live="polite"
               className={cn(
@@ -663,6 +663,7 @@ export function RatingInput(props: RatingInputProps) {
               {text}
             </output>
             <Button
+              className="ui-control-sm"
               disabled={props.disabled || units === null}
               onClick={() => clear(visit)}
               size="sm"

@@ -4,8 +4,8 @@ import { m } from '../../paraglide/messages.js';
 import type { locales } from '../../paraglide/runtime.js';
 
 export const taskLink =
-  'inline-flex min-h-11 items-center text-primary underline underline-offset-4 focus-visible:outline-2';
-const button = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere aria-disabled:opacity-60';
+  'inline-flex ui-touch-target min-h-9 items-center text-primary underline underline-offset-4 focus-visible:outline-2';
+const button = 'ui-control-sm aria-disabled:opacity-60';
 
 export type EncyclopediaSelection = {
   id: string | undefined;
@@ -114,7 +114,7 @@ export function EncyclopediaTasks<T extends { state: 'ready' }>({
         <Button
           type="button"
           variant="outline"
-          className={button}
+          className="ui-control aria-disabled:opacity-60"
           disabled={full}
           focusableWhenDisabled
           onClick={(event) => {

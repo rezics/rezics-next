@@ -35,7 +35,7 @@ export function CommunitySectionNavigation({
             variant="outline"
             size="sm"
             aria-controls={id}
-            className="h-auto min-h-6 max-w-full whitespace-normal text-start pointer-coarse:min-h-11"
+            className="ui-control-sm text-start"
             onClick={() => {
               if (!current()) return;
               const region = pageRoot.current?.querySelector<HTMLElement>(`[id="${id}"]`);

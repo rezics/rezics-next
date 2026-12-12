@@ -81,31 +81,31 @@ export function MyRealmsLeaveReview({
       ) : null}
       {review.phase === 'review' ? (
         <div className="flex min-w-0 flex-wrap gap-2">
-          <Button type="button" variant="destructive" disabled={!controller.ready} onClick={controller.confirm}>
+          <Button className="ui-control" type="button" variant="destructive" disabled={!controller.ready} onClick={controller.confirm}>
             {m.my_realms_leave_confirm_button()}
           </Button>
-          <Button type="button" variant="outline" onClick={() => dismiss(controller.cancel)}>
+          <Button className="ui-control" type="button" variant="outline" onClick={() => dismiss(controller.cancel)}>
             {m.action_cancel()}
           </Button>
         </div>
       ) : null}
       {review.phase === 'uncertain' && review.retryAllowed ? (
         <div className="flex min-w-0 flex-wrap gap-2">
-          <Button type="button" disabled={!controller.ready} onClick={controller.retry}>
+          <Button className="ui-control" type="button" disabled={!controller.ready} onClick={controller.retry}>
             {m.realm_leave_retry_same()}
           </Button>
-          <Button type="button" variant="outline" onClick={() => dismiss(controller.discard)}>
+          <Button className="ui-control" type="button" variant="outline" onClick={() => dismiss(controller.discard)}>
             {m.realm_membership_command_discard()}
           </Button>
         </div>
       ) : null}
       {review.phase === 'pending' ? (
-        <Button type="button" variant="outline" disabled={!controller.ready} onClick={controller.refresh}>
+        <Button className="ui-control" type="button" variant="outline" disabled={!controller.ready} onClick={controller.refresh}>
           {m.realm_membership_retry()}
         </Button>
       ) : null}
       {review.phase === 'blocked' || review.phase === 'refused' ? (
-        <Button type="button" variant="outline" onClick={() => dismiss(controller.discard)}>
+        <Button className="ui-control" type="button" variant="outline" onClick={() => dismiss(controller.discard)}>
           {m.realm_membership_command_discard()}
         </Button>
       ) : null}

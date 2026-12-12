@@ -134,7 +134,7 @@ export function AchievementNoticeProofPage({
         </p>
       )}
       {result.state === 'unavailable' && retry && (
-        <Button type="button" className="min-h-11 justify-self-start" variant="outline" onClick={retry}>
+        <Button type="button" className="ui-control justify-self-start" variant="outline" onClick={retry}>
           {m.sources_retry()}
         </Button>
       )}

@@ -1,8 +1,9 @@
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Menu } from '@rezics/ui/menu';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { cn } from '@rezics/ui/utils';
-import { Check, Globe, Monitor, Moon, Sun } from 'lucide-react';
+import { Check, ChevronDown, Globe, Monitor, Moon, Sun } from 'lucide-react';
 import { getLocale, locales, setLocale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
 import { useShellStyleNonce } from './csp-rendering/style-nonce';
@@ -105,6 +106,7 @@ export function ThemeControl({ menu = false }: { menu?: boolean } = {}) {
   const { hydrated, theme, setTheme, contrast, setContrast } = useAppearancePreferences();
   const icons = { system: Monitor, light: Sun, dark: Moon };
   const Icon = icons[theme ?? 'system'];
+  const label = m.shell_theme();
   const choose = (value: string) => {
     const next = value as Exclude<typeof theme, null>;
     setTheme(next);
@@ -122,11 +124,11 @@ export function ThemeControl({ menu = false }: { menu?: boolean } = {}) {
   return (
     <Menu
       closeOnNavigation={menu}
-      title={m.shell_theme()}
+      title={label}
       entries={[
         {
           type: 'radio',
-          label: m.shell_theme(),
+          label,
           value: theme ?? 'system',
           options: [
             { value: 'system', label: m.shell_theme_system() },
@@ -155,17 +157,23 @@ export function ThemeControl({ menu = false }: { menu?: boolean } = {}) {
         },
       ]}
       trigger={
-        <Button
-          variant="ghost"
-          size={menu ? 'default' : 'icon'}
-          className={menu ? 'min-h-9 w-full justify-start px-2' : ''}
-          disabled={!hydrated}
-          aria-label={m.shell_theme()}
-          title={m.shell_theme()}
-        >
-          <Icon aria-hidden="true" />
-          {menu && m.shell_theme()}
-        </Button>
+        menu ? (
+          <button type="button" className="ui-menu-row" disabled={!hydrated}>
+            <Icon aria-hidden="true" />
+            {label}
+          </button>
+        ) : (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="ui-touch-target"
+            disabled={!hydrated}
+            aria-label={label}
+            title={label}
+          >
+            <Icon aria-hidden="true" />
+          </Button>
+        )
       }
     />
   );
@@ -273,6 +281,18 @@ export function LanguageControl({ menu = false }: { menu?: boolean } = {}) {
   };
 
   const pendingLocale = status?.kind === 'pending' ? status.locale : null;
+  const label = m.shell_language({}, { locale });
+  const name = `${label}: ${names[locale]}`;
+  const triggerProps = {
+    'aria-label': name,
+    title: name,
+    disabled: !hydrated || pendingLocale !== null,
+  };
+  const language = (
+    <span lang={locale} className={cn('min-w-0 text-start', menu && 'ms-auto text-muted-foreground')}>
+      {names[locale]}
+    </span>
+  );
   const fallbackNote = destinations.every((destination) => destination.kind === 'home')
     ? m.shell_language_page_fallback({}, { locale })
     : null;
@@ -281,11 +301,11 @@ export function LanguageControl({ menu = false }: { menu?: boolean } = {}) {
       <div data-language-js className="contents">
         <Menu
           closeOnNavigation={menu}
-          title={m.shell_language({}, { locale })}
+          title={label}
           entries={[
             {
               type: 'radio',
-              label: m.shell_language({}, { locale }),
+              label,
               value: locale,
               options: destinations.map(({ locale }) => ({
                 value: locale,
@@ -296,22 +316,18 @@ export function LanguageControl({ menu = false }: { menu?: boolean } = {}) {
             },
           ]}
           trigger={
-            <Button
-              className={cn(
-                'h-auto whitespace-normal break-words',
-                menu ? 'min-h-9 w-full justify-start px-2' : 'min-h-7 max-w-36',
-              )}
-              variant="ghost"
-              disabled={!hydrated || pendingLocale !== null}
-              aria-label={`${m.shell_language({}, { locale })}: ${names[locale]}`}
-              title={`${m.shell_language({}, { locale })}: ${names[locale]}`}
-            >
-              <Globe aria-hidden="true" />
-              {menu && m.shell_language({}, { locale })}
-              <span lang={locale} className={cn('min-w-0 text-start', menu && 'ms-auto text-muted-foreground')}>
-                {names[locale]}
-              </span>
-            </Button>
+            menu ? (
+              <button type="button" className="ui-menu-row" {...triggerProps}>
+                <Globe aria-hidden="true" />
+                {label}
+                {language}
+              </button>
+            ) : (
+              <Button variant="ghost" className="ui-control max-w-36" {...triggerProps}>
+                <Globe aria-hidden="true" />
+                {language}
+              </Button>
+            )
           }
         />
         {fallbackNote ? (
@@ -334,22 +350,23 @@ export function LanguageControl({ menu = false }: { menu?: boolean } = {}) {
         </p>
       ) : null}
       <noscript>
-        <details>
-          <summary className="min-h-7 cursor-pointer rounded-md border border-border px-2 py-0.5 text-xs">
-            {m.shell_language({}, { locale })}: {names[locale]}
-          </summary>
+        <details className="group/language">
+          <NativeDisclosureSummary className="ui-menu-row">
+            {name}
+            <ChevronDown aria-hidden="true" className="ms-auto group-open/language:rotate-180" />
+          </NativeDisclosureSummary>
           {fallbackNote ? <p className="max-w-64 break-words p-2 text-sm">{fallbackNote}</p> : null}
-          <div className="absolute z-50 grid max-w-64 rounded-xl bg-popover p-2">
+          <div className="ui-menu-list absolute z-50 grid max-w-64 rounded-2xl bg-popover p-1">
             {destinations.map((destination) => (
               <a
                 key={destination.locale}
                 lang={destination.locale}
                 href={destination.href}
                 aria-current={destination.locale === locale ? 'true' : undefined}
-                className="flex min-h-7 items-center justify-between gap-3 break-words rounded-md px-2 py-0.5 text-xs hover:bg-accent"
+                className="ui-menu-row"
               >
                 {names[destination.locale]}
-                {destination.locale === locale ? <Check aria-hidden className="size-3.5 shrink-0" /> : null}
+                {destination.locale === locale ? <Check aria-hidden className="ms-auto" /> : null}
               </a>
             ))}
           </div>

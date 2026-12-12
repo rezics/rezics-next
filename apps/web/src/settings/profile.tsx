@@ -137,7 +137,7 @@ export function ProfileFeedback({
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-auto min-h-11 max-w-full whitespace-normal break-words"
+                  className="ui-control"
                   disabled={!writable || busy || commandWaiting}
                   onClick={() => void editor.retry()}
                 >
@@ -147,7 +147,7 @@ export function ProfileFeedback({
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto min-h-11 max-w-full whitespace-normal break-words"
+                className="ui-control"
                 disabled={!canRead || busy || readWaiting}
                 onClick={() => void editor.reload()}
               >
@@ -157,7 +157,7 @@ export function ProfileFeedback({
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-auto min-h-11 max-w-full whitespace-normal break-words"
+                  className="ui-control"
                   disabled={!writable || busy || denied}
                   onClick={() => editor.review()}
                 >
@@ -172,7 +172,7 @@ export function ProfileFeedback({
         <Button
           type="button"
           variant="outline"
-          className="h-auto min-h-11 max-w-full whitespace-normal break-words"
+          className="ui-control"
           disabled={busy || readWaiting}
           onClick={() => void editor.reload()}
         >
@@ -357,7 +357,6 @@ export function ProfileCard({
                     <FieldLabel htmlFor={`${ids}-displayName`}>{m.settings_profile_display_name()}</FieldLabel>
                     <Input
                       id={`${ids}-displayName`}
-                      className="min-h-11"
                       ref={(control) => {
                         controls.current.displayName = control;
                       }}
@@ -463,7 +462,7 @@ export function ProfileCard({
               <div className="flex min-w-0 flex-wrap gap-2">
                 <Button
                   type="submit"
-                  className="h-auto min-h-11 max-w-full whitespace-normal break-words"
+                  className="ui-control"
                   disabled={closed || busy || uploading || !!state.attempt || commandWaiting || !canSubmitPatch}
                 >
                   {state.phase === 'saving' && state.scope === 'profile'
@@ -474,7 +473,7 @@ export function ProfileCard({
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-auto min-h-11 max-w-full whitespace-normal break-words"
+                    className="ui-control"
                     disabled={!canRead || busy || readWaiting}
                     onClick={() => void editor.reload()}
                   >

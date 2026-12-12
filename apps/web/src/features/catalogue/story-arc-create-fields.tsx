@@ -29,7 +29,7 @@ import {
 import { storyArcType } from './story-arc-profile';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 
-const action = 'h-auto min-h-7 max-w-full whitespace-normal [overflow-wrap:anywhere]';
+const action = 'ui-control';
 
 type ReuseState = {
   source: ReuseSource;

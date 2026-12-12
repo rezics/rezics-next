@@ -33,7 +33,7 @@ function Filters({ query, change }: GalleryProps & { change: Change }) {
       >
         <Input
           type="search"
-          className="w-auto min-w-32 flex-1 pointer-coarse:min-h-11"
+          className="w-auto min-w-32 flex-1"
           value={search}
           maxLength={200}
           placeholder={m.atlas_gallery_search()}
@@ -67,7 +67,7 @@ function Filters({ query, change }: GalleryProps & { change: Change }) {
             variant="ghost"
             size="icon"
             aria-label={m.library_remove()}
-            className="shrink-0 pointer-coarse:size-11"
+            className="ui-touch-target shrink-0"
             onClick={() => change(firstPage(query, search, ''))}
           >
             <X aria-hidden />

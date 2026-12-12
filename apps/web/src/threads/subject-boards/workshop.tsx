@@ -82,6 +82,7 @@ export function Workshop({
         <div className="flex flex-wrap items-center gap-2">
           <DialogTitle className="me-auto">{boardNames()[board.kind]}</DialogTitle>
           <Button
+            className="ui-touch-target"
             type="button"
             size="icon-sm"
             variant="ghost"
@@ -92,6 +93,7 @@ export function Workshop({
             <Undo2 />
           </Button>
           <Button
+            className="ui-touch-target"
             type="button"
             size="icon-sm"
             variant="ghost"
@@ -176,7 +178,7 @@ export function Workshop({
         </div>
         {error || !valid ? <p role="alert">{m.authored_preview_unavailable()}</p> : null}
         {ids.some(records.error) ? (
-          <Button type="button" variant="outline" onClick={() => records.retry()}>
+          <Button className="ui-control" type="button" variant="outline" onClick={() => records.retry()}>
             {m.document_image_retry()}
           </Button>
         ) : null}
@@ -311,7 +313,7 @@ export function Workshop({
                 }
               />
               {!valid ? <p role="alert">{m.board_preview_required()}</p> : null}
-              <Button type="button" disabled={!valid || files.busy} onClick={() => configure(null)}>
+              <Button className="ui-control" type="button" disabled={!valid || files.busy} onClick={() => configure(null)}>
                 {m.library_selection_review_close()}
               </Button>
             </DialogContent>
@@ -322,10 +324,10 @@ export function Workshop({
             <DialogContent className={panel}>
               <DialogTitle className="pe-8">{m.board_preview_discard()}</DialogTitle>
               <div className="flex justify-end gap-2">
-                <Button type="button" variant="outline" onClick={() => setDismiss(false)}>
+                <Button className="ui-control" type="button" variant="outline" onClick={() => setDismiss(false)}>
                   {m.action_cancel()}
                 </Button>
-                <Button type="button" variant="destructive" onClick={cancel}>
+                <Button className="ui-control" type="button" variant="destructive" onClick={cancel}>
                   {m.board_preview_leave()}
                 </Button>
               </div>

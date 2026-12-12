@@ -485,7 +485,7 @@ function PersonalLibraryRead({
     void query.refetch();
   };
   const retryControl = (
-    <Button type="button" variant="outline" disabled={query.isFetching} onClick={retry}>
+    <Button className="ui-control" type="button" variant="outline" disabled={query.isFetching} onClick={retry}>
       {m.library_window_retry()}
     </Button>
   );

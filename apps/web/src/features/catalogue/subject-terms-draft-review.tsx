@@ -7,8 +7,7 @@ import type { TermEdit, TermField } from './subject-terms';
 
 export type DraftDestination = { field: TermField; aliasIndex?: number };
 
-const actionClassName =
-  'h-auto min-h-8 min-w-0 max-w-full justify-start whitespace-normal text-start wrap-anywhere max-md:min-h-11 pointer-coarse:min-h-11';
+const actionClassName = 'ui-control min-w-0 justify-start text-start';
 
 export function TermsDraftReview({
   id,
@@ -71,7 +70,8 @@ export function TermsDraftReview({
                   {edit.value.split('\n').map((alias, aliasIndex) => (
                     <li key={aliasIndex} className="min-w-0 max-w-full">
                       <Button
-                        className={`${actionClassName} flex-wrap gap-x-2 rounded-md px-2`}
+                        size="sm"
+                        className="ui-control-sm min-w-0 justify-start flex-wrap gap-x-2 px-2 text-start"
                         type="button"
                         variant="ghost"
                         disabled={locked}

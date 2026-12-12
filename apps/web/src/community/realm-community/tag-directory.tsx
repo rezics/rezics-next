@@ -10,7 +10,7 @@ import { selectTag, tagsHref, type RealmTagAddress } from './tag-address';
 
 export const tagPaging = cn(
   buttonVariants({ variant: 'outline' }),
-  'h-auto min-h-11 max-w-full scroll-my-28 py-2 whitespace-normal',
+  'ui-control scroll-my-28',
 );
 
 type DirectoryProps = {
@@ -63,7 +63,7 @@ function DirectoryWindow({ page, path, address, locale, previous, current }: Dir
             disabled={!enabled || pending}
             focusableWhenDisabled={pending}
             aria-describedby={enabled ? scope : undefined}
-            className="h-auto min-h-11 max-w-full grow scroll-my-28 py-2 whitespace-normal wrap-anywhere @min-[30rem]/tags:grow-0"
+            className="ui-control grow scroll-my-28 py-2 @min-[30rem]/tags:grow-0"
           >
             <Search aria-hidden="true" className="size-4" />
             {m.rwtagfind_more()}

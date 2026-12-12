@@ -26,7 +26,7 @@ function ChangesRoute() {
     <div className="mx-auto w-full min-w-0 max-w-4xl space-y-3">
       {via && (
         <a
-          className="inline-flex min-h-11 max-w-full items-center wrap-anywhere text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+          className="inline-flex ui-control items-center text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
           href={via}
         >
           {m.release_fidelity_origin()}
@@ -36,7 +36,7 @@ function ChangesRoute() {
         <>
           <SubjectChangesPage state={{ failure: { kind: 'invalid' } }} locale={locale} currentHref={currentHref} />
           <a
-            className="inline-flex min-h-11 max-w-full items-center wrap-anywhere text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+            className="inline-flex ui-control items-center text-sm text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
             href="./changes"
           >
             {m.changes_return_to_changes()}

@@ -40,14 +40,14 @@ export type WorkCastNavigation = {
 
 const castLink = cn(
   buttonVariants({ variant: 'link' }),
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
+  'ui-control justify-start text-start',
   'underline',
 );
 
 function optionClass(selected: boolean): string {
   return cn(
     buttonVariants({ variant: selected ? 'default' : 'outline' }),
-    'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
+    'ui-control justify-start text-start',
   );
 }
 

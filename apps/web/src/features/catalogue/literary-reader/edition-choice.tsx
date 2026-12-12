@@ -193,7 +193,7 @@ function EditionColumn({
           <p role="status" className={literaryStyle.muted}>
             {m.literary_edition_compare_unavailable({}, o)}
           </p>
-          <Button variant="outline" size="sm" type="button" onClick={() => void read.refetch()}>
+          <Button className="ui-control-sm" variant="outline" size="sm" type="button" onClick={() => void read.refetch()}>
             {m.subject_section_retry({}, o)}
           </Button>
         </div>
@@ -265,6 +265,7 @@ export function EditionChoice({ rows, returnToFor, node, ...scope }: EditionChoi
         </div>
       </fieldset>
       <Button
+        className="ui-control-sm"
         type="button"
         size="sm"
         disabled={chosen.length < 2}

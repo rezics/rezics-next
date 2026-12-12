@@ -216,7 +216,7 @@ export function SubjectReviewRow({
         {profile?.follow && (
           <div
             data-slot="subject-review-profile-follow"
-            className="max-w-full shrink-0 [&_button]:min-h-11 [&_button]:min-w-28"
+            className="max-w-full shrink-0 [&_button]:min-w-28"
           >
             {profile.follow}
           </div>

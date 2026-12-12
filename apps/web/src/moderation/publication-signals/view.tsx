@@ -57,7 +57,7 @@ function SignalRow({
             </time>
           </div>
           <a
-            className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-11 whitespace-normal' })}
+            className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
             href={threadLocation(locale, { id: item.threadId }, undefined, item.postId)}
             onClick={guard}
             aria-label={m.moderation_signals_open_exact({ id: item.postId })}
@@ -139,7 +139,7 @@ export function PublicationSignalsView({
   const restartHref = localizeHref(publicationSignalsHref(placeId, undefined, queue, publicationKind));
   const first = (
     <a
-      className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-11 whitespace-normal' })}
+      className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
       href={restartHref}
       onClick={guard}
     >
@@ -171,7 +171,7 @@ export function PublicationSignalsView({
           <nav aria-label={m.moderation_filter_status()} className="flex min-w-0 flex-wrap gap-2">
             {(['pending', 'reviewed'] as const).map((tab) => {
               const label = tab === 'pending' ? m.moderation_filter_pending() : m.moderation_signals_reviewed();
-              const className = 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere';
+              const className = 'ui-control';
               return queue === tab ? (
                 <span key={tab} aria-current="page" className={buttonVariants({ variant: 'secondary', className })}>
                   {label}
@@ -216,7 +216,7 @@ export function PublicationSignalsView({
               {cursor ? first : null}
               {page.nextCursor ? (
                 <a
-                  className={buttonVariants({ variant: 'outline', className: 'h-auto min-h-11 whitespace-normal' })}
+                  className={buttonVariants({ variant: 'outline', className: 'ui-control' })}
                   href={localizeHref(publicationSignalsHref(placeId, page.nextCursor, queue, publicationKind))}
                   onClick={guard}
                 >
@@ -224,7 +224,7 @@ export function PublicationSignalsView({
                 </a>
               ) : null}
               {onRetry ? (
-                <Button type="button" variant="ghost" className="min-h-11" onClick={onRetry}>
+                <Button type="button" variant="ghost" className="ui-control" onClick={onRetry}>
                   {m.moderation_queue_refresh()}
                 </Button>
               ) : null}
@@ -239,7 +239,7 @@ export function PublicationSignalsView({
         >
           {page.state === 'stale' ? first : null}
           {page.state === 'unavailable' && onRetry ? (
-            <Button type="button" className="min-h-11" onClick={onRetry}>
+            <Button type="button" className="ui-control" onClick={onRetry}>
               {m.moderation_queue_retry()}
             </Button>
           ) : null}

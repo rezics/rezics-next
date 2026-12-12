@@ -36,10 +36,10 @@ import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 
 const textLink = cn(
   buttonVariants({ variant: 'link' }),
-  'h-auto min-h-7 max-w-full justify-start whitespace-normal py-1 text-start [overflow-wrap:anywhere]',
+  'ui-control justify-start text-start',
   'underline',
 );
-const compactWrap = 'h-auto min-h-6 max-w-full justify-start whitespace-normal text-start [overflow-wrap:anywhere]';
+const compactWrap = 'ui-control-sm justify-start text-start';
 
 function options(locale: string) {
   return { locale: locale as never };

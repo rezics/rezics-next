@@ -59,7 +59,7 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
 }) {
   const orderSelectId = useId();
   const options = messageOptions(locale);
-  const controlClass = 'h-auto min-h-7 max-w-full whitespace-normal';
+  const controlClass = 'ui-control';
   const hrefFor = (coordinate: Coordinate) =>
     navigation?.href(coordinate) ??
     publicCollectionDirectoryHref(locale, continuePublicCollectionDirectory(selection, coordinate ?? undefined));
@@ -239,7 +239,7 @@ export function PublicCollectionDiscoveryPage<Row extends { id: string }>({
             canRetry || continuation ? (
               <>
                 {canRetry ? (
-                  <Button data-slot="retry" type="button" variant="outline" disabled={retrying} onClick={onRetry}>
+                  <Button className="ui-control" data-slot="retry" type="button" variant="outline" disabled={retrying} onClick={onRetry}>
                     {m.collection_discovery_retry({}, options)}
                   </Button>
                 ) : null}

@@ -80,7 +80,7 @@ export function TemplateLaunch(props: Props) {
         size="sm"
         aria-haspopup="dialog"
         title={props.tools ? label + ' · /template' : label}
-        className="h-auto min-h-8 max-w-full whitespace-normal wrap-anywhere pointer-coarse:min-h-11"
+        className="ui-control-sm"
         onClick={() => setOpen(true)}
       >
         <BookCopyIcon aria-hidden />

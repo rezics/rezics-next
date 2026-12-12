@@ -421,7 +421,7 @@ export function ConditionEditor({
                   type="button"
                   variant="link"
                   size="sm"
-                  className="ml-2 h-auto min-h-6 whitespace-normal"
+                  className="ml-2 ui-touch-target h-auto min-h-8 whitespace-normal"
                   onClick={() => findConditionErrorTarget(root.current, issue.pointer)?.element.focus()}
                 >
                   {m.condition_error_jump_target({}, options)}

@@ -224,9 +224,6 @@ function formatAccessibleCount(locale: string, count: number): string {
 
 // Pressed text uses the official primary token. Brand red is a mark and never colors text.
 const pressedClass = 'border-primary text-primary hover:border-primary hover:text-primary';
-const touchTargetClass = 'max-sm:min-h-11 max-sm:min-w-11 pointer-coarse:min-h-11 pointer-coarse:min-w-11';
-const pillVoteButtonClass =
-  'relative rounded-full pointer-coarse:after:absolute pointer-coarse:after:-inset-y-1.5 pointer-coarse:after:inset-x-0';
 
 /**
  * Reactions on a thread or post. shadcn has no reaction cluster (it offers `toggle-group` for exclusive choices and
@@ -415,6 +412,7 @@ export const Reactions = (props: ReactionsProps) => {
   const pill = props.presentation === 'vote';
   const hasPickerKinds = kinds.some((kind) => !votes || !isVoteArrow(kind));
   const pickerSize = votes ? 'icon-sm' : 'sm';
+  const pickerClass = votes ? 'ui-touch-target' : 'ui-control-sm';
   const pickerLabel = votes ? (
     <>
       <SmilePlusIcon aria-hidden />
@@ -434,7 +432,7 @@ export const Reactions = (props: ReactionsProps) => {
     const name = count === undefined ? labels[kind] : `${labels[kind]} ${formatExactCount(props.locale, count)}`;
     const className = cn(
       buttonVariants({ variant: pressed ? 'secondary' : 'ghost', size: 'icon-sm' }),
-      pill ? pillVoteButtonClass : touchTargetClass,
+      !readOnly && 'ui-touch-target',
       pressed && pressedClass,
     );
     return readOnly ? (
@@ -451,7 +449,7 @@ export const Reactions = (props: ReactionsProps) => {
         aria-label={name}
         aria-pressed={pressed}
         data-slot="reaction-vote-button"
-        className={cn(pill ? pillVoteButtonClass : touchTargetClass, pressed && pressedClass)}
+        className={cn('ui-touch-target', pressed && pressedClass)}
         disabled={selectionDisabled || !admittedKinds(props.allowedKinds).includes(kind)}
         onClick={() => select(kind)}
         size="icon-sm"
@@ -502,7 +500,7 @@ export const Reactions = (props: ReactionsProps) => {
                 aria-label={name}
                 className={cn(
                   buttonVariants({ variant: 'outline', size: 'sm' }),
-                  touchTargetClass,
+                  'ui-control-sm',
                   pressed && pressedClass,
                   phoneHidden(kind) && 'max-sm:hidden',
                 )}
@@ -542,7 +540,7 @@ export const Reactions = (props: ReactionsProps) => {
           <Button
             aria-label={name}
             aria-pressed={pressed}
-            className={cn(touchTargetClass, pressed && pressedClass, phoneHidden(kind) && 'max-sm:hidden')}
+            className={cn('ui-control-sm', pressed && pressedClass, phoneHidden(kind) && 'max-sm:hidden')}
             data-pressed={pressed ? 'true' : 'false'}
             data-slot="reaction-chip"
             disabled={selectionDisabled || !admittedKinds(props.allowedKinds).includes(kind)}
@@ -558,14 +556,14 @@ export const Reactions = (props: ReactionsProps) => {
         );
       })}
       {!hasPickerKinds || props.inlineKinds || readOnly ? null : signedOut ? (
-        <a className={cn(buttonVariants({ variant: 'outline', size: pickerSize }), touchTargetClass)} href={signInHref}>
+        <a className={cn(buttonVariants({ variant: 'outline', size: pickerSize }), pickerClass)} href={signInHref}>
           {pickerLabel}
         </a>
       ) : (
         <Menu
           title={labels.choose}
           trigger={
-            <Button className={touchTargetClass} disabled={selectionDisabled} size={pickerSize} variant="outline">
+            <Button className={pickerClass} disabled={selectionDisabled} size={pickerSize} variant="outline">
               {pickerLabel}
             </Button>
           }
@@ -582,8 +580,7 @@ export const Reactions = (props: ReactionsProps) => {
                     aria-label={name}
                     aria-pressed={pressed}
                     className={cn(
-                      'h-auto min-h-6 w-full justify-start py-1 text-start whitespace-normal',
-                      touchTargetClass,
+                      'ui-control-sm w-full justify-start py-1 text-start',
                       pressed && pressedClass,
                     )}
                     disabled={selectionDisabled || !admittedKinds(props.allowedKinds).includes(kind)}

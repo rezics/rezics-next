@@ -11,7 +11,7 @@ export function EmbedStatus({ remote, source }: { source?: boolean; remote: { st
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <span role="status">{source ? m.atlas_embed_source_unavailable() : m.atlas_embed_unavailable()}</span>
-      <Button type="button" size="sm" variant="outline" onClick={remote.retry}>
+      <Button className="ui-control-sm" type="button" size="sm" variant="outline" onClick={remote.retry}>
         {m.document_image_retry()}
       </Button>
     </div>

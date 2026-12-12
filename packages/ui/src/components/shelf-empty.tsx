@@ -14,12 +14,12 @@ export function ShelfEmpty({
   actions: ReactNode;
 }) {
   return (
-    <Empty data-kind={kind}>
+    <Empty data-kind={kind} className="min-w-0 wrap-anywhere">
       <EmptyHeader>
         <EmptyTitle>{title}</EmptyTitle>
         <EmptyDescription>{description}</EmptyDescription>
       </EmptyHeader>
-      <EmptyContent>{actions}</EmptyContent>
+      <EmptyContent className="flex-row flex-wrap justify-center">{actions}</EmptyContent>
     </Empty>
   );
 }

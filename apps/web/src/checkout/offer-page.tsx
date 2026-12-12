@@ -215,7 +215,7 @@ function OfferPurchase({
             )}
             {currentExisting ? (
               <Button
-                className="h-auto min-h-11 w-full py-2 text-center whitespace-normal"
+                className="ui-control w-full text-center"
                 nativeButton={false}
                 render={
                   <a
@@ -237,7 +237,7 @@ function OfferPurchase({
             ) : phase === 'terms-changed' ? (
               <Button
                 type="button"
-                className="h-auto min-h-11 w-full py-2 text-center whitespace-normal"
+                className="ui-control w-full text-center"
                 onClick={() => {
                   if (origin.isCurrent()) window.location.reload();
                 }}
@@ -247,7 +247,7 @@ function OfferPurchase({
             ) : phase === 'retry' ? (
               <Button
                 type="button"
-                className="h-auto min-h-11 w-full py-2 text-center whitespace-normal"
+                className="ui-control w-full text-center"
                 disabled={!canStart || !termsKnown}
                 onClick={(event) => void start(event?.detail === 0)}
               >
@@ -257,7 +257,7 @@ function OfferPurchase({
               <Button
                 type="button"
                 variant={buyDisabled ? 'outline' : 'default'}
-                className="h-auto min-h-11 w-full py-2 text-center whitespace-normal"
+                className="ui-control w-full text-center"
                 disabled={buyDisabled}
                 onClick={(event) => void start(event?.detail === 0)}
               >

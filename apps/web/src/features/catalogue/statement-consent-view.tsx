@@ -27,9 +27,9 @@ import {
 } from './statement-consent';
 
 const consentAction =
-  'h-auto min-h-7 max-md:min-h-11 pointer-coarse:min-h-11 max-w-full py-3 whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+  'ui-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 const consentDestination =
-  'inline-flex min-h-11 min-w-0 max-w-full items-center text-sm font-medium wrap-anywhere text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pointer-fine:min-h-8';
+  'inline-flex ui-touch-target min-h-9 min-w-0 max-w-full items-center text-sm font-medium wrap-anywhere text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pointer-fine:min-h-8';
 
 export function StatementConsentLink({
   address,

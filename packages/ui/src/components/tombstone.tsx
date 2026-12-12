@@ -113,6 +113,7 @@ export function Tombstone({
               type="button"
               variant="outline"
               size="sm"
+              className="ui-control-sm"
               onClick={() => {
                 if (Date.now() < deadline) onRestore?.();
               }}

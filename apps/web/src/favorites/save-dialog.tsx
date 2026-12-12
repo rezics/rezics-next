@@ -199,7 +199,7 @@ function NativePicker({ save, current, onOpenChange }: Visit) {
             href={`/${getLocale()}/collections/new`}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-10 items-center gap-1 font-medium text-foreground hover:underline"
+            className="ui-control inline-flex items-center gap-1 font-medium text-foreground hover:underline"
             onClick={(event) => {
               if (!reader?.current() || !current()) event.preventDefault();
               else creating.current = true;
@@ -290,13 +290,14 @@ function Choices({
               </p>
             )}
             {page.failed && (
-              <Button variant="ghost" onClick={page.retry}>
+              <Button className="ui-control" variant="ghost" onClick={page.retry}>
                 {m.status_retry()}
               </Button>
             )}
             <div className="flex flex-wrap justify-between gap-2">
               {page.previous && (
                 <Button
+                  className="ui-control"
                   variant="ghost"
                   onClick={() => {
                     page.previous?.();
@@ -308,7 +309,7 @@ function Choices({
               {page.next && (
                 <Button
                   variant="ghost"
-                  className="ms-auto"
+                  className="ui-control ms-auto"
                   onClick={() => {
                     page.next?.();
                   }}
@@ -324,17 +325,17 @@ function Choices({
         <div role="status" className="text-sm text-muted-foreground">
           {message}
           {retry && (
-            <Button variant="link" onClick={retry} disabled={busy}>
+            <Button className="ui-control" variant="link" onClick={retry} disabled={busy}>
               {m.status_retry()}
             </Button>
           )}
         </div>
       )}
       <div className="flex flex-wrap justify-end gap-2 border-t pt-3">
-        <Button type="button" variant="ghost" onClick={cancel} disabled={busy}>
+        <Button className="ui-control" type="button" variant="ghost" onClick={cancel} disabled={busy}>
           {m.action_cancel()}
         </Button>
-        <Button type="button" variant={saved ? 'outline' : 'default'} disabled={busy || disabled} onClick={confirm}>
+        <Button className="ui-control" type="button" variant={saved ? 'outline' : 'default'} disabled={busy || disabled} onClick={confirm}>
           {saved ? m.favorites_unsave() : m.favorites_save()}
         </Button>
       </div>

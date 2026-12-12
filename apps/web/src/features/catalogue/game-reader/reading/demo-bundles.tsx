@@ -35,7 +35,7 @@ export function GameDemoEditionPanels({
     const added = selected.has(edition.id);
     return (
       <div className="flex flex-wrap items-center justify-end gap-2">
-        <a className={buttonVariants({ variant: 'outline', size: 'sm' })} href={releaseHref(edition)}>
+        <a className={buttonVariants({ className: 'ui-control-sm', variant: 'outline', size: 'sm' })} href={releaseHref(edition)}>
           Release details
         </a>
         <div className="flex items-center gap-2 rounded-sm bg-background/65 px-2.5 py-1 text-sm tabular-nums">
@@ -44,6 +44,7 @@ export function GameDemoEditionPanels({
           <span className="font-semibold">{amount.format(price.current)}</span>
         </div>
         <Button
+          className="ui-control-sm"
           type="button"
           size="sm"
           aria-label={'Add to demo library: ' + title}
@@ -106,7 +107,7 @@ export function GameDemoEditionPanels({
       </ul>
       {href ? (
         <div className="text-end">
-          <a className={buttonVariants({ variant: 'link', size: 'sm' })} href={href}>
+          <a className={buttonVariants({ className: 'ui-control-sm', variant: 'link', size: 'sm' })} href={href}>
             All editions
           </a>
         </div>

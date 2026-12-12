@@ -328,7 +328,7 @@ export function PageEditor({
         dictionary={presentationEditorDictionary(locale)}
         onPublish={(edited) => handlePublish(edited as PageEditorData)}
         renderHeaderActions={({ state }) => (
-          <Button disabled={publishDisabled} onClick={() => handlePublish(state.data as PageEditorData)}>
+          <Button className="ui-control" disabled={publishDisabled} onClick={() => handlePublish(state.data as PageEditorData)}>
             {m.curation_publish({}, options)}
           </Button>
         )}

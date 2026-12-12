@@ -467,6 +467,7 @@ export function ProviderReviewActions({
                   {m.provider_selected_count({ count: selected.length }, o)}
                 </ContentItemHeading>
                 <Button
+                  className="ui-control"
                   variant="outline"
                   disabled={
                     locked ||
@@ -478,6 +479,7 @@ export function ProviderReviewActions({
                   {m.candidate_accept({}, o)}
                 </Button>
                 <Button
+                  className="ui-control"
                   variant="outline"
                   disabled={
                     locked ||
@@ -489,6 +491,7 @@ export function ProviderReviewActions({
                   {m.candidate_reject({}, o)}
                 </Button>
                 <Button
+                  className="ui-control"
                   variant="ghost"
                   disabled={locked || !selected.length}
                   onClick={() => {
@@ -567,6 +570,7 @@ export function ProviderReviewActions({
           </ul>
           {selected.length > 0 && !locked && hasChoices && (
             <Button
+              className="ui-control"
               type="button"
               variant="outline"
               onClick={() => {
@@ -621,6 +625,7 @@ export function ProviderReviewActions({
           </ImportBatchList>
           <AlertDialogFooter>
             <Button
+              className="ui-control"
               variant="outline"
               onClick={() => {
                 if (visit.live()) {
@@ -633,6 +638,7 @@ export function ProviderReviewActions({
               {m.provider_cancel({}, o)}
             </Button>
             <Button
+              className="ui-control"
               disabled={disabled || busy || !confirmation || providerScopeKey(confirmation.scope) !== scope}
               onClick={() => {
                 if (visit.live() && confirmation) void execute(confirmation);
@@ -649,7 +655,7 @@ export function ProviderReviewActions({
         <ContentItemFrame
           as="div"
           role="region"
-          className="space-y-3 py-4 sm:px-4 [&_[data-decision]]:scroll-mt-24 [&_[data-decision]]:focus-visible:outline-2 [&_[data-decision]]:focus-visible:outline-ring [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal"
+          className="space-y-3 py-4 sm:px-4 [&_[data-decision]]:scroll-mt-24 [&_[data-decision]]:focus-visible:outline-2 [&_[data-decision]]:focus-visible:outline-ring"
           aria-label={m.provider_results({}, o)}
           aria-busy={busy}
         >
@@ -663,6 +669,7 @@ export function ProviderReviewActions({
               {m.provider_results({}, o)}
             </ContentItemHeading>
             <Button
+              className="ui-control"
               variant="outline"
               aria-pressed={attentionOnly}
               onClick={() => {
@@ -686,7 +693,7 @@ export function ProviderReviewActions({
                   <Button
                     type="button"
                     variant="link"
-                    className="px-1"
+                    className="ui-control px-1"
                     aria-describedby={`${resultsId}-title-${index} ${resultsId}-decision-${index}`}
                     onClick={() => focusResult(index)}
                   >
@@ -743,7 +750,7 @@ export function ProviderReviewActions({
                     reading &&
                     (reading.ok ? (
                       <a
-                        className="inline-flex min-h-11 items-center underline underline-offset-4"
+                        className="inline-flex ui-touch-target min-h-9 items-center underline underline-offset-4"
                         href={
                           subjectHref(
                             {
@@ -768,6 +775,7 @@ export function ProviderReviewActions({
                     <div className="flex flex-wrap gap-2">
                       {retryable.current.includes(attempt) && (
                         <Button
+                          className="ui-control"
                           type="button"
                           variant="outline"
                           aria-describedby={description}
@@ -776,7 +784,7 @@ export function ProviderReviewActions({
                           {m.rwdecisionretry_retry({ number: index + 1 }, o)}
                         </Button>
                       )}
-                      <Button type="button" variant="ghost" onClick={() => focusResult()}>
+                      <Button className="ui-control" type="button" variant="ghost" onClick={() => focusResult()}>
                         {m.rwdecisionretry_back({}, o)}
                       </Button>
                     </div>
@@ -799,6 +807,7 @@ export function ProviderReviewActions({
           <div className="flex flex-wrap gap-2">
             {attempted && unresolved.length > 0 && (
               <Button
+                className="ui-control"
                 variant="outline"
                 aria-describedby={`${resultsId}-retry`}
                 disabled={disabled || busy || !ownsBatch}
@@ -808,12 +817,13 @@ export function ProviderReviewActions({
               </Button>
             )}
             {attempted && (
-              <Button variant="outline" disabled={disabled || busy || !ownsBatch} onClick={() => void refresh(batch)}>
+              <Button className="ui-control" variant="outline" disabled={disabled || busy || !ownsBatch} onClick={() => void refresh(batch)}>
                 {m.provider_refresh({}, o)}
               </Button>
             )}
             {attempted && !uncertain && (
               <Button
+                className="ui-control"
                 variant="ghost"
                 disabled={busy}
                 onClick={() => {

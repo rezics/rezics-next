@@ -162,6 +162,7 @@ function Example() {
           visual={
             <div className="relative flex aspect-[5/7] w-[72px] flex-col items-start justify-between rounded bg-primary/10 p-2 text-xs text-primary sm:w-24">
               <a
+                className="ui-touch-target"
                 href="#cover"
                 aria-label="Open cover artwork"
                 onClick={(event) => {
@@ -176,7 +177,7 @@ function Example() {
                 variant="ghost"
                 size="icon-sm"
                 aria-label="Rotate cover"
-                className="absolute right-0 bottom-0"
+                className="ui-touch-target absolute right-0 bottom-0"
                 onClick={() => setMessage('Cover action activated')}
               >
                 <RotateCwIcon aria-hidden />
@@ -190,6 +191,7 @@ function Example() {
                 type="button"
                 variant="ghost"
                 size="sm"
+                className="ui-control-sm"
                 aria-label="Follow author"
                 onClick={() => setMessage('Author followed')}
               >
@@ -223,15 +225,16 @@ function Example() {
                   <label>
                     <input type="checkbox" aria-label="Keep note private" /> Keep note private
                   </label>
-                  <select aria-label="Note visibility" defaultValue="private">
+                  <select className="ui-touch-target" aria-label="Note visibility" defaultValue="private">
                     <option value="private">Private</option>
                     <option value="shared">Shared</option>
                   </select>
                   <textarea aria-label="Personal note" defaultValue="A personal annotation" />
-                  <Button type="button" onClick={() => setMessage('Personal note saved')}>
+                  <Button type="button" className="ui-control" onClick={() => setMessage('Personal note saved')}>
                     Save personal note
                   </Button>
                   <a
+                    className="ui-touch-target"
                     href="#note-source"
                     onClick={(event) => {
                       event.preventDefault();
@@ -246,12 +249,12 @@ function Example() {
           }
           state={<span>Episode 3 of 12</span>}
           actions={
-            <Button variant="outline" size="sm" onClick={() => setMessage('Saved')}>
+            <Button variant="outline" size="sm" className="ui-control-sm" onClick={() => setMessage('Saved')}>
               Save
             </Button>
           }
           trailing={
-            <Button variant="ghost" size="icon-sm" aria-label="More actions">
+            <Button variant="ghost" size="icon-sm" className="ui-touch-target" aria-label="More actions">
               <EllipsisIcon aria-hidden />
             </Button>
           }

@@ -29,7 +29,7 @@ export { RelativeTime } from './logs-relative-time';
 
 const buttonClass = cn(
   buttonVariants({ variant: 'outline', size: 'sm' }),
-  'h-auto min-h-11 max-w-full whitespace-normal text-start [overflow-wrap:anywhere]',
+  'ui-control-sm text-start',
 );
 
 // Private same-owner intent survives a retired read/operation view. This is never authority.
@@ -183,7 +183,7 @@ function PublishLog({
             type="submit"
             disabled={!!lifetime.flight}
             size="sm"
-            className="h-auto min-h-11 max-w-full whitespace-normal"
+            className="ui-control-sm"
           >
             {m.library_logs_publish()}
           </Button>
@@ -209,7 +209,7 @@ function PublishedLogNote({ note }: { note: string }) {
         type="button"
         variant="ghost"
         size="sm"
-        className="h-auto min-h-11 max-w-full whitespace-normal text-start"
+        className="ui-control-sm text-start"
         aria-expanded={expanded}
         aria-controls={noteId}
         onClick={() => setExpanded((value) => !value)}
@@ -259,7 +259,7 @@ function PublishedLogs({
           <Link
             to="/library/logs"
             onClick={guardNavigation}
-            className="inline-flex min-h-11 max-w-full items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
+            className="ui-control inline-flex items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
           >
             {m.library_my_logs_heading()}
           </Link>

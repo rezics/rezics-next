@@ -30,7 +30,7 @@ export function StartDiscussion({
       {m.board_start_thread()}
     </>
   );
-  const className = 'h-auto min-h-10 max-w-full whitespace-normal pointer-coarse:min-h-11';
+  const className = 'ui-control';
   return session.state === 'signed-out' ? (
     <AccountActionDialog
       returnTo={`/${getLocale()}/discussions/new/${placeId}?returnTo=${encodeURIComponent(returnTo)}`}

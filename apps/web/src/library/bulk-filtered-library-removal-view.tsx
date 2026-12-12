@@ -157,6 +157,7 @@ function FilteredRemovalLifetime({ source, eligible, address, isCurrent = () => 
       {captureFailed ? <p role="alert">{m.library_filtered_entry_remove_unavailable()}</p> : null}
       {!journey.current ? (
         <Button
+          className="ui-control-sm"
           type="button"
           variant="outline"
           size="sm"
@@ -240,6 +241,7 @@ export function FilteredLibraryRemovalReview({
       ) : null}
       {retryPreview ? (
         <Button
+          className="ui-control-sm"
           type="button"
           variant="outline"
           size="sm"
@@ -276,6 +278,7 @@ export function FilteredLibraryRemovalReview({
                 {m.library_filtered_entry_remove_acknowledge()}
               </label>
               <Button
+                className="ui-control-sm"
                 type="button"
                 variant="destructive"
                 size="sm"
@@ -296,6 +299,7 @@ export function FilteredLibraryRemovalReview({
             <>
               <p role="status">{m.library_filtered_entry_remove_confirmation_uncertain()}</p>
               <Button
+                className="ui-control-sm"
                 type="button"
                 variant="outline"
                 size="sm"
@@ -310,6 +314,7 @@ export function FilteredLibraryRemovalReview({
             </>
           ) : null}
           <Button
+            className="ui-control-sm"
             type="button"
             variant="outline"
             size="sm"
@@ -343,6 +348,7 @@ export function FilteredLibraryRemovalReview({
               </ul>
               {page.next ? (
                 <Button
+                  className="ui-control-sm"
                   type="button"
                   variant="outline"
                   size="sm"
@@ -358,7 +364,7 @@ export function FilteredLibraryRemovalReview({
             </>
           ) : null}
           <a
-            className={buttonVariants({ variant: 'link', size: 'sm' })}
+            className={buttonVariants({ variant: 'link', size: 'sm', className: 'ui-control-sm' })}
             href={bulkOperationUndoHref(journey.locale, operation.id)}
           >
             {m.library_filtered_entry_remove_restore()}

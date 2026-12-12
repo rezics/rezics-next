@@ -592,7 +592,7 @@ export function BoardPinThreadControls({
               ref: toggleRef,
               type: 'button',
               variant: 'outline',
-              className: 'h-auto min-h-7 max-w-full whitespace-normal',
+              className: 'ui-control',
               ...{ 'data-board-pin-focus': 'toggle' },
               'aria-expanded': pending === action,
               'aria-controls': confirmationId,
@@ -626,7 +626,7 @@ export function BoardPinThreadControls({
               {
                 type: 'button',
                 variant: 'outline',
-                className: 'h-auto min-h-7 max-w-full whitespace-normal',
+                className: 'ui-control',
                 onClick: () => setProposal(null),
               },
               m.board_pin_cancel(),
@@ -635,7 +635,7 @@ export function BoardPinThreadControls({
               Button,
               {
                 type: 'button',
-                className: 'h-auto min-h-7 max-w-full whitespace-normal',
+                className: 'ui-control',
                 onClick: () => {
                   const confirmed = pending;
                   if (!confirmed) return;

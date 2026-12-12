@@ -83,10 +83,10 @@ export function AuctionBidForm({
         <FeeFacts fee={auction} locale={locale} />
         <p className="text-sm text-muted-foreground">{m.economy_auction_sealed()}</p>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" disabled={disabled} onClick={() => void send(review)}>
+          <Button className="ui-control-sm" size="sm" disabled={disabled} onClick={() => void send(review)}>
             {m.economy_auction_confirm_bid()}
           </Button>
-          <Button size="sm" variant="ghost" disabled={disabled} onClick={() => setReview(null)}>
+          <Button className="ui-control-sm" size="sm" variant="ghost" disabled={disabled} onClick={() => setReview(null)}>
             {m.economy_back()}
           </Button>
         </div>
@@ -108,7 +108,7 @@ export function AuctionBidForm({
         />
       </label>
       <p className="text-sm text-muted-foreground">{m.economy_auction_minimum({ amount: display(minimum) })}</p>
-      <Button size="sm" type="submit" disabled={disabled || !valid}>
+      <Button className="ui-control-sm" size="sm" type="submit" disabled={disabled || !valid}>
         {m.economy_auction_review_bid()}
       </Button>
     </form>
@@ -177,10 +177,10 @@ export function AuctionSellerForm({
           <FeeFacts fee={options} locale={locale} />
           <p className="text-sm text-muted-foreground">{m.economy_auction_seller_terms()}</p>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" disabled={disabled} onClick={() => void send(review)}>
+            <Button className="ui-control-sm" size="sm" disabled={disabled} onClick={() => void send(review)}>
               {m.economy_auction_confirm_list()}
             </Button>
-            <Button size="sm" variant="ghost" disabled={disabled} onClick={() => setReview(null)}>
+            <Button className="ui-control-sm" size="sm" variant="ghost" disabled={disabled} onClick={() => setReview(null)}>
               {m.economy_back()}
             </Button>
           </div>
@@ -198,7 +198,7 @@ export function AuctionSellerForm({
                 onChange={(event) => setItemId(event.currentTarget.value)}
               />
             </label>
-            <Button type="submit" size="sm" variant="outline" disabled={disabled || !isNativeEconomyId(itemId)}>
+            <Button className="ui-control-sm" type="submit" size="sm" variant="outline" disabled={disabled || !isNativeEconomyId(itemId)}>
               {m.economy_find_owned_item()}
             </Button>
           </form>
@@ -254,7 +254,7 @@ export function AuctionSellerForm({
                   onChange={(event) => setClose(event.currentTarget.value)}
                 />
               </label>
-              <Button type="submit" size="sm" disabled={disabled || !valid}>
+              <Button className="ui-control-sm" type="submit" size="sm" disabled={disabled || !valid}>
                 {m.economy_auction_review_list()}
               </Button>
             </form>

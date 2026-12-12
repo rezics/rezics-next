@@ -57,7 +57,7 @@ export function PublicReactionRecovery({
               type="button"
               variant="link"
               size="sm"
-              className="h-auto min-h-6 whitespace-normal"
+              className="ui-control-sm"
               disabled={pending}
               onClick={(event) => {
                 if (pending) return;

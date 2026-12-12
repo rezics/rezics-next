@@ -267,7 +267,7 @@ export function RevisionSummaryRow({
             aria-describedby={availabilityId}
             data-history-inspect={summary.index}
             onClick={expanded ? onCollapse : onInspect}
-            className="h-auto min-h-7 max-w-full text-start whitespace-normal [overflow-wrap:anywhere]"
+            className="ui-control text-start"
           >
             {expanded
               ? m.revision_history_collapse({ number: ordinal })
@@ -325,7 +325,7 @@ export function RevisionSummaryRow({
                 type="button"
                 variant="ghost"
                 onClick={onCollapse}
-                className="h-auto min-h-7 max-w-full text-start whitespace-normal [overflow-wrap:anywhere]"
+                className="ui-control text-start"
               >
                 {m.revision_history_close_inspector()}
               </Button>
@@ -339,7 +339,7 @@ export function RevisionSummaryRow({
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto max-w-full whitespace-normal"
+                className="ui-control"
                 onClick={() => {
                   if (isCurrent()) document.getElementById(`${inspectorId}-actions`)?.focus();
                 }}
@@ -411,7 +411,7 @@ export function RevisionSummaryRow({
                     type="button"
                     variant="ghost"
                     onClick={onNavigate}
-                    className="h-auto min-h-7 max-w-full text-start whitespace-normal [overflow-wrap:anywhere]"
+                    className="ui-control text-start"
                   >
                     {m.revision_history_back_to_navigator()}
                   </Button>

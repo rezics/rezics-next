@@ -14,7 +14,6 @@ import { m } from '../paraglide/messages.js';
 import { boardNames } from '../threads/subject-boards/model';
 import { PickSubject } from '../threads/subject-boards/picker';
 import { SubjectName } from './common';
-import { actionClass } from './visit';
 
 export function SubjectSelection({
   ids,
@@ -35,7 +34,7 @@ export function SubjectSelection({
               <Button
                 type="button"
                 size="icon-sm"
-                className="pointer-coarse:size-11"
+                className="ui-touch-target"
                 variant="ghost"
                 aria-label={m.board_layout_remove({ count: 1 })}
                 onClick={() => update(ids.filter((_, i) => i !== index))}
@@ -91,7 +90,7 @@ export function FieldMenu({ definition, tools }: { definition: TemplateDefinitio
       <Menu
         title={m.tpl_gallery_insert_field()}
         trigger={
-          <Button type="button" size="sm" variant="ghost" className={actionClass}>
+          <Button type="button" size="sm" variant="ghost" className="ui-control-sm">
             <Braces aria-hidden />
             {m.tpl_gallery_insert_field()}
           </Button>
@@ -152,7 +151,7 @@ function FieldSettings({
           />
         </label>
       </div>
-      <label className="inline-flex min-h-8 w-fit items-center gap-2 pointer-coarse:min-h-11">
+      <label className="ui-touch-target inline-flex min-h-8 w-fit items-center gap-2">
         <Checkbox checked={field.required} onCheckedChange={(required) => update({ ...field, required })} />
         {m.tpl_gallery_required()}
       </label>
@@ -190,7 +189,7 @@ function FieldSettings({
                 </SelectContent>
               </Select>
               {field.default ? (
-                <Button type="button" variant="ghost" onClick={clear}>
+                <Button className="ui-control" type="button" variant="ghost" onClick={clear}>
                   {m.library_remove()}
                 </Button>
               ) : null}
@@ -279,7 +278,7 @@ export function TemplateFields({
         <Menu
           title={m.tpl_gallery_add_field()}
           trigger={
-            <Button type="button" variant="outline" size="sm" className={actionClass} disabled={fields.length >= 32}>
+            <Button type="button" variant="outline" size="sm" className="ui-control-sm" disabled={fields.length >= 32}>
               <Plus aria-hidden />
               {m.tpl_gallery_add_field()}
             </Button>
@@ -309,7 +308,7 @@ export function TemplateFields({
                 type="button"
                 variant="outline"
                 size="icon-sm"
-                className="pointer-coarse:size-11"
+                className="ui-touch-target"
                 aria-label={m.editor_preferences_move_up()}
                 disabled={index === 0}
                 onClick={() => move(index, -1)}
@@ -320,7 +319,7 @@ export function TemplateFields({
                 type="button"
                 variant="outline"
                 size="icon-sm"
-                className="pointer-coarse:size-11"
+                className="ui-touch-target"
                 aria-label={m.editor_preferences_move_down()}
                 disabled={index === fields.length - 1}
                 onClick={() => move(index, 1)}
@@ -331,7 +330,7 @@ export function TemplateFields({
                 type="button"
                 variant="destructive"
                 size="sm"
-                className={actionClass}
+                className="ui-control-sm"
                 onClick={() => change(fields.filter((_, i) => i !== index))}
               >
                 {m.library_remove()}
