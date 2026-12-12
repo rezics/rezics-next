@@ -6,6 +6,7 @@ import {
   BreadcrumbSeparator,
 } from '@rezics/ui/shadcn/breadcrumb';
 import { ArrowLeft } from 'lucide-react';
+import { atlasListHref } from '../atlas/api';
 import { m } from '../paraglide/messages.js';
 import { isLocale } from '../paraglide/runtime.js';
 
@@ -42,6 +43,13 @@ export function ZoneReaderPath({
               </BreadcrumbLink>
             </BreadcrumbItem>
           </>
+        )}
+        {!preview && !directory && (
+          <BreadcrumbItem className="ms-auto min-w-0 max-w-full">
+            <BreadcrumbLink href={atlasListHref({ scope: 'public' })} className={linkClass}>
+              {m.atlas_entry_public({}, options)}
+            </BreadcrumbLink>
+          </BreadcrumbItem>
         )}
         {preview && (
           <BreadcrumbItem className="ms-auto text-xs font-medium">{m.rw_zones_preview({}, options)}</BreadcrumbItem>
