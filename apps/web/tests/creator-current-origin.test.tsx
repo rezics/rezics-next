@@ -15,8 +15,6 @@ import { creatorSaleFixture } from '../src/kernel/fake/creator-sales';
 import { configuredPriceExample, creatorOfferFixture } from '../src/kernel/fake/creator-offers';
 import { creatorLineFixture, paidCreatorStatementFixture } from '../src/kernel/fake/creator-statements';
 
-// UNRUN: composed cache/DOM regressions for integration. These use the actual session QueryClient,
-// viewerExposureLifetime and subject-scoped admission, without native or browser acceptance claims.
 mock.module('@tanstack/react-start', () => ({
   ...start,
   createIsomorphicFn() {
@@ -68,6 +66,7 @@ const { createMemoryHistory, createRootRoute, createRouter, RouterContextProvide
   await import('@tanstack/react-router');
 const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
 const { sessionQuery } = await import('../src/session/query');
+const buttons = await import('@rezics/ui/shadcn/button');
 const offers = await import('../src/checkout/creator-offers');
 const readBindings = await import('../src/routes/-creator-offer-read');
 const statements = await import('../src/checkout/creator-statements');
@@ -251,7 +250,9 @@ async function mount() {
     work: ReturnType<typeof deferred<CreatorOfferResult>>;
   }[] = [];
   const salesReads: ReturnType<typeof deferred<CreatorSalesCurrentRead>>[] = [];
+  const rendered = spyOn(buttons, 'Button');
   const spies = [
+    rendered,
     spyOn(sales, 'readCreatorSalesCurrent').mockImplementation(() => {
       const work = deferred<CreatorSalesCurrentRead>();
       salesReads.push(work);
@@ -341,18 +342,19 @@ async function mount() {
     });
     await tick();
   };
-  const props = (element: Element) => {
-    // Only the retained handlers outlive the visit. Happy DOM proxies form keys.
-    const control = element.matches('form') ? element.querySelector('button')! : element;
-    const key = Object.getOwnPropertyNames(control).find((name) => name.startsWith('__reactProps$'))!;
-    return (
-      element as unknown as Record<
-        string,
-        { onSubmit?: (event: { preventDefault(): void }) => unknown; onClick?: () => unknown }
-      >
-    )[key]!;
+  const retainDelist = () => {
+    const props = rendered.mock.calls.findLast(([button]) => button.children === m.creator_delist())?.[0];
+    if (!props?.onClick) throw new Error('Missing delist action');
+    return props.onClick as () => void;
   };
-  const submitCallback = () => props(host.querySelector('form')!).onSubmit!;
+  const submitCallback = () => {
+    const form = host.querySelector('form')!;
+    // Happy DOM proxies form keys. Retain this visit's submit handler for replay after replacement.
+    const key = Object.getOwnPropertyNames(form.querySelector('button')!).find((name) =>
+      name.startsWith('__reactProps$'),
+    )!;
+    return (form as unknown as Record<string, { onSubmit(event: { preventDefault(): void }): void }>)[key]!.onSubmit;
+  };
   const submit = () =>
     act(async () => {
       host.querySelector('form')!.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
@@ -395,7 +397,7 @@ async function mount() {
     submitCallback,
     click,
     button,
-    props,
+    retainDelist,
     queryCallback,
     listReads,
     editorReads,
@@ -523,7 +525,7 @@ describe('Creator workspace retires observed stale read and command origins befo
       await p.show();
       await p.fill('price', '12.99');
       const oldSubmit = p.submitCallback();
-      const oldDelist = p.props(p.button(m.creator_delist())).onClick!;
+      const oldDelist = p.retainDelist();
       const oldRead = p.queryCallback('creator-offers-current');
       await p.submit();
       expect(p.writes).toHaveLength(1);
