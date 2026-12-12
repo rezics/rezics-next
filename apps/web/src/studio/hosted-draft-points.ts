@@ -19,6 +19,7 @@ import {
   type DraftCommandTransport,
   type HostedDraftCommandState,
 } from './hosted-draft-point-lifecycle';
+import { hostedOwnerBookHref } from './hosted-inventory';
 import { hostedOccurrenceId } from './hosted-structure';
 
 type AvailableOccurrence = Extract<HostedOutlineWindowPage['items'][number], { availability: 'available' }>;
@@ -85,6 +86,8 @@ export function draftPointReady(state: Extract<HostedDraftPointState, { kind: 'a
 
 /** A few reviewed occurrences, never a cache of pages or a replacement outline. */
 export class HostedDraftPointVisit extends HostedDraftCommandVisit<HostedDraftPointRequest, DraftPointChoices> {
+  readonly editorHref: string;
+
   constructor(private readonly pointOptions: Options) {
     const send = pointOptions.native.writeDraftPoint.bind(pointOptions.native);
     super({
@@ -174,6 +177,7 @@ export class HostedDraftPointVisit extends HostedDraftCommandVisit<HostedDraftPo
       },
       send,
     });
+    this.editorHref = hostedOwnerBookHref(pointOptions.owner.item, pointOptions.owner.viewer);
   }
 
   private choose(change: (choice: DraftPointChoices) => DraftPointChoices) {

@@ -195,6 +195,80 @@ test('an explicit Context survives a disclosed target return and duplicate targe
   }
 });
 
+test('a focused credit or citation returns to its own assertion even when the speaker has the same address', async () => {
+  const ui = await harness(`https://site.invalid/en/subjects/${work}/work/quotations?context=${contextA}`);
+  const result = reading(contextA);
+  if (!result.ok || !result.selected) throw new Error('Expected a selected quotation');
+  const text = result.selected.statements[0]!;
+  text.sourceStatus = 'current';
+  text.references = ['first-edition', 'second-edition'].map((hash) => ({
+    statementId: text.statementId!,
+    hash,
+    status: 'current',
+    parts: [
+      { property: 'schema:creator', status: 'current', label: 'Source author', value: 'Shared person', id: speaker },
+      { property: 'schema:pagination', status: 'current', label: 'Page', value: '38' },
+    ],
+  }));
+  const transport: QuotationTransport = { read: async () => result };
+  const link = (selector: string) =>
+    ui.host.querySelector<HTMLAnchorElement>(`${selector} a[href*="/subjects/${speaker}/"]`)!;
+  const revisit = async (origin: HTMLAnchorElement, change?: () => void) => {
+    const via = new URL(origin.href).searchParams.get('via')!;
+    expect(new URL(via, ui.window.location.origin).searchParams.get('quote')).toBe(quote);
+    expect(via).not.toContain('second-edition');
+    await act(async () => {
+      origin.focus();
+      origin.dispatchEvent(new ui.window.MouseEvent('click', { bubbles: true, cancelable: true }));
+    });
+    await act(async () => ui.root.render(null));
+    change?.();
+    ui.window.history.replaceState(null, '', via);
+    await ui.mount(contextA, transport);
+  };
+  try {
+    await ui.mount(contextA, transport, result);
+    const credit = '[data-statement-id="00000000-0000-4000-8000-000000000947"]';
+    const citation = '[data-source-reference-hash="second-edition"]';
+    const label = link(credit).getAttribute('aria-describedby')!;
+    expect(document.getElementById(label)?.textContent).toBe(m.quotation_credited());
+    await revisit(link(credit));
+    expect(document.activeElement).toBe(link(credit));
+    await revisit(link(citation));
+    expect(document.activeElement).toBe(link(citation));
+    await revisit(link(citation), () => {
+      text.references.pop();
+    });
+    expect(link('[data-source-reference-hash="first-edition"]')).toBeTruthy();
+    expect(document.activeElement).toBe(ui.host.querySelector('[data-quotation-id] h2'));
+  } finally {
+    await ui.cleanup();
+  }
+});
+
+test('credential-bearing and malformed source URLs never become public links or visible text', async () => {
+  const ui = await harness(`https://site.invalid/en/subjects/${work}/work/quotations?context=${contextA}`);
+  try {
+    const result = reading(contextA);
+    if (!result.ok || !result.selected) throw new Error('Expected a selected quotation');
+    const text = result.selected.statements[0]!;
+    const unsafe = ['https://reader:private@archive.example.test/page', 'https:malformed', '//archive.example.test/'];
+    text.qualifiers = unsafe.map((href) => ({
+      property: 'schema:url',
+      label: 'URL',
+      status: 'current',
+      value: href,
+      href,
+    }));
+    await ui.mount(contextA, { read: async () => result }, result);
+    for (const href of unsafe) expect(ui.host.innerHTML).not.toContain(href);
+    expect(ui.host.textContent).toContain(m.quotation_unsupported());
+    expect(ui.host.textContent).toContain('A cited line current');
+  } finally {
+    await ui.cleanup();
+  }
+});
+
 test('a changed assertion explains the replacement and Context A/B/A retires late readers', async () => {
   const ui = await harness(`https://site.invalid/en/subjects/${work}/work/quotations?context=${contextA}`);
   const pending: { context: string; resolve: (result: QuotationRead) => void }[] = [];

@@ -59,6 +59,10 @@ and emits no restoration event, even before chapter cleanup finishes. Account er
 The decision and notice readers check the author's active account and credential epoch in the final source
 snapshot. Revoking that session withholds the case even if the decision and appeal rows are unchanged.
 A Global reviewer uses the reviewer's own current authority independently of the author's session epoch.
+Before returning manuscript report evidence, appeals or a reviewer decision, the reader checks the reviewer's
+active account, fence and credential epoch on the reviewer's home after the Global permission check.
+A catalogue page containing manuscript reports makes this observation once for the entire page. Losing
+resolution authority alone keeps a permitted review readable and removes permission to resolve it.
 
 ## Erasure and recovery
 

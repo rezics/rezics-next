@@ -8,6 +8,18 @@ distinct names. The [2026-12-12 comparison](../../../../../ref/web/reference-str
 informs two choices. Reddit separates community activity from moderation decisions. The LINUX DO
 directory puts the next conversation within reach of its date. A bounded page cannot support its posting rates.
 
+## Follow up
+
+Open Active discussions to browse the Realm by recent activity across all dates, even on an empty
+comparison page. When the native discussion page supplies a valid question list (including an empty one),
+offer separate links for questions with no public replies and those with replies but no accepted answer.
+Both open the active listing with its own access check and pagination. Back restores the comparison and
+focuses the same link if it survives, otherwise the heading.
+
+Show the last observed question status beside a dated opening only when supplied for that thread.
+An absent or malformed list leaves the general active link and the comparison intact. Neither the links
+nor the labels count replies, measure response time or describe question status at the end of a period.
+
 ## What counts
 
 Use the [Insights periods](../README.md#decisions-and-coverage). A manager selects 7 or 28 completed UTC
@@ -18,7 +30,9 @@ Changing the duration or period keeps the activating button focused. Only change
 coverage, dates and selection together. The switches stay focusable and resume accepting changes when the
 read settles. Modified clicks leave the switches alone and follow normal browser behavior on links.
 
-Refresh replaces the observation. Every row opens its thread in the current locale. Back rechecks the page
+Refresh replaces the observation. Each row opens its thread in the current locale. While the address points
+to a different page or period, the retained rows pause same-tab navigation until the new read settles.
+A refresh at the same address keeps the links usable. Back rechecks the page
 and returns focus to the surviving opener or heading for the same reader. The management link returns to
 `/realms/{realmId}/manage` and preserves an [admitted original Realm address](../../community/realm-management/address.ts).
 

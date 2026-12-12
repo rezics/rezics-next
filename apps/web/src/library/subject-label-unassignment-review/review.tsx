@@ -105,7 +105,7 @@ export function SubjectLabelUnassignmentReview({
           ref={actionRef}
           disabled={!canConfirm}
           variant="default"
-          className="h-auto min-h-7 max-w-full whitespace-normal"
+          className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9"
           onClick={() => {
             if (canConfirm) onConfirm();
           }}
@@ -116,7 +116,7 @@ export function SubjectLabelUnassignmentReview({
           type="button"
           data-subject-label-review-cancel
           variant="outline"
-          className="h-auto min-h-7 max-w-full whitespace-normal"
+          className="h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9"
           onClick={onCancel}
         >
           {m.library_subject_label_review_keep()}

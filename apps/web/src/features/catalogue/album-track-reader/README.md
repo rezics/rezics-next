@@ -24,6 +24,9 @@ reflects native eventual freshness.
 
 Decision: exact subject destinations and existing membership correction open in a new tab, keeping the album
 window mounted; returning restores the keyboard origin when it is still meaningful, otherwise the region heading.
+An artist or other Subject in qualifiers and references uses only the selected membership's disclosed ID and
+label. Its link preserves the Realm and keeps that occurrence open. Missing labels offer no destination.
+Closing the inspection, selecting another membership or activating a link by pointer clears the keyboard origin.
 
 Decision: One selected membership opens a single in-page inspection, and every accepted page replacement clears it.
 

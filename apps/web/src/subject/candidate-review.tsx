@@ -1,7 +1,7 @@
 import { NativeDisclosure, NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { StatementReferenceGroups } from '../features/catalogue/statement-reference-groups';
 import * as SharedSelect from '@rezics/ui/shadcn/select';
-import { useEffect, useId, useRef, useState, type ComponentProps } from 'react';
+import { useEffect, useId, useRef, useState, type ComponentProps, type Ref } from 'react';
 import { Link } from '@tanstack/react-router';
 import { useCandidateWork, type CandidateWork } from './candidate-lifetime';
 import { ContextComparisonView } from '../features/catalogue/context-curation-view';
@@ -92,6 +92,7 @@ function CandidateReviewLive({
   transport,
   lifecycle,
   onRepair,
+  entryRef,
   initialProperty,
   exactCandidate,
   context,
@@ -109,6 +110,7 @@ function CandidateReviewLive({
   transport: CandidateTransport;
   lifecycle?: CandidateLifecycle;
   onRepair?: CandidateRepair | undefined;
+  entryRef?: Ref<HTMLButtonElement> | undefined;
   initialProperty?: string | undefined;
   exactCandidate?: string;
   context?: string;
@@ -125,6 +127,7 @@ function CandidateReviewLive({
   const [read, setRead] = useState<CandidateRead>();
   const [property, setProperty] = useState(initialProperty ?? '');
   const [candidate, setCandidate] = useState<Candidate>();
+  const [comparisonId, setComparisonId] = useState<string | null>(null);
   const [lifecycleCandidate, setLifecycleCandidate] = useState(exactCandidate);
   const [confirmation, setConfirmation] = useState<CandidateCommand['operation'] | null>(null);
   const [drafts, setDrafts] = useState<Record<string, CandidateDraft>>({});
@@ -232,6 +235,7 @@ function CandidateReviewLive({
     session.current = undefined;
     request.current = null;
     setRead(undefined);
+    setComparisonId(null);
     setCandidate(undefined);
     setLifecycleCandidate(undefined);
     setConfirmation(null);
@@ -256,6 +260,7 @@ function CandidateReviewLive({
     setFailure(undefined);
     setActionFailure(undefined);
     setConfirmation(null);
+    setComparisonId(null);
     setCandidate(undefined);
     setResult(undefined);
     try {
@@ -361,6 +366,7 @@ function CandidateReviewLive({
   function openConfirmation(operation: CandidateCommand['operation'], trigger: HTMLButtonElement) {
     if (!work.live() || locked || requiresReload || running.current || request.current) return;
     confirmationTrigger.current = trigger;
+    setComparisonId(null);
     setConfirmation(operation);
   }
 
@@ -558,15 +564,20 @@ function CandidateReviewLive({
       : m.wikicandidate_read_only({}, options);
   }
 
-  function summary(item: Candidate) {
+  function summary(item: Candidate, readOnly = false) {
     const status = reviewState(item);
-    const decision = decisionLabel(item);
+    const decision = readOnly ? null : decisionLabel(item);
     return (
       <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
         {!result && (
           <span className={status === 'undecided' ? 'font-semibold text-primary' : 'font-medium'}>
-            {statusLabels[status]({}, options)}
+            {status === 'undecided' && item.decision === 'abstained'
+              ? m.relation_evidence_abstained({}, options)
+              : statusLabels[status]({}, options)}
           </span>
+        )}
+        {!result && (status === 'selected' || status === 'pending') && item.decision === 'accepted' && (
+          <span>{m.relation_evidence_accepted({}, options)}</span>
         )}
         <span className="text-muted-foreground">
           {item.statement.references.some((group) => group.parts.length > 0)
@@ -584,9 +595,26 @@ function CandidateReviewLive({
       : m.wikicandidate_number({ number: String(index + 1) }, options);
   }
 
+  // The second suggestion is a reading aid only. Resolve its identity against this same admitted field.
+  const alternatives =
+    candidate && position >= 0 && !exactCandidate && !locked && !requiresReload
+      ? suggestions.flatMap((item, index) =>
+          item.id !== candidate.id && item.retracted === null && item.statement.property.id === property
+            ? [{ item, label: positionLabel(index) }]
+            : [],
+        )
+      : [];
+  const alternative = alternatives.find(({ item }) => item.id === comparisonId);
+  const currentLabel = isContextReview ? m.context_selected_values({}, options) : m.candidate_current({}, options);
+  const decisionTarget =
+    position >= 0 && suggestions.length > 1
+      ? m.rwreviewevidence_target({ number: String(position + 1) }, options)
+      : null;
+
   function compare(item: Candidate) {
     if (!work.live() || locked || running.current || item.retracted !== null) return;
     reviewFocus.current = 'comparison';
+    setComparisonId(null);
     setCandidate(item);
     setLifecycleCandidate(item.id);
   }
@@ -615,6 +643,7 @@ function CandidateReviewLive({
       <ContentItemHeading level={4} id={confirmationTitle} className="font-semibold">
         {m.candidate_confirm_title({ action }, options)}
       </ContentItemHeading>
+      {confirmation !== 'adopt' && decisionTarget && <p className="font-medium">{decisionTarget}</p>}
       <p className="text-sm">
         {confirmation === 'accept'
           ? isContextReview
@@ -729,7 +758,7 @@ function CandidateReviewLive({
         )}
       </div>
       {!opened ? (
-        <Button variant="outline" onClick={() => void load()}>
+        <Button ref={entryRef} variant="outline" onClick={() => void load()}>
           {m.candidate_entry({}, options)}
         </Button>
       ) : (
@@ -937,22 +966,68 @@ function CandidateReviewLive({
                           <span className="ms-2 text-sm text-muted-foreground">{positionLabel(position)}</span>
                         )}
                       </ContentItemHeading>
-                      <div className="grid gap-4 sm:grid-cols-2">
+                      {alternatives.length > 0 && (
+                        <Field className="min-w-0 gap-1 sm:max-w-sm">
+                          <FieldLabel htmlFor={`${overviewId}-compare`}>
+                            {m.rwreviewevidence_compare({}, options)}
+                          </FieldLabel>
+                          <SharedSelect.Select
+                            value={alternative?.item.id ?? 'current'}
+                            items={[
+                              { value: 'current', label: currentLabel },
+                              ...alternatives.map(({ item, label }) => ({ value: item.id, label })),
+                            ]}
+                            onValueChange={(value) => {
+                              if (!work.live() || locked || running.current) return;
+                              setComparisonId(alternatives.find(({ item }) => item.id === value)?.item.id ?? null);
+                            }}
+                          >
+                            <SharedSelect.SelectTrigger
+                              id={`${overviewId}-compare`}
+                              aria-describedby={alternative ? `${overviewId}-target` : undefined}
+                              className="w-full min-w-0"
+                            >
+                              <SharedSelect.SelectValue />
+                            </SharedSelect.SelectTrigger>
+                            <SharedSelect.SelectContent>
+                              <SharedSelect.SelectGroup>
+                                <SharedSelect.SelectItem value="current">{currentLabel}</SharedSelect.SelectItem>
+                                {alternatives.map(({ item, label }) => (
+                                  <SharedSelect.SelectItem key={item.id} value={item.id}>
+                                    {label}
+                                  </SharedSelect.SelectItem>
+                                ))}
+                              </SharedSelect.SelectGroup>
+                            </SharedSelect.SelectContent>
+                          </SharedSelect.Select>
+                        </Field>
+                      )}
+                      <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
                         <ContentItemFrame
                           as="div"
                           className="min-w-0 space-y-2 border-t border-border pt-3"
-                          data-candidate-panel="current"
+                          key={alternative?.item.id ?? 'current'}
+                          data-candidate-panel={alternative ? 'alternative' : 'current'}
                         >
                           <ContentItemHeading level={4} className="text-sm font-semibold">
-                            {isContextReview
-                              ? m.context_selected_values({}, options)
-                              : m.candidate_current({}, options)}
+                            {alternative
+                              ? m.rwreviewevidence_reference({ suggestion: alternative.label }, options)
+                              : currentLabel}
                           </ContentItemHeading>
-                          {!publicRead ? (
+                          {alternative ? (
+                            <SuggestionEvidence
+                              item={alternative.item}
+                              read={current}
+                              locale={locale}
+                              subject={id}
+                              documents={documents?.candidates}
+                              status={summary(alternative.item, true)}
+                            />
+                          ) : !publicRead ? (
                             <p>{m.candidate_public_unconfirmed({}, options)}</p>
                           ) : publicStatements.length ? (
                             publicStatements.map((statement) => (
-                              <div key={statement.id}>
+                              <div key={statement.id} className="min-w-0 space-y-2 border-b pb-3 last:border-0">
                                 <CandidateValue
                                   snak={statement}
                                   related={publicRead.related}
@@ -960,6 +1035,22 @@ function CandidateReviewLive({
                                   subject={id}
                                   documents={documents?.public}
                                 />
+                                <StatementEvidence
+                                  statement={statement}
+                                  related={publicRead.related}
+                                  names={current.names}
+                                  locale={locale}
+                                />
+                                {statement.references.length ? (
+                                  <StatementReferences
+                                    statement={statement}
+                                    related={publicRead.related}
+                                    names={current.names}
+                                    locale={locale}
+                                  />
+                                ) : (
+                                  <p className="text-sm text-muted-foreground">{m.wikicandidate_uncited({}, options)}</p>
+                                )}
                               </div>
                             ))
                           ) : (
@@ -977,32 +1068,22 @@ function CandidateReviewLive({
                           <ContentItemHeading level={4} className="text-sm font-semibold">
                             {m.candidate_proposed({}, options)}
                           </ContentItemHeading>
-                          <CandidateValue
-                            snak={candidate.statement}
-                            related={(current.contextReview?.reading ?? current.public).related}
+                          <SuggestionEvidence
+                            item={candidate}
+                            read={current}
                             locale={locale}
                             subject={id}
                             documents={documents?.candidates}
+                            status={summary(candidate)}
                           />
-                          {summary(candidate)}
-                          {candidate.statement.qualifiers.map((snak, index) => (
-                            <div key={index}>
-                              <span className="text-sm text-muted-foreground">
-                                {pageText(current.names[snak.property.id], locale).text ||
-                                  m.subject_value_unlabelled({}, options)}
-                                :{' '}
-                              </span>
-                              <CandidateValue
-                                snak={snak}
-                                related={(current.contextReview?.reading ?? current.public).related}
-                                locale={locale}
-                              />
-                            </div>
-                          ))}
-                          <CandidateProvenance candidate={candidate} read={current} locale={locale} />
                         </ContentItemFrame>
                       </div>
                       <div className="flex flex-col gap-3">
+                        {alternative && (
+                          <p id={`${overviewId}-target`} className="text-sm font-semibold">
+                            {decisionTarget}
+                          </p>
+                        )}
                         <div className="flex flex-wrap gap-2">
                           {onRepair &&
                             !isContextReview &&
@@ -1046,6 +1127,7 @@ function CandidateReviewLive({
                             onClick={() => {
                               if (!work.live() || locked) return;
                               reviewFocus.current = 'list';
+                              setComparisonId(null);
                               setCandidate(undefined);
                             }}
                           >
@@ -1245,6 +1327,7 @@ function CandidateReviewLive({
                   onClear={async () => {
                     if (!work.live()) return;
                     const withdrawn = lifecycleCandidate;
+                    setComparisonId(null);
                     setCandidate((current) => (current?.id === withdrawn ? undefined : current));
                     setRead((current) => {
                       if (!current?.ok || !current.page) return current;
@@ -1269,6 +1352,7 @@ function CandidateReviewLive({
               if (!work.live()) return;
               setOpened(false);
               setRead(undefined);
+              setComparisonId(null);
               setCandidate(undefined);
               setResult(undefined);
               setFailure(undefined);
@@ -1280,6 +1364,107 @@ function CandidateReviewLive({
         </>
       )}
     </section>
+  );
+}
+
+type EvidenceProps = {
+  statement: Candidate['statement'];
+  related: ComponentProps<typeof CandidateValue>['related'];
+  names: Extract<CandidateRead, { ok: true }>['names'];
+  locale: string;
+};
+
+function StatementEvidence({
+  statement,
+  related,
+  names,
+  locale,
+  selectionRank,
+}: EvidenceProps & { selectionRank?: Candidate['rank'] }) {
+  const options = { locale: locale as never };
+  const ranks = {
+    normal: m.candidate_rank_normal,
+    preferred: m.candidate_rank_preferred,
+    deprecated: m.changes_rank_deprecated,
+  };
+  return (
+    <dl className="min-w-0 space-y-1 text-sm [overflow-wrap:anywhere]">
+      <div className="flex flex-wrap gap-x-2">
+        <dt className="text-muted-foreground">
+          {selectionRank === undefined ? m.candidate_rank({}, options) : m.rwreviewevidence_proposed_rank({}, options)}
+        </dt>
+        <dd>{ranks[statement.rank]({}, options)}</dd>
+      </div>
+      {selectionRank != null && (
+        <div className="flex flex-wrap gap-x-2">
+          <dt className="text-muted-foreground">{m.rwreviewevidence_selection_rank({}, options)}</dt>
+          <dd>{ranks[selectionRank]({}, options)}</dd>
+        </div>
+      )}
+      <div>
+        <dt className="text-muted-foreground">{m.correction_qualifiers({}, options)}</dt>
+        <dd>
+          {statement.qualifiers.length ? (
+            <ul className="space-y-1 border-s-2 ps-3">
+              {statement.qualifiers.map((part, index) => {
+                const label = pageText(names[part.property.id], locale);
+                return (
+                  <li key={index} className="min-w-0">
+                    <bdi lang={label.lang ?? undefined}>{label.text || part.property.id}</bdi>{' '}
+                    <CandidateValue snak={part} related={related} locale={locale} />
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            m.rwreviewevidence_no_qualifiers({}, options)
+          )}
+        </dd>
+      </div>
+    </dl>
+  );
+}
+
+function StatementReferences({ statement, names, related, locale }: EvidenceProps) {
+  return (
+    <StatementReferenceGroups
+      references={statement.references}
+      locale={locale}
+      label={(id) => pageText(names[id], locale)}
+      value={(part) => <CandidateValue snak={part} related={related} locale={locale} />}
+    />
+  );
+}
+
+function SuggestionEvidence({
+  item,
+  read,
+  locale,
+  subject,
+  documents,
+  status,
+}: {
+  item: Candidate;
+  read: Extract<CandidateRead, { ok: true }>;
+  locale: string;
+  subject: string;
+  documents: unknown;
+  status: React.ReactNode;
+}) {
+  const related = (read.contextReview?.reading ?? read.public).related;
+  return (
+    <>
+      <CandidateValue snak={item.statement} related={related} locale={locale} subject={subject} documents={documents} />
+      {status}
+      <StatementEvidence
+        statement={item.statement}
+        selectionRank={item.rank}
+        related={related}
+        names={read.names}
+        locale={locale}
+      />
+      <CandidateProvenance candidate={item} read={read} locale={locale} />
+    </>
   );
 }
 
@@ -1338,11 +1523,11 @@ function CandidateProvenance({
           </dl>
         </details>
       )}
-      <StatementReferenceGroups
-        references={candidate.statement.references}
+      <StatementReferences
+        statement={candidate.statement}
+        names={read.names}
+        related={read.public.related}
         locale={locale}
-        label={(id) => pageText(read.names[id], locale)}
-        value={(part) => <CandidateValue snak={part} related={read.public.related} locale={locale} />}
       />
       {records
         .filter((record) =>

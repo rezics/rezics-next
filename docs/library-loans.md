@@ -148,6 +148,12 @@ operation. Results and retry stay there. Creation goes through Copies' existing 
 a free-form ID or guessed revision. Both consumers share controls and return keyboard focus on Back/Close. Response
 boundaries, rather than the browser clock, initialize dates. Receipts and explicit current reads remain distinct.
 
+The list and exact view pair each copy ID with its loan ID. Return review uses the selected record. A saved
+receipt identifies the loan and copy from the acknowledged result, including after an exact retry. Back to loans
+keeps the original list predicates and cursor. Its history state can focus the matching review button in the
+current owner's accepted page, never open a review or submit a command. If that loan has left the page, focus
+returns to the list heading.
+
 Decision: background reads stay passive; explicit focus moves target visible destinations while the user still owns them.
 
 Review, operation, Back and Close focus their visible destination. A saved receipt or refreshed result receives

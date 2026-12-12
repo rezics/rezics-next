@@ -73,14 +73,15 @@ export function managementHref(account: Identity, directory?: Cursors) {
   );
 }
 
+function directoryCursors(cursors: ManagementSearch) {
+  return readCursors({
+    organizationsCursor: cursors.fromOrganizations,
+    operatorsCursor: cursors.fromOperators,
+  });
+}
+
 function directoryHref(cursors: ManagementSearch) {
-  return withCoordinates(
-    `/${getLocale()}/accounts`,
-    readCursors({
-      organizationsCursor: cursors.fromOrganizations,
-      operatorsCursor: cursors.fromOperators,
-    }),
-  );
+  return withCoordinates(`/${getLocale()}/accounts`, directoryCursors(cursors));
 }
 
 function name(account: Identity) {
@@ -145,6 +146,7 @@ function ManagementIdentityRow({
   account,
   state,
   href,
+  onOpen,
   showHandle = true,
   notice,
   management = false,
@@ -152,6 +154,7 @@ function ManagementIdentityRow({
   account: Identity | null;
   state: string;
   href?: string | undefined;
+  onOpen?: ((event: MouseEvent<HTMLElement>) => void) | undefined;
   showHandle?: boolean;
   notice?: string | undefined;
   management?: boolean;
@@ -164,7 +167,8 @@ function ManagementIdentityRow({
   return (
     <ContentItem
       {...(href ? { href } : {})}
-      {...(action ? { primaryLinkLabel: `${title} · ${action}` } : {})}
+      {...(action ? { primaryLinkLabel: `${title} · ${action}`, primaryLinkDataSlot: 'management' } : {})}
+      onClick={action ? onOpen : undefined}
       className="min-h-14 [&_[data-content-item-slot=state]]:pointer-events-none"
       headingLevel={3}
       visual={identity && <IdentityAvatar account={identity} />}
@@ -302,7 +306,8 @@ function WindowControls({
     </nav>
   );
 }
-const regionClass = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+const regionClass =
+  'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
 function Responsibilities({
   directory,
   page,
@@ -311,7 +316,7 @@ function Responsibilities({
 }: {
   directory?: boolean;
   page: Inventory['responsibilities'] | NonNullable<Detail['responsibilities']>;
-  cursors: Cursors;
+  cursors: ManagementSearch;
   navigation?: WindowNavigation | undefined;
 }) {
   return (
@@ -341,8 +346,16 @@ function Responsibilities({
                 account={item.account}
                 href={
                   item.account && item.state === 'current' && item.navigation?.state === 'admitted'
-                    ? managementHref(item.account, directory ? cursors : undefined)
+                    ? managementHref(item.account, directory ? cursors : directoryCursors(cursors))
                     : undefined
+                }
+                onOpen={(event) =>
+                  navigation?.follow?.(
+                    event,
+                    directory
+                      ? { section: 'operatorsCursor', accountId: item.accountId, reservationId: item.reservationId }
+                      : undefined,
+                  )
                 }
                 showHandle={item.navigation?.state !== 'concealed'}
                 state={item.state === 'current' ? m.managed_current() : m.managed_reconciling()}
@@ -397,12 +410,18 @@ export function ManagedAccountsPage({
       }
     >
       <div
+        ref={navigation?.directory}
         className={cn(
           'grid min-w-0 items-start gap-5 border-t border-border pt-5 @4xl:grid-cols-[16rem_minmax(0,1fr)] @4xl:gap-9 @4xl:pt-7',
           'max-md:[&_:is(a,button,[data-management-feed])]:scroll-mb-[calc(5rem+env(safe-area-inset-bottom))]',
         )}
       >
-        <section aria-label={m.managed_your_account()} className="grid min-w-0 gap-3 @4xl:gap-5">
+        <section
+          data-management-personal=""
+          aria-label={m.managed_your_account()}
+          tabIndex={-1}
+          className={cn(regionClass, 'grid min-w-0 gap-3 @4xl:gap-5')}
+        >
           <ContentItemHeading level={2} className="flex min-h-11 items-center text-lg font-semibold">
             {m.managed_your_account()}
           </ContentItemHeading>
@@ -410,6 +429,8 @@ export function ManagedAccountsPage({
             <IdentityAvatar account={account} personal />
             <a
               href={managementHref(account, cursors)}
+              data-content-item-link="management"
+              onClick={(event) => navigation?.follow?.(event, { section: 'personal' })}
               className={cn(linkClass, 'min-w-0 flex-col items-start text-foreground no-underline hover:underline')}
               aria-label={`${name(account)} · ${personalAction}`}
             >
@@ -471,13 +492,14 @@ export function ManagedAccountsPage({
                 <p role="status">{m.managed_preparing_text()}</p>
               ) : page.value.organizations.items.length ? (
                 <ul className="space-y-2 px-1">
-                  {page.value.organizations.items.map(({ account, role, navigation }) => (
+                  {page.value.organizations.items.map(({ account, role, navigation: access }) => (
                     <ManagementIdentityRow
                       key={account.id}
                       account={account}
                       management
-                      href={navigation?.state === 'admitted' ? managementHref(account, cursors) : undefined}
-                      showHandle={navigation?.state !== 'concealed'}
+                      href={access?.state === 'admitted' ? managementHref(account, cursors) : undefined}
+                      onOpen={(event) => navigation?.follow?.(event, { section: 'organizationsCursor' })}
+                      showHandle={access?.state !== 'concealed'}
                       state={role === 'owner' ? m.managed_owner() : m.managed_member()}
                     />
                   ))}
@@ -517,7 +539,7 @@ export function AccountManagementPage({
     return (
       <Frame title={m.managed_detail_title()}>
         {page.state !== 'signed-out' && (
-          <a href={directoryHref(cursors)} className={actionClass}>
+          <a href={directoryHref(cursors)} className={actionClass} onClick={navigation?.follow}>
             {m.managed_back()}
           </a>
         )}
@@ -537,7 +559,7 @@ export function AccountManagementPage({
   return (
     <Frame title={name(value.account)}>
       <nav aria-label={m.managed_title()}>
-        <a href={directoryHref(cursors)} className={actionClass}>
+        <a href={directoryHref(cursors)} className={actionClass} onClick={navigation?.follow}>
           {m.managed_back()}
         </a>
       </nav>
@@ -659,7 +681,11 @@ function OrganizationManagement({
     <article className="@container mx-auto min-w-0 max-w-6xl space-y-5 pb-8 wrap-anywhere">
       <header className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-x-3">
-          <a href={directoryHref(cursors)} className={cn(quietLink, 'text-muted-foreground')}>
+          <a
+            href={directoryHref(cursors)}
+            className={cn(quietLink, 'text-muted-foreground')}
+            onClick={navigation?.follow}
+          >
             <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
             {m.managed_back()}
           </a>

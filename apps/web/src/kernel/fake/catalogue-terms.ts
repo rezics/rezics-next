@@ -99,7 +99,12 @@ export function catalogueTermsFixture(scenario: TermsScenario = 'ready', locale 
         if (active === 'conflict') return json({ code: 'idempotency_conflict' }, 422);
         if (active === 'stale') {
           active = 'ready';
-          subject = { ...subject, revision: 8, labels: { ...subject.labels, en: 'Another editor’s title' } };
+          subject = {
+            ...subject,
+            revision: 8,
+            labels: { ...subject.labels, en: 'Another editor’s title' },
+            aliases: { ...subject.aliases, it: ['Titolo provvisorio', 'Prima edizione'] },
+          };
           return json({ code: 'precondition_failed' }, 412);
         }
         const retained = receipts.get(key!);

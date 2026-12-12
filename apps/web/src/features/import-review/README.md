@@ -67,6 +67,13 @@ Explicit retries keep the original command; native controller success classifica
 Losing authority suppresses later effects without pretending to cancel an already admitted durable write. Readback
 and execution finally blocks cannot unlock a replacement visit. Focus and navigation callbacks check the same visit.
 
+Number decisions in confirmation order and keep those numbers through refresh and attention filtering. Results
+link each unresolved number to its original field, decision and evidence. A failed read can require attention
+even when the decision succeeded. Such a decision stays out of every retry. In a mixed batch, a reviewer can
+retry one visible uncertain or rate-limited decision with the same sealed command. Keep all other outcomes and
+reread the whole original batch. List the affected numbers beside the existing group retry. Concealed rows retain
+only their place and allowed outcome. A successful read alone cannot resolve an uncertain decision.
+
 ## Cross-provider Person comparison
 
 Decision: retain the routed default; exact provider identifiers select the two records, while an independently cited human source and explicit reviewer confirmation establish the cross-provider identity.

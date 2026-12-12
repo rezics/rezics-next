@@ -132,6 +132,12 @@ Edit a replacement; a blank replacement never deletes. Non-overlapping edits are
 for an explicit whole-patch review bound to that comparison revision and ETag, then sends only the resolved patch
 with a new command key. A second stale result returns to a new resolution. Uncertain delivery stays on the sealed
 command. Private comparisons and resolutions retire with the current authority.
+
+The comparison links directly to the decisions. Each unresolved language and field leads to its choice or
+invalid replacement. Choosing replacement starts with the displayed draft and preserves edits when switching
+choices within the plan. A rejected value keeps the comparison available for correction. Review identifies
+the revision and explains when all choices match the current terms and there is nothing to submit.
+
 Decision: replacement is an exact set value for that language field; removal uses Keep current when the current map
 lacks it, or Use my draft when the intended patch already removes it.
 

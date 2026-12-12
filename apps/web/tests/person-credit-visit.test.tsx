@@ -8,6 +8,8 @@ import definitions from '../src/kernel/recorded/definitions-release.json';
 import { creditVisit, type CreditVisit } from '../src/features/catalogue/credit-inspection/model';
 import { creditReturn, creditWindowHref } from '../src/features/catalogue/credit-inspection/navigation';
 import { personReaderExample } from '../src/features/catalogue/person-reader/examples';
+import { personCreditOrigin } from '../src/features/catalogue/person-reader/credit-origin';
+import { OverviewContext } from '../src/features/pages/overview-context';
 import { subjectVisitReturn } from '../src/features/pages/subject-visit-navigation';
 import type { OverviewValue, RowValue } from '../src/features/pages/overview';
 import { CharacterReadingBinding } from '../src/features/pages/character-reading-binding';
@@ -58,6 +60,8 @@ test('current Person credit returns from work, Character and Sources with exact 
   const { sessionQuery } = await import('../src/session/query');
   const { defaultReader } = await import('../src/subject/reader');
   const { m } = await import('../src/paraglide/messages.js');
+  const { PersonReader } = await import('../src/features/catalogue/person-reader/reader');
+  const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
   const fixture = relationFixture();
   const rows = [fixture.original, fixture.sibling].map((assertion) => ({
     subject: fixture.id,
@@ -90,11 +94,20 @@ test('current Person credit returns from work, Character and Sources with exact 
   const labels = Object.fromEntries(
     Object.entries(definitions.release.properties).map(([id, value]) => [id, value.labels.en]),
   );
+  const prior = `/en/subjects/${fixture.id}/work#connections`;
+  const realm = '00000000-0000-8000-8000-000000000011';
   const visit = creditVisit(
     {
       subject: relationActor,
+      locale: 'en',
+      currentHref: `/en/subjects/${relationActor}/actor/works?${new URLSearchParams({
+        realm,
+        node: 'voice',
+        cursor: section.read.cursor,
+        via: prior,
+      })}`,
       context: { id: fixture.publicRead.subject.context },
-      realm: '00000000-0000-8000-8000-000000000011',
+      realm,
       releaseDigest: fixture.publicRead.subject.release,
       candidatePropertyLabel: (id: string) => labels[id],
       relations: { [relationProperty]: { forwardLabel: 'Voice actor' } },
@@ -158,6 +171,7 @@ test('current Person credit returns from work, Character and Sources with exact 
       (button) => button.textContent === m.credit_inspect(),
     )!;
     expect(inspect.className).toContain('min-h-7');
+    expect(inspect.className).toContain('max-md:min-h-11');
     expect(inspect.className).toContain('[overflow-wrap:anywhere]');
     await click(m.credit_inspect());
     const dialog = window.document.querySelector('[role="dialog"]');
@@ -177,11 +191,13 @@ test('current Person credit returns from work, Character and Sources with exact 
     const address = new URL(origin, 'https://site.test');
     expect(address.searchParams.get('cursor')).toBe('current:opaque+cursor');
     expect(address.searchParams.get('realm')).toBe(visit.realm!);
+    expect(address.searchParams.get('via')).toBe(prior);
     expect(creditReturn(address.hash)).toMatchObject({ context: visit.context, statement: fixture.original.id });
     for (const target of targets) {
       expect(new URL(target.href).searchParams.get('via')).toBe(origin);
       expect(new URL(target.href).searchParams.get('realm')).toBe(visit.realm!);
       expect(target.target).toBe('_blank');
+      expect(target.hash).toBe(target.pathname.split('/')[3] === relationActor ? '#person-biography' : '');
     }
     await act(async () => {
       window.document.activeElement?.dispatchEvent(
@@ -194,7 +210,71 @@ test('current Person credit returns from work, Character and Sources with exact 
     });
     expect(window.document.querySelector('[role="dialog"]')?.textContent).toContain('The narrator');
     expect(window.document.querySelector('[role="dialog"]')?.textContent).not.toContain('The traveler');
+    const personLink = window.document.querySelector<HTMLAnchorElement>('[role="dialog"] a[href$="#person-biography"]')!;
+    const personHref = personLink.getAttribute('href')!;
+    const secondOrigin = new URL(personLink.href).searchParams.get('via')!;
+    expect(creditReturn(new URL(secondOrigin, 'https://site.test').hash)).toMatchObject({
+      holder: fixture.id,
+      statement: fixture.sibling.id,
+      property: relationProperty,
+    });
+    expect(secondOrigin).not.toBe(origin);
     await click(m.credit_close());
+
+    // Follow the second identically titled credit into the actual Person reader.
+    window.history.replaceState(null, '', personHref);
+    const profile = personReaderExample('empty');
+    profile.read.subject.id = relationActor;
+    profile.read.subject.context = visit.context;
+    profile.read.subject.labels = fixture.publicRead.related[relationActor]!.labels;
+    const overview = { ...value, subject: relationActor, realm: visit.realm, currentHref: personHref } as OverviewValue;
+    await act(async () => {
+      root.render(
+        h(
+          QueryClientProvider,
+          { client },
+          h(
+            OverviewContext.Provider,
+            { value: overview },
+            h(PageVisitBinding, {
+              children: h(PersonReader, { public: profile.read, release: profile.release, locale: 'en' }),
+            }),
+          ),
+        ),
+      );
+    });
+    const back = [...host.querySelectorAll('a')].find((link) => link.textContent === m.rwcreditorigin_return())!;
+    expect(back.getAttribute('href')).toBe(secondOrigin);
+    expect(host.querySelector('a[href="#connections"]')?.textContent).toBe(m.showcase_people_credits());
+    back.focus();
+    expect(window.document.activeElement).toBe(back);
+    window.history.replaceState(null, '', back.getAttribute('href')!);
+    await render('second-credit');
+    const reopened = window.document.querySelector('[role="dialog"]')!;
+    expect(reopened.textContent).toContain('The narrator');
+    expect(reopened.textContent).not.toContain('The traveler');
+    expect(reopened.textContent).toContain(fixture.sibling.id);
+    expect(reopened.querySelector('a[href="https://example.org/credits"]')).not.toBeNull();
+    await click(m.credit_close());
+    expect(window.document.activeElement?.getAttribute('data-credit-statement')).toBe(fixture.sibling.id);
+
+    const from = (href: string) => personCreditOrigin(href, relationActor, 'en', visit.context, visit.realm);
+    const destination = new URL(personHref, 'https://site.test');
+    const withOrigin = (href: string) => {
+      destination.searchParams.set('via', href);
+      return destination.pathname + destination.search + destination.hash;
+    };
+    expect(new URL(secondOrigin, 'https://site.test').searchParams.get('via')).toBe(prior);
+    expect(from(withOrigin(secondOrigin))).toBe(secondOrigin);
+    expect(from(withOrigin('https://elsewhere.example/'))).toBeUndefined();
+    expect(from(withOrigin(creditWindowHref(visit, 'en')))).toBeUndefined();
+    expect(from(withOrigin(secondOrigin.replace(relationActor, fixture.id)))).toBeUndefined();
+    expect(from(withOrigin(secondOrigin.replace('/en/', '/ja/')))).toBeUndefined();
+    expect(from(withOrigin(secondOrigin.replace(visit.realm!, fixture.id)))).toBeUndefined();
+    expect(from(withOrigin(secondOrigin.replace(visit.context, fixture.id)))).toBeUndefined();
+    destination.searchParams.append('via', origin);
+    expect(from(destination.pathname + destination.search)).toBeUndefined();
+
     // A navigation back mounts a new native reading, then verifies its exact assertion before reopening.
     window.history.replaceState(null, '', origin);
     await render('fresh-return');
@@ -205,6 +285,11 @@ test('current Person credit returns from work, Character and Sources with exact 
     expect(window.document.querySelector('[role="dialog"]')).toBeNull();
     expect(host.textContent).toContain(m.credit_return_unavailable());
     expect(host.contains(window.document.activeElement)).toBe(true);
+    items = holderItems({ links: [rows[0], rows[0]] }, 20)!.items;
+    await render('ambiguous-occurrence');
+    expect(host.querySelectorAll('button[data-credit-statement]')).toHaveLength(2);
+    expect(window.document.querySelector('[role="dialog"]')).toBeNull();
+    expect(host.textContent).toContain(m.credit_return_unavailable());
     items = holderItems(section.body, 20)!.items.map((item) => ({ ...item, gated: true }));
     await render('concealed');
     expect(window.document.querySelector('[role="dialog"]')).toBeNull();
@@ -227,6 +312,7 @@ test('current Person credit returns from work, Character and Sources with exact 
     items = holderItems({ links: [{ ...rows[0], related: {} }] }, 20)!.items;
     await render('unlabelled-character');
     expect(window.document.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(window.document.querySelector('[role="dialog"] a[href$="#person-biography"]')).toBeNull();
     for (const link of window.document.querySelectorAll('[role="dialog"] a')) {
       expect(link.getAttribute('href')).not.toContain(fixture.slot.key!);
     }
@@ -247,8 +333,6 @@ test('current Person credit returns from work, Character and Sources with exact 
     expect(host.querySelector('h3 a')).toBeNull();
     expect(host.querySelector('button[data-credit-statement]')).not.toBeNull();
 
-    const { PersonReader } = await import('../src/features/catalogue/person-reader/reader');
-    const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
     const person = personReaderExample();
     const biography = h(PageVisitBinding, {
       children: h(PersonReader, {

@@ -322,6 +322,9 @@ function NewThreadEditor({
                 </div>
               ) : null}
             </dl>
+            {!review && destination?.community.state === 'global' ? (
+              <p className="text-sm leading-relaxed text-muted-foreground">{m.composition_destination_subjects_help()}</p>
+            ) : null}
             {!hasRules ? rules : null}
           </header>
           <div

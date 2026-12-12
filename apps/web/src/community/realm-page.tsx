@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExtern
 import { Cover, sharedRatio, type CoverSubject } from '@rezics/ui/cover';
 import { CoverCard, CoverRow } from '@rezics/ui/cover-card';
 import type { MenuEntry } from '@rezics/ui/menu';
-import { ArrowLeftIcon, CalendarCheckIcon } from 'lucide-react';
+import { ArrowLeftIcon, CalendarCheckIcon, ChevronRightIcon } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { RealmMembership } from './realm-membership';
 import { RealmHomeActions, type RealmFollowSession } from './realm-home-actions';
@@ -47,6 +47,7 @@ import {
   type RealmClaimSnapshot,
 } from './realm-claim';
 import { RealmHomeDetails, RealmHomeHeader } from './realm-home-header';
+import type { ReadingScheduleEntry } from './reading-schedule';
 import { ReadingScheduleView } from './reading-schedule-view';
 import { RealmCatalogueCurrent } from './realm-catalogue-current';
 import { useCommunityModerationAdvice } from '../moderation/community/entry';
@@ -69,6 +70,43 @@ function subjectTitle(subject: PublishedSubject, locale: string): string {
     subject.labels.en ??
     Object.values(subject.labels)[0] ??
     m.library_subject_unavailable()
+  );
+}
+
+function NextReadingMeeting({
+  schedule,
+  navigation,
+  locale,
+}: {
+  schedule: ReadingScheduleEntry[];
+  navigation: RealmPageNavigation;
+  locale: string;
+}) {
+  const today = new Date().toISOString().slice(0, 10);
+  const next = schedule.filter((event) => event.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0];
+  if (!next) return null;
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(next.date));
+  return (
+    <RealmPageLink
+      navigation={navigation}
+      to="about"
+      meetingId={next.id}
+      className="flex min-h-11 items-center gap-3 rounded-lg bg-muted/50 px-3 py-2 text-sm hover:bg-muted"
+    >
+      <span className="grid min-w-0 flex-1 gap-1">
+        <span className="flex flex-wrap items-baseline gap-x-3 font-medium">
+          {m.bd_meeting_next()}
+          <time dateTime={next.date}>{date}</time>
+        </span>
+        <span className="line-clamp-2 wrap-anywhere text-muted-foreground">
+          {next.edition
+            ? next.edition.label || m.realm_reading_schedule_edition()
+            : m.realm_reading_schedule_edition_unavailable()}
+          {next.reading && ` · ${next.reading}`}
+        </span>
+      </span>
+      <ChevronRightIcon aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+    </RealmPageLink>
   );
 }
 
@@ -804,6 +842,9 @@ function RealmHome({
             {m.container_lifecycle_orphaned()}
           </p>
         ) : null}
+        {navigation?.view === 'home' && page.realm.credentialMode === 'session' && readingSchedule?.length ? (
+          <NextReadingMeeting schedule={readingSchedule} navigation={navigation} locale={locale} />
+        ) : null}
         {!showViews && readingSchedule !== undefined && (readingSchedule === null || readingSchedule.length > 0) ? (
           <ReadingScheduleView schedule={readingSchedule} locale={locale} currentHref={localizedHref} />
         ) : null}
@@ -860,7 +901,7 @@ function RealmHome({
             <h2 id="realm-about-heading" className="text-2xl font-semibold">
               {m.realm_view_about()}
             </h2>
-            <RealmHomeDetails realm={page.realm} summary showBanner />
+            <RealmHomeDetails realm={page.realm} summary showBanner rulesTarget />
             {readingSchedule !== undefined && (readingSchedule === null || readingSchedule.length > 0) ? (
               <ReadingScheduleView schedule={readingSchedule} locale={locale} currentHref={localizedHref} />
             ) : null}

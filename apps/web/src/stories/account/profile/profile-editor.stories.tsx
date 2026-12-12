@@ -21,6 +21,7 @@ type Story = StoryObj<typeof meta>;
 type Scene = 'organization' | 'long' | 'limited' | 'lost' | 'withdrawn' | 'denied' | 'missing' | 'unavailable';
 const biography = 'We edit the Night Train series and publish annotated reading lists every Friday.';
 const changedName = 'Atlas Editions';
+const renamedHandle = 'night-train-press';
 type Write = { body: unknown; key: string | null };
 type Traffic = { writes: Write[]; readback?: ReturnType<typeof Promise.withResolvers<void>> };
 let traffic: Traffic;
@@ -57,7 +58,11 @@ function prepareEditor(scene: Scene) {
         return Response.json({ code: 'forbidden' }, { status: 403 });
       if (scene === 'missing') return Response.json({ code: 'not_found' }, { status: 404 });
       if (scene === 'unavailable') return Response.json({ code: 'dependency_unavailable' }, { status: 503 });
-      const observation = officialProfileRead(profile, human.id);
+      // A separate handle change can land between the command and its current read.
+      const observation = officialProfileRead(
+        scene === 'organization' && attempts.length > 0 ? { ...profile, handle: renamedHandle } : profile,
+        human.id,
+      );
       if (scene === 'limited') {
         observation.editing.fields.displayName.applicable = false;
         observation.editing.fields.publicViews.flags = ['posts'];
@@ -146,6 +151,11 @@ export const Organization: Story = {
     const dialog = await previewAndReview(canvasElement);
     await userEvent.click(dialog.getByRole('button', { name: m.account_profile_cancel() }));
     await waitFor(() => expect(canvas.getByRole('button', { name: m.settings_profile_save() })).toHaveFocus());
+    await expect(canvas.queryByText(m.rwprofileview_open())).toBeNull();
+    await expect(canvas.getByRole('link', { name: '@atlas-editors' })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/@atlas-editors`,
+    );
     back.focus();
     await userEvent.keyboard('{Enter}');
     const leave = await openConfirmation(canvasElement, m.settings_profile_leave_title(), m.settings_profile_stay());
@@ -163,12 +173,24 @@ export const Organization: Story = {
       await expect(canvas.getByRole('progressbar', { name: m.route_loading_page() })).toBeVisible();
       await expect(profile.getByRole('textbox', { name: m.settings_profile_display_name() })).toHaveValue(changedName);
       await expect(canvas.queryByText(m.settings_saved())).toBeNull();
+      await expect(canvas.queryByText('@atlas-editors')).toBeNull();
+      await expect(canvas.queryByText(m.rwprofileview_open())).toBeNull();
     } finally {
       readback.resolve();
     }
     await expect(await canvas.findByText(m.settings_saved())).toBeVisible();
     await waitFor(() => expect(canvas.queryByRole('progressbar', { name: m.route_loading_page() })).toBeNull());
     await expect(traffic.writes.map(({ body }) => body)).toEqual([{ displayName: changedName }]);
+    const profileSection = canvas.getByRole('region', { name: m.settings_profile_heading() });
+    const savedName = (name: string) => name.startsWith(m.rwprofileview_open()) && name.endsWith(`@${renamedHandle}`);
+    const open = await within(profileSection).findByRole('link', { name: savedName });
+    await expect(open).toHaveAttribute('href', `/${getLocale()}/@${renamedHandle}`);
+    await expect(open).toHaveAttribute('target', '_blank');
+    await expect(open).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(canvas.queryByText('@atlas-editors')).toBeNull();
+    profileSection.focus();
+    await userEvent.tab();
+    await expect(open).toHaveFocus();
     const jump = canvas.getByRole('link', { name: m.settings_public_activity_heading() });
     jump.focus();
     await userEvent.keyboard('{Enter}');
@@ -179,6 +201,7 @@ export const Organization: Story = {
     await expect(speakers).not.toBeChecked();
     await userEvent.click(speakers);
     await expect(speakers).toBeChecked();
+    await expect(canvas.queryByText(m.rwprofileview_open())).toBeNull();
     await userEvent.click(controls.getByRole('button', { name: m.settings_profile_save_activity() }));
     const activity = await openConfirmation(canvasElement, m.account_profile_confirm_title(), m.account_profile_cancel());
     await expect(activity.getByText(m.settings_public_speakers())).toBeVisible();
@@ -187,6 +210,11 @@ export const Organization: Story = {
     await userEvent.click(activity.getByRole('button', { name: m.account_profile_confirm() }));
     const choices = within(await canvas.findByRole('region', { name: m.settings_public_activity_heading() }));
     await expect(await choices.findByText(m.settings_saved())).toBeVisible();
+    await expect(await choices.findByRole('link', { name: savedName })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/@${renamedHandle}`,
+    );
+    await expect(canvas.getAllByRole('link', { name: savedName })).toHaveLength(1);
     await expect(traffic.writes.map(({ body }) => body)).toEqual([
       { displayName: changedName },
       { speakersListed: true },
@@ -207,6 +235,8 @@ export const OriginalSave: Story = {
     const dialog = await previewAndReview(canvasElement);
     await userEvent.click(dialog.getByRole('button', { name: m.account_profile_confirm() }));
     const original = await canvas.findByText(m.rw_identity_original());
+    await expect(canvas.queryByText('@atlas-editors')).toBeNull();
+    await expect(canvas.queryByText(m.rwprofileview_open())).toBeNull();
     const name = await canvas.findByRole('textbox', { name: m.settings_profile_display_name() });
     await userEvent.clear(name);
     await userEvent.type(name, 'Later revision');
@@ -218,6 +248,7 @@ export const OriginalSave: Story = {
     await expect(traffic.writes[0]?.key).toBeTruthy();
     await expect(traffic.writes[1]).toEqual(traffic.writes[0]);
     await expect(name).toHaveValue('Later revision');
+    await expect(canvas.queryByText(m.rwprofileview_open())).toBeNull();
   },
 };
 
@@ -232,6 +263,8 @@ export const AccessWithdrawn: Story = {
     await expect(canvas.queryByRole('textbox', { name: m.settings_profile_display_name() })).toBeNull();
     await expect(canvas.queryByText(changedName)).toBeNull();
     await expect(canvas.queryByText(m.rw_identity_original())).toBeNull();
+    await expect(canvas.queryByText('@atlas-editors')).toBeNull();
+    await expect(canvas.queryByText(m.rwprofileview_open())).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.settings_profile_retry_save() })).toBeNull();
     await expect(traffic.writes).toHaveLength(1);
   },

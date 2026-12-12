@@ -1,5 +1,9 @@
 import { Link } from '@tanstack/react-router';
+import { BookOpen, MessagesSquare } from 'lucide-react';
+import { useId } from 'react';
 import { languageName } from '../../subject/language';
+import { subjectHref, subjectViewHref } from '../../subject/subject-href';
+import { isLocale } from '../../paraglide/runtime.js';
 import { candidateContext } from '../pages/visit-host-port';
 import type { CurrentCandidateAddress, CurrentCorrectionAddress } from './subject-changes-navigation';
 import type { TermField } from './subject-terms';
@@ -8,9 +12,50 @@ import type { ChangeDetail, CurrentOperationsRead } from './subject-changes';
 
 const actionClassName =
   'relative z-10 h-auto min-h-11 min-w-11 max-w-full whitespace-normal [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring';
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function CurrentEntryReading({
+  detail,
+  revision,
+  locale,
+  pageHref,
+}: {
+  detail: ChangeDetail;
+  revision: number;
+  locale: string;
+  pageHref?: string | undefined;
+}) {
+  const noteId = useId();
+  const { summary, id } = detail;
+  if (summary.kind === 'limited' || detail.revision !== revision || !pageHref || !isLocale(locale) || !uuid.test(id))
+    return null;
+
+  // Only the disclosed overview supplies a slug. Never carry a review, Context or revision into a reading URL.
+  const label = pageHref.slice(pageHref.lastIndexOf('/') + 1);
+  const subject = { id, label };
+  if (!label || subjectHref(subject, locale).href !== pageHref) return null;
+  const scoped = 'context' in summary && summary.context && summary.context !== candidateContext;
+  const linkClass = `${actionClassName} inline-flex items-center gap-2 font-medium text-primary underline underline-offset-4`;
+  return (
+    <div className="min-w-0 border-t border-border pt-3 text-sm">
+      <p id={noteId} className="max-w-prose leading-relaxed text-muted-foreground">
+        {scoped ? m.rwdecisionpath_context({}, { locale }) : m.rwdecisionpath_current({}, { locale })}
+      </p>
+      <div className="flex min-w-0 flex-wrap gap-x-5">
+        <a className={linkClass} aria-describedby={noteId} href={subjectViewHref(subject, locale, 'sources')}>
+          <BookOpen aria-hidden="true" className="size-4 shrink-0" />
+          {m.subject_sources({}, { locale })}
+        </a>
+        <a className={linkClass} aria-describedby={noteId} href={subjectViewHref(subject, locale, 'discussion')}>
+          <MessagesSquare aria-hidden="true" className="size-4 shrink-0" />
+          {m.subject_discussion({}, { locale })}
+        </a>
+      </div>
+    </div>
+  );
+}
 
 function currentReviewHref(pageHref: string | undefined, address: CurrentCandidateAddress) {
-  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if (
     !pageHref?.startsWith('/') ||
     pageHref.startsWith('//') ||
@@ -58,7 +103,6 @@ function CurrentReviewLink({
 }
 
 function currentCorrectionHref(pageHref: string | undefined, address: CurrentCorrectionAddress) {
-  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if (!pageHref?.startsWith('/') || pageHref.startsWith('//') || pageHref.includes('\\') || !uuid.test(address.subject))
     return undefined;
   const base = pageHref.replace(/\/$/, '');
@@ -219,26 +263,6 @@ export function ChangeExplanation({
           )}
         </section>
       )}
-      {pageHref &&
-        onReviewCandidate &&
-        (summary.kind === 'candidate' || summary.kind === 'decision') &&
-        summary.candidate &&
-        summary.property && (
-          <section className="space-y-2" aria-label={m.changes_review_current({}, o)}>
-            <p className="text-sm text-muted-foreground">{m.changes_review_notice({}, o)}</p>
-            <CurrentReviewLink
-              pageHref={pageHref}
-              address={{
-                subject: detail.id,
-                property: summary.property,
-                candidate: summary.candidate,
-                context: summary.context ?? candidateContext,
-              }}
-              revision={revision}
-              onReviewCandidate={onReviewCandidate}
-            />
-          </section>
-        )}
       {summary.kind === 'adoption' && (
         <section className="space-y-2 text-sm" aria-label={m.changes_recorded({}, o)}>
           <h3 className="font-medium">{m.changes_recorded({}, o)}</h3>
@@ -280,6 +304,27 @@ export function ChangeExplanation({
           )}
         </section>
       )}
+      <CurrentEntryReading detail={detail} revision={revision} locale={locale} pageHref={pageHref} />
+      {pageHref &&
+        onReviewCandidate &&
+        (summary.kind === 'candidate' || summary.kind === 'decision') &&
+        summary.candidate &&
+        summary.property && (
+          <section className="space-y-2" aria-label={m.changes_review_current({}, o)}>
+            <p className="text-sm text-muted-foreground">{m.changes_review_notice({}, o)}</p>
+            <CurrentReviewLink
+              pageHref={pageHref}
+              address={{
+                subject: detail.id,
+                property: summary.property,
+                candidate: summary.candidate,
+                context: summary.context ?? candidateContext,
+              }}
+              revision={revision}
+              onReviewCandidate={onReviewCandidate}
+            />
+          </section>
+        )}
       {pageHref && (
         <section
           className="space-y-2 border-t border-border pt-3 text-sm"

@@ -1,6 +1,6 @@
 import { ResultEmptyState } from '../search/result-empty-state';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
-import { Link } from '@tanstack/react-router';
+import { Link, useLocation } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { NativeSelect, NativeSelectOption } from '@rezics/ui/shadcn/native-select';
@@ -35,6 +35,11 @@ export function LoansPage({
   const [locked, setLocked] = useState(false);
   const listId = useId();
   const listHeading = useRef<HTMLHeadingElement>(null);
+  const returnId = useLocation({
+    select: ({ state }) => ('loanReviewId' in state ? loanAddressId(state.loanReviewId) : undefined),
+  });
+  const returnTrigger = useRef<HTMLButtonElement>(null);
+  const pendingReturn = useRef(returnId);
   const refreshFocus = useRef<{
     trigger: HTMLButtonElement;
     page: LoansPageData;
@@ -52,6 +57,19 @@ export function LoansPage({
     setSelected(null);
     setLocked(false);
   }
+  // Router state only identifies a focus target on this visit. It cannot fetch or reopen a loan.
+  useLayoutEffect(() => {
+    const target = pendingReturn.current;
+    pendingReturn.current = undefined;
+    if (!target || target !== returnId || page.inventoryState || !originating.isCurrent('copy.list')) return;
+    const trigger = returnTrigger.current;
+    const destination = trigger ?? listHeading.current;
+    if (!destination || destination.closest('[hidden]')) return;
+    const doc = destination.ownerDocument;
+    if (doc.activeElement !== doc.body && doc.activeElement !== doc.documentElement) return;
+    destination.focus();
+    trigger?.closest('li')?.scrollIntoView({ block: 'nearest' });
+  }, [originating, page, returnId]);
   useEffect(() => {
     const trackFocus = (event: FocusEvent) => {
       const pending = refreshFocus.current;
@@ -198,17 +216,19 @@ export function LoansPage({
       ) : null}
       {!page.inventoryState && page.items.length ? (
         <ul role="list" className="m-0 min-w-0 list-none divide-y divide-border border-y border-border p-0">
-          {page.items.map((item) => (
+          {page.items.map((item, index) => (
             <li key={item.loan.id} className="min-w-0 space-y-4 py-5">
               <div className="grid min-w-0 items-start gap-3 @min-[44rem]/loans:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_10rem] @min-[44rem]/loans:gap-5">
-                <LoanIdentity item={item} />
+                <LoanIdentity item={item} id={`${listId}-identity-${index}`} />
                 <LoanFacts loan={item.loan} today={page.boundary?.today ?? null} />
                 <div className="flex min-w-0 flex-wrap gap-2 @min-[44rem]/loans:justify-end">
                   <Button
+                    ref={returnId === item.loan.id ? returnTrigger : undefined}
                     type="button"
                     variant={selected?.item === item && selected.expanded ? 'secondary' : 'outline'}
                     className="h-auto min-h-11 max-w-full whitespace-normal sm:min-h-9"
                     aria-expanded={selected?.item === item && selected.expanded}
+                    aria-describedby={`${listId}-identity-${index}`}
                     aria-controls={selected?.item === item ? listId : undefined}
                     disabled={!current || (locked && selected?.item !== item)}
                     onClick={(event) =>
