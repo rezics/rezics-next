@@ -10,7 +10,7 @@ import {
   musicContextAddressHref,
   musicContextRouteSearch,
 } from '../src/features/catalogue/music-context-profile/navigation';
-import { MusicContextProfile } from '../src/features/pages/music-context-profile';
+
 import { subjectVisitReturn } from '../src/features/pages/subject-visit-navigation';
 import { candidateContext } from '../src/subject/candidates';
 
@@ -133,35 +133,38 @@ function deferred(input: Deferred['input']): Deferred {
 
 const pending: Deferred[] = [];
 
-test('the mounted music-context reader selects, pages, retries and returns through current local intent', async () => {
-  const { Window } = await import(
-    Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
-  );
-  const window = new Window({
-    url: `https://site.test/en/subjects/${anchor}/harbor-stage/music-context`,
-    width: 390,
-  });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    HTMLButtonElement: window.HTMLButtonElement,
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    getComputedStyle: window.getComputedStyle.bind(window),
-    ResizeObserver: window.ResizeObserver,
-    MutationObserver: window.MutationObserver,
-    Node: window.Node,
-    DocumentFragment: window.DocumentFragment,
-    Document: window.Document,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, value });
+const { Window } = await import(
+  Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
+);
+const window = new Window({
+  url: `https://site.test/en/subjects/${anchor}/harbor-stage/music-context`,
+  width: 390,
+});
+const globals = {
+  window,
+  document: window.document,
+  navigator: window.navigator,
+  scrollTo: window.scrollTo.bind(window),
+  HTMLElement: window.HTMLElement,
+  Element: window.Element,
+  HTMLButtonElement: window.HTMLButtonElement,
+  cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
+  requestAnimationFrame: window.requestAnimationFrame.bind(window),
+  getComputedStyle: window.getComputedStyle.bind(window),
+  ResizeObserver: window.ResizeObserver,
+  MutationObserver: window.MutationObserver,
+  Node: window.Node,
+  DocumentFragment: window.DocumentFragment,
+  Document: window.Document,
+  IS_REACT_ACT_ENVIRONMENT: true,
+};
+const previous = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
+for (const [key, value] of Object.entries(globals))
+  Object.defineProperty(globalThis, key, { configurable: true, value });
 
+const { MusicContextProfile } = await import('../src/features/pages/music-context-profile');
+const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
+test('the mounted music-context reader selects, pages, retries and returns through current local intent', async () => {
   const [{ createRoot }] = await Promise.all([import('react-dom/client')]);
   const host = window.document.createElement('main');
   window.document.body.append(host);
@@ -206,12 +209,14 @@ test('the mounted music-context reader selects, pages, retries and returns throu
   const render = async () =>
     act(async () =>
       root.render(
-        <MusicContextProfile
-          id={anchor}
-          locale="en"
-          returnTo={`/en/subjects/${anchor}/harbor-stage/album`}
-          transport={transport}
-        />,
+        <PageVisitBinding>
+          <MusicContextProfile
+            id={anchor}
+            locale="en"
+            returnTo={`/en/subjects/${anchor}/harbor-stage/album`}
+            transport={transport}
+          />
+        </PageVisitBinding>,
       ),
     );
   const choose = async (stream: string) => {
@@ -228,7 +233,9 @@ test('the mounted music-context reader selects, pages, retries and returns throu
 
   try {
     await render();
-    expect(host.querySelector('[role="alert"]')?.textContent).toContain(m.music_context_relations_unavailable({}, english));
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+      m.music_context_relations_unavailable({}, english),
+    );
     expect(host.querySelector('time[datetime="2001-05"]')?.textContent).toBe('May 2001 · month · Gregorian');
     expect(host.querySelector('[role="alert"] button')?.textContent).toBe(m.music_context_retry_page({}, english));
     const initialRetry = host.querySelector<HTMLButtonElement>('[role="alert"] button');
@@ -263,7 +270,9 @@ test('the mounted music-context reader selects, pages, retries and returns throu
     );
     if (!next) throw new Error('The current native continuation was not rendered');
     await settle(() => next.click());
-    expect(host.querySelector('[role="alert"]')?.textContent).toContain(m.music_context_relations_unavailable({}, english));
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+      m.music_context_relations_unavailable({}, english),
+    );
     expect(host.textContent).toContain(m.music_context_last_good({}, english));
     expect(host.textContent).toContain('Current venue');
     expect(host.querySelector('[role="alert"] button')?.textContent).toContain(m.music_context_retry_page({}, english));
@@ -335,16 +344,18 @@ test('the mounted music-context reader selects, pages, retries and returns throu
       expect(received?.returnTo).toBe(returnTo);
       await act(async () =>
         root.render(
-          <MusicContextProfile
-            key={key}
-            id={anchor}
-            locale="en"
-            context={received!.context}
-            initialStream={received!.stream}
-            initialCursor={received!.cursor}
-            returnTo={received!.returnTo}
-            transport={companionTransport}
-          />,
+          <PageVisitBinding>
+            <MusicContextProfile
+              key={key}
+              id={anchor}
+              locale="en"
+              context={received!.context}
+              initialStream={received!.stream}
+              initialCursor={received!.cursor}
+              returnTo={received!.returnTo}
+              transport={companionTransport}
+            />
+          </PageVisitBinding>,
         ),
       );
       expect(returnLink().getAttribute('href')).toBe(returnTo);
