@@ -12068,6 +12068,8 @@
   "rw_zones_intro": "浏览公开区域，或直接打开感兴趣的章节。",
   "rw_zones_language": "主要语言",
   "rw_zones_preview": "预览",
+  "rwrealmrevision_address": "修订版本地址",
+  "rwrealmrevision_return": "使用浏览器的“后退”按钮，返回已保存的 Realm 外观与规则。",
   "saved_filter_review_accepted_label": "接受时的标签：",
   "saved_filter_review_accepted_release": "接受时的版本",
   "saved_filter_review_accepted_unavailable": "已接受的字段详情不可用。已保存的值仍会显示。",

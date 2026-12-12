@@ -12068,6 +12068,8 @@
   "rw_zones_intro": "Explore public Zones or go straight to a section.",
   "rw_zones_language": "Primary language",
   "rw_zones_preview": "Preview",
+  "rwrealmrevision_address": "Revision address",
+  "rwrealmrevision_return": "Use your browser’s Back button to return to the saved Realm appearance and rules.",
   "saved_filter_review_accepted_label": "Accepted label:",
   "saved_filter_review_accepted_release": "Accepted release",
   "saved_filter_review_accepted_unavailable": "The accepted field details are unavailable. The saved values are still shown.",

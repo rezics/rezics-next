@@ -12068,6 +12068,8 @@
   "rw_zones_intro": "瀏覽公開區域，或直接開啟感興趣的章節。",
   "rw_zones_language": "主要語言",
   "rw_zones_preview": "預覽",
+  "rwrealmrevision_address": "修訂版本網址",
+  "rwrealmrevision_return": "使用瀏覽器的「上一頁」按鈕，返回已儲存的 Realm 外觀與規則。",
   "saved_filter_review_accepted_label": "接受時的標籤：",
   "saved_filter_review_accepted_release": "接受時的版本",
   "saved_filter_review_accepted_unavailable": "接受時的欄位詳細資料無法取得。已儲存的值仍會顯示。",

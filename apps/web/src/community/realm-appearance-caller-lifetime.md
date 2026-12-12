@@ -19,6 +19,10 @@ action that creates a new attempt from the current head. Ordinary rerenders pres
 selection, while Strict Mode effect replay reconnects the same visit with a new connection ticket so old promises do
 not become current again.
 
+An available rules preview links to the exact localized post revision. Its optional address disclosure contains
+the same path for copying. Opening the link in the current tab goes through the appearance departure guard.
+Browser Back returns to the saved settings and never restores a discarded selection or grants edit access.
+
 Decision: one file selection retains one reservation key with that file. The site forwards the caller's
 `idempotency-key` unchanged to the mounted Realm media route and mints a key only when the caller supplies none. An
 uncertain reservation retries the original file and key even without a known media ID, so the kernel returns the

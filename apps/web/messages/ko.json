@@ -12068,6 +12068,8 @@
   "rw_zones_intro": "공개 Zone을 둘러보거나 관심 있는 섹션을 바로 여세요.",
   "rw_zones_language": "기본 언어",
   "rw_zones_preview": "미리 보기",
+  "rwrealmrevision_address": "리비전 주소",
+  "rwrealmrevision_return": "브라우저의 뒤로 가기 버튼을 누르면 저장된 Realm 외관 및 규칙으로 돌아갑니다.",
   "saved_filter_review_accepted_label": "승인 당시 레이블:",
   "saved_filter_review_accepted_release": "승인된 릴리스",
   "saved_filter_review_accepted_unavailable": "승인된 필드 세부 정보를 사용할 수 없습니다. 저장된 값은 계속 표시됩니다.",
