@@ -158,10 +158,16 @@ test('the Global graph excludes community-only forward and inverse relations and
     const graph = await call('GET', `/v1/subjects/${anchor}/graph?${query}`);
     const continuations = [];
     for (const entry of graph.truncated) {
-      const page = await call(
-        'GET',
-        `/v1/subjects/${entry.node}/${entry.direction === 'out' ? 'relations' : 'links'}?property=${entry.property}&cursor=${encodeURIComponent(entry.cursor)}`,
-      );
+      const path = `/v1/subjects/${entry.node}/${entry.direction === 'out' ? 'relations' : 'links'}?property=${entry.property}&cursor=${encodeURIComponent(entry.cursor)}`;
+      const page = await call('GET', path);
+      if (direction === 'both' && depth === 1 && limit === 1) {
+        const wrongLanguage = await kernel.handle(
+          new Request(`http://kernel.test${path}&language=zh-Hant`, {
+            headers: { authorization: `Bearer ${access.bearer('editor')}` },
+          }),
+        );
+        expect(wrongLanguage.status).toBe(400);
+      }
       continuations.push({
         node: entry.node,
         property: entry.property,

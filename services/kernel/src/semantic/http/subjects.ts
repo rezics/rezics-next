@@ -2800,6 +2800,7 @@ function subjectRoutes(
                 limit: query.limit ?? 12,
                 languages: languageRanges(request.headers.get('accept-language')),
                 release: active.release,
+                releasePin: active.digest,
                 authorizeSummary: relatedAuthorization(actor, authorize, admission, job, permit),
                 authorize: check,
               }),
