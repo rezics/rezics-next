@@ -334,9 +334,6 @@ describe('content HTTP with native database adapters', () => {
         } finally {
           client.release();
         }
-        await database.admin.query(
-          'VACUUM (ANALYZE) community.realm, community.realm_revision, content.publication_policy, content.thread, content.post, content.revision, access.resource_grant, access.resource_role_grant, access.resource_denial',
-        );
       },
       async operation() {
         // This app and its actual Access use the observed db.pool; P=2 and H remain fixed.

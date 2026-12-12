@@ -1,13 +1,13 @@
 import { expect, test } from 'bun:test';
 import {
   beginPrivateFile,
-  createKernelClient,
   deletePrivateFile,
   downloadPrivateFileChunk,
   listPrivateFiles,
   uploadPrivateFileChunk,
   type PrivateFileInput,
 } from '../src/index.ts';
+import { recordingClient } from './recording-client.ts';
 
 const account = '019a1b2c-3d4e-7f00-8a00-000000000001';
 const input: PrivateFileInput = {
@@ -23,15 +23,10 @@ const current = { ...input, generation: 2, createdAt: '2026-12-01T01:02:03Z', st
 const path = `https://kernel.test/v1/accounts/${account}/private-files/${input.snapshotId}`;
 
 function fixture(replies: unknown[]) {
-  const requests: Request[] = [];
-  const client = createKernelClient('https://kernel.test', {
-    headers: { authorization: 'Bearer private' },
-    fetch: (async (url, init) => {
-      requests.push(new Request(url, init));
-      const reply = replies.shift();
-      return reply instanceof Response ? reply : Response.json(reply);
-    }) as typeof fetch,
-  });
+  const { client, sent: requests } = recordingClient(
+    replies.map((reply) => (reply instanceof Response ? reply : Response.json(reply))),
+    { headers: { authorization: 'Bearer private' } },
+  );
   return { client, requests };
 }
 

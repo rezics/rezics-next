@@ -210,9 +210,11 @@ test('one receipt can deterministically replay the same IDs without retaining it
     let index = 0;
     return instantiateTemplate(template, inputs, () => seed + '-' + ++index);
   };
-  expect(materialize('receiptA')).toEqual(materialize('receiptA'));
-  expect(templateBoards(materialize('receiptB'))[0]!.board.items[0]!.key).toContain('receiptB');
-  expect(materialize('receiptA')).not.toEqual(materialize('receiptB'));
+  const original = materialize('receiptA');
+  expect(materialize('receiptA')).toEqual(original);
+  const other = materialize('receiptB');
+  expect(templateBoards(other)[0]!.board.items[0]!.key).toContain('receiptB');
+  expect(original).not.toEqual(other);
 });
 
 test('a new Post extension needs explicit format support before it can cross into a template', () => {

@@ -9,6 +9,7 @@ description: Use when designing a REZICS feature, adopting a Goal, assigning acc
 - Adopt a [Goal](../../../docs/goals/README.md) and assign [source and acceptance](../../../docs/development/delivery.md#implementation-and-acceptance).
 - Include [worker questions and the manager return path](../../../docs/development/delivery.md#worker-questions) in each delegated brief.
 - Follow [maximum efficiency mode](../../../docs/development/delivery.md#maximum-efficiency-mode) for development.
+- [Review test value](../../../docs/development/verification.md#test-value) when assigning behavior and integrating the combined diff.
 - For a blocker or release qualification, select [checks](../../../docs/development/verification.md#check-selection-and-failures) or [review](../../../docs/development/verification.md#review).
 - Qualify and publish a [pinned candidate](../../../docs/development/release.md).
 - Route ownership, reference research, modeling and handoff. [Direct ownership](../../../docs/development/ownership.md)

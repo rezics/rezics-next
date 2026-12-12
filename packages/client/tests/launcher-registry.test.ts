@@ -1,20 +1,17 @@
 import { expect, test } from 'bun:test';
-import { createKernelClient, SESSION_HEADER } from '../src/index.ts';
+import { SESSION_HEADER } from '../src/index.ts';
+import { recordingClient } from './recording-client.ts';
 
 test('an extension moderator can report, revoke and close a case on distinct paths and keys', async () => {
-  const requests: Request[] = [];
   const reportId = '019a1b2c-3d4e-7f00-8a00-000000000001';
-  const client = createKernelClient('https://kernel.test', {
-    headers: { authorization: 'Bearer fixture' },
-    fetch: (async (input, init) => {
-      const request = new Request(input, init);
-      requests.push(request);
-      return Response.json(request.url.endsWith(':revoke') ? { revoked: true } : { reportId }, {
-        status: requests.length === 1 ? 201 : 200,
+  const { client, sent: requests } = recordingClient(
+    (request, requestNumber) =>
+      Response.json(request.url.endsWith(':revoke') ? { revoked: true } : { reportId }, {
+        status: requestNumber === 1 ? 201 : 200,
         headers: { [SESSION_HEADER]: 'session' },
-      });
-    }) as typeof fetch,
-  });
+      }),
+    { headers: { authorization: 'Bearer fixture' } },
+  );
   const options = (key: string) => ({ headers: { 'idempotency-key': JSON.stringify(key) } });
   const release = client.launcher.packages({ packageId: 'studio.guide' }).releases({ releaseId: 'v1.0.0' });
   const report = await release.reports.post({ reason: 'Private description' }, options('report'));

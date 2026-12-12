@@ -14,7 +14,6 @@ import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { exportJWK, generateKeyPair } from 'jose';
 import { ensureLocalWorkerVars, readExampleWorkerVars } from '../scripts/dev-vars.ts';
-import { ensureLocalWorkerVars as checkPreparation } from '../scripts/check.ts';
 import { startDevServer } from './support/dev-server.ts';
 
 const app = resolve(import.meta.dir, '..');
@@ -23,15 +22,21 @@ mkdirSync(join(root, '.temp'), { recursive: true });
 const temporary = mkdtempSync(join(root, '.temp/dev-vars-'));
 afterAll(() => rmSync(temporary, { recursive: true, force: true }));
 
-test('explicit Worker-variable preparation is re-exported and preserves existing local bytes', () => {
+test('explicit preparation creates a Git-ignored Worker file and preserves existing local bytes', () => {
   const directory = join(temporary, 'helper');
   mkdirSync(directory);
   const example = readFileSync(join(app, '.dev.vars.example'), 'utf8');
   writeFileSync(join(directory, '.dev.vars.example'), example);
-  expect(checkPreparation).toBe(ensureLocalWorkerVars);
-
+  cpSync(join(app, '.gitignore'), join(directory, '.gitignore'));
   ensureLocalWorkerVars(directory);
   expect(readFileSync(join(directory, '.dev.vars'), 'utf8')).toBe(example);
+  // Exercise the committed ignore policy even on a check host without the original Git directory.
+  const git = (...args: string[]) =>
+    Bun.spawnSync(['git', '-c', 'core.excludesFile=/dev/null', ...args], { cwd: directory });
+  expect(git('init', '-q').exitCode).toBe(0);
+  const ignored = git('check-ignore', '.dev.vars', '.dev.vars.example');
+  expect(ignored.exitCode).toBe(0);
+  expect(ignored.stdout.toString().trim()).toBe('.dev.vars');
 
   const existing = 'WEBSITE_CLIENT_KEY=keep-my-local-key\n';
   writeFileSync(join(directory, '.dev.vars'), existing);
@@ -40,15 +45,20 @@ test('explicit Worker-variable preparation is re-exported and preserves existing
   expect(readFileSync(join(directory, '.dev.vars'), 'utf8')).toBe(existing);
 });
 
-test('example Worker vars parse committed development bindings without writing a local file', () => {
+test('example Worker vars supply a usable test signing key without writing a local file', async () => {
   const directory = join(temporary, 'example-only');
   mkdirSync(directory);
   writeFileSync(join(directory, '.dev.vars.example'), readFileSync(join(app, '.dev.vars.example')));
-  expect(readExampleWorkerVars(directory)).toMatchObject({
+  const vars = readExampleWorkerVars(directory);
+  expect(vars).toMatchObject({
     WEBSITE_CLIENT_ID: 'rezics-web-test',
     KERNEL_ORIGIN: 'http://127.0.0.1:3200',
   });
-  expect(readExampleWorkerVars(directory).WEBSITE_CLIENT_KEY).toContain('"kty":"EC"');
+  const jwk = JSON.parse(vars.WEBSITE_CLIENT_KEY ?? 'null') as JsonWebKey & { kid: string };
+  expect(jwk.kid).toMatch(/test/i);
+  expect(jwk.alg).toBe('ES256');
+  const key = await crypto.subtle.importKey('jwk', jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  expect(key.type).toBe('private');
   expect(existsSync(join(directory, '.dev.vars'))).toBe(false);
 });
 

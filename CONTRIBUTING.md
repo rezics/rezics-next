@@ -36,6 +36,11 @@ Keep maintained release pointers and the read-only legacy references.
 
 ## Temporary checkouts
 
+Use a named task branch for ongoing experiments, including performance research. Reserve detached
+HEAD for disposable runs against a fixed revision. If a trial needs edits that will outlive the run or
+a commit, pause writers and create a branch at the current HEAD before continuing. Verify the revision,
+index and working changes stayed intact. Keep managed frozen snapshots under the runner’s control.
+
 The person or command creating an isolated check, benchmark or replay owns its cleanup. Record the
 parent task, purpose, exact path and starting commit when creating it. Keep results outside the checkout
 and reuse an idle checkout for repeated runs when the required source and isolation match.
@@ -45,12 +50,14 @@ and reuse an idle checkout for repeated runs when the required source and isolat
   Stop writers, inspect staged, unstaged, untracked and ignored files, and review detached commits.
   Integrate outstanding product work and retain required evidence with its owner. Follow the
   [historical checkout removal procedure](#historical-check-references) for a released checkout.
-- For managed checks, keep the invocation ID. Use [snapshot maintenance](scripts/README.md#bounded-snapshot-maintenance)
+- For managed checks, record the invocation ID, any custom state directory and the preparation descriptor path.
+  Use [snapshot maintenance](scripts/README.md#bounded-snapshot-maintenance)
   and the original run's settlement commands. Resolve abandoned preparations through cancellation
   and reconciliation. Preserve frozen inputs while the runner requires them for cleanup or returns.
 - At task closeout, compare the recorded paths with `git worktree list --porcelain`. Include detached
   checkouts outside the branch directory. For each retained path, record its owner, reason and next
-  release action in the handoff. Recheck those paths when the hold clears.
+  release action in the handoff. Recheck those paths when the hold clears. Before removing the parent
+  checkout, reconcile interrupted preparations while the original candidate path still exists.
 
 ## Codex worktree list closeout
 

@@ -286,8 +286,8 @@ Native links remain available before hydration. Global exits belong to platform 
 the Zone reader describe a local hierarchy.
 
 `AppShell` uses the [saved Zone header mode](../../../../docs/zones.md). In `replace`, scrolling past the
-hero replaces the platform layout with one row. The REZICS home link stays in place, using its mark alone
-on phones. The Zone identity sits beside it. Local destinations get priority after reserving the search button
+hero replaces the platform layout with one row. The REZICS home link always uses the mark alone and stays
+in place. The Zone identity sits beside it. Local destinations get priority after reserving the search button
 and session controls. The scoped search field takes the remaining space and becomes an icon only when the
 input and scope chip no longer fit. Both presentations keep the same composer, scope and draft. Sign in for
 guests, notifications for members and the account menu remain available. Admitted messages move to the account menu. Scrolling back restores the

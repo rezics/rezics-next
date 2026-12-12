@@ -113,7 +113,7 @@ export async function prepareFocusedRun(
 ): Promise<number> {
   const messages = await ensureMessagesReady(appDirectory, env, signal === undefined ? {} : { signal });
   if (messages !== 0) return messages;
-  const generated = Bun.spawn(['bun', 'run', 'generate:routes'], {
+  const generated = Bun.spawn(['bun', 'run', 'generate:routes', '--reuse'], {
     cwd: appDirectory,
     env,
     detached: true,

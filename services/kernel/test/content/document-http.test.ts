@@ -530,7 +530,7 @@ test('checkGrowth includes actual Accounts formula and constant exact document c
       };
     },
   };
-  await seed(db, population, { from: 0, to: 2048 });
+  await seed(db, population, { from: 0, to: 2048 }, { maintenance: false });
   const report = await checkGrowth(db, {
     name: 'Native imported document HTTP disclosure',
     rule: 'series',

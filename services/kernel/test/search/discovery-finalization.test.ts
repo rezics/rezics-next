@@ -394,7 +394,7 @@ test('64 certified mixed Discovery homes distinguish changed native cuts before 
       { state: 'metadata', partition: 4, kind: 'realm' },
       { state: 'metadata', partition: 5, kind: 'template' },
     ]);
-    expect(checks.slice(6).every((row) => row.state === 'current')).toBe(true);
+    expect(checks.slice(6)).toEqual(Array.from({ length: homes - 6 }, () => ({ state: 'current' })));
 
     // A real Semantic notification at a certified empty home advances every native cut.
     // Model a lost generation-1 notification from a pre-upgrade sender.

@@ -237,15 +237,20 @@ test('literal shortcuts retain text until acceptance, ignore account syntax, and
     await act(async () => type('@reader '));
     expect(tools.request).toBeNull();
     await act(async () => type('[['));
-    expect(tools.request).toBe(1);
+    const firstRequest = tools.request;
+    expect(typeof firstRequest).toBe('number');
+    expect(tools.shortcut).toBe('[[');
     await act(async () => tools.dismiss());
+    expect(tools.request).toBeNull();
     expect(editor.state.doc.textContent).toBe('@reader [[');
     await act(async () => type(' /subjec'));
     await act(async () => type('t'));
-    const shortcut = tools;
-    expect(shortcut.request).toBe(2);
+    const subject = tools;
+    expect(typeof subject.request).toBe('number');
+    expect(subject.request).not.toBe(firstRequest);
+    expect(subject.shortcut).toBe('/subject');
     await act(async () => {
-      expect(shortcut.insert(item)).toBe(true);
+      expect(subject.insert(item)).toBe(true);
     });
     expect(editor.state.doc.textContent).toBe('@reader [[ ');
     expect(nodePositions(editor, 'extensionInline')).toHaveLength(1);

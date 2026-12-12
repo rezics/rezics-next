@@ -13,7 +13,7 @@ import type { KeyRing } from '../../src/tokens/seal.ts';
 function expectPreparation(response: HttpResponse, code = /^(index_not_ready|semantic_not_ready)$/) {
   expect(response.status).toBe(503);
   expect(response.body.code).toMatch(code);
-  expect(response.headers.get('retry-after')).toBeTruthy();
+  expect(response.headers.get('retry-after')).toMatch(/^[1-9]\d*$/);
   expect(response.body).not.toHaveProperty('next');
   expect(response.body).not.toHaveProperty('subjects');
 }

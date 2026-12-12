@@ -17,12 +17,14 @@ export function installCatalogueCreationDom() {
     scrollTo: window.scrollTo.bind(window),
   });
   afterAll(async () => {
-    await window.happyDOM.close();
-    restoreDomGlobals();
+    try {
+      await window.happyDOM.close();
+    } finally {
+      restoreDomGlobals();
+    }
   });
-  const testing = createRequire(require.resolve('storybook/test'));
-  const { within } = testing('@testing-library/dom');
-  const { default: userEvent } = testing('@testing-library/user-event');
+  const { within } = require('@testing-library/dom');
+  const { default: userEvent } = require('@testing-library/user-event');
   function contributor() {
     const user = userEvent.setup({ document: window.document, delay: null });
     const click = (control: HTMLElement) => act(async () => user.click(control));

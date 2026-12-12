@@ -32,6 +32,8 @@ STORYBOOK_OUTPUT_DIR="$PWD/.temp/storybook-static" task storybook:build
 task screenshots -- --story 'pages-subjects-missing-subject--*' --locale en --theme dark --width 390 --out '/tmp/review shots'
 task typecheck
 task test -- tests/check-lanes.test.ts
+task test:kernel -- test/application-data/contract.test.ts test/application-data/native.test.ts
+task test:auth -- test/account-deletion-page.test.ts
 task seed:cross-media -- --help
 task goal:service:status
 task goal:service:restart
@@ -51,6 +53,10 @@ to retain placement and output.
 `dev` starts Web, Auth pages, Kernel and its worker. Kernel tasks first prepare the persistent development database
 and search. Use workspace runbooks for credentials. Components can run separately. Ctrl-C stops foreground commands
 and leaves persistent containers available. Focused tests require explicit files relative to their workspace.
+Group related files in one invocation to share setup. For groups of test files, `test:kernel` and `test:auth` select
+`--tests-only` and keep native setup and required database checks. They leave compiler, lint and format results
+unverified. Mixed paths and explicit modes pass through. Use the workspace `check` script for full checks.
+
 For `goal:cp-sync` and service tasks, follow scope and permissions in the [Goal runbook](../../tools/goal/README.md).
 
 ## Interactive browser

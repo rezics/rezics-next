@@ -157,9 +157,14 @@ test('an interrupted VN upload and download resume on the bound edition, with se
     const local = await core.listSnapshots(id);
     const deletion = () => api.previewCloudSave(id, profileId, 'delete', remote.snapshotId);
     const stale = await deletion();
-    storage.snapshots.unshift({ ...remote, snapshotId: randomUUID(), generation: 2, sha256: digest('other variant') });
+    const variantId = randomUUID();
+    storage.snapshots.unshift({ ...remote, snapshotId: variantId, generation: 2, sha256: digest('other variant') });
     await expect(api.applyCloudSave(stale.ticket, null)).rejects.toThrow('changed');
-    expect((await api.listCloudSaves(id)).remote.every((s) => s.diverged)).toBeTrue();
+    const variants = (await api.listCloudSaves(id)).remote;
+    expect(variants).toHaveLength(2);
+    for (const snapshotId of [remote.snapshotId, variantId]) {
+      expect(variants.find((snapshot) => snapshot.snapshotId === snapshotId)?.diverged).toBeTrue();
+    }
     storage.snapshots.shift();
     await api.applyCloudSave((await deletion()).ticket, null);
     expect(storage.snapshots).toHaveLength(0);

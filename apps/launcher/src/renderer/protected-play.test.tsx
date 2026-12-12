@@ -27,6 +27,7 @@ test('one protected run starts offline, discloses LAN, and consumes the review o
     expect(text()).toContain('C:\\Game\\play.exe');
     expect(text()).toContain('C:\\Saves');
     await act(async () => network().click());
+    expect(network().getAttribute('aria-checked')).toBe('true');
     await click('Cancel');
     const firstRequest = api.reviewProtectedGame.mock.calls[0]![1];
     expect(api.discardProtectedGame).toHaveBeenCalledWith(firstRequest);

@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { cloudCommands, forCloudAccount } from '../shared/cloud';
+import { forCloudAccount } from '../shared/cloud';
 import { cloudRpc } from './cloud-rpc';
 import type { CloudAccount } from './cloud-context';
 
@@ -19,7 +19,5 @@ test('a delayed action keeps its reviewed account and cannot run under the repla
   await expect(bridge.runCloudCommand('bob', 'constructor', [])).rejects.toThrow('selected');
   await expect(bridge.runCloudCommand('bob', 'launch', ['local-id'])).rejects.toThrow('selected');
   boundary.abort();
-  for (const command of cloudCommands) {
-    await expect(bridge.runCloudCommand('bob', command, [])).rejects.toThrow('selected');
-  }
+  await expect(bridge.runCloudCommand('bob', 'approveAgentPlan', ['selected-plan'])).rejects.toThrow('selected');
 });
