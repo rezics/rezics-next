@@ -45,7 +45,6 @@ const { isSignedInPath, requireSignedIn } = await import('../src/session/guard')
 const { m } = await import('../src/paraglide/messages.js');
 const { deLocalizeUrl, localizeUrl, setLocale } = await import('../src/paraglide/runtime.js');
 
-const space = { kind: 'space', id: '0192f3a0-6c1e-7b2a-9d4e-000000000001' } as const;
 const realm = { kind: 'realm', id: '0192f3a0-6c1e-7b2a-9d4e-000000000002' } as const;
 const head = '0192f3a0-6c1e-7b2a-9d4e-000000000003';
 const version = '9007199254740993';
@@ -162,65 +161,85 @@ test('a signed-out visit returns to the exact localized recovery address after s
   }
 });
 
-for (const [target, href] of [
-  [space, '/en/realms/by-address/reading-room'],
-  [realm, `/en/realms/${realm.id}`],
-] as const) {
-  test(`a fresh signed-in ${target.kind} visit restores the exact lifecycle version and receives the current page link`, async () => {
-    read.mockResolvedValue(removed(target));
-    restore.mockImplementation(async () => {
-      read.mockResolvedValue({
-        kind: 'ready',
-        snapshot: { target, head, version: nextVersion, state: 'active', contextId: null, actions: [] },
-      });
-      return { kind: 'confirmed', target, action: 'restore', head, contextId: null };
+test('only a Realm has a recovery address', () => {
+  const loader = Route.options.loader;
+  if (typeof loader !== 'function') throw new Error('Missing recovery loader');
+  expect(() => loader({ params: { kind: 'space', id: realm.id } } as never)).toThrow();
+});
+
+test('a fresh signed-in visit restores the exact Realm version and receives the verified page link', async () => {
+  const target = realm;
+  const href = `/en/realms/${realm.id}`;
+  read.mockResolvedValue(removed(target));
+  restore.mockImplementation(async () => {
+    read.mockResolvedValue({
+      kind: 'ready',
+      snapshot: { target, head, version: nextVersion, state: 'active', contextId: null, actions: [] },
     });
-    destination.mockResolvedValue({ kind: 'available', target, contextId: null, href });
-    const page = await mount(target);
-    try {
-      const restoreButton = () => queryByRole(page.host, 'button', { name: m.container_lifecycle_restore() });
-      await until(() => !!restoreButton());
-      expect(getByRole(page.host, 'heading', { name: m.container_lifecycle_recovery() })).toBeTruthy();
-      expect(page.host.textContent).toContain(m.container_lifecycle_removed_state());
-      expect(read.mock.calls[0]?.[0]).toMatchObject({ data: { target, expectedReader: owner.subject } });
-      expect(new Headers(read.mock.calls[0]?.[0].headers).get('X-CSRF-Token')).toBe(owner.csrfToken);
-      expect(destination).not.toHaveBeenCalled();
-      await act(async () => restoreButton()!.click());
-      expect(restore).not.toHaveBeenCalled();
-      await act(async () => getByRole(page.host, 'button', { name: m.container_lifecycle_confirm() }).click());
-      await until(() => !!queryByRole(page.host, 'link', { name: m.container_lifecycle_open() }));
-      expect(restore).toHaveBeenCalledTimes(1);
-      expect(restore.mock.calls[0]?.[0]).toMatchObject({
-        data: {
-          expectedReader: owner.subject,
-          intent: {
-            target,
-            action: 'restore',
-            expectedHead: head,
-            expectedVersion: version,
-            idempotencyKey: expect.any(String),
-            contextId: null,
-          },
-        },
-      });
-      expect(new Headers(restore.mock.calls[0]?.[0].headers).get('X-CSRF-Token')).toBe(owner.csrfToken);
-      expect(destination.mock.calls[0]?.[0]).toMatchObject({
-        data: { target, restored: { head, version: nextVersion }, expectedReader: owner.subject },
-      });
-      expect(getByRole(page.host, 'link', { name: m.container_lifecycle_open() }).getAttribute('href')).toBe(href);
-    } finally {
-      await page.close();
-    }
+    return { kind: 'confirmed', target, action: 'restore', head, contextId: null };
   });
-}
+  destination.mockResolvedValue({ kind: 'available', target, contextId: null, href });
+  const page = await mount(target);
+  try {
+    const restoreButton = () => queryByRole(page.host, 'button', { name: m.container_lifecycle_restore() });
+    await until(() => !!restoreButton());
+    expect(getByRole(page.host, 'heading', { name: m.rw_claims_recovery() })).toBeTruthy();
+    expect(page.host.textContent).toContain(m.container_lifecycle_removed_state());
+    expect(page.host.textContent).toContain(realm.id);
+    expect(getByRole(page.host, 'link', { name: m.realms_heading() }).getAttribute('href')).toBe('/en/realms');
+    expect(read.mock.calls[0]?.[0]).toMatchObject({ data: { target, expectedReader: owner.subject } });
+    expect(new Headers(read.mock.calls[0]?.[0].headers).get('X-CSRF-Token')).toBe(owner.csrfToken);
+    expect(destination).not.toHaveBeenCalled();
+    await act(async () => restoreButton()!.click());
+    expect(restore).not.toHaveBeenCalled();
+    const cancel = getByRole(page.host, 'button', { name: m.container_lifecycle_cancel() });
+    expect(document.activeElement).toBe(cancel);
+    expect(restoreButton()).toBeNull();
+    await act(async () => cancel.click());
+    expect(document.activeElement).toBe(restoreButton());
+    await act(async () => restoreButton()!.click());
+    await act(async () => getByRole(page.host, 'button', { name: m.container_lifecycle_confirm() }).click());
+    await until(() => !!queryByRole(page.host, 'link', { name: m.container_lifecycle_open() }));
+    expect(restore).toHaveBeenCalledTimes(1);
+    expect(page.host.textContent).toContain(m.container_lifecycle_restored());
+    expect(queryByRole(page.host, 'button', { name: m.container_lifecycle_review() })).toBeNull();
+    expect(restore.mock.calls[0]?.[0]).toMatchObject({
+      data: {
+        expectedReader: owner.subject,
+        intent: {
+          target,
+          action: 'restore',
+          expectedHead: head,
+          expectedVersion: version,
+          idempotencyKey: expect.any(String),
+          contextId: null,
+        },
+      },
+    });
+    expect(new Headers(restore.mock.calls[0]?.[0].headers).get('X-CSRF-Token')).toBe(owner.csrfToken);
+    expect(destination.mock.calls[0]?.[0]).toMatchObject({
+      data: { target, restored: { head, version: nextVersion }, expectedReader: owner.subject },
+    });
+    expect(getByRole(page.host, 'link', { name: m.container_lifecycle_open() }).getAttribute('href')).toBe(href);
+  } finally {
+    await page.close();
+  }
+});
 
 for (const [label, result] of [
   ['denied', denied],
-  ['expired', removed(space, false)],
+  ['expired', removed(realm, false)],
+  [
+    'unexpected removal advice',
+    {
+      kind: 'ready',
+      snapshot: { target: realm, head, version, contextId: null, state: 'active', actions: ['remove'] },
+    },
+  ],
 ] as const) {
   test(`a ${label} cold visit offers no restore or destination`, async () => {
     read.mockResolvedValue(result);
-    const page = await mount(space);
+    const page = await mount(realm);
     try {
       await until(() => read.mock.calls.length > 0);
       await settle();
@@ -229,7 +248,12 @@ for (const [label, result] of [
       expect(restore).not.toHaveBeenCalled();
       expect(destination).not.toHaveBeenCalled();
       if (label === 'expired') expect(page.host.textContent).toContain(m.container_lifecycle_read_only());
-      else expect(page.host.textContent).not.toContain(m.container_lifecycle_removed_state());
+      else {
+        expect(page.host.textContent).not.toContain(m.container_lifecycle_removed_state());
+        expect(page.host.textContent).not.toContain(realm.id);
+        expect(page.host.textContent).toContain(m.rw_claims_recovery_unavailable());
+      }
+      expect(queryByRole(page.host, 'button', { name: m.container_lifecycle_remove() })).toBeNull();
     } finally {
       await page.close();
     }

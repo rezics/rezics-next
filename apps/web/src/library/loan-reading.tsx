@@ -8,7 +8,7 @@ import type { LoansPageData, LoanWriteResult } from './loans-read';
 import { loanVoidCopy } from './loans-void-copy';
 
 export type LoanItem = LoansPageData['items'][number];
-const loanWrap = 'h-auto min-h-7 max-w-full whitespace-normal text-center';
+const loanWrap = 'h-auto min-h-11 max-w-full whitespace-normal text-center sm:min-h-9';
 export const loanButton = cn(buttonVariants(), loanWrap);
 export const loanQuiet = cn(buttonVariants({ variant: 'outline' }), loanWrap);
 
@@ -42,11 +42,11 @@ export function LoanIdentity({ item }: { item: LoanItem }) {
   const title = loanCopyTitle(item);
   return (
     <div className="min-w-0 space-y-1 [overflow-wrap:anywhere]">
-      <p lang={title.lang ?? undefined} className="font-medium">
-        {title.text}
-      </p>
+      <h2 lang={title.lang ?? undefined} className="text-base font-semibold leading-snug tracking-tight sm:text-lg">
+        <bdi>{title.text}</bdi>
+      </h2>
       <p className="text-sm text-muted-foreground">
-        {m.library_loans_copy_id()}: <span className="font-mono">{item.loan.copyId}</span>
+        {m.library_loans_copy_id()}: <span className="font-mono text-xs">{item.loan.copyId}</span>
       </p>
     </div>
   );
@@ -54,53 +54,51 @@ export function LoanIdentity({ item }: { item: LoanItem }) {
 
 export function LoanFacts({ loan, today }: { loan: Loan; today: string | null }) {
   const voidCopy = loanVoidCopy(getLocale());
-  const state =
-    loan.state === 'voided'
-      ? voidCopy.voided
-      : loan.state === 'returned'
-        ? m.library_loans_returned()
-        : loan.state === 'overdue'
-          ? m.library_loans_overdue()
-          : loan.state === 'undated'
-            ? m.library_loans_undated()
-            : loan.dueOn === today
-              ? m.library_loans_due_today()
-              : m.library_loans_due();
+  const urgency =
+    loan.state === 'overdue'
+      ? m.library_loans_overdue()
+      : loan.state === 'due' && loan.dueOn !== null && loan.dueOn === today
+        ? m.library_loans_due_today()
+        : null;
   return (
-    <div className="min-w-0 space-y-3 [overflow-wrap:anywhere]">
+    <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]">
       <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <span className="font-medium">
           {loan.direction === 'lent' ? m.library_loans_lent() : m.library_loans_borrowed()}
         </span>
-        <span className="whitespace-pre-wrap">{loanCounterparty(loan)}</span>
-        <span
-          className={
-            loan.state === 'overdue'
-              ? 'rounded-md bg-destructive/10 px-2 py-0.5 text-sm font-medium text-destructive'
-              : 'rounded-md bg-muted px-2 py-0.5 text-sm font-medium'
-          }
-        >
-          {state}
-        </span>
+        <bdi className="min-w-0 whitespace-pre-wrap">{loanCounterparty(loan)}</bdi>
+        {urgency ? (
+          <span
+            className={loan.state === 'overdue' ? 'text-sm font-semibold text-destructive' : 'text-sm font-semibold'}
+          >
+            {urgency}
+          </span>
+        ) : null}
       </p>
-      <dl className="grid gap-3 text-sm sm:grid-cols-3">
+      <dl className="flex flex-wrap gap-x-6 gap-y-2 text-sm tabular-nums [&_dd]:font-medium">
         <div>
           <dt className="text-muted-foreground">{m.library_loans_started()}</dt>
-          <dd>{loan.startedOn}</dd>
+          <dd>
+            <time dateTime={loan.startedOn}>{loan.startedOn}</time>
+          </dd>
         </div>
         <div>
           <dt className="text-muted-foreground">{m.library_loans_due()}</dt>
-          <dd>{loan.dueOn ?? m.library_loans_undated()}</dd>
+          <dd>{loan.dueOn ? <time dateTime={loan.dueOn}>{loan.dueOn}</time> : m.library_loans_undated()}</dd>
         </div>
         {loan.state === 'voided' && loan.voidedOn ? (
           <div>
             <dt className="text-muted-foreground">{voidCopy.voidedOn}</dt>
-            <dd>{loan.voidedOn}</dd>
+            <dd>
+              <time dateTime={loan.voidedOn}>{loan.voidedOn}</time>
+            </dd>
           </div>
         ) : loan.state !== 'voided' && loan.returnedOn ? (
           <div>
             <dt className="text-muted-foreground">{m.library_loans_returned()}</dt>
-            <dd>{loan.returnedOn}</dd>
+            <dd>
+              <time dateTime={loan.returnedOn}>{loan.returnedOn}</time>
+            </dd>
           </div>
         ) : null}
       </dl>

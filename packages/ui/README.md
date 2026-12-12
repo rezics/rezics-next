@@ -131,6 +131,9 @@ a dropdown anchored to its trigger. Both triggers are available on first render.
 corresponding panel, including gesture controls for a sheet. Menu labels, including the title and Back control, come from the caller's native
 locale messages. A submenu becomes a sheet page; browser Back returns to the previous page and then closes the sheet.
 Selecting a radio value closes the menu once. Escape closes either form, and focus returns to the trigger.
+A navigation Menu can register a phone opener through `navigationOpener`. Its current button owns focus return
+when the user dismisses the sheet, including an immediate Escape during opening. A route change or successful
+selection cancels this return. A second trigger never creates another sheet or history entry.
 Decision: current item and link entries retain `aria-current="page"` and show a decorative location-pin marker at
 the end of their row in both forms, including submenus. The marker adds no accessible-name text and is distinct
 from radio selection. Entry labels (items, links, submenus and radio options) wrap, including unbroken words,

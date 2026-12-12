@@ -1,4 +1,5 @@
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { ArrowLeft, RefreshCw } from 'lucide-react';
+import { Button } from '@rezics/ui/shadcn/button';
 import type { ReactNode } from 'react';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
@@ -11,82 +12,108 @@ export function EconomyFrame({
   current,
   locale,
   admission,
+  selected,
+  refresh,
+  refreshing,
   children,
 }: {
   current: VisiblePage;
   locale: string;
   admission?: EconomyAdmission;
+  selected?: boolean;
+  refresh?: () => void;
+  refreshing?: boolean;
   children: ReactNode;
 }) {
-  const heading = {
+  const labels = {
     wallet: m.economy_wallet,
     spot: m.economy_spot,
     items: m.economy_items,
     prediction: m.economy_prediction,
     auctions: m.economy_auctions,
-  }[current]();
+  };
+  const admitted = (['wallet', 'spot', 'items', 'auctions'] as const).filter((page) => admission?.[page]);
+  const pages = admitted.filter((page) => page !== current || selected);
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6 px-4 pb-12 sm:px-6">
-      {admission && (
-        <nav aria-label={m.economy_navigation()} className="flex flex-wrap gap-2">
-          {admission.wallet && (
-            <PageLink current={current === 'wallet'} href={economyHref(locale, { kind: 'wallet', search: {} })}>
-              {m.economy_wallet()}
-            </PageLink>
-          )}
-          {admission.spot && (
-            <PageLink current={current === 'spot'} href={economyHref(locale, { kind: 'market', search: {} })}>
-              {m.economy_spot()}
-            </PageLink>
-          )}
-          {admission.items && (
-            <PageLink
-              current={current === 'items'}
-              href={economyHref(locale, { kind: 'market', search: { panel: 'items' } })}
+    <article className="@container mx-auto w-full min-w-0 max-w-6xl space-y-6 pb-12 wrap-anywhere [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:h-auto [&_button]:min-h-9">
+      <header className="space-y-3">
+        {admission && (
+          <a
+            className="inline-flex min-h-9 items-center gap-2 text-sm text-muted-foreground hover:text-foreground hover:underline"
+            href={`/${locale}/settings#account`}
+          >
+            <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+            {m.payment_methods_back()}
+          </a>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <PageHeading>{labels[current]()}</PageHeading>
+          {refresh && (
+            <Button
+              size="sm"
+              variant="outline"
+              type="button"
+              onClick={refresh}
+              aria-disabled={refreshing}
+              aria-busy={refreshing}
             >
-              {m.economy_items()}
-            </PageLink>
+              <RefreshCw aria-hidden="true" className={refreshing ? 'motion-safe:animate-spin' : ''} />
+              {m.economy_refresh()}
+            </Button>
           )}
-          {admission.auctions && (
-            <PageLink
-              current={current === 'auctions'}
-              href={economyHref(locale, { kind: 'market', search: { panel: 'auctions' } })}
-            >
-              {m.economy_auctions()}
-            </PageLink>
-          )}
-        </nav>
-      )}
-      <PageHeading>{heading}</PageHeading>
+        </div>
+        {pages.length > 0 && (
+          <nav aria-label={m.economy_navigation()} className="flex flex-wrap gap-x-5 text-sm font-medium">
+            {pages.map((page) => (
+              <a
+                key={page}
+                className="inline-flex min-h-9 items-center gap-1 text-muted-foreground hover:text-foreground hover:underline"
+                aria-current={current === page ? 'page' : undefined}
+                href={economyHref(
+                  locale,
+                  page === 'wallet'
+                    ? { kind: 'wallet', search: {} }
+                    : { kind: 'market', search: page === 'spot' ? {} : { panel: page } },
+                )}
+              >
+                {current === page && <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />}
+                {labels[page]()}
+              </a>
+            ))}
+          </nav>
+        )}
+      </header>
       {children}
-    </div>
+    </article>
   );
 }
 
-function PageLink({ current, href, children }: { current: boolean; href: string; children: ReactNode }) {
+export function EconomyLink({ href, children, current }: { href: string; children: ReactNode; current?: boolean }) {
   return (
     <a
-      className={buttonVariants({ size: 'sm', variant: current ? 'secondary' : 'ghost' })}
-      href={href}
       aria-current={current ? 'page' : undefined}
+      className="wrap-anywhere font-medium underline! decoration-muted-foreground underline-offset-4 hover:decoration-current aria-[current=page]:font-bold aria-[current=page]:decoration-2"
+      href={href}
     >
       {children}
     </a>
   );
 }
 
-export function EconomyLink({ href, children }: { href: string; children: ReactNode }) {
+export function EconomySection({ title, children, id }: { title: string; children: ReactNode; id?: string }) {
   return (
-    <a className="wrap-anywhere text-accent-foreground underline! underline-offset-4" href={href}>
-      {children}
-    </a>
-  );
-}
-
-export function EconomySection({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section aria-label={title} className="min-w-0 space-y-4">
-      <h2 className="text-lg font-semibold">{title}</h2>
+    <section
+      aria-label={title}
+      className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-3 border-t pt-4"
+    >
+      <h2
+        id={id}
+        data-market-heading={id ? true : undefined}
+        tabIndex={id ? -1 : undefined}
+        className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] text-lg font-semibold tracking-tight"
+      >
+        {title}
+      </h2>
       {children}
     </section>
   );
@@ -94,11 +121,11 @@ export function EconomySection({ title, children }: { title: string; children: R
 
 export function EconomyFacts({ entries }: { entries: readonly (readonly [string, ReactNode])[] }) {
   return (
-    <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)] gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
+    <dl className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-4 gap-y-2 text-sm">
       {entries.map(([name, value]) => (
         <div key={name} className="contents">
           <dt className="text-muted-foreground">{name}</dt>
-          <dd className="wrap-anywhere tabular-nums">{value}</dd>
+          <dd className="min-w-0 text-end wrap-anywhere font-medium tabular-nums [&_code]:text-xs">{value}</dd>
         </div>
       ))}
     </dl>
@@ -145,6 +172,13 @@ export function EconomyNotice({
   return (
     <div className="space-y-3" role={kind === 'loading' ? 'status' : 'alert'}>
       <p>{message}</p>
+      {kind === 'loading' && (
+        <div aria-hidden="true" className="space-y-3 motion-safe:animate-pulse">
+          {[0, 1, 2].map((row) => (
+            <div key={row} className="h-12 rounded-md bg-muted" />
+          ))}
+        </div>
+      )}
       {kind === 'unavailable' && retry && (
         <Button size="sm" variant="outline" onClick={retry}>
           {m.economy_retry()}
@@ -174,7 +208,7 @@ export function PageMoves({
       {next && <EconomyLink href={economyHref(locale, next) + suffix}>{m.economy_next_page()}</EconomyLink>}
     </>
   );
-  const className = 'flex flex-wrap gap-x-5 gap-y-2 py-2 text-sm';
+  const className = 'flex flex-wrap gap-x-5 gap-y-2 py-2 text-sm [&_a]:inline-flex [&_a]:min-h-8 [&_a]:items-center';
   return section ? (
     <nav aria-label={section.title} className={className}>
       {links}

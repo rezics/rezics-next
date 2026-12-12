@@ -29,20 +29,32 @@ function CurrentReview({
         ...success,
         adapter: {
           ...success.adapter,
-          read: async (input) =>
+          read: async (input: Parameters<RealmClaimReviewAdapter['read']>[0]) =>
             input.inspectRequestId ? success.adapter.read(input) : { kind: 'unavailable' as const },
         },
       };
     }
+    const applicants = [
+      ['River Chen', 'river'],
+      ['Lucía Vidal', 'lucia'],
+      ['森 みずき', 'mizuki'],
+      ['Jun Park', 'jun'],
+      ['Fatima Ali', 'fatima'],
+    ] as const;
     const rows = Array.from({ length: count }, (_, index) => {
+      const [label, handle] = applicants[index % applicants.length]!;
       const requestId = `01a1a000-0000-7000-8000-${String(index + 1).padStart(12, '0')}`;
       return {
         ...reviewRequest,
         requestId,
+        requestedAt: new Date(Date.parse(reviewRequest.requestedAt) - index * 3600000).toISOString(),
         claimantAccountId: `01a1a000-0000-7000-8000-${String(index + 101).padStart(12, '0')}`,
         claimant: concealed
           ? { label: 'Claimant', href: null }
-          : { label: long ? 'River Chen 長い表示名 '.repeat(180) : 'River Chen', href: '/@river' },
+          : {
+              label: long ? 'River Chen 長い表示名 '.repeat(180) : label,
+              href: `/@${handle}${index >= applicants.length ? index : ''}`,
+            },
         approvalAdvice: {
           ...reviewRequest.approvalAdvice!,
           destination: `/v1/realms/${reviewRequest.realmId}/claimRequests/${requestId}:approve`,
@@ -56,8 +68,10 @@ function CurrentReview({
       realmPresentation: context
         ? {
             state: 'available',
-            name: long ? 'A community Realm '.repeat(55) : 'A community Realm',
-            description: long ? 'Admitted Realm context '.repeat(170) : 'Context admitted for this reviewer.',
+            name: long ? 'Readers across languages '.repeat(40) : 'Readers across languages',
+            description: long
+              ? 'Reading groups and translation notes. '.repeat(95)
+              : 'Weekly reading groups for comparing translations of the same novel.',
           }
         : { state: 'unavailable' },
     };
@@ -109,16 +123,43 @@ async function keyboardReview({ canvasElement }: { canvasElement: HTMLElement })
   const confirmation = await view.findByRole('region', { name: m.realm_review_confirm_heading() });
   await expect(within(confirmation).getByRole('button', { name: m.realm_review_confirm() })).toBeEnabled();
   await expect(confirmation).toHaveFocus();
+  await expect(view.queryByRole('list', { name: m.realm_review_queue() })).toBeNull();
+  await expect(confirmation.querySelectorAll('time')).toHaveLength(3);
   await userEvent.click(within(confirmation).getByRole('button', { name: m.realm_review_cancel() }));
   await expect(view.queryByRole('region', { name: m.realm_review_confirm_heading() })).toBeNull();
+  await expect(view.getAllByRole('button', { name: m.realm_review_review() })[0]).toHaveFocus();
   const article = canvasElement.querySelector('article[aria-busy]')!;
   await expect(article.scrollWidth).toBeLessThanOrEqual(article.clientWidth + 1);
 }
 export const Ordinary: Story = { play: keyboardReview };
 
 export const TenRequests: Story = { args: { count: 10 } };
-export const TwentyRequests: Story = { args: { count: 20 } };
-export const ConcealedIdentityWithoutContext: Story = { args: { concealed: true, context: false } };
+export const TwentyRequests: Story = {
+  args: { count: 20 },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const openers = () => page.getAllByRole('button', { name: m.realm_review_review() });
+    await expect(openers()).toHaveLength(20);
+    await userEvent.click(openers()[19]!);
+    const confirmation = await page.findByRole('region', { name: m.realm_review_confirm_heading() });
+    await expect(confirmation).toHaveTextContent('01a1a000-0000-7000-8000-000000000120');
+    await userEvent.click(within(confirmation).getByRole('button', { name: m.realm_review_cancel() }));
+    await expect(openers()[19]).toHaveFocus();
+  },
+};
+export const ConcealedIdentityWithoutContext: Story = {
+  args: { concealed: true, context: false },
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const queue = page.getByRole('list', { name: m.realm_review_queue() });
+    await expect(within(queue).queryByRole('link')).toBeNull();
+    await expect(within(queue).getByRole('heading', { name: m.rw_claims_claimant() })).toBeVisible();
+    await expect(page.getByRole('article').querySelector('a')).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/realms$/),
+    );
+  },
+};
 export const LongAdmittedValues: Story = {
   args: { long: true },
   play: keyboardReview,
