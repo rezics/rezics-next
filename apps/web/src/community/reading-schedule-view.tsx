@@ -58,7 +58,8 @@ export function ReadingScheduleView({
   const dates = schedule?.map(({ date }) => date).sort();
   const first = dates?.at(0);
   const last = dates?.at(-1);
-  const missing = first && hash?.startsWith(`${realmReadingScheduleHeading}-`) && !selected;
+  const missing = schedule !== null && hash?.startsWith(`${realmReadingScheduleHeading}-`) && !selected;
+  if (schedule?.length === 0 && !missing) return null;
   return (
     <section aria-labelledby={realmReadingScheduleHeading} className="min-w-0 space-y-3">
       <h2

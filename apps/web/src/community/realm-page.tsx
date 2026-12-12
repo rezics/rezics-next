@@ -848,7 +848,7 @@ function RealmHome({
         {navigation?.view === 'home' && page.realm.credentialMode === 'session' && readingSchedule?.length ? (
           <NextReadingMeeting schedule={readingSchedule} navigation={navigation} locale={locale} />
         ) : null}
-        {!showViews && readingSchedule !== undefined && (readingSchedule === null || readingSchedule.length > 0) ? (
+        {!showViews && readingSchedule !== undefined ? (
           <ReadingScheduleView schedule={readingSchedule} locale={locale} currentHref={localizedHref} />
         ) : null}
         {!visit && hasCatalogue && readable ? (
@@ -905,7 +905,7 @@ function RealmHome({
               {m.realm_view_about()}
             </h2>
             <RealmHomeDetails realm={page.realm} summary showBanner rulesTarget />
-            {readingSchedule !== undefined && (readingSchedule === null || readingSchedule.length > 0) ? (
+            {readingSchedule !== undefined ? (
               <ReadingScheduleView schedule={readingSchedule} locale={locale} currentHref={localizedHref} />
             ) : null}
           </section>

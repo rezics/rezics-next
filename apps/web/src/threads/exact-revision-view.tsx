@@ -3,7 +3,7 @@ import { ContentItemFrame } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@rezics/ui/shadcn/collapsible';
 import { ArrowLeft, ChevronDown, History } from 'lucide-react';
-import { useId, useMemo } from 'react';
+import { useId } from 'react';
 import { realmHomePath, realmRulesAnchor } from '../community/realm-destination';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -13,7 +13,7 @@ import { CopyDiscussionLink } from './copy-discussion-link';
 import { NativeDocumentImage } from './document-media';
 import type { ExactRevisionIdentity, ExactRevisionState } from './exact-revision';
 import { exactRevisionHref } from './exact-revision-href';
-import { exactRevisionReadingDocument, revisionDocumentImage } from './exact-revision-media';
+import { revisionDocumentImage } from './exact-revision-media';
 import { RevisionProvenance } from './revision-provenance-view';
 import { HistoryReturnLink } from './revision-return/history-return-link';
 import type { HistoryReturnTarget } from './revision-return/history-return';
@@ -47,8 +47,6 @@ export function ExactRevisionView({
   ) {
     page = { state: 'unavailable', status: 404 };
   }
-  const body = page.state === 'ready' ? page.revision.body : undefined;
-  const reading = useMemo(() => body && exactRevisionReadingDocument(body), [body]);
   const returnHref =
     page.state === 'ready' ? threadLocation(locale, page.thread, undefined, page.revision.id) : undefined;
   const realm = page.state === 'ready' ? page.rulesRealm : undefined;
@@ -129,7 +127,7 @@ export function ExactRevisionView({
           ) : null}
         </div>
       ) : null}
-      {page.state === 'ready' && reading ? (
+      {page.state === 'ready' ? (
         <section className="min-w-0 space-y-5" aria-label={m.exact_revision_heading()}>
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-y py-3">
             <Byline
@@ -148,20 +146,17 @@ export function ExactRevisionView({
             readerIdentity={readingIdentity ?? page.revision}
             {...(isReadingCurrent ? { isReaderCurrent: isReadingCurrent } : {})}
             wideVisitKey={`immutable-revision:${identity.postId}:${identity.revisionId}`}
-            document={reading.document}
+            document={page.revision.body}
             mentions={page.mentions}
             locale={locale}
-            renderImage={(image) => {
-              const occurrence = reading.revealedImage(image);
-              return (
-                <NativeDocumentImage
-                  image={revisionDocumentImage(page.documentMedia, page.revision, occurrence.mediaId)}
-                  occurrence={occurrence}
-                  alt={occurrence.alt}
-                  locale={locale}
-                />
-              );
-            }}
+            renderImage={(occurrence) => (
+              <NativeDocumentImage
+                image={revisionDocumentImage(page.documentMedia, page.revision, occurrence.mediaId)}
+                occurrence={occurrence}
+                alt={occurrence.alt}
+                locale={locale}
+              />
+            )}
           />
           <Collapsible className="min-w-0 border-t pt-3">
             <CollapsibleTrigger

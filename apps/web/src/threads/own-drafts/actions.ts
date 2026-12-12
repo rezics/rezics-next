@@ -5,7 +5,7 @@ import { env } from 'cloudflare:workers';
 import { kernelClient } from '../../kernel/client';
 import { isPlatformClosedError } from '../../kernel/platform-closed';
 import type { SessionEnv } from '../../session/client';
-import { prepareSession, viewerCredential } from '../../session/request';
+import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
 import type { CurrentPost, EditFailure, RevisedPost, WriteFailure } from '../actions';
 import { nativeOwnDraftRequests } from './native-requests';
 import type { OwnDraftPageRequest, OwnDraftSelectionRequest } from './model';
@@ -164,7 +164,15 @@ export const readOwnDraftPost = createServerFn({ method: 'GET' })
         return 'unavailable' as const;
       }
       const post = result.data.post;
-      if (post.id !== data.postId || post.availability !== 'available') return 'concealed' as const;
+      const owner = sessionSubject(getRequest());
+      if (
+        !owner ||
+        post.id !== data.postId ||
+        post.availability !== 'available' ||
+        post.authorId !== owner ||
+        !checkDocument(post.body)
+      )
+        return 'concealed' as const;
       const revision = new Headers(result.headers).get('etag')?.replace(/^"|"$/g, '') ?? post.revisionId;
       return {
         state: 'available' as const,

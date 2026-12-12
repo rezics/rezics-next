@@ -11,9 +11,9 @@ post in the live thread. The thread link targets the post by ID and leaves curre
 reader. Both actions disappear with the ready result.
 
 An image marked for concealment keeps its alternative text and title out of the reveal control and tooltip.
-The reader masks those two fields in a presentation copy and leaves the admitted snapshot intact. After reveal,
-the image callback restores the labels for that occurrence and source, even when another occurrence uses the
-same media. The shared reader still owns reveal state for each visit. Media admission and byte access do not change.
+The shared image reader applies that rule per occurrence before rendering any image description in current
+posts, history or exact revisions. After reveal the reader receives the original occurrence, including its own
+labels even when another occurrence uses the same media. Media admission and byte access do not change.
 
 For a published text revision in a Realm, one optional Realm metadata read uses the admitted thread's place
 and the same viewer credential. Only an active, readable Realm still selecting this post as its rules supplies
