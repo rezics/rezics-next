@@ -337,9 +337,11 @@ export function createLauncher(options: LauncherOptions): Launcher {
 
   const novelPresets = createVisualNovelPresets(root, instances, locks, closed);
   let contributedPanels: OverlayPanel[] = [];
+  let loaderScripts = new AbortController();
   const workbench = new Workbench({
     catalogUrl: options.catalogUrl,
     profile: root,
+    playSignal: () => loaderScripts.signal,
     fetcher,
     find: (id) => instances.find(id),
     withClosedGame: (id, run) =>
@@ -1390,6 +1392,9 @@ export function createLauncher(options: LauncherOptions): Launcher {
         return Promise.reject(new Error('Choose a supported game tracking mode.'));
       }
       gameStarts++;
+      // Preempt script work ahead of play. Keep the session lock until any file publication finishes.
+      loaderScripts.abort();
+      loaderScripts = new AbortController();
       const starting = locks.run('session', () => {
         if (preparation.active(id)) throw new Error(preparationInProgress);
         return locks.run(instanceLock(id), () =>

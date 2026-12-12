@@ -185,7 +185,42 @@ export type ModReview = LoaderState & {
   imports?: { name: string; bytes: number; sha256: string }[];
 };
 
+export const extensionActivityLimit = 100;
+export const extensionActions = [
+  'review',
+  'install',
+  'enable',
+  'disable',
+  'remove',
+  'rollback',
+  'configure',
+  'quarantine',
+  'pause',
+  'resume',
+  'command',
+  'read-mods',
+  'preview-mods',
+  'apply-mods',
+] as const;
+export const extensionOutcomes = [
+  'completed',
+  'failed',
+  'timeout',
+  'unavailable',
+  'busy',
+  'interrupted',
+  'applied',
+] as const;
+export type ExtensionActivity = {
+  at: number;
+  action: (typeof extensionActions)[number];
+  outcome: (typeof extensionOutcomes)[number];
+  target: string | null;
+};
+
 export interface WorkbenchDesktopApi {
+  listExtensionActivity(): Promise<ExtensionActivity[]>;
+  clearExtensionActivity(): Promise<void>;
   listWorkbenchExtensions(): Promise<WorkbenchState>;
   chooseWorkbenchExtension(): Promise<ExtensionReview | null>;
   previewGitHubExtension(url: string, sha256?: string, updateId?: string): Promise<ExtensionReview>;

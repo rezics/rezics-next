@@ -21,7 +21,7 @@ if (configuredClient && !minecraftClient) {
 }
 await mkdir(resources, { recursive: true });
 const host = await Bun.build({
-  entrypoints: ['scripts/host.ts'],
+  entrypoints: ['scripts/packaged-host.ts'],
   compile: {
     // Native builds already have the exact locked x64 runtime, including canary builds.
     ...(process.platform === 'win32' && process.arch === 'x64'

@@ -63,6 +63,8 @@ export function workbenchRpc(
       return workbench.catalogue.report(ref, message, session.token, AbortSignal.any([window, session.signal]));
     },
     listWorkbenchExtensions: () => workbench.list(),
+    listExtensionActivity: () => workbench.listActivity(),
+    clearExtensionActivity: () => workbench.clearActivity(),
     async chooseWorkbenchExtension() {
       const epoch = generation;
       const file = await pick({
