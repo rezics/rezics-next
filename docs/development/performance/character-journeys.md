@@ -81,6 +81,50 @@ and overview. Each axis added 64/512/4,096 adoptions, incoming references, revis
 while retaining earlier axes. At 64 incoming references it still examined 41,070 rows, falling to
 1,558 at 512 and 4,096.
 
+### Can an unrelated population make a fixed page grow?
+
+C `mxkst7ry-d9d63e93` started five independent databases at `cdb3143d4867f`.
+Each started with two Realm candidates, one incoming credit, one revision,
+two discussion candidates and zero votes on the selected discussion. At every
+step all four non-selected counts had to stay at their initial values. A guest
+in Traditional Chinese opened the same Character, its first Realm, its first
+Work credit and its Overview. Each read had to preserve its selected identity
+or fact. The worker was stopped before measuring. The Overview check covers
+the selected Character, not every discussion child or posting permission.
+
+All five growth cases passed. All 75 accepted native repetitions used 215
+statements. The [ledger](models/character_growth.csv) keeps all 90 four-step
+probes including 15 warmups. Each cell below has six timed probes. Both p95
+and p99 equal the maximum. Read each triple in order of 64 / 512 / 4,096
+additional records.
+
+| Growing population | Examined rows | Blocks | Four-step median ms | Four-step maximum ms |
+| --- | ---: | ---: | ---: | ---: |
+| Realm candidates | 4,303 / 3,779 / 3,779 | 525 / 501 / 501 | 179 / 158 / 168 | 380 / 188 / 201 |
+| Incoming references | 12,918 / 1,356 / 1,356 | 1,737 / 1,973 / 1,979 | 180 / 163 / 157 | 380 / 205 / 189 |
+| Revisions | 2,723 / 2,566 / 2,566 | 492 / 499 / 499 | 147 / 158 / 128 | 395 / 165 / 157 |
+| Discussion openings | 3,436 / 3,370 / 3,370 | 472 / 461 / 461 | 189 / 175 / 142 | 389 / 186 / 169 |
+| Votes on one discussion | 2,982 / 2,982 / 2,982 | 462 / 429 / 429 | 159 / 157 / 159 | 350 / 170 / 171 |
+
+There is no observed call per additional Realm. The 64-reference case still
+examined 9.5 times as many rows as the 512-reference case, despite fewer
+blocks. The largest first-repetition read at 64 included a Fact index scan
+and examined 2,881 rows. The other axes retained small sequential Fact scans.
+Do not infer that adding references speeds up real visits. All first scales
+paid first-use costs. Vary statistics and physical placement before inferring
+a stable large-population price.
+
+The probes paid 12.90 process CPU s over 15.70 elapsed s. Seeding wrote 69,665
+rows in 16.92 s plus 85.91 s settling, including vacuum. The larger wrapper
+used 1,159.73 CPU s and peaked at 5,268 MiB including preparation and a separate
+Global draft fixture. That fixture's grant failed with 403. The wrapper exited 1.
+[character_growth.py](models/character_growth.py) takes the archive directory
+and retains that exit after writing the table. For a fresh isolated capture,
+select one `REZICS_CHARACTER_GROWTH_AXIS` value per database from `realms`,
+`inbound`, `revisions`, `posts`, `reactions` in the
+[owning case](../../../services/kernel/test/community/growth-character-reuse.test.ts).
+Leaving it unset retains the cumulative exercise.
+
 ### Two standalone communities and an independent source withdrawal
 
 A `mxkqbyxl-e3f5078f` at `20dbe4ead5069` first opened the cited Character,
