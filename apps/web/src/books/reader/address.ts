@@ -176,6 +176,16 @@ export function parseCanonicalChapterHref(href: string) {
     return { input: visit.output, release: chapter.search.release, selection: chapter.selection };
 }
 
+/** Keep the active Book's preference for future chapters, independently of the exact body being opened. */
+export function hostedBookLanguageSearch(address: BookAddress, catalogueId = address.publication.id) {
+  const preference = address.languagePreference;
+  if (!preference || catalogueId !== address.publication.id) return {};
+  return {
+    language: preference.language ?? 'automatic',
+    ...(preference.preferredLanguages.length ? { preferred: preference.preferredLanguages.join(',') } : {}),
+  };
+}
+
 export function hostedBookSearch(address: BookAddress, contentsReturn?: BookContentsAddress | null): HostedBookSearch {
   const release = address.publication.releaseRevisionId;
   const occurrence = address.selection?.occurrenceId;
@@ -185,14 +195,7 @@ export function hostedBookSearch(address: BookAddress, contentsReturn?: BookCont
         ...bodySearch(address.selection.body),
       }
     : {};
-  const languagePreference = address.languagePreference
-    ? {
-        language: address.languagePreference.language ?? 'automatic',
-        ...(address.languagePreference.preferredLanguages.length
-          ? { preferred: address.languagePreference.preferredLanguages.join(',') }
-          : {}),
-      }
-    : {};
+  const languagePreference = hostedBookLanguageSearch(address);
   if (address.kind === 'contents')
     return {
       release,
