@@ -119,10 +119,7 @@ def reduce_arm(arm, setup, controls):
     return result
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("run", type=Path, help="frozen run directory containing artifacts/ and command-setup.json")
-    run = parser.parse_args().run
+def reduce_matrix(run):
     setup = read_file(run, "command-setup")
     require([setup[k] for k in ("base", "history", "closure", "bodies")] == [BASE, HISTORY, CLOSURE, BODIES],
             "wrong experiment")
@@ -136,6 +133,14 @@ def main():
     controls = set()
     rows = [reduce_arm(run / "artifacts" / arm, setup, controls) for arm in setup["arms"]]
     require(len(controls) == 1, "seed or actor schedule changed")
+    return setup, rows
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("run", type=Path, help="frozen run directory containing artifacts/ and command-setup.json")
+    run = parser.parse_args().run
+    _, rows = reduce_matrix(run)
     out = csv.DictWriter(sys.stdout, fieldnames=list(rows[0]), lineterminator="\n")
     out.writeheader()
     out.writerows(rows)
