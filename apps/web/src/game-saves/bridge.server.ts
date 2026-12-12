@@ -51,9 +51,10 @@ export async function gameSaveResponse(
       if (request.method !== 'GET') return refused(405);
       const slug = url.searchParams.get('game');
       const registration = games.find((item) => !item.retired && item.game === slug);
-      if (!registration || url.searchParams.size !== 1) return refused(404);
+      if (url.searchParams.size !== 1) return refused(404);
       // The initial document and ready message disclose no session or admission state to the opener.
       if (isDocumentNavigation(request)) return approvalPage(request, locale, await stylesheet(), registration);
+      if (!registration) return refused(404);
       if (
         request.headers.get('x-game-save-origin') !== registration.origin ||
         request.headers.get('sec-fetch-site') !== 'same-origin'

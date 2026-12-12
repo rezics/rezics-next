@@ -42,6 +42,7 @@ export function connectPopup(host, root) {
   let closed = false;
   let timer;
   let deadline;
+  let handshake;
   let enable;
 
   function show(state) {
@@ -72,6 +73,7 @@ export function connectPopup(host, root) {
     byId('account-id').textContent = '';
     host.clearTimeout(enable);
     host.clearInterval(timer);
+    host.clearTimeout(handshake);
     host.clearTimeout(deadline);
     host.removeEventListener('message', connect);
     host.removeEventListener('pagehide', disconnect);
@@ -185,6 +187,7 @@ export function connectPopup(host, root) {
     )
       return unavailable();
     host.removeEventListener('message', connect);
+    host.clearTimeout(handshake);
     port = ports[0];
     host.opener = null;
     port.onmessageerror = unavailable;
@@ -233,6 +236,7 @@ export function connectPopup(host, root) {
   byId('disconnect').onclick = disconnect;
   host.addEventListener('message', connect);
   host.addEventListener('pagehide', disconnect);
+  handshake = host.setTimeout(unavailable, 10000);
   deadline = host.setTimeout(unavailable, 120000);
   timer = host.setInterval(announce, 500);
   announce();

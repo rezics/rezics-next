@@ -256,3 +256,68 @@ test('a rejected stale command gets no blind retry and loss of the live grant en
     { type: 'closed', reason: 'denied' },
   ]);
 });
+
+test('only the first-party document keeps an opener and only a same-origin request can resolve a session', async () => {
+  const { gameSaveResponse } = await import('../src/game-saves/bridge.server');
+  const { SESSION_COOKIE } = await import('../src/session/cookies');
+  const url = website + '/game-saves/connect?game=lantern';
+  let lookups = 0;
+  const env = {
+    PUBLIC_ORIGIN: website,
+    SITE_ORIGINS: website,
+    GAME_SAVE_APPS: JSON.stringify([registration]),
+    AUTH_ISSUER: 'https://auth.example',
+    API_RESOURCE: 'https://kernel.example',
+    WEBSITE_CLIENT_ID: 'rezics-website',
+    WEBSITE_CLIENT_KEY: 'test-only',
+    WEBSITE_SCOPES: 'openid game_save:read game_save:write',
+    SESSIONS: {
+      idFromName: (id: string) => id,
+      get: () => ({
+        credential: async () => {
+          lookups++;
+          return { status: 'active', subject: key, accessToken: 'test-secret', csrfToken: 'A'.repeat(22) };
+        },
+      }),
+    } as unknown as import('../src/session/client').SessionEnv['SESSIONS'],
+  };
+  const request = (address: string, headers: Record<string, string>, method = 'GET') =>
+    gameSaveResponse(
+      new Request(address, { method, headers: { cookie: SESSION_COOKIE + '=' + 'x'.repeat(43), ...headers } }),
+      env,
+      'en',
+      async () => '/ui.css',
+    );
+  const document = { 'sec-fetch-dest': 'document', 'sec-fetch-mode': 'navigate' };
+  const page = await request(url, document);
+  expect(page.status).toBe(200);
+  expect(page.headers.get('cache-control')).toBe('private, no-store');
+  expect(page.headers.get('cross-origin-opener-policy')).toBe('unsafe-none');
+  expect(page.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
+  const html = await page.text();
+  expect(html).toContain('/sdk/save-connection.js');
+  expect(html).toContain(target.origin);
+  expect(html).not.toContain(key);
+  expect(html).not.toContain('test-secret');
+  const unknown = await request(url + 'x', document);
+  expect(unknown.status).toBe(404);
+  expect(unknown.headers.get('cross-origin-opener-policy')).toBe('same-origin');
+  expect(await unknown.text()).not.toContain('save-connection.js');
+  expect((await request(url + '&game=other', document)).status).toBe(404);
+  expect((await request(url, { ...document, 'sec-fetch-dest': 'iframe' })).status).toBe(403);
+  expect((await request(url, { 'x-game-save-origin': target.origin, 'sec-fetch-site': 'cross-site' })).status).toBe(
+    403,
+  );
+  expect(
+    (await request(url, { 'x-game-save-origin': 'https://other.example', 'sec-fetch-site': 'same-origin' })).status,
+  ).toBe(403);
+  const post = { origin: website, 'content-type': 'application/json', 'x-csrf-token': 'B'.repeat(22) };
+  const api = website + '/api/game-saves';
+  expect((await request(api, { ...post, origin: target.origin }, 'POST')).status).toBe(403);
+  expect((await request(api, { ...post, authorization: 'Bearer external' }, 'POST')).status).toBe(403);
+  expect((await request(api, { ...post, 'content-type': 'text/plain' }, 'POST')).status).toBe(403);
+  expect(lookups).toBe(0);
+  // The previous session's token cannot authorize a request after an account change.
+  expect((await request(api, post, 'POST')).status).toBe(403);
+  expect(lookups).toBe(1);
+});
