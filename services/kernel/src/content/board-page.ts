@@ -40,6 +40,8 @@ export type BoardOpeningSort = 'new' | 'active' | 'hot';
 export type BoardOpeningInput = Readonly<{
   cursor?: string;
   sort?: BoardOpeningSort;
+  query?: string;
+  questionsOnly?: 'yes';
   questionStatus?: BoardQuestionStatus;
 }>;
 export type BoardAdvice = 'allowed' | 'denied' | 'sign-in' | 'unavailable';
@@ -379,6 +381,8 @@ export function createBoardPageReader(dependencies: BoardOpeningDependencies) {
     if (!selectedBoard.value) throw new ContentNotFoundError();
     const listInput = {
       ...(input.cursor ? { cursor: input.cursor } : {}),
+      ...(input.query === undefined ? {} : { query: input.query }),
+      ...(input.questionsOnly === undefined ? {} : { questionsOnly: input.questionsOnly }),
       ...(input.questionStatus === undefined ? {} : { questionStatus: input.questionStatus }),
       sort,
     };

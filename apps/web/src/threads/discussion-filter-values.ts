@@ -2,6 +2,7 @@ import { boardQuestionStatus, type BoardQuestionStatus } from './board-question-
 
 export type DiscussionFiltersValue = {
   query?: string;
+  questionsOnly?: 'yes';
   questionStatus?: BoardQuestionStatus;
 };
 
@@ -17,7 +18,11 @@ export function discussionQuery(input: unknown): string | undefined {
 export function discussionFilters(input: Record<string, unknown>): DiscussionFiltersValue {
   const query = discussionQuery(input.query);
   const questionStatus = boardQuestionStatus(input.questionStatus);
-  return { ...(query ? { query } : {}), ...(questionStatus ? { questionStatus } : {}) };
+  return {
+    ...(query ? { query } : {}),
+    ...(input.questionsOnly === 'yes' ? { questionsOnly: 'yes' as const } : {}),
+    ...(questionStatus ? { questionStatus } : {}),
+  };
 }
 
 export function discussionSort(input: unknown): 'new' | 'hot' | 'active' | 'oldest' {

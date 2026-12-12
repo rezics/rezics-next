@@ -47,6 +47,7 @@ export type BoardPageInput = {
   limit?: number;
   sort?: BoardCursorSort;
   query?: string;
+  questionsOnly?: 'yes';
   questionStatus?: BoardQuestionStatus;
 };
 export type BoardOpeningPageInput = Omit<BoardPageInput, 'limit'>;
@@ -228,7 +229,8 @@ async function listBoardThreadsFromSource(
   const limit = input.limit ?? 20;
   const sort = input.sort ?? 'newest';
   const query = normalizeBoardQuery(input.query ?? '');
-  const questionStatus = input.questionStatus;
+  const { questionsOnly, questionStatus } = input;
+  if (questionsOnly !== undefined && questionsOnly !== 'yes') throw new ProblemError('invalid_request');
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Page limit must be 1 to 100');
   if (openingPage && limit !== 20) throw new RangeError('Board opening pages contain twenty ordinary candidates');
   if (sort !== 'newest' && sort !== 'oldest' && sort !== 'active' && sort !== 'hot')
@@ -250,6 +252,7 @@ async function listBoardThreadsFromSource(
         boardId,
         query,
         sort,
+        ...(questionsOnly === undefined ? {} : { questionsOnly }),
         ...(questionStatus === undefined ? {} : { questionStatus }),
         viewer: context.actor,
         pinRevision: pinRevision ?? '0',
@@ -369,6 +372,7 @@ async function listBoardThreadsFromSource(
       context,
       decisions,
       query,
+      questionsOnly,
     );
     anchors.push(...round.anchors);
     const survivors = new Set(round.survivors);
@@ -385,7 +389,7 @@ async function listBoardThreadsFromSource(
       entries.push(candidate.id);
       expectedRevisions.set(candidate.id, revision);
       entryPositions.push(lastScanned);
-      if (questionStatus !== undefined && entries.length > limit) break;
+      if ((questionsOnly === 'yes' || questionStatus !== undefined) && entries.length > limit) break;
     }
   };
   const firstRoundSize = Math.min(candidates.length, openingPage ? limit : boardCandidateRound(limit));
@@ -404,11 +408,14 @@ async function listBoardThreadsFromSource(
   if (!finalState) throw new Error('Board page disclosure did not complete');
   anchors.push(...finalItems.map((result) => result.anchor), finalState.boardAnchor);
   if (!finalState.parentAllowed) throw new ContentNotFoundError();
+  const matchesQuestionFilter = (thread: ThreadView) =>
+    questionsOnly === undefined ||
+    (thread.question === true && thread.availability === 'available' && thread.firstPost.availability === 'available');
   const current: ThreadView[] = [];
   const currentPositions: BoardPageAfter[] = [];
   for (const [index, result] of finalItems.entries()) {
     if (!result.value || result.value.boardId !== boardId) continue;
-    if (pinnedIdSet.has(result.value.id)) continue;
+    if (pinnedIdSet.has(result.value.id) || !matchesQuestionFilter(result.value)) continue;
     if (query && result.value.firstPost.availability !== 'available') continue;
     current.push(result.value);
     currentPositions.push(entryPositions[index]!);
@@ -423,6 +430,7 @@ async function listBoardThreadsFromSource(
     context,
     decisions,
     query,
+    questionsOnly,
   );
   anchors.push(...pinnedSelection.anchors);
   const pinnedCandidates: string[] = [];
@@ -446,8 +454,10 @@ async function listBoardThreadsFromSource(
     if (!pinnedFinalState) throw new Error('Board pin disclosure did not complete');
     anchors.push(...pinnedItems.map((result) => result.anchor), pinnedFinalState.boardAnchor);
     if (!pinnedFinalState.parentAllowed) throw new ContentNotFoundError();
-    pinnedThreads = pinnedItems.flatMap((result) =>
-      result.value?.boardId === boardId && result.value.firstPost.availability === 'available' ? [result.value] : [],
+    pinnedThreads = pinnedItems.flatMap(({ value }) =>
+      value?.boardId === boardId && value.firstPost.availability === 'available' && matchesQuestionFilter(value)
+        ? [value]
+        : [],
     );
   }
   // Close both disclosure witnesses after the same independent-work boundary.

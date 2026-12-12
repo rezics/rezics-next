@@ -617,6 +617,8 @@
   "board_directory_subject": "「{title}」について投稿",
   "board_directory_unavailable": "掲示板を読み込めませんでした。選択は保持されています。再試行してください。",
   "board_discussion_all": "すべての議論",
+  "board_discussion_any_status": "すべての状態",
+  "board_discussion_questions_only": "質問のみ",
   "board_discussion_reset": "絞り込みを解除",
   "board_discussion_search_empty": "一致するスレッドが見つかりませんでした。",
   "board_discussion_search_end": "これ以上一致するスレッドはありません。",

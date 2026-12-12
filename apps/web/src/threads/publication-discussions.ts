@@ -44,6 +44,7 @@ export function discussionWindowHref(locale: string, search: DiscussionSearch): 
   if (search.sort) params.set('sort', search.sort);
   if (search.query) params.set('query', search.query);
   if (search.questionStatus) params.set('questionStatus', search.questionStatus);
+  if (search.questionsOnly === 'yes') params.set('questionsOnly', search.questionsOnly);
   if (search.cursor) params.set('cursor', search.cursor);
   return `/${locale}/discussions${params.size ? `?${params}` : ''}`;
 }
@@ -63,7 +64,7 @@ function validCursor(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= 4096 && !/[\u0000-\u001f\u007f]/u.test(value);
 }
 
-function projectDiscussion(value: unknown): DiscussionRow {
+function projectDiscussion(value: unknown, questionsOnly: boolean): DiscussionRow {
   if (
     !isRecord(value) ||
     value.placeId !== PAGE_GLOBAL_CONTEXT ||
@@ -81,6 +82,7 @@ function projectDiscussion(value: unknown): DiscussionRow {
   )
     throw new TypeError('Invalid Global discussion');
   const available = value.firstPost.availability === 'available';
+  if (questionsOnly && (!available || value.question !== true)) throw new TypeError('Expected a Global question');
   const body = available ? value.firstPost.body : undefined;
   const revisionId = value.firstPost.revisionId;
   return {
@@ -100,7 +102,7 @@ export async function readGlobalDiscussions(
   signal?: AbortSignal,
 ): Promise<DiscussionPage> {
   if (search.expired) return { state: 'expired' };
-  const { sort = 'new', cursor, query, questionStatus } = search;
+  const { sort = 'new', cursor, query, questionStatus, questionsOnly } = search;
   try {
     const result = await client['publication-places']({ placeId: PAGE_GLOBAL_CONTEXT }).threads.get({
       query: {
@@ -109,6 +111,7 @@ export async function readGlobalDiscussions(
         ...(cursor ? { cursor } : {}),
         ...(query ? { query } : {}),
         ...(questionStatus ? { questionStatus } : {}),
+        ...(questionsOnly === 'yes' ? { questionsOnly } : {}),
         limit,
       },
       ...(signal ? { fetch: { signal } } : {}),
@@ -139,8 +142,10 @@ export async function readGlobalDiscussions(
       seen.add(row.id);
       return true;
     };
-    const pinnedThreads = data.pinnedThreads.map(projectDiscussion).filter(unique);
-    const threads = data.threads.map(projectDiscussion).filter(unique);
+    // Validate each native row before deduplication, including a repeated pin.
+    const project = (row: unknown) => projectDiscussion(row, questionsOnly === 'yes');
+    const pinnedThreads = data.pinnedThreads.map(project).filter(unique);
+    const threads = data.threads.map(project).filter(unique);
     const questions = receiveBoardQuestions(data.questions, seen);
     if (
       (data.questions !== undefined && questions === undefined) ||

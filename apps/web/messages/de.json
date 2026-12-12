@@ -617,6 +617,8 @@
   "board_directory_subject": "Beitrag zu {title}",
   "board_directory_unavailable": "Die Boards konnten nicht geladen werden. Deine Auswahl bleibt erhalten. Versuche es erneut.",
   "board_discussion_all": "Alle Diskussionen",
+  "board_discussion_any_status": "Alle Status",
+  "board_discussion_questions_only": "Nur Fragen",
   "board_discussion_reset": "Filter löschen",
   "board_discussion_search_empty": "Keine passenden Diskussionen gefunden.",
   "board_discussion_search_end": "Keine weiteren passenden Diskussionen.",
