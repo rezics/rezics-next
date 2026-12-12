@@ -228,7 +228,9 @@ function targetSize(element: HTMLElement) {
 }
 
 async function chooseExisting(canvas: ReturnType<typeof within>) {
-  await userEvent.click(await canvas.findByRole('button', { name: m.knowledge_private_existing_notebook() }));
+  const existing = await canvas.findByRole('button', { name: m.knowledge_private_existing_notebook() });
+  await waitFor(() => expect(existing).toBeEnabled());
+  await userEvent.click(existing);
   const openNotebooks = await canvas.findByRole('button', { name: m.knowledge_private_open_notebooks() });
   targetSize(openNotebooks);
   await tabTo(openNotebooks);
@@ -248,7 +250,8 @@ export const ExistingNotebook: Story = {
     const place = await canvas.findByRole('button', { name: m.knowledge_private_place_here() });
     targetSize(place);
     await userEvent.click(place);
-    await expect(canvas.getByText(m.knowledge_private_destination_root())).toBeVisible();
+    const review = within(canvas.getByRole('region', { name: m.knowledge_private_review_destination() }));
+    await expect(review.getByText(m.knowledge_private_destination_root())).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_template_inspiration() }));
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_create_document() }));
     await expect(await canvas.findByRole('heading', { level: 1, name: 'Saved inspiration' })).toBeVisible();
@@ -262,9 +265,12 @@ export const NestedParent: Story = {
     const canvas = within(canvasElement);
     await chooseExisting(canvas);
     await userEvent.click(await canvas.findByRole('button', { name: m.knowledge_private_open_parent() }));
-    await expect(await canvas.findByText('Character arc')).toBeVisible();
+    const trail = within(canvas.getByRole('navigation', { name: m.knowledge_private_breadcrumb() }));
+    await expect(await trail.findByText('Character arc')).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_place_here() }));
-    await expect(canvas.getByText(m.knowledge_private_review_destination())).toBeVisible();
+    const review = within(canvas.getByRole('region', { name: m.knowledge_private_review_destination() }));
+    await expect(review.getByRole('heading', { name: m.knowledge_private_review_destination() })).toBeVisible();
+    await expect(review.getByText('Character arc')).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_template_scene() }));
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_create_document() }));
     await expect(await canvas.findByRole('heading', { level: 1, name: 'Saved scene' })).toBeVisible();
@@ -287,7 +293,8 @@ export const StructureChanged: Story = {
     await expect(title).toHaveValue('Retained after conflict');
     await waitFor(() => expect(canvas.getByRole('button', { name: m.knowledge_private_place_here() })).toBeEnabled());
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_place_here() }));
-    await expect(canvas.getByText(nextStructureRevisionId)).toBeVisible();
+    const review = within(canvas.getByRole('region', { name: m.knowledge_private_review_destination() }));
+    await expect(review.getByText(nextStructureRevisionId)).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.knowledge_private_create_document() }));
     await expect(await canvas.findByRole('heading', { level: 1, name: 'Saved inspiration' })).toBeVisible();
   },

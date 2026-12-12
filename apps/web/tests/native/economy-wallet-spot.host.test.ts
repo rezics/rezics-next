@@ -222,7 +222,8 @@ nativeTest(
       }
       await page.setViewportSize({ width: 1280, height: 900 });
       const orderForm = page.getByRole('region', { name: 'New order', exact: true });
-      await orderForm.getByRole('combobox', { name: 'Side', exact: true }).selectOption('buy');
+      await orderForm.getByRole('combobox', { name: 'Side', exact: true }).click();
+      await page.getByRole('option', { name: 'Buy', exact: true }).click();
       await orderForm.getByLabel('Lots', { exact: true }).fill('5');
       const limitPrice = orderForm.getByLabel(/Limit price/);
       const reviewOrder = orderForm.getByRole('button', { name: 'Review order', exact: true });
@@ -354,7 +355,8 @@ nativeTest(
       const sellerPage = sellerSession.continueOnPage();
       await openEconomyPage(sellerPage, stack, marketPath);
       const sellForm = sellerPage.getByRole('region', { name: 'New order', exact: true });
-      await sellForm.getByRole('combobox', { name: 'Side', exact: true }).selectOption('sell');
+      await sellForm.getByRole('combobox', { name: 'Side', exact: true }).click();
+      await sellerPage.getByRole('option', { name: 'Sell', exact: true }).click();
       await sellForm.getByLabel('Lots', { exact: true }).fill('3');
       await sellForm.getByLabel(/Limit price/).fill('80');
       await sellForm.getByRole('button', { name: 'Review order', exact: true }).click();

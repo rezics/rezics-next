@@ -8,6 +8,8 @@ import {
   type ProviderReviewTransport,
 } from './provider-review-actions-view';
 import { Button } from '@rezics/ui/shadcn/button';
+import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
+import { PageHeading } from '../../shell/page-heading';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Field, FieldGroup, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -29,6 +31,7 @@ import {
   type QueueTransport,
   type ProviderQueueReturnVisit,
 } from './provider-queue';
+import { providerRowIsConcealed } from './provider-review-actions';
 import { ProviderContextChoiceField } from './provider-context-choice-view';
 import {
   providerSourceLabel,
@@ -134,10 +137,9 @@ export function ProviderQueue({
   };
   const loadedCurrent = useMemo(() => () => visit.live() && active.current === load?.id, [visit, load?.id]);
   return (
-    <section className="mx-auto w-full max-w-4xl flex flex-col gap-6 px-4 py-8 sm:px-6">
-      <header className="space-y-2">
-        <h1 className="text-3xl font-semibold tracking-tight text-balance">{m.prq_title()}</h1>
-        <p className="max-w-prose text-muted-foreground">{m.prq_help()}</p>
+    <section className="@container/queue mx-auto flex w-full max-w-5xl min-w-0 flex-col gap-5 wrap-anywhere [&_button:not([role=checkbox])]:h-auto [&_button:not([role=checkbox])]:min-h-10 [&_button:not([role=checkbox])]:max-w-full [&_button:not([role=checkbox])]:whitespace-normal">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <PageHeading>{m.prq_title()}</PageHeading>
         {personReviewHref && (
           <a
             href={personReviewHref}
@@ -146,8 +148,10 @@ export function ProviderQueue({
             {m.person_review_title({}, { locale })}
           </a>
         )}
+        <p className="basis-full text-sm text-muted-foreground">{m.prq_help()}</p>
       </header>
       <form
+        className="border-y py-4"
         onSubmit={(event) => {
           event.preventDefault();
           if (
@@ -175,7 +179,7 @@ export function ProviderQueue({
         }}
       >
         <fieldset disabled={actionHeld} className="min-w-0">
-          <FieldGroup className="grid gap-4 sm:grid-cols-2">
+          <FieldGroup className="grid min-w-0 items-start gap-x-4 gap-y-3 @min-[35rem]/queue:grid-cols-2 @min-[56rem]/queue:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]">
             <Field data-invalid={invalidSource}>
               <FieldLabel htmlFor={`${id}-source`}>{m.prq_source()}</FieldLabel>
               <Input
@@ -240,7 +244,6 @@ export function ProviderQueue({
             <ProviderContextChoiceField
               key={`${visit.id}:${choiceEpoch}`}
               source={contexts}
-              value={choice}
               locale={locale}
               current={chooserCurrent}
               onChange={(next) => {
@@ -251,7 +254,12 @@ export function ProviderQueue({
                 setChoiceDenied(false);
               }}
             />
-            <div>
+            <div className="col-span-full flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
+              {choice && (
+                <p role="status" className="me-auto min-w-0 text-sm font-medium">
+                  {m.provider_scope_selected({ label: choice.label }, { locale })}
+                </p>
+              )}
               <Button type="submit" disabled={!choice}>
                 {m.prq_load()}
               </Button>
@@ -325,6 +333,7 @@ function ProviderQueueResults({
   const historyRef = useRef(history);
   const [returnCandidate, setReturnCandidate] = useState(initialReturn?.candidate);
   const [busy, setBusy] = useState(false);
+  useLoadingFeedback(busy);
   const refreshed = useRef(new WeakMap<ProviderQueueRead, QueueState>());
   const running = useRef(false);
   const requests = useRef(0);
@@ -382,15 +391,17 @@ function ProviderQueueResults({
       return;
     }
     requests.current++;
-    rememberHistory(targetHistory);
+    const retaining = page.state === 'ready' && !actionOwned.current;
+    if (!retaining) rememberHistory(targetHistory);
     if (!actionOwned.current) rowsLive.current = false;
     running.current = true;
     setBusy(true);
-    setPage({ state: 'loading' });
+    if (!retaining) setPage({ state: 'loading' });
     try {
       if (!(await resolved()) || !visit.live()) return;
       const result = await transport.read(scope, cursor, session.current);
       if (!visit.live()) return;
+      rememberHistory(targetHistory);
       rowsLive.current = true;
       if (!actionOwned.current) setActionEpoch((value) => value + 1);
       setPage(result);
@@ -526,14 +537,19 @@ function ProviderQueueResults({
     unavailable: m.prq_unavailable,
   };
   const returnFound =
-    page.state === 'ready' &&
+    presentation.ok &&
     !!returnCandidate &&
-    page.page.candidates.some(
-      ({ subject, candidate }) =>
-        subject === returnCandidate.subject &&
-        candidate.id === returnCandidate.candidate &&
-        candidate.statement.property.id === returnCandidate.property,
+    presentation.page.rows.some(
+      (row) =>
+        !providerRowIsConcealed(row) &&
+        row.subject === returnCandidate.subject &&
+        row.candidate.id === returnCandidate.candidate &&
+        row.candidate.statement.property.id === returnCandidate.property,
     );
+  const operations =
+    page.state === 'ready' && page.page.actions?.state === 'available' && page.page.actions.context === scope.context
+      ? page.page.actions.operations
+      : null;
   const startOver = () => {
     if (!visit.live()) return;
     setReturnCandidate(undefined);
@@ -549,15 +565,27 @@ function ProviderQueueResults({
     const previous = previousProviderQueuePage(historyRef.current);
     if (previous !== historyRef.current) void read(providerQueueCursor(previous), previous);
   };
+  // A retained page is a read-only copy. The previous visit's command callbacks
+  // are retired synchronously, even before the pending render commits.
+  const retainingRows = busy && page.state === 'ready' && !actionOwned.current;
   const canRetry = page.state === 'preparing' || page.state === 'invalid' || page.state === 'unavailable';
   const hasRecovery = canRetry || page.state === 'idle' || history.index > 0;
   if (!visit.live()) return null;
   return (
-    <div className="flex flex-col gap-5" aria-busy={busy}>
-      <p className="text-sm text-muted-foreground">
-        {providerSourceLabel(scope.source)} · {choice.label} ·{' '}
-        {scope.status === 'pending' ? m.prq_pending() : m.prq_accepted()}
-      </p>
+    <div className="flex min-w-0 flex-col gap-3" aria-busy={busy}>
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h2 className="text-xl font-semibold">
+          {providerSourceLabel(scope.source)} · {choice.label}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {scope.status === 'pending' ? m.prq_pending() : m.prq_accepted()}
+        </p>
+        {retainingRows && (
+          <p role="status" className="text-sm text-muted-foreground">
+            {m.prq_loading()}
+          </p>
+        )}
+      </div>
       {page.state !== 'ready' ? (
         <EmptyState
           title={messages[page.state]()}
@@ -637,7 +665,7 @@ function ProviderQueueResults({
             >
               {m.prq_retry_page()}
             </Button>
-            <Button type="button" variant="outline" disabled={busy || custodyLocked || actionHeld} onClick={startOver}>
+            <Button type="button" variant="ghost" disabled={busy || custodyLocked || actionHeld} onClick={startOver}>
               {m.prq_start_over()}
             </Button>
             {history.index > 0 && (
@@ -662,23 +690,20 @@ function ProviderQueueResults({
           {!page.page.candidates.length && <EmptyState density="compact" role="status" title={m.prq_empty()} />}
         </>
       )}
-      {page.state === 'ready' && page.page.actions?.state !== 'available' && (
+      {page.state === 'ready' && !operations && (
         <p role="status" className="text-sm text-muted-foreground">
           {m.prq_actions_unavailable()}
         </p>
       )}
-      {page.state === 'ready' && page.page.actions?.state === 'available' && (
+      {page.state === 'ready' && operations && (
         <p role="status" className="text-sm text-muted-foreground">
-          {m.prq_actions_current()}{' '}
-          {page.page.actions.operations.includes('subject.accept_candidate') && m.candidate_accept()}{' '}
-          {page.page.actions.operations.includes('subject.reject_candidate') && m.candidate_reject()}{' '}
-          {page.page.actions.operations.includes('subject.adopt')
-            ? m.prq_selection_separate()
-            : m.prq_selection_not_allowed()}
+          {m.prq_actions_current()} {operations.includes('subject.accept_candidate') && m.candidate_accept()}{' '}
+          {operations.includes('subject.reject_candidate') && m.candidate_reject()}{' '}
+          {operations.includes('subject.adopt') ? m.prq_selection_separate() : m.prq_selection_not_allowed()}
         </p>
       )}
       <ProviderReviewActions
-        key={actionEpoch}
+        key={retainingRows ? 'retained' : actionEpoch}
         page={presentation.ok ? presentation.page : undefined}
         currentScope={scope}
         renderDetails={(row, locked) => {
@@ -725,8 +750,8 @@ function ProviderQueueResults({
           );
         }}
         locale={locale}
-        disabled={!canWrite}
-        current={actionCurrent}
+        disabled={retainingRows || !canWrite}
+        current={retainingRows ? visit.live : actionCurrent}
         onCustodyChange={(held, phase) => {
           if (visit.live()) {
             actionOwned.current = held;

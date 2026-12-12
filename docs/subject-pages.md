@@ -130,6 +130,16 @@ subject uses that grain's released fields and Library pin; Bangumi episode famil
 series page. A Screen work reader can still browse already-admitted TVSeason and Episode members from the released
 work-parts relation; this does not create an episode family or imply personal completion.
 
+An album reader can choose an edition before reading the full credits. The
+[Discogs review](research/subject-page-ia-deep.md) showed why a particular pressing needs its own destination.
+The edition keeps its format and date beside its album relationship. Album contents and music releases share
+[listing rows](../apps/web/src/features/catalogue/music-listing-row.tsx). Show supplied positions and slot labels
+in native order, including gaps and repeated recordings. Leave an absent position blank. A withheld summary
+offers no inspection, identifier or link. One action opens the exact occurrence under its row. Escape returns
+to its control. On phones the action wraps below the title. Recording facts keep their own qualified credits
+and statement return. Album correction section controls move focus within the mounted editor, preserving
+drafts and review state. Opening Global from a public reading keeps the original return available.
+
 Correction uses the existing album and screen editors: an explicit proposal, native candidate review, and a current
 reread of the same subject. Empty, loading, denied, stale and unavailable readings keep useful copy and a bounded retry;
 retry never creates. A contributor list previews the credits view.
@@ -465,21 +475,19 @@ UTF-8 bytes, and the reader keeps at most eight cursor addresses plus its curren
 
 ## Create a catalogue subject
 
-`/{locale}/catalogue/new` is the generic initial-terms form, discoverable in the ordinary subject header's
-content action slot. It offers the existing header search and search page first; opening a matching subject keeps
-that existing identity. Creation never merges identities or assigns a client-generated subject ID.
+The ordinary Subject header links to [catalogue creation](catalogue-editing.md#choosing-a-creation-page).
+The directory, active Type choices, match search and generic initial terms and facts belong to
+[direct identity intake](catalogue-editing.md#browser-flow-direct-generic-identity-intake). Opening a matching
+Subject keeps its existing identity. Creation never merges identities or assigns a client-generated Subject ID.
 
 The ordinary creation entry remains an SSR anchor to its existing destination. It needs an explicit 44px target
 on phones and coarse pointers, full label wrapping and visible focus through the complete creation journey,
 without editing frozen generated button variants. The [quality finding](research/quality-round3-backlog.md#catalogue-entry-make-the-linked-creation-action-a-real-phone-control)
 is source-only geometry evidence, not a measured current visual result or a separate link-repair delivery.
 
-The form reads the active immutable definition release through the shared release helpers. Its Type choices and
-localized help come from emitted metadata and the existing language fallback. Work, edition and release remain
-different objects. The data-language tags on names, descriptions and aliases are independent of the interface
-language. One name is required per entered language; descriptions and newline-separated aliases are optional.
-This route creates initial terms only, with no manufactured statement, citation, custom Type publication, Type
-migration or post-create term-update API. Later field contributions use their separate editor.
+The data-language tags on names, descriptions and aliases are independent of the interface language.
+One name is required per entered language. Descriptions and newline-separated aliases are optional.
+Later field contributions use their separate editor.
 
 Submission uses the generated `POST /v1/subjects` ItemInputSchema body and the existing session BFF, CSRF check
 and native idempotency key. A confirmed response means **created**, not a pending proposal: initial facts are
@@ -730,6 +738,12 @@ Malformed selectors and unsupported search intent are rejected. A `realm` addres
 native reader; it is never treated as a Context or replaced with Global. Canonical identity reads use that selected
 Context and preserve only validated review and return intent. The mounted caller session retains its original
 admission, query key and retirement rules.
+
+Identify the current release, work and date together. Show the relationship selector beside the related
+releases and files, before supporting fact groups and sources. A current selection opens directly under
+its occurrence, including on a phone. Close or Escape returns to the exact disclosed control if it survives,
+otherwise to the relationship heading. An open correction keeps the existing draft protection.
+A stale selection without a current row reports its status at the list boundary.
 
 Decision: explicit non-Global release visits offer other release companions in that exact Context; Work, File,
 Sources and Changes visits are unavailable until those destination owners expose a compatible Context selector.
@@ -1552,6 +1566,16 @@ Theme and locale also use globals; these fixtures make no native or visual appro
 
 ## Relation contributions
 
+The relation editor starts with its Subject and the admitted return. A signed-out visitor can sign in and come
+back to the same editor. Review names the selected relation, target and role when disclosed. Technical details
+retain the exact slot. Returning to the draft moves focus without changing the comparison or sending a command.
+
+Work Parts and Character Relationships keep each open draft independently reachable by a local number.
+Numbers are private to that mounted page and never become route operands. Work Parts links the current list
+to its addition form and active position review. The Character editor groups its selector by appearances,
+relationships and voice credits. After a group change, only the successful current stream supplies corrections.
+Unavailable fields stay in a separate disclosure. All existing holder, consent and command checks still apply.
+
 Decision: the public relation entry carries one closed `origin` observation with the admitted Subject, actual
 Context, optional admitted Realm, locale and one immediate public Subject return. It is visit intent only. The route
 checks its complete address against 2,048 characters and UTF-8 bytes, using the installed Subject return validator;
@@ -2039,6 +2063,15 @@ version, application, publication date and its own cited license. Each license a
 Subject. See [Software releases](../apps/web/src/features/catalogue/software-releases/README.md).
 
 ## Relations, characters and credits on pages
+
+Open evidence immediately after the Subject identity, before the relation groups. Each reference retains its
+parts and typed values. An unknown or unavailable value remains distinct from an absent citation. Close returns
+to the same window. Switching groups clears the previous evidence selection. A property-only visit offers the
+full relations destination and retains the admitted opener on continuation and restart.
+
+The [graph interaction contract](../apps/web/src/features/pages/graph-browser/README.md#selection-and-return)
+keeps a single selection across both presentations. As in the [October 31 cross-media comparison](research/subject-page-ia-current.md#comparative-product-evidence),
+separate destinations let readers follow related works without mixing credits into the Subject header.
 
 Decision: ordinary relation readers and Subject history share one exact node, property, direction and cursor selection on retry and return. Omitted native counts stay unknown. Franchise navigation stays with the existing franchise journey.
 

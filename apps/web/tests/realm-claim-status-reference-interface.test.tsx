@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { dirname } from 'node:path';
+import { LoadingFeedbackProvider } from '@rezics/ui/loading-feedback';
 import { act, type ComponentProps } from 'react';
 import { RealmClaimStatusView } from '../src/community/realm-claim-status-page';
 import { createRealmClaimCallerLifetime } from '../src/community/realm-claim-caller-lifetime';
@@ -94,13 +95,15 @@ async function mounted(
       render: async (initial, props = {}) => {
         await act(async () =>
           root.render(
-            <RealmClaimStatusView
-              realmId={orphan.realmId}
-              requestId={receipt.requestId}
-              initial={initial}
-              adapter={adapter}
-              {...props}
-            />,
+            <LoadingFeedbackProvider label={m.route_loading_page()}>
+              <RealmClaimStatusView
+                realmId={orphan.realmId}
+                requestId={receipt.requestId}
+                initial={initial}
+                adapter={adapter}
+                {...props}
+              />
+            </LoadingFeedbackProvider>,
           ),
         );
       },
@@ -197,11 +200,12 @@ test('Own Realm claim status keeps human outcome and episode dates primary with 
     await tab();
     expect(document.activeElement).toBe(back);
     await tab();
+    expect(document.activeElement).toBe(check);
+    await tab();
     expect(document.activeElement).toBe(summary);
     await click(summary);
     expect(details.open).toBe(true);
-    await tab();
-    expect(document.activeElement).toBe(check);
+    expect(details.textContent).toContain(orphan.realmId);
     expect(reads).toEqual([]);
     expect(host.textContent).not.toContain('Manage Realm');
     expect(host.textContent).not.toContain(m.realm_claim_request());
@@ -255,7 +259,7 @@ test('current and earlier pending/approved episodes retain visible outcomes, war
   });
 });
 
-test('manual checks use the original exact input once, hide the receipt while busy, and recover without a new claim or automatic retry', async () => {
+test('manual checks use the original exact input once, keep the receipt while busy, and recover without a new claim or automatic retry', async () => {
   await mounted(async ({ host, render, click }) => {
     const reads: Parameters<RealmClaimStatusAdapter['read']>[0][] = [];
     let reply = deferred<RealmClaimStatusRead>();
@@ -269,14 +273,17 @@ test('manual checks use the original exact input once, hide the receipt while bu
     expect(reads).toHaveLength(0);
     await click(refresh(host));
     expect(reads).toEqual([{ realmId: orphan.realmId, requestId: receipt.requestId }]);
-    noReceipt(host);
+    expect(host.querySelector('h2')?.textContent).toBe(m.realm_claim_pending());
     expect(host.querySelector('section')?.getAttribute('aria-busy')).toBe('true');
-    expect(refresh(host).disabled).toBe(true);
+    expect(refresh(host).getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(refresh(host));
+    expect(host.querySelectorAll('[role="progressbar"]')).toHaveLength(1);
     expect(refresh(host).textContent).toBe(m.realm_claim_status_checking());
     expect(host.querySelector('a')?.textContent).toBe(m.realm_claim_status_back());
     await click(refresh(host));
     expect(reads).toHaveLength(1);
     await act(async () => reply.reject(new Error('Illustrative foreground read failure')));
+    expect(host.querySelector('[role="progressbar"]')).toBeNull();
     noReceipt(host);
     expect(host.textContent).toContain(m.realm_claim_status_unavailable());
     expect(refresh(host).disabled).toBe(false);
@@ -302,6 +309,7 @@ test('withheld projections remove all receipt material from the DOM, including a
       await click(host.querySelector('summary')!);
       await render({ kind });
       noReceipt(host);
+      if (kind !== 'unavailable') expect(host.querySelector('a')?.getAttribute('href')).toBe(localizeHref('/realms'));
       expect(host.querySelector('[role="status"]')?.textContent).toBe(
         kind === 'signed-out'
           ? m.realm_claim_status_signed_out()

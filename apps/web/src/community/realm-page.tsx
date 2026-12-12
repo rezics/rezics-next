@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { sharedRatio, type CoverSubject } from '@rezics/ui/cover';
+import { Cover, sharedRatio, type CoverSubject } from '@rezics/ui/cover';
 import { CoverCard, CoverRow } from '@rezics/ui/cover-card';
 import type { MenuEntry } from '@rezics/ui/menu';
-import { CalendarCheckIcon } from 'lucide-react';
+import { ArrowLeftIcon, CalendarCheckIcon } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { RealmMembership } from './realm-membership';
 import { RealmHomeActions, type RealmFollowSession } from './realm-home-actions';
@@ -14,7 +14,12 @@ import { RealmCommunityTags } from './realm-community/tags';
 import { RealmCommunityPolls } from './realm-community/polls';
 import { usePollDirectoryAdmission } from './realm-community/polls-admission';
 import { RealmManagementEntry } from './realm-management/entry';
-import { RealmViewNavigation } from './realm-community/view-navigation';
+import {
+  RealmPageLink,
+  RealmReadingLinks,
+  RealmViewNavigation,
+  type RealmPageNavigation,
+} from './realm-community/view-navigation';
 import { realmVisit } from './realm-community/views';
 import { CommunitySectionNavigation } from './realm-community/navigation';
 import { RealmShelfSection } from './realm-community/shelf-section';
@@ -63,6 +68,60 @@ function subjectTitle(subject: PublishedSubject, locale: string): string {
     subject.labels.en ??
     Object.values(subject.labels)[0] ??
     m.library_subject_unavailable()
+  );
+}
+
+function RealmReadingPreview({
+  application,
+  realm,
+  navigation,
+}: {
+  application: CommunityVisitApplication;
+  realm: RealmHome;
+  navigation: RealmPageNavigation;
+}) {
+  const { locale } = application;
+  function guard(event: React.MouseEvent<HTMLAnchorElement>) {
+    if (!navigation.current()) event.preventDefault();
+  }
+  return (
+    <RealmReadingLinks navigation={navigation}>
+      {realm.published.length ? (
+        <ul className="grid min-w-0 gap-3 px-2 pt-2">
+          {realm.published.slice(0, 2).map((subject) => {
+            const title = subjectTitle(subject, locale);
+            return (
+              <li key={subject.id} className="flex min-w-0 items-center gap-3">
+                <Cover
+                  size="xs"
+                  subject={{ id: subject.id, title, types: subject.types }}
+                  cover={subject.cover}
+                  src={application.coverSrc}
+                  decorative
+                />
+                <div className="min-w-0">
+                  <a
+                    href={application.publicationHref(
+                      { id: subject.id, label: title },
+                      realm.id,
+                      navigation.path,
+                      locale,
+                    )}
+                    className="inline-flex min-h-9 items-center rounded-sm text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11"
+                    onClick={guard}
+                    onAuxClick={guard}
+                    onContextMenu={guard}
+                  >
+                    {title}
+                  </a>
+                  {subject.typeName ? <p className="text-xs text-muted-foreground">{subject.typeName}</p> : null}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </RealmReadingLinks>
   );
 }
 
@@ -615,6 +674,29 @@ function RealmHome({
     }),
     [lifetime, localizedHref, page, shelfGeneration],
   );
+  const navigation =
+    showViews && visit
+      ? {
+          view: visit.view,
+          path: localizedRealmHref(visit.path, locale),
+          polls: currentReader && pollAdmission === 'available',
+          current: discussionControls.isCurrent,
+        }
+      : null;
+  const management =
+    showCommunity && nativeReader && !managementRestricted ? (
+      <RealmManagementEntry
+        realm={page.realm}
+        locale={locale}
+        href={readingReturn !== initialReturn && returnToShelf ? readingReturn : participationReturn}
+        permissions={{
+          manage: nativeManageAdmitted,
+          reports: reportTargets.some((target) => target.kind === 'realm' && target.id === realmId),
+          bans: nativeBanAdmitted,
+          discussions: discussionRealmId === realmId,
+        }}
+      />
+    ) : null;
   const participation = showCommunity ? (
     <RealmHomeActions
       targetId={page.realm.id}
@@ -623,7 +705,17 @@ function RealmHome({
       locale={locale}
       session={followSession}
       moreActions={homeActions}
-      discussionHref={page.realm && currentView === 'home' ? `/${locale}/discussions/new/${page.realm.id}` : undefined}
+      discussion={
+        showViews &&
+        currentReader &&
+        !waitingForReader &&
+        !frozen &&
+        !orphaned &&
+        nativeObservation &&
+        (nativeReader || (followSession === 'signed-out' && page.realm.credentialMode === 'anonymous'))
+          ? { observation: nativeObservation, current: discussionControls.isCurrent }
+          : null
+      }
       discussionWatch={
         showCommunity && page.realm && nativeObservation ? (
           <RealmDiscussionWatch
@@ -651,11 +743,38 @@ function RealmHome({
   return (
     <article
       ref={pageRoot}
-      className="mx-auto w-full min-w-0 max-w-6xl space-y-6 text-foreground [overflow-wrap:anywhere]"
+      className="mx-auto w-full min-w-0 max-w-6xl space-y-4 text-foreground [overflow-wrap:anywhere]"
     >
       <div data-slot="community-home-identity" className="min-w-0 space-y-6">
         {showCommunity ? (
-          <RealmHomeHeader realm={page.realm} participation={participation} showDetails={!showViews} />
+          <RealmHomeHeader
+            realm={page.realm}
+            participation={participation}
+            management={management}
+            showDetails={!showViews}
+            current={currentView === 'home'}
+            renderName={
+              navigation && navigation.view !== 'home'
+                ? (name) => (
+                    <RealmPageLink navigation={navigation} to="home" className="inline-flex items-center gap-2">
+                      <ArrowLeftIcon aria-hidden className="size-5 shrink-0 rtl:rotate-180" />
+                      <span>{name}</span>
+                    </RealmPageLink>
+                  )
+                : undefined
+            }
+            about={
+              navigation ? (
+                <RealmPageLink
+                  navigation={navigation}
+                  to="about"
+                  className="inline-flex min-h-9 items-center text-sm font-medium pointer-coarse:min-h-11"
+                >
+                  {m.realm_view_about()}
+                </RealmPageLink>
+              ) : null
+            }
+          />
         ) : null}
         {orphaned ? (
           <p role="status" className="text-sm text-muted-foreground">
@@ -673,27 +792,7 @@ function RealmHome({
           />
         ) : null}
       </div>
-      {showCommunity && nativeReader && !managementRestricted ? (
-        <RealmManagementEntry
-          realm={page.realm}
-          locale={locale}
-          href={readingReturn !== initialReturn && returnToShelf ? readingReturn : participationReturn}
-          permissions={{
-            manage: nativeManageAdmitted,
-            reports: reportTargets.some((target) => target.kind === 'realm' && target.id === realmId),
-            bans: nativeBanAdmitted,
-            discussions: discussionRealmId === realmId,
-          }}
-        />
-      ) : null}
-      {showViews && visit ? (
-        <RealmViewNavigation
-          view={visit.view}
-          path={visit.path}
-          polls={currentReader && pollAdmission === 'available'}
-          current={() => !lifetime || lifetime.current()}
-        />
-      ) : null}
+      {navigation && navigation.view !== 'home' ? <RealmViewNavigation navigation={navigation} /> : null}
       <div data-slot="community-public-discovery" className="min-w-0 space-y-6">
         <RealmCatalogueCurrent
           page={page}
@@ -703,12 +802,13 @@ function RealmHome({
           isCurrentSource={() => catalogueRevision.current === catalogueVersion}
           visible={!visit || currentView === 'catalogue'}
         />
-        {page.realm && showViews && visit && currentView === 'home' ? (
+        {navigation?.view === 'home' ? (
           <CommunityFeedLayout>
             <RealmDiscussionFeed
               realm={page.realm}
               locale={locale}
-              path={localizedHref.split(/[?#]/u, 1)[0]!}
+              path={navigation.path}
+              discovery={<RealmViewNavigation navigation={navigation} />}
               origin={{
                 ...discussionControls,
                 reader: managementReader && page.realm.credentialMode === 'session' ? viewer : null,
@@ -719,7 +819,8 @@ function RealmHome({
               {...(onDiscussionPinsChanged ? { onPinsChanged: onDiscussionPinsChanged } : {})}
             />
             <FeedInformationSidebar label={m.realm_view_about()}>
-              <div className="space-y-4 rounded-xl bg-muted/45 p-4 sm:p-5">
+              <RealmReadingPreview application={application} realm={page.realm} navigation={navigation} />
+              <div className="space-y-3 px-2 py-2">
                 <h2 className="text-base font-semibold">{m.realm_view_about()}</h2>
                 <RealmHomeDetails realm={page.realm} summary />
               </div>
@@ -731,7 +832,7 @@ function RealmHome({
             <h2 id="realm-about-heading" className="text-2xl font-semibold">
               {m.realm_view_about()}
             </h2>
-            <RealmHomeDetails realm={page.realm} summary />
+            <RealmHomeDetails realm={page.realm} summary showBanner />
             {readingSchedule !== undefined && (readingSchedule === null || readingSchedule.length > 0) ? (
               <ReadingScheduleView schedule={readingSchedule} locale={locale} currentHref={localizedHref} />
             ) : null}

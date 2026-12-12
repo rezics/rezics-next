@@ -950,6 +950,15 @@ export function SubjectPage({
         )
       : undefined;
   const factsContext = read ? (page.context?.id ?? read.subject.context) : undefined;
+  const contextReview =
+    overview && workAddress && factsContext ? (
+      <a
+        className={`${linkClass} ${linkColor}`}
+        href={`${subjectUrlForView(workAddress, 'context-review')}?${new URLSearchParams({ context: factsContext, ...(realm ? { realm } : {}) })}`}
+      >
+        {m.context_title({}, { locale: locale as never })}
+      </a>
+    ) : null;
   const factsRealm = page.context?.population.kind === 'realm' ? page.context.population.id : undefined;
   const factsOrigin =
     read && !page.account && factsContext
@@ -2043,7 +2052,7 @@ export function SubjectPage({
                             {bookParts ? (
                               <>
                                 {bookParts.authorNode && <BookOverviewAuthor node={bookParts.authorNode} />}
-                                <BookOverviewSimilar node={bookParts.similarNode} />
+                                {bookParts.similarNode && <BookOverviewSimilar node={bookParts.similarNode} />}
                               </>
                             ) : (
                               !gameOverview && readingLead
@@ -2105,14 +2114,7 @@ export function SubjectPage({
                       )}
                       {overview && <SubjectSourcesLink />}
                       {curation}
-                      {overview && read && !page.account && (
-                        <a
-                          className={`${linkClass} ${linkColor}`}
-                          href={`${subjectUrlForView(subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale), 'context-review')}?${new URLSearchParams({ context: page.context?.id ?? read.subject.context, ...(realm ? { realm } : {}) })}`}
-                        >
-                          {m.context_title({}, { locale: locale as never })}
-                        </a>
-                      )}
+                      {contextReview}
                       {overview && read && !page.account && read.subject.context === candidateContext && !realm && (
                         <a
                           className={`${linkClass} ${linkColor}`}
@@ -2132,14 +2134,7 @@ export function SubjectPage({
                       )}
                       {overview && <SubjectSourcesLink />}
                       {curation}
-                      {overview && read && !page.account && (
-                        <a
-                          className={`${linkClass} ${linkColor}`}
-                          href={`${subjectUrlForView(subjectHref({ id: read.subject.id, label: subjectPageTitle(page, locale) }, locale), 'context-review')}?${new URLSearchParams({ context: page.context?.id ?? read.subject.context, ...(realm ? { realm } : {}) })}`}
-                        >
-                          {m.context_title({}, { locale: locale as never })}
-                        </a>
-                      )}
+                      {contextReview}
                       {overview && read && !page.account && read.subject.context === candidateContext && !realm && (
                         <a
                           className={`${linkClass} ${linkColor}`}

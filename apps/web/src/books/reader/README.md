@@ -205,10 +205,31 @@ titles; pinned navigation keeps their full accessible names. The pinned checkpoi
 so Save is reachable mid-chapter; unpinning lets it scroll away. When the checkpoint is pinned, the shared Outline
 and References tools remain in the chapter flow instead of pinning behind it. Saved-position review and Clear sit in a disclosure. Progress extensions follow the body and fail independently.
 
-Decision: this frontend source-only refactor window defers tests, typing, builds, browser, capture and native
-acceptance to the dev verifier, overriding generic worker verification instructions. Preserve existing regression
-sources and exact-link/block-anchor repairs. Manual review stories use illustrative installed contracts; they do not
-establish native publication acceptance. No new API, progress store, automatic save or authorization rule is introduced.
+The reading header shows the publication, its path and the exact chapter title. With more than two ancestors,
+keep the root and nearest parent visible and disclose the intervening links in order. Contents opens the originating
+window with its selected occurrence. All contents opens the publication root with the same language preference.
+The toolbar supplies a canonical Contents link when the host has a destination. The footer action uses the reader's
+retained position. Both preserve keyboard return to the selected row. Branch expansion stays local to the outline.
+These are destinations and disclosures. The reader has no peer tab strip. Embedded controls, including authored
+tab lists and input methods, keep their own arrow keys.
+
+Reading appearance, the served language, chapter search, admitted discussion and pinning share a wrapping row.
+Escape returns from an open disclosure to its summary without erasing edits. Account passage bookmarks describe the
+selected chapter. Device bookmarks describe the book on this device. The pinned region scrolls within a bounded
+height so an open list leaves text visible. At short viewport heights the controls move into the document flow.
+On narrow screens pinned chapter steps use arrows with full accessible names, and an unavailable step retains an
+explanation. The percentage describes the visible extent of this article. It changes neither the checkpoint nor
+Library progress.
+
+Print, EPUB, native download and [interactive reading](../../narrata/README.md) use only their respective offers.
+Keep server-supplied links usable during initial rendering. A refused or retired reading drops the offered actions
+with the body. A saved offline chapter retains local appearance and find controls without online navigation.
+
+The [December 2 reflow study](../../../../../docs/research/reader-reflow-return-astra.md) records Koodo keeping
+the starting location separate from a chapter jump and Soranoha returning to a reflowed passage. Keep both the
+originating window and the precise body. Test focus independently of scroll, including after resizing to 320 CSS
+pixels. Exercise the [installed journey](../../stories/book/reader/installed-reader.stories.tsx) through the chooser,
+two chapters, Contents and the selected chapter again. A withdrawn earlier version must expose no body or tools.
 
 ### Chapter contents and publication selection
 

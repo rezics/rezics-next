@@ -1,6 +1,5 @@
 import { Link, useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useLayoutEffect, useRef } from 'react';
-import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { Settings2Icon, ShieldAlertIcon, ShieldBanIcon } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { useRealmPageLifetime } from '../realm-page-lifetime';
@@ -62,10 +61,7 @@ export function RealmManagementEntry({
         preload={false}
         params={{ id: realm.id }}
         search={{ ...(entry === 'overview' ? {} : { section: entry }), ...(from ? { from } : {}) }}
-        className={buttonVariants({
-          variant: 'outline',
-          className: 'h-auto min-h-9 max-w-full whitespace-normal pointer-coarse:min-h-11',
-        })}
+        className="inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11"
         onClick={(event) => {
           if (lifetime && !lifetime.current()) {
             event.preventDefault();
@@ -83,7 +79,7 @@ export function RealmManagementEntry({
           openers.set(router, { key, entry });
         }}
       >
-        <Icon aria-hidden />
+        <Icon aria-hidden className="size-4 shrink-0" />
         {label()}
       </Link>
     );
@@ -91,7 +87,7 @@ export function RealmManagementEntry({
 
   if (!manage && !reports && !bans && !discussions) return null;
   return (
-    <div ref={controls} data-slot="community-management-entry" className="flex flex-wrap items-center gap-2">
+    <div ref={controls} data-slot="community-management-entry" className="flex min-w-0 flex-wrap items-center gap-x-4">
       {manage && link('overview')}
       {(reports || discussions) && link('moderation')}
       {bans && !manage && link('bans')}

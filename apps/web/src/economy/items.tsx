@@ -1,8 +1,8 @@
 import { Button } from '@rezics/ui/shadcn/button';
-import { useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useRetryWait } from '../kernel/use-retry-wait';
 import { m } from '../paraglide/messages.js';
-import { economyHref, type MarketSearch } from './address';
+import { economyHref, marketPages, type MarketSearch } from './address';
 import { formatEconomyAmount } from './amount';
 import { pendingCommand, type BuyItem } from './commands';
 import { EconomyFacts, EconomyLink, EconomySection, EconomyTime, PageMoves } from './frame';
@@ -31,14 +31,11 @@ function ItemMoves({
   next: string | null;
   locale: string;
 }) {
-  const { [name]: current, ...first } = search;
-  return (
-    <PageMoves
-      locale={locale}
-      first={current ? { kind: 'market', search: { ...first, panel: 'items' } } : undefined}
-      next={next ? { kind: 'market', search: { ...search, panel: 'items', [name]: next } } : undefined}
-    />
-  );
+  const section =
+    name === 'listings'
+      ? { id: 'market-listings', title: m.economy_open_listings() }
+      : { id: 'market-receipts', title: m.economy_your_item_trades() };
+  return <PageMoves locale={locale} section={section} {...marketPages({ ...search, panel: 'items' }, name, next)} />;
 }
 
 function TradeReceipt({ trade, locale, link }: { trade: Receipt; locale: string; link?: string }) {
@@ -88,6 +85,14 @@ function ItemListing({
   confirm: () => void;
   back: () => void;
 }) {
+  const reviewButton = useRef<HTMLButtonElement>(null);
+  const terms = useRef<HTMLParagraphElement>(null);
+  const editing = useRef(false);
+  useEffect(() => {
+    if (reviewing) terms.current?.focus();
+    else if (editing.current) reviewButton.current?.focus();
+    editing.current = false;
+  }, [reviewing]);
   const expiresAt = Number(listing.expiresAt);
   const beforeExpiry = useRetryWait(expiresAt, readClock);
   const expired = !beforeExpiry || !(expiresAt > readClock());
@@ -112,18 +117,27 @@ function ItemListing({
         listing.status === 'open' &&
         (reviewing ? (
           <div className="space-y-2">
-            <p className="text-sm">{m.economy_purchase_terms({ amount, asset: listing.assetId })}</p>
+            <p ref={terms} tabIndex={-1} className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] text-sm">
+              {m.economy_purchase_terms({ amount, asset: listing.assetId })}
+            </p>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" onClick={confirm}>
                 {m.economy_confirm_purchase()}
               </Button>
-              <Button size="sm" variant="ghost" onClick={back}>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  editing.current = true;
+                  back();
+                }}
+              >
                 {m.economy_back()}
               </Button>
             </div>
           </div>
         ) : (
-          <Button type="button" size="sm" variant="outline" onClick={review}>
+          <Button ref={reviewButton} type="button" size="sm" variant="outline" onClick={review}>
             {m.economy_review_purchase()}
           </Button>
         ))}
@@ -138,6 +152,7 @@ export function ItemView({
   subject,
   canBuy,
   ownedListingId,
+  seller,
   submit,
   readAccepted,
 }: {
@@ -146,11 +161,12 @@ export function ItemView({
   locale: string;
   subject: string;
   canBuy: boolean;
+  seller?: ReactNode;
   ownedListingId?: string | null;
   submit: SubmitEconomyCommand;
   readAccepted: (receipt: string) => void;
 }) {
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Listing | null>(null);
   const [pending, setPending] = useState(() => (canBuy ? pendingCommand(subject, 'buy-item').read() : null));
   const [status, setStatus] = useState<Parameters<typeof CommandStatus>[0]['status']>(pending ? 'uncertain' : null);
   const [sending, setSending] = useState(false);
@@ -195,69 +211,79 @@ export function ItemView({
   }
 
   return (
-    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-      <EconomySection title={m.economy_open_listings()}>
-        {canBuy && pending && (
-          <div className="space-y-2 rounded-md bg-muted p-3">
-            <Button size="sm" onClick={() => void buy()} disabled={sending}>
-              {sending ? m.economy_sending() : m.economy_retry_purchase()}
-            </Button>
-            <CommandStatus status={status} />
-          </div>
-        )}
-        {data.listings.listings.length ? (
-          <ul className="divide-y">
-            {data.listings.listings.map((listing) => (
-              <ItemListing
-                key={listing.listingId}
-                listing={listing}
-                locale={locale}
-                canBuy={canBuy && listing.listingId !== ownedListingId && !pending}
-                readClock={readClock}
-                reviewing={selected === listing.listingId}
-                review={() => {
-                  setSelected(listing.listingId);
-                  setStatus(null);
-                }}
-                confirm={() => void buy(listing)}
-                back={() => setSelected(null)}
-              />
-            ))}
-          </ul>
-        ) : (
-          <p className="text-muted-foreground">{m.economy_no_listings()}</p>
-        )}
-        {canBuy && !pending && <CommandStatus status={status} />}
-        <ItemMoves locale={locale} search={search} name="listings" next={data.listings.next} />
-      </EconomySection>
-      <div className="min-w-0 space-y-4">
-        {data.selected && (
-          <EconomySection title={m.economy_selected_trade()}>
+    <>
+      {data.selected && (
+        <EconomySection id="market-receipt" title={m.economy_selected_trade()}>
+          <div className="max-w-xl">
             <TradeReceipt trade={data.selected} locale={locale} />
-          </EconomySection>
-        )}
-        <EconomySection title={m.economy_your_item_trades()}>
-          {data.trades.trades.length ? (
+          </div>
+          <EconomyLink href="#market-receipts">{m.economy_your_item_trades()}</EconomyLink>
+        </EconomySection>
+      )}
+      <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm [&_a]:inline-flex [&_a]:min-h-9 [&_a]:items-center @4xl:hidden">
+        {seller && <EconomyLink href="#market-sell">{m.economy_sell_item()}</EconomyLink>}
+        {!data.selected && <EconomyLink href="#market-receipts">{m.economy_your_item_trades()}</EconomyLink>}
+      </div>
+      <div className="grid items-start gap-8 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <EconomySection id="market-listings" title={m.economy_open_listings()}>
+          {canBuy && pending && (
+            <div className="space-y-2 border-s-2 ps-4">
+              <Button size="sm" onClick={() => void buy()} disabled={sending}>
+                {sending ? m.economy_sending() : m.economy_retry_purchase()}
+              </Button>
+              <CommandStatus status={status} />
+            </div>
+          )}
+          {data.listings.listings.length ? (
             <ul className="divide-y">
-              {data.trades.trades.map((trade) => (
-                <li key={trade.tradeId} className="py-3">
-                  <TradeReceipt
-                    trade={trade}
-                    locale={locale}
-                    link={economyHref(locale, {
-                      kind: 'market',
-                      search: { ...search, panel: 'items', receipt: trade.tradeId },
-                    })}
-                  />
-                </li>
+              {data.listings.listings.map((listing) => (
+                <ItemListing
+                  key={listing.listingId}
+                  listing={listing}
+                  locale={locale}
+                  canBuy={canBuy && listing.listingId !== ownedListingId && !pending}
+                  readClock={readClock}
+                  reviewing={selected?.listingId === listing.listingId && selected.revision === listing.revision}
+                  review={() => {
+                    setSelected(listing);
+                    setStatus(null);
+                  }}
+                  confirm={() => void buy(listing)}
+                  back={() => setSelected(null)}
+                />
               ))}
             </ul>
           ) : (
-            <p className="text-muted-foreground">{m.economy_no_item_trades()}</p>
+            <p className="text-muted-foreground">{m.economy_no_listings()}</p>
           )}
-          <ItemMoves locale={locale} search={search} name="receipts" next={data.trades.next} />
+          {canBuy && !pending && <CommandStatus status={status} />}
+          <ItemMoves locale={locale} search={search} name="listings" next={data.listings.next} />
         </EconomySection>
+        <div className="min-w-0 space-y-8">
+          {seller}
+          <EconomySection id="market-receipts" title={m.economy_your_item_trades()}>
+            {data.trades.trades.length ? (
+              <ul className="divide-y">
+                {data.trades.trades.map((trade) => (
+                  <li key={trade.tradeId} className="py-3">
+                    <TradeReceipt
+                      trade={trade}
+                      locale={locale}
+                      link={economyHref(locale, {
+                        kind: 'market',
+                        search: { ...search, panel: 'items', receipt: trade.tradeId },
+                      })}
+                    />
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-muted-foreground">{m.economy_no_item_trades()}</p>
+            )}
+            <ItemMoves locale={locale} search={search} name="receipts" next={data.trades.next} />
+          </EconomySection>
+        </div>
       </div>
-    </div>
+    </>
   );
 }
