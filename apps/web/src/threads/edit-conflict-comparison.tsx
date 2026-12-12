@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { Component, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { DocumentSnapshot } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { DocumentBody } from '../document-body';
@@ -81,7 +81,8 @@ function ConflictDocumentReading({
   const sections = projection.state === 'ready' ? projection.sections : [];
   const pageCount = Math.max(1, Math.ceil(sections.length / conflictInspectionLimits.page));
   const visible = sections.slice(page * conflictInspectionLimits.page, (page + 1) * conflictInspectionLimits.page);
-  const selectedSection = typeof selection === 'number' ? sections[selection] : undefined;
+  const selectedSection =
+    typeof selection === 'number' ? sections.find((section) => section.offset === selection) : undefined;
   const selected = useMemo(() => {
     if (projection.state !== 'ready' || selection === null) return null;
     if (selection === 'full') return projection.body;
@@ -281,6 +282,23 @@ function IndexPaging({ page, pages, onPage }: { page: number; pages: number; onP
   );
 }
 
+/** A renderer failure on one side must leave the editor and the other reading mounted. */
+class ReadingBoundary extends Component<{ children: ReactNode; onRefuse: () => void }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch() {
+    this.props.onRefuse();
+  }
+
+  render() {
+    return this.state.failed ? <p role="alert">{m.thread_inspect_unsupported()}</p> : this.props.children;
+  }
+}
+
 export function EditConflictComparison({
   draft,
   current,
@@ -289,6 +307,7 @@ export function EditConflictComparison({
   revisedAt,
   erased,
   allowed,
+  onRefuse,
 }: {
   draft: ConflictProjection;
   current: ConflictProjection | undefined;
@@ -297,32 +316,81 @@ export function EditConflictComparison({
   revisedAt?: string | null | undefined;
   erased?: boolean;
   allowed: () => boolean;
+  onRefuse: (side: 'draft' | 'current') => void;
 }) {
+  const draftPane = useRef<HTMLDivElement>(null);
+  const currentPane = useRef<HTMLDivElement>(null);
+  const draftTitle = m.thread_inspect_draft_title();
+  const currentTitle = m.thread_edit_current_title();
+  const paired = draft.state === 'ready' && current?.state === 'ready';
+
+  function jump(pane: HTMLDivElement | null) {
+    if (!pane || !allowed()) return;
+    pane.focus({ preventScroll: true });
+    pane.scrollIntoView?.({ block: 'start' });
+  }
+
   return (
-    <div className="grid min-w-0 max-w-full grid-cols-[minmax(0,1fr)] items-start gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <ConflictDocumentReading
-        title={m.thread_inspect_draft_title()}
-        description={m.thread_inspect_draft_description()}
-        projection={draft}
-        allowed={allowed}
-      />
-      {current ? (
-        <ConflictDocumentReading
-          title={m.thread_edit_current_title()}
-          description={m.thread_inspect_current_description()}
-          projection={current}
-          licence={licence}
-          createdAt={createdAt}
-          revisedAt={revisedAt}
-          allowed={allowed}
-        />
-      ) : (
-        <section aria-label={m.thread_edit_current_title()} className="min-w-0 space-y-3 border-t border-border pt-4">
-          <h2 className="font-heading text-lg font-semibold">{m.thread_edit_current_title()}</h2>
-          <p role="status">{erased ? m.thread_inspect_current_erased() : m.thread_edit_current_unavailable()}</p>
-        </section>
-      )}
-    </div>
+    <>
+      {paired ? (
+        <nav aria-label={m.thread_inspect_title()} className="mb-2 grid grid-cols-2 gap-2 md:hidden">
+          <Button
+            type="button"
+            variant="outline"
+            className={conflictActionClassName}
+            onClick={() => jump(draftPane.current)}
+          >
+            {draftTitle}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className={conflictActionClassName}
+            onClick={() => jump(currentPane.current)}
+          >
+            {currentTitle}
+          </Button>
+        </nav>
+      ) : null}
+      <div className="grid min-h-0 min-w-0 max-w-full grid-cols-[minmax(0,1fr)] items-start gap-4 overflow-y-auto md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div ref={draftPane} tabIndex={-1} role="group" aria-label={draftTitle} className="min-w-0">
+          <ReadingBoundary key={draft.state} onRefuse={() => onRefuse('draft')}>
+            <ConflictDocumentReading
+              title={draftTitle}
+              description={m.thread_inspect_draft_description()}
+              projection={draft}
+              allowed={allowed}
+            />
+          </ReadingBoundary>
+        </div>
+        <div
+          ref={currentPane}
+          tabIndex={-1}
+          role="group"
+          aria-label={currentTitle}
+          className={current?.state === 'ready' ? 'min-w-0' : 'min-w-0 max-md:order-first'}
+        >
+          {current ? (
+            <ReadingBoundary key={current.state} onRefuse={() => onRefuse('current')}>
+              <ConflictDocumentReading
+                title={currentTitle}
+                description={m.thread_inspect_current_description()}
+                projection={current}
+                licence={licence}
+                createdAt={createdAt}
+                revisedAt={revisedAt}
+                allowed={allowed}
+              />
+            </ReadingBoundary>
+          ) : (
+            <section aria-label={currentTitle} className="min-w-0 space-y-3 border-t border-border pt-4">
+              <h2 className="font-heading text-lg font-semibold">{currentTitle}</h2>
+              <p role="status">{erased ? m.thread_inspect_current_erased() : m.thread_edit_current_unavailable()}</p>
+            </section>
+          )}
+        </div>
+      </div>
+    </>
   );
 }
 
