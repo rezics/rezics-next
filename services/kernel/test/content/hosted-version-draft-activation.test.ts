@@ -1,7 +1,7 @@
 import { retainedHostedData } from './support/hosted-retained-data.ts';
 import { expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
-import { insertHostedDraftPoint, type HostedCommandDependencies } from '../../src/content/hosted-chapters-commands.ts';
+import { insertHostedDraftPoint } from '../../src/content/hosted-chapters-commands.ts';
 import {
   advanceHostedMigrationInput,
   captureHostedMigrationInput,
@@ -23,25 +23,9 @@ import type { HostedVersionDraftActivationValue } from '../../src/content/hosted
 import { resolveHostedVersionRevision } from '../../src/content/hosted-version-revision.ts';
 import { readHostedVersionOccurrence, readHostedVersionSnapshot } from '../../src/content/hosted-version-store.ts';
 import { routeOf } from '../../src/route/route.ts';
-import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
+import { hostedChaptersFixture, hostedCommandContext as context } from './support/hosted-chapters-fixture.ts';
 
 setDefaultTimeout(360_000);
-
-const context = (idempotencyKey = crypto.randomUUID()) => ({
-  deadline: Date.now() + 120_000,
-  idempotencyKey,
-  requestId: crypto.randomUUID(),
-});
-
-function dependencies(fixture: Awaited<ReturnType<typeof hostedChaptersFixture>>): HostedCommandDependencies {
-  return {
-    pool: fixture.native.pool,
-    access: fixture.native.system.access,
-    tokens: fixture.native.system.tokenKeys,
-    routeKey: fixture.native.system.routeKey,
-    clock: () => new Date(),
-  };
-}
 
 async function createStructure(
   fixture: Awaited<ReturnType<typeof hostedChaptersFixture>>,
@@ -55,24 +39,6 @@ async function createStructure(
       threadId: catalogue.threadId,
     }).structure(placements)
   ).revisionId as string;
-}
-
-async function transaction<T>(
-  fixture: Awaited<ReturnType<typeof hostedChaptersFixture>>,
-  work: (tx: any) => Promise<T>,
-) {
-  const tx = await fixture.native.pool.connect();
-  await tx.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
-  try {
-    const value = await work(tx);
-    await tx.query('COMMIT');
-    return value;
-  } catch (error) {
-    await tx.query('ROLLBACK');
-    throw error;
-  } finally {
-    tx.release();
-  }
 }
 
 async function pointers(fixture: Awaited<ReturnType<typeof hostedChaptersFixture>>, catalogueId = fixture.catalogueId) {
@@ -90,7 +56,7 @@ async function sealBuilder(
   sourceRevisionId: string,
   catalogueId = fixture.catalogueId,
 ) {
-  const deps = dependencies(fixture);
+  const deps = fixture.commandDependencies();
   const captureContext = context();
   const captured = await captureHostedMigrationInput(
     deps,
@@ -98,7 +64,7 @@ async function sealBuilder(
     { catalogueId, expectedRevisionId: sourceRevisionId },
     captureContext,
   );
-  await transaction(fixture, (tx) => beginHostedVersionBuilder(tx, captured.value));
+  await fixture.serializable((tx) => beginHostedVersionBuilder(tx, captured.value));
   let fromFrontier = captured.value.frontier;
   type BuilderPage = Parameters<typeof applyHostedVersionBuilderPage>[1];
   let finalPage: BuilderPage | null = null;
@@ -113,12 +79,12 @@ async function sealBuilder(
       advanceContext,
     );
     const page = { inputId: captured.value.inputId, fromFrontier, result };
-    await transaction(fixture, (tx) => applyHostedVersionBuilderPage(tx, page));
+    await fixture.serializable((tx) => applyHostedVersionBuilderPage(tx, page));
     fromFrontier = result.frontier;
     if (result.coverage.complete) finalPage = page;
   }
   if (finalPage === null) throw new Error('Hosted version source did not reach complete coverage');
-  await transaction(fixture, (tx) => sealHostedVersionBuilder(tx, finalPage!));
+  await fixture.serializable((tx) => sealHostedVersionBuilder(tx, finalPage!));
   return captured.value;
 }
 
@@ -130,10 +96,10 @@ async function activatePages(
 ) {
   let replayed = false;
   for (;;) {
-    const state = await transaction(fixture, (tx) => readHostedVersionDraftActivation(tx, catalogueId, inputId));
+    const state = await fixture.serializable((tx) => readHostedVersionDraftActivation(tx, catalogueId, inputId));
     if (state.status === 'complete' || state.status === 'activated') return { state, replayed };
     const from = state.cursor;
-    const applied = await transaction(fixture, (tx) =>
+    const applied = await fixture.serializable((tx) =>
       applyHostedVersionDraftActivationPage(tx, catalogueId, inputId, from),
     );
     expect(applied.replayed).toBe(false);
@@ -146,7 +112,7 @@ async function activatePages(
       ).toBeGreaterThan(0);
     }
     if (replayFirst && !replayed) {
-      const replay = await transaction(fixture, (tx) =>
+      const replay = await fixture.serializable((tx) =>
         applyHostedVersionDraftActivationPage(tx, catalogueId, inputId, from),
       );
       expect(replay.replayed).toBe(true);
@@ -181,7 +147,7 @@ test('activates a 513-entry sealed builder and accepts the first ordered point w
     expect(before.head_revision_id).toBe(sourceRevisionId);
     expect(before.publication_id).toBeNull();
 
-    const begun = await transaction(fixture, (tx) =>
+    const begun = await fixture.serializable((tx) =>
       beginHostedVersionDraftActivation(tx, fixture.catalogueId, captured.inputId),
     );
     expect(begun.status).toBe('materializing');
@@ -191,7 +157,7 @@ test('activates a 513-entry sealed builder and accepts the first ordered point w
     expect(pages.state.status).toBe('complete');
     expect(pages.state.coverageComplete).toBe(true);
 
-    const committed = await transaction(fixture, (tx) =>
+    const committed = await fixture.serializable((tx) =>
       commitHostedVersionDraftActivation(tx, fixture.catalogueId, captured.inputId, {
         recordedTransactionId: crypto.randomUUID(),
         recordedAt: new Date().toISOString(),
@@ -201,7 +167,7 @@ test('activates a 513-entry sealed builder and accepts the first ordered point w
     expect(committed.snapshot.placementCount).toBe(513n);
     expect(committed.snapshot.chapterCount).toBe(513n);
     expect(committed.snapshot.generationKind).toBe('draft');
-    const replayedCommit = await transaction(fixture, (tx) =>
+    const replayedCommit = await fixture.serializable((tx) =>
       commitHostedVersionDraftActivation(tx, fixture.catalogueId, captured.inputId, {
         recordedTransactionId: crypto.randomUUID(),
         recordedAt: new Date().toISOString(),
@@ -225,7 +191,7 @@ test('activates a 513-entry sealed builder and accepts the first ordered point w
 
     const insertContext = context();
     const inserted = await insertHostedDraftPoint(
-      dependencies(fixture),
+      fixture.commandDependencies(),
       await fixture.native.authenticate('author', insertContext.deadline),
       fixture.catalogueId,
       {
@@ -249,7 +215,7 @@ test('activates a 513-entry sealed builder and accepts the first ordered point w
       expect(next.snapshot.generationId).toBe(committed.snapshot.generationId);
       expect(next.snapshot.sequence).toBe(committed.snapshot.sequence + 1n);
     }
-    const replayedPage = await transaction(fixture, (tx) =>
+    const replayedPage = await fixture.serializable((tx) =>
       applyHostedVersionDraftActivationPage(tx, fixture.catalogueId, captured.inputId),
     );
     expect(replayedPage.replayed).toBe(true);
@@ -292,9 +258,9 @@ test('keeps subtree counts, withholds a private target and its title, and insert
       { occurrenceId: childB, parentId: partId, position: 1, title: 'Visible', kind: 'chapter', target },
     ]);
     const captured = await sealBuilder(fixture, baseRevisionId);
-    await transaction(fixture, (tx) => beginHostedVersionDraftActivation(tx, fixture.catalogueId, captured.inputId));
+    await fixture.serializable((tx) => beginHostedVersionDraftActivation(tx, fixture.catalogueId, captured.inputId));
     await activatePages(fixture, captured.inputId);
-    const committed = await transaction(fixture, (tx) =>
+    const committed = await fixture.serializable((tx) =>
       commitHostedVersionDraftActivation(tx, fixture.catalogueId, captured.inputId, {
         recordedTransactionId: crypto.randomUUID(),
         recordedAt: new Date().toISOString(),
@@ -322,7 +288,7 @@ test('keeps subtree counts, withholds a private target and its title, and insert
 
     const nestedContext = context();
     const nested = await insertHostedDraftPoint(
-      dependencies(fixture),
+      fixture.commandDependencies(),
       await fixture.native.authenticate('author', nestedContext.deadline),
       fixture.catalogueId,
       {
@@ -370,7 +336,7 @@ test('refuses stale CAS, cancelled source and empty activation without moving th
       { occurrenceId: fixture.newOccurrenceId(), parentId: null, position: 0, title: 'Stale', kind: 'chapter', target },
     ]);
     const staleCapture = await sealBuilder(fixture, staleRevisionId);
-    await transaction(fixture, (tx) =>
+    await fixture.serializable((tx) =>
       beginHostedVersionDraftActivation(tx, fixture.catalogueId, staleCapture.inputId),
     );
     await activatePages(fixture, staleCapture.inputId);
@@ -383,7 +349,7 @@ test('refuses stale CAS, cancelled source and empty activation without moving th
     const staleHead = (await pointers(fixture)).head_revision_id;
     expect(staleHead).not.toBe(staleRevisionId);
     await expect(
-      transaction(fixture, (tx) =>
+      fixture.serializable((tx) =>
         commitHostedVersionDraftActivation(tx, fixture.catalogueId, staleCapture.inputId, {
           recordedTransactionId: crypto.randomUUID(),
           recordedAt: new Date().toISOString(),
@@ -410,12 +376,12 @@ test('refuses stale CAS, cancelled source and empty activation without moving th
       threadId: cancelledThread.id,
     });
     const cancelled = await sealBuilder(fixture, cancelledRevisionId, cancelledThread.firstPost.id);
-    await transaction(fixture, (tx) =>
+    await fixture.serializable((tx) =>
       beginHostedVersionDraftActivation(tx, cancelledThread.firstPost.id, cancelled.inputId),
     );
     const releaseContext = context();
     await releaseHostedMigrationInput(
-      dependencies(fixture),
+      fixture.commandDependencies(),
       await fixture.native.authenticate('author', releaseContext.deadline),
       cancelledThread.firstPost.id,
       cancelled.inputId,
@@ -423,7 +389,7 @@ test('refuses stale CAS, cancelled source and empty activation without moving th
       releaseContext,
     );
     await expect(
-      transaction(fixture, (tx) =>
+      fixture.serializable((tx) =>
         applyHostedVersionDraftActivationPage(tx, cancelledThread.firstPost.id, cancelled.inputId),
       ),
     ).rejects.toMatchObject({ code: 'unavailable-source' } satisfies Partial<HostedVersionDraftActivationError>);
@@ -436,7 +402,7 @@ test('refuses stale CAS, cancelled source and empty activation without moving th
     });
     const empty = await sealBuilder(fixture, emptyRevisionId, emptyThread.firstPost.id);
     await expect(
-      transaction(fixture, (tx) => beginHostedVersionDraftActivation(tx, emptyThread.firstPost.id, empty.inputId)),
+      fixture.serializable((tx) => beginHostedVersionDraftActivation(tx, emptyThread.firstPost.id, empty.inputId)),
     ).rejects.toMatchObject({ code: 'empty-source' } satisfies Partial<HostedVersionDraftActivationError>);
     expect((await pointers(fixture, emptyThread.firstPost.id)).head_revision_id).toBe(emptyRevisionId);
     expect((await pointers(fixture, emptyThread.firstPost.id)).publication_id).toBeNull();

@@ -21,13 +21,7 @@ afterAll(async () => {
 });
 
 function dependencies(access: Access): HostedPublicationPreparationDependencies {
-  return {
-    pool: f.native.pool,
-    access,
-    routeKey: f.native.system.routeKey,
-    tokens: f.native.system.tokenKeys,
-    clock: () => new Date(),
-  };
+  return { ...f.commandDependencies(), access };
 }
 
 function delayFirstTargetRead(targetIds: ReadonlySet<string>, entered: () => void, wait: Promise<void>): Access {

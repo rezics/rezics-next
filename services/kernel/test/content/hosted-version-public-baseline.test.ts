@@ -1,6 +1,5 @@
 import { expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
-import type { HostedCommandDependencies } from '../../src/content/hosted-chapters-commands.ts';
 import type { HostedPlacement, OrderedHostedPlacement } from '../../src/content/hosted-chapters-model.ts';
 import {
   captureHostedPublicBaselineInput,
@@ -27,43 +26,9 @@ import {
 } from '../../src/content/hosted-version-store.ts';
 import { rankVersionedOutlineSequenceNode } from '../../src/content/versioned-outline-sequence.ts';
 import { routeOf } from '../../src/route/route.ts';
-import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
+import { hostedChaptersFixture, hostedCommandContext as context } from './support/hosted-chapters-fixture.ts';
 
 setDefaultTimeout(360_000);
-
-const context = () => ({
-  deadline: Date.now() + 120_000,
-  idempotencyKey: crypto.randomUUID(),
-  requestId: crypto.randomUUID(),
-});
-
-function dependencies(fixture: Awaited<ReturnType<typeof hostedChaptersFixture>>): HostedCommandDependencies {
-  return {
-    pool: fixture.native.pool,
-    access: fixture.native.system.access,
-    tokens: fixture.native.system.tokenKeys,
-    routeKey: fixture.native.system.routeKey,
-    clock: () => new Date(),
-  };
-}
-
-async function transaction<T>(
-  fixture: Awaited<ReturnType<typeof hostedChaptersFixture>>,
-  work: (tx: any) => Promise<T>,
-): Promise<T> {
-  const tx = await fixture.native.pool.connect();
-  await tx.query('BEGIN ISOLATION LEVEL SERIALIZABLE');
-  try {
-    const result = await work(tx);
-    await tx.query('COMMIT');
-    return result;
-  } catch (error) {
-    await tx.query('ROLLBACK');
-    throw error;
-  } finally {
-    tx.release();
-  }
-}
 
 async function publish(
   fixture: Awaited<ReturnType<typeof hostedChaptersFixture>>,
@@ -155,14 +120,14 @@ test('receives a sealed legacy publication in replayable pages for its first poi
     ];
     const revised = await fixture.retained.structure(draftPlacements);
 
-    const deps = dependencies(fixture);
+    const deps = fixture.commandDependencies();
     const captured = await captureHostedPublicBaselineInput(
       deps,
       fixture.native.author.actor,
       { catalogueId: fixture.catalogueId, expectedPublicationId: original.publicationId },
       context(),
     );
-    let builderState = await transaction(fixture, (tx) => beginHostedPublicBaselineBuild(tx, captured.value));
+    let builderState = await fixture.serializable((tx) => beginHostedPublicBaselineBuild(tx, captured.value));
     let finalBuilderPage: Parameters<typeof sealHostedPublicBaselineBuild>[1] | null = null;
     while (finalBuilderPage === null) {
       const result = await readHostedPublicBaselineInputPage(
@@ -173,30 +138,30 @@ test('receives a sealed legacy publication in replayable pages for its first poi
         context(),
       );
       const page = { buildId: builderState.buildId, fromFrontier: builderState.frontier, result };
-      await transaction(fixture, (tx) => applyHostedPublicBaselineBuildPage(tx, page));
+      await fixture.serializable((tx) => applyHostedPublicBaselineBuildPage(tx, page));
       if (result.coverage.complete) finalBuilderPage = page;
-      builderState = await transaction(fixture, (tx) => beginHostedPublicBaselineBuild(tx, captured.value));
+      builderState = await fixture.serializable((tx) => beginHostedPublicBaselineBuild(tx, captured.value));
     }
-    const sealed = await transaction(fixture, (tx) => sealHostedPublicBaselineBuild(tx, finalBuilderPage!));
+    const sealed = await fixture.serializable((tx) => sealHostedPublicBaselineBuild(tx, finalBuilderPage!));
     expect(sealed.placementCount).toBe(22n);
     expect(sealed.chapterCount).toBe(21n);
     expect((await pointers(fixture)).publication_id).toBe(original.publicationId);
 
-    let receiving = await transaction(fixture, (tx) => beginHostedVersionPublicBaseline(tx, sealed));
+    let receiving = await fixture.serializable((tx) => beginHostedVersionPublicBaseline(tx, sealed));
     expect(receiving.actorBinding).toBe(sealed.source.actorBinding);
     expect(receiving.sourcePublicationId).toBe(original.publicationId);
     const interruptedCursor = receiving.cursor;
     await expect(
-      transaction(fixture, async (tx) => {
+      fixture.serializable(async (tx) => {
         await applyHostedVersionPublicBaselinePage(tx, fixture.catalogueId, sealed.buildId, interruptedCursor);
         throw new Error('simulated worker interruption');
       }),
     ).rejects.toThrow('simulated worker interruption');
-    const afterInterruption = await transaction(fixture, (tx) => beginHostedVersionPublicBaseline(tx, sealed));
+    const afterInterruption = await fixture.serializable((tx) => beginHostedVersionPublicBaseline(tx, sealed));
     expect(afterInterruption.cursor).toEqual(interruptedCursor);
     expect((await pointers(fixture)).publication_id).toBe(original.publicationId);
 
-    const firstPage = await transaction(fixture, (tx) =>
+    const firstPage = await fixture.serializable((tx) =>
       applyHostedVersionPublicBaselinePage(tx, fixture.catalogueId, sealed.buildId, interruptedCursor),
     );
     expect(firstPage.replayed).toBe(false);
@@ -204,15 +169,15 @@ test('receives a sealed legacy publication in replayable pages for its first poi
     expect(
       firstPage.work.occurrencesWritten + firstPage.work.nodesWritten + firstPage.work.siblingRootsWritten,
     ).toBeLessThanOrEqual(20);
-    const replay = await transaction(fixture, (tx) =>
+    const replay = await fixture.serializable((tx) =>
       applyHostedVersionPublicBaselinePage(tx, fixture.catalogueId, sealed.buildId, interruptedCursor),
     );
     expect(replay.replayed).toBe(true);
-    receiving = await transaction(fixture, (tx) => beginHostedVersionPublicBaseline(tx, sealed));
+    receiving = await fixture.serializable((tx) => beginHostedVersionPublicBaseline(tx, sealed));
     expect(receiving.cursor).toEqual(firstPage.state.cursor);
 
     while (receiving.status !== 'complete') {
-      const page = await transaction(fixture, (tx) =>
+      const page = await fixture.serializable((tx) =>
         applyHostedVersionPublicBaselinePage(tx, fixture.catalogueId, sealed.buildId, receiving.cursor),
       );
       expect(page.work.occurrencesWritten + page.work.nodesWritten + page.work.siblingRootsWritten).toBeLessThanOrEqual(
@@ -223,7 +188,7 @@ test('receives a sealed legacy publication in replayable pages for its first poi
     }
     expect(receiving.occurrencesWritten).toBe(22n);
     expect(receiving.nodesWritten).toBe(65n);
-    const baseline = await transaction(fixture, (tx) =>
+    const baseline = await fixture.serializable((tx) =>
       completeHostedVersionPublicBaseline(tx, fixture.catalogueId, sealed.buildId),
     );
     expect(baseline).toMatchObject({ sourcePublicationId: original.publicationId });
@@ -275,7 +240,7 @@ test('receives a sealed legacy publication in replayable pages for its first poi
     };
     const pointRevisionId = fixture.newOccurrenceId();
     await fixture.retained.adoptPublication(original.publicationId, baseline.snapshot);
-    const point = await transaction(fixture, (tx) =>
+    const point = await fixture.serializable((tx) =>
       commitHostedVersionPublicationPoint(tx, {
         catalogueId: fixture.catalogueId,
         revisionId: pointRevisionId,
@@ -315,12 +280,12 @@ test('receives a sealed legacy publication in replayable pages for its first poi
     );
     expect((await pointers(fixture)).publication_id).toBe(pointRevisionId);
     await expect(
-      transaction(fixture, (tx) =>
+      fixture.serializable((tx) =>
         applyHostedVersionPublicBaselinePage(tx, fixture.catalogueId, sealed.buildId, interruptedCursor),
       ),
     ).rejects.toMatchObject({ code: 'stale-source' } satisfies Partial<HostedVersionPublicBaselineError>);
     await expect(
-      transaction(fixture, (tx) => completeHostedVersionPublicBaseline(tx, fixture.catalogueId, sealed.buildId)),
+      fixture.serializable((tx) => completeHostedVersionPublicBaseline(tx, fixture.catalogueId, sealed.buildId)),
     ).rejects.toMatchObject({ code: 'stale-source' } satisfies Partial<HostedVersionPublicBaselineError>);
   } finally {
     await fixture.native.close();

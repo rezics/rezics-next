@@ -39,13 +39,7 @@ test('native root append retains old drafts/releases, races heads, and replays e
     const exactPath = `${path}/occurrences/${placements[511]!.occurrenceId}?revisionId=${published.revisionId}`;
     const exactBefore = await f.native.call('GET', exactPath, undefined, { anonymous: true });
     expect(exactBefore.status).toBe(200);
-    const dependencies: HostedCommandDependencies = {
-      pool: f.native.pool,
-      access: f.native.system.access,
-      tokens: f.native.system.tokenKeys,
-      routeKey: f.native.system.routeKey,
-      clock: () => new Date(),
-    };
+    const dependencies: HostedCommandDependencies = f.commandDependencies();
     const append = (input: HostedRootAppendInput, key = crypto.randomUUID(), other = false) =>
       appendHostedRootChapter(
         dependencies,

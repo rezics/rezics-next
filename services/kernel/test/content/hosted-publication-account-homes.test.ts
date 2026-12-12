@@ -9,16 +9,10 @@ import {
 import type { HostedPublicationActivationDependencies } from '../../src/content/hosted-publication-activation.ts';
 import type { Access, AccountActor } from '../../src/request/access.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
-import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
+import { hostedChaptersFixture, hostedCommandContext as commandContext } from './support/hosted-chapters-fixture.ts';
 import type { ContentCredential } from './support/system.ts';
 
 setDefaultTimeout(360_000);
-
-const commandContext = () => ({
-  idempotencyKey: crypto.randomUUID(),
-  deadline: Date.now() + 120_000,
-  requestId: crypto.randomUUID(),
-});
 
 async function nativeRequest<T, Context extends { deadline: number }>(
   access: Access,
@@ -29,16 +23,6 @@ async function nativeRequest<T, Context extends { deadline: number }>(
 ): Promise<T> {
   const actor = await access.authenticate(credential.bearer, { pool, deadline: context.deadline });
   return operation(actor, context);
-}
-
-function dependencies(f: Awaited<ReturnType<typeof hostedChaptersFixture>>) {
-  return {
-    pool: f.native.pool,
-    access: f.native.system.access,
-    tokens: f.native.system.tokenKeys,
-    routeKey: f.native.system.routeKey,
-    clock: () => new Date(),
-  } satisfies HostedPublicationActivationDependencies;
 }
 
 test('authorized author prepares and activates a Book across account homes with exact readback and receipt replay', async () => {
@@ -88,7 +72,7 @@ test('authorized author prepares and activates a Book across account homes with 
     expect(sealed.status).toBe(200);
     expect(sealed.value.candidateReady).toBe(true);
 
-    const deps = dependencies(f);
+    const deps = f.commandDependencies() satisfies HostedPublicationActivationDependencies;
     const author = f.native.author;
     const startContext = commandContext();
     let authority = await nativeRequest(f.native.system.access, author, deps.pool, startContext, (actor, context) =>
