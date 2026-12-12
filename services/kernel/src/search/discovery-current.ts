@@ -1070,7 +1070,8 @@ async function readCurrentMetadata<Candidate extends DiscoveryCandidate | Discov
   const { registry, candidates, filter, release, context, disclosure } = input;
   const owners = candidates.filter(
     ({ key }) =>
-      key.owner === 'commerce' || (key.owner === 'content' && (key.kind === 'review' || key.kind === 'realm')),
+      key.owner === 'commerce' ||
+      (key.owner === 'content' && (key.kind === 'review' || key.kind === 'realm' || key.kind === 'template')),
   );
   const ownerCandidates: DiscoveryOwnerCandidate[] = [];
   const ownerOriginals: Candidate[] = [];

@@ -1,3 +1,5 @@
+import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
+import { globalPolicyId } from './support/global-publication-policy.ts';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import { fromPlainText, serializeDocument } from '@rezics/document';
 import { noEffect, runCommand } from '../../src/command/command.ts';
@@ -44,17 +46,16 @@ async function account(route: number) {
 
 async function poll(authorId: string) {
   const threadId = newId(pollRoute);
-  const boardId = newId(pollRoute);
+  const boardId = await globalPolicyId(db.pool);
   const postId = newId(pollRoute);
   const revisionId = newId(pollRoute);
   const body = Buffer.from(serializeDocument(fromPlainText('Choose your favourite character.')));
   await runCommand(db.pool, { partition: partitionOf(pollRoute) }, async (tx, command) => {
     await tx.query(
       `INSERT INTO content.thread(route,thread_id,author_account_id,board_id,title,visibility,security_revision,
-                                  recorded_transaction_id,first_post_id, publication_place_id, publication_audience_id)
-       VALUES ($1,$2,$3,$4,'Favourite character','published',1,$5,$6,
-         COALESCE((SELECT audience.realm_id FROM content.board audience WHERE audience.board_id = $4), '00000000-0000-8000-8000-000000000000'::uuid), $4)`,
-      [pollRoute, threadId, authorId, boardId, command.transactionId, postId],
+                                  recorded_transaction_id,first_post_id, publication_place_id)
+       VALUES ($1,$2,$3,$4,'Favourite character','published',1,$5,$6,$7)`,
+      [pollRoute, threadId, authorId, boardId, command.transactionId, postId, GLOBAL_CONTEXT],
     );
     await tx.query(
       `INSERT INTO content.post(route,thread_id,post_id,author_account_id,head_revision_id,visibility,

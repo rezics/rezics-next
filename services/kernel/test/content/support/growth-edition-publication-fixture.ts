@@ -1,10 +1,11 @@
+import { createEditionSource, editionReceiptKey } from './edition-source.ts';
 import { createCurrentConsentReader } from '@rezics/auth/current-consent';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { fromPlainText } from '@rezics/document';
 import { createHash, randomUUID } from 'node:crypto';
 import { createWriteRateLimiter } from '../../../src/access/write-rate.ts';
 import { createKernel } from '../../../src/http/kernel.ts';
-import { bootstrapRelease, GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
+import { bootstrapRelease } from '../../../src/semantic/definitions.ts';
 import { newId, partitionOf, routeOf } from '../../../src/route/route.ts';
 import { createNativeContentSystemWithWriteRateOverrides } from './native-system.ts';
 import { testReceiptKeys } from '../../support/receipt-keys.ts';
@@ -60,47 +61,9 @@ export async function growthEditionPublicationFixture() {
         }),
       );
 
-    const scheme = await checked<{ subject: { id: string } }>(
-      call('/v1/subjects', 'POST', { type: 'skos:ConceptScheme', labels: { en: 'Edition topics' } }),
-      201,
-    );
-    const concept = await checked<{ subject: { id: string } }>(
-      call('/v1/subjects', 'POST', {
-        type: 'skos:Concept',
-        labels: { en: 'Edition source' },
-        statements: {
-          'skos:inScheme': [
-            { property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.subject.id } },
-          ],
-        },
-      }),
-      201,
-    );
-    const realm = await checked<{ realm: { realmId: string; headRevisionId: string } }>(
-      call('/v1/realms', 'POST', {
-
-        title: 'Edition realm',
-        visibility: 'public',
-        contextId: GLOBAL_CONTEXT,
-      }),
-      201,
-    );
-    await checked(
-      call(
-        `/v1/realms/${realm.realm.realmId}/boardScheme`,
-        'PUT',
-        { schemeId: scheme.subject.id },
-        realm.realm.headRevisionId,
-      ),
-      200,
-    );
-    const board = await checked<{ board: { id: string } }>(
-      call(`/v1/realms/${realm.realm.realmId}/audiences`, 'POST', {
-        conceptId: concept.subject.id,
-        title: 'Edition board',
-        visibility: 'published',
-      }),
-      201,
+    const { subjectId, placeId } = await createEditionSource(
+      (path, body) => checked(call(path, 'POST', body), 201),
+      'Edition source',
     );
     const body = fromPlainText('Fixed authored publication source');
     const created = await checked<{
@@ -110,8 +73,8 @@ export async function growthEditionPublicationFixture() {
         title: 'Protected edition source',
         body,
         licence: 'CC0-1.0',
-        subjectIds: [concept.subject.id],
-        boardId: board.board.id,
+        subjectIds: [subjectId],
+        placeId,
         visibility: 'protected',
       }),
       201,
@@ -135,14 +98,14 @@ export async function growthEditionPublicationFixture() {
       thread,
       source,
       body,
-      targetSubjectId: concept.subject.id,
+      targetSubjectId: subjectId,
       selectedScopeCount: author.actor.scopes.length,
       async createDraft(key: string = randomUUID()) {
         return checked<{ editionId: string; editionRevision: string }>(
           call(
             '/v1/contentEditions',
             'POST',
-            { postId: source.id, revisionId: source.revisionId, targetSubjectId: concept.subject.id },
+            { postId: source.id, revisionId: source.revisionId, targetSubjectId: subjectId },
             undefined,
             key,
           ),
@@ -291,7 +254,7 @@ export async function seedUnrelatedPublicationHistory(
             principal_kind: 'account',
             principal_id: fixture.author.actor.accountId,
             command_kind: 'content.edition.publish',
-            idempotency_key: key,
+            idempotency_key: editionReceiptKey(fixture.author.actor.accountId, key),
             request_digest: digest,
             transaction_id: recordedTransactionId,
             response: { editionId, editionRevision: '2' },

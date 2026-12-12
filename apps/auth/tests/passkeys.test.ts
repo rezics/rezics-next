@@ -1,15 +1,11 @@
-import { openPasskeyPage } from './passkey-dev-page';
+import { openPasskeyPage, passkeyDevSite } from './passkey-dev-page';
 import { recoveryPage } from '../../../services/auth/src/recovery-page';
 import { readRegistrationPage } from '../../../services/auth/src/registration-page';
-import { startNativeAuthIssuerProxy } from '../../web/tests/native/native-auth-security-fixture';
 import { securityEnvelope, currentSecuritySession, signInPage } from './security-page-fixture';
 import { nativeSignInOptions, nativeSignInProof } from './sign-in-fixture';
 import { afterAll, beforeAll, expect, test } from 'bun:test';
-import { spawn, type ChildProcess } from 'node:child_process';
-import { createHash, generateKeyPairSync, randomBytes, X509Certificate } from 'node:crypto';
-import { createServer } from 'node:net';
-import { join } from 'node:path';
-import { chromium, type Browser, type BrowserContextOptions, type CDPSession, type Page } from 'playwright';
+import { generateKeyPairSync, randomBytes } from 'node:crypto';
+import type { Browser, BrowserContextOptions, CDPSession, Page } from 'playwright';
 import {
   AUTH_MANAGEMENT_CLIENT_ID,
   AUTH_MANAGEMENT_SCOPES,
@@ -17,7 +13,6 @@ import {
   AUTH_PAGE_OPERATION_SCOPES,
 } from '@rezics/auth-contract';
 
-const app = join(import.meta.dir, '..');
 const timeout = 300_000;
 const accountId = 'acct+id/秘密';
 const email = 'reader+passkey@example.test';
@@ -68,7 +63,6 @@ function base64url(bytes: Buffer): string {
   return bytes.toString('base64url');
 }
 
-// Copied from apps/auth/tests/security.test.ts's fake Auth HTTP server, extended with the passkey endpoints.
 const fake = Bun.serve({
   port: 0,
   hostname: '127.0.0.1',
@@ -248,67 +242,9 @@ const fake = Bun.serve({
   },
 });
 
-// Copied from apps/auth/tests/security.test.ts.
-function freePort(): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const probe = createServer();
-    probe.once('error', reject);
-    probe.listen(0, '127.0.0.1', () => {
-      const { port } = probe.address() as { port: number };
-      probe.close(() => resolve(port));
-    });
-  });
-}
-
-let child: ChildProcess | undefined;
+const dev = passkeyDevSite(fake);
 let browser: Browser;
-let issuer: Awaited<ReturnType<typeof startNativeAuthIssuerProxy>> | undefined;
 let origin: string;
-
-// Copied from apps/auth/tests/security.test.ts's dev-server startup and readiness check.
-async function site(): Promise<number> {
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const port = await freePort();
-    let output = '';
-    const keep = (chunk: Buffer) => (output = (output + chunk.toString()).slice(-8000));
-    child = spawn('bun', ['run', 'dev', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
-      cwd: app,
-      detached: true,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: {
-        ...process.env,
-        REZICS_TEST_RUNTIME: '1',
-        REZICS_AUTH_TEST_PAGE_ORIGIN: origin,
-        AUTH_ORIGIN: fake.url.origin,
-        AUTH_SECURITY_SCOPE_CONFIGURATION: 'native-no-catalogue',
-      },
-    });
-    let startError: Error | undefined;
-    child.on('error', (error) => {
-      startError = error;
-    });
-    child.stdout!.on('data', keep);
-    child.stderr!.on('data', keep);
-    const deadline = Date.now() + 150_000;
-    for (;;) {
-      if (startError) throw startError;
-      if (child.exitCode !== null) {
-        if (output.includes('Port ') && output.includes('already in use') && attempt < 3) break;
-        throw new Error(`dev server exited with ${child.exitCode}:\n${output}`);
-      }
-      try {
-        const response = await fetch(`http://127.0.0.1:${port}/security`, {
-          redirect: 'manual',
-          signal: AbortSignal.timeout(60_000),
-        });
-        if (response.status === 200) return port;
-      } catch {}
-      if (Date.now() > deadline) throw new Error(`dev server did not serve /security in time:\n${output}`);
-      await Bun.sleep(500);
-    }
-  }
-  throw new Error('could not start the Auth dev server after retrying occupied ports');
-}
 
 type Authenticator = { cdp: CDPSession; id: string };
 
@@ -394,34 +330,10 @@ async function addResidentCredential({ cdp, id }: Authenticator) {
 }
 
 beforeAll(async () => {
-  const proxy = await startNativeAuthIssuerProxy();
-  issuer = proxy;
-  origin = proxy.origin;
-  const port = await site();
-  proxy.setUpstream(`http://127.0.0.1:${port}`);
-  const certificateKey = new X509Certificate(proxy.webTls.certificate).publicKey.export({
-    type: 'spki',
-    format: 'der',
-  });
-  const pin = createHash('sha256').update(certificateKey).digest('base64');
-  browser = await chromium.launch({
-    args: [
-      '--no-proxy-server',
-      `--host-resolver-rules=MAP ${new URL(origin).hostname} 127.0.0.1`,
-      `--ignore-certificate-errors-spki-list=${pin}`,
-    ],
-  });
+  ({ origin, browser } = await dev.start());
 }, timeout);
 
-afterAll(async () => {
-  await browser?.close();
-  await issuer?.stop();
-  fake.stop(true);
-  if (child?.pid)
-    try {
-      process.kill(-child.pid, 'SIGTERM');
-    } catch {}
-});
+afterAll(() => dev.close(browser), 20_000);
 
 function authCalls(path: string) {
   return calls.filter((call) => new URL(call.url, fake.url).pathname === path);

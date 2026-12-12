@@ -51,7 +51,7 @@ test('a generation with missing public metadata producers is rejected before all
   } as unknown as DiscoveryRegistry;
 
   await expect(allocateDiscovery(pool, 'search', registry, SECOND_SCOPE_PUBLIC_METADATA_KINDS)).rejects.toMatchObject({
-    missingKinds: [...SECOND_SCOPE_PUBLIC_METADATA_KINDS],
+    missingKinds: [...SECOND_SCOPE_PUBLIC_METADATA_KINDS].sort(),
     unsupportedKinds: [],
     duplicateKinds: [],
   });
@@ -68,6 +68,7 @@ test('a registered kind from an owner without a generation producer remains expl
         { kind: 'collection', owner: 'commerce' },
         { kind: 'review', owner: 'content' },
         { kind: 'realm', owner: 'content' },
+        { kind: 'template', owner: 'content' },
       ],
       SECOND_SCOPE_PUBLIC_METADATA_KINDS,
     );
@@ -76,7 +77,7 @@ test('a registered kind from an owner without a generation producer remains expl
   }
 
   expect(error).toBeInstanceOf(DiscoveryProducerCoverageError);
-  expect(error).toMatchObject({ missingKinds: [], unsupportedKinds: ['collection', 'review', 'realm'] });
+  expect(error).toMatchObject({ missingKinds: [], unsupportedKinds: ['collection', 'realm', 'review', 'template'] });
 });
 
 test('metadata producer absence and readiness omit only that kind from generation requirements', async () => {
@@ -97,6 +98,7 @@ test('metadata producer absence and readiness omit only that kind from generatio
     omittedKinds: [
       { kind: 'review', state: 'preparing' },
       { kind: 'realm', state: 'unavailable' },
+      { kind: 'template', state: 'unavailable' },
     ],
     witnesses: {},
   });
@@ -142,6 +144,7 @@ test('query registration omits unavailable kinds and waits for the published gen
   expect(Object.keys(resolved.metadataProducers)).toEqual(['collection']);
   expect(resolved.omittedKinds).toMatchObject([
     { id: 'review', state: 'unavailable' },
+    { id: 'template', state: 'unavailable' },
     { id: 'realm', state: 'preparing' },
   ]);
   expect(resolved.ownerAdapters.realm).toEqual({ readiness: 'unavailable' });
@@ -221,6 +224,7 @@ test('Book registration overlaps native observations and keeps the published dir
   expect(resolved.capabilityWitnesses.realm).not.toBe(witness);
   expect(resolved.omittedKinds).toMatchObject([
     { id: 'review', state: 'preparing' },
+    { id: 'template', state: 'unavailable' },
     { id: 'collection', state: 'preparing' },
   ]);
 });
@@ -250,6 +254,7 @@ test('default native owner readers register through the canonical slots without 
   expect(registry.getOwnerAdapter('collection').owner).toBe('commerce');
   expect(registry.getOwnerAdapter('review').owner).toBe('content');
   expect(registry.getOwnerAdapter('realm').owner).toBe('content');
+  expect(registry.getOwnerAdapter('template').owner).toBe('content');
   await expect(allocateDiscovery(pool, 'search', registry, SECOND_SCOPE_PUBLIC_METADATA_KINDS)).rejects.toBeInstanceOf(
     DiscoveryProducerCoverageError,
   );

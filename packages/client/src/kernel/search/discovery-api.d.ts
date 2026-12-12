@@ -34,12 +34,12 @@ export type DiscoveryOwnerKey = {
     id: string;
 } | {
     owner: 'content';
-    kind: 'review' | 'realm';
+    kind: 'review' | 'realm' | 'template';
     route: number;
     id: string;
 };
 export type DiscoveryUnionKey = DiscoveryKey | DiscoveryOwnerKey;
-export type DiscoveryOwnerKind = 'collection' | 'review' | 'realm';
+export type DiscoveryOwnerKind = DiscoveryOwnerKey['kind'];
 export type CollectionDirectorySelection = Readonly<{
     presentationKind?: string;
     curator?: string;
@@ -60,6 +60,11 @@ export type DiscoveryPublicOwnerKey = {
 } | {
     owner: 'community';
     kind: 'realm';
+    route: number;
+    id: string;
+} | {
+    owner: 'templates';
+    kind: 'template';
     route: number;
     id: string;
 };
@@ -189,7 +194,18 @@ export type PublicRealmDiscoverySummary = Readonly<{
     summary?: string;
     presentation?: RealmEntryPresentation;
 }>;
+export type PublicTemplateDiscoverySummary = Readonly<{
+    id: string;
+    title: string;
+    description: string;
+    templateKind: 'board' | 'document';
+    language: string;
+    tags: string[];
+}>;
 export type DiscoveryOwnerSummary = {
+    kind: 'template';
+    value: PublicTemplateDiscoverySummary;
+} | {
     kind: 'collection';
     value: PublicCollectionDiscoverySummary;
 } | {
@@ -208,7 +224,7 @@ type DiscoveryOwnerHitOf<K extends DiscoveryOwnerKind> = {
     }>;
     matchEvidence?: MatchEvidence;
 };
-export type DiscoveryOwnerHit = DiscoveryOwnerHitOf<'collection'> | DiscoveryOwnerHitOf<'review'> | DiscoveryOwnerHitOf<'realm'>;
+export type DiscoveryOwnerHit = DiscoveryOwnerHitOf<'template'> | DiscoveryOwnerHitOf<'collection'> | DiscoveryOwnerHitOf<'review'> | DiscoveryOwnerHitOf<'realm'>;
 export type DiscoveryUnionSummary = DiscoverySummary | DiscoveryOwnerSummary;
 type DiscoveryHitOf<K extends DiscoverySummary['kind']> = Omit<DiscoveryHit, 'summary'> & {
     summary: Extract<DiscoverySummary, {
@@ -369,6 +385,9 @@ export type DiscoveryOwnerMetadataSummary<K extends DiscoveryOwnerKind = Discove
     authorId: string;
     subjectId: string;
     source?: import('./review-context.ts').ReviewContextSource;
+}> : K extends 'template' ? PublicTemplateDiscoverySummary & Readonly<{
+    revision: string;
+    sourcePosition: string;
 }> : Readonly<{
     id: string;
     title: string;
@@ -393,8 +412,11 @@ export type DiscoveryOwnerAdapterSlots = Readonly<{
     collection: DiscoveryAdapterSlot<DiscoveryOwnerAdapter<'collection', 'commerce'>>;
     review: DiscoveryAdapterSlot<DiscoveryOwnerAdapter<'review', 'content'>>;
     realm: DiscoveryAdapterSlot<DiscoveryOwnerAdapter<'realm', 'content'>>;
+    template: DiscoveryAdapterSlot<DiscoveryOwnerAdapter<'template', 'content'>>;
 }>;
-export type DiscoveryOwnerRegistration = (DiscoveryOwnerAdapter<'collection', 'commerce'> & {
+export type DiscoveryOwnerRegistration = (DiscoveryOwnerAdapter<'template', 'content'> & {
+    domains: readonly ['text', 'kind'];
+}) | (DiscoveryOwnerAdapter<'collection', 'commerce'> & {
     domains: readonly ('text' | 'kind' | 'collectionDirectory')[];
 }) | (DiscoveryOwnerAdapter<'review', 'content'> & {
     domains: readonly ['text', 'kind'];

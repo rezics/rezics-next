@@ -287,6 +287,55 @@ on a daily cutover. These are conditional prices. Measure mixed pages, actual en
 time, WAL, locks, restart and competing foreground work. Reject a changed rank, lost
 receipt, missed withdrawal, unfinished erasure or growing backlog.
 
+### Actual retirement with a physical index
+
+A `mxkqbyxl-e3f5078f` at `20dbe4ead5069` ran the previous per-key deletion,
+one SQL statement for a non-Account page, then the default catch-up loop, followed
+by those three in reverse order. Run each order with 2,500 settled Books, then
+300 locators with one Account on the second page. The [12 trials](models/retirement_trials.csv)
+removed 16,800 retired locators after physical deletion and confirmation. The
+same keys in the active generation survived. Each trial verified the authority
+advance, rank floor, population, checkpoint and final empty observation. These
+numbers price maintenance, separately from setup and audit. WAL records the
+observed log distance and can include other writers.
+
+| Shape and treatment | Complete ms in both orders | Worker ms | SQL | Pool checkouts | Engine GETs |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Books, per key | 4,761 / 4,610 | 2,247 / 2,097 | 2,661 / 2,661 | 2,579 / 2,579 | 27 / 27 |
+| Books, page | 2,832 / 3,203 | 319 / 677 | 161 / 161 | 53 / 53 | 27 / 27 |
+| Books, catch-up | 422 / 545 | 221 / 244 | 138 / 144 | 30 / 32 | 27 / 28 |
+| Mixed, per key | 566 / 573 | 265 / 273 | 331 / 330 | 314 / 314 | 5 / 5 |
+| Mixed, page | 441 / 427 | 135 / 122 | 130 / 130 | 110 / 110 | 5 / 5 |
+| Mixed, catch-up | 453 / 439 | 152 / 138 | 140 / 140 | 112 / 112 | 7 / 7 |
+
+Charge one enumeration per turn, five SQL calls per page attempt, every per-key
+delete, each Account status read and five statements at completion. This prices
+11/12 trials exactly. The first mixed control paid one extra statement in the
+Account turn. Its cause is unproven. In the [two orders](models/retirement_pairs.csv)
+catch-up beat per-key deletion in both shapes. With an Account, it lost to one
+page per tick both times. The 100 ordered deletions remained and the extra
+probes reached the Account and the empty boundary early. Peak individual lock
+holds for the two clean catch-up arms were 24.61 / 23.47 ms. Total holds rose
+from 141 / 109 to 198 / 220 ms despite the lower wall time.
+
+Use only [full clean turns](models/retirement_turns.csv) without physical
+deletion, mixed or empty probes. The two middle turns paid 7.83 and 9.93 ms
+per 100, of which 4.67 and 5.93 were the page statement. In the earlier timer
+model, with no Accounts or competing work, this projects to **4.57–5.54 h at
+1B, 13.19–16.10 h at 3B and 43.37–53.08 h at 10B**. A constant price strictly
+below 100/23 ms allows 24 starts per burst. At the boundary the lost start
+alone breaks the daily 10B scenario. Removing just the statement would need
+over 74.47% and 94.16% of its time respectively. No measured arm establishes
+a daily rotation or a large placement. Run `python3 retirement_projection.py`
+to regenerate the [prices](models/retirement_projection.csv).
+
+For a single physical target and 100 Books the old row triggers can update the
+same four authority rows 100 times. Compare one update per represented lane
+while preserving the exact revision increment and loss of earlier rank cuts.
+Require both orders, the full ordered Account path, no skipped trigger effect
+and no regressions in protected or active targets. Count actual lock occupancy,
+log distance and dispatch delay even when the SQL submission count stays fixed.
+
 ## Locality and catch-up
 
 For each of four additional Detail paths, put 128 bytes for each Subject on 8 KiB pages.

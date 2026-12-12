@@ -1,95 +1,95 @@
-import { expect, test } from 'bun:test';
-import type { SessionEnv } from '../src/session/client';
+import { expect, mock, test } from 'bun:test';
+import { QueryClient } from '@tanstack/react-query';
+import * as start from '../.storybook/react-start';
 import { newCsrfToken } from '../src/session/csrf';
-import { prepareSession, sessionSubject, viewerCredential } from '../src/session/request';
+import { viewerCredential } from '../src/session/request';
 
-const origin = 'https://site.test';
-const aliceId = 'A'.repeat(43);
-const aliceCsrf = newCsrfToken();
-
-type Credential =
-  | { status: 'active'; subject: string; accessToken: string; csrfToken: string }
-  | { status: 'absent' }
-  | { status: 'unavailable'; csrfToken?: string };
-
-function env(records: Record<string, Credential>): Partial<SessionEnv> {
-  return {
+test('TypeList prepares a session for each request and only sends its credential to the selected Realm', async () => {
+  const id = 'A'.repeat(43);
+  const csrfToken = newCsrfToken();
+  const active = { status: 'active' as const, subject: 'alice', accessToken: 'alice-token', csrfToken };
+  let record: typeof active | { status: 'absent' } | { status: 'unavailable'; csrfToken: string } = active;
+  const env = {
     AUTH_ISSUER: 'https://auth.test',
     API_RESOURCE: 'https://api.rezics.test',
     WEBSITE_SCOPES: 'openid',
     WEBSITE_CLIENT_ID: 'rezics-website',
     WEBSITE_CLIENT_KEY: '{}',
-    SITE_ORIGINS: origin,
     SESSIONS: {
-      idFromName: (id: string) => id,
-      get: (id: string) => {
-        const record = () => records[id] ?? { status: 'absent' as const };
-        return {
-          credential: async () => record(),
-          credentialIfFresh: async () => record(),
-          signedIn: async () => {
-            const current = record();
-            return current.status === 'active'
-              ? { signedIn: true, subject: current.subject, csrfToken: current.csrfToken }
-              : { signedIn: false, csrfToken: null };
-          },
-        };
-      },
-    } as unknown as SessionEnv['SESSIONS'],
+      idFromName: (name: string) => name,
+      get: (name: string) => ({ credential: async () => (name === id ? record : { status: 'absent' }) }),
+    },
   };
-}
-
-function request(cookie?: string): Request {
+  const request = () =>
+    new Request('https://site.test/en/types/book', { headers: { cookie: `__Host-rezics_session=${id}` } });
+  let current = request();
   const headers = new Headers();
-  if (cookie !== undefined) headers.set('cookie', `__Host-rezics_session=${cookie}`);
-  return new Request(`${origin}/en/types/book`, { method: 'GET', headers });
-}
-
-/** TypeList BFF sequence: prepare every session, attach credentials only for a selected realm. */
-async function typeListSession(
-  incoming: Request,
-  sessions: Partial<SessionEnv>,
-  selectedRealm: boolean,
-): Promise<{ authorization: string | undefined; reader: string | null }> {
-  await prepareSession(incoming, sessions);
-  if (!selectedRealm) return { authorization: undefined, reader: null };
-  const authorization = viewerCredential(incoming) ?? undefined;
-  return { authorization, reader: authorization ? (sessionSubject(incoming) ?? null) : null };
-}
-
-test('TypeList BFF prepares every session and attaches credentials only for selected-realm reads', async () => {
-  const binding = await Bun.file(new URL('../src/features/pages/type-list-query.ts', import.meta.url)).text();
-  const prepare = binding.indexOf('await prepareSession(request');
-  const selected = binding.indexOf('if (hasSelectedRealmTarget(data.target))');
-  const authorize = binding.indexOf('authorization = viewerCredential(request)');
-  expect(prepare).toBeGreaterThan(0);
-  expect(selected).toBeGreaterThan(prepare);
-  expect(authorize).toBeGreaterThan(selected);
-  expect(binding.slice(prepare, selected)).not.toContain('hasSelectedRealmTarget');
-  expect(binding.slice(0, prepare)).not.toContain('viewerCredential(request)');
-});
-
-test('TypeList completion, revocation and suspension reuse the existing session transport', async () => {
-  const records: Record<string, Credential> = {
-    [aliceId]: { status: 'active', subject: 'alice', accessToken: 'alice-token', csrfToken: aliceCsrf },
+  const authorizations: (string | null)[] = [];
+  const document = {
+    root: { props: {} },
+    content: [{ type: 'TypeList', props: { id: 'books', types: ['schema:Book'], sort: 'name', limit: 24 } }],
   };
-  const sessions = env(records);
-  const completed = request(aliceId);
-  expect(await typeListSession(completed, sessions, false)).toEqual({ authorization: undefined, reader: null });
-  expect(await typeListSession(request(aliceId), sessions, true)).toEqual({
-    authorization: 'Bearer alice-token',
-    reader: 'alice',
-  });
+  const post = async (_input: unknown, options: { headers?: HeadersInit }) => {
+    authorizations.push(new Headers(options.headers).get('authorization'));
+    return { status: 200, data: { document, reads: {} } };
+  };
 
-  records[aliceId] = { status: 'absent' };
-  const revoked = request(aliceId);
-  expect(await typeListSession(revoked, sessions, true)).toEqual({ authorization: undefined, reader: null });
-  expect(viewerCredential(completed)).toBe('Bearer alice-token');
+  const client = new QueryClient();
+  try {
+    mock.module('cloudflare:workers', () => ({ env }));
+    mock.module('@tanstack/react-start', () => start);
+    mock.module('@tanstack/react-start/server', () => ({
+      ...start,
+      getRequest: () => current,
+      setResponseHeader: (name: string, value: string) => headers.set(name, value),
+    }));
+    mock.module('../src/kernel/client', () => ({ kernelClient: () => ({ pages: { $read: { post } } }) }));
+    const { typeListQuery } = await import('../src/features/pages/type-list-query');
+    const selected = JSON.stringify({ subject: 'book', realm: 'reading-room' });
+    function read(page: string, expectedReader: string | null) {
+      headers.delete('cache-control');
+      return client.fetchQuery(
+        typeListQuery('en', 'books', page, undefined, {
+          state: expectedReader ? 'signed-in' : 'signed-out',
+          expectedReader,
+          incarnation: 'visit',
+          mode: 'current',
+        }),
+      );
+    }
 
-  records[aliceId] = { status: 'unavailable', csrfToken: aliceCsrf };
-  const suspended = request(aliceId);
-  await expect(typeListSession(suspended, sessions, true)).rejects.toMatchObject({
-    problem: { status: 502, code: 'session_unavailable' },
-  });
-  expect(viewerCredential(suspended)).toBeNull();
+    const completed = current;
+    expect(await read(JSON.stringify({ route: '/books' }), 'alice')).toMatchObject({
+      kind: 'ready',
+      admission: { reader: null },
+    });
+    expect(viewerCredential(completed)).toBe('Bearer alice-token');
+    expect(headers.get('cache-control')).toBe('private, no-store');
+    expect(authorizations).toEqual([null]);
+
+    current = request();
+    expect(await read(selected, 'alice')).toMatchObject({ kind: 'ready', admission: { reader: 'alice' } });
+    expect(headers.get('cache-control')).toBe('private, no-store');
+    expect(authorizations).toEqual([null, 'Bearer alice-token']);
+
+    record = { status: 'absent' };
+    current = request();
+    expect(await read(selected, 'alice')).toMatchObject({ kind: 'admission-mismatch' });
+    expect(authorizations).toHaveLength(2);
+    current = request();
+    expect(await read(selected, null)).toMatchObject({ kind: 'ready', admission: { reader: null } });
+    expect(authorizations).toEqual([null, 'Bearer alice-token', null]);
+    expect(viewerCredential(completed)).toBe('Bearer alice-token');
+
+    record = { status: 'unavailable', csrfToken };
+    current = request();
+    await expect(read(selected, 'alice')).rejects.toMatchObject({
+      problem: { status: 502, code: 'session_unavailable' },
+    });
+    expect(viewerCredential(current)).toBeNull();
+    expect(authorizations).toHaveLength(3);
+  } finally {
+    client.clear();
+    mock.restore();
+  }
 });

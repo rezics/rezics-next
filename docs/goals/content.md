@@ -26,6 +26,7 @@ publication places, threads, posts, media and Realms.
   change its order, remove it, and open the current source from another signed-in device. Source revocation keeps
   the owner's record and withholds source metadata. [Private Content favorites](../../services/kernel/src/content/private-favorites.md)
   owns the rollout, disclosure and account-erasure contract.
+- Writers publish [interactive maps](../../apps/web/src/threads/subject-boards/maps.md) with a Post. Readers can locate a Subject on the drawing or in the list, control spoilers and follow current links from an admitted revision.
 - Discussion authors publish polls with text or catalogue Subject choices. Eligible readers cast, change,
   and withdraw a ballot while the poll is open. Closing, privacy, and both author and voter erasure follow
   the [community poll contract](../../services/kernel/src/content/README.md#community-polls).

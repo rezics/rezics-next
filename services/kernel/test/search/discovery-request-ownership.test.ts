@@ -127,6 +127,7 @@ function registry(ownerAdapters?: DiscoveryOwnerAdapterSlots): DiscoveryRegistry
       },
       review: { readiness: 'unavailable' },
       realm: { readiness: 'unavailable' },
+      template: { readiness: 'unavailable' },
     },
   });
 }

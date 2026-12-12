@@ -116,7 +116,7 @@ Editorial fixtures retain their local filtering, ordered rows, known totals and 
 their native filter and disclosure boundaries.
 
 The UI library's `SearchResultRow` owns subject result layout. The Web adapter supplies localized labels, covers,
-match evidence, facts and destinations. Account, Collection, review and Realm results use the shared `ContentItem`
+match evidence, facts and destinations. Account, Collection, review, Realm and template results use the shared `ContentItem`
 with their admitted summaries. The results region supplies reader actions to those rows. The
 [public result rules](discovery-public-results.md) cover which facts and actions are useful at a glance. Open the UI library's
 **Data Display → Search Result** for the primitive, or **Discover → Search → Result Components** in Web Storybook

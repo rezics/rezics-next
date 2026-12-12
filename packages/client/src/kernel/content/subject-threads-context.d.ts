@@ -1,4 +1,5 @@
-import type { ReadContext } from './model.ts';
+import type { AnchoredPosition, ReadContext } from './model.ts';
+import { type EmptyDiscussionRange } from './subject-thread-range.ts';
 import { type ContentReadDependencies } from './reads.ts';
 export type SubjectThreadContext = Readonly<{
     subject: Readonly<{
@@ -24,8 +25,14 @@ export type SubjectThreadContext = Readonly<{
     }>;
     kind: 'discussion' | 'review';
 }>;
+type ConfirmedContext = Readonly<{
+    context: SubjectThreadContext;
+    confirmed: AnchoredPosition | null;
+}>;
 /** Current list identity only. It conveys no creation or command authority. */
 export declare function prepareSubjectThreadContext(deps: ContentReadDependencies, subjectId: string, placeId: string, kind: SubjectThreadContext['kind'], context: ReadContext): Promise<Readonly<{
     initial: SubjectThreadContext;
     finish(): Promise<SubjectThreadContext>;
+    finishEmptyDiscussion(empty: EmptyDiscussionRange): Promise<ConfirmedContext>;
 }>>;
+export {};

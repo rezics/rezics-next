@@ -313,7 +313,7 @@ function site(): Promise<string> {
   })());
 }
 
-async function signedInPage(origin: string): Promise<Page> {
+async function browserPage(origin: string, mode: 'anonymous' | 'session'): Promise<Page> {
   const existing = new Set(resources);
   try {
     const browser = await browserForTest();
@@ -324,11 +324,13 @@ async function signedInPage(origin: string): Promise<Page> {
       (context) => context.close(),
     );
     const context = await lease.value;
-    const cookieUrl = new URL(origin);
-    cookieUrl.protocol = 'https:';
-    await context.addCookies([
-      { name: sessionCookie, value: sessionId, url: cookieUrl.href, secure: true, sameSite: 'Lax' },
-    ]);
+    if (mode === 'session') {
+      const cookieUrl = new URL(origin);
+      cookieUrl.protocol = 'https:';
+      await context.addCookies([
+        { name: sessionCookie, value: sessionId, url: cookieUrl.href, secure: true, sameSite: 'Lax' },
+      ]);
+    }
     const page = await context.newPage();
     // Keep session counts scoped to page data reads; cover authorization has its own session path.
     const appOrigin = new URL(origin).origin;
@@ -405,13 +407,32 @@ lifetimeTest(
 );
 
 lifetimeTest(
+  'hydrating a public Realm reuses the anonymous address and Home reads',
+  async () => {
+    const origin = await site();
+    reset();
+    const page = await browserPage(origin, 'anonymous');
+    const response = await page.goto(`${origin}${realmPath}`);
+    expect(response?.status()).toBe(200);
+    await page.locator('html[data-hydrated]').waitFor();
+    await page.getByRole('heading', { level: 1, name: interfaceRealmTitle }).waitFor();
+    await page.waitForLoadState('networkidle');
+    expect(authorizations(addressRead)).toEqual([null]);
+    expect(authorizations(homeRead)).toEqual([null]);
+    expect(sessionReads).toBe(0);
+    expect(credentialReads).toBe(0);
+  },
+  timeout,
+);
+
+lifetimeTest(
   'Realm membership comes from one personal Home read after anonymous rendering by address or ID',
   async () => {
     const origin = await site();
     for (const byId of [true, false]) {
       reset();
       realmHasNoAddress = byId;
-      const page = await signedInPage(origin);
+      const page = await browserPage(origin, 'session');
       await page.goto(`${origin}${byId ? `/en/realms/${interfaceRealmId}` : realmPath}`);
       await page.getByRole('button', { name: 'Joined', exact: true }).waitFor();
       await page.waitForLoadState('networkidle');
@@ -437,7 +458,7 @@ lifetimeTest(
   async () => {
     const origin = await site();
     reset();
-    const page = await signedInPage(origin);
+    const page = await browserPage(origin, 'session');
     await page.goto(`${origin}/en/collections/${collectionId}`);
     await page.locator('html[data-hydrated]').waitFor();
     await page.getByRole('heading', { level: 1, name: collection.collection.title }).waitFor();
@@ -468,7 +489,7 @@ lifetimeTest(
     for (const access of ['member', 'non-member'] as const) {
       reset();
       realmAccess = access;
-      const page = await signedInPage(origin);
+      const page = await browserPage(origin, 'session');
       const response = await page.goto(`${origin}${realmPath}`);
       await page.locator('html[data-hydrated]').waitFor();
       const member = access === 'member';
@@ -495,7 +516,7 @@ lifetimeTest(
   async () => {
     const origin = await site();
     reset();
-    const page = await signedInPage(origin);
+    const page = await browserPage(origin, 'session');
     const response = await page.goto(`${origin}${privateThreadPath}`);
     await page.locator('html[data-hydrated]').waitFor();
     await page.getByRole('heading', { name: privateThreadTitle }).waitFor();
@@ -519,7 +540,7 @@ lifetimeTest(
     const origin = await site();
     reset();
     privateThreadAccess = 'non-member';
-    const page = await signedInPage(origin);
+    const page = await browserPage(origin, 'session');
     const response = await page.goto(`${origin}${privateThreadPath}`);
     await page.locator('html[data-hydrated]').waitFor();
     await page.getByRole('heading', { name: 'Page not found' }).waitFor();

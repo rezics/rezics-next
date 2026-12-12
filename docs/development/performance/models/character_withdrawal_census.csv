@@ -1,0 +1,10 @@
+cut,character,work,local,publications,live,realms,revisions,categories,fenced,outbox_subject,exact_counts
+original,1,1,0,0,0,0,0,0,0,1,1
+global,4,1,0,0,0,0,0,0,0,7,1
+standalone,4,1,0,0,0,2,2,0,0,7,1
+configured,4,1,0,0,0,2,4,6,0,7,1
+joined,4,1,0,2,2,2,4,6,0,9,1
+visible,9,1,2,2,2,2,4,6,0,20,1
+fenced,9,1,2,2,2,2,4,6,1,20,1
+detached,9,1,2,3,1,2,4,6,1,20,1
+drained,9,1,2,3,1,2,4,6,1,21,1

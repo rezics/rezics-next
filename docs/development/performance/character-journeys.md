@@ -81,6 +81,53 @@ and overview. Each axis added 64/512/4,096 adoptions, incoming references, revis
 while retaining earlier axes. At 64 incoming references it still examined 41,070 rows, falling to
 1,558 at 512 and 4,096.
 
+### Two standalone communities and an independent source withdrawal
+
+A `mxkqbyxl-e3f5078f` at `20dbe4ead5069` first opened the cited Character,
+checked both directions of its Work credit and selected the imported evidence.
+Then the two organizers created public Realms without catalogues. Each premature
+publication was refused (403). Each configured a Context and replayed the same
+command against the original head. The [nine censuses](models/character_withdrawal_census.csv)
+show two Realm revisions before configuration and four after, with no extra
+revision from replay and no early placement. Both adopted the existing Subject.
+
+* The first community inherited the fact. The second selected it locally and
+  retained an independent cited alias. Only the second displayed its discussion.
+  Neither visitor was an author. A private Thread stayed concealed.
+* Stop the worker. Withdrawing the underlying source left both adoptions, hid
+  the imported value and its support in every current view, and concealed all
+  five source-bearing revision explanations per reader. The unrelated local
+  history, credit and discussion survived.
+* With the worker still stopped, remove only the first adoption. Its addressed
+  page resolves to Global with no removed community metadata. Its publication
+  disappeared and shelf emptied. The other community kept its own choice.
+  After recovery the same answers held.
+
+| Visitor sweep | Verified | Expected 404 | SQL | p50 / p95 / p99 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Both adopted | 48/48 | 2 | 5,654 | 17 / 276 / 416 |
+| Source withdrawn | 48/48 | 12 | 5,493 | 16 / 223 / 305 |
+| First adoption removed | 44/44 | 14 | 4,756 | 13 / 205 / 264 |
+| Worker caught up | 44/44 | 14 | 4,773 | 13 / 207 / 356 |
+
+The [184 checks](models/character_withdrawal_visits.csv) cover 142 positive
+answers and 42 required concealments. Of the positive answers, 136 took under
+250 ms. Separate the real pages from the smaller probes. The 24 composed pages
+used 11,473 of 20,676 SQL submissions and took 176 / 356 / 416 ms, with 19 under
+250 ms. Direct Detail took 18 / 38 / 41 ms across 20 reads. Each page matched
+eight requested components, seven successful and one closed Collections result.
+That component returned the required 503 on 12 Realm pages and 403 on 12 Global
+pages including fallbacks. Collections remains closed.
+
+The [work ledger](models/character_withdrawal_work.csv) counts 23 commands,
+two refusals, two replays, nine setup reads and eight directory polls in addition
+to those 184 visits. Discovery was observed after four polls per adoption at
+185 and 216 ms from acknowledgement. The 228 mounted calls paid 23,165 SQL.
+Including separately observed setup, recovery and census work gives 23,935
+on the observed pool. The source and adoption withdrawals took 33 and 22 ms.
+These are sequential observations. They cannot establish a maximum visibility
+delay during competing changes, or measure all work on other pools.
+
 ## How does a wider page change the cost?
 
 C `mxjlt2fc-db63e09a` and `mxjmheg3-771ac8b0` measured 12 mounted visits per cell. The formulas
@@ -587,6 +634,26 @@ response crossing the document boundary. They cannot identify it. Both visits fa
 Keep browser observation attached through the asynchronous DOM and Kernel snapshots.
 If a new request starts during either snapshot, repeat the bounded settlement interval.
 Require an issuing request for every inspected response. Do not move either visible clock.
+
+#### Closing the observation after both snapshots
+
+A `9ddb05ea41aab` kept all [22 command and read outcomes](models/private/9ddb05e/correction_commands.csv)
+including the denied reading. With issuing requests tracked through both snapshots,
+[52/52 visits](models/private/9ddb05e/correction_summary.csv) have complete evidence.
+The 24 post-withdrawal visits include the inherited, local and Global readings.
+No withdrawn value or attribution was visible in the DOM or any of the 182 response
+bodies. No body was unread, no request lacked attribution and no restart was
+needed in this sample. This resolves the observation gap on this offer. The
+two unknowns in the earlier arm remain charged.
+
+Of 329 Kernel requests, 323 were within visits and four of those were refused on
+withdrawn history. One other refusal occurred outside visits. There were no open
+requests at the end. Keep the 5.65 s of cumulative observation drain out of
+[visible latency](models/private/9ddb05e/correction_visits.csv) and in the session cost.
+The visit p50/p95/p99 were 867 / 6,513 / 6,519 ms. None met 250 ms. At acceptance,
+opening History still cost 6,513 ms median, compared with 764 ms after publication
+and 1,144 ms after withdrawal. Separate new-document startup from History work
+before changing how explanations are admitted.
 
 ## What belongs to the links receiver?
 

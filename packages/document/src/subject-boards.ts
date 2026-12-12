@@ -2,6 +2,7 @@
 import { Check } from 'typebox/schema';
 import type { Static } from 'typebox/type';
 import * as t from './schema-builders.ts';
+import { mapDefinition, isSubjectMap, type SubjectMap } from './subject-maps.ts';
 import type { DocumentNode } from './types.ts';
 
 export const subjectDefinition = 'rezics.subject';
@@ -76,6 +77,8 @@ const board = t.Object(
   closed,
 );
 
+export { board as subjectBoardSchema, preview as subjectPreviewSchema };
+
 export type PreviewStyle = Static<typeof previewStyle>;
 export type SubjectPreview = Static<typeof preview>;
 export type SubjectBoard = Static<typeof board>;
@@ -100,11 +103,12 @@ export function isSubjectBoard(value: unknown): value is SubjectBoard {
 }
 
 type NodeLike = { type: string; attrs?: Readonly<Record<string, unknown>> };
-export function subjectExtension(node: NodeLike): SubjectBoard | SubjectPreview | null {
+export function subjectExtension(node: NodeLike): SubjectBoard | SubjectPreview | SubjectMap | null {
   const a = node.attrs;
   if (a?.version !== '1') return null;
   if (a.definition === subjectDefinition && node.type === 'extensionInline' && isSubjectPreview(a.payload))
     return a.payload;
+  if (a.definition === mapDefinition && node.type === 'extensionBlock' && isSubjectMap(a.payload)) return a.payload;
   if (a.definition === boardDefinition && node.type === 'extensionBlock' && isSubjectBoard(a.payload)) return a.payload;
   return null;
 }
@@ -113,12 +117,19 @@ export function subjectExtension(node: NodeLike): SubjectBoard | SubjectPreview 
 export function previewUploads(node: NodeLike): string[] {
   const data = subjectExtension(node);
   if (!data) return [];
+  if ('markers' in data) return data.upload ? [data.upload] : [];
   return ('items' in data ? data.items : [data]).flatMap((i) => (i.style?.upload ? [i.style.upload] : []));
 }
 
 export function replacePreviewUploads(node: DocumentNode, replace: (id: string) => string | null): DocumentNode {
   const data = subjectExtension(node);
   if (!data) return node;
+  if ('markers' in data) {
+    const { upload, ...layout } = data;
+    if (!upload) return node;
+    const id = replace(upload);
+    return { ...node, attrs: { ...node.attrs, payload: id ? { ...layout, upload: id } : layout } };
+  }
   const transform = <T extends SubjectPreview | BoardItem>(entry: T) => {
     if (!entry.style?.upload) return entry;
     const { upload, ...style } = entry.style;
