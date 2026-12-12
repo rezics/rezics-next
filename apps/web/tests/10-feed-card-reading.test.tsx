@@ -202,7 +202,10 @@ test('each mixed-feed kind preserves source, occurrence, identity, preview and e
 test('only the creation date appears beside the author, with no feed or missing date labels', () => {
   const items = preparedFeedCardReading();
   const discussion = items[1]!;
+  if ('author' in discussion.summary)
+    discussion.summary.author = { displayName: '@mira', handle: 'mira', avatar: null };
   const window = render([{ ...discussion, occurredAt: null }]);
+  expect(window.document.querySelector('[data-feed-card-author] a[href="/en/@mira"]')?.textContent).toBe('@mira');
   const times = [...window.document.querySelectorAll('[data-feed-card-time]')];
   expect(times).toHaveLength(1);
   expect(times[0]!.getAttribute('datetime')).toBe(conversationDiscussion.createdAt);

@@ -3,15 +3,8 @@ import { Cover } from '@rezics/ui/cover';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { locales } from '../paraglide/runtime.js';
-import { subjectHref, type SubjectHrefInput } from '../subject/subject-href';
+import { accountLookupHref, subjectHref, type SubjectHrefInput } from '../subject/subject-href';
 import type { AccountDiscoverySummary } from './discovery';
-
-/** Only a current native handle can address the supported public account route. */
-export function discoveryAccountHref(account: AccountDiscoverySummary, locale: string): string | undefined {
-  return account.handle && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(account.handle)
-    ? `/${encodeURIComponent(locale)}/@${encodeURIComponent(account.handle)}`
-    : undefined;
-}
 
 export function AccountResultRow({
   account,
@@ -27,7 +20,7 @@ export function AccountResultRow({
   const options = { locale: locales.find((value) => value === locale) ?? 'en' };
   const title =
     account.displayName || (account.handle ? `@${account.handle}` : m.discovery_unnamed_account({}, options));
-  const href = discoveryAccountHref(account, locale);
+  const href = accountLookupHref(locale, account.handle);
   const verified = account.verifiedAgent;
   const biography = account.context?.biography;
   return (

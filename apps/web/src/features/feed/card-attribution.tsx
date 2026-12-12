@@ -1,6 +1,6 @@
 import { Cover, type CoverSummary } from '@rezics/ui/cover';
 import { LanguageTag, SpoilerGate } from '../pages/values';
-import { accountHref, subjectHref } from '../../subject/subject-href';
+import { accountLookupHref, subjectHref } from '../../subject/subject-href';
 import { coverSrc } from '../../media/cover-src';
 import { fullDateTime } from '../../threads/byline-time';
 import { exactRevisionHref } from '../../threads/exact-revision-href';
@@ -21,14 +21,11 @@ export function feedCardTime(value: string | null | undefined, locale: string): 
   };
 }
 
-/** Same admission grammar as Home's primary account destination. */
-function readableHandle(handle: string | null | undefined): handle is string {
-  return Boolean(handle && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(handle));
-}
-
-function FeedCardAuthor({ item, locale }: { item: FeedItem; locale: string }) {
+export function FeedCardByline({ item, locale }: { item: FeedItem; locale: string }) {
   const summary = item.summary;
   const author = 'author' in summary ? summary.author : undefined;
+  const href = accountLookupHref(locale, author?.handle);
+  const time = 'createdAt' in summary ? feedCardTime(summary.createdAt, locale) : null;
   const authorAvatar = (author && 'avatar' in author ? author.avatar : null) as CoverSummary | null;
   const options = { locale: locale as Locale };
   const name = author?.displayName || (author?.handle ? `@${author.handle}` : m.thread_author_unknown({}, options));
@@ -48,7 +45,7 @@ function FeedCardAuthor({ item, locale }: { item: FeedItem; locale: string }) {
       ) : null}
       <span className="min-w-0">
         <bdi>{name}</bdi>
-        {author?.displayName && author.handle ? (
+        {author?.displayName && author.handle && author.displayName !== `@${author.handle}` ? (
           <>
             {' '}
             <bdi className="text-muted-foreground">@{author.handle}</bdi>
@@ -58,15 +55,22 @@ function FeedCardAuthor({ item, locale }: { item: FeedItem; locale: string }) {
     </span>
   );
   return (
-    <span className="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-2" data-feed-card-author>
-      {readableHandle(author?.handle) ? (
-        <a href={accountHref(locale, author.handle)} className={feedCardLinkClassName}>
-          {identity}
-        </a>
-      ) : (
-        identity
-      )}
-    </span>
+    <>
+      <span className="inline-flex min-w-0 max-w-full" data-feed-card-author>
+        {href ? (
+          <a href={href} className={feedCardLinkClassName}>
+            {identity}
+          </a>
+        ) : (
+          identity
+        )}
+      </span>
+      {time ? (
+        <time data-feed-card-time="created" dateTime={time.value} title={fullDateTime(time.value, locale)}>
+          {time.text}
+        </time>
+      ) : null}
+    </>
   );
 }
 
@@ -255,7 +259,7 @@ export function PublicReplyParent({
     return null;
   const author = record(parent.author) ? parent.author : undefined;
   const handle = typeof author?.handle === 'string' ? author.handle : undefined;
-  const readable = handle && /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(handle) ? handle : undefined;
+  const authorHref = accountLookupHref(locale, handle);
   const authorName =
     (typeof author?.displayName === 'string' && author.displayName) ||
     (handle ? `@${handle}` : m.thread_author_unknown({}, options));
@@ -272,8 +276,8 @@ export function PublicReplyParent({
         <a href={postHref} className={feedCardLinkClassName}>
           {m.thread_reply_parent_view({}, options)}
         </a>
-        {readable ? (
-          <a href={accountHref(locale, readable)} className={feedCardLinkClassName}>
+        {authorHref ? (
+          <a href={authorHref} className={feedCardLinkClassName}>
             <bdi>{authorName}</bdi>
           </a>
         ) : (
@@ -325,21 +329,6 @@ export function FeedCardAccount({ item, locale }: { item: FeedItem; locale: stri
         >
           <bdi>{m.discovery_verified_as({ name: summary.verifiedAgent.label }, options)}</bdi>
         </a>
-      ) : null}
-    </div>
-  );
-}
-
-export function FeedCardAttribution({ item, locale }: { item: FeedItem; locale: string }) {
-  const summary = item.summary;
-  const time = 'createdAt' in summary ? feedCardTime(summary.createdAt, locale) : null;
-  return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 empty:hidden" data-feed-card-attribution>
-      <FeedCardAuthor item={item} locale={locale} />
-      {time ? (
-        <time data-feed-card-time="created" dateTime={time.value} title={fullDateTime(time.value, locale)}>
-          {time.text}
-        </time>
       ) : null}
     </div>
   );

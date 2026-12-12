@@ -24,8 +24,6 @@ import { RealmEntryControls } from './realm-entry/controls';
 import { creditRoles } from './character-person';
 import { WorkContextView } from './work-context/view';
 
-export { discoveryAccountHref } from './discovery-account-row';
-
 function messageOptions(locale?: string) {
   return locale === undefined ? {} : { locale: locales.find((value) => value === locale) ?? 'en' };
 }
