@@ -34,6 +34,7 @@ export type AuthRequestClass =
 const nativePaths = new Set([
   '/.well-known',
   '/authorize',
+  '/device_authorization',
   '/jwks',
   '/logout',
   '/logout/confirm',

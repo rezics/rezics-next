@@ -39,7 +39,9 @@ states with an accessible busy indicator. Error text uses ink blue, with red res
 
 Device verification uses the ordinary sign-in and account chooser with a fixed return to `/device`. The person
 enters the code from the device after signing in. The page submits the code in a same-origin POST and displays
-the issuer's account, application and scope review before offering explicit approval or decline. The review
+the issuer's account, application and exact permissions before offering explicit approval or decline. Named
+requests show the supplied device label in isolated text with the idle and absolute renewal limits. Unnamed
+CLI requests show the five-minute limit. Only the issuer's supported scope sets pass the review parser. The review
 handle stays in mounted memory. Account switching requires code entry again. A lost decision reply shows a
 generic unknown outcome and directs the person to check the initiating device.
 
@@ -809,6 +811,14 @@ response `client_display_name` is used when present; `login` maps to the localiz
 `rezics-website` maps to REZICS, and other client ids remain muted monospace. The current session appears first and is
 marked This device. Each row offers Sign out with an accessible name containing its device. Signing out asks for
 confirmation. An accepted response for another session leaves the row until an explicit current inventory read; an accepted current-session revocation clears private page data and requires sign-in.
+
+Named Launcher rows use the optional `device` projection with only `name` and `scopes`. Display the supplied
+name as isolated text and keep the registered application, dates and exact target separate. The expandable list
+shows each permission and raw scope. A reviewed removal holds the shared Security operation and sends the
+current viewer session, target session, reviewed scopes and retained scopes to
+[`/device/reduce`](../../services/auth/README.md#registration-and-exchange). Update the list only on an exact
+acknowledgement. A lost or malformed response requires an explicit reload. Sign out removes the last permission
+by ending that session. The page never receives a grant ID, access token or refresh credential.
 
 Sign out other sessions uses the current Security page's complete session window and native action advice.
 The review holds the shared Security operation boundary and binds the exact account and current session in memory.

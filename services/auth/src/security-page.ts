@@ -1,4 +1,9 @@
-import { securityResponseLimits as limits } from '@rezics/auth-contract';
+import {
+  DEVICE_AUTHORIZATION_CLIENT_ID,
+  isNamedDevice,
+  securityResponseLimits as limits,
+  type NamedDevice,
+} from '@rezics/auth-contract';
 import { securityId, securityDisplay, securityDate, securityPasskey } from './security-response-bounds.ts';
 import type { Pool } from 'pg';
 
@@ -13,6 +18,7 @@ export type SecurityPageSession = {
   user_agent: string | null;
   current: boolean;
   revoke: SecurityAdvice;
+  device?: NamedDevice;
 };
 export type SecurityPagePasskey = {
   id: string;
@@ -49,6 +55,14 @@ function text(value: unknown): value is string {
   return typeof value === 'string' && value.length > 0;
 }
 
+export function projectNamedDevice(row: Record<string, unknown>): NamedDevice | undefined {
+  if (row.device_name == null) return;
+  const device = { name: row.device_name, scopes: text(row.device_scopes) ? row.device_scopes.split(' ') : [] };
+  if (row.client_id !== DEVICE_AUTHORIZATION_CLIENT_ID || !isNamedDevice(device))
+    throw new Error('Invalid named device');
+  return device;
+}
+
 /** One finite page, no cursor or selected account input. Owner/id seeks use
  * erasure_session_0 and passkey_userid_idx. Read one sentinel beyond each window;
  * never infer completeness from a saturated window. Authority surrounds this read.
@@ -80,6 +94,7 @@ export async function composeSecurityPage(database: Pool, viewer: Viewer): Promi
       `SELECT s.id,s."clientId" AS client_id,
               CASE WHEN c.display_name_writer=1 AND NOT c.erasure_fenced THEN c.display_name END AS client_display_name,
               s."createdAt" AS created_at,s."expiresAt" AS expires_at,s."userAgent" AS user_agent,
+              s.device_name,CASE WHEN s.device_name IS NOT NULL THEN s."grantedScope" END AS device_scopes,
               u.sessions_bounded
        FROM session s JOIN "user" u ON u.id=s."userId" LEFT JOIN auth_client c ON c.client_id=s."clientId"
        WHERE s."userId"=$1 AND s.id>$2 ORDER BY s.id LIMIT 65`,
@@ -100,8 +115,10 @@ export async function composeSecurityPage(database: Pool, viewer: Viewer): Promi
       const created = securityDate(row.created_at),
         expires = securityDate(row.expires_at);
       if (!created || !expires) throw new Error('Invalid session date');
+      const device = projectNamedDevice(row);
       seen.add(row.id);
       valid.push({
+        ...(device && { device }),
         id: securityId(row.id),
         client_id: securityId(row.client_id),
         client_display_name: securityDisplay(row.client_display_name, limits.displayName),

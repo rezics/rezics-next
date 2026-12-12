@@ -422,7 +422,8 @@ Historical records enter closed projections; no raw passkey row is serialized. I
 nonempty and at most 1,024 units; invalid authoritative fields refuse the read or retain the
 section's unavailable state. Dates project to ISO timestamps (at most 27 units).
 Security retains windows 64/32 plus sentinels, independent unavailable sections and current-session
-recognition. `/passkeys` projects at most 32 entries. Selected clients/consents retain page 20
+recognition. Only named Launcher session rows include `device: { name, scopes }`. The fixed allowance includes
+the maximum label length and the complete bounded Launcher ceiling for each session. `/passkeys` projects at most 32 entries. Selected clients/consents retain page 20
 (default; native limit 1–100), exact cursors (at most 8,260 units), existing bindings and retry rules.
 Invalid owned scope arrays refuse the page; invalid consent authority remains unavailable.
 
@@ -941,32 +942,79 @@ work. Multi-account revocation runs as bounded DBOS steps.
 
 ## Device authorization
 
-| Endpoint                                                    | Contract                                                                                                                                                                                                                                                      |
-| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `POST /device_authorization`                                | Form with the registered `client_id=rezics-launcher`, exact API `resource`, and optional exact Launcher scopes. Returns separate `device_code` and `user_code`, the issuer's `verification_uri`, `expires_in=600`, and `interval=5`.                          |
-| `GET /device`                                               | Auth pages render the signed-in review flow. The user types the code from their Launcher.                                                                                                                                                                     |
-| `POST /device/verify/inspect`, `POST /device/verify/decide` | Same-origin issuer JSON, the installed human browser cookie and the direct Global platform grant. Inspection returns the registered label, own account label, fixed scopes and a sealed review. Decision accepts the review and explicit `approve` or `deny`. |
-| `POST /token`                                               | Form with the same client and resource, the RFC 8628 `grant_type`, and the private `device_code`. Returns one bounded API access token or the device protocol error.                                                                                          |
-| `POST /revoke`                                              | Form with the same client and resource, the signed Launcher access `token` and optional `token_type_hint`. A valid Launcher token advances the Access floor. Unknown or expired tokens return an idempotent acknowledgement.                                  |
+### Choice of flow
 
-The device form requests carry no cookie or browser Origin. The two discovery documents advertise the device grant
-and public client authentication when the Launcher client is ready and Access is composed. The reserved Launcher
-client can establish a session only through device redemption.
+Launcher supports cross-device sign-in and a headless command with outbound requests only. Its installed client
+has no registered redirect or inbound listener. Use [OAuth device authorization](https://www.rfc-editor.org/rfc/rfc8628.html#section-1)
+for these flows. Keep authentication in the external browser and credentials out of the renderer. The client is
+public and has no shared client secret. A future redirect-capable native flow should use the external browser,
+authorization code and S256 PKCE under [OAuth for Native Apps](https://www.rfc-editor.org/rfc/rfc8252.html#section-6).
 
-Auth stores keyed digests of the codes, keeps eight simultaneous approved attempts per browser session, and
-clears the session binding on successful redemption. Removing an approving browser session removes its unredeemed
-approvals. Unlogged attempt state expires after ten minutes and is reclaimed by indexed, bounded protocol
-maintenance. Poll pacing and the device-code transition coordinate through an exact row. The consumed mark and
-native Launcher session commit together, and the issuer returns the signed bearer after commit. The native
-session is subject to the existing owner capacity and erasure machinery. The API bearer can live up to five
-minutes and never comes with a refresh token. An uncertain exchange can be started again with a new code.
+Recurring authorized desktop work warrants refresh credentials only on explicit named approval. Use rotation
+and replay detection for this public client, with idle expiry and a fixed reapproval deadline. This follows
+[OAuth Security Best Current Practice, section 4.14](https://www.rfc-editor.org/rfc/rfc9700.html#section-4.14).
+The 30-day idle and 90-day absolute limits are product policy. The CLI needs a single short read.
 
-Explicit revocation of the selected Launcher session through Security and OAuth advances the signed account
-epoch through native Access before removing that session. It also retires other credentials from the same account
-at that epoch. The ordinary browser action to sign out all other sessions removes native rows and preserves the
-current browser epoch. Any already-issued Launcher bearer then expires within its original five-minute lifetime.
-Dropping the platform gate prevents further device approvals and redemptions. Issued API bearers follow the
-standard access-token lifetime and explicit revocation policy.
+### Registration and exchange
+
+Use trusted `registerClient` with the first-party flag and the exact
+[`LAUNCHER_DEVICE_SCOPES` ceiling](../../packages/auth-contract/src/device.ts). Discovery advertises the device
+endpoint, grants, public authentication and supported scopes when the registered client is ready and Access is
+composed. The reserved client can establish sessions only by redeeming approvals. A separate direct Global
+`gate:device_authorization` for the human is required. No product permission follows from registration or that gate.
+
+Device forms include `client_id=rezics-launcher` and the exact API `resource`. Use issuer HTTPS, no redirects,
+no cookies, no Authorization header, no browser Origin and no query parameters. Keep credentials, codes, reviews
+and protocol bodies out of logs and URLs. The browser uses only same-origin Auth JSON with its human session.
+
+| Endpoint | Contract |
+| --- | --- |
+| `POST /device_authorization` | Unnamed form omits `scope` or sends exactly `DEVICE_AUTHORIZATION_SCOPES`. Named form includes `device_name` and a nonempty space-separated `scope` subset without duplicates. A name opts into renewal. Returns `device_code`, `user_code`, `verification_uri`, `expires_in=600` and `interval=5`. |
+| `GET /device` | The person enters the user code in the external browser. |
+| `POST /device/verify/inspect`, `POST /device/verify/decide` | Browser JSON. Inspection returns registered application, account label, untrusted device name or null, exact sorted scopes and sealed review. Decision takes this review and explicit `approve` or `deny`. |
+| `POST /token` | Use `grant_type=urn:ietf:params:oauth:grant-type:device_code` and the private `device_code`. Wait for the interval, continue on `authorization_pending` and add five seconds on each `slow_down`. |
+| `POST /token` | Use `grant_type=refresh_token` and the current `refresh_token`. Omit `scope` to accept the current grant, including browser reductions. A supplied subset permanently narrows the grant. |
+| `POST /revoke` | Send a refresh credential or live signed Launcher bearer as `token` with optional `token_type_hint`. Ends that session. Unknown and already revoked values also receive HTTP 200 per [RFC 7009](https://www.rfc-editor.org/rfc/rfc7009.html#section-2.2). |
+| `POST /device/reduce` | Browser JSON with `reviewed_session_id` of the viewer, target `session_id`, exact `reviewed_scopes` and a strict nonempty `scopes` subset. Returns `{ "status": "reduced" }`. Stale or foreign targets cannot be changed. Use `/sessions/revoke` to end the session. |
+
+Names are trimmed, printable labels up to 64 UTF-16 units under `isDeviceName`. Never populate one from a path,
+credential or stable installation identifier. Names may repeat. The sealed review binds the browser session,
+human proof, application label, attempt, device name and requested scopes. Account or session changes require a
+new review. Auth stores keyed code digests and allows eight concurrent approved attempts per browser session.
+Removing the approving browser cancels unredeemed approvals. Indexed maintenance reclaims expired unlogged
+attempts. Poll pacing uses an exact locked row. Consumption, session creation and signing commit together before
+the issuer replies. A lost exchange requires a new approval.
+
+Both token responses include `access_token`, `token_type=Bearer`, `expires_in` (at most 300 seconds) and `scope`.
+Named responses also include `account_id`, random `grant_id`, opaque `refresh_token` and `refresh_expires_in` in
+seconds. Preserve the original authentication time, methods and epoch on renewal. Serialize refreshes and
+atomically replace the protected credential. Never retry an ambiguous refresh. Require new approval if the
+replacement is lost or more scopes are needed.
+
+### Grant lifetime and enforcement
+
+One bounded native session owns the grant. It holds the label, current scope set, random family identifier,
+rotation counter and deadlines. The issuer authenticates a counter with a purpose-separated HMAC bound to
+issuer, resource, client and family. It stores no refresh credential or token history. The current counter
+advances under the session row lock. A valid earlier counter deletes that family, including a racing winner.
+A forged value cannot trigger revocation. Session removal, eviction and account erasure remove the grant.
+The empty Launcher consent marker keeps the owner in the client reduction and erasure traversal. It grants
+no scopes and is omitted from the account consent list. The device session alone carries the approved subset.
+
+Kernel verifies the signed access token, then checks the device on **every** request, including signature cache
+hits. Route `POST /device/status` to the same trusted issuer over HTTPS or the in-process binding. Never cache
+the response. The [introspection caching risk](https://www.rfc-editor.org/rfc/rfc7662.html#section-4) would
+otherwise delay revocation. This private check accepts only a random grant ID, expiry, a SHA-256 binding of the
+signed session, subject, epoch, original authentication evidence and scopes, and a dedicated HMAC proof.
+It carries no JWT, refresh credential, account ID, cookie or session ID. The proof authorizes only that status
+check. Auth verifies it before reading live session, exact scopes, current registration and owner coverage,
+account state, floor and direct platform grant. Only HTTP 204 with `X-Rezics-Device-Status: active` admits the
+device. Unavailability fails closed. Normal Kernel account, client scope and action checks remain mandatory.
+
+After a committed removal, subsequent admissions fail for every outstanding bearer of that session. A scope
+reduction invalidates all broader bearers. Already admitted requests may finish. Neither action advances an
+account-wide floor. Other sessions retain their independent grants. Account-wide credential changes, client
+reductions and website refresh revocation retain their existing Access barriers.
 
 ## Public HTTP contract
 
@@ -995,7 +1043,7 @@ Better Auth. Host consent UI must show the selected client and scopes explicitly
 | `GET /registration-page`           | Auth workflow host only; one current-session read plus native registration requirements and available actions, `no-store`; reports registration unavailable when Siteverify is not configured and returns 503 when the read dependency is unavailable. This is page advice, not permission to submit                                                                                                                                                                                                                   |
 | `POST /token`                      | Cookie and `{ requested_by?: string }`; returns `{ access_token, token_type: "Bearer", expires_in: 300 }`                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `GET /consent/<client_id>`         | Cookie and optional single `scope` query; returns a private no-store projection `{ client_id, display_name, scopes, requested, granted, pending_reduction, acting_account, decisions }` for a covered third-party client. Revalidates the admitted human and registered client while reading exact consent; 400 for malformed/extra query parameters, 401 for an invalid human session, 404 for unknown, first-party, uncovered or reducing clients                                                                    |
-| `GET /sessions`                    | Cookie; returns `{ sessions: [{ id, client_id, client_display_name, created_at, expires_at, user_agent, current }] }`, only this person's unexpired sessions, newest first, at most 64; IDs are opaque native row IDs, never cookie tokens                                                                                                                                                                                                                                                                             |
+| `GET /sessions`                    | Cookie; returns `{ sessions: [{ id, client_id, client_display_name, created_at, expires_at, user_agent, current, device? }] }`, only this person's unexpired sessions, newest first, at most 64; IDs are opaque native row IDs, never cookie tokens                                                                                                                                                                                                                                                                             |
 | `POST /sessions/revoke`            | Cookie and `{ session_id }`; deletes an own session and returns `{}` without step-up; clears cookies when revoking the current session; unknown or foreign IDs return 404 without mutation                                                                                                                                                                                                                                                                                                                             |
 | `POST /consent`                    | Cookie and `{ client_id, scope: string[] }`; explicitly replaces this actor's third-party consent. Review-bound approval may also send `{ reviewed_account_id, reviewed_scopes, reviewed_requested }`; it returns the closed `{ account_id, client_id, requested, scope }` acknowledgement. A stale account/grant/request returns 409 `stale_review` before mutation or a reduction barrier. Existing callers without `reviewed_account_id` retain the exact `{ client_id, scope }` response and replacement behavior  |
 | `POST /signout`                    | Cookie and `{}`; Better Auth deletes the session and clears its cookie                                                                                                                                                                                                                                                                                                                                                                                                                                                 |

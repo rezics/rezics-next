@@ -1,6 +1,6 @@
 import {
   DEVICE_AUTHORIZATION_CLIENT_ID,
-  DEVICE_AUTHORIZATION_SCOPES,
+  LAUNCHER_DEVICE_SCOPES,
   isRecoveryResponseProjection,
   isInteractiveAuthenticationMethods,
   type AuthenticatorFloorRequest,
@@ -55,9 +55,10 @@ import { createSigner } from './signing.ts';
 import { signSessionAccessToken } from './session-proof-capability.ts';
 import { issuerOrigin, readOAuthForm } from './issuer.ts';
 import { deviceAuthorization } from './device-authorization.ts';
+import type { DeviceTokens } from './device-grants.ts';
 import { createAuthenticatorStore } from './authenticator.ts';
 import { securityInventory, type SecurityInventoryInput } from './security-inventory.ts';
-import { composeSecurityPage } from './security-page.ts';
+import { composeSecurityPage, projectNamedDevice } from './security-page.ts';
 import { readNativeAccountIdentity } from './account-identity.ts';
 import { normalizeConsentRequestedScopes, parseConsentRequestedScopes, projectConsentPage } from './consent-page.ts';
 import { signInPage, type SignInPageViewer } from './signin-page.ts';
@@ -668,7 +669,7 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         [DEVICE_AUTHORIZATION_CLIENT_ID],
       )
     ).rows[0];
-    if (!client || !sameScopeSet(client.scopes, DEVICE_AUTHORIZATION_SCOPES)) return null;
+    if (!client || !sameScopeSet(client.scopes, LAUNCHER_DEVICE_SCOPES)) return null;
     return {
       displayName: securityDisplay(client.display_name, securityResponseLimits.displayName) ?? 'REZICS Launcher',
     };
@@ -694,6 +695,9 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     },
     sourceEvidence: deviceSourceEvidence,
     mint: mintDeviceSession,
+    withIssuance,
+    withConsent,
+    signDeviceToken: (claims) => signer.signProtocol(claims, { typ: 'at+jwt' }),
     getJwks: signer.getJwks,
   });
   const website = websiteRoutes({
@@ -941,18 +945,20 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
     source: { id: string; proof: SessionProof },
     recheckPlatform: () => Promise<void>,
     consume: () => Promise<void>,
+    scope: string[],
+    lifetime: number,
+    establish: (id: string) => Promise<DeviceTokens>,
   ) {
     const ctx = await getContext();
     const clientId = DEVICE_AUTHORIZATION_CLIENT_ID;
-    const scope = [...DEVICE_AUTHORIZATION_SCOPES];
     const accountId = source.proof.account_id;
     const epoch = source.proof.authn_epoch;
     const authTime = source.proof.auth_time;
     const methods = source.proof.amr.join(' ');
-    // Standing first-party consent uses its existing released writer phase.
+    // The empty Launcher consent marker enrolls this owner in the shared client reduction barrier.
     await withIssuance(clientId, async () => {
       if (!(await readDeviceClient())) throw new Denied();
-      await materialize(accountId, clientId, scope, true);
+      await materialize(accountId, clientId, [...LAUNCHER_DEVICE_SCOPES], true);
     });
     await recheckPlatform();
     return withIssuance(clientId, () =>
@@ -960,8 +966,8 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         if (!(await readDeviceClient())) throw new Denied();
         const consent = await database.query(
           `SELECT 1 FROM auth_consent WHERE account_id=$1 AND client_id=$2
-           AND scopes @> $3::text[] AND pending_scopes IS NULL AND pending_reference IS NULL`,
-          [accountId, clientId, scope],
+           AND cardinality(scopes)=0 AND pending_scopes IS NULL AND pending_reference IS NULL`,
+          [accountId, clientId],
         );
         if (!consent.rowCount) throw new Denied();
         // Native owner locking orders creation and revocation before locking the
@@ -975,19 +981,13 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
         );
         if (!current.rowCount) throw new Denied();
         await consume();
-        const expiresAt = new Date((Math.floor(Date.now() / 1000) + 300) * 1000);
+        const expiresAt = new Date((Math.floor(Date.now() / 1000) + lifetime) * 1000);
         const session = await sessionBinding(
           { clientId, scopes: scope, subjectId: accountId, epoch, authTime, deviceEvidence: source.proof },
           () => ctx.internalAdapter.createSession(accountId, false, { expiresAt, userAgent: 'REZICS Launcher' }, true),
         );
         if (!session) throw new Denied();
-        const accessToken = await signSessionAccessToken(
-          { sign: (claims) => signer.signProtocol({ ...claims, sid: session.id }, { typ: 'at+jwt' }) },
-          options,
-          { ...source.proof, client_id: clientId, scope },
-          expiresAt.getTime(),
-        );
-        return { accessToken, expiresIn: Math.floor((expiresAt.getTime() - Date.now()) / 1000) };
+        return establish(session.id);
       }),
     );
   }
@@ -2285,9 +2285,6 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
       verifyWebsiteSessionInvalidation(input) {
         return website.verifySessionInvalidation(input);
       },
-      verifyDeviceSessionInvalidation(input) {
-        return device.verifyInvalidation(input);
-      },
       async stageCredentialEffect(input) {
         const human = await humanProof(input.headers);
         freshCredentialProof(human, input.subjectAccountId);
@@ -3083,13 +3080,29 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           const sessions = await database.query(
             `SELECT s.id,s."clientId" AS client_id,CASE WHEN c.display_name_writer=1 THEN c.display_name END AS client_display_name,
                     s."createdAt" AS created_at,s."expiresAt" AS expires_at,
-                    s."userAgent" AS user_agent,s.id=$2 AS current
+                    s."userAgent" AS user_agent,s.id=$2 AS current,s.device_name,
+                    CASE WHEN s.device_name IS NOT NULL THEN s."grantedScope" END AS device_scopes
              FROM session s LEFT JOIN auth_client c ON c.client_id=s."clientId"
              WHERE s."userId"=$1 AND s."expiresAt">CURRENT_TIMESTAMP
              ORDER BY s."createdAt" DESC,s.id DESC LIMIT 64`,
             [human.account_id, currentId],
           );
-          return json({ sessions: sessions.rows });
+          return json({
+            sessions: sessions.rows.map((row) => {
+              const { id, client_id, client_display_name, created_at, expires_at, user_agent, current } = row;
+              const device = projectNamedDevice(row);
+              return {
+                id,
+                client_id,
+                client_display_name,
+                created_at,
+                expires_at,
+                user_agent,
+                current,
+                ...(device && { device }),
+              };
+            }),
+          });
         }
         if (
           (!isEmailChangePath(url.pathname) &&
@@ -3172,20 +3185,16 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
           return json({ revoked_count: revoked });
         }
         if (url.pathname === '/sessions/revoke') {
+          if (request.headers.has('authorization')) throw new Denied(403);
           fields(body, ['session_id']);
           const sessionId = text(body.session_id);
-          const result = await authority.withCheckout(async () => {
+          return await authority.withCheckout(async () => {
             const human = await humanProof(request.headers);
             // Preserve unknown/foreign concealment before attempting the mutation.
             const target = (
-              await database.query<{ userId: string; clientId: string; authnEpoch: number; expiresAt: Date }>(
-                'SELECT "userId","clientId","authnEpoch","expiresAt" FROM session WHERE id=$1',
-                [sessionId],
-              )
+              await database.query<{ userId: string }>('SELECT "userId" FROM session WHERE id=$1', [sessionId])
             ).rows[0];
             if (target?.userId !== human.account_id) throw new Denied(404);
-            if (target.clientId === DEVICE_AUTHORIZATION_CLIENT_ID && target.expiresAt.getTime() > Date.now())
-              return target;
             const cookies: string[] = [];
             if (sessionId === proofSources.get(human)!.id) {
               const { authCookies } = await getContext();
@@ -3203,10 +3212,6 @@ export async function buildAuthService(options: AuthServiceOptions): Promise<Aut
             ]);
             return json({}, 200, cookies);
           });
-          if (result instanceof Response) return result;
-          // The Access floor commits before cleanup, with no Auth pool lease held.
-          await device.revokeSession(result.userId, result.authnEpoch, sessionId);
-          return json({}, 200);
         }
         if (url.pathname === '/recovery/start') {
           const input = recoveryStartRequest(body);

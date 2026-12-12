@@ -4,6 +4,8 @@ import { AUTH_POST_TIMEOUT_MS } from './api';
 import { readConsent, parseConsentDecisionError, isKnownConsentRefusal } from './consent';
 import {
   CONSENT_REDUCTION_MAX_RESPONSE_BYTES,
+  DEVICE_AUTHORIZATION_CLIENT_ID,
+  isNamedDevice,
   CONSENT_REDUCTION_MAX_ERROR_BYTES,
   CONSENT_PAGE_MAX_SCOPES,
 } from '@rezics/auth-contract';
@@ -228,6 +230,8 @@ export function parseSecurityPage(body: unknown): SecurityPageEnvelope | null {
           typeof row.current !== 'boolean' ||
           row.current !== (row.id === viewer.session_id) ||
           !advice(row.revoke) ||
+          (row.device !== undefined &&
+            (row.client_id !== DEVICE_AUTHORIZATION_CLIENT_ID || row.current || !isNamedDevice(row.device))) ||
           (row.client_display_name !== null && typeof row.client_display_name !== 'string') ||
           (row.user_agent !== null && typeof row.user_agent !== 'string')
         )
@@ -259,7 +263,7 @@ export function parseSecurityPage(body: unknown): SecurityPageEnvelope | null {
             limit: 64,
             truncated: source.sessions.truncated,
             rows: source.sessions.rows.map(
-              ({ id, client_id, client_display_name, created_at, expires_at, user_agent, current, revoke }) => ({
+              ({
                 id,
                 client_id,
                 client_display_name,
@@ -268,6 +272,17 @@ export function parseSecurityPage(body: unknown): SecurityPageEnvelope | null {
                 user_agent,
                 current,
                 revoke,
+                device,
+              }) => ({
+                id,
+                client_id,
+                client_display_name,
+                created_at,
+                expires_at,
+                user_agent,
+                current,
+                revoke,
+                ...(device && { device: { name: device.name, scopes: [...device.scopes] } }),
               }),
             ),
           },
