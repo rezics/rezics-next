@@ -8,6 +8,7 @@ import {
   staticZoneHomeFake as staticHome,
   staticZoneOwnerFake as staticOwnerHome,
 } from '../zones/static-fakes';
+import { BOOK_CANDIDATE_ZONE_IDS } from '../zones/candidates/book';
 import staticSubject from '../kernel/recorded/subject.json';
 import { PageStory, pageReady } from './page';
 import { followZoneHome, followZoneMenu } from './zone-navigation';
@@ -150,7 +151,7 @@ async function unavailableReady({ canvasElement }: { canvasElement: HTMLElement 
 
 export const Home: Story = {
   parameters: { ...sourcePreviewDocs, __id: 'pages-zones-home-with-mounted-collections' },
-  name: 'Preview/deferred: source-backed TypeList home',
+  name: 'Home',
   play: staticHomeReady,
   render: () => <PageStory visitor="Signed Out" path={`/zones/${zone}`} />,
 };
@@ -163,14 +164,14 @@ export const PrivateOwner: Story = {
 
 export const Subject: Story = {
   parameters: { ...sourcePreviewDocs, __id: 'pages-zones-subject-page-in-a-zone' },
-  name: 'Preview/deferred: configured page fixture',
+  name: 'Configured guide',
   play: configuredPageReady,
   render: () => <PageStory visitor="Signed Out" path={`/zones/${zone}/guide`} />,
 };
 
 export const AlternateAppearance: Story = {
   parameters: { ...sourcePreviewDocs, __id: 'pages-zones-alternate-appearance-preset' },
-  name: 'Preview/deferred: configured page appearance',
+  name: 'Alternate guide appearance',
   play: configuredAppearanceReady,
   render: () => <PageStory visitor="Signed Out" path={`/zones/${zone}/guide`} />,
 };
@@ -187,6 +188,45 @@ export const Unavailable: Story = {
   name: 'Unavailable read',
   play: unavailableReady,
   render: () => <PageStory visitor="Signed Out" path={`/zones/${unavailableZone}`} />,
+};
+
+export const PlatformClosed: Story = {
+  name: 'Platform Closed',
+  parameters: {
+    __id: 'zones-candidates-books--platform-closed',
+    docs: {
+      description: {
+        story: 'The source requires platform access. The reader sees the platform_closed response (403).',
+      },
+    },
+  },
+  render: () => <PageStory visitor="Signed Out" path={`/zones/${BOOK_CANDIDATE_ZONE_IDS.platformClosed}`} />,
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const main = within(canvasElement).getByRole('main');
+    await within(main).findByText(/platform_closed/i);
+    await expect(main).not.toHaveTextContent(/The Archive of Quiet Stars|The Mapmaker’s Winter/);
+  },
+};
+
+export const SemanticNotReady: Story = {
+  name: 'Source Unavailable',
+  parameters: {
+    __id: 'zones-candidates-books--semantic-not-ready',
+    docs: {
+      description: {
+        story: 'The source returns semantic_not_ready (503) with a one-second retry delay.',
+      },
+    },
+  },
+  render: () => <PageStory visitor="Signed Out" path={`/zones/${BOOK_CANDIDATE_ZONE_IDS.semanticNotReady}`} />,
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const main = within(canvasElement).getByRole('main');
+    await within(main).findByText(/semantic_not_ready/i);
+    await within(main).findByText(/not ready yet/i);
+    await expect(main).not.toHaveTextContent(/The Archive of Quiet Stars|The Mapmaker’s Winter/);
+  },
 };
 
 export const UnknownZone: Story = {

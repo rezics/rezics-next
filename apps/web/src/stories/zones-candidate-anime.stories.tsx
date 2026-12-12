@@ -241,7 +241,11 @@ export const SparsePreviewDeferred: Story = {
 
 export const PlatformClosedPreviewDeferred: Story = {
   name: 'Platform Closed',
+  tags: ['!dev'],
   args: { path: previewPath(animeCandidateIds.platformClosed) },
+  play: async ({ canvas }) => {
+    await canvas.findByText(/platform_closed/i);
+  },
   parameters: {
     docs: {
       description: {
@@ -253,7 +257,11 @@ export const PlatformClosedPreviewDeferred: Story = {
 
 export const SemanticUnavailablePreviewDeferred: Story = {
   name: 'Source Unavailable',
+  tags: ['!dev'],
   args: { path: previewPath(animeCandidateIds.semanticUnavailable) },
+  play: async ({ canvas }) => {
+    await canvas.findByText(/semantic_not_ready/i);
+  },
   parameters: {
     docs: {
       description: {
@@ -263,9 +271,19 @@ export const SemanticUnavailablePreviewDeferred: Story = {
   },
 };
 
+async function concealedAnime({ canvasElement }: { canvasElement: HTMLElement }) {
+  await pageReady({ canvasElement });
+  const view = within(canvasElement);
+  await view.findByRole('heading', { name: m.not_found_heading() });
+  await expect(view.queryByRole('navigation', { name: m.zone_navigation() })).toBeNull();
+  await expect(view.queryByRole('link', { name: /Moss and Meteors/ })).toBeNull();
+}
+
 export const PrivatePreviewDeferred: Story = {
   name: 'Private or Missing Zone',
+  tags: ['!dev'],
   args: { path: previewPath(animeCandidateIds.private) },
+  play: concealedAnime,
   parameters: {
     docs: {
       description: {
@@ -279,6 +297,7 @@ export const MissingPreviewDeferred: Story = {
   name: 'Missing Zone',
   tags: ['!dev'],
   args: { path: previewPath(animeCandidateIds.missing) },
+  play: concealedAnime,
   parameters: {
     docs: {
       description: {

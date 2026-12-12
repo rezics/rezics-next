@@ -41,7 +41,7 @@ async function assertFailure(zoneId: string, status: number, error: string, retr
   expect(response.headers.get('retry-after')).toBe(retryAfter ?? null);
 }
 
-export const AdmittedPreview: Story = {
+export const AdmittedPreview = {
   name: 'Home',
   parameters: {
     docs: {
@@ -52,6 +52,11 @@ export const AdmittedPreview: Story = {
     },
   },
   render: () => <PageStory visitor="Signed Out" path={routePath(visualNovelZoneIds.preview)} />,
+} satisfies Story;
+
+export const ReleaseReturn: Story = {
+  render: AdmittedPreview.render,
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const view = within(canvasElement);
@@ -139,6 +144,7 @@ export const Releases: Story = {
 
 export const PlatformClosed: Story = {
   name: 'Platform Closed',
+  tags: ['!dev'],
   parameters: {
     docs: { description: { story: 'The platform gate denies this candidate with platform_closed.' } },
   },
@@ -151,6 +157,7 @@ export const PlatformClosed: Story = {
 
 export const SemanticUnavailable: Story = {
   name: 'Source Unavailable',
+  tags: ['!dev'],
   parameters: {
     docs: { description: { story: 'The semantic home read returns semantic_not_ready and Retry-After: 1.' } },
   },
@@ -166,6 +173,7 @@ export const SemanticUnavailable: Story = {
 
 export const PrivateZone: Story = {
   name: 'Concealed Private Zone',
+  tags: ['!dev'],
   parameters: {
     docs: {
       description: { story: 'Private visibility is concealed behind the same not-found response as a missing Zone.' },
@@ -180,6 +188,7 @@ export const PrivateZone: Story = {
 
 export const MissingZone: Story = {
   name: 'Missing Zone',
+  tags: ['!dev'],
   parameters: {
     docs: {
       description: { story: 'A missing Zone is concealed with the same not-found response as private visibility.' },

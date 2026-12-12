@@ -176,6 +176,7 @@ export const Sparse = {
 
 export const PlatformClosed = {
   name: 'Platform Closed',
+  tags: ['!dev'],
   parameters: {
     docs: {
       description: {
@@ -192,6 +193,7 @@ export const PlatformClosed = {
 
 export const SemanticNotReady = {
   name: 'Source Unavailable',
+  tags: ['!dev'],
   parameters: {
     docs: {
       description: {
@@ -208,6 +210,7 @@ export const SemanticNotReady = {
 
 export const PrivateOrMissing = {
   name: 'Private or Missing Zone',
+  tags: ['!dev'],
   parameters: {
     docs: {
       description: {

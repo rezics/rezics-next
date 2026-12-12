@@ -48,7 +48,7 @@ async function notFoundState({ canvasElement }: { canvasElement: HTMLElement }) 
   await expect(main).not.toHaveTextContent(/The Archive of Quiet Stars|The Mapmaker’s Winter/);
 }
 
-export const AdmittedFictionalPreview: Story = {
+export const AdmittedFictionalPreview = {
   name: 'Home',
   parameters: {
     docs: {
@@ -59,6 +59,11 @@ export const AdmittedFictionalPreview: Story = {
     },
   },
   render: () => <PageStory visitor="Signed Out" path={zonePath(BOOK_CANDIDATE_ZONE_IDS.admitted)} previewNewTabs />,
+} satisfies Story;
+
+export const BookReturn: Story = {
+  render: AdmittedFictionalPreview.render,
+  tags: ['!dev', '!autodocs', 'interaction'],
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const main = within(canvasElement).getByRole('main');
@@ -84,7 +89,7 @@ export const AdmittedFictionalPreview: Story = {
   },
 };
 
-export const EditionsStaticRoute: Story = {
+export const EditionsStaticRoute = {
   name: 'Editions Guide',
   parameters: {
     docs: {
@@ -95,6 +100,11 @@ export const EditionsStaticRoute: Story = {
     },
   },
   render: () => <PageStory visitor="Signed Out" path={zonePath(BOOK_CANDIDATE_ZONE_IDS.admitted, 'editions')} />,
+} satisfies Story;
+
+export const EditionsReturn: Story = {
+  render: EditionsStaticRoute.render,
+  tags: ['!dev', '!autodocs', 'interaction'],
   play: routeAndReturn,
 };
 
@@ -137,47 +147,9 @@ export const Sparse: Story = {
   },
 };
 
-export const PlatformClosed: Story = {
-  name: 'Platform Closed',
-  parameters: {
-    docs: {
-      description: {
-        story:
-          'The source-dependent home is denied by the platform gate with 403 platform_closed; it is not an empty list.',
-      },
-    },
-  },
-  render: () => <PageStory visitor="Signed Out" path={zonePath(BOOK_CANDIDATE_ZONE_IDS.platformClosed)} />,
-  play: async ({ canvasElement }) => {
-    await pageReady({ canvasElement });
-    const main = within(canvasElement).getByRole('main');
-    await within(main).findByText(/platform_closed/i);
-    await expect(main).not.toHaveTextContent(/The Archive of Quiet Stars|The Mapmaker’s Winter/);
-  },
-};
-
-export const SemanticNotReady: Story = {
-  name: 'Source Unavailable',
-  parameters: {
-    docs: {
-      description: {
-        story:
-          'The source owner is unavailable: 503 semantic_not_ready with Retry-After: 1, distinct from a ready empty response.',
-      },
-    },
-  },
-  render: () => <PageStory visitor="Signed Out" path={zonePath(BOOK_CANDIDATE_ZONE_IDS.semanticNotReady)} />,
-  play: async ({ canvasElement }) => {
-    await pageReady({ canvasElement });
-    const main = within(canvasElement).getByRole('main');
-    await within(main).findByText(/semantic_not_ready/i);
-    await within(main).findByText(/not ready yet/i);
-    await expect(main).not.toHaveTextContent(/The Archive of Quiet Stars|The Mapmaker’s Winter/);
-  },
-};
-
 export const PrivateConcealed: Story = {
   name: 'Concealed Private Zone',
+  tags: ['!dev', '!autodocs'],
   parameters: {
     docs: {
       description: {
@@ -192,6 +164,7 @@ export const PrivateConcealed: Story = {
 
 export const MissingConcealed: Story = {
   name: 'Missing Zone',
+  tags: ['!dev', '!autodocs'],
   parameters: {
     docs: {
       description: {

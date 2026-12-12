@@ -28,9 +28,14 @@ type Story = StoryObj<typeof meta>;
 
 export default meta;
 
-export const AdmittedDevelopmentPreview: Story = {
+export const AdmittedDevelopmentPreview = {
   name: 'Home',
   render: () => <PageStory visitor="Signed Out" path={`/zones/${characterCandidateZoneIds.preview}`} />,
+} satisfies Story;
+
+export const CharacterReturn: Story = {
+  render: AdmittedDevelopmentPreview.render,
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     await pageReady({ canvasElement });
     const page = within(canvasElement);
@@ -72,6 +77,7 @@ export const SparseHome: Story = {
 
 export const PlatformClosed: Story = {
   name: 'Platform Closed',
+  tags: ['!dev'],
   render: () => <PageStory visitor="Signed Out" path={`/zones/${characterCandidateZoneIds.platformClosed}`} />,
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByRole('heading', { name: m.error_heading() });
@@ -80,6 +86,7 @@ export const PlatformClosed: Story = {
 
 export const SemanticNotReady: Story = {
   name: 'Source Unavailable',
+  tags: ['!dev'],
   render: () => <PageStory visitor="Signed Out" path={`/zones/${characterCandidateZoneIds.semanticNotReady}`} />,
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
@@ -90,6 +97,7 @@ export const SemanticNotReady: Story = {
 
 export const PrivateTarget: Story = {
   name: 'Concealed Private Zone',
+  tags: ['!dev'],
   render: () => <PageStory visitor="Signed Out" path={`/zones/${characterCandidateZoneIds.private}`} />,
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByRole('heading', { name: m.not_found_heading() });
@@ -98,6 +106,7 @@ export const PrivateTarget: Story = {
 
 export const MissingTarget: Story = {
   name: 'Missing Zone',
+  tags: ['!dev'],
   render: () => <PageStory visitor="Signed Out" path={`/zones/${characterCandidateZoneIds.missing}`} />,
   play: async ({ canvasElement }) => {
     await within(canvasElement).findByRole('heading', { name: m.not_found_heading() });

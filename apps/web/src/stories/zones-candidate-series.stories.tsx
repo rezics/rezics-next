@@ -41,9 +41,14 @@ async function returnToSeries(canvasElement: HTMLElement, routeHeading: string, 
   await visibleHeading(canvasElement, 'Series');
 }
 
-export const DevelopmentPreview: Story = {
+export const DevelopmentPreview = {
   name: 'Catalogue',
   render: () => seriesPage(SERIES_CANDIDATE_IDS.preview),
+} satisfies Story;
+
+export const SeriesReturn: Story = {
+  render: DevelopmentPreview.render,
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => {
     const canvas = await visibleHeading(canvasElement, 'Series');
     await expect(canvas.getByRole('link', { name: SERIES_CANDIDATE_SUBJECTS[0].label })).toBeVisible();
@@ -57,15 +62,25 @@ export const DevelopmentPreview: Story = {
   },
 };
 
-export const BookSeriesRoute: Story = {
+export const BookSeriesRoute = {
   name: 'Book Series Guide',
   render: () => seriesPage(SERIES_CANDIDATE_IDS.preview, 'book-series'),
+} satisfies Story;
+
+export const BookSeriesGuideReturn: Story = {
+  render: BookSeriesRoute.render,
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) => returnToSeries(canvasElement, 'Book series', /This authored route is static\./i),
 };
 
-export const CreativeWorksRoute: Story = {
+export const CreativeWorksRoute = {
   name: 'Creative Works Guide',
   render: () => seriesPage(SERIES_CANDIDATE_IDS.preview, 'creative-works'),
+} satisfies Story;
+
+export const CreativeWorksGuideReturn: Story = {
+  render: CreativeWorksRoute.render,
+  tags: ['!dev', 'interaction'],
   play: async ({ canvasElement }) =>
     returnToSeries(canvasElement, 'Creative works', /This authored route is static\./i),
 };
@@ -93,6 +108,7 @@ export const Sparse: Story = {
 
 export const PlatformClosed: Story = {
   name: 'Platform Closed',
+  tags: ['!dev'],
   render: () => seriesPage(SERIES_CANDIDATE_IDS.platformClosed),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -104,6 +120,7 @@ export const PlatformClosed: Story = {
 
 export const SemanticNotReady: Story = {
   name: 'Source Unavailable',
+  tags: ['!dev'],
   render: () => seriesPage(SERIES_CANDIDATE_IDS.semanticNotReady),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -115,6 +132,7 @@ export const SemanticNotReady: Story = {
 
 export const ConcealedPrivate: Story = {
   name: 'Concealed Private Zone',
+  tags: ['!dev'],
   render: () => seriesPage(SERIES_CANDIDATE_IDS.private),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -125,6 +143,7 @@ export const ConcealedPrivate: Story = {
 
 export const ConcealedMissing: Story = {
   name: 'Missing Zone',
+  tags: ['!dev'],
   render: () => seriesPage(SERIES_CANDIDATE_IDS.missing),
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

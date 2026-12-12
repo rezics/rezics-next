@@ -67,7 +67,7 @@ const detailReturn: Story['play'] = async ({ canvasElement }) => {
   await canvas.findByText(RECIPE_PREVIEW_LABEL);
 };
 
-export const AdmittedPreview: Story = {
+export const AdmittedPreview = {
   name: 'Home',
   render: () => <CandidatePage path={zonePath('admitted')} />,
   parameters: {
@@ -77,6 +77,11 @@ export const AdmittedPreview: Story = {
       },
     },
   },
+} satisfies Story;
+
+export const RecipeReturn: Story = {
+  render: AdmittedPreview.render,
+  tags: ['!dev', 'interaction'],
   play: detailReturn,
 };
 
@@ -112,6 +117,7 @@ export const SparseHome: Story = {
 
 export const PlatformClosed: Story = {
   name: 'Platform Closed',
+  tags: ['!dev'],
   render: () => <CandidatePage path={zonePath('closed')} />,
   parameters: {
     docs: {
@@ -126,6 +132,7 @@ export const PlatformClosed: Story = {
 
 export const SourcesUnavailable: Story = {
   name: 'Source Unavailable',
+  tags: ['!dev'],
   render: () => <CandidatePage path={zonePath('unavailable')} />,
   parameters: {
     docs: {
@@ -140,6 +147,7 @@ export const SourcesUnavailable: Story = {
 
 export const PrivateCandidate: Story = {
   name: 'Concealed Private Zone',
+  tags: ['!dev'],
   render: () => <CandidatePage path={zonePath('private')} />,
   parameters: {
     docs: {
@@ -157,6 +165,7 @@ export const PrivateCandidate: Story = {
 
 export const MissingCandidate: Story = {
   name: 'Missing Zone',
+  tags: ['!dev'],
   render: () => <CandidatePage path={zonePath('missing')} />,
   parameters: {
     docs: {
