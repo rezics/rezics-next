@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { BatchCommand } from '@rezics/definitions/bulk';
@@ -22,6 +22,7 @@ import { createSourceRegistration } from '../../../importer/src/providers/source
 import type { ImportTransport, SourceRegistration } from '../../../importer/src/api/import-contract.ts';
 import { openApiObserver } from './api-observer.ts';
 import { openApiRuntime } from './api-runtime.ts';
+import { writeBangumiRows, writeFamilyDump } from './cross-media-dump.ts';
 import { valueContent } from './type-helpers.ts';
 
 const alias = crossMediaAliases.bangumi;
@@ -64,75 +65,25 @@ function jsonValue(value: unknown): Json {
   throw new TypeError('Candidate reference content is not JSON');
 }
 
-const bangumiTables = [
-  'subject',
-  'subject-relations',
-  'subject-characters',
-  'subject-persons',
-  'person-characters',
-  'person-relations',
-  'character',
-  'person',
-  'episode',
-] as const;
-const vndbTables = [
-  'vn_titles',
-  'vn_relations',
-  'vn',
-  'entry_meta',
-  'releases_vn',
-  'vn_staff',
-  'vn_seiyuu',
-  'chars_vns',
-  'staff_alias',
-  'staff',
-  'chars',
-  'releases',
-  'vn_anime',
-  'releases_producers',
-  'releases_supersedes',
-  'releases_titles',
-  'staff_extlinks',
-  'vn_extlinks',
-  'producers',
-  'anime',
-  'extlinks',
-] as const;
-
-async function writeBangumi(directory: string, people: readonly Record<string, unknown>[]) {
-  const tables: Record<string, Record<string, unknown>[]> = {
-    subject: families.map(({ id, name }) => ({ id, name, type: 2 })),
-    'subject-persons': fixturePeople.map((person) => ({ subject_id: 101, person_id: person.id, position: 1 })),
-    person: [...people],
-  };
-  for (const table of bangumiTables) {
-    const body = (tables[table] ?? []).map((row) => JSON.stringify(row)).join('\n');
-    await writeFile(join(directory, `${table}.jsonlines`), body ? `${body}\n` : '');
-  }
-}
-
-async function writeVndb(directory: string) {
-  await mkdir(join(directory, 'db'), { recursive: true });
-  for (const table of vndbTables) {
-    const header =
-      table === 'vn_titles'
-        ? 'id\tlang\ttitle\tlatin\tofficial'
-        : table === 'vn'
-          ? 'id\tolang\talias'
-          : table === 'entry_meta'
-            ? 'id\trevision\tlastmod'
-            : 'id';
-    const body =
-      table === 'vn_titles'
-        ? families.map(({ vndb, title }) => `${vndb}\tja\t${title}\t${title}\tt`).join('\n')
-        : table === 'vn'
-          ? families.map(({ vndb }) => `${vndb}\tja\t\\N`).join('\n')
-          : table === 'entry_meta'
-            ? families.map(({ vndb }) => `${vndb}\t1\t2026-11-01`).join('\n')
-            : '';
-    await writeFile(join(directory, 'db', `${table}.header`), `${header}\n`);
-    await writeFile(join(directory, 'db', table), body ? `${body}\n` : '');
-  }
+function authoredDump(directory: string) {
+  return writeFamilyDump(
+    directory,
+    {
+      vn: ['id\tolang\talias', families.map(({ vndb }) => `${vndb}\tja\t\\N`).join('\n')],
+      vn_titles: [
+        'id\tlang\ttitle\tlatin\tofficial',
+        families.map(({ vndb, title }) => `${vndb}\tja\t${title}\t${title}\tt`).join('\n'),
+      ],
+      entry_meta: ['id\trevision\tlastmod', families.map(({ vndb }) => `${vndb}\t1\t2026-11-01`).join('\n')],
+    },
+    {
+      bangumi: {
+        subject: families.map(({ id, name }) => ({ id, name, type: 2 })),
+        'subject-persons': fixturePeople.map((person) => ({ subject_id: 101, person_id: person.id, position: 1 })),
+        person: fixturePeople,
+      },
+    },
+  );
 }
 
 function commands(runtime: Awaited<ReturnType<typeof openApiRuntime>>, from = 0) {
@@ -237,9 +188,6 @@ test('authored Bangumi JSON-lines biographies are adopted and read on Person and
   const vndbDirectory = join(fixtureDirectory, 'vndb');
   const stateDirectory = await mkdtemp(join(tmpdir(), 'bangumi-people-biography-state-'));
   const statePath = join(stateDirectory, 'state.sqlite');
-  await mkdir(bangumiDirectory, { recursive: true });
-  await writeBangumi(bangumiDirectory, fixturePeople);
-  await writeVndb(vndbDirectory);
 
   const runtime = await openApiRuntime({ batchRecords: 8, maxFields: 64, maxRecordBytes: 65_536 });
   try {
@@ -253,7 +201,7 @@ test('authored Bangumi JSON-lines biographies are adopted and read on Person and
     expect(grant.status).toBe(201);
 
     const loadPlan = () => planCrossMediaSeed(new CrossMediaDumpFiles(bangumiDirectory, vndbDirectory));
-    const plan = await loadPlan();
+    const plan = await planCrossMediaSeed(await authoredDump(fixtureDirectory));
     expect(plan.members).toContainEqual(
       expect.objectContaining({ source: 'bangumi', key: 'person:8101', kind: 'person', membership: 'referenced' }),
     );
@@ -518,7 +466,7 @@ test('authored Bangumi JSON-lines biographies are adopted and read on Person and
       summary: '新しい紹介：別の作品を発表した。',
       infobox: [{ key: '简体中文名', value: '星見中文 改' }],
     };
-    await writeBangumi(bangumiDirectory, [changedBiography, organization, emptyPerson, absentPerson]);
+    await writeBangumiRows(bangumiDirectory, 'person', [changedBiography, organization, emptyPerson, absentPerson]);
     const changed = await runSeed();
     expect(changed.runs.bangumi?.status).toBe('committed');
     const personCandidates = await candidates(editor, personId, 'schema:abstract');
@@ -566,7 +514,7 @@ test('authored Bangumi JSON-lines biographies are adopted and read on Person and
     expect(JSON.stringify(changedDocument.body)).toContain(changedBiography.summary);
 
     await editor.takedown(alias, 'person:8101', 'summary');
-    await writeBangumi(bangumiDirectory, [
+    await writeBangumiRows(bangumiDirectory, 'person', [
       {
         ...changedBiography,
         name: '星見 改訂',

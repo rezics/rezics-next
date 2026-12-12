@@ -1,13 +1,10 @@
 import { expect, test } from 'bun:test';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  CrossMediaDumpFiles,
-  planCrossMediaSeed,
-  seedCrossMedia,
-} from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
+import { planCrossMediaSeed, seedCrossMedia } from '../../../importer/src/dev-fixtures/seed/cross-media-seed.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { replaceVndbRows, writeFamilyDump } from './cross-media-dump.ts';
 import { openCrossMediaRuntime, openTrustedEditor } from './cross-media-fixture.ts';
 
 const globalContext = GLOBAL_CONTEXT;
@@ -24,70 +21,42 @@ type Candidate = {
   source?: unknown;
 };
 
+function externalLinks(staffSecond: string) {
+  return `1\twebsite\thttps://example.org/shared\n2\twebsite\t${staffSecond}\n4\twebsite\thttps://example.org/release\n5\twebsite\thttps://example.org/unselected\n6\twikidata\tQ1\n7\twebsite\thttps://example.org/individual`;
+}
+
 /** Authored COPY tables. These are not observed public dump evidence. */
-async function authoredDump(directory: string, staffSecond = 'https://example.org/staff') {
-  const bangumi = join(directory, 'bangumi');
-  const db = join(directory, 'db');
-  await mkdir(bangumi, { recursive: true });
-  await mkdir(db, { recursive: true });
-  await writeFile(
-    join(bangumi, 'subject.jsonlines'),
-    [
-      '{"id":1,"type":2,"name":"STEINS;GATE"}',
-      '{"id":2,"type":2,"name":"CLANNAD"}',
-      '{"id":3,"type":2,"name":"Fate/stay night"}',
-    ].join('\n') + '\n',
+function authoredDump(directory: string) {
+  return writeFamilyDump(
+    directory,
+    {
+      vn: ['id\tolang', 'v1\ten\nv2\ten\nv3\ten'],
+      vn_titles: [
+        'id\tlang\tofficial\ttitle\tlatin',
+        'v1\ten\tt\tSTEINS;GATE\t\\N\nv2\ten\tt\tCLANNAD\t\\N\nv3\ten\tt\tFate/stay night\t\\N',
+      ],
+      entry_meta: ['id\trevision', 'v1\t1\nv2\t1\nv3\t1'],
+      vn_staff: ['id\taid\trole', 'v1\t10\tscenario'],
+      staff_alias: ['id\taid\tname', 's4\t10\tAuthored staff'],
+      staff: ['id\tmain\tprod', 's4\t10\tp2'],
+      releases: ['id\ttitle', 'r1\tAuthored release'],
+      releases_vn: ['id\tvid\trtype', 'r1\tv1\tcomplete'],
+      releases_producers: ['id\tpid\tdeveloper\tpublisher', 'r1\tp1\tt\tf'],
+      producers: [
+        'id\ttype\tname',
+        'p1\tco\tAuthored producer\np2\tin\tIndividual producer\np9\tco\tUnselected producer',
+      ],
+      staff_extlinks: ['id\tlink', 's4\t1\ns4\t2'],
+      producers_extlinks: ['id\tlink', 'p1\t1\np2\t7\np9\t5'],
+      releases_extlinks: ['id\tlink', 'r1\t4'],
+      extlinks: ['id\tsite\tvalue', externalLinks('https://example.org/staff')],
+    },
+    { vndb: directory },
   );
-  for (const table of [
-    'subject-relations',
-    'subject-characters',
-    'subject-persons',
-    'person-characters',
-    'person-relations',
-    'character',
-    'person',
-    'episode',
-  ])
-    await writeFile(join(bangumi, `${table}.jsonlines`), '');
-  const files: Record<string, [string, string]> = {
-    vn: ['id\tolang', 'v1\ten\nv2\ten\nv3\ten'],
-    vn_titles: [
-      'id\tlang\tofficial\ttitle\tlatin',
-      'v1\ten\tt\tSTEINS;GATE\t\\N\nv2\ten\tt\tCLANNAD\t\\N\nv3\ten\tt\tFate/stay night\t\\N',
-    ],
-    entry_meta: ['id\trevision', 'v1\t1\nv2\t1\nv3\t1'],
-    vn_staff: ['id\taid\trole', 'v1\t10\tscenario'],
-    staff_alias: ['id\taid\tname', 's4\t10\tAuthored staff'],
-    staff: ['id\tmain\tprod', 's4\t10\tp2'],
-    releases: ['id\ttitle', 'r1\tAuthored release'],
-    releases_vn: ['id\tvid\trtype', 'r1\tv1\tcomplete'],
-    releases_producers: ['id\tpid\tdeveloper\tpublisher', 'r1\tp1\tt\tf'],
-    producers: [
-      'id\ttype\tname',
-      'p1\tco\tAuthored producer\np2\tin\tIndividual producer\np9\tco\tUnselected producer',
-    ],
-    staff_extlinks: ['id\tlink', 's4\t1\ns4\t2'],
-    producers_extlinks: ['id\tlink', 'p1\t1\np2\t7\np9\t5'],
-    releases_extlinks: ['id\tlink', 'r1\t4'],
-    vn_extlinks: ['id\tlink', ''],
-    vn_relations: ['id\tvid\trelation', ''],
-    vn_seiyuu: ['id\tcid\taid\tnote', ''],
-    chars_vns: ['id\tvid\trole', ''],
-    chars: ['id\tname', ''],
-    vn_anime: ['id\taid', ''],
-    releases_supersedes: ['id\trid', ''],
-    releases_titles: ['id\ttitle', ''],
-    anime: ['id\ttitle', ''],
-    extlinks: [
-      'id\tsite\tvalue',
-      `1\twebsite\thttps://example.org/shared\n2\twebsite\t${staffSecond}\n4\twebsite\thttps://example.org/release\n5\twebsite\thttps://example.org/unselected\n6\twikidata\tQ1\n7\twebsite\thttps://example.org/individual`,
-    ],
-  };
-  for (const [name, [header, body]] of Object.entries(files)) {
-    await writeFile(join(db, `${name}.header`), `${header}\n`);
-    await writeFile(join(db, name), body ? `${body}\n` : '');
-  }
-  return new CrossMediaDumpFiles(bangumi, directory);
+}
+
+async function changeStaffWebsite(directory: string, url: string) {
+  return planCrossMediaSeed(await replaceVndbRows(directory, 'extlinks', externalLinks(url)));
 }
 
 test('production operator imports authored VNDB staff, producer and release websites through ordinary accept and current reads', async () => {
@@ -153,6 +122,7 @@ test('production operator imports authored VNDB staff, producer and release webs
     const staffPage = await editor.http(
       `/v1/subjects/${staffId}/candidates?${new URLSearchParams({ property: 'schema:url', context: globalContext, limit: '100' })}`,
     );
+    expect(staffPage.status).toBe(200);
     expect(
       (staffPage.body as { candidates: Candidate[] }).candidates.map((item) => item.statement.value.content).sort(),
     ).toEqual(['https://example.org/shared', 'https://example.org/staff'].sort());
@@ -185,8 +155,9 @@ test('production operator imports authored VNDB staff, producer and release webs
         ?.flatMap((reference) => reference.parts)
         .some((part) => part.property.id === 'schema:url' && part.value.content === 'https://vndb.org/s4'),
     ).toBe(true);
-    expect((await current(producerId)).type).toBe('schema:Organization');
-    expect((await current(producerId)).statements['schema:url']?.map((item) => item.value.content)).toEqual([
+    const producerView = await current(producerId);
+    expect(producerView.type).toBe('schema:Organization');
+    expect(producerView.statements['schema:url']?.map((item) => item.value.content)).toEqual([
       'https://example.org/shared',
     ]);
     const individualProducerView = await current(individualProducerId);
@@ -199,22 +170,25 @@ test('production operator imports authored VNDB staff, producer and release webs
         ?.flatMap((reference) => reference.parts)
         .some((part) => part.property.id === 'schema:url' && part.value.content === 'https://vndb.org/p2'),
     ).toBe(true);
-    expect((await current(releaseId)).type).toBe('wd:Q20631656');
-    expect((await current(releaseId)).statements['schema:url']?.map((item) => item.value.content)).toEqual([
+    const releaseView = await current(releaseId);
+    expect(releaseView.type).toBe('wd:Q20631656');
+    expect(releaseView.statements['schema:url']?.map((item) => item.value.content)).toEqual([
       'https://example.org/release',
     ]);
     const again = await seedCrossMedia(firstPlan, path, runtime.importTransport, {
       origin: 'https://kernel.import.test',
     });
     expect(again.runs.vndb?.counts.unchanged).toBeGreaterThan(0);
-    const changedPlan = await planCrossMediaSeed(await authoredDump(directory, 'https://example.org/staff-changed'));
+    const changedPlan = await changeStaffWebsite(directory, 'https://example.org/staff-changed');
     const changed = await seedCrossMedia(changedPlan, path, runtime.importTransport, {
       origin: 'https://kernel.import.test',
     });
-    expect(changed.runs.vndb?.counts.unchanged).toBeGreaterThanOrEqual(0);
+    expect(changed.runs.vndb?.counts.unchanged).toBeGreaterThan(0);
+    expect(changed.runs.vndb?.counts.changed).toBeGreaterThan(0);
     const changedPage = await editor.http(
       `/v1/subjects/${staffId}/candidates?${new URLSearchParams({ property: 'schema:url', context: globalContext, limit: '100' })}`,
     );
+    expect(changedPage.status).toBe(200);
     expect(
       (changedPage.body as { candidates: Candidate[] }).candidates.some(
         (item) => item.statement.value.content === 'https://example.org/staff-changed',
@@ -227,11 +201,12 @@ test('production operator imports authored VNDB staff, producer and release webs
       reason: 'Rights complaint',
     });
     expect(fence.status).toBe(200);
-    const fencedPlan = await planCrossMediaSeed(await authoredDump(directory, 'https://example.org/staff-fenced'));
+    const fencedPlan = await changeStaffWebsite(directory, 'https://example.org/staff-fenced');
     await seedCrossMedia(fencedPlan, path, runtime.importTransport, { origin: 'https://kernel.import.test' });
     const fencedPage = await editor.http(
       `/v1/subjects/${staffId}/candidates?${new URLSearchParams({ property: 'schema:url', context: globalContext, limit: '100' })}`,
     );
+    expect(fencedPage.status).toBe(200);
     expect(
       (fencedPage.body as { candidates: Candidate[] }).candidates.some(
         (item) => item.statement.value.content === 'https://example.org/staff-fenced',
