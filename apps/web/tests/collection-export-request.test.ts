@@ -55,6 +55,22 @@ function native() {
   return { client, state, calls, page };
 }
 
+test('the delivered file bounds its name and escapes literal markup without changing curator notes', async () => {
+  const source = native();
+  source.state.members = members.map((row) => ({ ...row, note: '</script> 和 <标题>' }));
+  const page = { ...(await source.page()), id: '../<script>\\'.repeat(100) };
+  const capture = captureCollectionExport(page)!;
+  const result = await finishCollectionExport(capture, context, async () => page);
+  if (result.state !== 'complete') throw new Error('Expected complete export');
+  expect(result.file.filename).toMatch(/^collection-[a-zA-Z0-9_-]{1,80}\.jsonld$/);
+  expect(result.file.mediaType).toBe('application/ld+json');
+  expect(result.file.text).not.toContain('<');
+  expect(JSON.parse(result.file.text).itemListElement[0].description).toBe('</script> 和 <标题>');
+  expect(
+    await finishCollectionExport(capture, { ...context, origin: 'https://rezics.com/path' }, async () => page),
+  ).toEqual({ state: 'unavailable' });
+});
+
 test('native completion revalidates FULL reads and retains occurrence notes, duplicates and order', async () => {
   const source = native();
   const capture = captureCollectionExport(await source.page())!;

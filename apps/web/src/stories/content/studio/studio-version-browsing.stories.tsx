@@ -329,8 +329,7 @@ export const DirtyDraftCopyReview: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('group', { name: m.studio_revision_copy_review() });
-    const versions = canvas.getByRole('region', { name: m.studio_revision_region() });
-    await userEvent.click(within(versions).getByRole('button', { name: workbenchCopy[getLocale()].closeHistory }));
+    await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[getLocale()].closeHistory }));
     const title = canvas.getByRole('textbox', { name: m.studio_workspace_title() });
     await userEvent.type(title, ' · another edit');
     await userEvent.click(canvas.getByRole('button', { name: m.studio_workspace_versions() }));

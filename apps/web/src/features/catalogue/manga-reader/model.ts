@@ -47,15 +47,6 @@ export type MangaReaderRow = {
   related: MangaRelated;
 };
 
-export type MangaReaderMeasure = {
-  key: string;
-  property: string;
-  label: string;
-  direction: 'forward' | 'inverse';
-  count: NonNullable<ProfileRelationWindow['count']>;
-  continued: boolean;
-};
-
 export type MangaReaderObservation = {
   source: object;
   release: object;
@@ -100,14 +91,14 @@ export function mangaReaderRetired(captured: MangaReaderObservation, current: Ma
   );
 }
 
-function relationGroup(window: ProfileRelationWindow, definitions: Record<string, RelationDefinition>) {
+export function mangaRelationGroup(window: ProfileRelationWindow, definitions: Record<string, RelationDefinition>) {
   const view = listView(window.property);
   if (view === 'editions') return 'editions' as const;
   if (view === 'contents' || definitions[window.property]?.group === 'membership') return 'contents' as const;
   return undefined;
 }
 
-function directedLabel(window: ProfileRelationWindow, definitions: Record<string, RelationDefinition>) {
+export function mangaRelationLabel(window: ProfileRelationWindow, definitions: Record<string, RelationDefinition>) {
   const definition = definitions[window.property];
   return window.direction === 'forward' ? definition?.forwardLabel || definition?.label || '' : definition?.label || '';
 }
@@ -196,7 +187,7 @@ export function mangaReaderRows(
 ): MangaReaderRow[] {
   const result: MangaReaderRow[] = [];
   for (const window of windows) {
-    const group = relationGroup(window, definitions);
+    const group = mangaRelationGroup(window, definitions);
     if (!group || window.status !== 200 || !window.valid || window.rows.length > WORK_PARTS_PAGE_CAP) continue;
     const rows = admittedRows(window, subject?.id);
     if (!rows) continue;
@@ -283,31 +274,6 @@ export function mangaRelatedLabels(related: MangaRelated): SubjectRead['related'
   );
 }
 
-/** Counts stay attached to one admitted relation property and its native direction. */
-export function mangaReaderMeasures(
-  windows: readonly ProfileRelationWindow[],
-  definitions: Record<string, RelationDefinition>,
-  reader: Reader = defaultReader,
-  subject?: string,
-): MangaReaderMeasure[] {
-  return windows.flatMap((window) => {
-    if (window.status !== 200 || !window.valid || window.rows.length > WORK_PARTS_PAGE_CAP) return [];
-    if (!relationGroup(window, definitions) || !window.count) return [];
-    const rows = admittedRows(window, subject);
-    if (!rows || rows.some((row) => !disclosedToReader(assertionOf(row, window.direction), reader))) return [];
-    return [
-      {
-        key: `${window.node}:${window.direction}:${window.property}`,
-        property: window.property,
-        label: directedLabel(window, definitions),
-        direction: window.direction,
-        count: window.count,
-        continued: !!window.next,
-      },
-    ];
-  });
-}
-
 /** Empty terminal pages, sparse continuation, withholding and dependency failure remain separate. */
 export function mangaReaderWindowStatus(
   windows: readonly ProfileRelationWindow[],
@@ -315,7 +281,7 @@ export function mangaReaderWindowStatus(
   reader: Reader = defaultReader,
   subject?: string,
 ): MangaWindowStatus {
-  const selected = windows.filter((window) => !!relationGroup(window, definitions));
+  const selected = windows.filter((window) => !!mangaRelationGroup(window, definitions));
   if (selected.length === 0) return 'unsupported';
   if (selected.some((window) => window.status === 401 || window.status === 403)) return 'withheld';
   if (
@@ -343,7 +309,7 @@ export function mangaReaderWindowScope(
   definitions: Record<string, RelationDefinition>,
   view: string,
 ): ProfileRelationWindow[] {
-  if (view === 'contents') return windows.filter((window) => relationGroup(window, definitions) === 'contents');
-  if (view === 'editions') return windows.filter((window) => relationGroup(window, definitions) === 'editions');
-  return windows.filter((window) => !!relationGroup(window, definitions));
+  if (view === 'contents') return windows.filter((window) => mangaRelationGroup(window, definitions) === 'contents');
+  if (view === 'editions') return windows.filter((window) => mangaRelationGroup(window, definitions) === 'editions');
+  return windows.filter((window) => !!mangaRelationGroup(window, definitions));
 }

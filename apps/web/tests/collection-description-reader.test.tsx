@@ -57,16 +57,13 @@ test('description disclosure preserves exact text and keyboard focus, and only o
     const button = host.querySelector('button')!;
     expect(button.textContent).toBe(m.library_collection_description_reader_expand());
     expect(button.getAttribute('aria-controls')).toBe(text.id);
-    expect(text.classList.contains('line-clamp-4')).toBe(true);
     expect(text.textContent).toBe(description);
     expect(host.querySelector('script')).toBeNull();
+    expect(button.getAttribute('aria-expanded')).toBe('false');
     button.focus();
     await act(async () => user.keyboard('{Enter}'));
     expect(button.getAttribute('aria-expanded')).toBe('true');
     expect(button.textContent).toBe(m.library_collection_description_reader_collapse());
-    expect(text.classList.contains('line-clamp-4')).toBe(false);
-    expect(text.classList.contains('whitespace-pre-wrap')).toBe(true);
-    expect(text.classList.contains('[overflow-wrap:anywhere]')).toBe(true);
     expect(text.textContent).toBe(description);
     expect(window.document.activeElement).toBe(button);
     narrow = false;

@@ -73,21 +73,6 @@ test('walk Vite keeps Cloudflare local without test runtime, fixture bindings or
   expect(child.NODE_OPTIONS).toBe('--max-old-space-size=8192');
 });
 
-test('first-public journey source pins do not start a shared Vite server', () => {
-  expect(commandNeedsSharedDevServer(['bun', 'test', 'tests/first-public-journeys-walk.test.ts'])).toBe(false);
-  expect(
-    commandNeedsSharedDevServer(['bun', 'test', '--max-concurrency=1', 'tests/first-public-journeys-walk.test.ts']),
-  ).toBe(false);
-  expect(commandNeedsSharedDevServer(['bun', 'test', 'apps/web/tests/first-public-journeys-walk.test.ts'])).toBe(false);
-  expect(commandNeedsSharedDevServer(['bun', 'test', 'tests/with-dev-server.test.ts'])).toBe(false);
-  expect(commandNeedsSharedDevServer(['bun', 'test', 'tests/native/search-stack.host.test.ts'])).toBe(false);
-  expect(commandNeedsSharedDevServer(['bun', 'test', 'tests/search.test.ts'])).toBe(true);
-  expect(
-    commandNeedsSharedDevServer(['bun', 'test', 'tests/first-public-journeys-walk.test.ts', 'tests/search.test.ts']),
-  ).toBe(true);
-  expect(commandNeedsSharedDevServer(['bun', 'test'])).toBe(true);
-});
-
 test('private-network wrapping keeps the original command after the namespace setup', () => {
   expect(privateNetworkCommand(['bun', 'test', 'tests/search.test.ts'])).toEqual([
     'unshare',
@@ -155,34 +140,22 @@ test('cancellation settles the Web startup child and descendants through the exi
   }
 }, 15_000);
 
-test('server-independent suites do not start an unused default server', () => {
-  expect(commandNeedsSharedDevServer(['bun', 'test', 'tests/check-lanes.test.ts'])).toBe(false);
-  expect(commandNeedsSharedDevServer(['bun', 'test', 'tests/post-editing.test.ts'])).toBe(false);
-  expect(commandNeedsSharedDevServer(['bun', 'test', '--max-concurrency=1', 'tests/post-editing.test.ts'])).toBe(false);
-  expect(
-    commandNeedsSharedDevServer(['bun', 'test', 'tests/root-application-shell.test.tsx', 'tests/post-editing.test.ts']),
-  ).toBe(false);
-  expect(
-    commandNeedsSharedDevServer(['bun', 'test', 'tests/post-editing.test.ts', 'tests/thread-reading.test.ts']),
-  ).toBe(true);
-  expect(commandNeedsSharedDevServer(['bun', 'test', 'tests'])).toBe(true);
-  expect(commandNeedsSharedDevServer(['bun', 'test'])).toBe(true);
+test('resolved units and self-hosted journeys skip Vite, including fully qualified files and option operands', () => {
+  const units = [
+    'tests/thread-reading.test.ts',
+    'apps/web/tests/composer-reupload.test.ts',
+    join(import.meta.dir, 'post-delete.test.ts'),
+    'tests/shell-navigation.test.ts',
+    'tests/native/search-stack.host.test.ts',
+  ];
+  const command = ['bun', 'test', '--max-concurrency=1', '--test-name-pattern', 'tests/search.test.ts', ...units];
+  expect(commandNeedsSharedDevServer(command)).toBe(false);
+  expect(commandNeedsSharedDevServer([...command, 'tests/search.test.ts'])).toBe(true);
 });
 
-test('mounted editor consumers retain their own DOM and transports without starting Vite', () => {
-  const files = [
-    'tests/editor-preferences.test.ts',
-    'tests/studio-native-drafts.test.tsx',
-    'tests/studio-workspace-continuity.test.tsx',
-    'tests/studio-workspace-language.test.tsx',
-    'tests/knowledge-private.test.tsx',
-    'tests/authored-field-family.test.tsx',
-    'tests/composer-lifetime.test.tsx',
-  ];
-  for (const file of files) {
-    expect(commandNeedsSharedDevServer(['bun', 'test', file])).toBe(false);
-    expect(commandNeedsSharedDevServer(['bun', 'test', `apps/web/${file}`])).toBe(false);
-  }
-  expect(commandNeedsSharedDevServer(['bun', 'test', ...files])).toBe(false);
-  expect(commandNeedsSharedDevServer(['bun', 'test', ...files, 'tests/thread-reading.test.ts'])).toBe(true);
+test('broad, unknown and explicit shared server selections retain preparation', () => {
+  expect(commandNeedsSharedDevServer(['bun', 'test'])).toBe(true);
+  expect(commandNeedsSharedDevServer(['bun', 'test', 'tests', 'tests/post-delete.test.ts'])).toBe(true);
+  expect(commandNeedsSharedDevServer(['bun', 'test', 'tests/unknown.test.ts'])).toBe(true);
+  expect(commandNeedsSharedDevServer(['bun', 'scripts/check.ts', '--shared-browser'])).toBe(true);
 });

@@ -41,7 +41,7 @@
 export type Persona = 'anonymous' | 'alice' | 'bob' | 'editor' | 'verified-agent' | 'suspended';
 export type RelationView = 'editions' | 'contents' | 'cast' | 'crew' | 'inverse' | 'relations';
 export type PublishedSubject = 'book' | 'recipe' | 'game' | 'release' | 'person' | 'organization' | 'automated';
-export type SitemapKind = 'agent' | 'subject' | 'collection' | 'realm' | 'space' | 'board' | 'thread';
+export type SitemapKind = 'agent' | 'subject' | 'collection' | 'realm' | 'thread';
 
 export interface PublicationFixture {
   /** The actual immutable release digest, with bundled Book/form/tag/diet support. */
@@ -60,7 +60,7 @@ export interface PublicationFixture {
   publicPage: string;
   /** The web's real personal hydration endpoint for Alice's subject. */
   personalRead: string;
-  /** Protected board read: Alice is banned despite an independent read grant. */
+  /** Alice is banned from this protected Realm despite an independent read grant. */
   bannedRead: string;
   privateCollection: string;
   unknownCollection: string;

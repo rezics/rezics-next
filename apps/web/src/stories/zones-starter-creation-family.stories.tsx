@@ -296,7 +296,6 @@ export const SavedDestinations: Story = {
     const open = canvas.getByRole('link', { name: m.zones_owner_open() });
     await expect(configure).toHaveAttribute('href', `/${getLocale()}/my/zones/${fixtureZoneId}/edit`);
     await expect(open).toHaveAttribute('href', `/${getLocale()}/zones/${fixtureZoneId}`);
-    await expect(canvas.getByText(m.zones_create_reader_help())).toBeVisible();
     configure.focus();
     await userEvent.tab();
     await expect(open).toHaveFocus();

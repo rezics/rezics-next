@@ -1,4 +1,4 @@
-import { afterAll, expect, mock, test } from 'bun:test';
+import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { dirname, join } from 'node:path';
 import { act, StrictMode } from 'react';
 import * as start from '../.storybook/react-start';
@@ -357,17 +357,6 @@ function createHarness(client: InstanceType<typeof QueryClient>, visit: ExactRev
   };
 }
 
-function retainButton(host: HTMLElement, label: string) {
-  const button = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
-    (item) => item.textContent?.trim() === label,
-  );
-  expect(button).toBeDefined();
-  const key = Object.getOwnPropertyNames(button!).find((name) => name.startsWith('__reactProps$'));
-  const props = (button as unknown as Record<string, { onClick?: () => void }>)[key!];
-  expect(typeof props?.onClick).toBe('function');
-  return props!.onClick!;
-}
-
 async function click(host: HTMLElement, label: string) {
   const button = [...host.querySelectorAll<HTMLButtonElement>('button')].find(
     (item) => item.textContent?.trim() === label,
@@ -438,6 +427,14 @@ test('exact revision and history share actual reader provenance, serialized admi
   const { wire, parsed } = await serializeVisit(serverVisit);
   expect(wire).not.toContain(privateToken);
   expect(wire).not.toContain(privateCsrf);
+
+  // A detached control cannot dispatch a DOM event. Keep only the callbacks admitted before retirement.
+  const buttons = spyOn(await import('@rezics/ui/shadcn/button'), 'Button');
+  function retainButton(label: string) {
+    const props = buttons.mock.calls.findLast(([props]) => props.children === label)?.[0];
+    if (!props?.onClick || props.disabled) throw new Error(`Missing enabled ${label} command`);
+    return props.onClick as () => void;
+  }
 
   // Real QueryClient dehydration carries the original cache lineage into a separate browser cache.
   const browserClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -525,12 +522,12 @@ test('exact revision and history share actual reader provenance, serialized admi
     expect(harness.host.textContent).toContain(m.thread_provenance_current_vote());
 
     // Queue a cursor request, then replace the session with an equal value before its native response settles.
+    const retainedMore = retainButton(m.thread_history_more());
     deferNextHistoryCursor = true;
     await click(harness.host, m.thread_history_more());
     expect(deferredHistory).toBeDefined();
     const obsoleteHistory = deferredHistory!;
     expect(historyCalls.at(-1)).toMatchObject({ cursor, limit: '20', authorization: `Bearer ${privateToken}` });
-    const retainedMore = retainButton(harness.host, m.thread_history_more());
     const beforeReplacement = historyCalls.length;
     await act(async () => browserClient.setQueryData(['session'], { ...session }, { updatedAt: 1_700_000_000_000 }));
     retiredDisclosure(harness.host);
@@ -568,6 +565,7 @@ test('exact revision and history share actual reader provenance, serialized admi
     expect(harness.host.textContent).toContain(m.thread_history_unavailable());
 
     // Cursor recovery retains the exact failed cursor and limit 20 on the current owner.
+    const staleRetry = retainButton(m.exact_revision_retry());
     await click(harness.host, m.exact_revision_retry());
     expect(historyCalls.at(-1)).toMatchObject({ cursor, limit: '20' });
     expect(harness.host.querySelectorAll('section > ol > li')).toHaveLength(2);
@@ -586,7 +584,6 @@ test('exact revision and history share actual reader provenance, serialized admi
       browserClient.setQueryData(['session'], { ...session }, { updatedAt: 1_700_000_000_000 });
     });
     retiredDisclosure(harness.host);
-    const staleRetry = retainButton(harness.host, m.thread_history_show());
     await act(async () => staleRetry());
     expect(historyCalls).toHaveLength(retryCount);
 
@@ -614,13 +611,17 @@ test('exact revision and history share actual reader provenance, serialized admi
     await act(async () => browserClient.setQueryData(['session'], { ...session }, { updatedAt: 1_700_000_000_000 }));
     retiredDisclosure(harness.host);
 
-    const staleAfterUnmount = retainButton(harness.host, m.thread_history_show());
+    const lastVisit = await exactVisit(browserClient);
+    await harness.update({ visit: (await serializeVisit(lastVisit)).parsed });
+    exactDisclosure(harness.host);
+    const staleAfterUnmount = retainButton(m.thread_history_show());
     const beforeUnmount = historyCalls.length;
     await harness.unmount();
     harnessMounted = false;
     await act(async () => staleAfterUnmount());
     expect(historyCalls).toHaveLength(beforeUnmount);
   } finally {
+    buttons.mockRestore();
     if (harnessMounted) await harness.unmount();
     serverClient.clear();
     browserClient.clear();

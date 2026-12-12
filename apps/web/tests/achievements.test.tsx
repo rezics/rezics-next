@@ -57,7 +57,10 @@ test('profile and notice render only their projection fields and leave empty sur
   for (const html of [
     renderToStaticMarkup(<ProfileAchievements badges={[earned]} />),
     renderToStaticMarkup(
-      <AchievementUnlockNotices notices={[{ ...earned, id: 'notice-1', proofId: 'a'.repeat(64) }]} />,
+      <AchievementUnlockNotices
+        notices={[{ ...earned, id: 'notice-1', proofId: 'a'.repeat(64) }]}
+        renderProofLink={({ title }) => <a href="/achievements">{title}</a>}
+      />,
     ),
   ]) {
     expect(html).toContain('First approved post');
@@ -66,7 +69,7 @@ test('profile and notice render only their projection fields and leave empty sur
     expect(html).not.toContain('Show on my profile');
   }
   expect(renderToStaticMarkup(<ProfileAchievements badges={[]} />)).toBe('');
-  expect(renderToStaticMarkup(<AchievementUnlockNotices notices={[]} />)).toBe('');
+  expect(renderToStaticMarkup(<AchievementUnlockNotices notices={[]} renderProofLink={() => null} />)).toBe('');
 });
 
 test('member display choices are independent from historical evidence and follow current permissions', () => {

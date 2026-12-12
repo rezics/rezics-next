@@ -1,3 +1,4 @@
+import { expect, userEvent, within } from 'storybook/test';
 import { mangaSelectedAddress } from '../../../features/catalogue/manga-reader/navigation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import type { ComponentProps } from 'react';
@@ -123,12 +124,20 @@ const observation = (id: string, view = 'overview') => ({
   view,
   window: null,
 });
-const recoveryHref = '/en/subjects/0192f3a0-6c1e-7b2a-9d4e-000000000901/example#manga-reader';
+const recoveryHref = `/en/subjects/${seriesId}/the-harbour-atlas#manga-reader`;
+const contentsHref = `/en/subjects/${seriesId}/the-harbour-atlas/contents#manga-reader`;
 
 const meta = {
   title: 'Subjects/Manga/Manga Reading',
   id: 'pages-subjects-manga-reading',
   component: MangaReader,
+  args: {
+    propertyLabels: {
+      'schema:url': { labels: { en: 'Source' } },
+      'schema:description': { labels: { en: 'Description' } },
+      'schema:position': { labels: { en: 'Order' } },
+    },
+  },
   decorators: [
     (Story) => (
       <WorkReadingBinding>
@@ -150,6 +159,15 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const SeriesWithVolumesAndGenericChapterRelation: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByText('Printed contents page')).toBeVisible();
+    const second = canvas.getByRole('link', { name: 'Volume 2' }).closest('li')!;
+    await userEvent.click(within(second).getByRole('button'));
+    const correction = within(second).getByRole<HTMLAnchorElement>('link', { name: 'Propose correction' });
+    await expect(new URL(correction.href).searchParams.get('via')).toContain('statement=assertion-volume-2');
+    await expect(canvas.getAllByRole('link', { name: 'Open Contents' })).toHaveLength(1);
+  },
   args: {
     currentHref: mangaSelectedAddress(recoveryHref, {
       node: 'volumes',
@@ -199,7 +217,7 @@ export const ExactVolumeWithParentEditionAndPartialDate: Story = {
     definitions,
     reader: defaultReader,
     observation: observation(volumeId),
-    recoveryHref,
+    recoveryHref: `/en/subjects/${volumeId}/volume-1#manga-reader`,
     windows: [
       window('parent', 'schema:isPartOf', 'forward', [
         forwardItem(seriesId, 'The Harbour Atlas', 'schema:isPartOf', 'assertion-parent', 'schema:ComicSeries'),
@@ -224,7 +242,7 @@ export const UnsupportedSpecializedChapterConfiguration: Story = {
     view: 'overview',
     definitions,
     reader: defaultReader,
-    observation: observation(seriesId, 'contents'),
+    observation: observation(seriesId),
     recoveryHref,
     windows: [],
   },
@@ -238,7 +256,7 @@ export const SparseContinuedEmptyWindow: Story = {
     definitions,
     reader: defaultReader,
     observation: observation(seriesId, 'contents'),
-    recoveryHref,
+    recoveryHref: contentsHref,
     windows: [
       window('parts', 'schema:isPartOf', 'inverse', [], {
         next: 'native:opaque-window',
@@ -256,7 +274,7 @@ export const WithheldRelationWindow: Story = {
     definitions,
     reader: defaultReader,
     observation: observation(seriesId, 'contents'),
-    recoveryHref,
+    recoveryHref: contentsHref,
     windows: [window('parts', 'schema:isPartOf', 'inverse', [], { status: 403, valid: false })],
   },
 };
@@ -268,8 +286,8 @@ export const UnavailableRelationWindow: Story = {
     view: 'contents',
     definitions,
     reader: defaultReader,
-    observation: observation(seriesId),
-    recoveryHref,
+    observation: observation(seriesId, 'contents'),
+    recoveryHref: contentsHref,
     windows: [window('parts', 'schema:isPartOf', 'inverse', [], { status: 503, valid: false })],
   },
 };

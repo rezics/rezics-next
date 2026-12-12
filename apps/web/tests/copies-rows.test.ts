@@ -1,62 +1,54 @@
 import { expect, test } from 'bun:test';
-import { article, calls, open, reset } from './library-copies.browser';
+import { article, calls, copies, edition, open, reset } from './library-copies.browser';
 
 const timeout = 300_000;
 
 test(
-  'copies render with their details in list rows and a 390px row keeps the text between cover and actions',
+  'at 390px the reader expands a long note beside the cover and edits a copy with no subject',
   async () => {
     reset();
+    const first = copies.find((copy) => copy.subjectId === edition)!;
+    first.note = 'First copy\n  ' + 'long-word'.repeat(24);
     const { page } = await open('/en/library/copies', { width: 390, height: 844 });
     try {
       const row = article(page, 'First copy');
-      const rows = page.locator('main [data-slot="list-row"]');
-      expect(await rows.count()).toBe(2);
-      for (let index = 0; index < (await rows.count()); index += 1) {
-        const current = rows.nth(index);
-        expect(await current.locator('[data-slot="cover"]').count()).toBe(1);
-        expect(await current.locator('[data-slot="list-row-link"]').count()).toBe(1);
-        expect(await current.locator('[data-slot="list-row-control"] button').count()).toBe(1);
-      }
-      expect(await row.count()).toBe(1);
-      expect(await row.getAttribute('data-slot')).toBe('list-row');
-      expect(await row.locator('[data-slot="cover"]').count()).toBe(1);
-      expect(await row.locator('[data-slot="list-row-link"]').count()).toBe(1);
-      expect(await row.locator('[data-slot="list-row-control"] button').count()).toBe(1);
-      expect(await row.innerText()).toContain('Physical');
-      expect(await row.innerText()).toContain('Owned');
-      expect((await row.innerText()).replace(/\u00a0/g, ' ')).toContain('Physical · Owned');
-      expect(await row.innerText()).toContain('Jan 1, 2030');
-      expect(await row.innerText()).toContain('Study');
-      expect(await row.innerText()).toContain('Bookshop');
-      expect(await row.innerText()).toContain('First copy');
-      const text = row.locator('.min-w-0.flex-1');
-      const box = await text.boundingBox();
-      const rowBox = await row.boundingBox();
-      const coverBox = await row.locator('[data-slot="cover"]').boundingBox();
-      const actionsBox = await row.locator('[data-slot="list-row-control"] button').boundingBox();
-      expect(box && rowBox && coverBox && actionsBox).not.toBeNull();
-      expect(box!.width).toBeGreaterThanOrEqual(rowBox!.width - coverBox!.width - actionsBox!.width - 64);
+      expect(await page.locator('main [data-slot="list-row"]').count()).toBe(2);
       const details = await row.innerText();
-      expect(details.indexOf('Jan 1, 2030')).toBeLessThan(details.indexOf('Study'));
-      expect(details.indexOf('Study')).toBeLessThan(details.indexOf('Bookshop'));
-      expect(details.indexOf('Bookshop')).toBeLessThan(details.indexOf('First copy'));
-      expect(await row.getByRole('button', { name: 'Edit copy' }).count()).toBe(0);
-      await row.getByRole('button', { name: 'More actions' }).click();
+      for (const fact of ['Jan 1, 2030', 'Study', 'Bookshop']) expect(details).toContain(fact);
+      await row.getByText('Stored kind and status').click();
+      expect(await row.locator('details code').allInnerTexts()).toEqual(['physical', 'owned']);
+
+      const metadata = row.locator('[data-content-item-slot="metadata"]');
+      const text = await metadata.boundingBox();
+      const cover = await row.locator('[data-slot="cover"]').boundingBox();
+      const bounds = await row.boundingBox();
+      expect(text!.x).toBeGreaterThanOrEqual(cover!.x + cover!.width);
+      expect(text!.width).toBeGreaterThanOrEqual(bounds!.width - cover!.width - 64);
+      const note = row.getByRole('group', { name: 'Note', exact: true });
+      const paragraph = note.getByText('First copy', { exact: false });
+      expect(await paragraph.evaluate((node) => node.scrollHeight > node.clientHeight)).toBe(true);
+      await note.getByRole('button', { name: 'Read full note' }).click();
+      expect(await paragraph.innerText()).toBe(first.note);
+      expect(await paragraph.evaluate((node) => node.scrollHeight <= node.clientHeight)).toBe(true);
+      expect(await row.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+      await note.getByRole('button', { name: 'Collapse note' }).click();
+
+      const waiting = article(page, 'Waiting');
+      expect(await waiting.locator('a[href*="/subjects/"]').count()).toBe(0);
+      expect(await waiting.getByRole('link', { name: 'Open exact copy' }).isVisible()).toBe(true);
+      await waiting.getByRole('button', { name: 'More actions' }).click();
       const menu = page.getByRole('dialog');
       await menu.waitFor();
       await menu.getByRole('button', { name: 'Edit copy' }).click();
       const edit = page.getByRole('form', { name: 'Edit copy' });
       await edit.waitFor();
-      await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
-
-      const waiting = article(page, 'Waiting');
-      await waiting.getByRole('button', { name: 'More actions' }).click();
-      const waitingMenu = page.getByRole('dialog');
-      await waitingMenu.waitFor();
-      await waitingMenu.getByRole('button', { name: 'Delete' }).click();
-      await page.getByRole('form', { name: 'Edit copy' }).waitFor();
-      await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+      await edit.getByRole('button', { name: 'Delete', exact: true }).click();
+      const confirmation = edit.getByRole('alertdialog', { name: 'Delete this copy?' });
+      await confirmation.getByRole('button', { name: 'Cancel' }).click();
+      await edit.getByRole('button', { name: 'Cancel' }).click();
+      await edit.waitFor({ state: 'detached' });
+      expect(await waiting.isVisible()).toBe(true);
+      expect(calls.some((call) => call.method === 'DELETE')).toBe(false);
     } finally {
       await page.context().close();
     }
@@ -97,7 +89,7 @@ test(
     const { page } = await open('/en/library/copies');
     try {
       await article(page, 'First copy').locator('[data-slot="list-row-link"]').click();
-      await page.waitForURL((url) => url.pathname.includes('/subjects/'));
+      await page.waitForURL((url) => url.pathname.startsWith('/en/subjects/' + edition + '/'));
     } finally {
       await page.context().close();
     }

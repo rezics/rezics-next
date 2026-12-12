@@ -687,7 +687,7 @@ export function CopyForm({
         ) : null}
         {copy ? (
           <div className="space-y-3">
-            <dl className="space-y-2">
+            <dl className="grid min-w-0 gap-2 sm:grid-cols-2">
               <div>
                 <dt className="text-sm text-muted-foreground">{m.library_copy_kind()}</dt>
                 <dd>
@@ -724,23 +724,20 @@ export function CopyForm({
               </div>
             ) : null}
             {statusEditable ? (
-              <>
-                <p className="text-sm text-muted-foreground">{m.library_current_choices()}</p>
-                <CopyChoiceField
-                  name="status"
-                  label={m.library_copy_new_status()}
-                  value={draft.status}
-                  choices={[
-                    {
-                      id: copy.status,
-                      label: copy.statusLabel ?? copy.status,
-                      ...(copy.statusLabelLanguage ? { labelLanguage: copy.statusLabelLanguage } : {}),
-                    },
-                    ...statusChoices.filter((status) => status.id !== copy.status),
-                  ]}
-                  onChange={(value) => change('status', value)}
-                />
-              </>
+              <CopyChoiceField
+                name="status"
+                label={m.library_copy_new_status()}
+                value={draft.status}
+                choices={[
+                  {
+                    id: copy.status,
+                    label: copy.statusLabel ?? copy.status,
+                    ...(copy.statusLabelLanguage ? { labelLanguage: copy.statusLabelLanguage } : {}),
+                  },
+                  ...statusChoices.filter((status) => status.id !== copy.status),
+                ]}
+                onChange={(value) => change('status', value)}
+              />
             ) : detailState !== 'loading' ? (
               <p className="text-sm text-muted-foreground">
                 {copy.statusEditing?.state === 'unsupported'
@@ -1419,7 +1416,7 @@ function LoadedCopiesPage({
       {failure ? (
         <p role="alert">{failure === 'unsupported' ? m.library_copy_unsupported() : m.library_copy_failure()}</p>
       ) : null}
-      {page.subjectId && !page.profile?.kinds.length ? (
+      {page.subjectId && !page.inventoryState && !page.profile?.kinds.length && failure !== 'unsupported' ? (
         <p role="status" className="text-muted-foreground">
           {m.library_copy_unsupported()}
         </p>

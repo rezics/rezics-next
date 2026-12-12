@@ -2,7 +2,6 @@ import { describe, expect, mock, test } from 'bun:test';
 import { CreatorCommerceAccess } from '../src/checkout/creator-commerce-navigation';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
-import { readFile } from 'node:fs/promises';
 import type { CreatorSalesCaller, CreatorSalesData } from '../src/checkout/creator-sales';
 import { creatorSaleFixture, creatorSalesPersonas, creatorSalesStoryPage } from '../src/kernel/fake/creator-sales';
 import { websiteRegistrationScopes, websiteRequestedScopes } from '../src/session/website-scopes';
@@ -38,35 +37,6 @@ const render = (data: CreatorSalesData, cursor?: string, selling = false) =>
   );
 
 describe("Creator's real private sales history page and statement navigation", () => {
-  test('canonical sales stories retain actor, unknown, preparing and actual unavailable route coverage', async () => {
-    const story = await readFile(
-      new URL('../src/stories/commerce/creator-earnings/sales-history.stories.tsx', import.meta.url),
-      'utf8',
-    );
-    expect([...story.matchAll(/export const (\w+): Story/g)].map((match) => match[1])).toEqual([
-      'History',
-      'SecondPage',
-      'Empty',
-      'LaterEmpty',
-      'Denied',
-      'Unavailable',
-      'Error',
-      'Stale',
-      'Loading',
-      'Preparing',
-      'Incomplete',
-      'UnknownUnit',
-      'LongTitle',
-      'OtherCreatorSameRoute',
-      'OtherCreatorDenied',
-      'Currentness',
-      'ActualRoute',
-    ]);
-    expect(story).toContain('canvasElement.querySelector(\'a[href*="/orders/"]\')');
-    expect(story).toContain('findByText(m.creator_sales_unavailable())');
-    expect(story).not.toMatch(/viewport|maxWidth|width\??:/);
-  });
-
   test('one bounded current-credential read, signed cursor and same-route creator isolation without account selection', async () => {
     const calls: Parameters<CreatorSalesCaller['get']>[0][] = [];
     const caller: CreatorSalesCaller = {
@@ -226,7 +196,6 @@ describe("Creator's real private sales history page and statement navigation", (
     expect(html).toContain('cursor=story-signed%2Bnext%2F%3D');
     for (const absent of ['/en/orders/', `/en/offers/${creatorSaleFixture.offerId}`, 'Total', 'Withdraw', 'buyerEmail'])
       expect(html).not.toContain(absent);
-    expect(html).toContain('data-slot="list-row"');
     expect(render(creatorSalesStoryPage('second-page'))).toContain('¥800');
     const unknown = render(creatorSalesStoryPage('unknown-unit'));
     expect(unknown).toContain('Recorded amount 1299 USD. The unit meaning is unknown.');
@@ -268,46 +237,25 @@ describe("Creator's real private sales history page and statement navigation", (
     );
   });
 
-  test('served route, immutable navigation, eight locales and explicit registration/request preserve current consent', async () => {
-    const keys = [
-      'heading',
-      'intro',
-      'navigation',
-      'paid',
-      'pending',
-      'failed',
-      'unknown',
-      'reference',
-      'denied',
-      'stale',
-      'error',
-      'loading',
-      'unavailable',
-      'preparing',
-      'restart',
-      'page_empty',
-      'empty',
-      'empty_hint',
-      'pagination',
-      'next',
-    ];
-    for (const locale of ['en', 'zh-Hant', 'zh-Hans', 'ja', 'ko', 'de', 'fr', 'es']) {
-      expect(isSignedInPath(`/${locale}/creator/sales`)).toBe(true);
-      const messages = JSON.parse(await readFile(new URL(`../messages/${locale}.json`, import.meta.url), 'utf8'));
-      for (const key of keys) expect(messages[`creator_sales_${key}`]).toBeString();
+  test('private sales require a current session and explicit sales consent', async () => {
+    const { Route } = await import('../src/routes/creator/sales/index');
+    const { QueryClient } = await import('@tanstack/react-query');
+    const { sessionQuery } = await import('../src/session/query');
+    const { locales } = await import('../src/paraglide/runtime.js');
+    for (const locale of locales) expect(isSignedInPath('/' + locale + '/creator/sales')).toBe(true);
+    expect(Route.options.gcTime).toBe(0);
+    expect(Route.options.staticData?.publicCache).not.toBe(true);
+    const queryClient = new QueryClient();
+    queryClient.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
+    const guard = Route.options.beforeLoad!;
+    const input = { context: { queryClient }, location: { publicHref: '/en/creator/sales' } };
+    try {
+      await expect(guard(input as Parameters<typeof guard>[0])).rejects.toMatchObject({
+        options: { statusCode: 302, reloadDocument: true },
+      });
+    } finally {
+      queryClient.clear();
     }
-    const route = await readFile(new URL('../src/routes/creator/sales/index.tsx', import.meta.url), 'utf8');
-    const bff = await readFile(new URL('../src/checkout/creator-sales.ts', import.meta.url), 'utf8');
-    const root = await readFile(new URL('../src/routes/__root.tsx', import.meta.url), 'utf8');
-    expect(route).toContain('await requirePrivatePageAccess(context)');
-    expect(route).toContain('loadPrivatePage(context.sessionAccess');
-    expect(route).toContain('gcTime: 0');
-    expect(route).not.toContain('publicCache: true');
-    expect(bff).toContain("setResponseHeader('cache-control', 'private, no-store')");
-    for (const id of ['commerce.creator-offers', 'commerce.creator-sales', 'commerce.creator-statements'])
-      expect(root).toContain(`id: '${id}'`);
-    expect(root).toContain("operation: 'commerce_sale.list'");
-    expect(root).toContain('navigation={commerceNavigation}');
     expect(operationIsAdmitted('commerce_sale.list', ['selling'])).toBe(false);
     expect(operationIsAdmitted('commerce_sale.list', ['commerce_sale.list'])).toBe(true);
     const registration = websiteRegistrationScopes(['offer:list', 'commerce_sale:list']);
@@ -315,11 +263,5 @@ describe("Creator's real private sales history page and statement navigation", (
     expect(websiteRegistrationScopes(['offer:list'])).not.toContain('commerce_sale:list');
     expect(websiteRequestedScopes(registration.join(' '))).toContain('commerce_sale:list');
     expect(websiteRequestedScopes('openid offline_access offer:list')).not.toContain('commerce_sale:list');
-    const stack = await readFile(new URL('./native/stack.ts', import.meta.url), 'utf8');
-    expect(stack).toContain('const { scopes } = mountedWebsiteConfiguration(actionCatalogue(sourceApp))');
-    expect(stack).toMatch(/registerWebsiteClient\(\{[\s\S]*?\bscopes,\s*\}\)/);
-    expect(stack).toContain("WEBSITE_SCOPES: scopes.join(' ')");
-    const signin = await readFile(new URL('../src/session/routes.ts', import.meta.url), 'utf8');
-    expect(signin).toContain('scope: websiteRequestedScopes(env.WEBSITE_SCOPES)');
   });
 });

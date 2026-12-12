@@ -13,7 +13,8 @@ import {
   type FollowingWindow,
   type FollowingWindowHistory,
 } from './following-kind-navigation/window-history';
-import { Exposure, useOperation } from '../kernel/exposure';
+import { LibraryPageStatus, LibrarySignInLink } from './page-status';
+import { Exposure, useOperation, useOperationAdmission } from '../kernel/exposure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { queryOptions, useQuery } from '@tanstack/react-query';
@@ -140,7 +141,7 @@ export function CurrentViewerMineFollowingPage({
   invalidAddress?: boolean;
   kind?: FollowingKind;
 }) {
-  useOperation('follow.list');
+  const admission = useOperationAdmission('follow.list');
   const locale = getLocale();
   const requestedAddress = personalDirectoryAddress(cursor, PERSONAL_DIRECTORY_CURSOR_LIMITS.following);
   const addressInvalid = invalidAddress || !requestedAddress.valid;
@@ -381,8 +382,16 @@ export function CurrentViewerMineFollowingPage({
     move,
     removalChanged,
   };
-  return (
-    <div hidden={origin.hydrated && !origin.allowed[0]}>
+  if (origin.hydrated && origin.session.state === 'signed-out')
+    return (
+      <LibraryPageStatus locale={locale} title={m.library_following_heading()}>
+        <LibrarySignInLink pathname={`/${locale}/library/following`} />
+      </LibraryPageStatus>
+    );
+  const suspended = origin.hydrated && !origin.allowed[0];
+  const unavailable = origin.session.state === 'unavailable' || admission === 'unavailable';
+  const directory = (
+    <div hidden={suspended}>
       <MineFollowingPageView
         page={page}
         kind={kind}
@@ -422,6 +431,27 @@ export function CurrentViewerMineFollowingPage({
         }
       />
     </div>
+  );
+  return (
+    <>
+      {suspended ? (
+        <LibraryPageStatus locale={locale} title={m.library_following_heading()}>
+          <p role="status">
+            {unavailable
+              ? m.library_follow_unavailable()
+              : admission === 'denied'
+                ? m.public_account_denied()
+                : m.library_follow_loading()}
+          </p>
+          {unavailable ? (
+            <a href={`/${locale}/library/following`} className={buttonVariants({ variant: 'outline' })}>
+              {m.library_follow_retry()}
+            </a>
+          ) : null}
+        </LibraryPageStatus>
+      ) : null}
+      {directory}
+    </>
   );
 }
 
@@ -681,7 +711,7 @@ function MineFollowingPageState({
       : undefined;
   const windowStatus = (
     <>
-      {!addressRejected && page.forbidden ? <p role="status">{m.library_my_ratings_denied()}</p> : null}
+      {!addressRejected && page.forbidden ? <p role="status">{m.public_account_denied()}</p> : null}
       {navigation?.unsettledRemoval ? <p role="status">{m.following_navigation_recover_removal()}</p> : null}
       {!addressRejected && status ? (
         <div className="space-y-3">

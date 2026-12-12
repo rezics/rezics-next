@@ -185,9 +185,7 @@ test('keyboard close restores only the current trigger; ordinary links keep the 
     const { within } = await import('@testing-library/dom');
     const subject = h.host.querySelector<HTMLElement>('[data-follow-target-type="subject"]')!;
     const destination = within(subject).getByRole('link', { name: 'subject title' });
-    const open = within(subject).getByRole('link', { name: m.following_reading_open({ title: 'subject title' }) });
     expect(destination.getAttribute('href')).toContain(`/en/subjects/${spaceId}/`);
-    expect(open.getAttribute('href')).toBe(destination.getAttribute('href'));
     destination.addEventListener('click', (event) => event.preventDefault(), { once: true });
     await h.settle(() =>
       destination.dispatchEvent(new h.window.MouseEvent('click', { button: 0, bubbles: true, cancelable: true })),

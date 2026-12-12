@@ -374,6 +374,7 @@ export const LargeRatingDirectoryPagination: Story = {
 
     await userEvent.selectOptions(question, firstQuestion.id);
     const questionControls = within(view.getByRole('group', { name: m.home_question_label() }));
+    await expect(questionControls.queryByRole('button', { name: m.public_account_previous_page() })).toBeNull();
     await userEvent.click(questionControls.getByRole('button', { name: m.threads_next_page() }));
     await within(question).findByRole('option', { name: manyQuestions[directoryPageSize]!.label });
     await expect(within(question).getAllByRole('option')).toHaveLength(directoryPageSize + 2);

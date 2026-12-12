@@ -49,9 +49,7 @@ test('create and correction preserve property meaning, rank, fallback language a
   const props = fixture();
   const before = JSON.stringify(props.row.statement);
   const created = render(<RecipeCreateReview {...props} terms={{ labels: {} }} rows={[props.row]} />);
-  expect(created).toContain('<code class="break-all">schema:recipeIngredient</code>');
   expect(created).toContain('lang="ja">同一の項目');
-  expect(created).toContain('unknown:original-property</code>');
   expect(created).toContain(m.candidate_rank_preferred());
   expect(created).toContain(m.facts_reuse_empty());
   const identifiers = [...created.matchAll(/<code[^>]*>(.*?)<\/code>/g)].map((entry) => entry[1]);

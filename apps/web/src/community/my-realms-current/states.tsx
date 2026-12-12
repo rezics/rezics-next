@@ -77,26 +77,28 @@ export function MyRealmsCurrentRowView({
   return (
     <article
       aria-labelledby={headingId}
-      className="min-w-0 space-y-4 py-5 [overflow-wrap:anywhere] sm:py-6"
+      className="min-w-0 [overflow-wrap:anywhere]"
       data-slot="my-realms-item"
       data-selected-leave={selected || undefined}
     >
       <div className="flex min-w-0 items-start gap-4">
         <Avatar row={row} />
         <header className="min-w-0 flex-1 space-y-1.5">
-          <h2 id={headingId} className="text-xl leading-snug font-semibold sm:text-2xl">
+          <h2 id={headingId} className="text-lg leading-snug font-semibold">
             {row.name}
           </h2>
-          <p className="max-w-prose text-sm leading-relaxed whitespace-pre-wrap text-muted-foreground">
-            {row.current.description}
-          </p>
+          {row.current.description ? (
+            <p className="max-w-prose text-sm leading-relaxed whitespace-pre-wrap text-muted-foreground">
+              {row.current.description}
+            </p>
+          ) : null}
         </header>
       </div>
-      <div className="min-w-0 space-y-1 sm:ms-20">
+      <div className="min-w-0 space-y-1">
         {actions.enter.state === 'available' || actions.manage.state === 'available' ? (
           <nav
             aria-label={row.name}
-            className="flex min-w-0 flex-col items-stretch gap-2 sm:flex-row sm:flex-wrap sm:items-center"
+            className="flex min-w-0 flex-wrap gap-2"
           >
             {actions.enter.state === 'available' ? (
               <Link
@@ -122,12 +124,12 @@ export function MyRealmsCurrentRowView({
             ) : null}
           </nav>
         ) : null}
-        <div className="space-y-1">
+        <div className="space-y-1 empty:hidden">
           <AdviceStatus action="enter" advice={actions.enter} />
           <AdviceStatus action="manage" advice={actions.manage} />
         </div>
       </div>
-      <footer className="min-w-0 space-y-3 border-t border-border pt-3 text-sm sm:ms-20">
+      <footer className="min-w-0 space-y-3 text-sm">
         {actions.leave.state === 'available' && controller?.ready ? (
           <Button
             type="button"

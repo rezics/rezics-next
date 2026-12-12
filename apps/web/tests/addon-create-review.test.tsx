@@ -1,4 +1,5 @@
 import { expect, mock, test } from 'bun:test';
+import { chooseSelect } from './support/select';
 import { createRequire } from 'node:module';
 import { act, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -99,16 +100,15 @@ test('add-on creator reviews the exact item, repairs nested diagnostics, and ret
     return group().querySelectorAll<HTMLElement>('[data-slot="game-initial-fact"]')[index]!;
   }
   async function add(property: string) {
-    await act(async () =>
-      user.selectOptions(within(group()).getByRole('combobox', { name: m.character_add_fact() }), property),
-    );
+    const label = addonProfileFixture().release.properties[property]!.labels.en!;
+    await chooseSelect(within(group()).getByRole('combobox', { name: m.character_add_fact() }), label);
     await act(async () => user.click(within(group()).getAllByRole('button', { name: m.correction_add() })[0]!));
     return fact(group().querySelectorAll('[data-slot="game-initial-fact"]').length - 1);
   }
   async function cite(row: HTMLElement, href: string) {
     await act(async () => user.click(within(row).getByRole('button', { name: m.correction_add_reference() })));
     const part = within(row).getByRole('combobox', { name: m.correction_add_part() });
-    await act(async () => user.selectOptions(part, 'schema:url'));
+    await chooseSelect(part, addonProfileFixture().release.properties['schema:url']!.labels.en!);
     await act(async () =>
       user.click(
         within(part.closest('[data-slot="field"]')!.parentElement!).getByRole('button', { name: m.correction_add() }),
@@ -181,7 +181,6 @@ test('add-on creator reviews the exact item, repairs nested diagnostics, and ret
     );
     const panel = host.querySelector('[data-fact-reuse]')!;
     expect(panel.textContent).toContain(m.facts_reuse_title());
-    expect(group().textContent).not.toContain(m.addon_create_review_reuse_base());
     expect(panel.textContent).not.toContain(addonWorkId);
     await act(async () => user.click(within(panel).getByRole('checkbox')));
     await act(async () => user.click(within(panel).getByRole('button', { name: m.facts_reuse_apply() })));
@@ -283,7 +282,7 @@ test('add-on creator reviews the exact item, repairs nested diagnostics, and ret
     await confirm();
     await waitFor(() => expect(host.textContent).toContain(m.catalogue_create_reader_unavailable()));
     const before = writes.length;
-    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_retry() })));
+    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_retry_loading_result() })));
     await waitFor(() => expect(writes.length).toBeGreaterThan(before));
     expect(writes.filter((entry) => entry === 'POST')).toHaveLength(1);
     expect(writes.at(-1)).toBe(`GET ${addonCreatedId}`);
@@ -432,7 +431,7 @@ test('add-on creation uses current parent eligibility and keeps a suggested work
     await waitFor(() =>
       expect(canvas().getByRole('alert').textContent).toContain(m.identity_intake_authority_refused_permission()),
     );
-    expect(host.textContent).toContain(addonWorkId);
+    expect(canvas().getByRole('link', { name: 'Harbor' }).getAttribute('href')).toContain(addonWorkId);
     expect(host.querySelector('input[id="create-label-0"]')).not.toBeNull();
     expect(submit().disabled).toBe(true);
     expect(commands).toHaveLength(0);
@@ -442,12 +441,12 @@ test('add-on creation uses current parent eligibility and keeps a suggested work
     await waitFor(() =>
       expect(canvas().getByRole('alert').textContent).toContain(m.identity_intake_authority_unknown()),
     );
-    expect(host.textContent).toContain(addonWorkId);
+    expect(canvas().getByRole('link', { name: 'Harbor' }).getAttribute('href')).toContain(addonWorkId);
     expect(submit().disabled).toBe(true);
 
     await render(creator(read, fixture.transport, 'signed-out'));
     await waitFor(() => expect(host.textContent).toContain(m.identity_intake_authority_guest()));
-    expect(host.textContent).toContain(addonWorkId);
+    expect(canvas().getByRole('link', { name: 'Harbor' }).getAttribute('href')).toContain(addonWorkId);
     expect(submit().disabled).toBe(true);
     expect(commands).toHaveLength(0);
 
@@ -584,7 +583,7 @@ test('add-on creation uses current parent eligibility and keeps a suggested work
     await waitFor(() => expect(host.textContent).toContain(m.catalogue_create_reader_unavailable()));
     expect(host.textContent).toContain(addonCreatedId);
     const before = writes.length;
-    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_retry() })));
+    await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_retry_loading_result() })));
     await waitFor(() => expect(writes.length).toBeGreaterThan(before));
     expect(writes.filter((entry) => entry === 'POST')).toHaveLength(1);
     expect(writes.at(-1)).toBe(`GET ${addonCreatedId}`);

@@ -1,17 +1,14 @@
 import { useMemo } from 'react';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { localizeHref, type Locale } from '../../paraglide/runtime.js';
-import { CapturedOfferReferences } from '../creator-offer-review/captured-terms';
-import { formatMinorAmount } from '../money';
 import type { SubjectOffersPage } from '../subject-offers';
 import { SubjectOfferComparison } from './comparison';
 import { SubjectOfferInspection } from './inspection';
-import { capturedPageLabels, readableSubjectOffer, subjectOfferKey, type CaptureLabel } from './model';
+import { capturedPageLabels, subjectOfferKey, type CaptureLabel } from './model';
 import { useSubjectOfferReading, type SubjectOfferReading } from './reading';
 import { SubjectOfferRows } from './rows';
-import { OfferCaptureLabel, OfferObservedRevision } from './terms';
+import { OfferCaptureLabel, OfferObservedRevision, OfferPriceSummary } from './terms';
 
 /** Selection order is the reader's deliberate order, independent from the unchanged native row order. */
 function SelectionSummary({
@@ -36,26 +33,7 @@ function SelectionSummary({
           <p className="whitespace-pre-wrap break-words font-medium">{offer.title}</p>
           <OfferObservedRevision offer={offer} locale={locale} />
           <OfferCaptureLabel label={labels.get(subjectOfferKey(offer))} locale={locale} />
-          <p className="text-sm tabular-nums">
-            {formatMinorAmount(locale, offer.currency, offer.unitAmountMinor, offer.moneyUnit) ??
-              m.subject_purchase_price_unknown({}, { locale })}
-            {offer.taxBehavior === 'exclusive' ? ` · ${m.commerce_before_tax({}, { locale })}` : ''}
-          </p>
-          <CapturedOfferReferences offer={readableSubjectOffer(offer)} locale={locale} />
-          <Button
-            type="button"
-            variant="outline"
-            className="h-auto min-h-7 max-w-full whitespace-normal text-start"
-            aria-label={m.subject_choice_inspect_label(
-              { title: offer.title, id: offer.id, revision: offer.revision },
-              { locale },
-            )}
-            aria-expanded={reading.inspected(offer)}
-            aria-controls={reading.inspected(offer) ? reading.id : undefined}
-            onClick={(event) => reading.inspect(offer, event.currentTarget)}
-          >
-            {m.subject_choice_inspect({}, { locale })}
-          </Button>
+          <OfferPriceSummary offer={offer} locale={locale} />
           <Button
             type="button"
             variant="outline"
@@ -81,38 +59,41 @@ function ChoiceControls({
   labels: ReadonlyMap<string, CaptureLabel>;
 }) {
   const count = reading.operands.length;
+  const comparing = reading.mode?.kind === 'compare';
   return (
     <section
       aria-label={m.subject_choice_selection_heading({}, { locale })}
       className="min-w-0 space-y-4 border-t border-border pt-4"
     >
-      <h3 className="font-semibold">{m.subject_choice_selection_heading({}, { locale })}</h3>
-      <p role="status" aria-live="polite" aria-atomic="true" className="text-sm">
-        {count === 1 ? m.subject_choice_selection_one({}, { locale }) : m.subject_choice_selection_two({}, { locale })}
-      </p>
-      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-        {m.subject_choice_selection_meaning({}, { locale })}
-      </p>
+      {!comparing && (
+        <p role="status" aria-live="polite" aria-atomic="true" className="text-sm">
+          {count === 1
+            ? m.subject_choice_selection_one({}, { locale })
+            : m.subject_choice_selection_two({}, { locale })}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
           variant="outline"
           className="h-auto min-h-11 max-w-full whitespace-normal text-start sm:min-h-9"
           disabled={count !== 2}
-          aria-expanded={reading.mode?.kind === 'compare'}
-          aria-controls={reading.mode?.kind === 'compare' ? reading.id : undefined}
-          onClick={(event) => reading.compare(event.currentTarget)}
+          aria-expanded={comparing}
+          aria-controls={comparing ? reading.id : undefined}
+          onClick={(event) => (comparing ? reading.close() : reading.compare(event.currentTarget))}
         >
-          {m.subject_choice_compare({}, { locale })}
+          {comparing ? m.subject_choice_edit({}, { locale }) : m.subject_choice_compare({}, { locale })}
         </Button>
         <Button type="button" variant="outline" onClick={reading.clear}>
           {m.subject_choice_clear({}, { locale })}
         </Button>
       </div>
-      <SelectionSummary reading={reading} locale={locale} labels={labels} />
-      <p className="max-w-prose text-sm leading-relaxed text-muted-foreground">
-        {m.subject_choice_edit_meaning({}, { locale })}
-      </p>
+      {!comparing && (
+        <>
+          <SelectionSummary reading={reading} locale={locale} labels={labels} />
+          <p className="max-w-prose text-sm text-muted-foreground">{m.subject_choice_current_page({}, { locale })}</p>
+        </>
+      )}
     </section>
   );
 }
@@ -137,6 +118,11 @@ export function SubjectOfferChoice({
     localizeHref(`/offers/${encodeURIComponent(offer.id)}`, { locale });
   return (
     <div className="min-w-0 space-y-5" data-subject-offer-choice="">
+      {labels.size > 1 && (
+        <p className="max-w-prose text-sm text-muted-foreground">
+          {m.subject_choice_capture_labels_meaning({}, { locale })}
+        </p>
+      )}
       <SubjectOfferRows
         offers={page.offers}
         locale={locale}
@@ -153,13 +139,6 @@ export function SubjectOfferChoice({
         destination={destination}
       />
       <SubjectOfferComparison reading={reading} locale={locale} labels={labels} destination={destination} />
-      <NativeDisclosure label={m.subject_choice_jump_terms({}, { locale })}>
-        <div className="max-w-prose space-y-2 leading-relaxed text-muted-foreground">
-          <p>{m.subject_choice_capture_labels_meaning({}, { locale })}</p>
-          <p>{m.subject_choice_no_access({}, { locale })}</p>
-          {page.offers.length > 1 && <p>{m.subject_choice_current_page({}, { locale })}</p>}
-        </div>
-      </NativeDisclosure>
     </div>
   );
 }

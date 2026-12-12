@@ -52,6 +52,8 @@ export const AcrossMidnight: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const evidence = within(await canvas.findByRole('region', { name: m.rwproofreturn_evidence() }));
+    await expect(canvas.getByText(proof.description)).toBeVisible();
+    await expect(canvas.getByText(m.rwproofreturn_version({ version: String(proof.version) }))).toBeVisible();
     await expect(evidence.getAllByRole('list', { name: /UTC/ })).toHaveLength(2);
     await expect(evidence.getAllByText(reference)).toHaveLength(3);
     await expect(evidence.getByText('00:06:14.129')).toBeVisible();

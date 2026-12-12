@@ -15,7 +15,7 @@ export function CopyTextReader({
   expandLabel,
   collapseLabel,
 }: {
-  label: string;
+  label?: string;
   value: string;
   expandLabel: string;
   collapseLabel: string;
@@ -38,10 +38,15 @@ export function CopyTextReader({
     return () => observer.disconnect();
   }, [expanded, value]);
   return (
-    <div role="group" aria-labelledby={`${id}-label`} className="min-w-0 max-w-full text-sm text-muted-foreground">
-      <p id={`${id}-label`} className="font-medium text-foreground">
-        {label}
-      </p>
+    <div
+      {...(label ? { role: 'group', 'aria-labelledby': `${id}-label` } : {})}
+      className="min-w-0 max-w-full text-sm text-muted-foreground"
+    >
+      {label ? (
+        <p id={`${id}-label`} className="font-medium text-foreground">
+          {label}
+        </p>
+      ) : null}
       <p
         ref={text}
         id={id}

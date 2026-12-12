@@ -25,6 +25,10 @@ async function buildStylesheet() {
   throw new Error('Vite did not produce the UI stylesheet');
 }
 
+export function uiStylesheet() {
+  return (stylesheet ??= buildStylesheet());
+}
+
 export type ContrastSample = {
   label: string;
   surface: string;
@@ -34,7 +38,7 @@ export type ContrastSample = {
 };
 
 export async function inspectThemeColors(samples: ContrastSample[], variables: string[] = []) {
-  const css = await (stylesheet ??= buildStylesheet());
+  const css = await uiStylesheet();
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: 80, height: Math.max(40, 32 * samples.length) } });

@@ -1,7 +1,7 @@
-import { createRequire } from 'node:module';
+import { chooseSelect, selectOptions, selectTrigger } from './support/select';
+import { mountDiscovery } from './support/discovery-dom';
 import { expect, test } from 'bun:test';
 import { act, createElement, Fragment } from 'react';
-import type { Root } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import type { FilterDocument } from '@rezics/filter';
@@ -19,67 +19,40 @@ import { m } from '../src/paraglide/messages.js';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 async function mounted(
-  run: (
-    host: HTMLElement,
-    render: (element: React.ReactNode) => Promise<void>,
-    change: (element: HTMLSelectElement | HTMLInputElement, value: string) => Promise<void>,
-  ) => Promise<void>,
+  run: (host: HTMLElement, render: (element: React.ReactNode) => Promise<void>) => Promise<void>,
 ) {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: 'https://site.test/en/search' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Event: window.Event,
-    IS_REACT_ACT_ENVIRONMENT: true,
-    requestAnimationFrame: (callback: FrameRequestCallback) => window.requestAnimationFrame(callback),
-    cancelAnimationFrame: (id: number) => window.cancelAnimationFrame(id),
-  };
-  const originals = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   const locale = getLocale();
-  let root: Root | undefined;
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const { host, root, close } = await mountDiscovery('/en/search');
   try {
-    const { createRoot } = await import('react-dom/client');
-    const host = window.document.createElement('div');
-    window.document.body.append(host);
-    root = createRoot(host as unknown as HTMLElement);
-    await run(
-      host as unknown as HTMLElement,
-      async (element) => {
-        await act(async () => root!.render(element));
-      },
-      async (element, value) => {
-        await act(async () => {
-          const prototype =
-            element.tagName === 'SELECT' ? window.HTMLSelectElement.prototype : window.HTMLInputElement.prototype;
-          Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(element, value);
-          element.dispatchEvent(new window.Event(element.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true }));
-        });
-      },
-    );
+    await run(host, async (element) => {
+      await act(async () => root.render(element));
+    });
   } finally {
-    if (root) await act(async () => root!.unmount());
     setLocale(locale, { reload: false });
-    for (const [key, descriptor] of originals) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
-    await window.happyDOM.close();
+    await close();
   }
 }
+
+const preset = 'anime/before-2000';
+async function choosePreset(picker: HTMLElement, locale: 'ja' | 'en') {
+  const query = picker.querySelector<HTMLInputElement>('input[id$="-query"]')!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(query, preset);
+    query.dispatchEvent(new window.Event('input', { bubbles: true }));
+  });
+  const trigger = selectTrigger(picker);
+  const label = `${bundledRelease.filters![preset]!.labels[locale]} (${preset})`;
+  const choice = (await selectOptions(trigger)).find((option) => option.textContent === label);
+  expect(choice?.lang).toBe(locale);
+  await chooseSelect(trigger, label);
+}
+
 const click = (button: HTMLButtonElement) => act(async () => button.click());
 const button = (host: HTMLElement, text: string) =>
   Array.from(host.querySelectorAll('button')).find((node) => node.textContent === text)!;
 
 test('choose a native released name, inspect, combine, deliberately apply and reopen the authored reference', async () => {
-  await mounted(async (host, render, change) => {
+  await mounted(async (host, render) => {
     const locale = 'ja';
     expect(getLocale()).toBe('en'); // The explicit surface locale may differ from the ambient route.
     const options = { locale };
@@ -123,11 +96,8 @@ test('choose a native released name, inspect, combine, deliberately apply and re
       );
     await draw();
     const picker = host.querySelector<HTMLElement>('[data-condition-saved-filter]')!;
-    const select = picker.querySelector('select')!;
-    const nativeName = bundledRelease.filters!['anime/before-2000']!.labels.ja!;
-    const option = Array.from(select.options).find((item) => item.textContent?.includes(nativeName))!;
-    expect(option.lang).toBe('ja');
-    await change(select, option.value);
+    const nativeName = bundledRelease.filters![preset]!.labels.ja!;
+    await choosePreset(picker, locale);
     expect(draft).toEqual({ and: [ordinary] });
     await click(button(picker, m.condition_preset_inspect({}, options)));
     expect(picker.textContent).toContain('1999');
@@ -135,7 +105,7 @@ test('choose a native released name, inspect, combine, deliberately apply and re
     expect(picker.querySelector('[role="region"] [lang="ja"]')).not.toBeNull();
     await click(button(picker, m.condition_preset_close({}, options)));
     await click(button(picker, m.condition_saved_filter_add({}, options)));
-    expect(draft).toEqual({ and: [ordinary, { saved: option.value }] });
+    expect(draft).toEqual({ and: [ordinary, { saved: preset }] });
     expect(applied.condition).toBeUndefined();
     expect(conditionAdmission(metadata)(draft, applied)).toEqual([]);
     await click(button(host, 'Apply'));
@@ -154,7 +124,7 @@ test('choose a native released name, inspect, combine, deliberately apply and re
   });
 });
 
-test('duplicate names, missing labels, finite windows and invalid current definitions keep their exact identities', () => {
+test('duplicate names, missing labels, finite windows and invalid current definitions keep their exact identities', async () => {
   const type: FilterDocument = { type: { in: ['schema:Movie'] } };
   const metadata = conditionMetadata(bundledRelease);
   metadata.filters = Object.fromEntries(
@@ -165,22 +135,29 @@ test('duplicate names, missing labels, finite windows and invalid current defini
   metadata.filters['nested'] = { filter: { saved: 'preset/0' } };
   metadata.filters['obsolete'] = { filter: { type: { in: ['retired:Type'] } } };
   const catalogue = conditionPresetCatalogue(metadata, 'ja');
-  expect(catalogue.window('', 0).choices).toHaveLength(PRESET_WINDOW);
-  expect(catalogue.window('', 1).choices[0]!.id).toBe('preset/12');
   expect(catalogue.window('preset/29', 0).choices.map(({ id }) => id)).toEqual(['preset/29']);
   expect(catalogue.name('unnamed').text).toBe('unnamed');
-  const html = renderToStaticMarkup(
-    createElement(ConditionSavedFilter, {
-      catalogue,
-      owner: {},
-      locale: 'ja',
-      canSelect: () => true,
-      onSelect: () => true,
-    }),
-  );
-  expect(html).toContain('lang="en">Shared name (preset/0)');
-  expect(html).toContain('Shared name (preset/1)');
-  expect([...html.matchAll(/<option /g)]).toHaveLength(PRESET_WINDOW + 1);
+  await mounted(async (host, render) => {
+    await render(
+      createElement(ConditionSavedFilter, {
+        catalogue,
+        owner: {},
+        locale: 'ja',
+        canSelect: () => true,
+        onSelect: () => true,
+      }),
+    );
+    const choices = await selectOptions(selectTrigger(host));
+    expect(choices).toHaveLength(PRESET_WINDOW + 1);
+    for (const id of ['preset/0', 'preset/1']) {
+      expect(choices.find((option) => option.textContent === `Shared name (${id})`)?.lang).toBe('en');
+    }
+    await click(button(host, m.condition_preset_next({}, { locale: 'ja' })));
+    const following = (await selectOptions(selectTrigger(host))).map((option) => option.textContent);
+    expect(following).toHaveLength(PRESET_WINDOW + 1);
+    expect(following).toContain(`Shared name (preset/${PRESET_WINDOW})`);
+    expect(following).not.toContain('Shared name (preset/0)');
+  });
   for (const id of ['missing', 'cycle', 'nested', 'obsolete']) expect(catalogue.preview(id)).toBeUndefined();
   const malformed = conditionMetadata({ ...bundledRelease, filters: { malformed: { filter: { and: [] } } } });
   expect(conditionPresetCatalogue(malformed, 'en').preview('malformed')).toBeUndefined();
@@ -206,7 +183,7 @@ test('duplicate names, missing labels, finite windows and invalid current defini
 });
 
 test('equivalent rerenders retain inspection and focus; reader, request, locale, document and release replacement retire them', async () => {
-  await mounted(async (host, render, change) => {
+  await mounted(async (host, render) => {
     setLocale('en', { reload: false });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
@@ -280,10 +257,10 @@ test('equivalent rerenders retain inspection and focus; reader, request, locale,
       });
       expect(host.querySelector('[role="region"]')).toBeNull();
       // A replacement is staged even when its label is available; it never silently repairs the authored ID.
-      const picker = host.querySelector('[data-condition-saved-filter]')!;
-      await change(picker.querySelector('select')!, 'anime/before-2000');
+      const picker = host.querySelector<HTMLElement>('[data-condition-saved-filter]')!;
+      await choosePreset(picker, 'en');
       expect(value).toEqual({ and: [{ saved: 'anime/all' }] });
-      const replace = button(picker as HTMLElement, m.condition_preset_replace());
+      const replace = button(picker, m.condition_preset_replace());
       replace.focus();
       await click(replace);
       expect(value).toEqual({ and: [{ saved: 'anime/before-2000' }] });

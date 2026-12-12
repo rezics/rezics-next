@@ -60,7 +60,7 @@ type MembershipFocus = {
   cancel: () => void;
 };
 
-/** Membership changes affect participation; following always addresses the carrying Space separately. */
+/** Joining and following the same Realm are independent choices. */
 export function RealmMembership({
   realm,
   returnTo,
@@ -545,7 +545,9 @@ function NativeMembership({
           key={`${lifetime?.admission.readId}:${observationVersion}:${caller.revision}`}
           source={guide}
           initiallyOpen={
-            completed?.receipt.action === 'join' && completed.receipt.membership === 'member' && completed.receipt.current()
+            completed?.receipt.action === 'join' &&
+            completed.receipt.membership === 'member' &&
+            completed.receipt.current()
           }
           current={guideCurrent}
           checkMembership={onCheckMembership}

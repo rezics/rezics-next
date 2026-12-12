@@ -264,7 +264,7 @@ test('relation headings apply the supplied title language only to a single named
   const grouped = { ...relationDocument, content: [named, ...relationDocument.content.slice(1)] };
   for (const ok of [true, false]) {
     expect(html(single, ok)).toMatch(/<h2 id="sequels-title" lang="ja"[^>]*>続編<\/h2>/);
-    expect(html(grouped, ok)).toMatch(/<h2 id="sequels-title" class="[^"]+">Relations<\/h2>/);
+    expect(html(grouped, ok)).toMatch(/<h2 id="sequels-title"[^>]*>Relations<\/h2>/);
   }
 });
 

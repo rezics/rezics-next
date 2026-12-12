@@ -338,10 +338,13 @@ display preference, defaults to pinned when absent, and stays unchanged when typ
 chapter navigation and display controls use larger targets on narrow screens. Unpinned navigation shows full neighbour
 titles; pinned navigation keeps their full accessible names. The pinned checkpoint panel stays below the app header
 so Save is reachable mid-chapter; unpinning lets it scroll away. When the checkpoint is pinned, the shared Outline
-and References tools remain in the chapter flow instead of pinning behind it. Saved-position review and Clear sit in a disclosure. Progress extensions follow the body and fail independently.
+and References tools remain in the chapter flow instead of pinning behind it. **Saved position** contains
+the chapter title and Clear. The same title describes **Continue reading**. A pending, uncertain or conflicting action shows the original
+request and the last observed position together. A confirmed save or clear announces its result once.
+Progress extensions follow the body and fail independently.
 
-The reading header shows the publication, its path and the exact chapter title. With more than two ancestors,
-keep the root and nearest parent visible and disclose the intervening links in order. Contents opens the originating
+The reading header groups the publication and path above the exact chapter title. An identical title appears once.
+With more than two ancestors, keep the root and nearest parent visible and disclose the intervening links in order. Contents opens the originating
 window with its selected occurrence. All contents opens the publication root with the same language preference.
 The toolbar supplies a canonical Contents link when the host has a destination. The footer action uses the reader's
 retained position. Both preserve keyboard return to the selected row. Branch expansion stays local to the outline.
@@ -532,9 +535,9 @@ Decision: the Subject catalogue chooser retains eight observed predecessor coord
 coordinates in the existing route owner, scoped to Subject, locale and viewer/session. Each cursor is at most
 4,096 characters. Only successful explicit More traversal creates a predecessor; sparse pages count as pages.
 Back/Forward can revisit retained coordinates; direct/evicted positions never invent Previous. First page clears
-the frontier after fresh admission. Failed reads retain their exact URL for Retry; restart omits only the chooser
-cursor. Selected publications carry an explicit `catalogueReturn=1` and optional `catalogueCursor`, independently
-of chapter/contents return operands, so ordinary and modified links can return to that same position through one
+the frontier after fresh admission. Failed reads retain their exact URL for Retry. Later pages also offer a
+restart that omits only the chooser cursor. Selected publications carry an explicit `catalogueReturn=1`
+and optional `catalogueCursor` independently of chapter/contents return operands, so ordinary and modified links can return to that same position through one
 fresh native discovery read. The marker also distinguishes an admitted first-page origin from a direct Book link.
 Chooser memory survives selecting a publication and returning within the Book route, but session/viewer, locale,
 Subject replacement, pagehide or leaving that route retires it and pending focus. No catalogue rows, bodies or
@@ -550,8 +553,9 @@ deduplication. Empty and duplicate-only pages advance the supplied continuation 
 visible rows. Collapse retains the branch's records, window, continuation and failure. Each initial expansion or
 frontier Retry makes one bounded source read. Retry retains the exact cursor, selection and locale. A failed branch
 keeps its visible rows and the chapter and checkpoint active. Keyboard pagination focuses the first new row or the
-requesting branch's recovery control while the requester still owns focus. Pointer pagination scrolls a replacement
-window into view while preserving focus.
+requesting branch's recovery control while the requester still owns focus. Populated single-page branches keep
+the end marker for assistive technology and keyboard focus. Paged branches show it at the end of the
+continuation. Pointer pagination scrolls a replacement window into view while preserving focus.
 
 The route-owned contents visit retains revealed rows, branch expansion, first-reveal occurrence origins and cursor
 operands, using O(revealed rows + explicitly opened branches) memory. Mounted outline rows scale with the visible
@@ -604,7 +608,7 @@ translation in [hosted-book-reader-fixtures.ts](../../stories/book/reader/hosted
 | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Publication heading, breadcrumbs, chapter outline, Contents, reading column, chapter find, reading display, reading-position indicator and neighbors | `ChapterReadingTools` shows the long chapter and its host controls. `ExactChapter` shows a distinct long multilingual chapter and display changes. `NestedContents`, `SparseContinuation`, `FailedPageRecovery`, `MovedOccurrence` and `UnavailableNavigation` exercise signed-out and unavailable navigation.                      |
 | Document headings, concealed text, links, wide content and original-language text                                                                    | The first chapter supplies the outline, spoiler and link examples. The harbor and night chapters supply the table, long prose and code examples in the same renderer. `IndependentToolRecovery` starts with the short first chapter and switches to a separately hashed short French body.                                          |
-| Reading language, account and device passage bookmarks, saved position, discussion action and progress review                                        | `ChapterReadingTools` mounts the installed Reader controls and keeps drafts through close and reopen. `SavedContinue` opens and closes the saved-position panel while retaining its exact link. `IndependentToolRecovery` shows a retained, withheld checkpoint and recovers a failed language list without disturbing the chapter. |
+| Reading language, account and device passage bookmarks, saved position, discussion action and progress review                                        | `ChapterReadingTools` mounts the installed Reader controls and keeps drafts through close and reopen. `SavedContinue` opens and closes the saved-position panel and follows its link to the exact repeated chapter. `IndependentToolRecovery` shows a retained, withheld checkpoint and recovers a failed language list without disturbing the chapter. |
 | Device download inventory                                                                                                                            | `DownloadedChapterRecovery` mounts the ordinary inventory against the installed host bridge interface with an original exact chapter. An unavailable list recovers on reopen. The ordinary browser Reader omits the inventory when `bridgeForNativeHost()` returns no bridge.                                                       |
 
 The Reader's title and context contract is `BookChapterPage` in [source.ts](../../../../../packages/reader/src/source.ts).

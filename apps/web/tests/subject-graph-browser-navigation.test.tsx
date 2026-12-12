@@ -848,7 +848,7 @@ test('a sparse native branch stays explicit and retries its exact cursor before 
   };
   try {
     await ui.show(h(ui.GraphBrowserPage, { id: anchor, locale: 'en', initial, transport }));
-    expect(ui.host.textContent).toContain('The branches below still have native pages to explore.');
+    expect(ui.host.textContent).toContain('No connections on this page. Try another branch.');
     const continuation = [...ui.host.querySelectorAll<HTMLButtonElement>('button')].find((button) =>
       button.textContent?.includes('Continue this branch'),
     )!;

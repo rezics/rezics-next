@@ -6,13 +6,12 @@ cursors, appeals, resolved cases, decision history or Global catalogue reports.
 
 ## Bound and exclusions
 
-`workbenchLoadedReports` keeps pending board `Report` records from the private workbench read, capped at twenty.
-WorkbenchCase public fields stay the triage projection; selection binds the original private `Report` including
-`revisionId` and `resolvedAt`. Catalogue and appeal projections stay compatible and contribute no selectable rows.
+The controller keeps the first twenty reports in native order. Only pending reports with unambiguous IDs are
+selectable. An ineligible row retains its position so the result numbers match the list. The confirmation shows
+the publication place and the selected IDs in execution order, even when the reviewer selected them out of order.
 
 Individually labelled row checkboxes, select-loaded, clear, a selected count, review, cancel and confirm compose the
-existing `createReportsBulkAction` and `ReportsBulkControls`. Confirm names the board and the selected report IDs from
-admitted native queue data. Command authority is never inferred from the rendered checkbox.
+existing `createReportsBulkAction` and `ReportsBulkControls`. Each command requires current authorization.
 
 ## Native dismissal and recovery
 

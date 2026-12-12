@@ -439,7 +439,7 @@ function FullScreenCoverViewer() {
         src={() =>
           `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 180"><rect width="120" height="180" fill="#36516a"/></svg>')}`
         }
-        labels={{ title: 'Cover viewer', via: 'via', close: 'Close cover' }}
+        labels={{ title: 'Cover viewer', via: 'via', close: 'Close cover', unavailable: 'Image unavailable' }}
         open={open}
         onOpenChange={setOpen}
       />

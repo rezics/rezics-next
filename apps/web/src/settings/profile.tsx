@@ -38,6 +38,12 @@ function profileError(scope: ProfileScope, failure: ProfileEditorState['failure'
   return activity ? m.settings_public_activity_unavailable() : m.settings_profile_save_unavailable();
 }
 
+function profileRecovery(state: ProfileEditorState, scope: ProfileScope) {
+  if (state.readStatus === 'failed' || state.phase === 'unavailable' || state.readAuthority === 'denied')
+    return 'read';
+  return state.scope === scope && ['uncertain', 'refused', 'review'].includes(state.phase) ? 'save' : null;
+}
+
 export function ProfileFeedback({
   editor,
   scope,
@@ -57,8 +63,8 @@ export function ProfileFeedback({
   const canRead = readable ?? writable;
   const busy = state.phase === 'saving' || state.phase === 'reloading';
   const denied = state.readAuthority === 'denied';
-  const unavailable = state.readStatus === 'failed' || state.phase === 'unavailable' || denied;
-  const failed = ['uncertain', 'refused', 'review'].includes(state.phase) && state.scope === scope;
+  const recovery = profileRecovery(state, scope);
+  const unavailable = recovery === 'read';
   const uncertainScope = state.attempt?.scope ?? state.scope;
   const commandWaitLabel = state.attempt
     ? uncertainScope === 'views'
@@ -72,7 +78,11 @@ export function ProfileFeedback({
   return (
     <div className="space-y-3">
       {state.phase === 'loading' ? <p role="status">{m.settings_profile_loading()}</p> : null}
-      {state.phase === 'saving' && state.scope === scope ? <p role="status">{m.settings_saving()}</p> : null}
+      {state.phase === 'saving' && state.scope === scope ? (
+        <p role="status" className={scope === 'profile' ? 'sr-only' : undefined}>
+          {m.settings_saving()}
+        </p>
+      ) : null}
       {state.phase === 'reloading' ? (
         <p role="status">
           {state.readStatus === 'confirming' ? m.settings_profile_confirming() : m.settings_profile_checking()}
@@ -89,7 +99,7 @@ export function ProfileFeedback({
           {m.settings_profile_reload_current()}: {m.settings_retry_wait()}
         </p>
       ) : null}
-      {unavailable || failed ? (
+      {recovery ? (
         <Alert
           variant="destructive"
           data-response-status={state.failure?.status}
@@ -127,7 +137,7 @@ export function ProfileFeedback({
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-auto max-w-full whitespace-normal break-words min-h-7"
+                  className="h-auto min-h-11 max-w-full whitespace-normal break-words"
                   disabled={!writable || busy || commandWaiting}
                   onClick={() => void editor.retry()}
                 >
@@ -137,7 +147,7 @@ export function ProfileFeedback({
               <Button
                 type="button"
                 variant="outline"
-                className="h-auto max-w-full whitespace-normal break-words min-h-7"
+                className="h-auto min-h-11 max-w-full whitespace-normal break-words"
                 disabled={!canRead || busy || readWaiting}
                 onClick={() => void editor.reload()}
               >
@@ -147,7 +157,7 @@ export function ProfileFeedback({
                 <Button
                   type="button"
                   variant="outline"
-                  className="h-auto max-w-full whitespace-normal break-words min-h-7"
+                  className="h-auto min-h-11 max-w-full whitespace-normal break-words"
                   disabled={!writable || busy || denied}
                   onClick={() => editor.review()}
                 >
@@ -158,11 +168,11 @@ export function ProfileFeedback({
           </AlertDescription>
         </Alert>
       ) : null}
-      {showReaderReload && canRead && !writable && !unavailable && !failed ? (
+      {showReaderReload && canRead && !writable && !recovery ? (
         <Button
           type="button"
           variant="outline"
-          className="h-auto max-w-full whitespace-normal break-words min-h-7"
+          className="h-auto min-h-11 max-w-full whitespace-normal break-words"
           disabled={busy || readWaiting}
           onClick={() => void editor.reload()}
         >
@@ -347,6 +357,7 @@ export function ProfileCard({
                     <FieldLabel htmlFor={`${ids}-displayName`}>{m.settings_profile_display_name()}</FieldLabel>
                     <Input
                       id={`${ids}-displayName`}
+                      className="min-h-11"
                       ref={(control) => {
                         controls.current.displayName = control;
                       }}
@@ -445,27 +456,31 @@ export function ProfileCard({
                     ? m.settings_profile_unsaved()
                     : null}
                 </div>
-                <p className="max-w-prose text-muted-foreground">{m.settings_profile_save_help()}</p>
+                {!closed && !changed && !state.attempt && !busy ? (
+                  <p className="max-w-prose text-muted-foreground">{m.settings_profile_save_help()}</p>
+                ) : null}
               </div>
               <div className="flex min-w-0 flex-wrap gap-2">
                 <Button
                   type="submit"
-                  className="h-auto min-h-9 max-w-full whitespace-normal break-words"
+                  className="h-auto min-h-11 max-w-full whitespace-normal break-words"
                   disabled={closed || busy || uploading || !!state.attempt || commandWaiting || !canSubmitPatch}
                 >
                   {state.phase === 'saving' && state.scope === 'profile'
                     ? m.settings_saving()
                     : m.settings_profile_save()}
                 </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-auto min-h-9 max-w-full whitespace-normal break-words"
-                  disabled={!canRead || busy || readWaiting}
-                  onClick={() => void editor.reload()}
-                >
-                  {m.settings_profile_reload_current()}
-                </Button>
+                {!profileRecovery(state, 'profile') ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-auto min-h-11 max-w-full whitespace-normal break-words"
+                    disabled={!canRead || busy || readWaiting}
+                    onClick={() => void editor.reload()}
+                  >
+                    {m.settings_profile_reload_current()}
+                  </Button>
+                ) : null}
               </div>
             </FormActions>
           </form>

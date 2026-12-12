@@ -52,12 +52,15 @@ export function DiscussionRows({
               className="gap-1.5 text-[13px]"
               size="sm"
             />
-            {thread.question ? <ConversationKind kind="discussion" question /> : null}
-            {status ? <QuestionStatus status={status} /> : null}
+            {status ? (
+              <QuestionStatus status={status} />
+            ) : thread.question ? (
+              <ConversationKind kind="discussion" question />
+            ) : null}
           </>
         }
         preview={
-          thread.excerpt ? (
+          thread.excerpt && thread.excerpt.trim() !== thread.title?.trim() ? (
             <p className="line-clamp-2 text-sm leading-5 text-muted-foreground sm:line-clamp-1">{thread.excerpt}</p>
           ) : undefined
         }

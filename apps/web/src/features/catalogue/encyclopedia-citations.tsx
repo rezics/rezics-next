@@ -8,9 +8,7 @@ export function EncyclopediaCitations(selection: EncyclopediaSelection) {
     <EncyclopediaTasks<Extract<CitationReading, { state: 'ready' }>>
       selection={selection}
       headingText={m.gapnewcomer_title({}, options)}
-      scope={m.gapnewcomer_scope({}, options)}
       action={m.gapnewcomer_check({}, options)}
-      guide={{ when: (result) => result.tasks.length > 0, text: m.gapnewcomer_guide({}, options) }}
       read={readCitationTasks}
     >
       {(result) => (

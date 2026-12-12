@@ -16,7 +16,6 @@ import {
   parseCharacterCorrectionUrl,
 } from '../src/features/catalogue/character-correction-visit';
 import {
-  characterUuid,
   isCurrentCharacterRead,
   readCharacterProfile,
 } from '../src/features/catalogue/character-profile';
@@ -36,7 +35,6 @@ test('Character correction address and native read retain exact Context and Real
   expect(parseCharacterCorrectionUrl(`?context=${contextA}&realm=${realmA}&work=${workId}`).ok).toBe(true);
   expect(parseCharacterCorrectionUrl(`?context=${contextA}&context=${realmA}&realm=${realmA}`).ok).toBe(false);
   expect(parseCharacterCorrectionUrl(`?realm=${realmA}`).ok).toBe(true);
-  expect(characterUuid.test(characterProfileId)).toBe(true);
   expect(characterAddress({ id: characterProfileId, work: workId, context: contextA, realm: realmA })).toEqual({
     id: characterProfileId,
     work: workId,

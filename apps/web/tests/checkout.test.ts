@@ -8,6 +8,9 @@ import AxeBuilder from '@axe-core/playwright';
 import { chromium, type Browser, type Page } from 'playwright';
 import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
 import { slug } from '@rezics/definitions/slug';
+import { fixedEditionTerms } from '../src/kernel/fake/entitlements';
+import { recordedStripeUnit } from '../src/kernel/fake/creator-offers';
+import { m } from '../src/paraglide/messages.js';
 
 const app = join(import.meta.dir, '..');
 const timeout = 300_000;
@@ -108,6 +111,10 @@ const orderWithoutSubject = id(14);
 const offer: OfferRead = {
   offer: {
     revision: 3,
+    moneyUnit: recordedStripeUnit,
+    taxBehavior: 'exclusive',
+    contentEdition: { ...fixedEditionTerms, targetSubjectId: id(90) },
+    contentPost: null,
     id: id(1),
     targetSubjectId: id(90),
     subject: summaryOf('en', bookCover),
@@ -124,6 +131,16 @@ function order(n: number, settlement: OrderRead['order']['settlement'] = 'pendin
       offerId,
       title: offer.offer.title,
       targetSubjectId: id(90),
+      currency: offer.offer.currency,
+      unitAmountMinor: offer.offer.unitAmountMinor,
+      taxCode: 'txcd_10302000',
+      amountTaxMinor: null,
+      recordedCharge: null,
+      recordedPresentment: null,
+      moneyUnit: offer.offer.moneyUnit,
+      taxBehavior: offer.offer.taxBehavior,
+      contentEdition: offer.offer.contentEdition,
+      contentPost: offer.offer.contentPost,
       subject: summaryOf('en', bookCover),
       settlement,
       checkoutUrl: settlement === 'failed' ? null : stripe,
@@ -455,7 +472,6 @@ async function eventually(check: () => boolean) {
   expect(check()).toBe(true);
 }
 
-// Add anonymous offer loading and locale currency formatting to turn this into test(...).
 test(
   "an offer page shows its title and price in the visitor's locale",
   async () => {
@@ -480,7 +496,6 @@ test(
   timeout,
 );
 
-// Add the CSRF-protected order start route and Stripe redirect to turn this into test(...).
 test(
   "a signed-in buyer starts checkout and is sent to Stripe's checkout URL",
   async () => {
@@ -513,7 +528,6 @@ test(
   timeout,
 );
 
-// Send anonymous buyers through sign-in with an offer return_to to turn this into test(...).
 test(
   'a signed-out visitor is sent to sign in and back to the offer',
   async () => {
@@ -556,7 +570,6 @@ test(
   timeout,
 );
 
-// Refuse delisted offers and handle a start-time 409 to turn this into test(...).
 test(
   'a delisted offer says it is unavailable and starts nothing',
   async () => {
@@ -639,7 +652,6 @@ test(
   timeout,
 );
 
-// Add locale-preserving order returns and poll pending settlement to turn this into test(...).
 test(
   'the return page shows a paid order and rechecks a pending one until it settles',
   async () => {
@@ -684,7 +696,6 @@ test(
   timeout,
 );
 
-// Add the canceled return note and link to its offer to turn this into test(...).
 test(
   'a canceled checkout returns to the offer with a note',
   async () => {
@@ -709,7 +720,6 @@ test(
   timeout,
 );
 
-// Map the buyer-scoped kernel 404 to the site's not-found page to turn this into test(...).
 test(
   "another person's order is not found",
   async () => {
@@ -739,7 +749,7 @@ const subjectPath = (locale: string) => `/${locale}/subjects/${id(90)}/${slug(bo
 test(
   "an offer page draws the subject it sells through Cover with its title in the visitor's language and links to the subject's page",
   async () => {
-    for (const locale of ['en', 'de', 'ja']) {
+    for (const locale of ['en', 'de', 'ja'] as const) {
       calls.length = 0;
       const page = await open(`/${locale}/offers/${id(1)}`);
       try {
@@ -753,11 +763,12 @@ test(
         expect(avif).toMatch(new RegExp(`/media/${coverMedia}/avif-\\d+ `));
         expect(webp).toMatch(new RegExp(`/media/${coverMedia}/webp-\\d+ `));
         expect(await page.locator('main picture img').count()).toBe(1);
-        const link = page.getByRole('link', { name: bookLabels[locale]!, exact: true });
+        const link = page.getByRole('link', { name: m.order_open_subject({}, { locale }), exact: true });
         expect(await link.count()).toBe(1);
         expect(await link.getAttribute('href')).toBe(subjectPath(locale));
-        // The link's name is its label alone: the cover inside it is a decorative repeat.
-        expect(await link.locator('img').getAttribute('alt')).toBe('');
+        expect(await page.locator('main a picture').count()).toBe(0);
+        expect(await page.locator('main picture img').getAttribute('alt')).toBe('');
+        expect(await page.locator('main').innerText()).toContain('Star Press');
         const reads = calls.filter((call) => call.method === 'GET' && call.path === `/v1/offers/${id(1)}`);
         expect(reads).toHaveLength(1);
         expect(reads[0]!.languages).toBe(locale);
@@ -849,8 +860,10 @@ test(
         expect(await sources.nth(0).getAttribute('srcset')).toMatch(new RegExp(`/media/${coverMedia}/avif-\\d+ `));
         expect(await sources.nth(1).getAttribute('srcset')).toMatch(new RegExp(`/media/${coverMedia}/webp-\\d+ `));
         expect(await page.locator('main picture img').count()).toBe(1);
-        const link = page.getByRole('link', { name: bookLabels[locale]!, exact: true });
+        const link = page.getByRole('link', { name: m.order_open_subject({}, { locale }), exact: true });
         expect(await link.getAttribute('href')).toBe(subjectPath(locale));
+        expect(await page.locator('main a picture').count()).toBe(0);
+        expect(await page.locator('main').innerText()).toContain('Star Press');
         expect(reads(n)[0]!.languages).toBe(locale);
         expect(reads(n)[0]!.authorization).toBe(`Bearer ${auth.access}`);
         if (n === 11) {

@@ -216,9 +216,8 @@ test('real mixed row retains cover/count, actual curator/member links and honest
 });
 
 test('mounted Search uses one aggregate read, native command results and terminal reader/source lifetimes without changing the visit', async () => {
-  const { window, host, root, client, close } = await mountDiscovery(
-    '/en/search?q=title&cursor=same-continuation#context',
-  );
+  const returnTo = '/en?cursor=home#search?q=title&cursor=same-continuation';
+  const { window, host, root, client, close } = await mountDiscovery(returnTo);
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-in', subject: reader, csrfToken: 'credential' });
   client.setQueryData(viewerExposureQuery({ subject: reader, id: 1 }).queryKey, { subject: reader, admitted });
   let source: DiscoveryState = { status: 'ready', page: page() };
@@ -233,7 +232,7 @@ test('mounted Search uses one aggregate read, native command results and termina
       source,
       request: { representation: 'discovery-v1', text: 'title', cursor: 'same-continuation', limit: 24 },
       locale: 'en',
-      returnTo: window.location.href,
+      returnTo,
       read: async () => {
         reads++;
         const result = bound(source);
@@ -356,9 +355,8 @@ test('mounted Search uses one aggregate read, native command results and termina
       client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null }),
     );
     expect(host.querySelectorAll('[data-slot=collection-follow] button')).toHaveLength(0);
-    expect(host.querySelector('a[href^="/auth/sign-in?return_to="]')).not.toBeNull();
-    expect(window.location.search).toBe('?q=title&cursor=same-continuation');
-    expect(window.location.hash).toBe('#context');
+    expect(host.querySelector(`a[href="/auth/sign-in?return_to=${encodeURIComponent(returnTo)}"]`)).not.toBeNull();
+    expect(window.location.pathname + window.location.search + window.location.hash).toBe(returnTo);
   } finally {
     await close();
   }

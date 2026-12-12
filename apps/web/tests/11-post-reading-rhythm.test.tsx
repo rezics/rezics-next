@@ -110,8 +110,8 @@ test('complete multilingual post, deliberate spoiler, exact revision and return 
         (button) => button.textContent === name || button.getAttribute('aria-label') === name,
       )!;
     const focusPost = (current = true) => {
-      const list = host.querySelector('ol')!;
-      const item = list.querySelector('li')!;
+      const list = host.querySelector(`#thread-${supplied.post.threadId}`) as HTMLOListElement;
+      const item = list.querySelector('[data-slot="post-reading-frame"]')!;
       const scroll = mock(() => {});
       item.scrollIntoView = scroll;
       focusThreadPostLocation(
@@ -148,7 +148,9 @@ test('complete multilingual post, deliberate spoiler, exact revision and return 
     });
     expect(host.querySelector('.document-spoiler-revealed')!.textContent).toBe(readingSecret);
     expect(window.document.activeElement).toBe(host.querySelector('.document-spoiler-revealed'));
-    await act(async () => user.click(findButton(m.thread_provenance_heading())));
+    const details = item.querySelector('[data-slot="post-reading-inspection"] details') as HTMLDetailsElement;
+    await act(async () => user.click(details.querySelector('summary')!));
+    expect(details.open).toBe(true);
     const exactHref = exactRevisionHref(identity, 'en');
     expect(host.querySelector(`a[href="${exactHref}"]`)!.textContent).toBe(m.exact_revision_heading());
     expect(host.querySelector('[data-slot="feed-action-bar"]')).not.toBeNull();

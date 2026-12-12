@@ -1,7 +1,9 @@
 import { afterAll, beforeAll, expect, test } from 'bun:test';
 import type { Page } from 'playwright';
-import { GLOBAL_CONTEXT } from '../../../../services/kernel/src/semantic/definitions.ts';
 import { subjectHref } from '../../src/subject/subject-href.ts';
+import { m } from '../../src/paraglide/messages.js';
+import { chooseBrowserSelect, openBrowserSelect } from '../support/browser-select.ts';
+import { failNextCreationCheck, loseCommandResponse, withCreationRevoked } from './catalogue-creation-fixture.ts';
 import { startAuthStack } from './auth-stack.ts';
 import { startNativeWebStack } from './stack.ts';
 
@@ -10,7 +12,7 @@ const marker = `nativerecipe${crypto.randomUUID().replaceAll('-', '').replace(/[
 const names = {
   recipe: `${marker} stew`,
   ingredient: '200 g rice',
-  corrected: '300 g rice',
+  corrected: `300 g ${marker} rice`,
   diet: `${marker} diet`,
   food: `${marker} rice grain`,
 };
@@ -73,13 +75,13 @@ async function candidates(id: string, property: string) {
   };
 }
 
-async function recipePosts(label: string) {
+async function recipePosts(label?: string) {
   await stack.syncKernelRequests();
   return stack.kernelRequests().filter((request) => {
     if (request.method !== 'POST' || request.url !== '/v1/subjects' || request.fixtureRequest || !request.body)
       return false;
     const body = JSON.parse(request.body) as { type?: string; labels?: { en?: string } };
-    return body.type === 'schema:Recipe' && body.labels?.en === label;
+    return body.type === 'schema:Recipe' && (label === undefined || body.labels?.en === label);
   });
 }
 
@@ -92,16 +94,20 @@ function candidatePosts(id: string) {
     );
 }
 
-function draft(page: Page, name: string) {
+function recipeField(page: Page, section: string, name: string) {
   return page
+    .getByRole('region', { name: section, exact: true })
     .locator('section')
-    .filter({ has: page.getByRole('heading', { name, exact: true, level: 2 }) })
-    .filter({ has: page.locator('fieldset') });
+    .filter({ has: page.getByRole('heading', { name, exact: true }) });
 }
 
-async function addFact(page: Page, property: string) {
-  await page.getByRole('combobox', { name: 'Add fact' }).selectOption(property);
-  await page.getByRole('button', { name: /^Add$/ }).click();
+function draft(page: Page, name: string) {
+  return recipeField(page, m.recipe_review_statement(), name);
+}
+
+async function addFact(page: Page, label: string) {
+  await chooseBrowserSelect(page.getByRole('combobox', { name: 'Add fact', exact: true }), label);
+  await page.getByRole('button', { name: 'Add', exact: true, disabled: false }).click();
 }
 
 async function waitForSuggestion(label: string, type: string) {
@@ -144,32 +150,34 @@ test('native Recipe website creation selects structured facts; later per-field c
   });
 
   await page.locator('form').waitFor({ state: 'visible' });
-  await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
-  const offered = await page
-    .getByRole('combobox', { name: 'Add fact' })
-    .locator('option')
-    .evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
-  expect(offered).toEqual(expect.arrayContaining(['schema:recipeIngredient', 'wdt:P186', 'schema:suitableForDiet']));
+  await page
+    .getByRole('status')
+    .filter({ hasText: m.identity_intake_authority_allowed() })
+    .waitFor({ state: 'visible' });
+  const list = await openBrowserSelect(page.getByRole('combobox', { name: 'Add fact', exact: true }));
+  const offered = await list.getByRole('option').allTextContents();
+  expect(offered).toEqual(expect.arrayContaining(['ingredient', 'made from material', 'suitable for diet']));
   expect(new Set(offered).size).toBe(offered.length);
+  await page.keyboard.press('Escape');
 
-  await page.getByRole('textbox', { name: 'Name' }).fill(names.recipe);
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(names.recipe);
 
-  await addFact(page, 'schema:recipeIngredient');
+  await addFact(page, 'ingredient');
   const ingredient = draft(page, 'ingredient');
-  await ingredient.getByRole('textbox', { name: 'Value' }).fill(names.ingredient);
+  await ingredient.getByRole('textbox', { name: 'Value', exact: true }).fill(names.ingredient);
   await ingredient.getByRole('textbox', { name: 'Value language' }).fill('en');
 
-  await addFact(page, 'schema:cookTime');
+  await addFact(page, 'cooking time');
   const cookTime = draft(page, 'cooking time');
   await cookTime.getByRole('textbox', { name: 'Amount' }).fill('+25');
-  await cookTime.getByRole('combobox', { name: 'Unit' }).selectOption(minute);
+  await chooseBrowserSelect(cookTime.getByRole('combobox', { name: 'Unit', exact: true }), 'min');
 
   if (dietHit) {
-    await addFact(page, 'schema:suitableForDiet');
+    await addFact(page, 'suitable for diet');
     await pickTarget(page, draft(page, 'suitable for diet'), 'suitable for diet', names.diet);
   }
   if (foodHit) {
-    await addFact(page, 'wdt:P186');
+    await addFact(page, 'made from material');
     await pickTarget(page, draft(page, 'made from material'), 'made from material', names.food);
   }
 
@@ -228,10 +236,8 @@ test('native Recipe website creation selects structured facts; later per-field c
   await page.goto(editor, { waitUntil: 'domcontentloaded' });
   await page.getByRole('heading', { name: 'Correct recipe' }).waitFor({ state: 'visible' });
 
-  await page
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { name: 'cooking time', exact: true }) })
-    .getByRole('button', { name: 'Propose a correction' })
+  await recipeField(page, m.recipe_review_current(), 'cooking time')
+    .getByRole('button', { name: m.recipe_correct(), exact: true })
     .click();
   const cookCorrection = draft(page, 'cooking time');
   await cookCorrection.getByRole('textbox', { name: 'Amount' }).fill('+40');
@@ -239,49 +245,40 @@ test('native Recipe website creation selects structured facts; later per-field c
   await cookCorrection.getByRole('button', { name: 'Submit proposal' }).click();
   await cookCorrection
     .getByRole('status')
-    .filter({ hasText: /awaiting review/i })
+    .filter({ hasText: m.correction_proposed() })
     .waitFor({ state: 'visible' });
 
-  await page
-    .locator('section')
-    .filter({ has: page.getByRole('heading', { name: 'ingredient', exact: true }) })
-    .getByRole('button', { name: 'Propose a correction' })
-    .first()
+  await recipeField(page, m.recipe_review_current(), 'ingredient')
+    .getByRole('button', { name: m.recipe_correct(), exact: true })
     .click();
   const ingredientCorrection = draft(page, 'ingredient');
-  await ingredientCorrection.getByRole('textbox', { name: 'Value' }).fill(names.corrected);
+  await ingredientCorrection.getByRole('textbox', { name: 'Value', exact: true }).fill(names.corrected);
   await ingredientCorrection.getByRole('button', { name: 'Review this recipe' }).click();
 
-  let dropped: { status: number; body: string } | undefined;
-  const dropFirst = async (route: import('playwright').Route) => {
-    if (!dropped && route.request().method() === 'POST') {
-      const response = await route.fetch();
-      dropped = { status: response.status(), body: await response.text() };
-      await route.abort('failed');
-      return;
-    }
-    await route.continue();
-  };
-  await page.route('**/_serverFn/**', dropFirst);
-  await ingredientCorrection.getByRole('button', { name: 'Submit proposal' }).click();
-  await ingredientCorrection.getByRole('button', { name: 'Retry exact proposal' }).waitFor({ state: 'visible' });
+  const retry = ingredientCorrection.getByRole('button', { name: m.correction_retry(), exact: true });
+  await loseCommandResponse(
+    page,
+    names.corrected,
+    () => ingredientCorrection.getByRole('button', { name: m.correction_submit(), exact: true }).click(),
+    retry,
+  );
   await cookCorrection
     .getByRole('status')
-    .filter({ hasText: /awaiting review/i })
+    .filter({ hasText: m.correction_proposed() })
     .waitFor({ state: 'visible' });
-  await ingredientCorrection.getByRole('button', { name: 'Retry exact proposal' }).click();
+  await retry.click();
   await ingredientCorrection
     .getByRole('status')
-    .filter({ hasText: /awaiting review/i })
+    .filter({ hasText: m.correction_proposed() })
     .waitFor({ state: 'visible' });
-  await page.unroute('**/_serverFn/**', dropFirst);
-  expect(dropped?.status).toBe(201);
 
   await stack.syncKernelRequests();
   const proposals = candidatePosts(id!);
   expect(proposals.map((request) => request.responseStatus)).toEqual([201, 201, 201]);
-  expect(proposals[0]?.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/i);
+  expect(proposals[0]?.idempotencyKey).toMatch(/^"[0-9a-f-]{36}"$/i);
+  expect(proposals[1]?.idempotencyKey).toMatch(/^"[0-9a-f-]{36}"$/i);
   expect(proposals[1]?.idempotencyKey).toBe(proposals[2]?.idempotencyKey);
+  expect(proposals[1]?.body).toBe(proposals[2]?.body);
   expect(proposals[1]?.idempotencyKey).not.toBe(proposals[0]?.idempotencyKey);
   expect(proposals.every((request) => request.authorization?.startsWith('Bearer '))).toBe(true);
 
@@ -316,14 +313,19 @@ test('native Recipe website creation selects structured facts; later per-field c
 }, 900_000);
 
 test('guest eligibility stays searchable and does not create a Recipe', async () => {
+  const before = await recipePosts();
   const page = await (await auth.context('anonymous')).newPage();
   page.setDefaultTimeout(30_000);
   await page.goto(`${stack.web}/en/catalogue/recipe`, { waitUntil: 'domcontentloaded' });
-  await page.getByText(/sign in to create a catalogue identity/i).waitFor({ state: 'visible' });
+  await page
+    .getByRole('status')
+    .filter({ hasText: m.identity_intake_authority_guest() })
+    .waitFor({ state: 'visible' });
   await page.locator('form').waitFor({ state: 'visible' });
   expect(await page.getByRole('button', { name: 'Review this recipe' }).isDisabled()).toBe(true);
-  expect(await page.getByRole('link', { name: /search/i }).getAttribute('href')).toMatch(/\/en\/search/);
-  expect(await recipePosts(`Guest recipe ${crypto.randomUUID()}`)).toHaveLength(0);
+  const search = page.getByRole('link', { name: m.catalogue_create_search(), exact: true });
+  expect(await search.getAttribute('href')).toBe('/en/search');
+  expect(await recipePosts()).toHaveLength(before.length);
   await page.close();
 }, 300_000);
 
@@ -331,43 +333,35 @@ test('unavailable Recipe create observation keeps the draft; revoked authority d
   const journey = await auth.signIn('alice', { returnTo: '/en/catalogue/recipe' });
   const page = journey.context.pages().at(-1)!;
   page.setDefaultTimeout(30_000);
-  await stack.injectKernelFailureOnce({
-    method: 'POST',
-    path: '/v1/viewerActions',
-    status: 503,
-    body: '{"title":"Temporarily unavailable","status":503,"code":"dependency_unavailable"}',
-  });
+  await page.getByRole('status').filter({ hasText: m.identity_intake_authority_allowed() }).waitFor();
+  await failNextCreationCheck(stack);
   await page.goto(`${stack.web}/en/catalogue/recipe`, { waitUntil: 'domcontentloaded' });
-  await page.getByText(/required service is unavailable/i).waitFor({ state: 'visible' });
+  await page
+    .getByRole('alert')
+    .filter({ hasText: m.identity_intake_authority_dependency() })
+    .waitFor({ state: 'visible' });
   await page.locator('form').waitFor({ state: 'visible' });
   const kept = `Retained recipe ${crypto.randomUUID()}`;
-  await page.getByRole('textbox', { name: 'Name' }).fill(kept);
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill(kept);
   expect(await page.getByRole('button', { name: 'Review this recipe' }).isDisabled()).toBe(true);
-  await page.getByRole('button', { name: /retry creation eligibility/i }).click();
-  await page.getByText(/you can create a new catalogue identity/i).waitFor({ state: 'visible' });
-  expect(await page.getByRole('textbox', { name: 'Name' }).inputValue()).toBe(kept);
+  await page.getByRole('button', { name: m.identity_intake_authority_retry(), exact: true }).click();
+  await page
+    .getByRole('status')
+    .filter({ hasText: m.identity_intake_authority_allowed() })
+    .waitFor({ state: 'visible' });
+  expect(await page.getByRole('textbox', { name: 'Name', exact: true }).inputValue()).toBe(kept);
 
   const alice = await stack.authPersona('alice');
-  const revoked = await stack.kernel(
-    '/v1/grants:revoke',
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
-      body: JSON.stringify({
-        resource: { route: 0, id: GLOBAL_CONTEXT },
-        subject: { kind: 'account', id: alice.accountId },
-        actions: ['subject:create'],
-        valid: '(,)',
-      }),
-    },
-    'governor',
-  );
-  expect([200, 201, 204, 409]).toContain(revoked.status);
-  await page.goto(`${stack.web}/en/catalogue/recipe`, { waitUntil: 'domcontentloaded' });
-  await page.getByText(/does not allow creating a catalogue identity/i).waitFor({ state: 'visible' });
-  await page.locator('form').waitFor({ state: 'visible' });
-  const refused = `Refused recipe ${crypto.randomUUID()}`;
-  await page.getByRole('textbox', { name: 'Name' }).fill(refused);
-  expect(await page.getByRole('button', { name: 'Review this recipe' }).isDisabled()).toBe(true);
-  expect(await recipePosts(refused)).toHaveLength(0);
+  await withCreationRevoked(stack, alice.accountId, async () => {
+    await page.goto(`${stack.web}/en/catalogue/recipe`, { waitUntil: 'domcontentloaded' });
+    await page
+      .getByRole('alert')
+      .filter({ hasText: m.identity_intake_authority_refused_permission() })
+      .waitFor({ state: 'visible' });
+    await page.locator('form').waitFor({ state: 'visible' });
+    const refused = `Refused recipe ${crypto.randomUUID()}`;
+    await page.getByRole('textbox', { name: 'Name', exact: true }).fill(refused);
+    expect(await page.getByRole('button', { name: 'Review this recipe' }).isDisabled()).toBe(true);
+    expect(await recipePosts(refused)).toHaveLength(0);
+  });
 }, 300_000);

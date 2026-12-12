@@ -6,7 +6,6 @@ import { m } from '../../../paraglide/messages.js';
 import { subjectHref } from '../../../subject/subject-href';
 import { defaultReader, type Reader } from '../../../subject/reader';
 import {
-  ExternalValue,
   PlainLink,
   ProfileDetails,
   spoilerLevel,
@@ -787,17 +786,7 @@ function OrganizationFacts({
           >
             {m.facts_title({}, o)}
           </CurrentLink>
-          <div className="min-w-0 space-y-3">
-            <ProfileSourceList sources={sources} locale={locale} />
-            {sources
-              .filter((record) => record.licence)
-              .map((record) => (
-                <p key={`${record.name}:${record.url}`} className="text-sm leading-relaxed">
-                  {record.name}: {record.licence!.id}{' '}
-                  {record.licence!.url && <ExternalValue value={record.licence!.url} />}
-                </p>
-              ))}
-          </div>
+          <ProfileSourceList sources={sources} locale={locale} />
         </div>
       </ProfileDetails>
     </>

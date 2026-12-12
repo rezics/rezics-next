@@ -5,7 +5,7 @@ import { useSession } from '../../session/query';
 
 export type GeoAdmission =
   | { state: 'unknown' | 'denied' | 'unavailable' }
-  | { state: 'ready'; subject: string; revision: number; isCurrent(): boolean; canImport: boolean; canManage: boolean };
+  | { state: 'ready'; subject: string; revision: number; isCurrent(): boolean; canManage: boolean };
 
 const disconnectedClient = new QueryClient();
 
@@ -51,7 +51,6 @@ export function useGeoAdmission(gate: 'geo_read' | 'geo_manage' = 'geo_read'): G
       state: 'ready',
       subject: observation.subject,
       revision: observation.id,
-      canImport: proof.admitted.includes('geo_import'),
       canManage: proof.admitted.includes('geo_manage'),
       isCurrent,
     };

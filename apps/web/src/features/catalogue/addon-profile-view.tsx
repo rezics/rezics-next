@@ -207,7 +207,6 @@ function AddonProfileLive({
           }
         />
       )}
-      {!id && <p className="text-muted-foreground">{m.addon_intro({}, o)}</p>}
       {query.isPending && <p role="status">{m.candidate_loading({}, o)}</p>}
       {(query.isError || query.data?.ok === false) && (
         <EditorFailure locale={locale} reason={query.data?.ok === false ? query.data.reason : 'unavailable'} />
@@ -221,16 +220,6 @@ function AddonProfileLive({
         >
           <div hidden={!visible} className={id ? 'min-w-0 space-y-5' : 'min-w-0 space-y-8'}>
             <section className="min-w-0 space-y-3">
-              {!id && (
-                <>
-                  <p lang={profileLabel.lang} className="text-sm text-muted-foreground">
-                    {profileLabel.text}
-                  </p>
-                  <p>
-                    <DefinitionMeaning values={read.release.types[addonType]?.descriptions} locale={locale} />
-                  </p>
-                </>
-              )}
               {read.public && (
                 <ContentItemFrame
                   as="div"
@@ -281,11 +270,8 @@ function AddonProfileLive({
                         {read.workIssue && <EditorFailure locale={locale} reason={read.workIssue} />}
                       </>
                     ) : (
-                      <>
-                        <EditorFailure locale={locale} reason={read.workIssue ?? 'unavailable'} />
-                      </>
+                      <EditorFailure locale={locale} reason={read.workIssue ?? 'unavailable'} />
                     )}
-                    <p className="text-sm">{m.addon_base_context_note({}, o)}</p>
                   </ContentItemFrame>
                 </section>
               )}
@@ -301,12 +287,11 @@ function AddonProfileLive({
                 >
                   {m.profile_work_reference_details({}, o)}
                 </NativeDisclosureSummary>
-                {id && (
-                  <div className="space-y-2 py-2 text-sm text-muted-foreground">
-                    <p>{m.addon_intro({}, o)}</p>
-                    <DefinitionMeaning values={read.release.types[addonType]?.descriptions} locale={locale} />
-                  </div>
-                )}
+                <div className="space-y-2 py-2 text-sm text-muted-foreground">
+                  {!id && profileLabel.text && <p lang={profileLabel.lang}>{profileLabel.text}</p>}
+                  <p>{m.addon_intro({}, o)}</p>
+                  <DefinitionMeaning values={read.release.types[addonType]?.descriptions} locale={locale} />
+                </div>
                 <dl className="grid min-w-0 gap-3 py-2">
                   <div className="min-w-0">
                     <dt className="text-muted-foreground">{m.profile_work_reference_type({}, o)}</dt>
@@ -380,7 +365,6 @@ function AddonProfileLive({
             )}
             {read.public && session === 'signed-in' && (
               <div className="min-w-0 border-b border-border">
-                <p className="mb-3 max-w-prose text-sm text-muted-foreground">{m.addon_corrections({}, o)}</p>
                 <ProfileTask label={m.facts_title({}, o)}>
                   <SubjectFacts
                     embedded
@@ -406,7 +390,6 @@ function AddonProfileLive({
                   />
                 </ProfileTask>
                 <ProfileTask label={m.addon_base_workspace_title({}, o)}>
-                  <p className="text-sm text-muted-foreground">{m.addon_base_workspace_intro({}, o)}</p>
                   <RelationEditor
                     embedded
                     key={`base-relations:${id}:${baseEditorRevision}`}
@@ -600,15 +583,14 @@ function AddonBaseCurrent({
   if (!unresolved && !statements.length) return <p>{m.addon_base_current_empty({}, options)}</p>;
   return (
     <div className="space-y-3">
-      {unresolved && <p role="status">{m.addon_base_current_unresolved({}, options)}</p>}
+      {unresolved ? (
+        <p role="status">{m.addon_base_current_unresolved({}, options)}</p>
+      ) : (
+        <p className="text-sm text-muted-foreground">{m.addon_base_current_membership({}, options)}</p>
+      )}
       {statements.map((statement) => {
         const row = (
           <ContentItemFrame key={statement.id} as="div" className="min-w-0 space-y-2 border-t border-border py-3">
-            <ContentItemHeading level={3} className="font-semibold">
-              {unresolved
-                ? m.addon_base_current_unconfirmed({}, options)
-                : m.addon_base_current_membership({}, options)}
-            </ContentItemHeading>
             <div className="space-y-1">
               <CandidateValue snak={statement} related={read.public.related} locale={locale} />
             </div>

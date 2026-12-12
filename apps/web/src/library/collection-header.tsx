@@ -1,12 +1,12 @@
 import type { ReactNode, Ref } from 'react';
-import { Cover } from '@rezics/ui/cover';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { RelativeTime } from '@rezics/ui/relative-time';
+import { SubjectPageCover } from '../features/pages/subject-page-cover';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { CoverCredit } from '../shell/cover-credit';
 import { PageHeading } from '../shell/page-heading';
+import { defaultReader } from '../subject/reader';
 import { AccountRef, type AccountReference } from './account-ref';
 import { CollectionDescriptionReader } from './collection-description-reader';
 import {
@@ -59,11 +59,18 @@ export function CollectionHeader({
       className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-3 py-2 sm:gap-x-6 sm:py-3"
     >
       <div className="w-16 shrink-0 sm:w-24 sm:row-span-3" data-collection-cover-source={coverSource}>
-        <Cover
+        <SubjectPageCover
           subject={{ id, title, types: [] }}
           cover={cover ?? null}
           size="fill"
           src={coverSrc}
+          title={title}
+          locale={getLocale()}
+          suitability={defaultReader.suitability}
+          labels={{ withheld: m.thread_cover_withheld(), reveal: m.thread_cover_reveal() }}
+          via={m.thread_cover_via()}
+          openLabel={m.subject_cover_open({ title })}
+          closeLabel={m.subject_cover_close()}
           decorative
           ratio={collectionMemberRatio(
             presentationKind ? { type: presentationKind } : null,
@@ -106,7 +113,6 @@ export function CollectionHeader({
             ]}
           />
         ) : null}
-        <CoverCredit cover={cover} locale={getLocale()} />
       </div>
       {description || attribution ? (
         <div className="col-span-full min-w-0 max-w-prose space-y-2 sm:col-start-2">

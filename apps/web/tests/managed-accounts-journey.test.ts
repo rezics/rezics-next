@@ -201,7 +201,6 @@ test('Legacy account and organization management reaches the current selected Se
           `href="/${locale}/settings?managedAccount=${encodeURIComponent(value.account.id)}#account"`,
         ]);
         expect(html).toContain(m.managed_options());
-        expect(html).toContain(m.managed_options_guidance());
         expect(html).toContain(m.managed_operation_status());
         expect(html.includes('https://auth.example.test/account/delete')).toBe(value.self);
         if (value.members.state === 'denied') expect(html).toContain(m.managed_holders_denied());

@@ -11,6 +11,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { pickText } from '@rezics/composition';
 import type { EntityPickerSearch } from '@rezics/ui/entity-picker';
 import { ViewHeading } from '../../pages/view-heading';
+import { spoilerLevel } from '../../pages/shared';
 import { m } from '../../../paraglide/messages.js';
 import { catalogueEntries } from '../catalogue-entry';
 import type { RelationTransport, RelationDraft, RelationSlot } from '../../../subject/relation-candidates';
@@ -38,6 +39,13 @@ const actionClass =
 export type CharacterRelationshipsTransport = {
   read: (stream?: string, cursor?: string, session?: string) => Promise<CharacterRelationshipsRead>;
   relation: (holder: string) => RelationTransport;
+};
+
+type ReadAction = 'next' | 'previous' | 'restart' | 'stream' | 'retry';
+type FailedRead = Extract<CharacterRelationshipsRead, { ok: false }> & {
+  key: string | undefined;
+  next: string | undefined;
+  action: ReadAction;
 };
 
 type Correction = {
@@ -98,7 +106,7 @@ function CharacterRelationshipsLive({
     refetchOnReconnect: false,
   });
   const [page, setPage] = useState<Extract<CharacterRelationshipsRead, { ok: true }>>();
-  const [failure, setFailure] = useState<Extract<CharacterRelationshipsRead, { ok: false }>>();
+  const [failure, setFailure] = useState<FailedRead>();
   const [busy, setBusy] = useState(false);
   const [drafts, setDrafts] = useState<OpenDraft[]>([]);
   const [selectedWork, setSelectedWork] = useState(visit ? (visit.work ?? undefined) : work);
@@ -119,6 +127,11 @@ function CharacterRelationshipsLive({
   const cursor = useRef<string | undefined>(cursorAddresses.current[cursorIndex.current] ?? undefined);
   const pageRoot = useRef<HTMLElement>(null);
   const focusAttempted = useRef(false);
+  const read = page ?? (query.data?.ok ? query.data : undefined);
+  const error = failure ?? (!page && query.data && !query.data.ok ? query.data : undefined);
+  const concealed = !!error || (!page && query.isError);
+  const stream = read?.stream;
+
   useLayoutEffect(() => {
     const target = focusAfterClose.current;
     if (!target) return;
@@ -126,17 +139,25 @@ function CharacterRelationshipsLive({
     if (target.isConnected) target.focus();
   }, [drafts]);
   useLayoutEffect(() => {
-    if (!visit || focusAttempted.current || !query.isSuccess || query.isFetching || !query.data?.ok) return;
+    // A failed endpoint is not evidence that a saved work or statement disappeared.
+    if (
+      !visit ||
+      focusAttempted.current ||
+      concealed ||
+      busy ||
+      query.isFetching ||
+      !read ||
+      read.independentlyUnreadable
+    )
+      return;
     focusAttempted.current = true;
-    const workMissing = !!visit.work && !query.data.rows.some((row) => row.holder === visit.work);
+    const workMissing = !!visit.work && !read.rows.some((row) => row.holder === visit.work);
     const focus = visit?.focus;
     if (!focus) {
       if (workMissing) setReturnChanged(true);
       return;
     }
-    const rowIndex = query.data.rows.findIndex(
-      (row) => row.holder === focus.holder && row.statementId === focus.statement,
-    );
+    const rowIndex = read.rows.findIndex((row) => row.holder === focus.holder && row.statementId === focus.statement);
     if (rowIndex < 0) {
       setReturnChanged(true);
       return;
@@ -148,11 +169,7 @@ function CharacterRelationshipsLive({
       (document.activeElement === document.body || document.activeElement === document.documentElement)
     )
       row.focus();
-  }, [query.data, query.isFetching, query.isSuccess, visit]);
-  const read = page ?? (query.data?.ok ? query.data : undefined);
-  const error = failure ?? (!page && query.data && !query.data.ok ? query.data : undefined);
-  const concealed = !!error || (!page && query.isError);
-  const stream = read?.stream;
+  }, [read, concealed, busy, query.isFetching, visit]);
   useLoadingFeedback(busy);
   const sliceRevision = useRef(0);
   const slice = useCatalogueLifetime(
@@ -172,11 +189,10 @@ function CharacterRelationshipsLive({
     },
   );
   useLayoutEffect(() => {
-    if (!selectedWork || !read) return;
+    if (!selectedWork || !read || read.independentlyUnreadable) return;
     if (read.rows.some((row) => row.holder === selectedWork)) return;
     setSelectedWork(undefined);
   }, [read, selectedWork]);
-  type ReadAction = 'next' | 'previous' | 'restart' | 'stream' | 'retry';
   function rememberVisit(
     key: string | undefined,
     workValue: string | undefined,
@@ -197,7 +213,7 @@ function CharacterRelationshipsLive({
     if (address) saveVisit?.(address);
   }
   async function load(
-    key = stream?.key,
+    key: string | undefined,
     next?: string,
     event?: MouseEvent<HTMLButtonElement>,
     action: ReadAction = 'retry',
@@ -205,11 +221,9 @@ function CharacterRelationshipsLive({
     if (!slice.active()) return;
     readFocus.cancel();
     if (running.current) return;
-    if (action !== 'retry') setReturnChanged(false);
     if (key !== stream?.key || next !== cursor.current) {
       slice.retire();
       sliceRevision.current++;
-      if (key !== stream?.key) setSelectedWork(undefined);
     }
     const sequence = ++readSequence.current;
     const revision = sliceRevision.current;
@@ -239,8 +253,12 @@ function CharacterRelationshipsLive({
       if (!lifetime.active()) return;
       if (!value.ok) {
         outcome = 'failure';
-        setFailure(value);
+        setFailure({ ...value, key, next, action });
         return;
+      }
+      if (action !== 'retry') {
+        focusAttempted.current = true;
+        setReturnChanged(false);
       }
       setPage(value);
       session.current = value.session ?? session.current;
@@ -257,13 +275,17 @@ function CharacterRelationshipsLive({
         cursorIndex.current = advanced.index;
       }
       const workValue =
-        key !== stream?.key || !value.rows.some((row) => row.holder === selectedWork) ? undefined : selectedWork;
+        (action === 'stream' && value.stream?.key !== stream?.key) ||
+        (!value.independentlyUnreadable && !value.rows.some((row) => row.holder === selectedWork))
+          ? undefined
+          : selectedWork;
       if (workValue !== selectedWork) setSelectedWork(workValue);
-      rememberVisit(key, workValue);
+      if (!value.independentlyUnreadable || focusAttempted.current || !visit)
+        rememberVisit(value.stream?.key, workValue);
     } catch {
       if (!lifetime.active()) return;
       outcome = 'failure';
-      setFailure({ ok: false, reason: 'unavailable' });
+      setFailure({ ok: false, reason: 'unavailable', key, next, action });
     } finally {
       if (!lifetime.active()) return;
       complete = true;
@@ -337,14 +359,31 @@ function CharacterRelationshipsLive({
       void router.navigate({ to: `${target.pathname}${target.search}${target.hash}` as never });
     }
   }
+  const issue = error ?? read?.independentlyUnreadable;
+  const expired = issue?.reason === 'invalid' || issue?.reason === 'stale';
   const failed =
     error?.reason === 'denied'
       ? m.candidate_denied({}, o)
-      : error?.reason === 'stale'
-        ? m.relation_stale({}, o)
-        : error?.reason === 'invalid'
-          ? m.candidate_invalid({}, o)
-          : m.candidate_unavailable({}, o);
+      : expired
+        ? m.character_relationships_slice({}, o)
+        : m.configured_list_recovery_unavailable({}, o);
+  const reload = (
+    <Button
+      className={actionClass}
+      variant="outline"
+      disabled={busy}
+      onClick={(event) => void load(stream?.key ?? initialStream, cursor.current, event)}
+    >
+      {m.candidate_reload({}, o)}
+    </Button>
+  );
+  function holderLabel(draft: OpenDraft) {
+    if (!read) return;
+    if (read.public.subject.id === draft.id) return pickText(read.public.subject.labels, locale).text;
+    // Do not retain a name after leaving a page or re-expose a concealed row.
+    const row = read.rows.find((item) => `${item.holder}:${item.statementId}` === draft.key);
+    if (row?.statement && !spoilerLevel(row.statement)) return row.summary?.label?.value;
+  }
   const changes = catalogueEntries.changes({
     id,
     title: pickText(read?.public.subject.labels ?? {}, locale).text,
@@ -360,13 +399,38 @@ function CharacterRelationshipsLive({
 
       {query.isPending && <p role="status">{m.candidate_loading({}, o)}</p>}
       {concealed && (
-        <p ref={readFailure} role="alert" tabIndex={-1}>
-          {failed}
-        </p>
+        <>
+          <p ref={readFailure} role="alert" tabIndex={-1}>
+            {failed}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {failure && failure.action !== 'retry' && failure.reason === 'unavailable' && (
+              <Button
+                className={actionClass}
+                variant="outline"
+                disabled={busy}
+                onClick={(event) => void load(failure.key, failure.next, event, failure.action)}
+              >
+                {m.subject_section_retry({}, o)}
+              </Button>
+            )}
+            {expired && (
+              <Button
+                className={actionClass}
+                variant="outline"
+                disabled={busy}
+                onClick={(event) => void load(stream?.key, undefined, event, 'restart')}
+              >
+                {m.character_relationships_restart({}, o)}
+              </Button>
+            )}
+            {reload}
+          </div>
+        </>
       )}
       <div hidden={concealed} className="min-w-0 space-y-5">
         <RelationDraftNavigation drafts={drafts} prefix={streamId} locale={locale} />
-        {read && (
+        {read && !concealed && (
           <>
             <CharacterRelationshipsGroups
               id={id}
@@ -387,77 +451,61 @@ function CharacterRelationshipsLive({
                 if (cursorIndex.current > 0) void load(stream?.key, previous ?? undefined, event, 'previous');
               }}
               onMore={(event) => void load(stream?.key, read.next ?? undefined, event, 'next')}
-              onRestart={(event) => void load(stream?.key, undefined, event, 'restart')}
+              {...(cursor.current || returnChanged || expired
+                ? {
+                    onRestart: (event: MouseEvent<HTMLButtonElement>) =>
+                      void load(stream?.key, undefined, event, 'restart'),
+                  }
+                : {})}
             />
-            <p>
+            <div className="flex flex-wrap gap-2">
+              {reload}
               <a className={cn(buttonVariants({ variant: 'outline' }), actionClass)} href={changes.href}>
                 {m.character_relationships_changes({}, o)}
               </a>
-            </p>
-            <details className="border-t border-border pt-4 text-sm">
-              <NativeDisclosureSummary className="cursor-pointer font-medium [overflow-wrap:anywhere]">
-                {m.catalogue_technical_details({}, o)}
-              </NativeDisclosureSummary>
-              <dl className="mt-3 space-y-2 [&_dd]:break-all [&_dd]:font-mono [&_dd]:text-xs">
-                <div>
-                  <dt>{m.creator_editions_subject({}, o)}</dt>
-                  <dd>{id}</dd>
-                </div>
-                <div>
-                  <dt>{m.catalogue_create_type({}, o)}</dt>
-                  <dd>{read.public.subject.type}</dd>
-                </div>
-                {read.streams.map((item) => (
-                  <div key={item.key}>
-                    <dt lang={item.label.lang ?? undefined}>{item.label.text || m.subject_value_unlabelled({}, o)}</dt>
-                    <dd>{item.key}</dd>
-                  </div>
-                ))}
-              </dl>
-            </details>
+            </div>
           </>
         )}
-        {drafts.map((draft) => (
-          <section
-            key={draft.instance}
-            id={`${streamId}-draft-${draft.instance}`}
-            tabIndex={-1}
-            aria-label={m.rw_relations_draft({ number: String(draft.instance) }, o)}
-            className="scroll-mt-24 space-y-3 border-t border-border pt-6 focus-visible:outline-2 focus-visible:outline-ring"
-          >
-            <p className="text-sm font-semibold">{m.rw_relations_draft({ number: String(draft.instance) }, o)}</p>
-            <details className="text-sm">
-              <NativeDisclosureSummary className="cursor-pointer font-medium [overflow-wrap:anywhere]">
-                {m.catalogue_technical_details({}, o)}
-              </NativeDisclosureSummary>
-              <p className="mt-3 break-all">
-                {m.character_relationships_holder({}, o)}: <code>{draft.id}</code>
-              </p>
-            </details>
-            <RelationEditor
-              id={draft.id}
-              locale={locale}
-              transport={transport.relation(draft.id)}
-              search={search}
-              composition={draft}
-              requireCloseConfirmation={draft.confirmClose}
-              onOpeningFocus={(heading) => focusOpening(draft.instance, heading)}
-              onClose={() => closeDraft(draft.instance)}
-              onSelected={() => load(stream?.key, cursor.current)}
-            />
-          </section>
-        ))}
+        {drafts.map((draft) => {
+          const holder = holderLabel(draft);
+          return (
+            <section
+              key={draft.instance}
+              id={`${streamId}-draft-${draft.instance}`}
+              tabIndex={-1}
+              aria-label={m.rw_relations_draft({ number: String(draft.instance) }, o)}
+              className="scroll-mt-24 space-y-3 border-t border-border pt-6 focus-visible:outline-2 focus-visible:outline-ring"
+            >
+              <p className="text-sm font-semibold">{m.rw_relations_draft({ number: String(draft.instance) }, o)}</p>
+              {holder ? (
+                <p className="text-sm">
+                  {m.character_relationships_holder({}, o)} · {holder}
+                </p>
+              ) : (
+                <details className="text-sm">
+                  <NativeDisclosureSummary className="cursor-pointer font-medium [overflow-wrap:anywhere]">
+                    {m.catalogue_technical_details({}, o)}
+                  </NativeDisclosureSummary>
+                  <p className="mt-3 break-all">
+                    {m.character_relationships_holder({}, o)}: <code>{draft.id}</code>
+                  </p>
+                </details>
+              )}
+              <RelationEditor
+                id={draft.id}
+                locale={locale}
+                transport={transport.relation(draft.id)}
+                search={search}
+                composition={draft}
+                requireCloseConfirmation={draft.confirmClose}
+                onOpeningFocus={(heading) => focusOpening(draft.instance, heading)}
+                onClose={() => closeDraft(draft.instance)}
+                onSelected={() => load(stream?.key, cursor.current)}
+              />
+            </section>
+          );
+        })}
       </div>
-      {(read || concealed) && (
-        <Button
-          className={actionClass}
-          variant="outline"
-          disabled={busy}
-          onClick={(event) => void load(stream?.key, cursor.current, event, 'retry')}
-        >
-          {m.candidate_reload({}, o)}
-        </Button>
-      )}
     </article>
   );
 }

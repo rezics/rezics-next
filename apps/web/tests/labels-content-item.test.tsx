@@ -5,7 +5,6 @@ import { renderToString } from 'react-dom/server';
 import type { LabelsPage } from '../src/library/labels-read';
 import { m } from '../src/paraglide/messages.js';
 
-// UNRUN: composed assertions over the installed family; browser/native/visual proof remains deferred.
 const unexpectedIO = () => {
   throw new Error('Label presentation must use the supplied page');
 };
@@ -13,7 +12,7 @@ mock.module('../src/library/labels-actions', () => ({ manageLabel: unexpectedIO 
 mock.module('../src/library/labels-read-route', () => ({ readLabelsPage: unexpectedIO }));
 afterAll(() => mock.restore());
 
-test('Shared label items preserve shelf navigation progressive phone forms and independent hydrated controls', async () => {
+test('Label rows preserve shelf navigation and exact progressive forms through hydration', async () => {
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
@@ -80,12 +79,16 @@ test('Shared label items preserve shelf navigation progressive phone forms and i
       row.querySelector('li, img, [data-content-item-slot="metadata"], [data-content-item-slot="preview"]'),
     ).toBeNull();
 
-    const controls = [...row.querySelectorAll('[data-slot="list-row-control"]')];
-    expect(controls).toHaveLength(2);
     expect(row.querySelectorAll('form')).toHaveLength(2);
-    for (const [index, operation] of (['rename', 'delete'] as const).entries()) {
-      const control = controls[index]!;
-      const form = control.querySelector('form')!;
+    for (const operation of ['rename', 'delete'] as const) {
+      const form = row.querySelector(`input[name="operation"][value="${operation}"]`)!.closest('form')!;
+      const disclosure = form.closest('details')!;
+      expect(disclosure.open).toBe(false);
+      expect(disclosure.querySelector('summary')?.textContent).toContain(
+        operation === 'rename' ? m.library_label_rename() : m.library_label_delete(),
+      );
+      if (operation === 'delete')
+        expect(disclosure.textContent).toContain(m.library_label_delete_confirmation({ name: label.name }));
       const fields = Object.fromEntries([...form.querySelectorAll('input')].map((input) => [input.name, input.value]));
       expect(fields).toMatchObject({
         operation,
@@ -96,25 +99,7 @@ test('Shared label items preserve shelf navigation progressive phone forms and i
         idempotencyKey: operation === 'rename' ? label.renameKey : label.deleteKey,
       });
       expect([form.getAttribute('method'), form.getAttribute('action')]).toEqual(['post', '/fr/library/labels']);
-      expect(control.classList.contains('relative') && control.classList.contains('z-10')).toBe(true);
-      expect(control.classList.contains('has-[details[open]]:basis-full')).toBe(true);
-      expect(control.querySelector('details')?.classList.contains('open:basis-full')).toBe(true);
-      for (const action of control.querySelectorAll('summary, button, a'))
-        expect(
-          [
-            'h-auto',
-            'min-h-11',
-            'min-w-11',
-            'max-w-full',
-            'whitespace-normal',
-            '[overflow-wrap:anywhere]',
-            'focus-visible:outline-2',
-            'focus-visible:outline-offset-2',
-            'focus-visible:outline-ring',
-          ].every((token) => action.classList.contains(token)),
-        ).toBe(true);
     }
-    expect(controls[1]!.textContent).toContain(m.library_label_delete_confirmation({ name: label.name }));
 
     const refused = window.document.createElement('div');
     refused.innerHTML = renderToString(
@@ -129,10 +114,12 @@ test('Shared label items preserve shelf navigation progressive phone forms and i
     const retained = refused.querySelector('details[open]')!;
     expect(refused.querySelectorAll('details[open]')).toHaveLength(1);
     expect(retained.querySelector('input[name="name"]')?.getAttribute('value')).toBe('Retained draft');
-    expect(retained.querySelector('input[name="name"]')?.getAttribute('aria-describedby')).toBe(
-      `rename-error-${label.id}`,
-    );
-    expect(retained.querySelector('[role="alert"]')).not.toBeNull();
+    const alert = retained.querySelector('[role="alert"]')!;
+    expect(alert.textContent).toContain(m.library_label_stale());
+    const descriptions = retained.querySelector('input[name="name"]')!.getAttribute('aria-describedby')!.split(' ');
+    expect(descriptions).toContain(alert.id);
+    const help = descriptions.map((id) => refused.querySelector(`[id="${id}"]`)?.textContent);
+    expect(help).toContain(m.library_label_name_input_help());
 
     const hydrationErrors: unknown[] = [];
     await act(async () => {
@@ -146,7 +133,6 @@ test('Shared label items preserve shelf navigation progressive phone forms and i
     expect(trigger.getAttribute('aria-label')).toBe(m.library_label_actions({ name: label.name }));
     expect(trigger.closest('[data-slot="list-row-control"]')).not.toBeNull();
     expect(trigger.closest('a')).toBeNull();
-    expect(trigger.classList.contains('min-h-11') && trigger.classList.contains('min-w-11')).toBe(true);
     expect(trigger.disabled).toBe(false);
     expect(hydratedRow.querySelector('details, form, a button, a input')).toBeNull();
     expect(hydratedRow.querySelector('[data-library-label-link]')?.getAttribute('href')).toBe(

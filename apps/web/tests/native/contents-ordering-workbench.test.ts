@@ -169,7 +169,8 @@ test('Work Parts stages a bounded page, reviews changed positions and submits in
     expect(rows).toHaveLength(2);
     for (const row of rows) await act(async () => row.querySelector<HTMLElement>('[data-slot="checkbox"]')!.click());
     await until(() => !!host.querySelector('[data-ordering-board]'));
-    const inputs = [...host.querySelector('[data-ordering-board]')!.querySelectorAll<HTMLInputElement>('input')];
+    const board = host.querySelector('[data-ordering-board]')!;
+    const inputs = [...board.querySelectorAll<HTMLInputElement>('input:not([type="hidden"]):not([type="checkbox"])')];
     expect(inputs.map((input) => input.value)).toEqual(['2', 'S2.5']);
     await act(async () => {
       Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(inputs[0], '10');
@@ -177,7 +178,7 @@ test('Work Parts stages a bounded page, reviews changed positions and submits in
       Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')!.set!.call(inputs[1], 'OVA');
       inputs[1]!.dispatchEvent(new window.Event('input', { bubbles: true }));
     });
-    await click(m.work_parts_order_exclude(), host.querySelector('[data-ordering-board]')!);
+    await act(async () => board.querySelector<HTMLElement>('[data-slot="checkbox"]')!.click());
     expect(host.querySelector('[data-ordering-review]')!.textContent).toContain('Volume Special');
     expect(host.querySelector('[data-ordering-review]')!.textContent).not.toContain('Volume Two');
     await act(async () => host.querySelector<HTMLElement>('[data-slot="checkbox"]')!.click());

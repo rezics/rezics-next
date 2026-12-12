@@ -10,7 +10,7 @@ import type { RelatedReportSummary } from './related-reports';
 import { workbenchReadKey, type WorkbenchSearch } from './scope';
 
 type RelatedReportsState =
-  | { kind: 'closed' | 'loading' | 'unavailable' | 'empty' }
+  | { kind: 'closed' | 'loading' | 'unavailable' | 'denied' | 'empty' }
   | { kind: 'ready'; cases: RelatedReportSummary[] };
 
 export function RelatedReports({
@@ -30,9 +30,9 @@ export function RelatedReports({
   const panel = useId();
   useEffect(() => () => activeRead.current?.abort(), []);
 
-  async function toggle() {
+  async function toggle(retry = false) {
     if (!client || isCurrent?.() === false) return;
-    if (state.kind !== 'closed') {
+    if (!retry && state.kind !== 'closed') {
       activeRead.current?.abort();
       activeRead.current = null;
       setState({ kind: 'closed' });
@@ -52,7 +52,7 @@ export function RelatedReports({
       );
       if (!current()) return;
       if (response.readerBinding.retired || !response.readerOrigin) {
-        setState({ kind: 'unavailable' });
+        setState({ kind: 'denied' });
         return;
       }
       setState(
@@ -85,7 +85,15 @@ export function RelatedReports({
       </Button>
       <div id={panel} hidden={!open} className="mt-2 min-w-0">
         {open && state.kind === 'loading' ? <p role="status">{m.moderation_queue_loading()}</p> : null}
-        {open && state.kind === 'unavailable' ? <p role="status">{m.moderation_target_unavailable()}</p> : null}
+        {open && state.kind === 'denied' ? <p role="status">{m.moderation_queue_read_denied()}</p> : null}
+        {open && state.kind === 'unavailable' ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <p role="alert">{m.moderation_queue_error()}</p>
+            <Button type="button" variant="outline" className={moderationControl} onClick={() => void toggle(true)}>
+              {m.moderation_queue_retry()}
+            </Button>
+          </div>
+        ) : null}
         {open && state.kind === 'empty' ? <p role="status">{m.moderation_workbench_related_empty()}</p> : null}
         {open && state.kind === 'ready' ? (
           <ul className="divide-y text-sm">
@@ -101,13 +109,14 @@ export function RelatedReports({
                   </p>
                   {summary.reporterId ? (
                     <p className="text-muted-foreground">
-                      {m.moderation_workbench_related_reporter()} <code dir="ltr">{summary.reporterId}</code>
+                      {m.moderation_workbench_related_reporter()}{' '}
+                      <code dir="ltr" className="select-text break-all">
+                        {summary.reporterId}
+                      </code>
                     </p>
-                  ) : (
-                    <p className="text-muted-foreground">{m.moderation_workbench_related_reporter_unavailable()}</p>
-                  )}
+                  ) : null}
                 </div>
-                {caseLink(summary.id)}
+                {summary.id === reportId ? null : caseLink(summary.id)}
               </li>
             ))}
           </ul>

@@ -260,6 +260,10 @@ const inspect: NonNullable<Story['play']> = async ({ canvasElement, args }) => {
   const dialog = await screen.findByRole('dialog');
   await expect(within(dialog).getByText(m.thread_inspection_reader())).toBeVisible();
   await expect(dialog.querySelectorAll('[data-slot="document-body"]').length).toBe(1);
+  const measurements = within(dialog).getByText(m.thread_inspection_text_unit());
+  await expect(measurements).not.toBeVisible();
+  await userEvent.click(within(dialog).getByText(m.thread_inspection_size()));
+  await expect(measurements).toBeVisible();
 };
 const returnToRepair: NonNullable<Story['play']> = async (context) => {
   await inspect(context);

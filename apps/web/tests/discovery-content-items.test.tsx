@@ -1,9 +1,9 @@
 import { expect, test } from 'bun:test';
-import { Window } from 'happy-dom';
+import { renderedDocument } from './support/rendered-document';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
-import { DiscoveryResults, discoveryAccountHref } from '../src/search/discovery-results';
+import { DiscoveryResults } from '../src/search/discovery-results';
 import type { DiscoveryPage } from '../src/search/discovery';
 import { subjectHref } from '../src/subject/subject-href';
 
@@ -20,8 +20,7 @@ function rendered(page: DiscoveryPage) {
   const html = renderToStaticMarkup(
     createElement(DiscoveryResults, { state: { status: 'ready', page }, locale: 'en' }),
   );
-  const window = new Window();
-  return new window.DOMParser().parseFromString(html, 'text/html');
+  return renderedDocument(html);
 }
 
 test('mixed discovery composes account ContentItems with catalogue rows and preserves native destinations', () => {
@@ -73,7 +72,6 @@ test('an invalid current account handle leaves a plain account heading and keeps
     ...page,
     hits: page.hits.map((hit) => (hit.key.id === account.key.id ? invalidAccount : hit)),
   };
-  expect(discoveryAccountHref(invalidAccount.summary.value, 'en')).toBeUndefined();
 
   const invalidRow = rendered(invalidPage).querySelector(`[data-discovery-account="${account.key.id}"]`);
   expect(invalidRow?.querySelector('h2')?.textContent).toBe('Mira');

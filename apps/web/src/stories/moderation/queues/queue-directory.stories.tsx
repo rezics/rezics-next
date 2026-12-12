@@ -13,7 +13,7 @@ import { sessionQuery } from '../../../session/query';
 import { m } from '../../../paraglide/messages.js';
 import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
-import { queueViewports } from './fixtures';
+import { moderationQueueFixture, postReport, queueViewports, resolvedQueueFixture } from './fixtures';
 import { openModerationTasks } from './workspace';
 
 type Mode = 'ready' | 'empty' | 'preparing' | 'unavailable' | 'denied' | 'stale' | 'sparse' | 'loading' | 'closed';
@@ -70,11 +70,16 @@ function DirectoryStory({ mode = 'ready', continuation = false }: { mode?: Mode;
             };
       const native = createKernelClient('https://illustrative-kernel.invalid', {
         fetch: (async (input, init) => {
-          const path = new URL(new Request(input, init).url).pathname;
+          const { pathname: path, searchParams } = new URL(new Request(input, init).url);
           if (path === '/v1/me/moderation-directory') return Response.json(directory);
           if (path === `/v1/publication-places/${placeId}/appeals`) return Response.json({ appeals: [], next: null });
-          if (path === `/v1/publication-places/${placeId}/reports` || path === '/v1/catalogue/reports')
-            return Response.json({ reports: [], next: null });
+          if (path === `/v1/publication-places/${placeId}/reports`) {
+            const fixture = searchParams.get('status') === 'resolved' ? resolvedQueueFixture : moderationQueueFixture;
+            const targetKind = searchParams.get('targetKind');
+            const reports = fixture.reports.filter(({ target }) => targetKind === 'all' || target.kind === targetKind);
+            return Response.json({ reports, next: null });
+          }
+          if (path === '/v1/catalogue/reports') return Response.json({ reports: [], next: null });
           return Response.json({ code: 'not_found' }, { status: 404 });
         }) as typeof fetch,
       });
@@ -131,7 +136,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The workbench route consumer uses the installed KernelClient directory binding and private reader preparation. Responses are illustrative transport fixtures, including native coverage and horizon states; they are not API recordings or native authority, growth or browser execution evidence.',
+          'Open a publication queue, inspect a submitted report, switch to appeals and return to the same directory.',
       },
     },
   },
@@ -159,7 +164,13 @@ export const KeyboardAndLongLabels: Story = {
     link.focus();
     await expect(link).toHaveFocus();
     await userEvent.keyboard('{Enter}');
-    await expect(await view.findByText(m.moderation_workbench_empty())).toBeVisible();
+    const row = (await view.findByText(postReport.evidence!)).closest('li')!;
+    const report = within(row);
+    await userEvent.click(report.getByRole('button', { name: m.moderation_workbench_triage_inspect() }));
+    await expect(report.getByText(postReport.id)).toBeVisible();
+    await expect(report.getByText(postReport.target.id)).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expect(report.getByRole('button', { name: m.moderation_workbench_triage_inspect() })).toHaveFocus();
     const reports = { name: m.moderation_workbench_queue_reports() };
     const appeals = { name: m.moderation_workbench_queue_appeals() };
     await expect(view.getByRole('heading', { ...reports, level: 1 })).toBeVisible();
@@ -168,6 +179,8 @@ export const KeyboardAndLongLabels: Story = {
     await expect(tasks.getByRole('link', reports)).toHaveAttribute('aria-current', 'page');
     await userEvent.click(tasks.getByRole('link', appeals));
     await expect(await view.findByRole('heading', { ...appeals, level: 1 })).toBeVisible();
+    await expect(view.getByText(m.moderation_workbench_empty())).toBeVisible();
+    await expect(view.queryByText(postReport.evidence!)).toBeNull();
     const appealTasks = await openModerationTasks(canvasElement);
     await expect(appealTasks.getByRole('link', appeals)).toHaveAttribute('aria-current', 'page');
     await userEvent.click(appealTasks.getByRole('link', reports));

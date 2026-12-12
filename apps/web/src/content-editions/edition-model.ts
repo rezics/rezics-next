@@ -1,7 +1,7 @@
 import { serializeDocument, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
 import { UUID } from '../checkout/price';
 import { parseEditionMetadata, parseEditionRevision, type EditionApi, type EditionMetadata } from './edition-api';
-import type { DocumentImagePresentation, DocumentMediaRead } from './edition-media';
+import type { DocumentImagePresentation, DocumentMediaRead } from '../threads/document-media';
 
 export type EditionSubject = { id: string; label: string };
 export type EditionCreator = { id: string; name: string };

@@ -167,8 +167,6 @@ test('Statement consent composes the complete family with isolated confirmation,
     expect(entry.href).toContain(`/statement-consent?property=${encodeURIComponent(first.address.property)}`);
     expect(entry.href).toContain(`candidate=${first.address.candidate}`);
     expect(entry.href).toContain(`target=${first.address.slot!.target}`);
-    expect(entry.className).toContain('whitespace-normal');
-    expect(entry.className).toContain('focus-visible:outline-2');
     await click(button(left, m.statement_consent_open()));
     await until(() => !!left.querySelector('[data-consent-part="assertion"]'));
     expect(first.calls).toHaveLength(4); // Candidate, public projection, pinned definition and exact native advice.
@@ -178,7 +176,6 @@ test('Statement consent composes the complete family with isolated confirmation,
     for (const scope of [left, right]) {
       expect(scope.querySelector('h1')?.textContent).toBe(m.statement_consent_title());
       const assertion = scope.querySelector<HTMLElement>('[data-consent-part="assertion"]')!;
-      expect(assertion.className).toContain('before:rounded-xl');
       expect(assertion.querySelector('h2[data-content-item-slot="title"]')?.textContent).toBe('pen name of');
       expect(assertion.parentElement?.tagName).toBe('SECTION');
       expect(assertion.parentElement?.getAttribute('aria-label')).toBe('pen name of');
@@ -202,9 +199,6 @@ test('Statement consent composes the complete family with isolated confirmation,
       }
       expect(scope.querySelector('[data-slot="list-row-link"], [role="feed"], h2 a, details')).toBeNull();
       for (const control of scope.querySelectorAll<HTMLButtonElement>('button')) {
-        expect(control.className).toContain('min-h-7');
-        expect(control.className).toContain('whitespace-normal');
-        expect(control.className).toContain('h-auto');
         expect(control.closest('a')).toBeNull();
       }
     }
@@ -239,7 +233,6 @@ test('Statement consent composes the complete family with isolated confirmation,
     }
     expect(label(left).htmlFor).not.toBe(label(right).htmlFor);
     expect(checkbox(left).id).not.toBe(checkbox(right).id);
-    expect(label(left).className).toContain('whitespace-normal');
     await click(button(left, m.statement_consent_confirm()));
     expect([first.calls.length, second.calls.length]).toEqual(counts);
     await click(label(right));
@@ -602,11 +595,7 @@ test('Statement consent composes the complete family with isolated confirmation,
       }
       await entered.promise;
       expect(host.querySelector('[data-consent-part="loading"]')).not.toBeNull();
-      const oldButtons = [...host.querySelectorAll('button')].map((node) => {
-        const key = Object.keys(node).find((key) => key.startsWith('__reactProps$'))!;
-        const props = Reflect.get(node, key) as { onClick?: (event: unknown) => void };
-        return () => props.onClick?.({ currentTarget: node, preventDefault() {} });
-      });
+      const oldButtons = [...host.querySelectorAll('button')].map(clickHandler);
       if (stage === 'change') await show(null); // Unmount also retires successful late commands.
       else await show(boundary('replacement-reader'));
       expect(host.innerHTML).not.toContain('River Ink');

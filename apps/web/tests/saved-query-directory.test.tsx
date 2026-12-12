@@ -35,7 +35,6 @@ test.each(['rows', 'previews'] as const)(
     expect(html).toContain('data-collection-row="saved/query"');
     expect(html).not.toContain('data-collection-visibility=');
     expect(html).not.toContain('data-collection-member-count=');
-    expect(html).not.toContain(m.library_collection_open());
     expect(html).not.toContain(m.library_collection_more());
     const resultLink = `href="/en/collections/saved%2Fquery?returnTo=${encodeURIComponent(currentHref)}"`;
     expect(html.split(resultLink)).toHaveLength(2);

@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, createElement } from 'react';
+import { chooseSelect } from './select-interaction';
 import type { WorkbenchSearch } from '../src/moderation/workbench-queue/scope';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -18,8 +19,26 @@ test('manual queue entry preserves discovery return and retires with its private
     document: browser.document,
     navigator: browser.navigator,
     HTMLElement: browser.HTMLElement,
+    HTMLInputElement: browser.HTMLInputElement,
+    HTMLSelectElement: browser.HTMLSelectElement,
+    HTMLButtonElement: browser.HTMLButtonElement,
     Element: browser.Element,
     Node: browser.Node,
+    Document: browser.Document,
+    DocumentFragment: browser.DocumentFragment,
+    ShadowRoot: browser.ShadowRoot,
+    MutationObserver: browser.MutationObserver,
+    ResizeObserver: browser.ResizeObserver,
+    Event: browser.Event,
+    NodeFilter: browser.NodeFilter,
+    KeyboardEvent: browser.KeyboardEvent,
+    FocusEvent: browser.FocusEvent,
+    MouseEvent: browser.MouseEvent,
+    PointerEvent: browser.PointerEvent,
+    CSS: browser.CSS,
+    getComputedStyle: browser.getComputedStyle.bind(browser),
+    requestAnimationFrame: browser.requestAnimationFrame.bind(browser),
+    cancelAnimationFrame: browser.cancelAnimationFrame.bind(browser),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
   const saved = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
@@ -42,21 +61,24 @@ test('manual queue entry preserves discovery return and retires with its private
         }),
       ),
     );
+    host.querySelector('details')!.open = true;
     const input = host.querySelector('input')!;
-    const select = host.querySelector('select')!;
+    const trigger = host.querySelector<HTMLButtonElement>('[role="combobox"]')!;
+    const open = host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(open.disabled).toBe(true);
     await act(async () => {
-      Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, 'value')!.set!.call(input, 'board-exact');
+      Object.getOwnPropertyDescriptor(browser.HTMLInputElement.prototype, 'value')!.set!.call(input, '  place-exact  ');
       input.dispatchEvent(new browser.Event('input', { bubbles: true }));
-      select.value = 'appeals';
-      select.dispatchEvent(new browser.Event('change', { bubbles: true }));
     });
+    await chooseSelect(trigger, m.moderation_workbench_queue_appeals());
+    expect(open.disabled).toBe(false);
     const submit = () =>
       host.querySelector('form')!.dispatchEvent(new browser.Event('submit', { bubbles: true, cancelable: true }));
     await act(async () => {
       submit();
     });
     expect(selected[0]).toMatchObject({
-      board: 'board-exact',
+      place: 'place-exact',
       queue: 'appeals',
       directoryCursor: 'directory-frontier',
       directoryRealm: 'discovery-realm',

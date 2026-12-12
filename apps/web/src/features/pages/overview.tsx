@@ -8,6 +8,7 @@ import type { MemberPageTarget } from './member-list-query';
 import type { DocumentSnapshot } from '@rezics/document';
 import { documentExcerpt } from './document-excerpt';
 import { LITERARY_REVIEW_PREVIEW_LIMIT, PAGE_GLOBAL_CONTEXT, type SelectedContext } from '@rezics/composition';
+import { useGallerySource } from '../catalogue/subject-artwork/preview-source';
 import { OverviewContext, viewHref } from './overview-context';
 import { ScreenReadingBinding } from './screen-reading-binding';
 import type { ScreenReadingPort } from '../catalogue/screen-reading-port';
@@ -15,21 +16,13 @@ import { RatingsSection } from './subject-ratings-view';
 import { BookReviewsContext, SubjectCommunityRegion, useSubjectCommunity } from './subject-community-view';
 import { composedCommunityRegion } from './subject-community';
 import type { PageRead } from '@rezics/composition';
-import {
-  Cover as CoverFrame,
-  coverIncarnation,
-  resolveCoverVariants,
-  usableCoverVariants,
-  useIncarnationState,
-  type CoverRatio,
-} from '@rezics/ui/cover';
+import { CoverCreditLine, type CoverRatio } from '@rezics/ui/cover';
+import { SubjectPageCover } from './subject-page-cover';
 import { MetaLine } from '@rezics/ui/meta-line';
 import { ContentItemFrame, ContentItemHeading, ContentItemTitleLink } from '@rezics/ui/content-item';
-import { ListRowControl } from '@rezics/ui/list-row';
-import { CoverViewer } from '@rezics/ui/cover-viewer';
 import { useContext, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { coverSrc } from '../../media/cover-src';
-import { coverOf, coverSubject, type SubjectSummary } from '../../media/summary';
+import { coverOf, coverSource, coverSubject, type SubjectSummary } from '../../media/summary';
 import { m } from '../../paraglide/messages.js';
 import { originalLanguage } from '../../subject/language';
 import {
@@ -120,6 +113,7 @@ export function pageRepresentation(context?: SelectedContext): PageRepresentatio
 
 export type OverviewValue = {
   locale: string;
+  readingView?: string;
   contentLanguage?: string;
   /** The actual routed address, retained for Subject region returns. */
   currentHref?: string;
@@ -896,56 +890,29 @@ export function CollectionList(props: Record<string, unknown>) {
 
 export function Cover(props: Record<string, unknown>) {
   const state = useOverview(props.id);
-  const valueForKey = state?.value;
-  const section = state?.section;
+  if (!state?.section) return null;
+  const { value, section } = state;
   const read = subjectRead(section);
-  const original = read ? originalLanguage(read.subject) : undefined;
-  const title =
-    read && valueForKey
-      ? pageText(read.subject.labels, valueForKey.locale, original).text || valueForKey.unlabelled
-      : '';
-  const image = read ? coverOf(read.summary) : null;
-  const subject = read
-    ? coverSubject(read.subject.id, title, read.summary, read.subject.type)
-    : { id: String(props.id), title: '', types: [] };
-  const resolved = useMemo(() => (image ? resolveCoverVariants(image, coverSrc) : []), [image]);
-  const incarnation = read
-    ? coverIncarnation(subject, image, resolved)
-    : JSON.stringify(['unavailable-subject', String(props.id)]);
-  const viewer = useIncarnationState(`${incarnation}:${valueForKey?.reader.suitability ?? 'blur'}`, () => false);
-
-  if (!state) return null;
-  if (!section) return null;
-  const value = state.value;
   if (!read) return <Failed slot="subject-cover" id={String(props.id)} title={value.cover} locale={value.locale} />;
-  const openLabel = m.subject_cover_open({ title }, { locale: value.locale as never });
-  const closeLabel = m.subject_cover_close({}, { locale: value.locale as never });
-  const usable =
-    image && usableCoverVariants(image.variants).length > 0 && resolved.some((variant) => variant.src.trim() !== '')
-      ? image
-      : null;
+  const title = pageText(read.subject.labels, value.locale, originalLanguage(read.subject)).text || value.unlabelled;
+  const options = { locale: value.locale as never };
+  const ratio = value.frameRatio ?? value.ratio;
   return (
     <div data-slot="subject-cover" className="w-60 max-w-full">
-      <CoverFrame
-        subject={subject}
-        cover={image}
+      <SubjectPageCover
+        subject={coverSubject(read.subject.id, title, read.summary, read.subject.type)}
+        cover={coverOf(read.summary)}
         size="lg"
         src={coverSrc}
         suitability={value.reader.suitability}
         labels={value.labels.cover}
-        action={{ label: openLabel, onActivate: () => viewer.setValue(true) }}
-        {...((value.frameRatio ?? value.ratio) ? { ratio: (value.frameRatio ?? value.ratio)! } : {})}
+        title={title}
+        via={value.coverVia}
+        openLabel={m.subject_cover_open({ title }, options)}
+        closeLabel={m.subject_cover_close({}, options)}
+        locale={value.locale}
+        {...(ratio ? { ratio } : {})}
       />
-      {usable ? (
-        <CoverViewer
-          subject={subject}
-          cover={usable}
-          src={coverSrc}
-          labels={{ title, via: value.coverVia, close: closeLabel }}
-          open={viewer.value}
-          onOpenChange={viewer.setValue}
-        />
-      ) : null}
     </div>
   );
 }
@@ -1049,6 +1016,27 @@ function synopsisLanguageName(language: string, locale: string): string {
   }
 }
 
+// Admission has already selected one rank for all choices. Only language and occurrence distinguish them.
+function synopsisOptions(choices: readonly SynopsisChoice[], locale: string) {
+  if (choices.length < 2) return [];
+  const groups = new Map<string, SynopsisChoice[]>();
+  for (const choice of choices) {
+    const held = groups.get(choice.language);
+    if (held) held.push(choice);
+    else groups.set(choice.language, [choice]);
+  }
+  const items: { value: string; label: string }[] = [];
+  for (const [language, group] of groups) {
+    const name = groups.size > 1 ? synopsisLanguageName(language, locale) : '';
+    group.forEach((choice, index) => {
+      const number =
+        group.length > 1 ? m.subject_synopsis_candidate({ number: index + 1 }, { locale: locale as never }) : '';
+      items.push({ value: choice.statement.id, label: [name, number].filter(Boolean).join(' · ') });
+    });
+  }
+  return items;
+}
+
 function subjectRevision(subject: Subject): string | undefined {
   const revision: unknown = (subject as { revision?: unknown }).revision;
   return typeof revision === 'number'
@@ -1129,6 +1117,7 @@ function SummaryContent({
     choices.find((choice) => choice.statement.id === defaultId);
   const selectedId = selectedChoice?.statement.id;
   const candidateChoices = literary ? choices.filter(({ language }) => language === selectedChoice?.language) : choices;
+  const synopsisItems = synopsisOptions(candidateChoices, value.locale);
   const returnedFocus = useRef<'reading' | 'evidence' | null>(null);
   const [changedReturn, setChangedReturn] = useState<string>();
   const choicesRef = useRef(choices);
@@ -1323,10 +1312,13 @@ function SummaryContent({
     !tags
   )
     return null;
+  const readingHref = subjectHref(
+    { id: read.subject.id, label: value.subjectLabel || value.unlabelled },
+    value.locale,
+  ).href;
   const returnAddress = (focus: 'reading' | 'evidence' = 'reading') => {
     if (!selectedChoice || !target || !selectedDocument) return undefined;
-    const href = subjectHref({ id: read.subject.id, label: value.subjectLabel || value.unlabelled }, value.locale).href;
-    const url = new URL(href, 'https://rezics.invalid');
+    const url = new URL(readingHref, 'https://rezics.invalid');
     if (value.realm) url.searchParams.set('realm', value.realm);
     const hash = summaryReadingFragment({
       candidateId: target.statementId,
@@ -1347,6 +1339,10 @@ function SummaryContent({
   };
   const readingReturn = returnAddress('reading');
   const sourceReturn = returnAddress('evidence');
+  const sourcesHref = `${readingHref}/sources${value.realm ? `?${new URLSearchParams({ realm: value.realm })}` : ''}`;
+  const exactSourcesHref = sourceReturn && synopsisVisitHref(sourcesHref, sourceReturn, value.locale);
+  const qualifiers =
+    selectedChoice?.statement.qualifiers.filter((part) => part.property.id !== 'rezics:spoilerLevel') ?? [];
   const citationGroups = selectedChoice?.statement.references.filter((reference) => reference.parts.length > 0) ?? [];
   const evidenceLink: PageLink = ({ href, ...props }) => (
     <value.link {...props} href={readingReturn ? withSubjectVisitReturn(href, readingReturn, value.locale) : href} />
@@ -1372,76 +1368,50 @@ function SummaryContent({
   const candidateEvidenceBody =
     choiceSet.kind === 'ready' && selectedChoice && value.renderCandidateValue ? (
       <div id="subject-summary-evidence" tabIndex={-1} className="scroll-mt-32 space-y-2 focus-visible:outline-2">
-        {!literary && <h3 className="font-medium">{m.subject_synopsis_evidence({}, options)}</h3>}
-        {sourceReturn &&
-          synopsisVisitHref(
-            `${subjectHref({ id: read.subject.id, label: value.subjectLabel || value.unlabelled }, value.locale).href}/sources${value.realm ? `?${new URLSearchParams({ realm: value.realm })}` : ''}`,
-            sourceReturn,
-            value.locale,
-          ) && (
-            <p className="text-sm">
-              <a
-                className={`${linkClass} ${linkColor}`}
-                href={synopsisVisitHref(
-                  `${subjectHref({ id: read.subject.id, label: value.subjectLabel || value.unlabelled }, value.locale).href}/sources${value.realm ? `?${new URLSearchParams({ realm: value.realm })}` : ''}`,
-                  sourceReturn,
-                  value.locale,
-                )}
-              >
-                {m.subject_synopsis_evidence({}, options)}
-              </a>
-            </p>
+        <p className="flex flex-wrap items-baseline gap-x-4 gap-y-1 text-sm">
+          {exactSourcesHref && (
+            <a className={`${linkClass} ${linkColor}`} href={exactSourcesHref}>
+              {literary ? m.sources_open_detail({}, options) : m.subject_synopsis_evidence({}, options)}
+            </a>
           )}
-        <p className="text-sm">
-          <a
-            className={`${linkClass} ${linkColor}`}
-            href={`${subjectHref({ id: read.subject.id, label: value.subjectLabel || value.unlabelled }, value.locale).href}/sources${value.realm ? `?${new URLSearchParams({ realm: value.realm })}` : ''}`}
-          >
+          <a className={`${linkClass} ${linkColor}`} href={sourcesHref}>
             {m.subject_synopsis_general_sources({}, options)}
           </a>
         </p>
-        {selectedChoice.statement.qualifiers.filter((part) => part.property.id !== 'rezics:spoilerLevel').length >
-          0 && (
+        {qualifiers.length > 0 && (
           <dl className="min-w-0 space-y-2 text-sm text-muted-foreground">
-            {selectedChoice.statement.qualifiers
-              .filter((part) => part.property.id !== 'rezics:spoilerLevel')
-              .map((part, index) => (
-                <div key={index} className="grid min-w-0 gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-                  <dt className="[overflow-wrap:anywhere]">
-                    {value.candidatePropertyLabel?.(part.property.id) ?? value.unlabelled}
-                  </dt>
-                  <dd className="min-w-0 [overflow-wrap:anywhere]">
-                    {value.renderCandidateValue!(part, read.subject.id, evidenceLink)}
-                  </dd>
-                </div>
-              ))}
+            {qualifiers.map((part, index) => (
+              <div key={index} className="grid min-w-0 gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                <dt className="[overflow-wrap:anywhere]">
+                  {value.candidatePropertyLabel?.(part.property.id) ?? value.unlabelled}
+                </dt>
+                <dd className="min-w-0 [overflow-wrap:anywhere]">
+                  {value.renderCandidateValue!(part, read.subject.id, evidenceLink)}
+                </dd>
+              </div>
+            ))}
           </dl>
         )}
-        {citationGroups.length ? (
-          <div className="space-y-2">
-            <p className="text-sm text-muted-foreground">{m.sources_citations({}, options)}</p>
-            <ol className="list-decimal space-y-2 ps-5">
-              {citationGroups.map((reference, referenceIndex) => (
-                <li key={referenceIndex} className="space-y-1">
-                  {reference.parts.map((part, partIndex) => (
-                    <div
-                      key={partIndex}
-                      className="grid min-w-0 gap-x-3 gap-y-1 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
-                    >
-                      <span className="text-muted-foreground [overflow-wrap:anywhere]">
-                        {value.candidatePropertyLabel?.(part.property.id) ?? value.unlabelled}
-                      </span>
-                      <span className="min-w-0 [overflow-wrap:anywhere]">
-                        {value.renderCandidateValue!(part, read.subject.id, evidenceLink)}
-                      </span>
-                    </div>
-                  ))}
-                </li>
-              ))}
-            </ol>
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">{m.sources_no_citations({}, options)}</p>
+        {citationGroups.length > 0 && (
+          <ol aria-label={m.sources_citations({}, options)} className="list-decimal space-y-2 ps-5">
+            {citationGroups.map((reference, referenceIndex) => (
+              <li key={referenceIndex} className="space-y-1">
+                {reference.parts.map((part, partIndex) => (
+                  <div
+                    key={partIndex}
+                    className="grid min-w-0 gap-x-3 gap-y-1 text-sm sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
+                  >
+                    <span className="text-muted-foreground [overflow-wrap:anywhere]">
+                      {value.candidatePropertyLabel?.(part.property.id) ?? value.unlabelled}
+                    </span>
+                    <span className="min-w-0 [overflow-wrap:anywhere]">
+                      {value.renderCandidateValue!(part, read.subject.id, evidenceLink)}
+                    </span>
+                  </div>
+                ))}
+              </li>
+            ))}
+          </ol>
         )}
       </div>
     ) : null;
@@ -1517,13 +1487,7 @@ function SummaryContent({
           </label>
           <SharedSelect.Select
             value={selectedChoice.statement.id}
-            items={candidateChoices.map((choice, _, choices) => {
-              const languageChoices = choices.filter((candidate) => candidate.language === choice.language);
-              return {
-                value: choice.statement.id,
-                label: `${languageChoices.length > 1 ? `${m.subject_synopsis_candidate({ number: languageChoices.indexOf(choice) + 1 }, options)} · ` : ''}${choice.statement.rank === 'preferred' ? m.candidate_rank_preferred({}, options) : m.candidate_rank_normal({}, options)}`,
-              };
-            })}
+            items={synopsisItems}
             onValueChange={(value) => {
               if (value === null) return;
               setRetryState(null);
@@ -1536,39 +1500,23 @@ function SummaryContent({
             </SharedSelect.SelectTrigger>
             <SharedSelect.SelectContent>
               <SharedSelect.SelectGroup>
-                {[...new Set(candidateChoices.map((choice) => choice.language))].map((language) => {
-                  const languageChoices = candidateChoices.filter((candidate) => candidate.language === language);
-                  const displayName = synopsisLanguageName(language, value.locale);
-                  return (
-                    <SharedSelect.SelectGroup key={language}>
-                      {!literary && (
-                        <SharedSelect.SelectLabel>
-                          {displayName === language ? language : `${displayName} (${language})`}
-                        </SharedSelect.SelectLabel>
-                      )}
-                      {languageChoices.map((choice, index) => (
-                        <SharedSelect.SelectItem key={choice.statement.id} value={choice.statement.id}>
-                          {languageChoices.length > 1
-                            ? `${m.subject_synopsis_candidate({ number: index + 1 }, options)} · `
-                            : ''}
-                          {choice.statement.rank === 'preferred'
-                            ? m.candidate_rank_preferred({}, options)
-                            : m.candidate_rank_normal({}, options)}
-                        </SharedSelect.SelectItem>
-                      ))}
-                    </SharedSelect.SelectGroup>
-                  );
-                })}
+                {synopsisItems.map(({ value, label }) => (
+                  <SharedSelect.SelectItem key={value} value={value}>
+                    {label}
+                  </SharedSelect.SelectItem>
+                ))}
               </SharedSelect.SelectGroup>
             </SharedSelect.SelectContent>
           </SharedSelect.Select>
         </div>
       )}
-      {!literary && choiceSet.kind === 'ready' && selectedChoice && (
-        <p className="text-sm text-muted-foreground">
-          {synopsisLanguageName(selectedChoice.language, value.locale)} ({selectedChoice.language})
-        </p>
-      )}
+      {!literary &&
+        choiceSet.kind === 'ready' &&
+        selectedChoice &&
+        selectedChoice.language !== value.locale &&
+        candidateChoices.every((choice) => choice.language === selectedChoice.language) && (
+          <p className="text-sm text-muted-foreground">{synopsisLanguageName(selectedChoice.language, value.locale)}</p>
+        )}
       {changedReturn === sourceKey && <p role="status">{m.subject_synopsis_return_changed({}, options)}</p>}
       {selectorUnavailable && <p role="status">{m.subject_synopsis_choices_unavailable({}, options)}</p>}
       {noSynopsis && <p role="status">{m.subject_synopsis_none({}, options)}</p>}
@@ -1645,17 +1593,20 @@ function SummaryContent({
       )}
       {!value.about?.bookDetails && facts}
       {tags}
-      {!value.about?.bookDetails && (!literary || facts || tags) && viewHref(value, 'details') && (
-        <p className="text-sm">
-          <a
-            className={`${linkClass} ${linkColor} inline-flex items-center gap-1.5`}
-            href={viewHref(value, 'details')!}
-          >
-            {value.details}
-            <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
-          </a>
-        </p>
-      )}
+      {value.readingView !== 'details' &&
+        !value.about?.bookDetails &&
+        (!literary || facts || tags) &&
+        viewHref(value, 'details') && (
+          <p className="text-sm">
+            <a
+              className={`${linkClass} ${linkColor} inline-flex items-center gap-1.5`}
+              href={viewHref(value, 'details')!}
+            >
+              {value.details}
+              <ChevronRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+            </a>
+          </p>
+        )}
     </OverviewSection>
   );
 }
@@ -1808,89 +1759,76 @@ export function SourcesSection({
   id?: string;
 }) {
   const Link = value.link;
-  const credit = sources.credit;
+  const profile = value.account && value.profile?.id === value.account.id ? value.profile : undefined;
+  const credit = profile ? coverSource(profile.avatar) : sources.credit;
+  const gallerySource = useGallerySource(value.locale);
+  const imageLabel = profile
+    ? m.settings_profile_avatar({}, { locale: value.locale as never })
+    : value.labels.cover.credit || value.cover;
   const records = sources.records.map(sourceRecordRow).filter((record) => record !== null);
-  if (!credit && records.length === 0 && sources.urls.length === 0 && sources.identifiers.length === 0) return null;
-  const details = viewHref(value, 'details');
+  if (
+    !credit &&
+    !gallerySource &&
+    records.length === 0 &&
+    sources.urls.length === 0 &&
+    sources.identifiers.length === 0
+  )
+    return null;
+  const details = value.readingView !== 'details' && viewHref(value, 'details');
   return (
     <OverviewSection
       id={id}
       data-slot="subject-sources"
       headingId={`${id}-title`}
       title={value.sources}
-      className={`border-t border-border/60 pt-6 ${anchorClass}`}
+      headingClassName="text-base font-medium in-data-[heading-scale=lg]:text-base"
+      className={`space-y-3 border-t border-border/60 pt-5 ${anchorClass}`}
     >
-      <ul className="space-y-1 text-sm break-words">
+      <ul className="min-w-0 space-y-2 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
         {credit && (
           <li>
-            <MetaLine
-              items={[
-                <>
-                  <span className="me-2 font-medium text-muted-foreground">{value.cover}</span>© {credit.rightsHolder}
-                </>,
-                credit.via ? (
-                  <>
-                    {value.coverVia}{' '}
-                    {webUrl(credit.via.url) ? (
-                      <a className={`${linkClass} ${linkColor}`} href={credit.via.url}>
-                        {credit.via.name}
-                      </a>
-                    ) : (
-                      credit.via.name
-                    )}
-                  </>
-                ) : null,
-                credit.license,
-              ]}
-            />
+            <CoverCreditLine credit={credit} label={imageLabel} via={value.coverVia} />
           </li>
         )}
+        {gallerySource}
         {records.map((record, index) => (
-          <li key={index} className="min-w-0 [overflow-wrap:anywhere]">
-            <ContentItemFrame as="div" className="min-w-0 py-3 sm:py-4">
-              <div data-content-item-slot="context" className="mb-2 font-medium text-muted-foreground">
-                {value.source}
-              </div>
-              <ContentItemHeading
-                level={3}
-                className="min-w-0 text-[17px] leading-snug font-semibold [overflow-wrap:anywhere] sm:text-lg md:text-xl"
-              >
-                {webUrl(record.url) ? (
-                  <ContentItemTitleLink
-                    stretch={false}
-                    className={`block content-center ${linkClass} ${linkColor} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
-                    href={record.url}
-                  >
-                    {record.name}
-                  </ContentItemTitleLink>
-                ) : (
-                  record.name
-                )}
-              </ContentItemHeading>
-              {(record.licence || record.attribution) && (
-                <ListRowControl
-                  data-content-item-slot="metadata"
-                  className="mt-2 min-w-0 space-y-1 text-sm text-muted-foreground [overflow-wrap:anywhere]"
+          <li key={index}>
+            <h3 className="inline font-medium text-foreground">
+              {webUrl(record.url) ? (
+                <a
+                  className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  rel="noopener noreferrer nofollow"
+                  href={record.url}
                 >
-                  {record.licence && (
-                    <p>
-                      {value.licence}:{' '}
-                      {record.licence.url && webUrl(record.licence.url) ? (
-                        <a
-                          className={`inline-block max-w-full content-center align-middle ${linkClass} ${linkColor} focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring`}
-                          href={record.licence.url}
-                        >
-                          {record.licence.id}
-                        </a>
-                      ) : (
-                        record.licence.id
-                      )}
-                    </p>
-                  )}
-                  {record.attribution && <p>{record.attribution}</p>}
-                </ListRowControl>
+                  <bdi>{record.name}</bdi>
+                </a>
+              ) : (
+                <bdi>{record.name}</bdi>
               )}
-            </ContentItemFrame>
+            </h3>
+            {record.licence && (
+              <span>
+                {' · '}
+                {value.licence}{' '}
+                {record.licence.url && webUrl(record.licence.url) ? (
+                  <a
+                    className="underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    rel="noopener noreferrer nofollow"
+                    href={record.licence.url}
+                  >
+                    <bdi>{record.licence.id}</bdi>
+                  </a>
+                ) : (
+                  <bdi>{record.licence.id}</bdi>
+                )}
+              </span>
+            )}
+            {record.attribution && (
+              <>
+                {' '}
+                · <bdi>{record.attribution}</bdi>
+              </>
+            )}
           </li>
         ))}
         {sources.urls.map((url) => (

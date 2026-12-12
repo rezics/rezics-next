@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto';
-import { mkdir, readFile } from 'node:fs/promises';
+import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { describe, expect } from 'bun:test';
-import { fromPlainText } from '@rezics/document';
+import { documentPhotoAlts, documentText, fromPlainText, parseDocument } from '@rezics/document';
+import type { APIRequestContext, Page } from 'playwright';
+import { expect as browserExpect } from 'playwright/test';
 import { startAuthStack, type NativeAuthStack } from './auth-stack.ts';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle.ts';
 import { createNativePrivateAttachmentFixture } from './native-private-attachment-fixture.ts';
@@ -23,50 +25,10 @@ type NativeAttachment = {
   reservationRequestId: string;
 };
 
-type ProblemBody = { request_id?: string; [key: string]: unknown };
-
-async function downloadOutcome(response: {
-  status(): number;
-  headers(): Record<string, string>;
-  body(): Promise<Buffer>;
-}) {
-  const bytes = await response.body();
-  const contentType = response.headers()['content-type'] ?? null;
-  if (contentType?.includes('json')) {
-    let problem: ProblemBody;
-    try {
-      problem = JSON.parse(bytes.toString('utf8')) as ProblemBody;
-    } catch {
-      problem = { detail: bytes.toString('utf8') };
-    }
-    delete problem.request_id;
-    return { status: response.status(), contentType, problem };
-  }
-  return { status: response.status(), contentType, byteCount: bytes.byteLength, sha256: sha256(bytes) };
-}
-
-async function expectVisible(
-  locator: { waitFor: (options: { state: 'visible'; timeout: number }) => Promise<void> },
-  timeout = 15_000,
-) {
-  await locator.waitFor({ state: 'visible', timeout });
-}
-
-async function waitForAvailableMedia(stack: NativeWebStack, id: string): Promise<NativeAttachment> {
-  const deadline = Date.now() + 60_000;
-  let lastState = 'unknown';
-  while (Date.now() < deadline) {
-    const response = await stack.kernel(`/v1/media/${id}`, undefined, 'alice');
-    if (!response.ok)
-      throw new Error(`Native media read failed while waiting for image processing (${response.status})`);
-    const media = ((await response.json()) as { media: NativeAttachment }).media;
-    lastState = media.state;
-    if (media.state === 'available') return media;
-    if (media.state === 'rejected' || media.state === 'erased')
-      throw new Error(`Native image processing ended in ${media.state}`);
-    await Bun.sleep(250);
-  }
-  throw new Error(`Native image processing did not become available within 60 seconds (last state: ${lastState})`);
+async function readAttachment(stack: NativeWebStack, id: string): Promise<NativeAttachment> {
+  const response = await stack.kernel(`/v1/media/${id}`, undefined, 'alice');
+  expect(response.status).toBe(200);
+  return ((await response.json()) as { media: NativeAttachment }).media;
 }
 
 function jwtClaims(authorization: string | null): Record<string, unknown> {
@@ -75,10 +37,30 @@ function jwtClaims(authorization: string | null): Record<string, unknown> {
   return JSON.parse(Buffer.from(token, 'base64url').toString('utf8')) as Record<string, unknown>;
 }
 
-function downloadAuthorizations(stack: NativeWebStack, mediaId: string) {
-  return stack
-    .kernelRequests()
-    .filter(({ method, url }) => method === 'GET' && url.startsWith(`/v1/media/${mediaId}:authorizeDownload`));
+async function insertImage(page: Page, name: string, alt: string) {
+  await page.getByRole('button', { name: 'Image', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Insert image', exact: true });
+  await dialog.getByLabel('Choose image file', { exact: true }).setInputFiles({
+    name,
+    mimeType: 'image/png',
+    buffer: originalImage,
+  });
+  await dialog.getByLabel('Alt text', { exact: true }).fill(alt);
+  const origin = new URL(page.url()).origin;
+  const [reserved, uploaded] = await Promise.all([
+    page.waitForResponse((response) => response.url() === `${origin}/media` && response.request().method() === 'POST'),
+    page.waitForResponse(
+      (response) => /^\/media\/[^/]+$/.test(new URL(response.url()).pathname) && response.request().method() === 'PUT',
+    ),
+    dialog.getByRole('button', { name: 'Insert image', exact: true }).click(),
+  ]);
+  expect(reserved.status()).toBe(201);
+  const { media } = (await reserved.json()) as { media: { id: string } };
+  expect(uploaded.url()).toBe(`${origin}/media/${media.id}`);
+  expect(uploaded.status()).toBe(200);
+  // The editor inserts the image only once native processing reports it available.
+  await browserExpect(page.getByRole('img', { name: alt, exact: true })).toBeVisible({ timeout: 60_000 });
+  return media.id;
 }
 
 describe('native private attachment flow', () => {
@@ -92,9 +74,6 @@ describe('native private attachment flow', () => {
     stack = await startNativeWebStack();
     auth = await startAuthStack(stack);
     fixture = await createNativePrivateAttachmentFixture(stack);
-    console.info(
-      'native-private-attachment-growth: served-product-path-changed=false owner-evidence=apps/web/tests/new-thread-media-cost.test.ts',
-    );
   });
 
   nativeAfterAll(lifecycle, timeout);
@@ -109,8 +88,8 @@ describe('native private attachment flow', () => {
   async function publishPrivateAttachment() {
     const alice = await auth.signIn('alice');
     expect((await alice.requestHeaders()).some((headers) => headers.has('authorization'))).toBe(false);
-    const page = alice.context.pages()[0]!;
-    const browserResponses: { path: string; method: string; status: number }[] = [];
+    const page = alice.continueOnPage();
+    const mediaStatuses: number[] = [];
     const credentialHeaderReads: Promise<Headers>[] = [];
     page.on('requestfinished', (request) => {
       const url = new URL(request.url());
@@ -121,105 +100,67 @@ describe('native private attachment flow', () => {
         credentialHeaderReads.push(request.allHeaders().then((headers) => new Headers(headers)));
     });
     page.on('response', (response) => {
-      browserResponses.push({
-        path: new URL(response.url()).pathname,
-        method: response.request().method(),
-        status: response.status(),
-      });
+      const url = new URL(response.url());
+      if (url.origin === stack.web && url.pathname.startsWith('/media/')) mediaStatuses.push(response.status());
     });
 
     await page.goto(fixture.threadUrl, { waitUntil: 'domcontentloaded' });
-    await expectVisible(page.getByRole('heading', { name: fixture.threadTitle }));
-    const editor = page.locator('.ProseMirror[contenteditable="true"]').last();
-    await expectVisible(editor);
-    await editor.fill('A private image from Alice.');
-
-    const reservationResponse = page.waitForResponse(
-      (response) => new URL(response.url()).pathname === '/media' && response.request().method() === 'POST',
-    );
-    const uploadResponsePromise = page.waitForResponse(
-      (response) => /^\/media\/[^/]+$/.test(new URL(response.url()).pathname) && response.request().method() === 'PUT',
-    );
-    await page.getByRole('button', { name: 'Image', exact: true }).click();
-    await page.getByLabel('Choose image file', { exact: true }).setInputFiles({
-      name: 'private-image.png',
-      mimeType: 'image/png',
-      buffer: originalImage,
-    });
-    await page.getByLabel('Alt text', { exact: true }).fill('A tiny test image');
-    await page.getByRole('button', { name: 'Insert image', exact: true }).click();
-
-    const reserved = await reservationResponse;
-    expect(reserved.status()).toBe(201);
-    const reservation = (await reserved.json()) as { media: NativeAttachment };
-    const mediaId = reservation.media.id;
-    const uploadResponse = await uploadResponsePromise;
-    expect(new URL(uploadResponse.url()).pathname).toBe(`/media/${mediaId}`);
-    expect(uploadResponse.status()).toBe(200);
-    await waitForAvailableMedia(stack, mediaId);
-    await expectVisible(page.getByRole('img', { name: 'A tiny test image' }));
-
-    await page.getByRole('button', { name: 'Send', exact: true }).click();
-    const publishedImage = page.locator(`img[src*="${mediaId}"]`).last();
-    try {
-      await expectVisible(publishedImage, 15_000);
-    } catch (cause) {
-      const postsRead = await stack.kernel(`/v1/threads/${fixture.threadId}/posts`, undefined, 'alice');
-      const posts = postsRead.ok ? ((await postsRead.json()) as { posts: unknown[] }) : undefined;
-      const latestWrite = stack
+    await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
+    await browserExpect(page.getByRole('heading', { name: fixture.threadTitle, exact: true })).toBeVisible();
+    const composer = page.locator('[data-slot="conversation-composer"]');
+    const editor = composer.getByRole('textbox', { name: 'Reply', exact: true });
+    const send = composer.getByRole('button', { name: 'Send', exact: true });
+    const reply = 'A private image from Alice.';
+    const alt = 'A tiny test image';
+    await editor.fill(reply);
+    const mediaId = await insertImage(page, 'private-image.png', alt);
+    const postsPath = `/v1/threads/${fixture.threadId}/posts`;
+    const writes = (path: string) =>
+      stack
         .kernelRequests()
-        .filter(({ method, url }) => method === 'POST' && url === `/v1/threads/${fixture.threadId}/posts`)
-        .at(-1);
-      const alerts = await page.getByRole('alert').allInnerTexts();
-      throw new Error(
-        `Served composer did not render the published attachment: url=${page.url()} alerts=${JSON.stringify(alerts)} ` +
-          `writeFailure=${JSON.stringify(latestWrite?.failure ?? null)} nativePostCount=${posts?.posts.length ?? 'unavailable'} ` +
-          `responses=${JSON.stringify(browserResponses.slice(-8))}`,
-        { cause },
-      );
-    }
+        .filter(({ fixtureRequest, method, url }) => !fixtureRequest && method === 'POST' && url === path);
+    await send.click();
+    const image = page.locator('[data-slot="post-reading-frame"]').getByRole('img', { name: alt, exact: true });
+    await browserExpect(image).toBeVisible({ timeout: 30_000 });
+    await stack.syncKernelRequests();
+    expect(writes(postsPath).map((request) => request.responseStatus)).toEqual([201]);
+
+    // A fresh visit must load the selected derivative, independently of the editor preview.
+    const beforeReload = stack.kernelRequests().length;
     await page.reload({ waitUntil: 'domcontentloaded' });
-    const renderedImage = page.locator(`img[src*="${mediaId}"]`).last();
-    await expectVisible(renderedImage, 30_000);
-
-    await mkdir(resolve(import.meta.dir, '../../../../.temp/native-private-attachment'), { recursive: true });
-    await page.screenshot({
-      path: resolve(import.meta.dir, '../../../../.temp/native-private-attachment/rendered-thread.png'),
-      fullPage: true,
+    await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 120_000 });
+    await browserExpect(image).toBeVisible({ timeout: 30_000 });
+    await image.scrollIntoViewIfNeeded();
+    const source = await image.evaluate(async (element) => {
+      if (!(element instanceof HTMLImageElement)) throw new Error('The reply has no image');
+      await element.decode();
+      if (!element.naturalWidth) throw new Error('The reply image has no pixels');
+      return element.currentSrc;
     });
-    await page.waitForFunction(
-      (selector) => {
-        const image = document.querySelector(selector);
-        return image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0;
-      },
-      `img[src*="${mediaId}"]`,
-      { timeout: 15_000 },
-    );
-    await stack.flushKernelRequests();
-
-    const imagePath = await renderedImage.getAttribute('src');
-    expect(imagePath).toBe(`/media/${mediaId}/original`);
-    const imageUrl = new URL(imagePath!, stack.web).href;
-    const authorizationsBeforeAliceDownload = downloadAuthorizations(stack, mediaId).length;
-    const imageResponse = await alice.context.request.get(imageUrl);
-    expect(imageResponse.status()).toBe(200);
-    expect(new Uint8Array(await imageResponse.body())).toEqual(new Uint8Array(originalImage));
-    await stack.flushKernelRequests();
-    const authorizationsAfterAliceDownload = downloadAuthorizations(stack, mediaId).length;
-    if (authorizationsAfterAliceDownload !== authorizationsBeforeAliceDownload + 1) {
-      const mediaRequests = stack
+    const variant = new URL(source).pathname.split('/').at(-1)!;
+    expect(variant).toMatch(/^(avif|webp)-[1-9][0-9]*$/);
+    expect(source).toBe(`${stack.web}/media/${mediaId}/${variant}`);
+    await stack.syncKernelRequests();
+    const decisions = (since: number, slot: string) =>
+      stack
         .kernelRequests()
-        .filter(({ url }) => url.includes(mediaId))
-        .map(({ method, url }) => `${method} ${url}`);
-      throw new Error(
-        `Alice's private download did not make one fresh authorization request: before=${authorizationsBeforeAliceDownload} ` +
-          `after=${authorizationsAfterAliceDownload} requests=${JSON.stringify(mediaRequests)}`,
-      );
-    }
+        .slice(since)
+        .filter(
+          ({ fixtureRequest, method, url }) =>
+            !fixtureRequest && method === 'GET' && url === `/v1/media/${mediaId}:authorizeDownload?variant=${slot}`,
+        );
+    const rendered = decisions(beforeReload, variant);
+    expect(rendered.length).toBeGreaterThan(0);
+    const selected = rendered.at(-1)!;
+    expect(selected.authorizationDecision?.status).toBe(200);
+    expect(jwtClaims(selected.authorization).sub).toBe(fixture.aliceAccountId);
+    expect(JSON.parse(selected.authorizationDecision!.body)).toMatchObject({
+      allowed: true,
+      publicCache: false,
+      cacheControl: 'private, no-store',
+    });
 
-    const storedResponse = await stack.kernel(`/v1/media/${mediaId}`, undefined, 'alice');
-    expect(storedResponse.status).toBe(200);
-    const stored = ((await storedResponse.json()) as { media: NativeAttachment }).media;
+    const stored = await readAttachment(stack, mediaId);
     expect(stored).toMatchObject({
       id: mediaId,
       byteCount: originalImage.byteLength,
@@ -229,30 +170,33 @@ describe('native private attachment flow', () => {
       state: 'available',
     });
 
-    const postsResponse = await stack.kernel(`/v1/threads/${fixture.threadId}/posts`, undefined, 'alice');
+    const postsResponse = await stack.kernel(postsPath, undefined, 'alice');
     expect(postsResponse.status).toBe(200);
-    const posts = (await postsResponse.json()) as { posts: { body: { doc: unknown }; mediaIds?: string[] }[] };
-    expect(JSON.stringify(posts.posts)).toContain(mediaId);
+    const { posts } = (await postsResponse.json()) as { posts: { id: string; body: unknown; mediaIds?: string[] }[] };
+    const published = posts.filter((post) => post.mediaIds?.includes(mediaId));
+    expect(published).toHaveLength(1);
+    expect(published[0]).toMatchObject({
+      authorId: fixture.aliceAccountId,
+      threadId: fixture.threadId,
+      mediaIds: [mediaId],
+      visibility: 'published',
+    });
+    const body = parseDocument(published[0]!.body);
+    expect(documentText(body)).toContain(reply);
+    expect(documentPhotoAlts(body.doc, false).get(mediaId)).toBe(alt);
 
-    const completion = stack
-      .kernelRequests()
-      .filter((request) => request.url === `/v1/media/${mediaId}:complete` && request.method === 'POST')
-      .at(-1);
-    expect(completion).toBeDefined();
-    const claims = jwtClaims(completion!.authorization);
-    expect(claims.sub).toBe(fixture.aliceAccountId);
-    expect(claims.client_id).toBe('rezics-website');
-    expect(String(claims.scope).split(/\s+/)).toContain('media:complete');
-    expect(String(claims.scope).split(/\s+/)).toContain('media:create');
-    const reserve = stack
-      .kernelRequests()
-      .filter((request) => request.url === '/v1/media' && request.method === 'POST')
-      .at(-1);
-    expect(reserve).toBeDefined();
-    const reserveClaims = jwtClaims(reserve!.authorization);
-    expect(reserveClaims.sub).toBe(fixture.aliceAccountId);
-    expect(reserveClaims.client_id).toBe('rezics-website');
-    expect(String(reserveClaims.scope).split(/\s+/)).toContain('media:create');
+    const reservations = writes('/v1/media');
+    const completions = writes(`/v1/media/${mediaId}:complete`);
+    expect(reservations.map(({ responseStatus }) => responseStatus)).toEqual([201]);
+    expect(completions.map(({ responseStatus }) => responseStatus)).toEqual([200]);
+    for (const request of [...reservations, ...completions]) {
+      const claims = jwtClaims(request.authorization);
+      expect(claims.sub).toBe(fixture.aliceAccountId);
+      expect(claims.client_id).toBe('rezics-website');
+      const scopes = String(claims.scope).split(/\s+/);
+      expect(scopes).toContain('media:create');
+      if (request.url !== '/v1/media') expect(scopes).toContain('media:complete');
+    }
 
     const visibleTokenState = await page.evaluate(() => ({
       cookie: document.cookie,
@@ -266,25 +210,45 @@ describe('native private attachment flow', () => {
         throw new Error('Browser requests for the media flow did not finish before header inspection');
       }),
     ]);
+    expect(featureRequestHeaders.length).toBeGreaterThan(0);
     expect(featureRequestHeaders.some((headers) => headers.has('authorization'))).toBe(false);
-    expect(
-      browserResponses.filter((response) => response.path.startsWith('/media/')).every(({ status }) => status < 400),
-    ).toBe(true);
+    expect(mediaStatuses.length).toBeGreaterThan(0);
+    expect(mediaStatuses.every((status) => status < 400)).toBe(true);
 
-    const bob = await auth.signIn('bob');
-    const authorizationsBeforeDeniedDownloads = downloadAuthorizations(stack, mediaId).length;
-    const bobDenied = await bob.context.request.get(imageUrl);
-    const anonymousDenied = await fetch(imageUrl);
-    const bobOutcome = await downloadOutcome(bobDenied);
-    const anonymousOutcome = await downloadOutcome({
-      status: () => anonymousDenied.status,
-      headers: () => Object.fromEntries(anonymousDenied.headers.entries()),
-      body: async () => Buffer.from(await anonymousDenied.arrayBuffer()),
-    });
-    await stack.flushKernelRequests();
-    expect(bobOutcome.status).toBe(404);
-    expect(anonymousOutcome).toEqual(bobOutcome);
-    expect(downloadAuthorizations(stack, mediaId).length).toBe(authorizationsBeforeDeniedDownloads + 2);
+    async function download(client: APIRequestContext, accountId: string | null, slot: string, status: 200 | 404) {
+      const before = stack.kernelRequests().length;
+      const response = await client.get(`${stack.web}/media/${mediaId}/${slot}`);
+      expect(response.status()).toBe(status);
+      expect(response.headers()['cache-control']).toBe('private, no-store');
+      await stack.syncKernelRequests();
+      const fresh = decisions(before, slot);
+      expect(fresh.length).toBe(1);
+      const { authorization, authorizationDecision } = fresh[0]!;
+      if (accountId === null) expect(authorization).toBeNull();
+      else expect(jwtClaims(authorization).sub).toBe(accountId);
+      expect(authorizationDecision?.status).toBe(status);
+      const decision = JSON.parse(authorizationDecision!.body);
+      if (status === 200) {
+        expect(decision).toMatchObject({ allowed: true, publicCache: false, cacheControl: 'private, no-store' });
+        expect(new Uint8Array(await response.body())).toEqual(new Uint8Array(originalImage));
+      } else {
+        expect(decision.code).toBe('not_found');
+        expect(response.headers()['content-type']).toBe('application/problem+json');
+        expect(await response.json()).toEqual({
+          type: 'https://rezics.com/problems/not_found',
+          title: 'Not Found',
+          status: 404,
+          code: 'not_found',
+        });
+      }
+    }
+
+    const aliceOriginal = (status: 200 | 404) => download(page.request, fixture.aliceAccountId, 'original', status);
+    await aliceOriginal(200);
+    const bob = await auth.signIn('bob', { sessionOnly: true });
+    await download(bob.context.request, fixture.bobAccountId, 'original', 404);
+    const anonymous = await auth.newContext('anonymous');
+    await download(anonymous.request, null, 'original', 404);
 
     const bobCompletion = await stack.kernel(
       `/v1/media/${mediaId}:complete`,
@@ -300,10 +264,11 @@ describe('native private attachment flow', () => {
       },
       'bob',
     );
-    expect([403, 404]).toContain(bobCompletion.status);
+    expect(bobCompletion.status).toBe(403);
+    expect((await bobCompletion.json()).code).toBe('forbidden');
 
     const bobAttach = await stack.kernel(
-      `/v1/threads/${fixture.threadId}/posts`,
+      postsPath,
       {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'idempotency-key': JSON.stringify(`bob-attach-${mediaId}`) },
@@ -319,30 +284,12 @@ describe('native private attachment flow', () => {
     expect(bobAttach.status).toBe(409);
     expect((await bobAttach.json()).code).toBe('media_unavailable');
 
-    const failureImage = page.waitForResponse(
-      (response) => new URL(response.url()).pathname === '/media' && response.request().method() === 'POST',
-    );
-    const failureUploadPromise = page.waitForResponse(
-      (response) => /^\/media\/[^/]+$/.test(new URL(response.url()).pathname) && response.request().method() === 'PUT',
-    );
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    const failureEditor = page.locator('.ProseMirror[contenteditable="true"]').last();
-    await failureEditor.fill('This draft must not publish an erased image.');
-    await page.getByRole('button', { name: 'Image', exact: true }).click();
-    await page.getByLabel('Choose image file', { exact: true }).setInputFiles({
-      name: 'unclaimable-image.png',
-      mimeType: 'image/png',
-      buffer: originalImage,
-    });
-    await page.getByLabel('Alt text', { exact: true }).fill('Image that will be removed');
-    await page.getByRole('button', { name: 'Insert image', exact: true }).click();
-    const unavailableReservation = await failureImage;
-    const unavailableId = ((await unavailableReservation.json()) as { media: NativeAttachment }).media.id;
-    const failureUpload = await failureUploadPromise;
-    expect(new URL(failureUpload.url()).pathname).toBe(`/media/${unavailableId}`);
-    expect(failureUpload.status()).toBe(200);
-    await waitForAvailableMedia(stack, unavailableId);
-    await expectVisible(page.getByRole('img', { name: 'Image that will be removed' }));
+    await page.bringToFront();
+    const draft = 'This draft must not publish an erased image.';
+    const erasedAlt = 'Image that will be removed';
+    await editor.fill(draft);
+    const unavailableId = await insertImage(page, 'unclaimable-image.png', erasedAlt);
+    expect((await readAttachment(stack, unavailableId)).state).toBe('available');
     const erased = await stack.kernel(
       `/v1/media/${unavailableId}`,
       { method: 'DELETE', headers: { 'idempotency-key': JSON.stringify(`erase-${unavailableId}`) } },
@@ -350,71 +297,46 @@ describe('native private attachment flow', () => {
     );
     expect(erased.status).toBe(204);
 
-    const beforeFailure = posts.posts.length;
-    await page.getByRole('button', { name: 'Send', exact: true }).click();
-    await expectVisible(page.getByRole('alert').filter({ hasText: 'An image in this draft cannot be used yet.' }));
-    await expectVisible(page.getByRole('alert').filter({ hasText: 'This image can no longer be used.' }));
-    await expectVisible(page.getByRole('button', { name: 'Try again', exact: true }));
-    await expectVisible(page.getByRole('button', { name: 'Remove image', exact: true }));
-    const failedPublish = stack
-      .kernelRequests()
-      .filter((request) => request.method === 'POST' && request.url === `/v1/threads/${fixture.threadId}/posts`)
-      .at(-1);
-    expect(failedPublish?.failure?.status).toBe(409);
-    expect(JSON.parse(failedPublish!.failure!.body).code).toBe('media_unavailable');
-    const erasedMediaResponse = await stack.kernel(`/v1/media/${unavailableId}`, undefined, 'alice');
-    expect(erasedMediaResponse.status).toBe(200);
-    expect(((await erasedMediaResponse.json()) as { media: { state: string } }).media.state).toBe('erased');
-    const afterFailureResponse = await stack.kernel(`/v1/threads/${fixture.threadId}/posts`, undefined, 'alice');
+    await send.click();
+    const refusal = composer.getByRole('alert').filter({ hasText: 'An image in this draft cannot be used yet.' });
+    const issue = refusal.getByRole('list', { name: 'Image status' }).getByRole('listitem');
+    await browserExpect(issue).toContainText(erasedAlt, { timeout: 30_000 });
+    await browserExpect(issue).toContainText('This image can no longer be used.');
+    await browserExpect(issue).toContainText('This image was erased.');
+    await browserExpect(refusal.getByRole('button', { name: 'Try again', exact: true })).toHaveCount(0);
+    await issue.getByRole('button', { name: 'Remove image', exact: true }).click();
+    await browserExpect(composer.getByRole('img', { name: erasedAlt, exact: true })).toHaveCount(0);
+    await browserExpect(editor).toContainText(draft);
+    await stack.syncKernelRequests();
+    const attempts = writes(postsPath);
+    expect(attempts.map(({ responseStatus }) => responseStatus)).toEqual([201, 409]);
+    expect(jwtClaims(attempts[1]!.authorization).sub).toBe(fixture.aliceAccountId);
+    expect(JSON.parse(attempts[1]!.failure!.body).code).toBe('media_unavailable');
+    expect((await readAttachment(stack, unavailableId)).state).toBe('erased');
+    const afterFailureResponse = await stack.kernel(postsPath, undefined, 'alice');
     expect(afterFailureResponse.status).toBe(200);
-    const afterFailure = (await afterFailureResponse.json()) as { posts: unknown[] };
-    expect(afterFailure.posts).toHaveLength(beforeFailure);
-    await page.getByRole('button', { name: 'Remove image', exact: true }).click();
-    expect(await page.getByRole('img', { name: 'Image that will be removed' }).count()).toBe(0);
+    const afterFailure = (await afterFailureResponse.json()) as { posts: { id: string }[] };
+    expect(afterFailure.posts.map(({ id }) => id)).toEqual(posts.map(({ id }) => id));
+
+    async function expectRealmRead(status: 200 | 404) {
+      const response = await stack.kernel(`/v1/realms/${fixture.realmId}`, undefined, 'alice');
+      expect(response.status).toBe(status);
+      const result = await response.json();
+      if (status === 404) expect(result.code).toBe('not_found');
+      else expect(result.realm).toMatchObject({ realmId: fixture.realmId, visibility: 'protected' });
+    }
 
     await fixture.revokeAliceRealmRead();
-    const revokedRealmRead = await stack.kernel(`/v1/realms/${fixture.realmId}`, undefined, 'alice');
-    expect(revokedRealmRead.status).toBe(404);
-    const authorizationsBeforeRevokedDownload = downloadAuthorizations(stack, mediaId).length;
-    const revokedAliceDownload = await alice.context.request.get(imageUrl);
-    const revokedDownloadOutcome = await downloadOutcome(revokedAliceDownload);
-    await stack.flushKernelRequests();
-    expect(downloadAuthorizations(stack, mediaId).length).toBe(authorizationsBeforeRevokedDownload + 1);
+    await expectRealmRead(404);
+    await aliceOriginal(404);
+    await download(page.request, fixture.aliceAccountId, variant, 404);
 
     await fixture.restoreAliceRealmRead();
-    const directRealmRead = await stack.kernel(`/v1/realms/${fixture.realmId}`, undefined, 'alice');
-    expect(directRealmRead.status).toBe(200);
+    await expectRealmRead(200);
+    await aliceOriginal(200);
     await fixture.banAlice();
-    const authorizationsBeforeBanDenial = downloadAuthorizations(stack, mediaId).length;
-    const bannedAliceDenied = await alice.context.request.get(imageUrl);
-    const bannedDownloadOutcome = await downloadOutcome(bannedAliceDenied);
-    await stack.flushKernelRequests();
-    expect(downloadAuthorizations(stack, mediaId).length).toBe(authorizationsBeforeBanDenial + 1);
-    const bannedRealmRead = await stack.kernel(`/v1/realms/${fixture.realmId}`, undefined, 'alice');
-    expect(bannedRealmRead.status).toBe(404);
-
-    const authorizationDecisions = downloadAuthorizations(stack, mediaId)
-      .slice(-2)
-      .map((request) => ({
-        method: request.method,
-        url: request.url,
-        response: request.authorizationDecision,
-      }));
-    expect(
-      {
-        permissionRevoked: revokedDownloadOutcome,
-        realmBanned: bannedDownloadOutcome,
-        nativeAuthorizationDecisions: authorizationDecisions,
-      },
-      `Expected current Realm permission revocation and ban to deny the same URL; native authorization evidence: ${JSON.stringify(authorizationDecisions)}`,
-    ).toEqual({
-      permissionRevoked: bobOutcome,
-      realmBanned: bobOutcome,
-      nativeAuthorizationDecisions: authorizationDecisions.map((decision) => ({
-        method: 'GET',
-        url: `/v1/media/${mediaId}:authorizeDownload?variant=original`,
-        response: { status: 404, body: expect.stringContaining('not_found') },
-      })),
-    });
+    await expectRealmRead(404);
+    await aliceOriginal(404);
+    await download(page.request, fixture.aliceAccountId, variant, 404);
   }
 });

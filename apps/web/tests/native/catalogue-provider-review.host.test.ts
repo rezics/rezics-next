@@ -1,3 +1,4 @@
+import { chooseBrowserSelect } from '../support/browser-select.ts';
 import { expect } from 'bun:test';
 import type { Page } from 'playwright';
 import { m } from '../../src/paraglide/messages.js';
@@ -48,7 +49,7 @@ async function chooseNamedContext(page: Page): Promise<void> {
     try {
       await choose.waitFor({ state: 'visible', timeout: 2_000 });
       await choose.click();
-      await page.getByText(`Selected Context: ${current.context.label}`).waitFor({ timeout: 5_000 });
+      await page.getByText(m.provider_scope_selected({ label: current.context.label })).waitFor({ timeout: 5_000 });
       return;
     } catch {
       await Bun.sleep(250);
@@ -71,9 +72,9 @@ async function waitForSuggestions(page: Page): Promise<void> {
   const deadline = Date.now() + 240_000;
   while (Date.now() < deadline) {
     if ((await page.getByRole('checkbox').count()) > 0) return;
-    const empty = page.getByRole('status').filter({ hasText: 'No suggestions match this scope.' });
+    const empty = page.getByRole('status').filter({ hasText: m.prq_empty() });
     if (await empty.count()) throw new Error('Queue presented a complete empty page before native rows were available');
-    for (const name of ['Prepare index', 'Continue', 'Retry'] as const) {
+    for (const name of [m.prq_prepare(), m.prq_continue(), m.prq_retry()]) {
       const button = page.getByRole('button', { name, exact: true });
       if ((await button.count()) && (await button.isEnabled())) {
         await button.click();
@@ -126,18 +127,18 @@ nativeTest(
     await openReview(page);
     await chooseNamedContext(page);
     await loadScope(page);
-    await page.getByText('Suggestions are unavailable. Retry, or prepare the provider index explicitly.').waitFor();
-    expect(await page.getByText('No suggestions match this scope.').count()).toBe(0);
+    await page.getByText(m.prq_unavailable()).waitFor();
+    expect(await page.getByText(m.prq_empty()).count()).toBe(0);
 
     await waitForSuggestions(page);
     expect(await page.getByText('Open Library').count()).toBeGreaterThan(0);
     expect(await page.getByText(current.context.label).count()).toBeGreaterThan(0);
-    expect(await page.getByText('Choose up to 20 visible suggestions.').count()).toBeGreaterThan(0);
+    expect(await page.getByText(m.provider_visible_only({ limit: 20 })).count()).toBeGreaterThan(0);
     for (const book of current.books) await page.getByText(book.title).waitFor();
 
     const ready = await readProviderReviewPage(current.stack, 'alice', current.context.id);
     expect(ready.status).toBe(200);
-    await page.getByText('Current allowed operations:', { exact: false }).waitFor();
+    await page.getByText(m.prq_actions_current(), { exact: false }).waitFor();
     const pageBody = ready.body as {
       candidates: { subject: string; candidate: { id: string; source?: { source?: string } }; adoption: unknown }[];
     };
@@ -216,8 +217,8 @@ nativeTest(
       }),
     });
     await page.getByRole('button', { name: 'Refresh from start' }).click();
-    await page.getByText('Suggestions are unavailable. Retry, or prepare the provider index explicitly.').waitFor();
-    expect(await page.getByText('No suggestions match this scope.').count()).toBe(0);
+    await page.getByText(m.prq_unavailable()).waitFor();
+    expect(await page.getByText(m.prq_empty()).count()).toBe(0);
   },
 );
 
@@ -238,10 +239,13 @@ nativeTest(
     await page.getByRole('checkbox', { name: new RegExp(book.title) }).click();
     await confirmDecision(page, 'accept');
     await page.getByRole('button', { name: 'Finish reviewing results' }).click();
-    await page.getByLabel(m.prq_status()).selectOption('accepted_unselected');
+    await chooseBrowserSelect(page.getByLabel(m.prq_status()), m.prq_accepted());
     await page.getByRole('button', { name: m.prq_load(), exact: true }).click();
     await waitForSuggestions(page);
-    await page.getByRole('link', { name: m.prq_open_candidate(), exact: true }).first().click();
+    await page
+      .getByRole('link', { name: m.prq_open_candidate(), exact: true })
+      .and(page.locator(`[href*="candidate=${book.candidate}"]`))
+      .click();
     await page.waitForURL(/\/edit\?/);
 
     const address = new URL(page.url());
@@ -304,7 +308,7 @@ nativeTest(
     await reviewerPage.getByRole('checkbox', { name: new RegExp(book.title) }).click();
     await confirmDecision(reviewerPage, 'accept');
     await reviewerPage.getByRole('button', { name: 'Finish reviewing results' }).click();
-    await reviewerPage.getByLabel(m.prq_status()).selectOption('accepted_unselected');
+    await chooseBrowserSelect(reviewerPage.getByLabel(m.prq_status()), m.prq_accepted());
     await reviewerPage.getByRole('button', { name: m.prq_load(), exact: true }).click();
     await waitForSuggestions(reviewerPage);
 
@@ -316,10 +320,12 @@ nativeTest(
     await hydrate(page);
     await chooseGlobalContext(page);
     await page.getByLabel(m.prq_source()).fill(providerReviewSource);
-    await page.getByLabel(m.prq_status()).selectOption('accepted_unselected');
+    await chooseBrowserSelect(page.getByLabel(m.prq_status()), m.prq_accepted());
     await page.getByRole('button', { name: m.prq_load(), exact: true }).click();
-    await page.getByRole('link', { name: m.prq_open_candidate(), exact: true }).waitFor({ state: 'visible' });
-    await page.getByRole('link', { name: m.prq_open_candidate(), exact: true }).click();
+    await page
+      .getByRole('link', { name: m.wikiqueue_review_selection(), exact: true })
+      .and(page.locator(`[href*="candidate=${book.candidate}"]`))
+      .click();
     await page.waitForURL(/\/edit\?/);
 
     const review = page.getByRole('region', { name: m.candidate_title(), exact: true });

@@ -55,8 +55,8 @@ function DiscussionSubjectsVisit({
   return (
     <section className="min-w-0 space-y-3" aria-label={m.thread_discussion_subjects()} aria-describedby={countId}>
       <Label>{m.thread_discussion_subjects()}</Label>
-      <p id={countId} role="status" className="text-sm text-muted-foreground">
-        {m.thread_discussion_subject_count({ count: value.length, limit })}
+      <p id={countId} role="status" className="text-sm text-muted-foreground empty:hidden">
+        {value.length ? m.thread_discussion_subject_count({ count: value.length, limit }) : null}
       </p>
       <EntityPicker
         multiple

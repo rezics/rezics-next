@@ -1,3 +1,4 @@
+import { downloadLocalBlob } from '../../../shell/local-download';
 import { useState } from 'react';
 import type { SelectedContext } from '@rezics/composition';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -50,17 +51,7 @@ export function EditionCitationExport({
     setStatus(null);
     try {
       const file = new Blob([serializeCitation(), '\n'], { type: 'application/json' });
-      const link = document.createElement('a');
-      const objectUrl = URL.createObjectURL(file);
-      try {
-        link.href = objectUrl;
-        link.download = `rezics-${subject.id}.csl.json`;
-        document.body.appendChild(link);
-        link.click();
-      } finally {
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-      }
+      downloadLocalBlob(file, `rezics-${subject.id}.csl.json`);
     } catch {
       setStatus('download-failed');
     }

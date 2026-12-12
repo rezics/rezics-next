@@ -41,8 +41,8 @@ export const Reader: Story = {
 };
 
 export const Contributor: Story = {
-  render: () => <PageStory path="/catalogue" visitor="Signed In" prepareSessionOnEntry />,
-  play: async ({ canvasElement }) => {
+  render: () => <PageStory path="/catalogue" visitor="Signed In" prepareSessionOnEntry prepareFixture={lookupFixture} />,
+  play: async ({ canvasElement, userEvent }) => {
     const main = await directory(canvasElement);
     await expect(await main.findByRole('link', { name: m.ctxw_title() })).toHaveAttribute(
       'href',
@@ -52,6 +52,14 @@ export const Contributor: Story = {
       'href',
       `/${getLocale()}/library/following?kind=subject`,
     );
+    await expect(main.queryByRole('button', { name: m.gapnewcomer_check() })).toBeNull();
+    const input = main.getByRole('combobox', { name: m.wikidesk_find() });
+    await userEvent.type(input, film.label);
+    await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('option', { name: /Dune.*1984/ }));
+    await expect(await main.findByRole('button', { name: m.gapnewcomer_check() })).toBeEnabled();
+    await expect(main.getByRole('button', { name: m.gaplabels_check() })).toBeEnabled();
+    await userEvent.type(input, ' 2');
+    await expect(main.queryByRole('button', { name: m.gaplabels_check() })).toBeNull();
   },
 };
 

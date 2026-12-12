@@ -75,7 +75,9 @@ export function RevisionProvenance({
     const subject = subjectsById.get(id);
     return !subject || !subjectTitle(subject, locale);
   });
-  const hasExactSourceDetails = unresolvedSubjectIds.length > 0 || (citation !== null && citation !== undefined);
+  const hasExactSourceDetails = unresolvedSubjectIds.length > 0 || !!citation;
+  if (!showLicence && !reviewTarget && !revision.subjectIds.length && !citation && !citationWithheld && !review)
+    return null;
   return (
     <aside aria-label={m.thread_provenance_heading()} className="min-w-0 space-y-3 text-sm text-muted-foreground">
       {showLicence ? (

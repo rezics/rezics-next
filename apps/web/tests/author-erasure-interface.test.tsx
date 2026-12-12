@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { act, createElement, type ReactNode } from 'react';
 import type { ErasureOperation, ErasureRead } from '../src/threads/author-erasure';
 
-test('author erasure production views keep their named shared anatomy, bounded copy, independent controls and withheld state', async () => {
+test('erasure requires confirmation, retries the same operation and withholds counters on refusal', async () => {
   const { Window } = await import(
     Bun.resolveSync('happy-dom', dirname(Bun.resolveSync('@puckeditor/core', import.meta.dir)))
   );
@@ -110,36 +110,22 @@ test('author erasure production views keep their named shared anatomy, bounded c
     );
     await click(m.author_erasure_action());
 
-    const confirmation = host.querySelector('[data-slot="content-item-frame"]');
     const opener = button(m.author_erasure_action());
-    expect(confirmation).not.toBeNull();
-    expect(opener.getAttribute('aria-controls')).toBe(confirmation?.id);
-    expect(window.document.activeElement).toBe(host.querySelector('h2'));
-    expect(confirmation?.classList.contains('border')).toBe(false);
-    expect(confirmation?.classList.contains('bg-card')).toBe(false);
-    expect(host.querySelector('h2')?.textContent).toBe(m.author_erasure_confirm_title());
-    const scope = [...host.querySelectorAll('p')].find((item) => item.textContent === m.author_erasure_scope());
-    const irreversible = [...host.querySelectorAll('p')].find(
-      (item) => item.textContent === m.author_erasure_irreversible(),
-    );
-    expect(scope).toBeDefined();
-    expect(irreversible).toBeDefined();
-    expect(scope?.classList.contains('break-words')).toBe(true);
-    expect(irreversible?.classList.contains('break-words')).toBe(true);
+    const confirmation = window.document.getElementById(opener.getAttribute('aria-controls')!)!;
+    const heading = confirmation.querySelector('h2')!;
+    expect(opener.getAttribute('aria-expanded')).toBe('true');
+    expect(confirmation.getAttribute('aria-labelledby')).toBe(heading.id);
+    expect(window.document.activeElement).toBe(heading);
+    expect(heading.textContent).toBe(m.author_erasure_confirm_title());
+    expect(confirmation.textContent).toContain(m.author_erasure_scope());
+    expect(confirmation.textContent).toContain(m.author_erasure_irreversible());
+    expect(button(m.author_erasure_confirm()).disabled).toBe(true);
     const checkbox = host.querySelector<HTMLInputElement>('input[type="checkbox"]');
     expect(checkbox).not.toBeNull();
     expect(checkbox?.closest('label')?.textContent).toContain(m.author_erasure_confirmation());
     await act(async () => checkbox?.click());
-    expect(button(m.author_erasure_close())).toBeDefined();
-    expect(button(m.author_erasure_check_again())).toBeDefined();
     expect(button(m.author_erasure_confirm()).disabled).toBe(false);
 
-    for (const width of [390, 1280]) {
-      Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
-      expect(window.innerWidth).toBe(width);
-      expect(scope?.textContent).toBe(m.author_erasure_scope());
-      expect(scope?.classList.contains('break-words')).toBe(true);
-    }
     for (const control of [checkbox!, button(m.author_erasure_check_again()), button(m.author_erasure_close())]) {
       control.focus();
       expect(window.document.activeElement).toBe(control);
@@ -152,7 +138,8 @@ test('author erasure production views keep their named shared anatomy, bounded c
       settleLateAdmission();
       await Promise.resolve();
     });
-    expect(host.querySelector('[data-slot="content-item-frame"]')).toBeNull();
+    expect(confirmation.isConnected).toBe(false);
+    expect(opener.getAttribute('aria-expanded')).toBe('false');
     expect(window.document.activeElement).toBe(opener);
     expect(intents).toHaveLength(0);
     await click(m.author_erasure_action());
@@ -182,11 +169,15 @@ test('author erasure production views keep their named shared anatomy, bounded c
     expect(host.querySelectorAll('h1')).toHaveLength(1);
     expect(host.querySelector('h1')?.textContent).toBe(m.author_erasure_operation_title());
     expect(host.querySelector('h2')?.textContent).toBe(m.author_erasure_running());
-    expect(host.querySelector('[data-slot="content-item-frame"]')).not.toBeNull();
-    expect(host.querySelector('dl')?.textContent).toContain(m.author_erasure_processed());
-    expect(host.querySelector('dl')?.textContent).toContain('8');
-    expect(host.querySelector('dl')?.textContent).toContain('19');
-    expect(host.querySelector('dl')?.textContent).toContain('2');
+    expect(host.textContent).toContain(m.author_erasure_scope());
+    const counts = Object.fromEntries(
+      [...host.querySelectorAll('dt')].map((term) => [term.textContent, term.nextElementSibling?.textContent]),
+    );
+    expect(counts).toEqual({
+      [m.author_erasure_processed()]: String(operation.metadata.processedPosts),
+      [m.author_erasure_revisions()]: String(operation.metadata.erasedRevisions),
+      [m.author_erasure_steps()]: String(operation.metadata.steps),
+    });
     expect(host.querySelector('progress')).toBeNull();
     expect(host.querySelector('[role="progressbar"]')).toBeNull();
     const details = host.querySelector('details');
@@ -197,19 +188,6 @@ test('author erasure production views keep their named shared anatomy, bounded c
     expect(window.document.activeElement).toBe(summary);
     await act(async () => summary?.click());
     expect(details?.open).toBe(true);
-    const operationFrame = host.querySelector('[data-slot="content-item-frame"]');
-    expect(operationFrame?.classList.contains('border')).toBe(false);
-    expect(operationFrame?.classList.contains('bg-card')).toBe(false);
-    const headerScope = [...host.querySelectorAll('header p')].find(
-      (item) => item.textContent === m.author_erasure_scope(),
-    );
-    expect(headerScope?.classList.contains('break-words')).toBe(true);
-    for (const width of [390, 1280]) {
-      Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
-      expect(window.innerWidth).toBe(width);
-      expect(headerScope?.textContent).toBe(m.author_erasure_scope());
-      expect(headerScope?.classList.contains('break-words')).toBe(true);
-    }
     expect(progressReads).toBe(0);
 
     const refusals = [

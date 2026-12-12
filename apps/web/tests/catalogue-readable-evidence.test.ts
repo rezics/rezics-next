@@ -263,7 +263,7 @@ test('A contributor reads the selected value and composition evidence before tec
     const addLabel = [...container.querySelectorAll<HTMLLabelElement>('label')].find(
       (label) => label.textContent === m.relation_qualifier(),
     )!;
-    expect(container.querySelector<HTMLSelectElement>(`[id="${addLabel.htmlFor}"]`)!.disabled).toBe(true);
+    expect(container.querySelector<HTMLButtonElement>(`[id="${addLabel.htmlFor}"]`)!.disabled).toBe(true);
     const correction = partCorrection(readonlyRead.rows[0]!, readonlyRead.stream)!;
     expect(correction.positionEditable).toBe(false);
     correction.statement.qualifiers.push({

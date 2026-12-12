@@ -40,7 +40,7 @@ test('case references preserve their exact scoped report queue', () => {
     order: 'oldest',
   });
   expect(search).not.toBeNull();
-  const input = workbenchCaseInput(search!);
+  const input = workbenchCaseInput(search!, report.id);
   expect(workbenchCaseHref(report.id, input)).toContain('/moderation/cases/report-1?');
   expect(workbenchCaseHref(report.id, input)).toContain('boardId=board%2Fone');
   expect(workbenchCaseHref(report.id, input)).toContain('thread=thread-1');
@@ -103,7 +103,8 @@ test.each([undefined, { dismiss: false, takeDown: false }])(
     const markup = renderToStaticMarkup(
       createElement(WorkbenchCaseDetail, {
         report,
-        target: { ...target, value: null },
+        target,
+        destination: { placeId: 'private-place', threadId: 'private-thread' },
         revision,
         reportedRevisionState: 'withheld',
         currentState: 'taken-down',
@@ -117,6 +118,8 @@ test.each([undefined, { dismiss: false, takeDown: false }])(
     expect(markup).toContain(m.moderation_target_withheld());
     expect(markup).toContain(m.moderation_target_taken_down());
     expect(markup).not.toContain('The exact reported revision.');
+    expect(markup).not.toContain('Independently readable current target.');
+    expect(markup).not.toContain('private-thread');
     expect(markup).not.toContain(m.moderation_queue_review());
     expect(markup).not.toContain('<textarea');
   },

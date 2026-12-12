@@ -1,3 +1,4 @@
+import { downloadLocalBlob } from '../../shell/local-download';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ImportCleanupRecovery, ImportCleanupReceipts } from './cleanup';
 import { ImportDetails, ImportJourney, ImportReturn } from './presentation';
@@ -39,18 +40,7 @@ function noticeText(notice: VndbNotice): string | null {
 }
 
 function download(content: string, filename: string, type: string) {
-  const url = URL.createObjectURL(new Blob([content], { type }));
-  const anchor = document.createElement('a');
-  try {
-    anchor.href = url;
-    anchor.download = filename;
-    document.body.appendChild(anchor);
-    anchor.click();
-  } finally {
-    anchor.remove();
-    // Let the browser consume the download before releasing this short-lived, local URL.
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
+  downloadLocalBlob(new Blob([content], { type }), filename);
 }
 
 export function PersonalVndbImportPage({

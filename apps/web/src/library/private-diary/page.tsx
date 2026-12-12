@@ -1,5 +1,4 @@
 import { PageHeading } from '../../shell/page-heading';
-import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { useLocation, useRouter } from '@tanstack/react-router';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from '@tanstack/react-router';
@@ -10,7 +9,6 @@ import type { useSession } from '../application';
 import type { DiaryPage } from '@rezics/client';
 import type { PrivateDiaryLoad, PrivateDiaryLoadResult } from './server';
 import { cancelPrivateDiary } from './server';
-import { PRIVATE_DIARY_PAGE_BYTES, PRIVATE_DIARY_PAGE_LIMIT } from './native';
 import { ReadingDay } from './reading-occurrence';
 import { chronologicalGroups } from './timeline';
 import { ReadingPeriod } from './reading-period';
@@ -26,7 +24,6 @@ export type PrivateDiaryReadingLoadResult =
   | Exclude<PrivateDiaryLoadResult, PrivateDiaryLoad>;
 
 import { diarySearch, sameDiaryAddress, safeReturnTo, type DiaryAddress } from './address';
-import { ReportedYearPanel } from './year-summary';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -104,6 +101,7 @@ export function PrivateDiaryPage({
   const currentPage =
     address.year === undefined ||
     (yearSummary?.kind === 'ready' &&
+      yearSummary.value.year === address.year &&
       page?.currentness?.revision === yearSummary.value.currentness.revision &&
       (address.snapshot === undefined || address.snapshot === page.currentness?.revision));
   const stalePage =
@@ -118,9 +116,9 @@ export function PrivateDiaryPage({
   const pageRefusal =
     authorizedLoad?.diary.kind === 'denied' || authorizedLoad?.diary.kind === 'closed'
       ? authorizedLoad.diary.kind
-      : page && !currentPage && (yearSummary?.kind === 'denied' || yearSummary?.kind === 'closed')
-        ? yearSummary.kind
-        : null;
+      : null;
+  const periodRead = address.year === undefined ? authorizedLoad?.summary : yearSummary;
+  const pageUnavailable = authorizedLoad?.diary.kind === 'unavailable' || authorizedLoad?.diary.kind === 'conflict';
   const admitted = authenticated && !retired && authorizedLoad?.diary.kind === 'ready' && page !== null && currentPage;
   const activeCloseRetry = closeRetry?.source === sourceKey ? closeRetry : null;
   const activeReplacementRetry = replacementRetry?.source === sourceKey ? replacementRetry : null;
@@ -309,7 +307,7 @@ export function PrivateDiaryPage({
               {closing
                 ? m.library_diary_closing()
                 : activeCloseRetry
-                  ? m.library_selection_retry()
+                  ? m.library_bulk_recovery_cancel_retry()
                   : m.library_diary_return()}
             </Button>
           </div>
@@ -320,7 +318,7 @@ export function PrivateDiaryPage({
         ) : null}
         {activeReplacementRetry ? (
           <Button type="button" variant="outline" onClick={() => void retryReplacementCancellation()}>
-            {m.library_selection_retry()}
+            {m.library_bulk_recovery_cancel_retry()}
           </Button>
         ) : null}
       </header>
@@ -373,30 +371,13 @@ export function PrivateDiaryPage({
         <ReadingWorkspace
           periodContext={
             routeNavigationAvailable && authorizedLoad ? (
-              <div className="min-w-0 space-y-4">
-                <ReadingPeriod
-                  address={address}
-                  returnTo={currentReturn}
-                  allTime={authorizedLoad.summary}
-                  reportedYear={authorizedLoad.reportedYear}
-                  retry={() => void router.invalidate()}
-                />
-                {address.year !== undefined && yearSummary?.kind !== 'closed' && yearSummary?.kind !== 'denied' ? (
-                  <details key={address.year} className="min-w-0 [&_h2]:sr-only">
-                    <LibraryDisclosureSummary className="text-sm font-medium text-primary">
-                      {m.rw_progress_compare_months()}
-                    </LibraryDisclosureSummary>
-                    <div className="mt-3 min-w-0">
-                      <ReportedYearPanel
-                        year={address.year}
-                        address={{ ...address, returnTo: currentReturn }}
-                        result={authorizedLoad.reportedYear ?? { kind: 'unavailable' }}
-                        retry={() => void router.invalidate()}
-                      />
-                    </div>
-                  </details>
-                ) : null}
-              </div>
+              <ReadingPeriod
+                address={address}
+                returnTo={currentReturn}
+                allTime={authorizedLoad.summary}
+                reportedYear={authorizedLoad.reportedYear}
+                retry={pageUnavailable ? undefined : () => void router.invalidate()}
+              />
             ) : null
           }
           timeline={
@@ -410,7 +391,6 @@ export function PrivateDiaryPage({
                 >
                   {m.library_diary_occurrences()}
                 </h2>
-                <p className="text-sm text-muted-foreground">{m.library_diary_period_order()}</p>
                 {visiblePage.occurrences.length === 0 ? (
                   <EmptyState
                     title={m.library_diary_page_empty()}
@@ -434,6 +414,7 @@ export function PrivateDiaryPage({
                   />
                 ) : (
                   <div className="min-w-0 space-y-7">
+                    <p className="text-sm text-muted-foreground">{m.library_diary_period_order()}</p>
                     {chronologicalGroups(visiblePage.occurrences, (row) => row.recordedStartedAt).map((group) => (
                       <ReadingDay
                         key={`${group.date}:${group.offset}`}
@@ -468,13 +449,11 @@ export function PrivateDiaryPage({
                   {m.library_diary_restart()}
                 </Link>
               </section>
-            ) : pageRefusal ? (
+            ) : pageRefusal && (!routeNavigationAvailable || pageRefusal !== periodRead?.kind) ? (
               <p role="status" className="min-w-0 wrap-anywhere text-muted-foreground">
                 {pageRefusal === 'closed' ? m.platform_closed_message() : m.ctxw_denied()}
               </p>
-            ) : authorizedLoad?.diary.kind === 'unavailable' ||
-              authorizedLoad?.diary.kind === 'conflict' ||
-              (page && !currentPage) ? (
+            ) : pageUnavailable ? (
               <section className="min-w-0 rounded-md border p-4">
                 <p>{m.library_diary_read_unavailable()}</p>
                 <Button
@@ -483,7 +462,7 @@ export function PrivateDiaryPage({
                   className="h-auto min-h-7 mt-2 max-w-full [overflow-wrap:anywhere]"
                   onClick={() => void router.invalidate()}
                 >
-                  {m.library_selection_retry()}
+                  {m.library_window_retry()}
                 </Button>
               </section>
             ) : null
@@ -544,25 +523,14 @@ export function PrivateDiaryPage({
                         >
                           {m.library_diary_next()}
                         </Button>
-                      ) : (
+                      ) : visiblePage.occurrences.length || address.cursor ? (
                         <p className="h-auto min-w-0 self-center text-sm text-muted-foreground [overflow-wrap:anywhere]">
                           {m.library_diary_end()}
                         </p>
-                      )}
+                      ) : null}
                     </>
                   ) : null}
                 </div>
-                {visiblePage.occurrences.length ? (
-                  <aside
-                    aria-label={m.library_history_window_details()}
-                    className="h-auto min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]"
-                  >
-                    {m.library_diary_page_bound({
-                      count: Math.min(PRIVATE_DIARY_PAGE_LIMIT, visiblePage.occurrences.length),
-                      bytes: PRIVATE_DIARY_PAGE_BYTES,
-                    })}
-                  </aside>
-                ) : null}
               </section>
             ) : null
           }

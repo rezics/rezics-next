@@ -40,11 +40,7 @@ export function LoadedOccurrencePreview({
     <section className="min-w-0 space-y-4" data-local-occurrence-preview>
       <div className="space-y-2">
         <h4 className="font-semibold">{m.collection_choice_loaded_heading()}</h4>
-        <p className="text-sm leading-relaxed text-muted-foreground">{m.collection_choice_loaded_scope()}</p>
-        <p className="text-sm text-muted-foreground">
-          {firstPage ? m.collection_choice_first_page() : m.collection_choice_later_page()}
-        </p>
-        <p className="text-sm">{m.collection_choice_loaded_count({ count: members.length })}</p>
+        {!firstPage ? <p className="text-sm text-muted-foreground">{m.collection_choice_later_page()}</p> : null}
       </div>
       {context.types.length ? (
         <NativeDisclosure
@@ -52,13 +48,12 @@ export function LoadedOccurrencePreview({
           className="bg-transparent"
           data-loaded-type-context
         >
-          <p className="mb-2 text-sm text-muted-foreground">{m.collection_choice_mixed_context_help()}</p>
           <ul className="grid min-w-0 gap-3 sm:grid-cols-2">
             {context.types.map((type) => (
               <li key={type.type} className="min-w-0 space-y-2 rounded-lg bg-muted/40 p-3 [overflow-wrap:anywhere]">
                 <p className="font-medium">{type.label || m.collection_choice_type_unavailable()}</p>
                 <p className="text-sm">{m.collection_choice_type_occurrences({ count: type.occurrences })}</p>
-                <ConfiguredAspect choice={type} />
+                <ConfiguredAspect presentation={type.presentation} />
               </li>
             ))}
           </ul>
@@ -84,7 +79,6 @@ export function LoadedOccurrencePreview({
                     data-preview-availability="unavailable"
                   >
                     <p className="font-medium">{m.library_subject_unavailable()}</p>
-                    <p className="text-sm text-muted-foreground">{m.collection_choice_unavailable_member_help()}</p>
                   </li>
                 );
               const title = pageText(libraryTitleValue(subject.label), locale);
@@ -113,11 +107,6 @@ export function LoadedOccurrencePreview({
                       listPresentations={listPresentations}
                       comparisonDefinitions={comparisonDefinitions}
                     />
-                    {!presentation ? (
-                      <p className="text-sm text-muted-foreground">
-                        {m.collection_choice_member_configuration_missing()}
-                      </p>
-                    ) : null}
                   </div>
                 </MemberListRow>
               );

@@ -307,7 +307,9 @@ export const HistoricalUnknownMoney: Story = {
   play: async (context) => {
     await pageReady(context);
     const view = main(context);
-    await expect(await view.findByText(m.statements_amount_unavailable())).toBeVisible();
+    const amount = String(historicalCreatorStatementFixture.creatorShareMinor);
+    const currency = historicalCreatorStatementFixture.currency.toUpperCase();
+    await expect(view.getByText(m.money_raw_minor_unknown_unit({ amount, currency }))).toBeVisible();
     await expect(view.getByText(historicalCreatorStatementFixture.paidReference!)).toBeVisible();
     await expect(view.getByText(m.statements_payment_meaning())).toBeVisible();
     await expect(view.queryByRole('button', { name: m.payment_attestation_submit() })).toBeNull();

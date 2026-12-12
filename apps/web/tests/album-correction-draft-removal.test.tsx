@@ -153,10 +153,7 @@ test('Album draft Cancel preserves mounted assertions; local confirmation keeps 
     expect(window.document.activeElement).toBe(within(row(property)).getByRole('button', { name: remove(property) }));
     await click(row(property), remove(property));
     await click(row(property), remove(property));
-    expect(window.document.activeElement).toBe(
-      within(field(property)).getByRole('combobox', { name: m.facts_choose_value() }),
-    );
-    expect((window.document.activeElement as HTMLSelectElement).value).toBe(selected[property]![0]!.id);
+    expect(window.document.activeElement).toBe(within(field(property)).getByRole('button', { name: m.facts_edit_field() }));
     expect(within(field(sibling)).getByRole('textbox', { name: m.correction_value() })).toBe(value);
     expect(value.value).toBe('fr');
     expect(commands).toHaveLength(0);

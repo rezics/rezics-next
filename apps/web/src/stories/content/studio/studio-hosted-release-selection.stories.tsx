@@ -249,7 +249,7 @@ export const ResumeSameDraftAfterReload: Story = {
     const selection = releaseSelectionCopy[getLocale()];
     const section = await canvas.findByRole('region', { name: selection.heading });
     await expect(within(section).getByText('1', { exact: true })).toBeVisible();
-    await expect(canvas.getByText(selection.resumed)).toBeVisible();
+    await expect(within(section).getByText(selection.choices, { exact: false })).toBeVisible();
     await userEvent.click(await within(section).findByRole('button', { name: selection.next }));
     await userEvent.click(await within(section).findByRole('checkbox', { name: /Tide pools/ }));
     await userEvent.click(within(section).getByRole('button', { name: selection.add }));

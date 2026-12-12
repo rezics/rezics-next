@@ -34,7 +34,7 @@ export function formatMinorAmount(
   currency: string,
   minor: number,
   unit?: unknown,
-  presentation: 'evidence' | 'summary' = 'evidence',
+  presentation: 'evidence' | 'summary' | 'summary-with-code' = 'evidence',
 ): string | null {
   if (!Number.isSafeInteger(minor) || typeof currency !== 'string' || !/^[a-z]{3}$/i.test(currency)) return null;
   const messageOptions = { locale: locale as never };
@@ -58,6 +58,7 @@ export function formatMinorAmount(
     const formatter = new Intl.NumberFormat(locale, {
       style: 'currency',
       currency: code,
+      currencyDisplay: presentation === 'summary-with-code' ? 'code' : 'symbol',
       minimumFractionDigits: exponent,
       maximumFractionDigits: exponent,
     });
@@ -73,7 +74,7 @@ export function formatMinorAmount(
       .formatToParts(signedWhole)
       .map((part) => (part.type === 'fraction' ? localizedFraction : part.value))
       .join('');
-    if (presentation === 'summary') return display;
+    if (presentation !== 'evidence') return display;
     return m.money_formatted_recorded_minor(
       {
         display,

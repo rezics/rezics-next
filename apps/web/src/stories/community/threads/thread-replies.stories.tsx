@@ -3,9 +3,10 @@ import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { useEffect, useMemo, useState } from 'react';
 import { checkDocument } from '@rezics/document';
 import { DocumentBody } from '../../../document-body';
-import { ReplyButton, ReplyContext, ReplyParentReader, type ReplyParents } from '../../../threads/reply-context';
+import { OpeningPostReply, ReplyContext, ReplyParentReader, type ReplyParents } from '../../../threads/reply-context';
 import { readReplyParent } from '../../../threads/reads';
 import { useSession } from '../../../session/query';
+import { mountedReplyEditor } from './reply-editor-interaction';
 import { ThreadReplyComposer } from '../../../threads/reply-context-composer';
 import type { ReplyCommand } from '../../../threads/reply-context-intent';
 import type { CreatedPost, WriteFailure } from '../../../threads/actions';
@@ -28,7 +29,7 @@ function Journey() {
     <div className="mx-auto max-w-3xl space-y-6 text-foreground">
       <div id={`post-${parent.id}`} className="space-y-3">
         {checkDocument(parent.body) ? <DocumentBody document={parent.body} /> : null}
-        <ReplyButton disabled={pending} onReply={() => select(parent.id)} />
+        <OpeningPostReply disabled={pending} onReply={() => select(parent.id)} />
       </div>
       {sent ? <ReplyContext parentId={sent.parentId} parents={parents} /> : null}
       <ThreadReplyComposer
@@ -62,8 +63,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 async function selectAndType({ canvasElement }: { canvasElement: HTMLElement }) {
   const canvas = within(canvasElement);
-  await waitFor(() => expect(canvas.getByRole('textbox', { name: m.thread_reply_label() })).toHaveClass('ProseMirror'));
-  const editor = canvas.getByRole('textbox', { name: m.thread_reply_label() });
+  const editor = await mountedReplyEditor(canvas);
   await userEvent.click(canvas.getByRole('button', { name: m.thread_reply_to_post() }));
   await expect(editor).toHaveFocus();
   await userEvent.type(editor, 'Keep my reply draft.');

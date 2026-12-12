@@ -56,19 +56,23 @@ test('web checks write measured timings to the ignored cache and preserve the tr
   const measured = JSON.parse(readFileSync(cache, 'utf8')) as {
     files: Record<string, { wall: number }>;
   };
+  expect(Object.keys(measured.files).sort()).toEqual([first, second].sort());
   expect(measured.files[first]?.wall).toBeGreaterThan(0);
   expect(measured.files[second]?.wall).toBeGreaterThan(0);
   expect(readFileSync(join(app, 'check-timings.json'), 'utf8')).toBe(trackedSeed);
   expect(webCheckTimingsFile).toBe(join(app, '.cache', 'check-timings.json'));
 });
 
-test('the local timing cache takes precedence and the tracked seed is used when the cache is absent', async () => {
+test('local times override the seed without copying other lanes into the report', async () => {
   const slower = addFakeTest('timings-source-slower.test.ts');
   const faster = addFakeTest('timings-source-faster.test.ts');
   const cache = join(temporary, 'timings-source-cache.json');
   const seed = join(temporary, 'timings-source-seed.json');
-  writeFileSync(cache, JSON.stringify({ files: { [slower]: timing(50), [faster]: timing(1) } }));
-  writeFileSync(seed, JSON.stringify({ files: { [slower]: timing(1), [faster]: timing(50) } }));
+  writeFileSync(
+    cache,
+    JSON.stringify({ files: { [slower]: timing(50), [faster]: timing(1), 'other-lane.test.ts': timing(10) } }),
+  );
+  writeFileSync(seed, JSON.stringify({ files: { [slower]: { wall: 1 }, [faster]: { wall: 50 } } }));
   const output = join(temporary, 'timings-source-output.json');
   const runOptions = {
     files: [faster, slower],
@@ -82,7 +86,7 @@ test('the local timing cache takes precedence and the tracked seed is used when 
   const fasterEvent = join(events, faster.split('/').at(-1)!);
 
   await runWebTestLanes(runOptions);
-  expect(readFileSync(slowerEvent, 'utf8')).toBeTruthy();
+  expect(Object.keys(JSON.parse(readFileSync(output, 'utf8')).files).sort()).toEqual([slower, faster].sort());
   expect(Number(readFileSync(slowerEvent, 'utf8'))).toBeLessThan(Number(readFileSync(fasterEvent, 'utf8')));
 
   rmSync(cache);

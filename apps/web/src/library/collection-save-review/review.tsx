@@ -334,8 +334,9 @@ function outcomeHeading(status: CollectionSaveStepOutcome['status']): string {
   switch (status) {
     case 'confirmed':
       return m.collection_save_confirmed();
-    case 'unknown':
     case 'pending':
+      return m.library_collection_save_pending();
+    case 'unknown':
       return m.collection_save_unknown();
     case 'refused':
       return m.collection_save_refused();
@@ -653,6 +654,27 @@ export function CollectionSaveReview({
   onReviewCurrent,
 }: CollectionSaveReviewProps) {
   const [open, setOpen] = useState(true);
+  if (complete) {
+    const changedMembers = plan.operations.length > 0 || plan.steps.some((step) => step.kind === 'transfer');
+    const message = !plan.steps.length
+      ? m.collection_save_no_changes()
+      : !changedMembers
+        ? m.collection_save_complete_metadata()
+        : plan.metadataChanges.length
+          ? m.collection_save_complete_mixed()
+          : m.collection_save_complete_members();
+    return (
+      <section className="min-w-0 space-y-2 [overflow-wrap:anywhere]" data-collection-edit-review>
+        <p role="status">{message}</p>
+        {outcomes.length ? (
+          <details>
+            <LibraryDisclosureSummary>{m.collection_save_outcomes_heading()}</LibraryDisclosureSummary>
+            <OutcomeGroups outcomes={outcomes} plan={plan} initial={initial} desired={desired} types={types} />
+          </details>
+        ) : null}
+      </section>
+    );
+  }
   const unknown = outcomes.find((outcome) => outcome.status === 'unknown');
   const conflicting = outcomes.some((outcome) => outcome.status === 'conflict');
   const refused = outcomes.some((outcome) => outcome.status === 'refused');
@@ -662,7 +684,6 @@ export function CollectionSaveReview({
   );
   const remainingOperations = remainingCollectionMemberOperations(plan, outcomes);
   const started = outcomes.some((outcome) => outcome.status !== 'not-sent');
-  const actionLabel = unknown ? m.collection_save_retry_original() : m.collection_save_outcomes_heading();
   return (
     <section
       className="min-w-0 space-y-4 border-t border-border pt-4 [overflow-wrap:anywhere]"
@@ -674,7 +695,6 @@ export function CollectionSaveReview({
           {m.collection_review_heading()}
         </LibraryDisclosureSummary>
         <div className="mt-3 space-y-4">
-          <p className="text-sm text-muted-foreground">{m.collection_review_native_help()}</p>
           <ReviewPresentationSummary kind={plan.after.presentationKind} types={types} />
           {plan.steps.length === 0 ? (
             <p>{m.collection_save_no_changes()}</p>
@@ -687,34 +707,17 @@ export function CollectionSaveReview({
           )}
         </div>
       </details>
-      {started || complete ? (
+      {started || blockedBeforeSend ? (
         <section className="space-y-3 border-t border-border pt-3" aria-labelledby="collection-save-outcomes-heading">
           <h3 id="collection-save-outcomes-heading" className="font-semibold">
-            {complete
-              ? plan.steps.length === 0
-                ? m.collection_save_no_changes()
-                : plan.metadataChanges.length &&
-                    (plan.operations.length || plan.steps.some((step) => step.kind === 'transfer'))
-                  ? m.collection_save_complete_mixed()
-                  : plan.operations.length || plan.steps.some((step) => step.kind === 'transfer')
-                    ? m.collection_save_complete_members()
-                    : m.collection_save_complete_metadata()
-              : m.collection_save_outcomes_heading()}
+            {m.collection_save_outcomes_heading()}
           </h3>
           <OutcomeGroups outcomes={outcomes} plan={plan} initial={initial} desired={desired} types={types} />
           {unknown && onRetry ? (
-            <div className="space-y-2 rounded-lg border border-destructive/40 p-3">
-              <p>{m.collection_save_unknown_help()}</p>
-              <Button
-                className="h-auto min-h-7 max-w-full whitespace-normal text-start"
-                type="button"
-                onClick={onRetry}
-              >
-                {actionLabel}
-              </Button>
-            </div>
+            <Button className="h-auto min-h-7 max-w-full whitespace-normal text-start" type="button" onClick={onRetry}>
+              {m.collection_save_retry_original()}
+            </Button>
           ) : null}
-          {complete ? <p role="status">{m.collection_save_complete_return()}</p> : null}
           {(conflicting || refused || blockedBeforeSend) && recoverCurrent ? (
             <CurrentBasis
               basisState={basisState}

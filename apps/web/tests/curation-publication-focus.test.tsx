@@ -60,7 +60,9 @@ window.document.body.append(host);
 let root: ReturnType<typeof createRoot> | undefined;
 
 function region(from: ParentNode = host) {
-  return from.querySelector<HTMLElement>(`[aria-label="${m.curation_recovery()}"]`);
+  return from.querySelector<HTMLElement>(
+    `section[aria-label="${m.curation_recovery()}"], section[aria-label="${m.presentation_editor_publication_details()}"]`,
+  );
 }
 function action(label: string, from: ParentNode = host) {
   return [...from.querySelectorAll('button')].find((node) => node.textContent === label) ?? null;

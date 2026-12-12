@@ -1,3 +1,4 @@
+import { isMentionHandle } from '../kernel/mention-handles';
 import { collectionMemberReturnAddress, collectionViewerActionHref } from './collection-return';
 import { slug } from '@rezics/definitions/slug';
 import type { PagePaths } from '../shell/head';
@@ -48,6 +49,10 @@ export function subjectUrlForView(subject: { href: string }, view?: string): str
 
 export function accountHref(locale: string, handle: string, view?: string): string {
   return subjectUrlForView({ href: `/${encodeURIComponent(locale)}/@${encodeURIComponent(handle)}` }, view);
+}
+
+export function accountLookupHref(locale: string, handle: unknown): string | undefined {
+  return isMentionHandle(handle) ? accountHref(locale, handle) : undefined;
 }
 
 /** Paths are already encoded. Preserve the caller's query bytes and browser fragment. */

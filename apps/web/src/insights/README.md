@@ -19,7 +19,8 @@ The server takes the author from its prepared session and reads one authenticate
 openings via `author_threads.list`. It returns titles, Thread IDs, the observation time and the public
 reply observations the reader may see. A supplied Thread publication date narrows the loaded rows to the most recent
 7 or 28 complete UTC days or the preceding equal period. Undated openings remain available separately.
-Never infer publication from creation or last activity. The reply status is observed now, so this filter cannot
+Show last activity separately when it differs from publication. Never infer publication from creation or last activity.
+The reply status is observed now, so this filter cannot
 count replies made during the chosen dates. Back from an opening can restore the filters after a fresh admission
 of the same row. A status change reveals the row under All and a new UTC period retires the old date filter.
 The response and private reader binding are specific to that

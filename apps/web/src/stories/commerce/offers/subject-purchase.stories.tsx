@@ -119,13 +119,20 @@ async function inspectLongTitle({ canvasElement }: { canvasElement: HTMLElement 
   });
   await expect(link).toHaveAttribute('href', `/${getLocale()}/offers/${offer.id}`);
   const row = link.closest('li')!;
-  await expect(within(row).getByRole('heading', { name: offer.title.trim() })).toHaveStyle({
-    '-webkit-line-clamp': '2',
-  });
+  const title = within(row).getByRole('heading', { name: offer.title.trim() });
+  await expect(title).toBeVisible();
+  await expect(title.scrollHeight).toBeGreaterThan(title.clientHeight);
+  await expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth + 1);
   await expect(row).toHaveTextContent(
-    formatMinorAmount(getLocale(), offer.currency, offer.unitAmountMinor, offer.moneyUnit, 'summary')!,
+    formatMinorAmount(
+      getLocale(),
+      offer.currency,
+      offer.unitAmountMinor,
+      offer.moneyUnit,
+      'summary-with-code',
+    )!.replace(/\s+/g, ' '),
   );
-  await expect(within(row).getByText(m.benefit_heading(), { exact: true })).toBeVisible();
+  await expect(row).toHaveTextContent(offer.contentEdition!.source.licence);
   const details = row.querySelector('details')!;
   await expect(details).not.toHaveAttribute('open');
   await userEvent.click(within(row).getByText(m.commerce_full_title(), { exact: true }));
@@ -148,6 +155,12 @@ async function inspectLongTitle({ canvasElement }: { canvasElement: HTMLElement 
   await userEvent.keyboard('{Enter}');
   const heading = await within(canvasElement).findByRole('heading', { level: 2, name: offer.title.trim() });
   await expect(heading).toHaveFocus();
+  const panel = within(heading.closest('section')!);
+  const references = panel.getByText(m.creator_inspect_references_heading(), { selector: 'summary' });
+  references.focus();
+  await userEvent.keyboard('{Enter}');
+  await expect(panel.getByText(offer.contentEdition!.benefit.version.sha256)).toBeVisible();
+  await expect(panel.getByText(String(offer.unitAmountMinor), { selector: 'code' })).toBeVisible();
   await userEvent.keyboard('{Escape}');
   await expect(inspect).toHaveFocus();
 }
@@ -187,11 +200,15 @@ export const CompareOffers: Story = {
     await expect(compare).toBeDisabled();
     await userEvent.click(first!);
     await userEvent.click(compare);
+    await expect(view.queryByRole('list', { name: m.subject_choice_selected_list() })).toBeNull();
     const region = within(await view.findByRole('region', { name: m.subject_choice_compare_heading() }));
     await expect(region.getByRole('heading', { name: m.subject_choice_compare_heading() })).toHaveFocus();
     await expect(region.getByText(m.subject_choice_same_edition())).toBeVisible();
     await expect(region.getAllByRole('article')[0]).toHaveTextContent('Illustrated anniversary release');
-    await userEvent.click(region.getByRole('button', { name: m.subject_choice_clear() }));
+    await userEvent.click(view.getByRole('button', { name: m.subject_choice_edit() }));
+    await expect(compare).toHaveFocus();
+    await expect(view.getByRole('list', { name: m.subject_choice_selected_list() })).toBeVisible();
+    await userEvent.click(view.getByRole('button', { name: m.subject_choice_clear() }));
     await expect(second).toHaveFocus();
     await expect(view.queryByRole('button', { name: m.subject_choice_compare() })).toBeNull();
     await expect(view.queryByRole('button', { name: m.offer_buy() })).toBeNull();
@@ -212,7 +229,7 @@ export const ActualAdapterUnavailable: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await expect(await view.findByRole('alert')).toHaveTextContent(m.subject_purchase_unavailable());
-    await expect(view.queryByText(m.subject_purchase_empty())).toBeNull();
+    await expect(view.getByRole('button', { name: m.subject_purchase_retry() })).toBeEnabled();
     await expect(
       view.queryByRole('link', { name: m.subject_purchase_review_offer({ title: subjectOfferFixture.title }) }),
     ).toBeNull();

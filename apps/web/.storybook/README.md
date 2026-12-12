@@ -139,18 +139,19 @@ several outcomes in ordinary modules. Check the application route and mounted co
 exposes a defect. Fix it in the owning implementation and verify the same behavior through its normal entry.
 
 A concrete site uses `Realms/Realm - <public name>` or `Zones/<public name>`. Put its primary reader destination
-first. Use `Index` for a site that opens with a browseable catalogue and `Home` for the site landing page. Keep
+first. Use `Catalogue` for a browsable index and `Home` for the site landing page. Keep
 the related destinations and meaningful viewer states under the same name. Use `Zones/Wiki - <work title>` for an encyclopedia.
-Books and Anime lead the Zones section. Overview links directly to both indexes.
+Books and Anime lead the Zones section. Their `Index` exports keep the public links from Overview stable.
 [Browse index research](../../../docs/research/storybook-index-browse-codex.md).
+The interactive reader map lives under `Book/Reader/Interactive Map/Harbor Lights`.
 A directory starts at its current public route. Put direct fallback and failure cases in the same directory feature.
 Use the same fixture for related destinations and link to the shared component from the usage guidance.
 
 | Area     | Where to start                                                                                                                     | Responsibility                                                                        |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
-| Zones    | `Zones/Books/Index`, `Zones/Anime/Index`, `Zones/Game/Home`                                                                        | A named public site, its configured catalogue and reader navigation.                  |
-| Book     | `Book/Details/Work Page`, `Book/Reader/Hosted Book Reader`                                                                         | One book with its metadata, editions, community tabs and reading journey.             |
-| Feeds    | `Feeds/Home/Home Feed`, `Feeds/Boards/Board Feed`                                                                                  | An evolving stream and its source, order, actions and page boundaries.                |
+| Zones    | `Zones/Books/Catalogue`, `Zones/Anime/Catalogue`, `Zones/Game/Home`                                                                        | A named public site, its configured catalogue and reader navigation.                  |
+| Book     | `Book/Works/Dream of the Red Chamber`, `Book/Reader/Hosted Book Reader`                                                                         | One book with its metadata, editions, community tabs and reading journey.             |
+| Feeds    | `Feeds/Home/Home Feed`, `Feeds/Items/Content Cards`                                                                                  | An evolving stream and its source, order, actions and page boundaries.                |
 | Lists    | `Lists/Type Lists/Configured Preview and Continuation`, `Lists/Member Lists/Composed Members`, `Lists/Collections/Collection Page` | Configured result windows and ordered or curated occurrences.                         |
 | Discover | `Discover/Search/Header Results`, `Discover/Directories/Discovery Card`                                                            | Search, matching evidence, query recovery and the shared directory card.              |
 | Realms   | `Realms/Directory/Browse Realms`, `Realms/Realm - Readers Across Languages`                                                        | Realm discovery, visits, membership and reader destinations.                          |
@@ -182,8 +183,9 @@ route in the normal sidebar. See the [catalogue research](../../../docs/research
 
 ### UI Library
 
-In the UI catalogue, use `Category/Component` and group shadcn and REZICS components by their primary use. Keep Editor under
-`Editor/Writing`, `Editor/Reading` and `Editor/Preferences`, with its existing overview as the entry point.
+Group shadcn and REZICS components by their primary use under `Category/Component`. Related shelf components
+share `Data Display/Shelves`. Keep Editor under `Editor/Writing`, `Editor/Reading` and `Editor/Preferences`, with its
+existing overview as the entry point.
 
 | Folder in UI Library | Use                                               | Examples                                        |
 | -------------------- | ------------------------------------------------- | ----------------------------------------------- |

@@ -126,28 +126,23 @@ export function GeoReview({ search, port, onTarget, onDenied }: Props) {
           <Button type="submit" size="lg" className="h-auto min-h-11 whitespace-normal">
             {m.geography_review_open()}
           </Button>
-          {invalidTarget && (
+          {(invalidTarget || read) && (
             <p role="status" className="col-span-full text-sm">
-              {m.geography_review_invalid_ids()}
+              {invalidTarget
+                ? m.geography_review_invalid_ids()
+                : read?.state === 'missing'
+                  ? m.geography_review_missing()
+                  : m.geography_review_read_failed()}
             </p>
           )}
         </form>
       )}
       {loading && <p role="status">{m.access_loading()}</p>}
-      {read?.state === 'missing' && <p role="status">{m.geography_review_missing()}</p>}
       {read?.state === 'denied' && (
         <div className="space-y-2">
           <p role="status">{m.geography_access_denied()}</p>
           <Button type="button" variant="outline" onClick={reload}>
             {m.geography_check_access()}
-          </Button>
-        </div>
-      )}
-      {read?.state === 'unavailable' && (
-        <div className="space-y-2">
-          <p role="status">{m.geography_review_read_failed()}</p>
-          <Button type="button" variant="outline" onClick={reload}>
-            {m.geography_retry()}
           </Button>
         </div>
       )}
@@ -187,7 +182,8 @@ function CandidateReview({
     requestLanguages(getLocale())
       .map((language) => primaryNames.find((name) => name.language === language))
       .find((name) => name !== undefined) ?? primaryNames[0] ?? snapshot.names[0];
-  const otherNames = snapshot.names.filter((name) => name !== label);
+  const otherNames = snapshot.names.filter((name) => name.value !== label?.value || name.language !== label?.language);
+  const addressLines = snapshot.address?.lines.filter((line) => line.value.trim()) ?? [];
   useEffect(
     () => () => {
       boundaryRequest.current?.abort();
@@ -284,9 +280,9 @@ function CandidateReview({
     }
   }
 
-  const confirm = command?.state === 'confirm' || command?.state === 'uncertain';
+  const selection = command && 'selection' in command ? command.selection : undefined;
   const finished = command?.state === 'recorded' || command?.state === 'conflict' || command?.state === 'invalid';
-  const selectedGeometry = confirm ? command.selection.input.geometry : null;
+  const selectedGeometry = selection?.input.geometry;
   const showBoundary = !command || (selectedGeometry && 'boundaryCandidateId' in selectedGeometry);
   const sourceRecord = `Wikidata ${snapshot.source.external_id} · ${snapshot.source.record_revision}`;
   const links = (
@@ -334,20 +330,20 @@ function CandidateReview({
           )}
         </div>
         <dl className="space-y-2 text-sm leading-relaxed [&_dt]:font-medium [&_dt]:text-muted-foreground">
-          {snapshot.address && (
+          {(addressLines.length > 0 || snapshot.address?.postalCode?.trim()) && (
             <div>
               <dt className="font-medium">{m.geography_review_address()}</dt>
               <dd>
-                {snapshot.address.lines.map((line, index) => (
+                {addressLines.map((line, index) => (
                   <div key={index} lang={line.language}>
                     {line.value}
                   </div>
                 ))}
-                {snapshot.address.postalCode}
+                {snapshot.address?.postalCode}
               </dd>
             </div>
           )}
-          {!confirm && (
+          {!selection && (
             <>
               <div>
                 <dt>{m.geography_review_subject()}</dt>
@@ -363,7 +359,7 @@ function CandidateReview({
               </div>
             </>
           )}
-          {!confirm && !finished && currentVersionId && (
+          {!command && currentVersionId && (
             <div>
               <dt className="font-medium">{m.geography_review_current_version()}</dt>
               <dd>
@@ -434,9 +430,17 @@ function CandidateReview({
                     <FieldLabel htmlFor={'point-' + index} className="min-w-0 py-1">
                       <span className="min-w-0 space-y-1">
                         <PointEvidence point={point} />
-                        <code className="block break-all text-xs font-normal text-muted-foreground">
-                          {point.claimId}
-                        </code>
+                        {snapshot.points.some(
+                          (other) =>
+                            other !== point &&
+                            other.coordinates[0] === point.coordinates[0] &&
+                            other.coordinates[1] === point.coordinates[1] &&
+                            other.accuracyMeters === point.accuracyMeters,
+                        ) && (
+                          <code className="block break-all text-xs font-normal text-muted-foreground">
+                            {point.claimId}
+                          </code>
+                        )}
                       </span>
                     </FieldLabel>
                   </Field>
@@ -467,7 +471,9 @@ function CandidateReview({
                 {snapshot.parents.map((parent) => (
                   <label key={parent.claimId} className="grid max-w-md gap-1 text-sm">
                     {m.geography_review_parent({ externalId: parent.externalId })}
-                    <code className="break-all text-xs text-muted-foreground">{parent.claimId}</code>
+                    {snapshot.parents.some((other) => other !== parent && other.externalId === parent.externalId) && (
+                      <code className="break-all text-xs text-muted-foreground">{parent.claimId}</code>
+                    )}
                     <Input name={parent.claimId} maxLength={36} autoComplete="off" />
                   </label>
                 ))}
@@ -488,9 +494,9 @@ function CandidateReview({
               {m.geography_review_continue()}
             </Button>
           )}
-          {confirm && (
-            <div className="space-y-3 border-t pt-4">
-              <DecisionSummary candidate={candidate} input={command.selection.input} />
+          {selection && <DecisionSummary candidate={candidate} input={selection.input} />}
+          {(command?.state === 'confirm' || command?.state === 'uncertain') && (
+            <div className="space-y-3">
               <p id="geo-decision-help" role="status">
                 {command.state === 'confirm' ? m.geography_review_confirm_help() : m.geography_review_uncertain()}
               </p>
@@ -563,7 +569,11 @@ function DecisionSummary({ candidate, input }: { candidate: GeoReviewCandidate; 
       ? candidate.snapshot.points.find((item) => item.claimId === geometry.claimId)
       : undefined;
   return (
-    <section id="geo-selection" aria-labelledby="geo-decision" className="space-y-3 text-sm wrap-anywhere">
+    <section
+      id="geo-selection"
+      aria-labelledby="geo-decision"
+      className="space-y-3 border-t pt-4 text-sm wrap-anywhere"
+    >
       <h3 className="text-lg font-semibold" id="geo-decision">
         {m.rw_geography_decision()}
       </h3>

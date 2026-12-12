@@ -6,12 +6,15 @@ import { m } from '../../../paraglide/messages.js';
 import {
   knowledgeDocumentId,
   knowledgeExactRequest,
+  knowledgeLicence,
   knowledgeLiveRequest,
   knowledgeLongReady,
   knowledgeLongTitle,
   knowledgePublicationText,
   knowledgeReady,
   knowledgeRevisionId,
+  knowledgeSourceSha256,
+  knowledgePublicationId,
   knowledgeSubjectId,
   knowledgeViewports,
 } from './knowledge-document-fixtures';
@@ -50,14 +53,18 @@ export const LiveReady: Story = {
     await expect(canvas.getByText(m.knowledge_live_kind())).toBeVisible();
     await expect(canvas.getByRole('heading', { level: 1, name: knowledgeLongTitle })).toBeVisible();
     await expect(canvas.getByText(knowledgePublicationText)).toBeVisible();
-    await expect(canvas.getByText(m.knowledge_unattributed())).toBeVisible();
+    await expect(canvas.getByText(knowledgeLicence)).toBeVisible();
     await expect(canvas.queryByText(/anonymous|deleted/i)).toBeNull();
     const subject = canvas.getByRole('link', { name: m.knowledge_subject() });
     await expect(subject).toHaveAttribute('href', expect.stringContaining(`/subjects/${knowledgeSubjectId}/`));
-    const citation = canvas.getByRole('link', {
-      name: origin + knowledgeExactHref('en', knowledgeDocumentId, knowledgeRevisionId),
-    });
-    await expect(citation).toHaveAttribute('href', knowledgeExactHref('en', knowledgeDocumentId, knowledgeRevisionId));
+    const citation = canvas.getByRole('link', { name: m.knowledge_citation_label() });
+    await expect(citation).toHaveAttribute(
+      'href',
+      knowledgeExactHref('en', knowledgeDocumentId, knowledgeRevisionId, {
+        sha256: knowledgeSourceSha256,
+        publicationId: knowledgePublicationId,
+      }),
+    );
     await expect(canvas.queryByRole('link', { name: m.knowledge_current_open() })).toBeNull();
     await tabTo(canvas.getByRole('button', { name: m.knowledge_citation_copy() }));
   },

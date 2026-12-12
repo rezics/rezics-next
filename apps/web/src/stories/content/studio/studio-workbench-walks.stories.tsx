@@ -62,9 +62,8 @@ export const UnavailablePreparationKeepsWritingAvailable: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const title = await canvas.findByRole('textbox', { name: m.studio_workspace_title() });
-    await expect(canvasElement.querySelector('.studio-publication-region > [role="status"]')).toHaveTextContent(
-      m.studio_release_unavailable(),
-    );
+    await expect(canvas.getByText(m.studio_release_unavailable())).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: m.studio_release_review() })).toBeNull();
     await expect(title).toBeEnabled();
     await userEvent.click(canvas.getByRole('button', { name: m.studio_workspace_preview() }));
     await expect(canvas.getByRole('region', { name: m.studio_workspace_preview_region() })).toBeVisible();

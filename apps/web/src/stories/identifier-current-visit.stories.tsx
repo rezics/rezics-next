@@ -58,7 +58,7 @@ function Example({ scenario = 'duplicates' }: { scenario?: 'duplicates' | 'recov
           />
           {scenario === 'cancelled' && (
             <Button type="button" variant="link" size="sm" onClick={() => releaseRead.current?.()}>
-              {m.identifiers_inspect_continue({}, { locale: locale as never })}
+              {m.prq_continue({}, { locale: locale as never })}
             </Button>
           )}
           {scenario === 'recovery' && (
@@ -140,6 +140,7 @@ export const UncertainResultReadRecovery: Story = {
     const value = field.getAllByRole('textbox', { name: m.correction_value() })[0]!;
     await userEvent.clear(value);
     await userEvent.type(value, '978-4-00-000001-7');
+    await userEvent.click(canvas.getByRole('button', { name: m.facts_review() }));
     await userEvent.click(canvas.getByRole('button', { name: m.facts_submit() }));
     await expect(field.findByText(m.facts_uncertain())).resolves.toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: m.facts_submit() }));
@@ -153,7 +154,7 @@ export const CancelledReturn: Story = {
     const visit = await currentVisit(canvasElement);
     await expect(visit.findByText(isbnLabel())).resolves.toBeVisible();
     await userEvent.click(visit.getByRole('button', { name: m.identifiers_inspect_return() }));
-    const continueReading = canvas.getByRole('button', { name: m.identifiers_inspect_continue() });
+    const continueReading = canvas.getByRole('button', { name: m.prq_continue() });
     await userEvent.click(continueReading);
     const field = await visit.findByRole('region', { name: isbnLabel() });
     expect(within(field).getAllByRole('button', { name: m.identifiers_inspect_exact() })).toHaveLength(2);

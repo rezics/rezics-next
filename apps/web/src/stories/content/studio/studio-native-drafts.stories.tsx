@@ -379,7 +379,8 @@ export const CreationAndReview: Story = {
     await userEvent.click(canvas.getByRole('button', { name: workbenchCopy[getLocale()].publication }));
     await userEvent.click(canvas.getByRole('button', { name: m.studio_release_review() }));
     await canvas.findByRole('checkbox');
-    await expect(canvas.getByText('The first page', { exact: true })).toBeVisible();
+    const review = within(canvas.getByRole('region', { name: m.studio_release_review_label() }));
+    await expect(review.getByRole('heading', { name: 'The first page' })).toBeVisible();
   },
 };
 
@@ -434,7 +435,7 @@ export const UncertainIntent: Story = {
       expect(canvas.getByRole('button', { name: m.studio_account_create({}, { locale }) })).toBeEnabled(),
     );
     await userEvent.click(canvas.getByRole('button', { name: m.studio_account_create({}, { locale }) }));
-    await userEvent.click(await canvas.findByRole('button', { name: m.studio_workspace_retry() }));
+    await userEvent.click(await canvas.findByRole('button', { name: m.studio_native_retry() }));
     await canvas.findByRole('textbox', { name: m.studio_workspace_article_document() });
   },
 };

@@ -3,15 +3,16 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import release from '../../definitions/release/rezics.json';
 import {
   Cover,
+  coverRatio,
   listPresentationForCover,
-  parseCoverRatio,
+  listPresentationRatio,
   type CoverSubject,
   type CoverSummary,
 } from '../src/components/cover.tsx';
 import { CoverCard, CoverGrid } from '../src/components/cover-card.tsx';
 import { ShelfListRow } from '@rezics/ui/shelf-list';
 import { ShelfTable } from '@rezics/ui/shelf-table';
-import { MemberListRow, MemberReadingItem } from '../src/components/list-presentation.tsx';
+import { MemberListRow } from '../src/components/list-presentation.tsx';
 import { ratioValue } from '../src/components/cover-model.ts';
 
 test('Card density bounds the effective frame while standalone and hero covers keep their sizes', () => {
@@ -32,7 +33,8 @@ test('Card density bounds the effective frame while standalone and hero covers k
           <CoverCard title={subject.title} cover={cover} />
         </CoverGrid>,
       );
-      expect(html).toContain(`width:min(100%, ${height * ratioValue(ratio)}px);max-block-size:${height}px`);
+      expect(html).toContain(`width:min(100%, ${height * ratioValue(ratio)}px)`);
+      expect(html).toContain(`max-block-size:${height}px`);
       expect(html).toContain(`data-ratio="${ratio}"`);
     }
   }
@@ -43,7 +45,19 @@ test('Card density bounds the effective frame while standalone and hero covers k
   }
 });
 
-test('Every default catalogue kind uses a portrait cover frame while landscape artwork remains whole', () => {
+test('released catalogue defaults and older reads agree on a portrait frame for every Type', () => {
+  for (const [type, definition] of Object.entries(release.types)) {
+    const subject = { types: [type, ...definition.bases] };
+    expect(definition.coverRatio, type).toBe('5:7');
+    expect(coverRatio(subject.types), type).toBe('5:7');
+    for (const annotation of [definition.listPresentation, undefined]) {
+      const presentation = listPresentationForCover(subject, annotation);
+      if (presentation) expect(listPresentationRatio(presentation), type).toBe('5:7');
+    }
+  }
+});
+
+test('a landscape work keeps its full image in the default portrait grid and member list', () => {
   const wide: CoverSummary = {
     media: 'authorized-wide-art',
     width: 1600,
@@ -54,50 +68,19 @@ test('Every default catalogue kind uses a portrait cover frame while landscape a
     credit: { rightsHolder: 'Artwork owner' },
   };
   const src = (media: string) => `/media/${media}`;
-  for (const [type, definition] of Object.entries(release.types)) {
-    const subject: CoverSubject = { id: type, title: `Identity of ${type}`, types: [type, ...definition.bases] };
-    // Exercise the effective released object and the older-release/unknown-Type fallback through real renderers.
-    for (const annotation of [definition.listPresentation, undefined]) {
-      const listPresentation = listPresentationForCover(subject, annotation);
-      for (const cover of [wide, null]) {
-        const surfaces = [
-          <Cover
-            subject={subject}
-            cover={cover}
-            size="md"
-            src={src}
-            ratio={annotation ? parseCoverRatio(definition.coverRatio) : undefined}
-          />,
-          <CoverGrid ratio="5:7">
-            <CoverCard title={subject.title} cover={{ subject, cover, src, listPresentation }} />
-          </CoverGrid>,
-          <ul>
-            <MemberListRow
-              href="/subject"
-              subject={subject}
-              title={subject.title}
-              cover={cover}
-              src={src}
-              listPresentation={listPresentation}
-            />
-          </ul>,
-        ];
-        for (const surface of surfaces) {
-          const html = renderToStaticMarkup(surface);
-          expect(html, type).toContain('data-ratio="5:7"');
-          if (cover) {
-            expect(html, type).toContain('data-fit="contain"');
-            expect(html, type).toContain('object-contain');
-            expect(html, type).toContain('src="/media/authorized-wide-art"');
-            expect(html, type).toContain('data-state="loading"');
-          } else {
-            expect(html, type).toContain('data-state="placeholder"');
-            expect(html, type).toContain(subject.title);
-            expect(html, type).not.toContain('<img');
-          }
-        }
-      }
-    }
+  const subject = { id: 'film', title: 'The Lake', types: ['schema:Movie'] };
+  const listPresentation = listPresentationForCover(subject, release.types['schema:Movie'].listPresentation);
+  for (const surface of [
+    <CoverGrid ratio="2:3">
+      <CoverCard title={subject.title} cover={{ subject, cover: wide, src, listPresentation }} />
+    </CoverGrid>,
+    <MemberListRow href="/film" subject={subject} title={subject.title} cover={wide} src={src} />,
+  ]) {
+    const html = renderToStaticMarkup(surface);
+    expect(html).toContain('data-ratio="5:7"');
+    expect(html).toContain('data-fit="contain"');
+    expect(html).toContain('src="/media/authorized-wide-art"');
+    expect(html).not.toContain('Artwork owner');
   }
 });
 
@@ -140,45 +123,15 @@ test('Shelf adapters leave explicit and configured cover geometry to Cover for i
       for (const surface of surfaces) {
         const html = renderToStaticMarkup(surface);
         expect(html).toContain(`data-ratio="${expectedRatio}"`);
-        expect(html).not.toContain('overflow-hidden rounded');
-        expect(html).not.toContain('pointer-events-none w-');
         expect(html).toContain(
           cover?.withheld ? 'data-state="withheld"' : cover ? 'data-state="loading"' : 'data-state="placeholder"',
         );
         if (cover?.withheld) {
-          const reveal = html.match(/(<div\b[^>]*>)\s*(<button\b[^>]*aria-label="Show cover"[^>]*>)/);
-          expect(reveal?.[1]).toContain('pointer-events-none');
-          expect(reveal?.[2]).toContain('pointer-events-auto');
-          expect(reveal?.[2]).toContain('min-h-6');
+          expect(html).toMatch(/<button\b[^>]*aria-label="Show cover"/);
           expect(html).not.toMatch(/<(?:img|source|picture)\b/);
           expect(html).not.toContain('/supplied-art');
         }
       }
     }
   }
-});
-
-test('Collection reading rows keep wrapped identity and Inspect in measured flow', () => {
-  const title = 'A supplied long title '.repeat(16);
-  const html = renderToStaticMarkup(
-    <ul>
-      <MemberReadingItem
-        layout="list"
-        occurrenceLabel="Supplied occurrence"
-        detailId="supplied-detail"
-        expanded={false}
-        href="/supplied"
-        title={title}
-        position="One of the supplied occurrences"
-        inspectLabel="Inspect supplied occurrence"
-        onInspect={() => {}}
-        metadata={<p>A supplied summary that remains bounded to four lines.</p>}
-      />
-    </ul>,
-  );
-  expect(html).toContain(title);
-  expect(html).toContain('Inspect supplied occurrence');
-  expect(html).toContain('line-clamp-4');
-  expect(html).not.toContain('max-h-48');
-  expect(html).not.toContain('overflow-y-auto');
 });

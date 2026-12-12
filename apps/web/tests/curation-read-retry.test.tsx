@@ -35,19 +35,6 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-function clickHandler(element: Element): ((event: { preventDefault(): void }) => void) | undefined {
-  const key = Object.keys(element).find((name) => name.startsWith('__reactProps$'));
-  if (!key) return;
-  return (element as unknown as Record<string, { onClick?: (event: { preventDefault(): void }) => void }>)[key]
-    ?.onClick;
-}
-
-function invoke(element: Element) {
-  return act(async () => {
-    clickHandler(element)?.({ preventDefault() {} });
-  });
-}
-
 test('rate-limited wait binds the current owner and withholds until a manual action', () => {
   const owner = { reader, generation: 1 };
   const wait = waitAfterCurationRead(null, owner, { reason: 'rate-limited', retryAfter: 2 }, 1_000);
@@ -155,7 +142,7 @@ test('fresh rate-limited admission and ordinary reload wait for a current manual
     expect(host.textContent).toContain(m.curation_retry_after({ seconds: 1 }));
     expect(host.textContent).not.toContain(m.curation_heading());
     expect(button(m.curation_reload())!.disabled).toBe(true);
-    await invoke(button(m.curation_reload())!);
+    await act(async () => button(m.curation_reload())!.click());
     expect(reads).toHaveLength(1);
 
     now += 1_001;
@@ -192,16 +179,18 @@ test('fresh rate-limited admission and ordinary reload wait for a current manual
       key.dispatchEvent(new window.Event('input', { bubbles: true }));
     });
     expect(key.value).toBe('/waiting-edit');
-    await invoke(button(m.curation_reload())!);
+    await act(async () => button(m.curation_reload())!.click());
     expect(reads).toHaveLength(4);
 
     now += 1_001;
     await act(async () => root.render(tree()));
     expect(reads).toHaveLength(4);
-    const readyReload = clickHandler(button(m.curation_reload())!);
+    const readyReload = button(m.curation_reload())!;
+    expect(readyReload.disabled).toBe(false);
     await act(async () => {
       client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', csrfToken: null });
-      readyReload?.({ preventDefault() {} });
+      expect(readyReload.isConnected).toBe(true);
+      readyReload.click();
     });
     now += 5_000;
     await act(async () => root.render(tree()));

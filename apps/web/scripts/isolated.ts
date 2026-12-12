@@ -97,9 +97,7 @@ export function usesSharedBrowserServer(file: string): boolean {
     'tests/scaffold.test.ts',
     'tests/shared-web-dev-server.test.ts',
     'tests/shell-frame.test.ts',
-    'tests/shell-polish.test.ts',
     'tests/shell.test.ts',
-    'tests/subject-polish.test.ts',
   ].includes(file.replace(/^\.\//, ''));
 }
 

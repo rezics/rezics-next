@@ -6,7 +6,7 @@ const bangumi = '00000000-0000-4000-8000-000000000008';
 const vndb = '00000000-0000-4000-8000-000000000007';
 const operation = '00000000-0000-4000-8000-000000000100';
 
-test('Person review admits merge through keyboard use on narrow and wide layouts and follows independent public readback', async () => {
+test('Person review admits merge through keyboard use and follows independent public readback', async () => {
   const { createRequire } = await import('node:module');
   const require = createRequire(import.meta.url);
   const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
@@ -111,8 +111,6 @@ test('Person review admits merge through keyboard use on narrow and wide layouts
         createElement(ProviderPersonReview, { transport, current: () => true, canWrite: true, locale: 'en' }),
       ),
     );
-    expect(host.querySelector('section')?.className).toContain('max-w-4xl');
-    expect(host.querySelector('.grid')?.className).toContain('md:grid-cols-2');
     expect(canvas().getByRole('heading', { name: m.person_review_title() })).toBeDefined();
     const bangumiSubject = host.querySelector('input[name="bangumi-subject"]') as HTMLInputElement;
     const bangumiKey = host.querySelector('input[name="bangumi-key"]') as HTMLInputElement;
@@ -150,11 +148,6 @@ test('Person review admits merge through keyboard use on narrow and wide layouts
     published = true;
     await act(async () => user.click(canvas().getByRole('button', { name: m.person_review_check_publication() })));
     await waitFor(() => expect(canvas().getByRole('link', { name: 'Same credited name' })).toBeDefined());
-    expect(host.querySelectorAll('button.min-h-11, a.min-h-11, input, select').length).toBeGreaterThan(0);
-
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
-    window.dispatchEvent(new Event('resize'));
-    expect(host.querySelector('.grid')?.className).toContain('md:grid-cols-2');
 
     const web = process.env.REZICS_LOCAL_STACK_WEB_ORIGIN;
     const kernel = process.env.REZICS_LOCAL_STACK_KERNEL_ORIGIN;

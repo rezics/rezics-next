@@ -1,3 +1,4 @@
+import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act } from 'react';
@@ -129,7 +130,7 @@ test('Game classification reuses evidence, reviews the changed set, repairs one 
     expect(within(genre).getByText(m.game_classification_target({ id: extraPlatform }))).toBeDefined();
     await click(within(genre).getByRole('button', { name: m.correction_add_reference() }));
     const addPart = within(genre).getByRole('combobox', { name: m.correction_add_part() });
-    await act(async () => user.selectOptions(addPart, 'schema:url'));
+    await chooseSelect(addPart, fixture.release.properties['schema:url']!.labels.en!);
     await click(within(genre).getByRole('button', { name: m.correction_add() }));
     await act(async () => user.type(within(genre).getByRole('textbox', { name: m.correction_url() }), extraUrl));
     await click(

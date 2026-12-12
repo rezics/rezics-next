@@ -3,6 +3,7 @@
  * pages and kernel readback. Paths owned by isolated native/browser host suites name their exact separate
  * entrypoints and stay FAIL-unreached here. Evidence stays under `.temp/goal/web/` and never records secrets.
  */
+import { walkStackOrigins, type WalkStackOrigins as Stack } from './walk-origins.ts';
 import { walkAcceptanceId, walkStackAdmitted } from '../../../scripts/stack-run.ts';
 import { spawn } from 'node:child_process';
 import { lstat, mkdir, writeFile } from 'node:fs/promises';
@@ -40,7 +41,6 @@ const SEPARATE_NATIVE_JOURNEY_CAUSE =
   'This seeded walk has no walker for this required journey; run its isolated native/browser host suite separately';
 
 type Json = Record<string, unknown>;
-type Stack = { web: string; issuer: string; native: string; kernel: string };
 type PathResult = {
   id: PathId;
   job: string;
@@ -53,23 +53,6 @@ type PathResult = {
   acceptanceCommand?: string[];
   firstWrong?: string;
 };
-
-function loopback(variable: string): string {
-  const value = process.env[variable];
-  if (value === undefined) throw new Error(`${variable} is required inside dev-stack walk`);
-  const url = new URL(value);
-  if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1') throw new Error(`${variable} must be loopback HTTP`);
-  return url.origin;
-}
-
-function stackOrigins(): Stack {
-  return {
-    web: loopback('REZICS_LOCAL_STACK_WEB_ORIGIN'),
-    issuer: loopback('REZICS_LOCAL_STACK_ISSUER_ORIGIN'),
-    native: loopback('REZICS_LOCAL_STACK_NATIVE_ORIGIN'),
-    kernel: loopback('REZICS_LOCAL_STACK_KERNEL_ORIGIN'),
-  };
-}
 
 export function publicFields(value: unknown): unknown {
   if (Array.isArray(value)) return value.slice(0, 24).map(publicFields);
@@ -1134,7 +1117,7 @@ export async function run(args: readonly string[] = []): Promise<PathResult[]> {
   let frontends: Awaited<ReturnType<typeof startSeededFrontends>> | undefined;
   let browser: Browser | undefined;
   try {
-    const origins = stackOrigins();
+    const origins = walkStackOrigins();
     stack = origins;
     const call: KernelCall = (method, path, options) => kernel(origins, method, path, options);
     stage = `${scope === 'community' ? 'community' : 'catalogue'} fixture`;
@@ -1227,7 +1210,7 @@ async function resumeFixture(args: string[]) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   });
   if (existing) throw new Error('The representative fixture output already exists');
-  const stack = stackOrigins();
+  const stack = walkStackOrigins();
   const catalogue = await readFirstPublicCatalogueReport(checkout);
   const fixture = await seedFirstPublicWeb(
     checkout,

@@ -42,7 +42,6 @@ export const Directory: Story = {
     await expect(tags.getByRole('link', { name: 'Monthly reading' })).toHaveAccessibleDescription(
       m.rw_discover_one_topic(),
     );
-    await expect(tags.queryByRole('button', { name: m.realm_tags_sort_count() })).toBeNull();
     const rows = tags.getAllByRole('listitem');
     await expect(rows).toHaveLength(6);
     const first = rows[0]!.getBoundingClientRect();

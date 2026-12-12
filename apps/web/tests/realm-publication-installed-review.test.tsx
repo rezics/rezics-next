@@ -318,6 +318,7 @@ test('mounted selected review renders only current generated disclosure, seals u
     );
     await act(async () => control.choose(work));
     expect(control.target?.title).toBe('Original eligible label');
+    expect(host.querySelectorAll('[data-publication-subject="terminal"]')).toHaveLength(1);
     expect(host.querySelector('[data-publication-subject="terminal"]')?.textContent).toContain(
       'Terminal eligible label',
     );
@@ -371,7 +372,7 @@ test('mounted selected review renders only current generated disclosure, seals u
     await act(async () => control.inspect());
     expect(control.preparationState).toBe('denied');
     expect(host.textContent).not.toContain('Current native label');
-    expect(button(m.realm_publication_publish()).disabled).toBe(true);
+    expect(button(m.realm_publication_publish())).toBeUndefined();
     payload = await shape();
     await act(async () => control.inspect());
     await click(m.realm_publication_review_withdraw());
@@ -397,7 +398,7 @@ test('mounted selected review renders only current generated disclosure, seals u
     expect(control.preparation).toBeNull();
     await click(m.realm_publication_review());
     expect(writes).toHaveLength(2);
-    await click(m.realm_publication_curate());
+    expect(button(m.realm_publication_curate()).getAttribute('aria-expanded')).toBe('true');
     commandStatus = 200;
     await click(m.realm_publication_review_reject());
     expect(writes).toHaveLength(3);

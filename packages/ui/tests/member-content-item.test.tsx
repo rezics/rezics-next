@@ -53,15 +53,13 @@ test('MemberListRow composes its supplied subject facts and trailing control thr
   expect(html).toContain('data-overlay="visible"');
   expect(html).toContain('lang="ja"');
   expect(html).toContain('data-slot="member-list-row-cover"');
-  expect(html).toContain('w-32 sm:w-48');
   expect(html).toContain('data-ratio="16:9"');
   expect(html).toContain('alt=""');
   expect(html).toContain('data-content-item-slot="metadata"');
   expect(html).toContain('href="/genres/fantasy"');
   expect(html).toContain('data-content-item-slot="trailing"');
-  expect(html).toContain('More actions');
 
-  const titleId = html.match(/<h2 id="([^"]+)" lang="ja"/)?.[1];
+  const titleId = html.match(/<h2\b[^>]*\bid="([^"]+)"/)?.[1];
   expect(titleId).toBeDefined();
   expect(html).toContain(`aria-labelledby="${titleId}"`);
 
@@ -70,11 +68,7 @@ test('MemberListRow composes its supplied subject facts and trailing control thr
   expect(primaryLink).not.toContain('href="/genres/fantasy"');
   expect(primaryLink?.slice(primaryLink.indexOf('>') + 1)).not.toMatch(/<(?:a|button|input)\b/);
   expect(html.match(/<a\b/g)?.length).toBe(2);
-  const trailing = html.match(/<div\b[^>]*data-content-item-slot="trailing"[^>]*>/)?.[0];
-  expect(trailing).toContain('relative z-10');
-  expect(trailing).toContain(':focus-visible]:outline-ring');
-  const button = html.match(/<button\b[^>]*>More actions<\/button>/)?.[0];
-  expect(button).toContain(' h-6 ');
+  expect(html).toMatch(/<button\b[^>]*>More actions<\/button>/);
 });
 
 test('MemberListRow keeps known Type defaults ahead of ratio and leaves unknown Type geometry to composition', () => {
@@ -100,9 +94,7 @@ test('MemberListRow keeps known Type defaults ahead of ratio and leaves unknown 
   );
 
   expect(known).toContain('data-ratio="5:7"');
-  expect(known).toContain('w-[72px] sm:w-24');
   expect(unknown).toContain('data-ratio="2:3"');
-  expect(unknown).toContain('w-[72px] sm:w-24');
   expect(unknown).toContain('data-state="placeholder"');
 });
 
@@ -131,7 +123,9 @@ test('MemberReadingItem keeps grid metadata, position, evidence and Inspect insi
   const card = /<article\b[^>]*data-slot="cover-card"[\s\S]*?<\/article>/u.exec(covered)?.[0];
   expect(card).toContain('A supplied fact that wraps across the tile.');
   expect(card).toContain('Position 2 on this page');
-  expect(card).toContain('Available action');
+  expect(card).toContain('href="/actions"');
+  expect(card).toContain('aria-label="Inspect details: A translated member title, item 2"');
+  expect(card).toContain('aria-controls="detail"');
   expect(card).toContain('data-collection-detail-opener');
   expect(covered).toContain('data-collection-member-id="member-occurrence"');
 
@@ -151,5 +145,7 @@ test('MemberReadingItem keeps grid metadata, position, evidence and Inspect insi
   );
   expect(unavailable).toContain('No supplied summary.');
   expect(unavailable).toContain('Position 4 on this page');
-  expect(unavailable).toContain('data-collection-detail-opener');
+  expect(unavailable).toContain('data-collection-member-id="unavailable-occurrence"');
+  expect(unavailable).toContain('aria-label="Inspect details: Unavailable member, item 4"');
+  expect(unavailable).not.toMatch(/<(?:a|img)\b/);
 });

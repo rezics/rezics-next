@@ -57,6 +57,7 @@ export function BuyerRecord({
   heading,
   children,
   supporting,
+  sources,
   history,
 }: {
   id: string;
@@ -65,6 +66,7 @@ export function BuyerRecord({
   children: ReactNode;
   history?: ReactNode;
   supporting?: ReactNode;
+  sources?: ReactNode;
 }) {
   return (
     <article
@@ -86,6 +88,7 @@ export function BuyerRecord({
         )}
         {supporting}
       </div>
+      {sources}
     </article>
   );
 }

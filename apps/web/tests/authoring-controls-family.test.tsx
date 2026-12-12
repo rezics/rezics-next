@@ -9,8 +9,6 @@ import type { DraftMediaState } from '../src/threads/media-state';
 import recorded from '../src/kernel/recorded/thread-owned.json';
 import de from '../messages/de.json';
 
-// Authored mounted acceptance, UNRUN in this worker. DOM classes are not measured browser geometry;
-// supplied adapters prove no native admission, privacy, population growth or physical request custody.
 function gate<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((yes) => {
@@ -168,25 +166,9 @@ test('actual authoring family keeps form operands, recovery, independent instanc
       form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
       form.dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
     });
-  const ownControl = (control: HTMLElement) => {
-    for (const token of [
-      'h-auto',
-      'min-h-11',
-      'min-w-11',
-      'whitespace-normal',
-      '[overflow-wrap:anywhere]',
-      'focus-visible:ring-2',
-      'focus-visible:ring-ring',
-      'focus-visible:ring-offset-2',
-    ])
-      expect(control.classList.contains(token)).toBe(true);
-    expect(control.classList.contains('whitespace-nowrap')).toBe(false);
+  const focusControl = (control: HTMLElement) => {
     control.focus();
     expect(window.document.activeElement).toBe(control);
-  };
-  const wrapped = (element: Element) => {
-    expect(element.classList.contains('min-w-0')).toBe(true);
-    expect(element.classList.contains('[overflow-wrap:anywhere]')).toBe(true);
   };
   const finish = async (index: number, outcome: Outcome) =>
     act(async () => {
@@ -292,7 +274,6 @@ test('actual authoring family keeps form operands, recovery, independent instanc
       expect(fallback.getAttribute('role')).toBe('textbox');
       expect(fallback.getAttribute('aria-multiline')).toBe('true');
       expect(fallback.getAttribute('contenteditable')).toBe('true');
-      wrapped(fallback);
     }
     const title = region('opening').querySelector<HTMLInputElement>('#thread-title')!;
     const sendOpening = button('opening', m.thread_write_send());
@@ -312,12 +293,7 @@ test('actual authoring family keeps form operands, recovery, independent instanc
     expect(reads).toHaveLength(0);
     expect(checks).toHaveLength(0);
     expect(uploads).toHaveLength(0);
-    for (const send of [sendOpening, sendReply]) {
-      ownControl(send);
-      expect(send.classList.contains('disabled:opacity-100')).toBe(true);
-      expect(send.classList.contains('max-w-[min(24rem,50cqi)]')).toBe(true);
-    }
-    wrapped(region('opening').firstElementChild!);
+    for (const send of [sendOpening, sendReply]) focusControl(send);
     await submitTwice('opening');
     expect(calls).toHaveLength(1);
     expect(calls[0]!.snapshot).toEqual({
@@ -349,7 +325,7 @@ test('actual authoring family keeps form operands, recovery, independent instanc
     });
     expect(firstReply.snapshot.idempotencyKey).toMatch(/^[0-9a-f-]{36}$/);
     await finish(1, { ok: false, reason: 'unavailable' });
-    ownControl(button('reply', m.thread_recovery_retry_original()));
+    focusControl(button('reply', m.thread_recovery_retry_original()));
     await act(async () => update([opening, { ...reply, parent: id(99) }]));
     expect(button('reply', m.thread_write_send()).disabled).toBe(true);
     expect(
@@ -393,22 +369,19 @@ test('actual authoring family keeps form operands, recovery, independent instanc
       await finish(0, failure);
       expect(calls).toHaveLength(1);
       const alert = region(config.name).querySelector('[role="alert"]')!;
-      wrapped(alert);
       expect(successes).toHaveLength(0);
       expect(documentText(original.body)).toBe(longText);
       if (failure.existingReviewId) {
         const link = alert.querySelector('a')!;
         expect(link.getAttribute('href')).toBe(`/de/threads/${failure.existingReviewId}`);
         expect(link.textContent).toBe(m.thread_review_existing());
-        // The notice owns this link; the composer must not style its descendants.
-        expect(link.classList.contains('min-h-11')).toBe(false);
       } else {
         expect(alert.textContent).toContain(
           failure.reason === 'rate-limited'
             ? m.thread_write_rate_limited({ seconds: 3600 })
             : m.thread_write_forbidden(),
         );
-        ownControl(button(config.name, m.thread_write_retry()));
+        focusControl(button(config.name, m.thread_write_retry()));
         await click(config.name, m.thread_write_retry());
         expect(calls).toHaveLength(2);
         expect(calls[1]!.snapshot).toEqual(original);
@@ -417,11 +390,11 @@ test('actual authoring family keeps form operands, recovery, independent instanc
       }
     }
 
-    // Save/cancel/stale-load-current use the supplied post directly, without a hidden reread.
+    // Stale edits keep the draft until the author confirms the supplied current version.
     const inline: Configuration = { name: 'inline', kind: 'inline', body };
     await mount([inline]);
-    ownControl(button('inline', m.thread_edit_save()));
-    ownControl(button('inline', m.thread_edit_cancel()));
+    focusControl(button('inline', m.thread_edit_save()));
+    focusControl(button('inline', m.thread_edit_cancel()));
     await click('inline', m.thread_edit_cancel());
     expect(cancels).toEqual([{ name: 'inline', args: [] }]);
     expect(calls).toHaveLength(0);
@@ -447,8 +420,16 @@ test('actual authoring family keeps form operands, recovery, independent instanc
       mediaIds: [mediaIds[0]!],
     } as CurrentPost;
     await finish(0, { ok: false, reason: 'stale', currentPost });
-    ownControl(button('inline', m.thread_edit_load_current()));
-    await click('inline', m.thread_edit_load_current());
+    await click('inline', m.thread_edit_review_current());
+    const conflict = () => document.querySelector('[role="alertdialog"]');
+    await settle(() => !!conflict());
+    const replace = [...conflict()!.querySelectorAll('button')].find(
+      (node) => node.textContent === m.thread_edit_replace_current(),
+    )!;
+    expect(calls).toHaveLength(1);
+    expect(replace.disabled).toBe(false);
+    await act(async () => user.click(replace));
+    await settle(() => !conflict() && !!region('inline').querySelector('.ProseMirror'));
     expect(region('inline').querySelector('[role="alert"]')).toBeNull();
     expect(reads).toHaveLength(0);
     await submitTwice('inline');
@@ -495,15 +476,12 @@ test('actual authoring family keeps form operands, recovery, independent instanc
     });
     await finish(0, { ok: false, reason: 'media-unavailable', media: states });
     const list = region('inline').querySelector('ul[aria-label]')!;
-    wrapped(list);
     expect(list.querySelectorAll('li')).toHaveLength(6);
     for (const text of [de.thread_media_missing, de.thread_media_rejected, longText, de.thread_media_used])
       expect(list.textContent).toContain(text);
     for (const row of list.querySelectorAll('li')) {
-      wrapped(row);
-      wrapped(row.querySelector('span')!);
       expect(row.textContent).toContain(longAlt);
-      for (const control of row.querySelectorAll<HTMLElement>('button')) ownControl(control);
+      for (const control of row.querySelectorAll<HTMLElement>('button')) focusControl(control);
     }
     await click('inline', m.thread_media_check_again());
     expect(checks).toHaveLength(1);

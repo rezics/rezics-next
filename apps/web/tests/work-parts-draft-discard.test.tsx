@@ -134,11 +134,9 @@ test('Work Parts orients only current keyboard openings, closes independent draf
     expect(firstPosition!.value).toBe('41');
     expect(host.ownerDocument.activeElement).toBe(firstEditor.querySelector('h2'));
     expect(fixture.calls).toHaveLength(readCount);
-    const propsKey = Object.keys(source).find((key) => key.startsWith('__reactProps$'))!;
-    const queuedOpen = Reflect.get(source, propsKey).onClick;
     await act(async () => {
       source.focus();
-      queuedOpen({ currentTarget: source, detail: 0 });
+      source.click();
       sources[1]!.focus();
       source.focus();
     });
@@ -206,6 +204,7 @@ test('Work Parts orients only current keyboard openings, closes independent draf
     expect(host.contains(reopened)).toBe(true);
     expect(freshPosition.value).toBe('72');
     await click(m.work_parts_draft_close(), reopened);
+    const beforeSubmit = retain(m.work_parts_draft_discard(), reopened);
     await click(m.relation_propose(), reopened);
     await click(m.relation_propose(), reopened);
     await until(() => reopened.textContent!.includes(m.candidate_unavailable()));
@@ -213,8 +212,7 @@ test('Work Parts orients only current keyboard openings, closes independent draf
       (item) => item.textContent?.trim() === m.work_parts_draft_discard(),
     )!;
     expect(discard.disabled).toBe(true);
-    const props = Object.keys(discard).find((key) => key.startsWith('__reactProps$'))!;
-    await act(async () => Reflect.get(discard, props).onClick());
+    await act(async () => beforeSubmit());
     expect(host.contains(reopened)).toBe(true);
     const posts = () => fixture.calls.filter((call) => call.method === 'POST');
     expect(posts()).toHaveLength(1);

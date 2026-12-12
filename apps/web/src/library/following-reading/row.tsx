@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ContentItem } from '@rezics/ui/content-item';
-import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
 import { SubjectCover } from '../subject-row';
 import type { FollowingRow } from './presentation';
@@ -62,9 +62,6 @@ export function FollowingReadingRow({
           {kind !== targetKind ? <span>{kind}</span> : null}
         </>
       }
-      state={
-        selected ? <span className="text-sm text-muted-foreground">{m.following_reading_inspection()}</span> : undefined
-      }
       preview={
         admission ? (
           <p data-following-admission="" className="text-muted-foreground">
@@ -89,20 +86,6 @@ export function FollowingReadingRow({
             {m.following_reading_inspect()}
           </Button>
         </div>
-      }
-      trailing={
-        href ? (
-          <a
-            href={href}
-            aria-label={m.following_reading_open({ title: actionTitle })}
-            className={buttonVariants({
-              variant: 'outline',
-              className: 'h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere sm:min-h-9',
-            })}
-          >
-            {m.following_reading_open_action()}
-          </a>
-        ) : undefined
       }
     />
   );

@@ -43,6 +43,7 @@ export const UploadReady: Story = {
     const file = () => main.getByLabelText(m.library_archive_choose_file());
     await waitFor(() => expect(file()).toBeEnabled());
     await expect(file()).toHaveAttribute('accept', 'application/json,.json');
+    await expect(main.getByText(m.library_archive_entry_scope())).toBeVisible();
     await expect(main.getByText(m.library_archive_entry_upload_help())).toBeVisible();
     await expect(main.getByRole('link', { name: m.library_archive_return() })).toBeVisible();
     await expect(await main.findByRole('link', { name: m.library_export_title() })).toBeVisible();

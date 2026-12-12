@@ -41,7 +41,7 @@ function OwnRatingReviewPage({ subjectId, questionId, locale }: Props) {
         </ul>
       ) : null}
       {reviews.page && reviews.page.rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
+        <p role="status" className="text-sm text-muted-foreground">
           {reviews.page.next
             ? m.public_read_sparse()
             : reviews.first
@@ -50,7 +50,12 @@ function OwnRatingReviewPage({ subjectId, questionId, locale }: Props) {
         </p>
       ) : null}
       {!enabled ? (
-        <Button variant="outline" type="button" onClick={() => setEnabled(true)}>
+        <Button
+          variant="outline"
+          type="button"
+          className="h-auto min-h-10 max-w-full whitespace-normal wrap-anywhere"
+          onClick={() => setEnabled(true)}
+        >
           {m.review_rating_find_links()}
         </Button>
       ) : null}

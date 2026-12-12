@@ -1,38 +1,26 @@
 /**
- * Content Goal seeded walk. Runs inside `dev-stack.ts walk` for a worker whose brief lists native and browser
- * acceptance. Persona, journal cleanup, identity-epoch remaining-zero and the cross-media seed run before Auth
- * pages and Web start. Seed token
- * minting keeps issuer `AUTH_ORIGIN` and reaches native Auth through `withIssuerSeedProxy` until pages bind that
- * port. Frontend readiness uses Performance's `waitUntilWalkReady` hydration recovery through `startSeededFrontends`.
- * Evidence stays under `.temp/content-walk/`. A wrong result becomes a repair brief naming trigger, defect and correct
- * result.
+ * The walk host owns the developer and native services. Use its registered issuer when seeding,
+ * forwarding only while Auth pages are deferred. Record actual visits under .temp/content-walk/.
  */
+import { walkSiteOrigins, type WalkSiteOrigins } from './walk-origins.ts';
+import { GLOBAL as globalContext, QUESTION as standardQuestion } from '../src/ratings/question-ids.ts';
+import { signInWalkReader } from './walk-website-browser.ts';
+import { readWalkShowcase, walkSeedEnvironment, waitForSeedIdentity, withIssuerSeedProxy } from './walk-showcase.ts';
+import { walkWebsiteIdentity } from './walk-website.ts';
 import { walkAcceptanceId } from '../../../scripts/stack-run.ts';
 import { createRequire } from 'node:module';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { fromPlainText, normalizeDocument } from '@rezics/document';
-import {
-  waitUntilIdentityBootstrapRemainingZero,
-  waitUntilWalkReady,
-  walkIssuerForward,
-  walkStackLogPath,
-} from '../../../scripts/walk-stack.ts';
-import {
-  identityEpochBootstrapRemaining,
-  kernelEnvironment,
-  retireDevelopmentSeedState,
-  retireStaleSeedJournals,
-  startSeededFrontends,
-} from '../../../services/auth/scripts/dev-stack.ts';
+import { waitUntilWalkReady, walkStackLogPath } from '../../../scripts/walk-stack.ts';
+import { startSeededFrontends } from '../../../services/auth/scripts/dev-stack.ts';
 
 const webRoot = resolve(import.meta.dir, '..');
 const root = resolve(webRoot, '../..');
 const evidenceDir = join(root, '.temp/content-walk');
 const seedResultPath = join(root, '.temp/cross-media-seed/result.json');
 const signupTurnstile = 'rezics-local-signup';
-const standardQuestion = '00000000-0000-7000-8000-000000000001';
-const globalContext = '00000000-0000-8000-8000-000000000000';
+
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const launchLocales = ['en', 'zh-Hant', 'ja'] as const;
 
@@ -59,13 +47,13 @@ export const FIRST_SCOPE_ROWS = [
 
 export type FirstScopeRow = (typeof FIRST_SCOPE_ROWS)[number];
 export type Json = Record<string, unknown>;
-export type Stack = { web: string; issuer: string; kernel: string };
+export type Stack = WalkSiteOrigins;
 export type Persona = {
   label: string;
   email: string;
   password: string;
   bearer: string;
-  accountId: string | null;
+  accountId: string;
 };
 export type RowResult = {
   row: FirstScopeRow;
@@ -80,13 +68,6 @@ export type WalkSummary = {
   slowestFailure: { row: string; durationMs: number; defect: string } | null;
 };
 
-type Showcase = {
-  workId: string;
-  placeId: string;
-  threadId: string;
-  postId: string | null;
-  collections: { id: string }[];
-};
 type CreatedCommunity = {
   realmId: string;
   boardId: string;
@@ -102,7 +83,7 @@ type WalkContext = {
   banned: Persona;
   suspended: Persona;
   reviewer: Persona;
-  showcase: Showcase;
+  showcase: Awaited<ReturnType<typeof readWalkShowcase>>;
   community: CreatedCommunity;
   protectedRealmId: string;
 };
@@ -116,18 +97,7 @@ export function firstScopeRows(): readonly FirstScopeRow[] {
   return FIRST_SCOPE_ROWS;
 }
 
-export function jwtAccountId(token: string): string | null {
-  const payload = token.split('.')[1];
-  if (!payload) return null;
-  try {
-    const json = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { sub?: unknown };
-    return typeof json.sub === 'string' && uuid.test(json.sub) ? json.sub : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Native Auth prints a bootstrap credential; returned diagnostics must retain phases without that credential. */
+/** Keep diagnostic phases without disclosing the bootstrap credential. */
 export function publicStackLog(log: string): string {
   return log.replace(/^Password:.*$/gm, 'Password: [redacted]');
 }
@@ -156,22 +126,6 @@ export function summarizeWalk(rows: readonly RowResult[]): WalkSummary {
   };
 }
 
-function loopback(name: string): string {
-  const value = process.env[name];
-  if (!value) throw new Error(`${name} is required inside dev-stack walk`);
-  const url = new URL(value);
-  if (url.protocol !== 'http:' || url.hostname !== '127.0.0.1') throw new Error(`${name} must be loopback HTTP`);
-  return url.origin;
-}
-
-function stackOrigins(): Stack {
-  return {
-    web: loopback('REZICS_LOCAL_STACK_WEB_ORIGIN'),
-    issuer: loopback('REZICS_LOCAL_STACK_ISSUER_ORIGIN'),
-    kernel: loopback('REZICS_LOCAL_STACK_KERNEL_ORIGIN'),
-  };
-}
-
 function asId(value: unknown, label: string): string {
   if (typeof value !== 'string' || !uuid.test(value)) throw new Error(`${label} is not a native identity`);
   return value;
@@ -182,38 +136,9 @@ function routeOf(id: string): number {
   return (Number.parseInt(hex.slice(20, 22), 16) << 8) | Number.parseInt(hex.slice(22, 24), 16);
 }
 
-async function parseEnvFile(path: string): Promise<Record<string, string>> {
-  const values: Record<string, string> = {};
-  for (const line of (await readFile(path, 'utf8')).split('\n')) {
-    const match = /^(?<name>[A-Z0-9_]+)=(?<value>.*)$/.exec(line);
-    if (match?.groups) values[match.groups.name!] = match.groups.value!.replace(/^'(.*)'$/, '$1');
-  }
-  return values;
-}
-
 async function runCommand(command: string[], env: NodeJS.ProcessEnv = process.env): Promise<number> {
   const child = Bun.spawn(command, { cwd: root, env, stdin: 'ignore', stdout: 'inherit', stderr: 'inherit' });
   return await child.exited;
-}
-
-/** Walk stacks defer Auth pages until after seed, so the issuer port is free. Own-key assertions still
- * target `${issuer}/token`; this forwards that origin to native Auth for the seed subprocess only, including
- * POST bodies, matching the VNDB seeded journey. */
-export async function withIssuerSeedProxy<T>(run: () => Promise<T>): Promise<T> {
-  const issuer = loopback('REZICS_LOCAL_STACK_ISSUER_ORIGIN');
-  const native = loopback('REZICS_LOCAL_STACK_NATIVE_ORIGIN');
-  const server = Bun.serve({
-    hostname: '127.0.0.1',
-    port: Number(new URL(issuer).port || '80'),
-    fetch(request) {
-      return fetch(walkIssuerForward(request, native));
-    },
-  });
-  try {
-    return await run();
-  } finally {
-    await server.stop(true);
-  }
 }
 
 async function kernel(
@@ -269,68 +194,23 @@ export function requireStatus(
   return result.value;
 }
 
-async function issuerJson(stack: Stack, path: string, body: Json, expected: number | readonly number[]): Promise<Json> {
-  const response = await fetch(`${stack.issuer}${path}`, {
-    method: 'POST',
-    headers: { origin: stack.issuer, 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(60_000),
-  });
-  const text = await response.text();
-  const value = text ? (JSON.parse(text) as Json) : {};
-  const allowed = typeof expected === 'number' ? [expected] : expected;
-  if (!allowed.includes(response.status))
-    throw new Error(`${path} returned HTTP ${response.status}: ${text.slice(0, 400)}`);
-  return value;
-}
-
-async function websiteBearer(stack: Stack, email: string, password: string, bindings: Record<string, string>) {
-  const signin = await fetch(`${stack.issuer}/signin`, {
-    method: 'POST',
-    headers: { origin: stack.issuer, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      email,
-      password,
-      client_id: bindings.WEBSITE_CLIENT_ID ?? 'rezics-website',
-      scope: bindings.WEBSITE_SCOPES,
-    }),
-    signal: AbortSignal.timeout(60_000),
-  });
-  if (!signin.ok) throw new Error(`${email} sign-in failed: HTTP ${signin.status}`);
-  const token = await fetch(`${stack.issuer}/token`, {
-    method: 'POST',
-    headers: {
-      origin: stack.issuer,
-      'content-type': 'application/json',
-      cookie: signin.headers
-        .getSetCookie()
-        .map((cookie) => cookie.split(';')[0])
-        .join('; '),
-    },
-    body: '{}',
-    signal: AbortSignal.timeout(60_000),
-  });
-  if (!token.ok) throw new Error(`${email} token failed: HTTP ${token.status}`);
-  const body = (await token.json()) as { access_token?: string };
-  if (!body.access_token) throw new Error(`${email} omitted access_token`);
-  return body.access_token;
-}
-
-async function registerPersona(stack: Stack, label: string, bindings: Record<string, string>): Promise<Persona> {
+async function registerPersona(stack: Stack, label: string): Promise<Persona> {
   const handle = `${label}_${crypto.randomUUID().replaceAll('-', '').slice(0, 8)}`;
   const email = `${handle}@example.test`;
   const password = `content walk password ${label} 2026`;
-  const created = await issuerJson(
-    stack,
-    '/signup',
-    { key: crypto.randomUUID(), handle, email, password, turnstile_token: signupTurnstile },
-    [200, 201],
-  );
-  const bearer = await websiteBearer(stack, email, password, bindings);
-  const accountId =
-    (typeof created.accountId === 'string' && uuid.test(created.accountId) ? created.accountId : null) ??
-    jwtAccountId(bearer);
-  return { label, email, password, bearer, accountId };
+  const response = await fetch(new URL('/signup', stack.issuer), {
+    method: 'POST',
+    redirect: 'manual',
+    headers: { origin: stack.issuer, 'content-type': 'application/json' },
+    signal: AbortSignal.timeout(60_000),
+    body: JSON.stringify({ key: crypto.randomUUID(), handle, email, password, turnstile_token: signupTurnstile }),
+  });
+  if (response.status !== 201) throw new Error('Content walk registration failed with HTTP ' + response.status);
+  const created = (await response.json()) as Json;
+  const identity = await walkWebsiteIdentity(stack, { email, password });
+  if (asId(created.accountId, 'registered account') !== identity.accountId)
+    throw new Error('Registration and signed-in accounts disagree');
+  return { label, email, password, ...identity };
 }
 
 async function waitForMembership(stack: Stack, realmId: string, bearer: string): Promise<string> {
@@ -358,26 +238,6 @@ function documentText(value: unknown): string {
     if (Array.isArray(record.content)) pending.push(...[...record.content].reverse());
   }
   return text.join('').replace(/\s+/g, ' ').trim();
-}
-
-async function readShowcase(): Promise<Showcase> {
-  const seed = JSON.parse(await readFile(seedResultPath, 'utf8')) as Json;
-  const community = (seed.developmentShowcase as Json | undefined)?.community as Json | undefined;
-  if (community?.state !== 'published') throw new Error('seed did not publish the Global discussion community');
-  const source = community.source as Json | undefined;
-  const thread = community.thread as Json | undefined;
-  const collections = Array.isArray((seed.developmentShowcase as Json | undefined)?.collections)
-    ? (((seed.developmentShowcase as Json).collections as Json[]) ?? [])
-        .filter((row) => row.status === 'current' && row.public && typeof (row.public as Json).id === 'string')
-        .map((row) => ({ id: asId((row.public as Json).id, 'seeded Collection') }))
-    : [];
-  return {
-    workId: asId(source?.subjectId, 'seeded work'),
-    placeId: asId(community.placeId, 'seeded publication place'),
-    threadId: asId(thread?.threadId ?? thread?.id, 'seeded thread'),
-    postId: typeof thread?.postId === 'string' && uuid.test(thread.postId) ? thread.postId : null,
-    collections,
-  };
 }
 
 async function createWalkRealm(stack: Stack, developer: Persona, title: string, visibility: 'public' | 'protected') {
@@ -489,7 +349,6 @@ async function readInbox(
   person: Persona,
   query: Record<string, string> = { limit: '20', selection: 'all' },
 ): Promise<{ status: number; value: Json; items: InboxItem[] }> {
-  if (!person.accountId) throw new Error(`${person.label} account is required for inbox`);
   const page = await kernel(stack, 'GET', `/v1/accounts/${person.accountId}/notifications`, {
     bearer: person.bearer,
     query,
@@ -554,12 +413,10 @@ async function assertNoMatchingNotice(
 }
 
 async function unreadSummary(stack: Stack, person: Persona) {
-  if (!person.accountId) throw new Error(`${person.label} account is required for unread`);
   return kernel(stack, 'GET', `/v1/accounts/${person.accountId}/notifications/count`, { bearer: person.bearer });
 }
 
 async function markInboxSeen(stack: Stack, person: Persona, through: string) {
-  if (!person.accountId) throw new Error(`${person.label} account is required for markSeen`);
   return kernel(stack, 'POST', `/v1/accounts/${person.accountId}/notifications:markSeen`, {
     bearer: person.bearer,
     body: { through },
@@ -567,7 +424,6 @@ async function markInboxSeen(stack: Stack, person: Persona, through: string) {
 }
 
 async function readPreferences(stack: Stack, person: Persona) {
-  if (!person.accountId) throw new Error(`${person.label} account is required for preferences`);
   return requireStatus(
     await kernel(stack, 'GET', `/v1/accounts/${person.accountId}/preferences`, { bearer: person.bearer }),
     `${person.label} preferences`,
@@ -796,7 +652,6 @@ async function walkThreadsAndBoards(context: WalkContext): Promise<Json> {
     201,
   ).thread as Json;
   const erasureThreadId = asId(erasureThread.id ?? erasureThread.threadId, 'erasure thread');
-  if (!author.accountId) throw new Error('author account is required for bounded erasure');
   const authorErasure = requireStatus(
     await kernel(stack, 'POST', `/v1/threads/${erasureThreadId}:erase`, {
       bearer: author.bearer,
@@ -1032,8 +887,6 @@ async function walkMedia(context: WalkContext): Promise<Json> {
 
 async function walkReports(context: WalkContext): Promise<Json> {
   const { stack, author, member, reviewer, developer, community, showcase } = context;
-  if (!author.accountId || !reviewer.accountId)
-    throw new Error('author and reviewer accounts are required for appeals');
   const created = requireStatus(
     await kernel(stack, 'POST', '/v1/threads', {
       bearer: author.bearer,
@@ -1095,7 +948,7 @@ async function walkReports(context: WalkContext): Promise<Json> {
     await kernel(stack, 'GET', `/v1/moderation-decisions/${decisionId}`, { bearer: author.bearer }),
     'author decision',
   );
-  if (JSON.stringify(decision).includes(developer.accountId ?? 'no-developer'))
+  if (JSON.stringify(decision).includes(developer.accountId))
     throw new Error('decision disclosed the decider identity');
   const appeal = requireStatus(
     await kernel(stack, 'POST', `/v1/moderation-decisions/${decisionId}:appeal`, {
@@ -1177,8 +1030,6 @@ async function walkReports(context: WalkContext): Promise<Json> {
 async function walkNotices(context: WalkContext): Promise<Json> {
   // Published-post effects (`post.published`) are the notice authority; the default worker delivers them.
   const { stack, author, member, outsider, community } = context;
-  if (!author.accountId || !outsider.accountId)
-    throw new Error('author and outsider accounts are required for notices');
   const reply = requireStatus(
     await kernel(stack, 'POST', `/v1/threads/${community.threadId}/posts`, {
       bearer: member.bearer,
@@ -1317,7 +1168,6 @@ async function walkPersonaMatrix(context: WalkContext): Promise<Json> {
   if (join.status !== 202 && join.status !== 200 && join.status !== 409)
     throw new Error(`banned-member join returned HTTP ${join.status}`);
   if (join.status === 202 || join.status === 200) await waitForMembership(stack, community.realmId, banned.bearer);
-  if (!banned.accountId) throw new Error('banned account id missing');
   const ban = requireStatus(
     await kernel(stack, 'PUT', `/v1/realms/${community.realmId}/bans/${banned.accountId}`, {
       bearer: developer.bearer,
@@ -1334,7 +1184,6 @@ async function walkPersonaMatrix(context: WalkContext): Promise<Json> {
     body: { body: fromPlainText('Banned member must not post.'), licence: 'MIT' },
   });
   if (bannedPost.status === 201) throw new Error('banned member published a reply; correct result is 403');
-  if (!suspended.accountId) throw new Error('suspended account id missing');
   const suspension = requireStatus(
     await kernel(stack, 'POST', `/v1/accounts/${suspended.accountId}:suspend`, {
       bearer: developer.bearer,
@@ -1361,7 +1210,7 @@ async function walkPersonaMatrix(context: WalkContext): Promise<Json> {
   const protectedOutsider = await kernel(stack, 'GET', `/v1/realms/${protectedRealmId}/home`, {
     bearer: outsider.bearer,
   });
-  if (member.accountId) await grantActions(stack, developer, protectedRealmId, member.accountId, ['realm:read']);
+  await grantActions(stack, developer, protectedRealmId, member.accountId, ['realm:read']);
   const protectedMember = await kernel(stack, 'GET', `/v1/realms/${protectedRealmId}/home`, {
     bearer: member.bearer,
   });
@@ -1545,12 +1394,10 @@ async function walkLateRevocation(context: WalkContext): Promise<Json> {
   });
   if (subject.status === 200 && pageContains(subject.value, created.threadId))
     throw new Error('subject threads disclosed the revoked thread');
-  const authorActivity = developer.accountId
-    ? await kernel(stack, 'GET', `/v1/accounts/${developer.accountId}/threads`, {
-        bearer: developer.bearer,
-        query: { kind: 'discussion', limit: '20' },
-      })
-    : { status: 0, value: {} };
+  const authorActivity = await kernel(stack, 'GET', `/v1/accounts/${developer.accountId}/threads`, {
+    bearer: developer.bearer,
+    query: { kind: 'discussion', limit: '20' },
+  });
   if (authorActivity.status === 200 && pageContains(authorActivity.value, created.threadId))
     throw new Error('author activity disclosed the revoked thread');
   return {
@@ -1663,7 +1510,6 @@ async function walkTakedownErasure(context: WalkContext): Promise<Json> {
 
 async function walkAuthorErasure(context: WalkContext): Promise<Json> {
   const { stack, author, showcase, community } = context;
-  if (!author.accountId) throw new Error('author account is required for bounded erasure');
   const created = await createPublishedThread(
     stack,
     author,
@@ -1692,12 +1538,10 @@ async function walkIndependentQueues(context: WalkContext): Promise<Json> {
   const moderatorDirectory = await kernel(stack, 'GET', '/v1/me/moderation-directory', { bearer: developer.bearer });
   const memberDirectory = await kernel(stack, 'GET', '/v1/me/moderation-directory', { bearer: member.bearer });
   const reports = await kernel(stack, 'GET', '/v1/reports/me', { bearer: member.bearer, query: { limit: '20' } });
-  const reviewerAppeals = reviewer.accountId
-    ? await kernel(stack, 'GET', `/v1/threads/${context.community.threadId}/appeals`, {
-        bearer: reviewer.bearer,
-        query: { limit: '20' },
-      })
-    : { status: 0, value: {} };
+  const reviewerAppeals = await kernel(stack, 'GET', `/v1/threads/${context.community.threadId}/appeals`, {
+    bearer: reviewer.bearer,
+    query: { limit: '20' },
+  });
   if (anonymousDirectory.status === 200)
     throw new Error('anonymous caller received the moderator directory; correct result withholds it');
   if (moderatorDirectory.status !== 200 && moderatorDirectory.status !== 404)
@@ -1718,24 +1562,6 @@ async function walkIndependentQueues(context: WalkContext): Promise<Json> {
     reports: reports.status,
     reviewerAppeals: reviewerAppeals.status,
   };
-}
-
-async function signInThroughIssuer(page: import('playwright').Page, stack: Stack, email: string, password: string) {
-  for (let attempt = 0; attempt < 4 && new URL(page.url()).origin === stack.issuer; attempt++) {
-    await page.locator('html[data-hydrated]').waitFor({ state: 'attached', timeout: 180_000 });
-    const emailField = page.locator('input[name="email"]');
-    if ((await emailField.count()) > 0) {
-      await emailField.fill(email);
-      await page.locator('input[name="password"]').fill(password);
-    }
-    const submit = page.getByRole('button', { name: 'Sign in', exact: true });
-    if ((await submit.count()) > 0) await submit.click();
-    else await page.locator('form button[type="submit"]').first().click();
-    await page.waitForLoadState('domcontentloaded');
-    const approve = page.getByRole('button', { name: 'Approve' });
-    if (await approve.isVisible({ timeout: 8_000 }).catch(() => false)) await approve.click();
-  }
-  await page.waitForURL((url) => url.origin === stack.web, { timeout: 180_000 });
 }
 
 async function walkBrowser(context: WalkContext, rows: RowResult[]): Promise<Json> {
@@ -1776,14 +1602,7 @@ async function walkBrowser(context: WalkContext, rows: RowResult[]): Promise<Jso
     const member = await browser.newContext({ locale: 'en-US' });
     const signed = await member.newPage();
     signed.setDefaultTimeout(90_000);
-    await signed.goto(
-      `${context.stack.web}/en/auth/sign-in?return_to=${encodeURIComponent(`/en/subjects/${context.showcase.workId}`)}`,
-      {
-        waitUntil: 'domcontentloaded',
-        timeout: 180_000,
-      },
-    );
-    await signInThroughIssuer(signed, context.stack, context.member.email, context.member.password);
+    await signInWalkReader(signed, context.stack, context.member, '/en/subjects/' + context.showcase.workId);
     await signed.locator('main').waitFor({ state: 'visible', timeout: 60_000 });
     const composer = `${context.stack.web}/en/subjects/${context.showcase.workId}/publish/${context.community.realmId}/discussion`;
     const compose = await signed.goto(composer, { waitUntil: 'domcontentloaded', timeout: 180_000 });
@@ -1801,11 +1620,7 @@ async function walkBrowser(context: WalkContext, rows: RowResult[]): Promise<Jso
     const authorSession = await browser.newContext({ locale: 'en-US' });
     const inboxPage = await authorSession.newPage();
     inboxPage.setDefaultTimeout(90_000);
-    await inboxPage.goto(`${context.stack.web}/en/auth/sign-in?return_to=${encodeURIComponent('/en/inbox')}`, {
-      waitUntil: 'domcontentloaded',
-      timeout: 180_000,
-    });
-    await signInThroughIssuer(inboxPage, context.stack, context.author.email, context.author.password);
+    await signInWalkReader(inboxPage, context.stack, context.author, '/en/inbox');
     await inboxPage.locator('main').waitFor({ state: 'visible', timeout: 60_000 });
     pages.push({
       persona: 'author',
@@ -1863,14 +1678,9 @@ async function main(): Promise<void> {
     throw new Error('The Content Goal walk runs on a walk stack whose brief lists native and browser acceptance');
   await mkdir(evidenceDir, { recursive: true, mode: 0o700 });
   await mkdir('/tmp/rw', { recursive: true, mode: 0o700 });
-  await retireDevelopmentSeedState(root);
-  const kernelEnv = await kernelEnvironment();
-  const databaseUrl = kernelEnv.DATABASE_URL;
-  if (databaseUrl) await retireStaleSeedJournals(root, databaseUrl);
-  if (!databaseUrl) throw new Error('KERNEL DATABASE_URL missing');
   const bootstrapStarted = Date.now();
   try {
-    await waitUntilIdentityBootstrapRemainingZero(() => identityEpochBootstrapRemaining(databaseUrl));
+    await waitForSeedIdentity();
   } catch (error) {
     // A pre-seed failure is not a failed product journey. Retain the worker's causal trace before teardown.
     const stackLog = walkStackLogPath(root, walkId);
@@ -1900,43 +1710,29 @@ async function main(): Promise<void> {
     );
     throw error;
   }
-  if ((await runCommand(['bun', 'services/auth/scripts/dev-stack.ts', 'persona'])) !== 0)
-    throw new Error('Developer persona provisioning failed');
-  const seedEnv = {
-    ...process.env,
-    ...(await parseEnvFile(join(root, '.temp/local-stack/seed.env'))),
-    AUTH_ORIGIN: process.env.REZICS_LOCAL_STACK_ISSUER_ORIGIN,
-    KERNEL_ORIGIN: process.env.REZICS_LOCAL_STACK_KERNEL_ORIGIN,
-  };
+  const seedEnv = await walkSeedEnvironment();
   const seedCode = await withIssuerSeedProxy(() =>
     runCommand(['bun', 'scripts/datasets/cross-media-seed.ts', '--dev'], seedEnv),
   );
   if (!(await Bun.file(seedResultPath).exists()))
     throw new Error(`Content Goal walk has no seed result after exit ${seedCode}`);
   const frontends = await startSeededFrontends();
-  const stack = stackOrigins();
+  const stack = walkSiteOrigins();
   await waitUntilWalkReady({
     urls: [`${stack.issuer}/.well-known/openid-configuration`, `${stack.web}/en`],
     children: [],
     deadlineMs: 20 * 60_000,
   });
   const keys = JSON.parse(await readFile(join(root, '.temp/local-stack/keys.json'), 'utf8')) as { password: string };
-  const bindings = await parseEnvFile(join(root, 'apps/web/.dev.vars'));
-  const showcase = await readShowcase();
-  const developerBearer = await websiteBearer(stack, 'developer@rezics.test', keys.password, bindings);
-  const developer: Persona = {
-    label: 'moderator',
-    email: 'developer@rezics.test',
-    password: keys.password,
-    bearer: developerBearer,
-    accountId: jwtAccountId(developerBearer),
-  };
-  const author = await registerPersona(stack, 'author', bindings);
-  const member = await registerPersona(stack, 'member', bindings);
-  const outsider = await registerPersona(stack, 'outsider', bindings);
-  const banned = await registerPersona(stack, 'banned', bindings);
-  const suspended = await registerPersona(stack, 'suspended', bindings);
-  const reviewer = await registerPersona(stack, 'reviewer', bindings);
+  const showcase = await readWalkShowcase();
+  const account = { email: 'developer@rezics.test', password: keys.password };
+  const developer: Persona = { label: 'moderator', ...account, ...(await walkWebsiteIdentity(stack, account)) };
+  const author = await registerPersona(stack, 'author');
+  const member = await registerPersona(stack, 'member');
+  const outsider = await registerPersona(stack, 'outsider');
+  const banned = await registerPersona(stack, 'banned');
+  const suspended = await registerPersona(stack, 'suspended');
+  const reviewer = await registerPersona(stack, 'reviewer');
   const community = await provisionCommunity(stack, developer, showcase.workId);
   for (const person of [author, member, reviewer]) {
     const joined = await kernel(stack, 'POST', `/v1/realms/${community.realmId}/membership`, { bearer: person.bearer });

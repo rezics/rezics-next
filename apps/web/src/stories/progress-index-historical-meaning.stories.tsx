@@ -106,7 +106,7 @@ export const ExactValuesByKeyboard: Story = {
     expect(details.querySelector('code')).toBeVisible();
     expect(details.querySelector('code')?.textContent).toBe(`${unknown[0]!.mode} / ${unknown[0]!.unit}`);
     expect(details.scrollWidth).toBeLessThanOrEqual(details.clientWidth);
-    expect(within(details).getByText(m.library_history_unavailable())).toBeVisible();
+    expect(within(details).getByText(m.library_progress_unit_unspecified())).toBeVisible();
   },
 };
 

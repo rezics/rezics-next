@@ -16,6 +16,7 @@ import { subjectTabs } from '../src/features/pages/views.ts';
 import { SPOILER_PROPERTY } from '../src/features/pages/values.tsx';
 import { relationDefinitions } from '../src/subject/relations.ts';
 import { defaultReader } from '../src/subject/reader.ts';
+import { renderedDocument } from './support/rendered-document';
 import { withPageVisitHost } from './helpers/subject-render';
 
 const SubjectPage = withPageVisitHost(SubjectPageContent);
@@ -23,7 +24,6 @@ const SubjectPage = withPageVisitHost(SubjectPageContent);
 const subjectId = '01a1740d-7480-71e4-841f-66c04022d7d0';
 const characterId = '01a1740d-7480-71e4-841f-66c04022d7c0';
 const hiddenId = '01a1740d-7480-71e4-841f-66c04022d7c1';
-const context = '00000000-0000-8000-8000-000000000000';
 const node = (type: string, id: string, props: Record<string, unknown> = {}) => ({ type, props: { id, ...props } });
 const row = (n: number) => `01a1740d-7480-71e4-841f-${String(n).padStart(12, '0')}`;
 
@@ -34,6 +34,7 @@ const messages: PageMessages = {
   sources: 'Sources',
   aliases: 'Also known as',
   search: 'Search',
+  spoilerShow: 'Show spoilers',
 };
 
 const cover = (n: number) => ({
@@ -74,35 +75,20 @@ const statement = (property: string, content: string, qualifiers: unknown[] = []
   references: [],
   rezics: { release: 'sha256:0', revision: 1 },
 });
-const role = (text: string) => ({
-  property: { id: 'rezics:roleName', data_type: 'string' },
-  value: { type: 'value', content: text },
-});
 const spoiler = {
   property: { id: SPOILER_PROPERTY, data_type: 'quantity' },
   value: { type: 'value', content: { amount: '2' } },
 };
-const subjectBody = {
-  subject: {
-    id: subjectId,
-    type: 'schema:Book',
-    revision: 1,
-    release: 'sha256:0',
-    context,
-    resolution: {},
-    labels: { en: 'The Little Prince' },
-    descriptions: {},
-    aliases: {},
-    statements: {
-      'schema:character': [
-        statement('schema:character', characterId, [role('Supporting')]),
-        statement('schema:character', hiddenId, [spoiler]),
-      ],
-    },
-  },
-  related: { [characterId]: { labels: { en: 'The Fox' } }, [hiddenId]: { labels: { en: 'The Snake' } } },
-  summary: null,
-};
+const characters = [
+  { target: characterId, label: 'The Fox' },
+  { target: hiddenId, label: 'The Snake' },
+].map(({ target, label }) => ({
+  target,
+  label,
+  type: 'wd:Q95074',
+  summary: { id: target, type: 'wd:Q95074', label: { value: label, language: 'en' } },
+  statement: statement('schema:character', target, target === hiddenId ? [spoiler] : []),
+}));
 
 const release = {
   properties: {
@@ -136,8 +122,15 @@ function subjectPage(): SubjectPageData {
   const plan = planReads(platformRegistry, document, { subject: subjectId });
   const reads: SubjectPageData['reads'] = {};
   for (const [key, read] of Object.entries(plan.reads)) {
-    if (read.kind !== 'links') reads[key] = { status: 200, body: subjectBody };
-    else if (read.property === 'schema:exampleOfWork')
+    if (read.kind === 'relations') {
+      reads[key] = {
+        status: 200,
+        body: { relations: characters, count: { value: characters.length, exact: true }, next: null },
+      };
+      continue;
+    }
+    if (read.kind !== 'links') throw new Error('Unexpected cover preview read');
+    if (read.property === 'schema:exampleOfWork')
       reads[key] = links([1, 2, 3].map((n) => holder(n, read.property, { date: `${2010 + n}-05-17` })));
     else if (read.property === 'schema:isPartOf')
       reads[key] = links(
@@ -157,138 +150,73 @@ function subjectPage(): SubjectPageData {
     reads,
   };
 }
-const renderSubject = (page: SubjectPageData, props: Record<string, unknown> = {}) =>
-  renderToString(
-    createElement(SubjectPage, { page, locale: 'en', messages, renderJsonLd: false, relations, ...props } as never),
-  );
-const section = (html: string, slot: string) =>
-  new RegExp(`<section[^>]*data-slot="${slot}"[\\s\\S]*?</section>`).exec(html)?.[0] ?? '';
-const text = (html: string) =>
-  html
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/\s+/g, ' ')
-    .trim();
-const counts = (html: string) =>
-  [...html.matchAll(/<span\b[^>]*data-slot="count"[^>]*>([\s\S]*?)<\/span>/g)].map((match) => text(match[1]!));
-
-function coverPreview(html: string) {
-  const marker = html.indexOf('data-slot="cover-preview"');
-  return marker === -1 ? '' : html.slice(html.lastIndexOf('<', marker));
+function cards(root: ParentNode) {
+  return Array.from(root.querySelectorAll('[data-slot="cover-card"]'));
 }
-const cards = (html: string) =>
-  html
-    .split('<article')
-    .slice(1)
-    .map((card) => `<article${card.split('</article>')[0]!}</article>`);
-const titleOf = (card: string) => text(/<a\b[^>]*>([\s\S]*?)<\/a>/.exec(card)?.[1] ?? '');
-const secondaryOf = (card: string) =>
-  (/\bdata-slot="cover-card-secondary"[^>]*>([\s\S]*?)<\/div>/.exec(card)?.[1] ?? '')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-const secondaryMarkupOf = (card: string) =>
-  /<div\b[^>]*data-slot="cover-card-secondary"[^>]*>([\s\S]*?)<\/div>/.exec(card)?.[1] ?? '';
-const hrefsOf = (html: string) => [...html.matchAll(/<a\b[^>]*href="([^"]+)"/g)].map((match) => match[1]!);
 
-const previewSlots = ['subject-list', 'relation-groups', 'appearances', 'credits'] as const;
+function title(card: Element) {
+  const links = card.querySelectorAll('a[href]');
+  expect(links).toHaveLength(1);
+  const link = links[0]!;
+  expect(link.getAttribute('href')).toMatch(/^\/en\/subjects\//);
+  expect(link.textContent?.trim()).toBeTruthy();
+  return link;
+}
 
-test('subject previews render as cover cards: the cover first and edge to edge, the title and one secondary line', () => {
-  const html = renderSubject(subjectPage());
-  for (const slot of previewSlots) {
-    const body = section(html, slot);
-    expect(body).toContain('data-slot="cover-preview"');
-    for (const card of cards(coverPreview(body))) {
-      // The cover is the card's top, drawn by the shared Cover without a frame of its own, then the title link.
-      expect(card).toMatch(/^[^>]*>\s*<[^>]*data-slot="(?:cover|aspect-ratio)"/);
-      expect(card).toMatch(/<a\b[^>]*href="\/en\/subjects\//);
-    }
-    // The list rows of the previous layout are gone.
-    expect(body).not.toMatch(/<(?:ul|ol|li)\b/);
-  }
+function secondary(card: Element) {
+  return card.querySelector('[data-slot="cover-card-secondary"]')?.textContent?.replace(/\s+/g, ' ').trim();
+}
 
-  // The secondary line is the relation label with the year, the role, or the edition year; never more than one line.
-  const relationGroups = section(html, 'relation-groups');
-  const sequel = cards(coverPreview(relationGroups)).find((card) => titleOf(card) === 'Holder 6')!;
-  expect(secondaryOf(sequel)).toBe('Sequel · 2012');
-  expect(secondaryMarkupOf(sequel)).toMatch(/<span\b[^>]*aria-hidden="true"[^>]*>·<\/span>/);
-  const editions = cards(coverPreview(section(html, 'subject-list')));
-  expect(editions).toHaveLength(3);
-  expect(editions.filter((card) => card.includes('<img') && card.includes('src="/media/'))).toHaveLength(3);
-  expect(titleOf(editions[0]!)).toBe('Holder 1');
-  expect(secondaryOf(editions[0]!)).toBe('2011');
-  const fox = cards(coverPreview(section(html, 'appearances')))[0]!;
-  expect(titleOf(fox)).toBe('The Fox');
-  expect(secondaryOf(fox)).toBe('Supporting');
-  for (const slot of previewSlots)
-    for (const card of cards(coverPreview(section(html, slot))))
-      expect((card.match(/line-clamp-1/g) ?? []).length).toBeLessThanOrEqual(1);
-
-  // Headings, counts and See all links stay as they were.
-  const [, parts] = [...html.matchAll(/<section[^>]*data-slot="subject-list"[\s\S]*?<\/section>/g)].map((m) => m[0]);
-  expect(counts(parts!)).toEqual(['30']);
-  expect(parts).toContain(
-    `href="/en/subjects/${subjectId}/${slug('The Little Prince')}/relations?property=schema%3AisPartOf"`,
+test('subject previews name each destination once, keep relation context and conceal spoilers', () => {
+  const page = renderedDocument(
+    renderToString(
+      createElement(SubjectPage, {
+        page: subjectPage(),
+        subjectLabel: 'The Little Prince',
+        locale: 'en',
+        messages,
+        renderJsonLd: false,
+        relations,
+      } as never),
+    ),
   );
-  expect(cards(coverPreview(parts!))).toHaveLength(2);
-  expect(text(relationGroups)).toContain('Sequel');
-  expect(text(relationGroups)).toContain('Adaptations');
-});
-
-test('one ratio is shared by the covers of a list', () => {
-  const html = renderSubject(subjectPage());
-  for (const slot of previewSlots) {
-    const preview = coverPreview(section(html, slot));
-    const ratios = new Set(
-      [...preview.matchAll(/data-slot="cover"[^>]*data-ratio="([\d:]+)"/g)].map((match) => match[1]),
-    );
-    expect(ratios.size).toBe(1);
-  }
-});
-
-test('each preview renders one named list with a snapping row and desktop grid', () => {
-  const html = renderSubject(subjectPage());
-  for (const slot of previewSlots) {
-    const preview = coverPreview(section(html, slot));
-    const container = preview.slice(0, preview.indexOf('>'));
-    expect(container).toContain('role="list"');
-    expect(container).toMatch(/aria-label="[^"]+"/);
-    expect(container).toContain('max-sm:overflow-x-auto');
-    expect(container).toContain('max-sm:snap-x');
-    expect(container).toContain('max-sm:[&amp;&gt;*]:snap-start');
-    expect(container).toContain('grid-cols-[repeat(auto-fill,minmax(min(100%,8.75rem),1fr))]');
-    expect(preview).not.toContain('data-slot="cover-grid"');
-  }
-});
-
-test('every preview card is one link named by the subject title', () => {
-  const html = renderSubject(subjectPage());
-  for (const slot of previewSlots) {
-    const preview = coverPreview(section(html, slot));
-    for (const card of cards(preview)) {
-      const anchors = [...card.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a>/g)];
-      expect(anchors).toHaveLength(1);
-      expect(text(anchors[0]![1]!).length).toBeGreaterThan(0);
-      expect(card).not.toMatch(/<img[^>]*\balt="[^"]+"/);
+  for (const slot of ['subject-list', 'relation-groups', 'appearances', 'credits']) {
+    const previews = page.querySelectorAll(`[data-slot="${slot}"] [data-slot="cover-preview"]`);
+    expect(previews.length).toBeGreaterThan(0);
+    for (const preview of previews) {
+      expect(preview.getAttribute('role')).toBe('list');
+      expect(preview.getAttribute('aria-label')?.trim()).toBeTruthy();
+      const frames = preview.querySelectorAll('[data-slot="cover"][data-ratio]');
+      expect(new Set(Array.from(frames, (frame) => frame.getAttribute('data-ratio'))).size).toBe(1);
+      for (const card of cards(preview)) {
+        title(card);
+        expect(card.querySelector('img:not([alt=""])')).toBeNull();
+      }
     }
   }
-  const editions = coverPreview(section(html, 'subject-list'));
-  expect(cards(editions).flatMap(hrefsOf)).toEqual(
-    [1, 2, 3].map((n) => `/en/subjects/${row(n)}/${slug(`Holder ${n}`)}`),
+  expect(page.body.textContent).not.toContain('Someone');
+  expect(page.querySelector('a[href*="openlibrary.org"]')).toBeNull();
+  const [editions, parts] = page.querySelectorAll('[data-slot="subject-list"]');
+  const titles = cards(editions!).map((card) => title(card).getAttribute('href'));
+  expect(titles).toEqual([1, 2, 3].map((n) => `/en/subjects/${row(n)}/${slug(`Holder ${n}`)}`));
+  expect(editions!.querySelectorAll('img[src^="/media/"]')).toHaveLength(3);
+  expect(secondary(cards(editions!)[0]!)).toBe('2011');
+  expect(cards(parts!)).toHaveLength(2);
+  expect(parts!.querySelector('[data-slot="count"]')?.textContent).toBe('30');
+  expect(parts!.querySelector('[data-slot="see-all"]')?.getAttribute('href')).toBe(
+    `/en/subjects/${subjectId}/${slug('The Little Prince')}/contents`,
   );
-});
 
-test('a spoiler-hidden item keeps its reveal control on the card', () => {
-  const html = renderSubject(subjectPage());
-  const characters = section(html, 'appearances');
-  expect(characters).toContain('The Fox');
-  expect(characters).not.toContain('The Snake');
-  const controls =
-    coverPreview(characters).match(/<button\b[^>]*data-slot="collapsible-trigger"[^>]*>[\s\S]*?<\/button>/g) ?? [];
-  expect(controls).toHaveLength(1);
-  expect(controls[0]).toContain('aria-expanded="false"');
-  expect(controls[0]).toMatch(/<svg[^>]*aria-hidden="true"/);
-  expect(text(controls[0]!).trim()).toBe('Show or hide spoilers');
+  const groups = page.querySelector('[data-slot="relation-groups"]')!;
+  const sequel = cards(groups).find((card) => title(card).textContent === 'Holder 6')!;
+  expect(secondary(sequel)).toBe('Sequel · 2012');
+  expect(sequel.querySelector('[data-slot="cover-card-secondary"] [aria-hidden=true]')?.textContent).toBe('·');
+  expect(groups.textContent).toContain('Adaptations');
+  const cast = page.querySelector('[data-slot="appearances"]')!;
+  expect(title(cards(cast)[0]!).textContent).toBe('The Fox');
+  expect(cast.textContent).not.toContain('The Snake');
+  expect(cast.querySelector(`a[href*="${hiddenId}"]`)).toBeNull();
+  expect(cast.querySelector('button[aria-expanded=false]')?.textContent).toBe(messages.spoilerShow);
 });
 
 test('the full relations view uses the responsive cover grid and keeps its continuation link', () => {
@@ -321,22 +249,17 @@ test('the full relations view uses the responsive cover grid and keeps its conti
       },
     } as never),
   );
-  expect(html).not.toContain('data-slot="cover-preview"');
-  expect(html.match(/data-slot="cover-grid"/g)).toHaveLength(2);
-  expect(html.match(/<article/g)).toHaveLength(7);
-  expect(html).not.toMatch(/<(?:ul|ol|li)\b/);
-  const grid = html.slice(html.indexOf('data-slot="cover-grid"'));
-  expect(grid).toMatch(/repeat\(auto-fill,minmax\(8\.75rem,1fr\)\)/);
-  expect(grid).toContain('gap-2');
-  for (const card of cards(html)) expect([...card.matchAll(/<a\b/g)]).toHaveLength(1);
-  expect(titleOf(cards(html)[0]!)).toBe('Holder 1');
-  expect(secondaryOf(cards(html)[0]!)).toBe('Sequel · 2015');
-  expect(secondaryMarkupOf(cards(html)[0]!)).toMatch(/<span\b[^>]*aria-hidden="true"[^>]*>·<\/span>/);
-  expect(html).toContain(`data-slot="next-page"`);
-  expect(html).toContain(
-    `href="/en/subjects/${subjectId}/${slug('The Little Prince')}/relations?cursor=opaque-cursor"`,
+  const page = renderedDocument(html);
+  expect(page.querySelectorAll('[data-slot="relation-group"]')).toHaveLength(2);
+  const entries = cards(page);
+  expect(entries).toHaveLength(7);
+  expect(entries.map((card) => title(card).textContent)).toEqual([1, 2, 3, 4, 5, 6, 7].map((n) => `Holder ${n}`));
+  expect(secondary(entries[0]!)).toBe('Sequel · 2015');
+  expect(page.querySelector('[data-slot="next-page"]')?.getAttribute('href')).toBe(
+    `/en/subjects/${subjectId}/${slug('The Little Prince')}/relations?cursor=opaque-cursor`,
   );
-  expect(counts(html)).toEqual(['250']);
+  expect(page.querySelector('[data-slot="count"]')?.textContent).toBe('250');
+  expect(page.body.textContent).not.toContain('Someone');
 });
 
 test('agent pages show works and characters as cover cards', async () => {
@@ -404,12 +327,10 @@ test('agent pages show works and characters as cover cards', async () => {
       renderJsonLd: false,
     } as never),
   );
-  expect(html).toContain('data-slot="cover-preview"');
-  for (const title of ['River Atlas', 'Salt Roads', 'Captain Ume']) {
-    expect(html).toContain(title);
-    const link = new RegExp(`<a\\b[^>]*href="/en/subjects/[^"]+"[^>]*>${title}</a>`, 'g');
-    expect(html.match(link)).toHaveLength(1);
+  const works = [...renderedDocument(html).querySelectorAll('[data-slot="cover-card"] a[href^="/en/subjects/"]')].map(
+    (link) => link.textContent,
+  );
+  for (const name of ['River Atlas', 'Salt Roads', 'Captain Ume']) {
+    expect(works.filter((label) => label === name)).toHaveLength(1);
   }
-  // The works are no longer a vertical list with the cover beside the title.
-  expect(html).not.toMatch(/<li\b[^>]*>\s*<div class="flex min-w-0 items-center gap-3">/);
 });

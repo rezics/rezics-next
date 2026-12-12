@@ -3,7 +3,7 @@ import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { recordedDayLabel } from '../library/private-diary/timeline';
-import { ReportedYearPanel } from '../library/private-diary/year-summary';
+import { ReadingPeriod } from '../library/private-diary/reading-period';
 import type { ReportedYearSummary } from '../library/private-diary/native';
 import { PageStory, PatternStory } from './page';
 import { diarySessionId, setPrivateDiaryScenario, type PrivateDiaryScenario } from '../kernel/fake/private-diary';
@@ -58,10 +58,12 @@ function panel(value: ReportedYearSummary | null) {
   return (
     <PatternStory visitor="Signed In" path="/library/history?year=2020">
       <main className="mx-auto max-w-4xl p-4">
-        <ReportedYearPanel
-          year={2020}
-          result={value ? { kind: 'ready', value } : { kind: 'unavailable' }}
-          retry={() => {}}
+        <ReadingPeriod
+          address={{ year: 2020 }}
+          returnTo="/library"
+          allTime={{ kind: 'not-selected' }}
+          reportedYear={value ? { kind: 'ready', value } : { kind: 'unavailable' }}
+          retry={undefined}
         />
       </main>
     </PatternStory>

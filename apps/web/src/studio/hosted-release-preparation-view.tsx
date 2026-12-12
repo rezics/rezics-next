@@ -1,4 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
 import { m } from '../paraglide/messages.js';
@@ -92,33 +93,37 @@ export function HostedReleasePreparationView({
             expectedPublicationId: stage.expectedPublicationId,
           }
         : null);
-  const counts = progress
-    ? [
-        [copy.selected, progress.stage.candidateCount],
-        [copy.settled, progress.stage.settledInputCount],
-        ...(progress.candidate
-          ? [
-              [copy.candidate, progress.candidate.placementCount],
-              [copy.chapters, progress.candidate.chapterCount],
-              [copy.roots, progress.candidate.rootCount],
-            ]
-          : []),
-      ]
-    : [];
+  const reviewing = state.phase === 'review' || state.phase === 'reviewed';
+  const counts =
+    progress && progress.stage.state !== 'collecting'
+      ? [
+          [copy.selected, progress.stage.candidateCount],
+          [copy.settled, progress.stage.settledInputCount],
+          ...(progress.candidate
+            ? [
+                [copy.candidate, progress.candidate.placementCount],
+                [copy.chapters, progress.candidate.chapterCount],
+                [copy.roots, progress.candidate.rootCount],
+              ]
+            : []),
+        ]
+      : [];
   return (
     <div className="studio-workspace mx-auto w-full max-w-4xl space-y-8 px-4 py-8 selection:bg-primary selection:text-primary-foreground">
-      <header className="studio-header space-y-3">
-        <h1>{copy.heading}</h1>
-        <a className="studio-skip inline-flex items-center" href={localizeHref('/studio?books=1', { locale })}>
-          {m.studio_root_append_return({}, { locale })}
-        </a>
-        {state.phase === 'review' || state.phase === 'reviewed' ? (
+      <header className="space-y-3 border-b pb-4">
+        <div className="studio-section-heading">
+          <h1>{copy.heading}</h1>
+          <a className="studio-skip inline-flex items-center" href={localizeHref('/studio?books=1', { locale })}>
+            {m.studio_root_append_return({}, { locale })}
+          </a>
+        </div>
+        <p className="text-xl font-semibold">{review?.title ?? owner.item.title}</p>
+        {reviewing ? (
           <p className="studio-help max-w-prose text-pretty">{copy.private}</p>
         ) : null}
         {state.mode !== 'selection' || !progress ? (
           <p className="studio-help max-w-prose text-pretty">{selectionCopy.languageScope}</p>
         ) : null}
-        <p className="text-xl font-semibold">{review?.title ?? owner.item.title}</p>
         {activation && resumeStageId && state.phase === 'review' && !state.stageId && !state.busy ? (
           <a
             className="studio-skip inline-flex items-center"
@@ -132,10 +137,12 @@ export function HostedReleasePreparationView({
       </header>
       {version ? (
         <section className="space-y-3">
-          <h2>{review ? copy.reviewed : state.stageId ? copy.resumed : copy.review}</h2>
+          {reviewing ? (
+            <h2 ref={feedback} tabIndex={-1}>
+              {message}
+            </h2>
+          ) : null}
           <dl className="grid min-w-0 gap-2 sm:grid-cols-[auto_minmax(0,1fr)]">
-            <dt>{copy.catalogue}</dt>
-            <dd className={valueStyle}>{version.catalogueId}</dd>
             <dt>{copy.draft}</dt>
             <dd className={valueStyle}>{version.expectedRevisionId}</dd>
             <dt>{state.phase === 'review' ? copy.publication : activationCopy[locale].previous}</dt>
@@ -143,41 +150,29 @@ export function HostedReleasePreparationView({
           </dl>
         </section>
       ) : null}
-      {state.stageId ? (
-        <section className="space-y-2">
-          <h2>{copy.stage}</h2>
-          <p className={valueStyle}>{state.stageId}</p>
-          {counts.length ? (
-            <dl className="grid min-w-0 gap-2 sm:grid-cols-[auto_minmax(0,1fr)]">
-              {counts.map(([label, count]) => (
-                <div key={label} className="contents">
-                  <dt>{label}</dt>
-                  <dd className="break-all tabular-nums">{new Intl.NumberFormat(locale).format(BigInt(count!))}</dd>
-                </div>
-              ))}
-            </dl>
-          ) : null}
-        </section>
+      {counts.length ? (
+        <dl className="flex min-w-0 flex-wrap gap-x-6 gap-y-2">
+          {counts.map(([label, count]) => (
+            <div key={label} className="min-w-0">
+              <dt className="studio-help">{label}</dt>
+              <dd className="break-all tabular-nums">{new Intl.NumberFormat(locale).format(BigInt(count!))}</dd>
+            </div>
+          ))}
+        </dl>
       ) : null}
       <HostedReleaseSelectionView visit={visit} state={state} locale={locale} />
       <section className="space-y-4" aria-busy={state.busy}>
-        <h2
-          ref={feedback}
-          tabIndex={-1}
-          className="max-w-prose rounded-sm outline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          {state.busy || state.running ? copy.working : message}
-        </h2>
-        {failure ? (
-          <p role="alert" className="max-w-prose text-pretty">
-            {message}
-          </p>
-        ) : null}
-        {state.phase === 'prepared' ? (
-          <p role="status" className="max-w-prose">
-            {copy.prepared}
-          </p>
-        ) : null}
+        {reviewing ? (
+          state.busy ? <p role="status">{copy.working}</p> : null
+        ) : (
+          <h2
+            ref={feedback}
+            tabIndex={-1}
+            className="max-w-prose rounded-sm outline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <span role={failure ? 'alert' : 'status'}>{state.busy || state.running ? copy.working : message}</span>
+          </h2>
+        )}
         {state.error && !failure ? <p role="alert">{copy.unavailable}</p> : null}
         <div className="flex flex-wrap items-start gap-3">
           {state.phase === 'review' ? (
@@ -245,6 +240,31 @@ export function HostedReleasePreparationView({
           ) : null}
         </div>
       </section>
+      {version || state.stageId ? (
+        <details className="studio-technical">
+          <NativeDisclosureSummary>{m.catalogue_technical_details({}, { locale })}</NativeDisclosureSummary>
+          <dl>
+            {version ? (
+              <>
+                <dt>{copy.catalogue}</dt>
+                <dd>{version.catalogueId}</dd>
+              </>
+            ) : null}
+            {state.stageId ? (
+              <>
+                <dt>{copy.stage}</dt>
+                <dd>{state.stageId}</dd>
+              </>
+            ) : null}
+            {state.mode === 'selection' && progress ? (
+              <>
+                <dt>{selectionCopy.inputVersion}</dt>
+                <dd>{new Intl.NumberFormat(locale).format(BigInt(progress.stage.inputVersion))}</dd>
+              </>
+            ) : null}
+          </dl>
+        </details>
+      ) : null}
     </div>
   );
 }

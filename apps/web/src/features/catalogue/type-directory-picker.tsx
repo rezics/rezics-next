@@ -252,7 +252,7 @@ export function TypeDirectoryPicker({
               disabled={disabled || selectionPending}
               onClick={(event) => void readDescriptor(retryTypeId, event.currentTarget)}
             >
-              {m.catalogue_create_retry({}, options)}
+              {m.correction_reload({}, options)}
             </Button>
           )}
         </div>

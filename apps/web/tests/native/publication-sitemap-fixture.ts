@@ -29,9 +29,9 @@ export async function observePublicationSitemap(
        WHERE subject_id = ANY($1::uuid[]) GROUP BY subject_id`,
       [subjectIds],
     );
-    const threads = await pool.query<{ id: string; board: string; created: Date; activity: Date }>(
-      `SELECT thread_id AS id, board_id AS board, created_at AS created, last_activity_at AS activity
-       FROM content.board_thread WHERE thread_id = ANY($1::uuid[])`,
+    const threads = await pool.query<{ id: string; activity: Date }>(
+      `SELECT thread_id AS id, last_activity_at AS activity
+       FROM content.publication_policy_thread WHERE thread_id = ANY($1::uuid[])`,
       [threadIds],
     );
     const inventory: PublicationFixture['sitemap']['agent'] = { eligible: [], excluded: [] };
@@ -51,7 +51,6 @@ export async function observePublicationSitemap(
     return {
       agents: { inventory, handles },
       subjectTimes: new Map(subjects.rows.map(({ id, at }) => [id, at && seconds(at)])),
-      boardTimes: new Map(threads.rows.map(({ board, created }) => [board, seconds(created)])),
       threadTimes: new Map(threads.rows.map(({ id, activity }) => [id, seconds(activity)])),
     };
   } finally {

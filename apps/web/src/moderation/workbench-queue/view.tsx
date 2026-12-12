@@ -13,7 +13,7 @@ import type { ReportQueueAction } from '../reports-view-action';
 import { WorkbenchAppeal } from '../workbench-appeal';
 import { returnFromWorkbenchHistory, WorkbenchHistory } from '../workbench-history';
 import { WorkbenchReportSelect, WorkbenchSelection } from '../workbench-selection';
-import { WorkbenchTriageSummary, WorkbenchTriageDetails, workbenchTriageIdentity } from '../workbench-triage';
+import { WorkbenchTriageCase, workbenchTriageIdentity } from '../workbench-triage';
 import { ModerationScope, moderationControl, moderationLink } from '../presentation';
 import { BoardReturn, boardLabel } from '../board-moderation-header';
 import { WorkbenchNavigation, queueLabel } from './navigation';
@@ -146,10 +146,7 @@ function CaseRow({
           {selection && item.kind === 'report' ? (
             <WorkbenchReportSelect controller={selection} reportId={item.id} number={number} />
           ) : null}
-          <WorkbenchTriageSummary item={item} />
-          <div className="rounded-lg bg-muted/30 p-3">
-            <WorkbenchTriageDetails item={item} identity={identity} />
-          </div>
+          <WorkbenchTriageCase item={item} identity={identity} />
         </div>
         {caseLink(item)}
       </div>
@@ -331,17 +328,11 @@ export function WorkbenchView({
                         ),
                       }
                     : {})}
-                  admitted={admitted}
                 />
               </div>
             </>
           ) : (
-            <>
-              <PageHeading>{m.moderation_workbench_heading()}</PageHeading>
-              <p className="max-w-prose text-sm leading-relaxed text-muted-foreground sm:max-w-md">
-                {m.moderation_workbench_intro()}
-              </p>
-            </>
+            <PageHeading>{m.moderation_workbench_heading()}</PageHeading>
           )}
         </div>
       </header>
@@ -380,10 +371,7 @@ export function WorkbenchView({
         <div>{directoryReturn}</div>
       ) : null}
       {page.state === 'ready' && (scope.kind === 'none' || scope.kind === 'realm') ? (
-        <section
-          aria-label={m.moderation_directory_heading()}
-          className="grid min-w-0 gap-5 lg:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.8fr)] lg:items-start"
-        >
+        <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(16rem,0.8fr)_minmax(0,1.8fr)] lg:items-start">
           <div className="min-w-0">
             {scope.kind === 'realm' ? directoryReturn : null}
             <ManualModerationScope search={search} onSearch={onSearch} {...(isCurrent ? { isCurrent } : {})} />
@@ -397,7 +385,7 @@ export function WorkbenchView({
               {...(isCurrent ? { isCurrent } : {})}
             />
           </div>
-        </section>
+        </div>
       ) : null}
       {(admitted || (search.history && page.state !== 'ready')) && queueScope ? (
         <section className="min-w-0 space-y-5" aria-labelledby={headingId}>
@@ -551,16 +539,13 @@ export function WorkbenchView({
               boardId &&
               onAction &&
               search.queue === 'reports' &&
-              page.reports?.some((report) => !report.outcome) ? (
-                <div className="mb-4 rounded-xl bg-muted/40 p-4">
-                  <WorkbenchSelection
-                    controller={selection}
-                    boardId={boardId}
-                    reports={page.reports ?? []}
-                    onAction={onAction}
-                    {...(onRefresh ? { onRefresh } : {})}
-                  />
-                </div>
+              page.reports?.some((report) => report.outcome === null) ? (
+                <WorkbenchSelection
+                  controller={selection}
+                  boardId={boardId}
+                  onAction={onAction}
+                  {...(onRefresh ? { onRefresh } : {})}
+                />
               ) : null}
               <ul key={identity} className="min-w-0 divide-y divide-border">
                 {page.cases.map((item, index) => (

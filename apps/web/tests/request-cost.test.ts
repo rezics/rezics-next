@@ -5,6 +5,11 @@ import { exportJWK, generateKeyPair } from 'jose';
 import { authRequest } from '../src/session/routes.ts';
 import { prepareSession } from '../src/session/request.ts';
 import { mediaRequest } from '../src/media/index.ts';
+import { createKernelClient } from '@rezics/client';
+import { bundledRelease } from '@rezics/definitions/bundled';
+import { createSearchApplication } from '../src/search/search-application';
+import { discoveryExample } from '../src/kernel/fake/search-discovery';
+import { requestLanguages } from '../src/kernel/languages';
 import { createFakeKernelFetch } from '../src/kernel/fake.ts';
 import { homeFeedStoryPage } from '../src/kernel/fake/home-feed-stories';
 import { authoredReadingPage } from '../src/kernel/fake/thread-reading-page';
@@ -28,7 +33,7 @@ const kernelCalls: string[] = [];
 const kernelAuthorizations: (string | null)[] = [];
 const authCalls: string[] = [];
 let subjectSize = 1;
-let searchSize = 1;
+let suggestionSize = 1;
 const contentId = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
 let threadId = contentId(801);
 let homeSize = 1;
@@ -201,24 +206,10 @@ const kernel = Bun.serve({
       page.replies.next = postSize - 1 > page.query.limit ? 'next-replies-page' : null;
       return Response.json(page);
     }
-    if (url.pathname === '/v1/subjects:search' && request.method === 'POST') {
-      const body = (await request.json()) as { limit: number };
-      recordKernelCall(request, url, false);
-      return Response.json({
-        subjects: Array.from({ length: Math.min(searchSize, body.limit) }, (_, i) => ({
-          id: `${subjectId}-${i}`,
-          type: 'book',
-          labels: { en: `Result ${i}` },
-        })),
-        total: { value: searchSize, relation: 'exact' },
-        next: null,
-        as_of: asOf,
-      });
-    }
     if (url.pathname === '/v1/subjects:suggest' && request.method === 'GET') {
       recordKernelCall(request, url, false);
       return Response.json({
-        subjects: Array.from({ length: Math.min(searchSize, Number(url.searchParams.get('limit'))) }, (_, i) => ({
+        subjects: Array.from({ length: Math.min(suggestionSize, Number(url.searchParams.get('limit'))) }, (_, i) => ({
           id: contentId(600 + i),
           type: 'schema:Book',
           labels: { en: `Result ${i}` },
@@ -270,15 +261,26 @@ afterAll(async () => {
   await server?.stop();
 });
 
-test('locale resolution stays within its bound as s grows', async () => {
+test('locale and Search redirects perform no page, result or Auth reads', async () => {
   const origin = await site();
-  for (const s of [1, 8, 64]) {
-    subjectSize = s;
-    kernelCalls.length = 0;
-    authCalls.length = 0;
-    const response = await fetch(`${origin}/`, { redirect: 'manual', headers: { 'accept-language': 'en' } });
-    expect(response.status).toBe(302);
-    expect(kernelCalls).toEqual([]);
+  for (const [path, status] of [
+    ['/', 302],
+    ['/en/search?q=results', 307],
+  ] as const) {
+    kernelCalls.length = kernelAuthorizations.length = authCalls.length = 0;
+    const response = await fetch(origin + path, { redirect: 'manual', headers: { 'accept-language': 'en' } });
+    expect(response.status).toBe(status);
+    // The localized route passes through the root's cached anonymous admission before redirecting.
+    if (path === '/') expect(kernelCalls).toEqual([]);
+    else {
+      const target = new URL(response.headers.get('location')!, origin);
+      expect(target.href).toBe(`${origin}/en#search?q=results`);
+      expect(kernelCalls.length).toBeLessThanOrEqual(1);
+      if (kernelCalls.length) {
+        expect(kernelCalls).toEqual(['GET /v1/platform/exposure']);
+        expect(kernelAuthorizations).toEqual([null]);
+      }
+    }
     expect(authCalls).toEqual([]);
   }
 }, 300_000);
@@ -353,22 +355,61 @@ test('thread page stays within its bound as s grows', async () => {
     expect(authCalls).toEqual([]);
   }
 }, 300_000);
-test('search page stays within its bound as s grows', async () => {
-  const origin = await site();
-  for (const s of [1, 8, 64]) {
-    searchSize = s;
-    kernelCalls.length = 0;
-    const response = await fetch(`${origin}/en/search?q=results`);
-    expect(response.status).toBe(200);
-    expect(kernelCalls).toEqual(['GET /v1/definitions/active', 'POST /v1/subjects:search']);
-    // At most 100 hits, each with its cover frame and placeholder: a constant few kilobytes per hit.
-    expect((await response.text()).length).toBeLessThan(300_000);
+test('a public Search visit requests one bounded discovery window without per-hit reads', async () => {
+  const book = discoveryExample.hits.find(({ key }) => key.kind === 'schema:Book')!;
+  if (book.summary.kind !== 'subject') throw new Error('Missing Book in discovery recording');
+  const summary = book.summary.value;
+  for (const size of [1, 8, 64]) {
+    const requests: Request[] = [];
+    let releases = 0;
+    const application = createSearchApplication({
+      requestLanguages,
+      readRelease: async () => {
+        releases++;
+        return bundledRelease;
+      },
+      createClient: () =>
+        createKernelClient('https://kernel.test', {
+          fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
+            const request = new Request(input, init);
+            requests.push(request.clone());
+            const { limit } = (await request.json()) as { limit: number };
+            return Response.json({
+              ...discoveryExample,
+              hits: Array.from({ length: Math.min(size, limit) }, (_, index) => {
+                const id = contentId(600 + index);
+                return {
+                  ...book,
+                  key: { ...book.key, id },
+                  summary: { kind: 'subject', value: { ...summary, id } },
+                };
+              }),
+              next: size > limit ? 'next-window' : null,
+            });
+          }) as typeof fetch,
+        }),
+    });
+    const page = await application.read(
+      { query: 'results', locale: 'en', facetValues: {}, deferBookFacets: true },
+      { signal: new AbortController().signal },
+    );
+    expect(requests).toHaveLength(1);
+    const request = requests[0]!;
+    expect(request.url).toBe('https://kernel.test/v1/subjects:search');
+    expect(request.method).toBe('POST');
+    expect(request.headers.get('authorization')).toBeNull();
+    expect(await request.json()).toMatchObject({ representation: 'discovery-v1', limit: 10, kindPage: { limit: 8 } });
+    expect(releases).toBe(1);
+    if (page.discovery?.status !== 'ready') throw new Error('Expected a ready public result window');
+    expect(page.discovery.page.hits).toHaveLength(Math.min(size, 10));
+    expect(page.discovery.page.next).toBe(size > 10 ? 'next-window' : null);
   }
-}, 300_000);
+});
+
 test('suggestions stay within their bound as s grows', async () => {
   const origin = await site();
   for (const s of [1, 8, 64]) {
-    searchSize = s;
+    suggestionSize = s;
     kernelCalls.length = 0;
     const response = await fetch(`${origin}/api/search/suggestions?q=results`);
     expect(response.status).toBe(200);

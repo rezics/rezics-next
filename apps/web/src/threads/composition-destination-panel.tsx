@@ -50,6 +50,7 @@ export function CompositionDestinationPanel({
     setOpen(false);
   };
 
+  if (community.state === 'global' || rules?.state === 'none') return null;
   return (
     <section
       aria-labelledby={headingId}
@@ -58,23 +59,13 @@ export function CompositionDestinationPanel({
       }
       data-slot="composition-destination"
     >
-      <h2 id={headingId} className={available ? 'sr-only lg:not-sr-only lg:text-base lg:font-semibold' : 'sr-only'}>
+      <h2 id={headingId} className="sr-only">
         {m.board_community_rules()}
-        {available && community.state === 'available' ? (
-          <bdi className="block text-sm font-normal text-muted-foreground">{community.name}</bdi>
-        ) : null}
       </h2>
-      {destination.purpose === 'discussion' ? (
-        <p className="text-sm leading-relaxed text-muted-foreground">{m.composition_destination_subjects_help()}</p>
-      ) : null}
-      {community.state === 'global' ? (
-        <p className="text-sm leading-relaxed text-muted-foreground">{m.board_community_global()}</p>
-      ) : community.state === 'unavailable' ? (
+      {community.state === 'unavailable' ? (
         <p role="status" className="text-sm text-muted-foreground">
           {m.board_community_source_unavailable()}
         </p>
-      ) : rules?.state === 'none' ? (
-        <p className="text-sm text-muted-foreground">{m.board_community_rules_none()}</p>
       ) : rules?.state === 'unavailable' ? (
         <p role="status" className="text-sm text-muted-foreground">
           {m.board_community_rules_unavailable()}

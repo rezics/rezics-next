@@ -159,6 +159,16 @@ export function WalletView({
       )}
     </WalletSection>
   );
+  const actionLinks = (
+    <>
+      {transfer && <EconomyLink href="#wallet-transfer">{m.economy_wallet_send()}</EconomyLink>}
+      {funding && (
+        <EconomyLink href="#wallet-funding">
+          {search.intent ? m.economy_funding_progress() : m.economy_funding_heading()}
+        </EconomyLink>
+      )}
+    </>
+  );
   const activity = balance && statement && (
     <WalletSection
       id={statementId}
@@ -195,12 +205,7 @@ export function WalletView({
         </p>
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm @4xl:hidden [&_a]:inline-flex [&_a]:min-h-9 [&_a]:items-center">
           <EconomyLink href={`#${balancesId}`}>{balancesTitle}</EconomyLink>
-          {transfer && <EconomyLink href="#wallet-transfer">{m.economy_wallet_send()}</EconomyLink>}
-          {funding && (
-            <EconomyLink href="#wallet-funding">
-              {search.intent ? m.economy_funding_progress() : m.economy_funding_heading()}
-            </EconomyLink>
-          )}
+          {actionLinks}
         </div>
       </div>
       {balance.pending !== '0' && (
@@ -219,9 +224,10 @@ export function WalletView({
       {statement.entries.length ? (
         <ul className="divide-y">
           {statement.entries.map((entry) => {
-            const explain = statementExplanations[entry.kind];
             const related = entry.relatedOperationId;
             const selected = !!transaction || search.operation === entry.operationId;
+            const routine = entry.kind === 'deposit' || entry.kind === 'reserve';
+            const explain = !routine || selected || !entry.transactionId ? statementExplanations[entry.kind] : null;
             return (
               <li
                 key={entry.position}
@@ -281,10 +287,8 @@ export function WalletView({
     return actions ? (
       <div className="grid min-w-0 items-start gap-8 @4xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <div className="min-w-0 space-y-4">
-          <div className="text-sm @4xl:hidden">
-            <EconomyLink href="#wallet-funding">
-              {search.intent ? m.economy_funding_progress() : m.economy_funding_heading()}
-            </EconomyLink>
+          <div className="flex flex-wrap gap-3 text-sm @4xl:hidden [&_a]:inline-flex [&_a]:min-h-9 [&_a]:items-center">
+            {actionLinks}
           </div>
           {balances}
         </div>

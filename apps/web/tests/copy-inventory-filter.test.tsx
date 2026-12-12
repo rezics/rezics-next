@@ -94,7 +94,7 @@ test('bounded named controls use native historical labels and meanings, retainin
       expect(host.textContent).toContain(`loan — ${m.library_copy_filter_unavailable()}`);
       expect(host.textContent).toContain(m.library_copy_filter_options_unavailable());
       const options = await selectOptions(kinds);
-      expect(options.find((item) => item.dataset.value === 'old.print')?.getAttribute('lang')).toBe('fr');
+      expect(options.find((item) => item.textContent?.includes('Ancien papier'))?.getAttribute('lang')).toBe('fr');
       expect(options.map((item) => item.textContent).join(' ')).toContain(m.library_copy_filter_unsupported());
       expect(options.map((item) => item.textContent).join(' ')).toContain(m.library_copy_filter_unavailable());
     } finally {
@@ -113,14 +113,14 @@ test('filter changes submit the exact Subject and other filter, omit empty predi
   try {
     await act(async () => root.render(<CopyInventoryFilters {...props} current={() => current} />));
     const kind = selectTrigger(host);
-    await chooseSelect(kind, 'retired');
+    await chooseSelect(kind, 'Retired medium — ' + m.library_copy_filter_unsupported());
     const form = host.querySelector('form')!;
     expect([...new window.FormData(form).entries()]).toEqual([
       ['subjectId', query.subjectId!],
       ['kind', 'retired'],
       ['status', 'loan'],
     ]);
-    await chooseSelect(kind, '');
+    await chooseSelect(kind, m.library_copy_filter_any());
     expect([...new window.FormData(form).keys()]).toEqual(['subjectId', 'status']);
     current = false;
     const event = new window.Event('submit', { bubbles: true, cancelable: true });

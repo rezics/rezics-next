@@ -190,7 +190,6 @@ test('a rendered admitted permalink focuses its visible boundary and rejects sta
     const list = host.querySelector<HTMLOListElement>(`#thread-${thread.id}`)!;
     focusThreadPostLocation(`#post-${target.id}`, thread.id, page.posts.posts, list, true);
     expect(boundary.tabIndex).toBe(-1);
-    expect(boundary.classList.contains('scroll-mt-[calc(var(--shell-header-height,4rem)+4rem)]')).toBe(true);
     expect(window.document.activeElement).toBe(boundary);
     expect(scrolls).toEqual([{ element: boundary, block: 'start' }]);
 

@@ -1055,7 +1055,8 @@ test('Characters continue through a sparse page and return from Discussion or Op
   expect(row.querySelectorAll('a[data-slot="list-row-link"]')).toHaveLength(1);
   const action = document.getElementById(link.getAttribute('aria-describedby')!);
   expect(action?.textContent).toBe(m.subject_discussion());
-  expect(action?.classList.contains('sr-only')).toBe(false);
+  expect(row.contains(action)).toBe(true);
+  expect(action?.closest('[hidden], [inert], [aria-hidden="true"], .sr-only')).toBeNull();
   const destination = new URL(link.href);
   expect(destination.pathname).toBe(`/en/subjects/${character.summary.id}/adopted-character/discussion`);
   expect(destination.searchParams.get('realm')).toBe(id(1));
@@ -1127,7 +1128,6 @@ test('anonymous advice stays localized and a mismatched Realm never becomes Home
     session = { state: 'signed-out', subject: '', csrfToken: '' };
     native = fixture(0, 'anonymous');
     await paint(await readNativeRealmHome(operations, { ...input, credentialMode: 'anonymous' }));
-    expect(host.textContent).not.toContain(m.realm_sign_in_to_join());
     const join = host.querySelector('[data-native-advice] button[aria-haspopup="dialog"]');
     expect(join?.textContent).toBe(m.realm_join());
   }
@@ -1236,7 +1236,12 @@ test('route admission retires native media and pending shelves on nested source 
         variants: [{ format: 'webp', width: 1200, height: 200 }],
         placeholder: null,
         focalPoint: null,
-        credit: null,
+        credit: {
+          rightsHolder: 'Current banner artist',
+          via: { name: 'Image archive', url: 'https://example.org/banner' },
+          license: 'CC0-1.0',
+          obligations: [],
+        },
       },
     };
     native.realm.presentation!.bannerMediaId = id(90);
@@ -1246,6 +1251,7 @@ test('route admission retires native media and pending shelves on nested source 
     publicationRead = () => late.promise;
     await paint(page, operations, admission);
     expect(host.querySelector('[data-slot="community-banner-image"]')).not.toBeNull();
+    expect(host.textContent).toContain('Current banner artist');
     await settle(() => publicationButton().click());
     expect(calls.at(-1)).toBe('publications:publications-one');
     const realm = { ...page.realm! };
@@ -1322,7 +1328,7 @@ function suppliedWork() {
 function selectedPublication(id: string) {
   const link = host.querySelector<HTMLAnchorElement>(`#realm-publication-${id} a[href*="?realm="]`)!;
   const target = new URL(link.href);
-  expect(target.searchParams.get('realm')).toBe(input.realmId);
+  expect(target.searchParams.getAll('realm')).toEqual([input.realmId]);
   return target.searchParams.get('via');
 }
 

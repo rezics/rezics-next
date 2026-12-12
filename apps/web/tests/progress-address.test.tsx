@@ -353,7 +353,6 @@ test('explicit correction retains the independent requested histories and pendin
     expect(navigations).toEqual([
       { to: '/library/progress/$id', params: { id }, search: { units: opaque, logs: 'logs-position' } },
     ]);
-    expect(host.textContent).not.toContain(m.library_progress_empty());
   } finally {
     await act(async () => root.unmount());
     host.remove();

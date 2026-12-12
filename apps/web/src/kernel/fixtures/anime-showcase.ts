@@ -2,6 +2,7 @@ import type { KernelClient, SubjectRead } from '@rezics/client';
 import { bundledRelease } from '@rezics/definitions/bundled';
 import { releaseDigest } from '@rezics/definitions';
 import synopsis from './anime-synopsis.json';
+import variants from './anime-synopsis-choices.json';
 import filmSynopsis from './anime-film-synopsis.json';
 
 /** One invented production, shared by every routed showcase entry and locale. */
@@ -377,12 +378,34 @@ export function animeRelated(statements: readonly Statement[], locale: string): 
   );
 }
 
-export function animeSubjectRead(id: string, locale = 'en', context = animeGlobal): SubjectRead {
+export const animeSynopsisChoices = variants.map(({ language, body, digest }, index) => {
+  const id = animeId(91 + index);
+  const statement = animeStatement('schema:abstract', { language, document: id, digest });
+  statement.references = [
+    { hash: `observatory-${language}-programme`, parts: [snak('schema:url', `${animeSource}/${language}/programme`)] },
+  ];
+  const document: AnimeDocument = {
+    ...animeSynopsisDocument(),
+    id,
+    candidateId: statement.id,
+    language,
+    digest,
+    body: body as NonNullable<AnimeDocument['body']>,
+  };
+  return { statement, document };
+});
+
+export function animeSubjectRead(id: string, locale = 'en', context = animeGlobal, withSynopses = false): SubjectRead {
   const item = animeSubjectMap.get(id)!;
   const statements =
     id === animeSpecial.id
       ? { ...item.statements, 'wdt:P725': item.statements['wdt:P725']!.slice(0, 12) }
-      : item.statements;
+      : { ...item.statements };
+  if (withSynopses && id === anime.id)
+    statements['schema:abstract'] = [
+      ...item.statements['schema:abstract']!,
+      ...animeSynopsisChoices.map(({ statement }) => statement),
+    ];
   const related = animeRelated(Object.values(statements).flat(), locale);
   return { subject: { ...item, context, statements }, summary: animeSummary(id, locale), related, account: null };
 }
@@ -404,9 +427,12 @@ export function animeSynopsisDocument(id = anime.id): AnimeDocument {
     body: authored.body as NonNullable<AnimeDocument['body']>,
   };
 }
-export function animePageSubjectRead(id: string, locale: string, context: string) {
-  const read = animeSubjectRead(id, locale, context);
+export function animePageSubjectRead(id: string, locale: string, context: string, withSynopses = false) {
+  const read = animeSubjectRead(id, locale, context, withSynopses);
   if (id !== anime.id && id !== animeSpecial.id) return read;
   const document = animeSynopsisDocument(id);
-  return { ...read, documents: { [document.candidateId]: document } };
+  const documents: Record<string, AnimeDocument> = { [document.candidateId]: document };
+  if (withSynopses && id === anime.id)
+    for (const { document: choice } of animeSynopsisChoices) documents[choice.candidateId] = choice;
+  return { ...read, documents };
 }

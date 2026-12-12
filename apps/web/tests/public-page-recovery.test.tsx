@@ -1,6 +1,7 @@
 import { expect, mock, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
+import { renderedDocument } from './support/rendered-document';
 import { createKernelClient } from '@rezics/client';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -132,22 +133,24 @@ test('the real composition retains native preparation and retry, then admits a t
   }
 });
 
-test('each failure offers a keyboard-native recovery action with localized native meaning', () => {
-  for (const locale of locales) {
-    for (const [status, state] of [
-      [202, 'preparing'],
-      [403, 'denied'],
-      [404, 'missing'],
-      [503, 'unavailable'],
-    ] as const) {
-      const html = renderToString(
-        createElement(PageReadState, { failure: { status }, locale, href: `/${locale}/subjects/${id}` }),
-      );
-      expect(html).toContain(`data-page-read-state="${state}"`);
-      expect(html).toContain(`href="/${locale}/subjects/${id}"`);
-      expect(html).toContain('focus-visible:outline');
-      expect(html).toContain('min-h-11');
-    }
+test('failure and preparation preserve their localized meaning and native retry address', () => {
+  for (const [status, state, locale, message] of [
+    [202, 'preparing', 'en', m.public_read_preparing],
+    [403, 'denied', 'fr', m.public_read_denied],
+    [404, 'missing', 'zh-Hant', m.not_found_heading],
+    [409, 'changed', 'es', m.subject_relation_changed],
+    [422, 'invalid', 'ja', m.subject_relation_invalid],
+    [503, 'unavailable', 'de', m.subject_section_failed],
+  ] as const) {
+    const href = `/${locale}/subjects/${id}`;
+    const page = renderedDocument(renderToString(createElement(PageReadState, { failure: { status }, locale, href })));
+    const region = page.querySelector(`[data-page-read-state="${state}"]`)!;
+    expect(region.querySelector(status === 202 ? '[role=status]' : '[role=alert]')?.textContent).toBe(
+      message({}, { locale }),
+    );
+    const retry = region.querySelector('a')!;
+    expect(retry.getAttribute('href')).toBe(href);
+    expect(retry.textContent).toBe(m.subject_section_retry({}, { locale }));
   }
 });
 

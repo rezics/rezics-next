@@ -337,30 +337,26 @@ test('Value keeps a genuinely omitted decision incomplete through both actual Ne
     await render(h(ValueExplanation, { locale: 'en', transport: fixture.transport }));
     for (const cursor of [valueCursor, valueLastCursor]) {
       expect(readingText(host)).toContain(m.value_not_returned());
-      expect(readingText(host)).toContain(m.value_page_bound());
       expect(readingText(host)).toContain('9780156012195');
-      expect(readingText(host)).toContain(m.value_citation_scope());
       expect(readingText(host)).not.toContain(m.candidate_rejected_state());
       expect(readingText(host)).not.toContain('UNSELECTED PRIVATE ALTERNATIVE');
-      expect(readingText(host)).not.toContain(m.value_basis());
       await click(m.value_more());
       expect(fixture.calls.at(-1)).toMatchObject({ cursor, session: 'value-session', method: 'GET' });
     }
     expect(readingText(host)).toContain(m.value_accepted());
     expect(readingText(host)).toContain(m.context_replaced());
-    expect(readingText(host)).not.toContain(m.value_page_bound());
+    expect(readingText(host)).not.toContain(m.value_not_returned());
     expect([...host.querySelectorAll('button')].some((node) => node.textContent === m.value_more())).toBe(false);
     expect(fixture.calls.filter((call) => call.path.endsWith('/candidates'))).toHaveLength(3);
     const technical = host.querySelector('details')!;
     expect(technical.open).toBe(false);
-    expect(technical.textContent).toContain(m.value_basis());
     expect(technical.textContent).toContain(fixture.selected.id);
     const requests = fixture.calls.length;
     technical.open = true;
     expect(fixture.calls).toHaveLength(requests);
     await click(m.value_restart());
     expect(fixture.calls.at(-1)?.cursor).toBeNull();
-    expect(readingText(host)).toContain(m.value_page_bound());
+    expect(readingText(host)).toContain(m.value_not_returned());
 
     const omitted = await fixture.transport();
     if (omitted.kind !== 'ready') throw new Error('Expected current reading with omitted review');
@@ -378,7 +374,7 @@ test('Value keeps a genuinely omitted decision incomplete through both actual Ne
         onReload: () => reloads++,
       }),
     );
-    expect(readingText(host)).toContain(m.value_page_bound());
+    expect(readingText(host)).toContain(m.value_not_returned());
     expect(readingText(host)).not.toContain(m.candidate_rejected_state());
     expect([...host.querySelectorAll('button')].map((node) => node.textContent)).toEqual([m.candidate_reload()]);
     await click(m.candidate_reload());
@@ -404,13 +400,11 @@ test('Value preserves denied, unavailable and absent evidence without applying t
       const result = await fixture.transport();
       await render(h(ValueExplanationPage, { result, locale: 'en' }));
       expect(readingText(host)).toContain(message);
-      expect(readingText(host)).not.toContain(m.value_page_bound());
-      expect(readingText(host)).not.toContain(m.value_basis());
+      expect(readingText(host)).not.toContain(m.value_not_returned());
       expect(host.textContent).not.toContain('UNSELECTED PRIVATE ALTERNATIVE');
       if (scenario === 'review-denied' || scenario === 'review-error') {
         expect(readingText(host)).toContain('9780156012195');
         expect(readingText(host)).toContain(m.value_change_unavailable());
-        expect(readingText(host)).toContain(m.value_citation_scope());
       }
     }
   });

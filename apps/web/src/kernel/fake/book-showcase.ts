@@ -69,6 +69,7 @@ export type BookScenario =
   | 'rich'
   | 'sparse'
   | 'failure'
+  | 'rating-retry'
   | 'limited'
   | 'long'
   | 'short'
@@ -441,7 +442,7 @@ const pageAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   if (!isBookShowcase(input.target.subject)) return;
   const target = input.target;
   const failEditions = visit.scenario === 'failure' && !visit.failed;
-  if (target.view === 'editions') visit.failed = true;
+  if (failEditions && target.view === 'editions') visit.failed = true;
   return {
     status: 200,
     ...bookShowcasePage(target.subject!, target.view, {
@@ -545,6 +546,10 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/subjects\/([^/]+)\/figure$/,
     story: ({ match }) => {
+      if (selected.scenario === 'rating-retry' && match?.[1] === book.id && !selected.failed) {
+        selected.failed = true;
+        return { status: 503, code: 'overloaded' };
+      }
       const sample = atlasSimilarBooks.find(({ ordinal }) => bookId(ordinal) === match?.[1]);
       if (!sample) return;
       const { figure } = ratingsFixtures['book-showcase-ratings'].preview;

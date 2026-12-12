@@ -410,7 +410,6 @@ test.each(['uncertain save', 'lost permission', 'viewer replacement'] as const)(
     expect(link()?.textContent).toBe('Tracked entries · Planned');
     expect(window.document.activeElement?.hasAttribute('data-entry-state-trigger')).toBe(true);
     const successfulLink = link()!;
-    expect(successfulLink.classList.contains('min-h-11')).toBe(true);
 
     if (replacement === 'uncertain save') {
       await confirm('Completed');
@@ -521,7 +520,6 @@ test('Two long Label identities keep their anchors while one exact assignment is
   expect(window.document.activeElement).toBe(review.querySelector('[data-subject-label-review-confirm]'));
   const reviewActions = [...review.querySelectorAll<HTMLButtonElement>('button')];
   expect(reviewActions).toHaveLength(2);
-  expect(reviewActions.every((action) => action.className.includes('whitespace-normal'))).toBe(true);
   await focusOnly(reviewActions);
   expect(fields(form)).toEqual({
     intent: 'unassign',

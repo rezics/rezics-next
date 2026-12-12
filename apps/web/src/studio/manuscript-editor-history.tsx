@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
@@ -70,27 +71,33 @@ export function ManuscriptReadOnly({
   return (
     <article className="studio-stack wrap-anywhere">
       <h3>{view.title}</h3>
-      <p className="studio-help">{m.studio_book_history_version_value({ revision: view.revisionId }, options)}</p>
       <DocumentBody document={view.body} locale={binding.locale} renderImage={renderImage} visitKey={view.revisionId} />
       <dl className="grid min-w-0 gap-2 text-sm sm:grid-cols-[auto_minmax(0,1fr)]">
         <dt>{m.own_drafts_licence({}, options)}</dt>
         <dd>{view.licence}</dd>
-        <dt>{m.own_drafts_subjects({}, options)}</dt>
-        <dd className="min-w-0">
-          {view.subjectIds.length ? (
-            <ManuscriptSubjects
-              key={view.revisionId}
-              subjectIds={view.subjectIds}
-              locale={binding.locale}
-              current={current}
-            />
-          ) : (
-            m.studio_book_history_none({}, options)
-          )}
-        </dd>
-        <dt>{m.studio_root_append_digest({}, options)}</dt>
-        <dd className="break-all">{view.sha256}</dd>
+        {view.subjectIds.length ? (
+          <>
+            <dt>{m.own_drafts_subjects({}, options)}</dt>
+            <dd className="min-w-0">
+              <ManuscriptSubjects
+                key={view.revisionId}
+                subjectIds={view.subjectIds}
+                locale={binding.locale}
+                current={current}
+              />
+            </dd>
+          </>
+        ) : null}
       </dl>
+      <details key={view.revisionId} className="studio-technical">
+        <NativeDisclosureSummary>{m.studio_revision_exact({}, options)}</NativeDisclosureSummary>
+        <dl>
+          <dt>{m.studio_revision_id({}, options)}</dt>
+          <dd>{view.revisionId}</dd>
+          <dt>{m.studio_root_append_digest({}, options)}</dt>
+          <dd>{view.sha256}</dd>
+        </dl>
+      </details>
     </article>
   );
 }
@@ -214,6 +221,7 @@ export function ManuscriptList(props: Listing) {
     opener.current = button;
     load({ navigation: page?.navigation ?? navigation, target });
   }
+  const listId = useId();
   const title = documentId ? m.studio_workspace_versions({}, options) : copy.chapters;
   return (
     <section className="studio-stack border-t pt-3" aria-label={title} aria-busy={loading}>
@@ -323,16 +331,18 @@ export function ManuscriptList(props: Listing) {
         <ol className="min-w-0 divide-y">
           {page.items.map((item) => (
             <li key={item.revisionId} className="studio-section-heading py-3 wrap-anywhere">
-              <div className="min-w-0">
-                <p className="font-medium">{item.title}</p>
+              <div className="min-w-0" id={`${listId}-${item.revisionId}`}>
+                {documentId ? <p className="font-medium">{item.title}</p> : null}
                 <time className="studio-help" dateTime={item.updatedAt}>
                   {new Date(item.updatedAt).toLocaleString(locale)}
                 </time>
-                {documentId ? <p className="studio-help">{item.revisionId}</p> : null}
+                {documentId ? <span className="sr-only"> · {item.revisionId}</span> : null}
               </div>
               <Button
                 type="button"
                 variant="outline"
+                className="h-auto min-h-10 max-w-full whitespace-normal text-start wrap-anywhere"
+                aria-describedby={`${listId}-${item.revisionId}`}
                 disabled={loading}
                 ref={item.documentId === request.focusChapter ? chapterButton : undefined}
                 onClick={(event) =>

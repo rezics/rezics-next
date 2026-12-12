@@ -377,11 +377,6 @@ test(
       await group.getByText('Moderation, report and appeal outcomes', { exact: true }).waitFor();
       await group.getByRole('link', { name: 'Manage discussion and thread watches' }).waitFor();
       expect(await group.getByText('Default: on').count()).toBe(4);
-      const mandatory = group.getByText(
-        'Moderation decisions about your content, report outcomes and appeal outcomes are always sent.',
-      );
-      await mandatory.waitFor();
-      expect(await mandatory.evaluate((node) => node.tagName)).toBe('P');
       expect(await group.getByRole('switch', { name: 'Moderation, report and appeal outcomes' }).count()).toBe(0);
     } finally {
       await page.context().close();
@@ -399,7 +394,7 @@ test(
       expect(await group.getByRole('switch').nth(2).getAttribute('aria-label')).toBe('你关注的主题有新活动');
       expect(await group.getByRole('switch').nth(3).getAttribute('aria-label')).toBe('你关注的看板有新主题');
       await group.getByRole('heading', { name: '始终发送' }).waitFor();
-      await group.getByText('与你的内容有关的审核决定、举报结果和申诉结果始终会发送通知。').waitFor();
+      await group.getByText('审核、举报与申诉结果').waitFor();
     } finally {
       await chinese.context().close();
     }

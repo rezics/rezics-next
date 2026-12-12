@@ -1,8 +1,8 @@
-import { chooseSelect, selectValue } from './support/select';
+import { chooseSelect } from './support/select';
+import { mountDiscovery } from './support/discovery-dom';
 import { expect, mock, test } from 'bun:test';
-import { createRequire } from 'node:module';
 import { act, type ReactNode } from 'react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { planReads, platformRegistry, type CompositionDocument } from '@rezics/composition';
 import { fromPlainText } from '@rezics/document';
 import type { SubjectRead } from '@rezics/client';
@@ -35,41 +35,11 @@ const composition = {
 } satisfies CompositionDocument;
 
 test('an explicit missing synopsis reports failed retry and accepts only its exact bound response', async () => {
-  const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: 'https://site.test/en/subjects/reading' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    ShadowRoot: window.ShadowRoot,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    HTMLButtonElement: window.HTMLButtonElement,
-    HTMLInputElement: window.HTMLInputElement,
-    PointerEvent: window.PointerEvent,
-    MouseEvent: window.MouseEvent,
-    KeyboardEvent: window.KeyboardEvent,
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-  const { createRoot } = await import('react-dom/client');
+  const { host, root, client, close } = await mountDiscovery('https://site.test/en/subjects/reading');
+  const synopsis = () => host.querySelector<HTMLButtonElement>('button[id$="-synopsis-choice"]')!;
+  const { m } = await import('../src/paraglide/messages.js');
   const { sessionQuery } = await import('../src/session/query');
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
-  const host = window.document.createElement('main');
-  window.document.body.append(host);
-  const root = createRoot(host as unknown as HTMLElement);
   const originalFetch = globalThis.fetch;
   globalThis.fetch = (async () => {
     throw new Error('Explicit text retry must use the existing server read');
@@ -170,24 +140,20 @@ test('an explicit missing synopsis reports failed retry and accepts only its exa
     readPublicSubjectDocument.mockReset();
     readPublicSubjectDocument.mockResolvedValue({ ok: false });
     await show();
-    const select = host.querySelector('[id$="-synopsis-choice"]');
-    expect(selectValue(select)).toBe(missing.id);
-    expect(host.textContent).toContain('not available yet');
-    await chooseSelect(select, 1);
-    expect(selectValue(select)).toBe(other.id);
+    expect(synopsis().textContent).toBe('English');
+    expect(host.textContent).toContain(m.subject_synopsis_missing({}, { locale: 'en' }));
+    await chooseSelect(synopsis(), 'Japanese');
     expect(host.textContent).toContain('Other language body.');
     expect(readPublicSubjectDocument).not.toHaveBeenCalled();
-    await chooseSelect(select, 0);
-    expect(selectValue(select)).toBe(missing.id);
+    await chooseSelect(synopsis(), 'English');
     const retry = host.querySelector('[data-slot="subject-text-unavailable"] a') as HTMLAnchorElement;
-    const { m } = await import('../src/paraglide/messages.js');
     expect(retry.textContent).toBe(m.subject_synopsis_retry({}, { locale: 'en' }));
     await act(async () => {
       retry.click();
       await Promise.resolve();
     });
     expect(readPublicSubjectDocument).toHaveBeenCalledTimes(1);
-    expect(host.textContent).toContain('could not be read');
+    expect(host.textContent).toContain(m.subject_synopsis_failed({}, { locale: 'en' }));
 
     const exact = {
       id: 'missing-synopsis',
@@ -210,11 +176,9 @@ test('an explicit missing synopsis reports failed retry and accepts only its exa
       (host.querySelector('[data-slot="subject-text-unavailable"] a') as HTMLAnchorElement).click();
       await Promise.resolve();
     });
-    await chooseSelect(select, 1);
-    expect(selectValue(select)).toBe(other.id);
+    await chooseSelect(synopsis(), 'Japanese');
     expect(retiredSignal?.aborted).toBe(true);
-    await chooseSelect(select, 0);
-    expect(selectValue(select)).toBe(missing.id);
+    await chooseSelect(synopsis(), 'English');
     readPublicSubjectDocument.mockImplementationOnce((input) => {
       currentSignal = input.signal;
       return new Promise((resolve) => (finishCurrent = resolve));
@@ -239,15 +203,12 @@ test('an explicit missing synopsis reports failed retry and accepts only its exa
       await Promise.resolve();
     });
     expect(host.textContent).toContain('Recovered exact synopsis.');
-    expect(host.textContent).not.toContain('not available yet');
+    expect(host.textContent).not.toContain(m.subject_synopsis_missing({}, { locale: 'en' }));
   } finally {
-    await act(async () => root.unmount());
-    client.clear();
-    globalThis.fetch = originalFetch;
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    try {
+      await close();
+    } finally {
+      globalThis.fetch = originalFetch;
     }
-    await window.happyDOM.close();
   }
 });

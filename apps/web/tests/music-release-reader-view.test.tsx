@@ -163,7 +163,10 @@ test('select one repeated occurrence, inspect its evidence and return, retry Nex
     expect(inspection().textContent).not.toContain('source:unknown');
     expect(inspection().textContent).toContain('provider-side-02?');
     expect(inspection().textContent).toContain(m.release_fidelity_historical());
-    expect(inspection().textContent).toContain(original.rezics.release);
+    const technical = inspection().querySelector('details')!;
+    expect(technical.open).toBe(false);
+    expect(technical.textContent).toContain(original.rezics.release);
+    expect(technical.textContent).toContain(fixture.release.digest);
     expect(inspection().querySelectorAll('[data-slot="music-release-reference"]').length).toBe(2);
     const target = Array.from(inspection().querySelectorAll('a')).find(
       (node) => node.textContent === m.album_tracks_open(),

@@ -1,3 +1,4 @@
+import { chooseSelect, selectTrigger, selectValue } from './support/select';
 import { afterAll, describe, expect, mock, spyOn, test } from 'bun:test';
 import { dirname } from 'node:path';
 import { act, StrictMode, useState, type ReactNode } from 'react';
@@ -65,7 +66,6 @@ async function mountForm(hydrate = false) {
     KeyboardEvent: window.KeyboardEvent,
     PointerEvent: window.PointerEvent,
     HTMLTextAreaElement: window.HTMLTextAreaElement,
-    HTMLSelectElement: window.HTMLSelectElement,
     Element: window.Element,
     Node: window.Node,
     Document: window.Document,
@@ -86,6 +86,7 @@ async function mountForm(hydrate = false) {
   const { createRouter, createRootRoute, createRoute, createMemoryHistory, RouterProvider, Outlet } =
     await import('@tanstack/react-router');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
+  const { viewerExposureLifetime, viewerExposureQuery } = await import('../src/kernel/viewer-exposure');
   const edits = await import('../src/library/collection-edit');
   const { Route } = await import('../src/routes/collections/new');
   const { NewCollectionForm } = await import('../src/library/new-collection-form');
@@ -134,6 +135,8 @@ async function mountForm(hydrate = false) {
   const host = document.createElement('div');
   document.body.append(host);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const lifetime = viewerExposureLifetime(client);
+  const release = lifetime.subscribe(() => {});
   let root: ReturnType<typeof createRoot> | undefined;
   let content: ReactNode = null;
   let refreshScreen = () => {};
@@ -168,7 +171,12 @@ async function mountForm(hydrate = false) {
     loaded = page;
     await act(async () => {
       client.setQueryData(['session'], session);
-      client.setQueryData(['exposure', 'viewer'], admitted ? ['collections'] : []);
+      const current = lifetime.getSnapshot();
+      if (current.state === 'signed-in')
+        client.setQueryData(viewerExposureQuery(current.observation).queryKey, {
+          subject: current.observation.subject,
+          admitted: admitted ? ['collections'] : [],
+        });
       // Public admission alone must never authorize an imperative create.
       client.setQueryData(['exposure', 'anonymous'], ['collections']);
       content = visible ? (
@@ -200,20 +208,25 @@ async function mountForm(hydrate = false) {
   const form = () => host.querySelector<HTMLFormElement>('form')!;
   const title = () => host.querySelector<HTMLInputElement>('input[name="title"]')!;
   const description = () => host.querySelector<HTMLTextAreaElement>('textarea[name="description"]')!;
-  const kind = () => host.querySelector<HTMLSelectElement>('[data-collection-presentation-fields] select')!;
+  const kind = () => selectTrigger(host.querySelector('[data-collection-presentation-fields]')!);
+  const edit = (field: HTMLInputElement | HTMLTextAreaElement, value: string) => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value')!.set!.call(field, value);
+    field.dispatchEvent(new window.Event('input', { bubbles: true }));
+  };
   const key = () => host.querySelector<HTMLInputElement>('input[name="idempotencyKey"]')!.value;
   const action = () => host.querySelector<HTMLButtonElement>('button[type="submit"]')!;
   const locked = () => form().querySelector('fieldset')!.disabled;
   const fill = async (value = 'Private title', visibility = 'private', presentationKind = 'book') => {
     await act(async () => {
-      title().value = value;
-      title().dispatchEvent(new window.Event('input', { bubbles: true }));
-      description().value = `${value} description`;
-      description().dispatchEvent(new window.Event('input', { bubbles: true }));
-      kind().value = presentationKind;
-      kind().dispatchEvent(new window.Event('change', { bubbles: true }));
+      edit(title(), value);
+      edit(description(), `${value} description`);
       host.querySelector<HTMLElement>(`#collection-visibility-${visibility}`)!.click();
+      const settings = host.querySelector<HTMLDetailsElement>('[data-collection-presentation-settings]')!;
+      if (!settings.open) settings.querySelector('summary')!.click();
     });
+    const option = loaded.types?.find((type) => type.id === presentationKind);
+    if (!option) throw new Error('Missing presentation choice');
+    await chooseSelect(kind(), option.label);
   };
   const submit = async (twice = false) => {
     await act(async () => {
@@ -242,6 +255,7 @@ async function mountForm(hydrate = false) {
     form,
     title,
     description,
+    edit,
     kind,
     key,
     action,
@@ -278,6 +292,7 @@ async function mountForm(hydrate = false) {
     async dispose() {
       if (root) await act(async () => root!.unmount());
       router.history.destroy();
+      release();
       client.clear();
       read.mockRestore();
       transport.mockRestore();
@@ -308,8 +323,7 @@ describe('Curated Collection creation preserves exact uncertain intent and isola
         const disclosure = page.host.querySelector<HTMLDetailsElement>('[data-collection-presentation-settings]')!;
         await act(async () => {
           disclosure.open = true;
-          page.title().value = '  ';
-          page.title().dispatchEvent(new window.Event('input', { bubbles: true }));
+          page.edit(page.title(), '  ');
         });
         expect(page.unload()).toBe(false);
         await page.depart();
@@ -334,7 +348,7 @@ describe('Curated Collection creation preserves exact uncertain intent and isola
         await page.choose(false);
         expect(page.title().value).toBe('Keep this exact title');
         expect(page.description().value).toBe('Keep this exact title description');
-        expect(page.kind().value).toBe('game');
+        expect(selectValue(page.kind())).toBe('game');
         expect(page.key()).toBe(key);
         await act(async () => {
           page.router.history.back();
@@ -394,7 +408,7 @@ describe('Curated Collection creation preserves exact uncertain intent and isola
         expect(page.router.state.location.pathname).toBe('/en/collections/new');
         expect(page.title().value).toBe('');
         expect(page.description().value).toBe('');
-        expect(page.kind().value).toBe('');
+        expect(selectValue(page.kind())).toBe('');
         expect(page.host.querySelector('[role="radio"][aria-checked="true"]')).toBeNull();
         expect(page.key()).not.toBe(oldKey);
         await page.fill('Replacement title');
@@ -460,8 +474,7 @@ describe('Curated Collection creation preserves exact uncertain intent and isola
       await withForm(async (page) => {
         await page.render();
         await page.fill('  Exact title  ', 'unlisted', 'game');
-        page.description().value = '  Exact description\nsecond line  ';
-        page.description().dispatchEvent(new page.host.ownerDocument.defaultView!.Event('input', { bubbles: true }));
+        await act(async () => page.edit(page.description(), '  Exact description\nsecond line  '));
         await page.submit(true);
         const captured = page.calls[0]!.data;
         expect(captured).toEqual({
@@ -477,7 +490,7 @@ describe('Curated Collection creation preserves exact uncertain intent and isola
         expect(page.key()).toBe(captured.idempotencyKey);
         expect(page.title().value).toBe(captured.title);
         expect(page.description().value).toBe(captured.description);
-        expect(page.kind().value).toBe('game');
+        expect(selectValue(page.kind())).toBe('game');
         expect(page.action().getAttribute('aria-busy')).toBe('true');
         await page.settle(0, unknown);
         expect(page.locked()).toBe(true);
@@ -549,11 +562,11 @@ describe('Curated Collection creation preserves exact uncertain intent and isola
     await withForm(async (page) => {
       await page.render();
       expect(page.serverHtml).toContain(page.m.library_collection_new());
+      expect(page.serverHtml).not.toContain('data-presentation-review-trigger');
       expect(page.serverHtml).not.toContain('<form');
       expect(page.hydrationErrors).toEqual([]);
       expect(page.title().required).toBe(true);
       expect(page.title().hasAttribute('maxlength')).toBe(false);
-      expect(page.description().rows).toBe(4);
       expect(page.action().disabled).toBe(true);
       await page.submit();
       expect(page.calls).toHaveLength(0); // No default visibility is invented.

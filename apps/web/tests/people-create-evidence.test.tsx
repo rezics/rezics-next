@@ -1,3 +1,5 @@
+import { installCatalogueCreationDom } from './support/catalogue-creation-dom';
+import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { createRequire } from 'node:module';
 import { act, type ReactNode } from 'react';
@@ -9,29 +11,11 @@ mock.module('@tanstack/react-start', () => start);
 mock.module('@tanstack/react-start/server', () => start);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 
+const { window, contributor } = installCatalogueCreationDom();
+
 test('People creation reviews grouped evidence, copies references, and keeps type drafts sealed apart', async () => {
   const require = createRequire(import.meta.url);
-  const { Window } = await import(createRequire(require.resolve('@puckeditor/core')).resolve('happy-dom'));
-  const window = new Window({ url: 'https://site.invalid/en/catalogue/people' });
-  const globals = {
-    window,
-    document: window.document,
-    navigator: window.navigator,
-    HTMLElement: window.HTMLElement,
-    Element: window.Element,
-    Node: window.Node,
-    Document: window.Document,
-    DocumentFragment: window.DocumentFragment,
-    MutationObserver: window.MutationObserver,
-    ResizeObserver: window.ResizeObserver,
-    getComputedStyle: window.getComputedStyle.bind(window),
-    requestAnimationFrame: window.requestAnimationFrame.bind(window),
-    cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
-    IS_REACT_ACT_ENVIRONMENT: true,
-  };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  window.history.replaceState(null, '', '/en/catalogue/people');
   const { createRoot } = await import('react-dom/client');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
   const { PeopleProfileEditor } = await import('../src/features/catalogue/people-profile-view');
@@ -41,8 +25,7 @@ test('People creation reviews grouped evidence, copies references, and keeps typ
   const { getLocale, setLocale } = await import('../src/paraglide/runtime.js');
   const testing = createRequire(require.resolve('storybook/test'));
   const { within, waitFor } = await import(testing.resolve('@testing-library/dom'));
-  const { default: userEvent } = await import(testing.resolve('@testing-library/user-event'));
-  const user = userEvent.setup({ document: window.document, delay: null });
+  const { user } = contributor();
   const previousLocale = getLocale();
   setLocale('en', { reload: false });
   const host = window.document.createElement('main') as HTMLElement;
@@ -68,11 +51,9 @@ test('People creation reviews grouped evidence, copies references, and keeps typ
       ),
     );
   }
-  async function choose(type: string) {
-    await waitFor(() => expect(canvas().getByRole('combobox', { name: m.catalogue_create_type() })).toBeDefined());
-    await act(async () =>
-      user.selectOptions(canvas().getByRole('combobox', { name: m.catalogue_create_type() }), type),
-    );
+  async function choose(fixture: ReturnType<typeof peopleProfileFixture>, type: string) {
+    const trigger = await canvas().findByRole('combobox', { name: m.catalogue_create_type() });
+    await chooseSelect(trigger, definitionText(fixture.release.types[type]!.labels, 'en').text);
   }
   async function add(fixture: ReturnType<typeof peopleProfileFixture>, property: string) {
     await act(async () => user.click(canvas().getByRole('button', { name: addName(fixture, property) })));
@@ -110,7 +91,7 @@ test('People creation reviews grouped evidence, copies references, and keeps typ
         onNavigate={() => {}}
       />,
     );
-    await choose('schema:Person');
+    await choose(fixture, 'schema:Person');
     await act(async () =>
       user.type(canvas().getByRole('textbox', { name: m.catalogue_create_label() }), 'Reviewed person'),
     );
@@ -130,12 +111,14 @@ test('People creation reviews grouped evidence, copies references, and keeps typ
     await act(async () =>
       user.click(
         within(panel).getByRole('checkbox', {
-          name: definitionText(fixture.release.properties['schema:sameAs']?.labels, 'en').text,
+          name: (name: string) => name.includes('https://example.org/also'),
         }),
       ),
     );
     await act(async () => user.click(within(panel).getByRole('button', { name: m.facts_reuse_apply() })));
-    expect(within(row('schema:sameAs')).getAllByRole('group', { name: /Citations/ })).toHaveLength(2);
+    const copied = within(row('schema:sameAs')).getByRole('group', { name: `${m.correction_references()} 2` });
+    const copiedUrl = within(copied).getByRole('textbox', { name: m.correction_url() }) as HTMLInputElement;
+    expect(copiedUrl.value).toBe('https://example.org/person-source');
     await act(async () => user.click(canvas().getByRole('button', { name: m.catalogue_create_submit() })));
     expect(fixture.calls.some((call) => call.method === 'POST')).toBe(false);
     expect(host.querySelector('[data-people-create-review]')?.textContent).toContain(
@@ -162,13 +145,13 @@ test('People creation reviews grouped evidence, copies references, and keeps typ
         onNavigate={() => {}}
       />,
     );
-    await choose('schema:Person');
+    await choose(switched, 'schema:Person');
     await act(async () =>
       user.type(canvas().getByRole('textbox', { name: m.catalogue_create_label() }), 'Kept person'),
     );
     await add(switched, 'schema:url');
     await fillUrl('schema:url', 'https://example.org/person-draft', 'https://example.org/person-cite');
-    await choose('schema:Organization');
+    await choose(switched, 'schema:Organization');
     await add(switched, 'schema:url');
     await fillUrl('schema:url', 'https://example.org/org-draft', 'https://example.org/org-cite');
     await confirm();
@@ -208,7 +191,7 @@ test('People creation reviews grouped evidence, copies references, and keeps typ
         onNavigate={() => {}}
       />,
     );
-    await choose('schema:Person');
+    await choose(repaired, 'schema:Person');
     await act(async () =>
       user.type(canvas().getByRole('textbox', { name: m.catalogue_create_label() }), 'Repair nested'),
     );
@@ -244,10 +227,5 @@ test('People creation reviews grouped evidence, copies references, and keeps typ
     await act(async () => root.unmount());
     client.clear();
     setLocale(previousLocale, { reload: false });
-    await window.happyDOM.abort();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
   }
 }, 30_000);

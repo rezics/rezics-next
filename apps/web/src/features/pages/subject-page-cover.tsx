@@ -79,7 +79,15 @@ export function SubjectPageCover({
           subject={subject}
           cover={usable}
           src={src}
-          labels={{ title, via, close: closeLabel }}
+          labels={{
+            title,
+            via,
+            close: closeLabel,
+            unavailable:
+              locale === undefined
+                ? m.content_edition_image_unavailable()
+                : m.content_edition_image_unavailable({}, { locale: locale as never }),
+          }}
           open={viewer.value}
           onOpenChange={viewer.setValue}
         />

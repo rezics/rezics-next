@@ -221,7 +221,7 @@ export const UncertainRetry: Story = {
     await userEvent.click(canvas.getByRole('button', { name: m.character_create() }));
     await expect(canvas.findByText(m.catalogue_create_uncertain())).resolves.toBeVisible();
     await expect(canvas.getAllByRole('textbox', { name: m.catalogue_create_label() })[0]).toBeDisabled();
-    await userEvent.click(canvas.getByRole('button', { name: m.correction_retry() }));
+    await userEvent.click(canvas.getByRole('button', { name: m.catalogue_create_retry() }));
     await expect(canvas.findByRole('link', { name: m.candidate_view_public() })).resolves.toBeVisible();
     const attempts = args.onAttempt as Mock<(command: CharacterCommand) => void>;
     await expect(attempts).toHaveBeenCalledTimes(2);
@@ -241,9 +241,9 @@ export const Conflict: Story = {
 const createdRecovery: Story['play'] = async ({ canvasElement }) => {
   const canvas = await draft(canvasElement);
   await userEvent.click(canvas.getByRole('button', { name: m.character_create() }));
-  await expect(canvas.findByRole('button', { name: m.correction_retry() })).resolves.toBeVisible();
+  await expect(canvas.findByRole('button', { name: m.catalogue_retry_loading_result() })).resolves.toBeVisible();
   await expect(canvas.queryByRole('form')).toBeNull();
-  await userEvent.click(canvas.getByRole('button', { name: m.correction_retry() }));
+  await userEvent.click(canvas.getByRole('button', { name: m.catalogue_retry_loading_result() }));
   await expect(canvas.queryByRole('link', { name: m.candidate_view_public() })).toBeNull();
 };
 export const ReaderUnavailable: Story = { args: { scenario: 'reader-unavailable' }, play: createdRecovery };

@@ -339,7 +339,6 @@ export function CharacterPersonSearchPage({
   return (
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-6">
       <PageHeading>{m.character_person_heading({}, options)}</PageHeading>
-      <p className="text-muted-foreground">{m.character_person_intro({}, options)}</p>
       <a className="text-sm underline" href={`/${encodeURIComponent(locale)}/search`}>
         {m.character_person_mixed_search({}, options)}
       </a>
