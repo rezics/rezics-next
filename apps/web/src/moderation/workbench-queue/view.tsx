@@ -36,6 +36,8 @@ import { WorkbenchWindowNavigation } from './window-navigation';
 
 const control = moderationControl;
 
+export type WorkbenchCaseActivation = WorkbenchCaseReference & { relatedAnchorId?: string };
+
 export type WorkbenchViewProps = {
   page: Pick<WorkbenchRead, 'state' | 'realms' | 'realmsNext' | 'boards' | 'boardsNext' | 'cases' | 'next' | 'search'> &
     Partial<
@@ -68,7 +70,7 @@ export type WorkbenchViewProps = {
   retryWindow?: WorkbenchWindowRetry;
   onWindowMove?: (move: WorkbenchWindowMove, source?: HTMLButtonElement, keyboard?: boolean) => void;
   onRetryWindow?: (source?: HTMLButtonElement, keyboard?: boolean) => void;
-  onOpenCase?: (item: WorkbenchCaseReference, href: string, source?: HTMLAnchorElement, keyboard?: boolean) => void;
+  onOpenCase?: (item: WorkbenchCaseActivation, href: string, source?: HTMLAnchorElement, keyboard?: boolean) => void;
   onReturnAppeal?: (appealId: string, source: HTMLAnchorElement, event: MouseEvent<HTMLAnchorElement>) => void;
 };
 
@@ -90,17 +92,17 @@ function CaseRow({
   number: number;
   showRelated: boolean;
   isCurrent?: () => boolean;
-  onOpenCase?: (item: WorkbenchCaseReference, href: string, source?: HTMLAnchorElement, keyboard?: boolean) => void;
+  onOpenCase?: WorkbenchViewProps['onOpenCase'];
   requestDeparture: (proceed: () => void) => void;
 }) {
   const scope = workbenchQueueScope(search);
   if (!scope) return null;
-  const caseLink = (record: WorkbenchCaseReference, inGroup = false) => {
+  const caseLink = (record: WorkbenchCaseActivation) => {
     const href = localizeHref(workbenchCaseHref(record, search));
     return (
       <a
         aria-label={
-          inGroup
+          record.relatedAnchorId
             ? m.moderation_workbench_related_case({ id: record.id })
             : m.moderation_workbench_open_case({ id: record.id })
         }
@@ -123,6 +125,9 @@ function CaseRow({
           }
         }}
         {...(record.kind === 'appeal' ? { 'data-workbench-appeal-activator': encodeURIComponent(record.id) } : {})}
+        {...(record.kind === 'report' && !record.relatedAnchorId
+          ? { 'data-workbench-report-activator': encodeURIComponent(record.id) }
+          : {})}
       >
         {m.moderation_case_open()}
       </a>
@@ -150,7 +155,7 @@ function CaseRow({
           reportId={item.id}
           search={search}
           {...(isCurrent ? { isCurrent } : {})}
-          caseLink={(id) => caseLink({ kind: 'report', id }, true)}
+          caseLink={(id) => caseLink({ kind: 'report', id, relatedAnchorId: item.id })}
         />
       ) : null}
     </li>
