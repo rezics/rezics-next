@@ -12155,6 +12155,7 @@
   "rwproposalback_id": "Proposal ID",
   "rwproposalback_retry": "Couldn’t check review access. Use Check availability to try again.",
   "rwproposalback_subject": "View current subject",
+  "rwquoteplace_back": "Back to quotation {number}",
   "rwrealmrevision_address": "Revision address",
   "rwrealmrevision_return": "Use your browser’s Back button to return to the saved Realm appearance and rules.",
   "rwreviewevidence_compare": "Compare the proposal with",

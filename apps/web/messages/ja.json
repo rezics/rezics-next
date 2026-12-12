@@ -12155,6 +12155,7 @@
   "rwproposalback_id": "提案 ID",
   "rwproposalback_retry": "レビュー権限を確認できませんでした。もう一度利用状況を確認してください。",
   "rwproposalback_subject": "現在の項目を表示",
+  "rwquoteplace_back": "引用 {number} に戻る",
   "rwrealmrevision_address": "リビジョンのアドレス",
   "rwrealmrevision_return": "ブラウザーの「戻る」で、保存済みの Realm の外観とルールに戻れます。",
   "rwreviewevidence_compare": "提案の比較対象",

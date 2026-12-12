@@ -234,9 +234,25 @@ export const SourcedQuotation: Story = {
   play: async (context) => {
     const canvas = within(context.canvasElement);
     await expect(await canvas.findByText('I will return. The source and the speaker remain distinct.')).toBeTruthy();
-    await expect(canvas.getByText('Okabe Rintaro')).toBeTruthy();
-    await expect(canvas.getAllByRole('link', { name: 'MAGES.' })).toHaveLength(2);
-    await expect(canvas.getByRole('link', { name: sourceUrl }).getAttribute('href')).toBe(sourceUrl);
+    const speaker = canvas.getByRole('link', { name: 'Okabe Rintaro' });
+    await expect(speaker).toHaveAccessibleDescription(m.quotation_speaker());
+    const credits = canvas.getAllByRole('link', { name: 'MAGES.' });
+    await expect(credits).toHaveLength(2);
+    for (const link of [speaker, ...credits]) {
+      const address = new URL(link.getAttribute('href')!, window.location.origin);
+      const origin = new URL(address.searchParams.get('via')!, window.location.origin);
+      await expect(origin.searchParams.get('quote')).toBe(quoteId);
+      await expect(origin.searchParams.has('quotationReturn')).toBe(true);
+    }
+    const source = canvas.getByRole('link', { name: sourceUrl });
+    await expect(source).toHaveAttribute('href', sourceUrl);
+    await expect(source).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(source).toHaveAccessibleDescription(`Source URL ${m.catalogue_context_new_tab()}`);
+    await expect(canvas.getByText('Archive scan 42')).toBeVisible();
+    const back = canvas.getByRole('button', { name: m.rwquoteplace_back({ number: 1 }) });
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByRole('heading', { name: m.quotation_selected({ id: '1' }), level: 2 })).toHaveFocus();
     await expect(canvas.getByText(m.quotation_return())).toBeTruthy();
   },
 };

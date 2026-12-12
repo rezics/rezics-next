@@ -12155,6 +12155,7 @@
   "rwproposalback_id": "提案 ID",
   "rwproposalback_retry": "无法确认审核权限。请重新检查可用性。",
   "rwproposalback_subject": "查看当前条目",
+  "rwquoteplace_back": "返回第 {number} 条引文",
   "rwrealmrevision_address": "修订版本地址",
   "rwrealmrevision_return": "使用浏览器的“后退”按钮，返回已保存的 Realm 外观与规则。",
   "rwreviewevidence_compare": "选择与本建议对比的内容",

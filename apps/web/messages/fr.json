@@ -12155,6 +12155,7 @@
   "rwproposalback_id": "Identifiant de la proposition",
   "rwproposalback_retry": "Impossible de vérifier l’accès à la comparaison. Vérifiez à nouveau la disponibilité.",
   "rwproposalback_subject": "Voir la fiche actuelle",
+  "rwquoteplace_back": "Revenir à la citation {number}",
   "rwrealmrevision_address": "Adresse de la révision",
   "rwrealmrevision_return": "Utilisez le bouton Précédent du navigateur pour retrouver l’apparence et les règles enregistrées du Realm.",
   "rwreviewevidence_compare": "Comparer la suggestion avec",

@@ -12155,6 +12155,7 @@
   "rwproposalback_id": "Vorschlags-ID",
   "rwproposalback_retry": "Der Zugriff auf den Vergleich konnte nicht geprüft werden. Prüfe die Verfügbarkeit erneut.",
   "rwproposalback_subject": "Aktuellen Eintrag ansehen",
+  "rwquoteplace_back": "Zurück zu Zitat {number}",
   "rwrealmrevision_address": "Adresse der Revision",
   "rwrealmrevision_return": "Mit „Zurück“ im Browser gelangst du wieder zum gespeicherten Aussehen und den Regeln des Realms.",
   "rwreviewevidence_compare": "Vorschlag vergleichen mit",

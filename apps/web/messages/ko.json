@@ -12155,6 +12155,7 @@
   "rwproposalback_id": "제안 ID",
   "rwproposalback_retry": "검토 권한을 확인하지 못했습니다. 이용 가능 여부를 다시 확인하세요.",
   "rwproposalback_subject": "현재 항목 보기",
+  "rwquoteplace_back": "인용문 {number}번으로 돌아가기",
   "rwrealmrevision_address": "리비전 주소",
   "rwrealmrevision_return": "브라우저의 뒤로 가기 버튼을 누르면 저장된 Realm 외관 및 규칙으로 돌아갑니다.",
   "rwreviewevidence_compare": "제안과 비교할 항목",
