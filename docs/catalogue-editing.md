@@ -1330,6 +1330,11 @@ including specials and fractional ordinals. No season-number property or parent-
 An independently identified publication belongs in the existing AnimeRelease/publication editor. Language,
 format, files and viewing progress never manufacture an edition or transfer a work's credits to it.
 
+A correction for a single Screen fact value links to its exact control and uses the live field heading once.
+Refreshing definitions updates the label and its language without changing that target or the draft. A missing
+translation uses the localized field fallback when no display label remains. Repeated facts and nested parts
+retain their distinguishing row and part labels.
+
 Creation uses the common profile and multilingual initial-terms form. Only explicitly added rows enter the native
 `POST /v1/subjects` body; blank added rows are invalid until changed or explicitly removed. Subject targets use
 the existing picker, with released target admission. Each row reuses the shared value, qualifier and grouped-reference

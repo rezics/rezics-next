@@ -818,8 +818,8 @@ test('The retained Realm appearance editor resolves a same-site image or exact r
     [...host.querySelectorAll('button')].filter(
       (node) => (node.textContent ?? '').trim() === name,
     ) as HTMLButtonElement[];
-  const link = (name: string) => {
-    const node = labelled('a', name);
+  const link = (name: string, displayedHref: string) => {
+    const node = labelled('a', `${name} ${displayedHref}`);
     if (!node) throw new Error(`missing link ${name}`);
     return node as HTMLAnchorElement;
   };
@@ -926,7 +926,7 @@ test('The retained Realm appearance editor resolves a same-site image or exact r
     await preview(6);
     await eventually(() => expect(pageText()).toContain(m.realm_appearance_reference_pending()));
     expect(selections[1]).toEqual({ kind: 'image', realmId, mediaId: id, purpose: 'realm-icon' });
-    expect(link(m.realm_appearance_source_link()).getAttribute('href')).toBe(imageLink);
+    expect(link(m.realm_appearance_source_link(), imageLink).getAttribute('href')).toBe(imageLink);
     expect(imageBySrc(imageLink)).toBeUndefined();
     await click(m.realm_appearance_use_selection());
     expect(commands).toHaveLength(0);
@@ -966,9 +966,8 @@ test('The retained Realm appearance editor resolves a same-site image or exact r
     await preview(8);
     await eventually(() => expect(pageText()).toContain('Reading room rules'));
     expect(pageText()).toContain('Discuss the work and respect other readers.');
-    expect(link(m.realm_appearance_open_revision()).getAttribute('href')).toBe(
-      localizeUrl(new URL(rulesLink, window.location.origin)).pathname,
-    );
+    const revisionHref = localizeUrl(new URL(rulesLink, window.location.origin)).pathname;
+    expect(link(m.realm_appearance_open_revision(), revisionHref).getAttribute('href')).toBe(revisionHref);
     expect(selections[3]).toEqual({ kind: 'rules', realmId, postId: id, revisionId });
     await click(m.realm_appearance_use_selection());
     expect(commands).toHaveLength(0);

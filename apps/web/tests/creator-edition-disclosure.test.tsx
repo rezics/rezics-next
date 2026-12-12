@@ -21,7 +21,6 @@ mock.module('@tanstack/react-start/server', () => start);
 afterAll(() => mock.restore());
 
 const offers = await import('../src/checkout/creator-offers');
-const { CreatorOfferEditor } = await import('../src/checkout/creator-offer-editor');
 const { m } = await import('../src/paraglide/messages.js');
 const { getLocale, overwriteGetLocale } = await import('../src/paraglide/runtime.js');
 const { Window } = await import(
@@ -52,7 +51,7 @@ const admitted: CreatorOfferGuard = { isCurrent: () => true, csrfToken: () => 'c
 async function staticSurface() {
   const previousLocale = getLocale;
   overwriteGetLocale(() => 'en');
-  const window = new Window({ url: 'https://site.test/en/creator/offers/new' });
+  const { window, CreatorOfferEditor, close } = await editorSurface();
   const host = window.document.createElement('main');
   window.document.body.append(host);
   return {
@@ -65,7 +64,7 @@ async function staticSurface() {
     },
     async close() {
       overwriteGetLocale(previousLocale);
-      await window.happyDOM.close();
+      await close();
     },
   };
 }
@@ -112,13 +111,16 @@ describe('Offer creation edition meaning precedes optional exact technical prove
       expect(
         [
           ...page.host.querySelectorAll(
-            'input:not([type=hidden]), [data-slot="select-trigger"], button[type=submit], summary',
+            'input:not([type=hidden]):not([aria-hidden="true"]), [data-slot="select-trigger"], button[type=submit], summary',
           ),
         ].map((node) =>
           node.matches('[data-slot="select-trigger"]') ? 'currency' : (node.getAttribute('name') ?? node.tagName),
         ),
       ).toEqual(['title', 'currency', 'price', 'taxCode', 'BUTTON', 'SUMMARY']);
-      // This admitted metadata has no human title; the form must ask for one rather than invent it.
+      const submissionValue = page.host.querySelector('input[name="currency"]')!;
+      expect(submissionValue.getAttribute('aria-hidden')).toBe('true');
+      expect(submissionValue.tabIndex).toBe(-1);
+      // This edition supplies no human title. The creator enters one.
       expect(page.host.querySelector('input[name="title"]')?.getAttribute('value')).toBe('');
       for (const [name, label] of [
         ['title', m.creator_title()],
@@ -202,7 +204,8 @@ async function withEditor(run: (page: Awaited<ReturnType<typeof mountEditor>>) =
   }
 }
 
-async function mountEditor() {
+// Base UI chooses its portal and layout effects at import time. Bind this test's DOM first.
+async function editorSurface() {
   const window = new Window({ url: 'https://site.test/en/creator/offers/new' });
   const globals = {
     window,
@@ -229,6 +232,22 @@ async function mountEditor() {
   const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   for (const [key, value] of Object.entries(globals))
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const { CreatorOfferEditor } = await import('../src/checkout/creator-offer-editor');
+  return {
+    window,
+    CreatorOfferEditor,
+    async close() {
+      await window.happyDOM.close();
+      for (const [key, descriptor] of previous) {
+        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+        else Reflect.deleteProperty(globalThis, key);
+      }
+    },
+  };
+}
+
+async function mountEditor() {
+  const { window, CreatorOfferEditor, close } = await editorSurface();
   const previousLocale = getLocale;
   overwriteGetLocale(() => 'en');
   const { createRoot } = await import('react-dom/client');
@@ -300,11 +319,7 @@ async function mountEditor() {
       await act(async () => root.unmount());
       transport.mockRestore();
       overwriteGetLocale(previousLocale);
-      await window.happyDOM.close();
-      for (const [key, descriptor] of previous) {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
-      }
+      await close();
     },
   };
 }
@@ -316,7 +331,7 @@ test('disclosure and failed reads retain full draft, captured edition/rules and 
       await page.fill();
       const form = page.host.querySelector('form');
       const details = page.host.querySelector('details')!;
-      // Browser keyboard activation is authored in the dedicated story; this tests native open-state independence.
+      // Keep native disclosure state independent of the form's captured operands.
       details.setAttribute('open', '');
       await page.render({ ...ready, createKey: id(60), editor: { kind: 'unavailable' } });
       expect(page.host.querySelector('form')).toBe(form);
@@ -372,7 +387,9 @@ test('disclosure and failed reads retain full draft, captured edition/rules and 
       // Retry belongs to the captured sender, even if the live guard now exposes another credential.
       expect(page.calls.map(({ csrf }) => csrf)).toEqual(['current-seller-token', 'current-seller-token']);
       await page.settle(1, { kind: 'saved', id: id(90) });
-      expect(page.host.querySelector('a[href="/fr/offers/' + id(90) + '"]')?.textContent).toBe(m.creator_view_offer());
+      const savedOffer = page.host.querySelector('a[href="/fr/offers/' + id(90) + '"]');
+      expect(savedOffer?.textContent).toBe(m.creator_view_offer());
+      expect(savedOffer?.hasAttribute('role')).toBe(false);
       expect([...page.host.querySelectorAll('[role="status"]')].map((node) => node.textContent)).toContain(
         m.creator_saved(),
       );
