@@ -1,5 +1,5 @@
 import { catalogueEditor, useEditorLifetime } from './editor-lifetime';
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { useEffect, useId, useRef, useState, type MouseEvent } from 'react';
 import { useContributionResultFocus } from './contribution-result-focus';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
@@ -64,6 +64,7 @@ function ContributionLifecycleLive({
 }) {
   const lifetime = useEditorLifetime();
   const resultFocus = useContributionResultFocus();
+  const recoveryHintId = useId();
   const o = { locale: locale as never };
   const [state, setState] = useState<'active' | 'deleted' | 'restored' | 'expired'>('active');
   const [confirmation, setConfirmation] = useState<{ operation: ContributionCommand['operation'] } | null>(null);
@@ -79,7 +80,7 @@ function ContributionLifecycleLive({
     return restoreOnly && admitted !== 'restore' ? null : admitted;
   }
   const operation = pending.current?.operation ?? (current ? availableOperation(current) : null);
-  // A sealed retry is not fresh evidence that Settings can still offer restoration.
+  // Only a current restore operation can offer the author a recovery handoff.
   const recoverable = state === 'deleted' && !busy && !failure && !pending.current && operation === 'restore';
   // Captured controls must consult the latest observation, including a retired confirmation.
   const controls = useRef({ operation, confirmation });
@@ -368,7 +369,7 @@ function ContributionLifecycleLive({
           </div>
           {recoverable && !restoreOnly && (
             <div className="min-w-0 border-t pt-3 text-sm leading-relaxed">
-              <p>{m.rwproposallife_deadline({ action: m.proposal_recovery_find({}, o) }, o)}</p>
+              <p id={recoveryHintId}>{m.rwlifecyclepath_match({}, o)}</p>
               <div className="flex min-w-0 flex-wrap items-start gap-x-5">
                 <NativeDisclosure label={m.catalogue_statement_id({}, o)}>
                   <code
@@ -380,8 +381,9 @@ function ContributionLifecycleLive({
                   </code>
                 </NativeDisclosure>
                 <a
-                  href={`/${locale}/settings#account`}
-                  className="inline-flex min-h-11 max-w-full items-center py-2 font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:min-h-9"
+                  href={`/${locale}/my/withdrawn-proposals`}
+                  aria-describedby={recoveryHintId}
+                  className="inline-flex min-h-11 max-w-full items-center py-2 font-medium wrap-anywhere underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:pointer-fine:min-h-9"
                   onClick={(event) => {
                     if (
                       !lifetime.active() ||
@@ -394,7 +396,7 @@ function ContributionLifecycleLive({
                       event.preventDefault();
                   }}
                 >
-                  {m.rwproposallife_settings({}, o)}
+                  {m.proposal_recovery_find({}, o)}
                 </a>
               </div>
             </div>
