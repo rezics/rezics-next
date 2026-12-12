@@ -37,9 +37,10 @@ If the metadata page lacks a selected type, retain its exact ID. Omit the group 
 
 Each link replaces only the committed kinds and clears the hit cursor. Keep the host address, ordinary modified
 clicks and the existing Search history and focus handoffs. Opening the disclosure makes no request. Use **Filters**
-to combine types or request more metadata. Verify keyboard narrowing, Back to the original cursor and
-multi-selection on phone in `tests/search-result-kind-navigation.test.ts`. Check Mixed Cards and More Kind
-Metadata under Discover/Search/Header Results at 390 and 1280 pixels.
+to combine types or request more metadata. The keyboard journey in `tests/search-constraint-identity.test.tsx`
+covers the disclosure and exact selection. `tests/search-route-session-owner.test.tsx` covers multiple selections,
+filter drafts and Back to the original cursor. Check Mixed Cards and More Kind Metadata under
+Discover/Search/Header Results at 390 and 1280 pixels.
 
 Result-kind traversal is keyed by the query, locale and initial discovery checkpoint (`as_of`); a changed checkpoint
 starts a fresh traversal. Mixed DiscoveryResults copy (unnamed-account fallback, verified-as text, empty and recovery
@@ -357,14 +358,17 @@ send a Global rating request or rerank a loaded preview. The existing native ret
 available for installed membership reads. The recorded Search stories demonstrate page wiring and response states;
 they are not native execution evidence.
 
-Local Recent keeps exact query text within global Search's 512 UTF-8 bytes or native Recent's 256 UTF-16-unit bound,
+The header and History page share the per-reader document in `recent-history.ts`. Account sync discards local
+visits and pending commands at 90 days. The account document keeps scope references only. Current labels and
+actions come from the reader's admitted response. Local Recent keeps exact query text within global Search's
+512 UTF-8 bytes or native Recent's 256 UTF-16-unit bound,
 never truncates, and leaves longer valid global queries local-only so they cannot block native synchronization.
 Recent history reads at most two 20-row pages for its 32-row view; each nonterminal page must contain 20 rows, and
 malformed continuations keep accepted local history and pending changes until a fresh traversal succeeds. A native
-page is admitted only when every row matches the kernel entry, revision, date, identity and display contract; a present
-query destination is that row's own scope path with the authored query and language parameters, never another route,
-identity or origin, and never a reconstructed label or followed URL. Failed
-local writes remain in the memory fallback until a write succeeds; observed durable removals and
+page is admitted only when every row matches the kernel entry, revision, date, identity and display contract.
+A query destination must match the exact query text, ordered languages, syntax and scope filter. History opens
+that query in the header on localized Home. A scope-only visit opens its own resource.
+Failed local writes remain in the memory fallback until a write succeeds. Observed durable removals and
 `localStorage.clear()` invalidate cached durable buckets, including inactive ones, while account labels remain
 native-hydrated. Keyboard removal focuses the next available row action, including one newly shown at the 5/32-row
 limit, then the previous action, and falls back to the labeled history region; explicit clear focuses that region and

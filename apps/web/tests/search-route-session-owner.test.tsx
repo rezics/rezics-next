@@ -3,10 +3,13 @@ import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
 import { queryOptions } from '@tanstack/react-query';
 import { act, Suspense } from 'react';
+import { selectValue } from './support/select';
 import { parseSearch, stringifySearch } from '../src/router-search';
 import { searchOverlayAt, searchOverlayHref } from '../src/search/search-overlay-address';
 import * as start from '../.storybook/react-start';
 import { discoveryExample } from '../src/kernel/fake/search-discovery';
+import release from '../src/kernel/recorded/definitions-release.json';
+import { conditionMetadata } from '../src/search/condition-editor-model';
 import type { SearchPageData } from '../src/search/search';
 import type { SearchLoaderDeps } from '../src/search/search-params';
 import { searchSessionLifetime } from '../src/search/scoped-search-lifetime';
@@ -62,6 +65,15 @@ const globals = {
   HTMLElement: window.HTMLElement,
   Node: window.Node,
   HTMLInputElement: window.HTMLInputElement,
+  HTMLFormElement: window.HTMLFormElement,
+  HTMLButtonElement: window.HTMLButtonElement,
+  Document: window.Document,
+  NodeFilter: window.NodeFilter,
+  ShadowRoot: window.ShadowRoot,
+  DocumentFragment: window.DocumentFragment,
+  getComputedStyle: window.getComputedStyle.bind(window),
+  MutationObserver: window.MutationObserver,
+  ResizeObserver: window.ResizeObserver,
   HTMLTextAreaElement: window.HTMLTextAreaElement,
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
@@ -451,4 +463,138 @@ test('over-budget visits hide the submitted payload and offer only an explicit r
   });
   expect(reads).toHaveLength(1);
   expect(host.querySelector('[data-search-input-recovery]')).toBeNull();
+});
+
+async function showKinds() {
+  const request = reads.at(-1)!.params;
+  await settle({
+    ...searchUnavailablePage(request, conditionMetadata(release.release)),
+    recovery: { status: 'ready' },
+    discovery: {
+      status: 'ready',
+      page: {
+        ...discoveryExample,
+        applicability: { type: 'partial', statement: 'partial' },
+        next: 'signed-next+/=',
+        kinds: { ...discoveryExample.kinds, next: 'signed-kind-page+/=' },
+      },
+    },
+  });
+}
+
+function kindLink(label: string) {
+  return [...host.querySelectorAll<HTMLAnchorElement>('nav[aria-labelledby] a')].find(
+    (link) => link.textContent === label,
+  )!;
+}
+
+test('an exact kind replaces a mixed selection without losing repeated inputs or moving the host cursor', async () => {
+  setLocale('en', { reload: false });
+  const params = new URLSearchParams({
+    q: '  Mira | 星 + / =  ',
+    type: 'schema:CreativeWork',
+    filter: JSON.stringify({ not: { type: { in: ['schema:Movie'] } } }),
+    condition: JSON.stringify({ type: { in: ['schema:Book'] } }),
+    'r.schema:datePublished': JSON.stringify({ gte: 1900 }),
+    cursor: 'signed-result+/=',
+    sort: 'rating',
+  });
+  for (const tag of ['ja', 'en']) params.append('language', tag);
+  for (const genre of ['fiction', 'science + / =']) params.append('f.schema:genre', genre);
+  for (const kind of ['schema:Book', 'catalogue:Atlas']) params.append('kinds', kind);
+  const path = searchOverlayHref('/?cursor=host', params);
+  const { router } = await mount(path);
+  expect(reads).toHaveLength(1);
+  await showKinds();
+  const original = reads[0]!.params;
+  const all = kindLink(m.search_kind_navigation_all());
+  const nav = all.closest('nav')!;
+  expect(nav.querySelector('[aria-current]')).toBeNull();
+  expect(kindLink('catalogue:Atlas').closest('details')).toBeNull();
+  const descriptions = nav
+    .getAttribute('aria-describedby')!
+    .split(' ')
+    .map((id) => document.getElementById(id)!.textContent);
+  expect(descriptions).toContain(m.search_kind_navigation_selected({ kinds: 'Book, catalogue:Atlas' }));
+  expect(descriptions).toContain(m.search_kind_navigation_more());
+
+  const account = kindLink('Account');
+  const target = new URL(account.href);
+  expect(target.searchParams.get('cursor')).toBe('host');
+  const destination = new URLSearchParams(searchOverlayAt(target.href)!.search);
+  expect(destination.has('cursor')).toBe(false);
+  expect(destination.getAll('kinds')).toEqual(['account']);
+  for (const key of new Set(params.keys())) {
+    if (key !== 'cursor' && key !== 'kinds') expect(destination.getAll(key)).toEqual(params.getAll(key));
+  }
+
+  // Prevent native navigation only after the router has had a chance to intercept the modified click.
+  let intercepted: boolean | undefined;
+  document.addEventListener(
+    'click',
+    (event) => {
+      intercepted = event.defaultPrevented;
+      event.preventDefault();
+    },
+    { once: true },
+  );
+  await act(async () => {
+    account.dispatchEvent(new window.MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
+  });
+  expect(intercepted).toBe(false);
+  expect(reads).toHaveLength(1);
+  const resolved = nextRouteResolution(router);
+  account.focus();
+  await act(async () => user.keyboard('{Enter}'));
+  await act(async () => resolved);
+  expect(reads).toHaveLength(2);
+  expect(reads[1]!.params).toEqual({ ...original, cursor: undefined, kinds: ['account'] });
+  await showKinds();
+  expect(kindLink('Account').getAttribute('aria-current')).toBe('page');
+  expect(kindLink(m.search_kind_navigation_all()).hasAttribute('aria-current')).toBe(false);
+
+  router.history.back();
+  await act(async () => {
+    await router.load();
+  });
+  expect(parseSearch(searchOverlayAt(router.state.location.publicHref)!.search)).toEqual(parseSearch('?' + params));
+  expect(router.state.location.search.cursor).toBe('host');
+});
+
+test('result kinds stay in the filter draft until Apply and retain the independent Book type through continuation', async () => {
+  setLocale('en', { reload: false });
+  const params = new URLSearchParams({ q: 'reading', type: 'schema:Book', language: 'ja', cursor: 'signed+/=' });
+  const { router } = await mount(searchOverlayHref('/', params, true));
+  await showKinds();
+  const panel = host.querySelector<HTMLElement>('[role="region"][aria-label="Filters"]')!;
+  const typeLabel = [...panel.querySelectorAll('label')].find((label) => label.textContent === m.search_subject_type())!;
+  const subjectType = document.getElementById(typeLabel.htmlFor);
+  expect(selectValue(subjectType)).toBe('schema:Book');
+  const disclosure = [...panel.querySelectorAll('summary')].find(
+    (node) => node.textContent === m.search_choose_kinds(),
+  )!;
+  await act(async () => user.click(disclosure));
+  const account = panel.querySelector<HTMLInputElement>('input[name="kinds"][value="account"]')!;
+  expect(account.getAttribute('aria-label')).toBe(m.search_kind_choice({ value: 'Account' }));
+  await act(async () => user.click(account));
+  expect(account.checked).toBe(true);
+  expect(selectValue(subjectType)).toBe('schema:Book');
+  expect(reads).toHaveLength(1);
+  const resolved = nextRouteResolution(router);
+  await act(async () => user.click(panel.querySelector<HTMLButtonElement>('button[type="submit"]')!));
+  await act(async () => resolved);
+  expect(reads).toHaveLength(2);
+  expect(reads[1]!.params).toMatchObject({
+    query: 'reading',
+    languages: ['ja'],
+    kinds: ['account'],
+    type: 'schema:Book',
+  });
+  expect(reads[1]!.params.cursor).toBeUndefined();
+  await showKinds();
+  const next = host.querySelector<HTMLAnchorElement>('[data-window-action="next"]')!;
+  const continuation = new URLSearchParams(searchOverlayAt(next.href)!.search);
+  expect(continuation.getAll('kinds')).toEqual(['account']);
+  expect(continuation.get('type')).toBe('schema:Book');
+  expect(continuation.get('cursor')).toBe('signed-next+/=');
 });
