@@ -18,21 +18,25 @@ import {
   directoryTitle,
   entryPath,
   groupPath,
+  readingPath,
   seriesPath,
   seriesTitle,
+  timelinePath,
 } from './work-encyclopedia/siltglass-fixture';
 
 const meta = {
   title: 'Zones/Wiki - The Siltglass Meridian',
   id: 'zones-work-encyclopedia',
   component: SiltglassEncyclopedia,
+  args: { headerMode: 'replace' },
   argTypes: { headerMode: { control: 'radio', options: ['replace', 'auto-hide'] } },
   parameters: {
     layout: 'fullscreen',
+    controls: { include: ['headerMode'] },
     docs: {
       description: {
         component:
-          'An original fictional trilogy inside the Rezics application shell. The shared navigation shows the current path and opens the archive directory from any entry. Browse editions, find characters by name or organization, or trace events and organizations from a place. Archive content and artwork are sample material.',
+          'A reader’s wiki for a fictional trilogy in the REZICS shell. Follow a question from the archive home to a place, event or character, then check the cited passage in its edition. The trilogy, companion, quotations and artwork are original fixtures. The series record is a linked catalogue destination.',
       },
     },
   },
@@ -79,11 +83,94 @@ async function followArchiveMenu(canvasElement: HTMLElement, entry: string, ...b
   await userEvent.click(await menuPanel(canvasElement).findByRole('link', { name: entry }));
 }
 
-export const Home: Story = {};
+export const Home: Story = { name: 'Archive home' };
 
 export const WikiDirectory: Story = {
   name: 'Wiki directory',
   args: { initialPath: cataloguePath },
+};
+
+export const ReadingOrder: Story = {
+  name: 'Trilogy and optional companion',
+  args: { initialPath: readingPath },
+};
+
+export const Editions: Story = {
+  name: 'Compare print and digital editions',
+  args: { initialPath: categoryPath('works') },
+};
+
+export const VolumeArticle: Story = {
+  name: 'Volume two · First appearances and passages',
+  args: { initialPath: entryPath('a-chart-for-the-drift') },
+};
+
+export const World: Story = {
+  name: 'World and story arcs',
+  args: { initialPath: categoryPath('world') },
+};
+
+export const Timeline: Story = {
+  name: 'Events by year',
+  args: { initialPath: timelinePath },
+};
+
+export const PlaceArticle: Story = {
+  name: 'North Sill · Station history',
+  args: { initialPath: entryPath('north-sill') },
+};
+
+export const EventArticle: Story = {
+  name: 'The Unmarked Hour · Compare accounts',
+  args: { initialPath: entryPath('north-sill-unmarked-hour') },
+};
+
+export const OrganizationArticle: Story = {
+  name: 'Tidemark Assembly · Hearings and members',
+  args: { initialPath: entryPath('tidemark-assembly-faction') },
+};
+
+export const FollowReadingOrder: Story = {
+  name: 'Read through the trilogy to the companion',
+  tags: ['!dev', 'interaction'],
+  args: { initialPath: readingPath },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('link', { name: /^The Hour Below Volume 1/ }));
+    await canvas.findByRole('heading', { level: 1, name: 'The Hour Below' });
+    const sequence = () => within(canvas.getByRole('navigation', { name: 'Reading order' }));
+    await expect(sequence().queryByRole('link', { name: /^Previous/ })).toBeNull();
+    await userEvent.click(sequence().getByRole('link', { name: 'Next · A Chart for the Drift' }));
+    await canvas.findByRole('heading', { level: 1, name: 'A Chart for the Drift' });
+    const debuts = within(canvas.getByRole('region', { name: 'First appearances' }));
+    await expect(debuts.getAllByRole('link').map((link) => link.textContent)).toEqual(['Dain Aster', 'Sera Orr']);
+    await userEvent.click(sequence().getByRole('link', { name: 'Next · The Last True Sounding' }));
+    await canvas.findByRole('heading', { level: 1, name: 'The Last True Sounding' });
+    await userEvent.click(sequence().getByRole('link', { name: 'Optional companion · Salt Ledger' }));
+    await canvas.findByRole('heading', { level: 1, name: 'Salt Ledger' });
+    await expect(sequence().queryByRole('link', { name: /^(Next|Optional companion)/ })).toBeNull();
+    await userEvent.click(sequence().getByRole('link', { name: 'Previous · The Last True Sounding' }));
+    await expect(await canvas.findByRole('heading', { level: 1, name: 'The Last True Sounding' })).toBeVisible();
+  },
+};
+
+export const TraceSource: Story = {
+  name: 'Follow the hearing to the ferry logs and back',
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('link', { name: 'Why did the ferry logs agree?' }));
+    const hearing = within(await canvas.findByRole('region', { name: 'The harbour hearing' }));
+    await userEvent.click(hearing.getByRole('link', { name: 'The winter hearing' }));
+    await canvas.findByRole('heading', { level: 1, name: 'The winter hearing' });
+    const sources = within(canvas.getByRole('region', { name: 'Sources' }));
+    const citation = sources.getByRole('link', { name: 'A Chart for the Drift · Chapter 7 · One clock' });
+    await expect(citation).toHaveAttribute('href', appPath(`${entryPath('a-chart-for-the-drift')}#one-clock`));
+    await userEvent.click(citation);
+    const passage = within(await canvas.findByRole('region', { name: 'Chapter 7 · One clock' }));
+    await expect(passage.getByText('First paperback · 2025')).toBeVisible();
+    await expect(passage.getByText(/They both took the hour from the notice/)).toBeVisible();
+    await userEvent.click(passage.getByRole('link', { name: 'The winter hearing' }));
+    await expect(await canvas.findByRole('heading', { level: 1, name: 'The winter hearing' })).toBeVisible();
+  },
 };
 
 export const ExploreArchive: Story = {
@@ -195,7 +282,7 @@ export const ArchiveToRezicsHome: Story = {
 };
 
 export const CharacterCategory: Story = {
-  name: 'Character category',
+  name: 'Find a character by name or affiliation',
   args: { initialPath: categoryPath('characters') },
 };
 
@@ -218,6 +305,7 @@ export const CharacterCategoryJourney: Story = {
     await expect(index.getByRole('status')).toHaveTextContent('No characters match these filters.');
 
     await userEvent.click(index.getByRole('button', { name: 'Clear filters' }));
+    await expect(name).toHaveFocus();
     await expect(index.getByRole('status')).toHaveTextContent('5 characters');
     await userEvent.selectOptions(organization, 'tidemark-assembly');
     await expect(index.getByRole('status')).toHaveTextContent('2 characters');
@@ -229,7 +317,7 @@ export const CharacterCategoryJourney: Story = {
 };
 
 export const CharacterArticle: Story = {
-  name: 'Character article',
+  name: 'Iona Venn · Survey records',
   args: { initialPath: entryPath('iona-venn') },
 };
 
@@ -330,6 +418,7 @@ export const ArchiveCatalogueQueryJourney: Story = {
 };
 
 export const ArchiveNavigationOnScroll: Story = {
+  tags: ['!dev', 'interaction'],
   name: 'Replace the top bar',
   args: { initialPath: entryPath('iona-venn'), headerMode: 'replace' },
   play: async ({ canvasElement }) => {
@@ -388,6 +477,7 @@ export const ArchiveNavigationOnScroll: Story = {
 };
 
 export const AutoHideArchiveHeader: Story = {
+  tags: ['!dev', 'interaction'],
   name: 'Hide and reveal on scroll',
   args: { initialPath: entryPath('iona-venn'), headerMode: 'auto-hide' },
   play: async ({ canvasElement }) => {

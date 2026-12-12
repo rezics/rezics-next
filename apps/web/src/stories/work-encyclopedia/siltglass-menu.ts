@@ -7,19 +7,18 @@ import {
   categoryPath,
   characterDebuts,
   characterIndex,
-  companions,
   editingPath,
   entriesIn,
   entryPath,
   groupPath,
   groups,
   groupsIn,
+  readingOrder,
   readingPath,
   seriesPath,
   storyArcs,
-  timeline,
+  timelineYears,
   timelinePath,
-  volumes,
   wikiWorkshop,
   workshopPath,
 } from './siltglass-fixture';
@@ -87,7 +86,10 @@ const destinations: SecondaryDestination[] = [
       {
         label: 'Timeline',
         landing: link('Timeline by year', timelinePath),
-        children: timeline.map(({ year, ...event }) => ({ label: `SR ${year}`, children: [recordLink(event)] })),
+        children: timelineYears.map(({ year, events }) => ({
+          label: `SR ${year}`,
+          children: events.map(recordLink),
+        })),
       },
       link('Wiki directory', cataloguePath),
     ],
@@ -102,7 +104,7 @@ const destinations: SecondaryDestination[] = [
     landing: link('Compare editions', `${works}#edition-formats`),
     children: editionFormats.map(({ id, label }) => ({
       label,
-      children: [...volumes, ...companions]
+      children: readingOrder
         .filter((entry) => entry.publication?.editions.some((edition) => edition.format === id))
         .map(recordLink),
     })),
