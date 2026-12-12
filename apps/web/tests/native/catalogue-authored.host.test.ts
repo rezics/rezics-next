@@ -146,7 +146,9 @@ test('a contributor submits, retries, reviews and selects an original abstract t
     await form.getByRole('button', { name: m.authored_preview_draft() }).click();
     const preview = page.getByRole('region', { name: m.authored_preview_step(), exact: true });
     await expect(preview).toContainText(replacementText);
-    await expect(selectedRegion).toContainText(currentText);
+    const comparison = page.getByRole('region', { name: m.authored_current_comparison(), exact: true });
+    await expect(comparison).toContainText(currentText);
+    await expect(comparison).not.toContainText(replacementText);
     await preview.getByRole('button', { name: m.authored_continue_review() }).click();
     const contribution = page.getByRole('region', { name: m.authored_continue_review(), exact: true });
     await expect(contribution).toContainText(replacementText);
@@ -171,9 +173,12 @@ test('a contributor submits, retries, reviews and selects an original abstract t
     await contribution.getByRole('button', { name: m.authored_submit_contribution() }).click();
     const retry = page.getByRole('button', { name: m.correction_retry() });
     await expect(retry).toBeVisible();
-    await expect(selectedRegion).toContainText(currentText);
+    await expect(comparison).toContainText(currentText);
+    await expect(comparison).not.toContainText(replacementText);
     await retry.click();
     await page.unroute('**/_serverFn/**', dropFirstProposalResponse);
+    await expect(page.getByText(m.authored_submitted(), { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: m.authored_compose_step(), exact: true }).click();
     await expect(page.getByRole('button', { name: m.correction_review() })).toBeVisible();
     await expect(selectedRegion).toContainText(currentText);
     await expect(selectedRegion).not.toContainText(replacementText);

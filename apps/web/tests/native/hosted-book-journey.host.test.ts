@@ -2762,6 +2762,9 @@ nativeTest(
     let partTitle = 'Later control contents';
 
     const control = await journal.run('separate one-chapter prepublished control setup', async () => {
+      // Prior browser journeys can outlive the separate native clients' credentials.
+      // Renew those clients at control setup, before any observation or write.
+      await Promise.all([stack.authPersona('alice', 'renew'), stack.authPersona('bob', 'renew')]);
       const value = await createPrepublishedReaderControl(stack);
       return {
         value,
