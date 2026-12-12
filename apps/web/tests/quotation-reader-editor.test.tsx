@@ -1,3 +1,4 @@
+import { installWindowGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h, type ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -439,13 +440,7 @@ test('quotation page returns from candidate review and names unavailable configu
     'Document',
     'IS_REACT_ACT_ENVIRONMENT',
   ];
-  const saved = new Map(keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const key of keys)
-    Object.defineProperty(globalThis, key, {
-      configurable: true,
-      writable: true,
-      value: key === 'window' ? window : key === 'IS_REACT_ACT_ENVIRONMENT' ? true : window[key as keyof typeof window],
-    });
+  const restoreDomGlobals = installWindowGlobals(window, keys);
   const { createRoot } = await import('react-dom/client');
   const { setLocale } = await import('../src/paraglide/runtime.js');
   const { m } = await import('../src/paraglide/messages.js');
@@ -506,10 +501,7 @@ test('quotation page returns from candidate review and names unavailable configu
     await act(async () => root.unmount());
     clientQuery.clear();
     await window.happyDOM.abort();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });
 

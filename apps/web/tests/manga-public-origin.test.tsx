@@ -1,3 +1,4 @@
+import { installWindowGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { candidateContext } from '../src/subject/candidates';
@@ -82,13 +83,7 @@ const names =
   'window document navigator HTMLElement HTMLButtonElement HTMLInputElement HTMLSelectElement Element Node Document DocumentFragment ShadowRoot MutationObserver ResizeObserver getComputedStyle requestAnimationFrame cancelAnimationFrame scrollTo matchMedia IS_REACT_ACT_ENVIRONMENT'.split(
     ' ',
   );
-const saved = new Map(names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
-for (const name of names)
-  Object.defineProperty(globalThis, name, {
-    configurable: true,
-    writable: true,
-    value: name === 'window' ? window : name === 'IS_REACT_ACT_ENVIRONMENT' ? true : Reflect.get(window, name),
-  });
+const restoreDomGlobals = installWindowGlobals(window, names);
 
 const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
 test('mounted installed route and session retain canonical origin, acquire fresh Global reads and retire source/caller visits', async () => {
@@ -251,10 +246,7 @@ test('mounted installed route and session retain canonical origin, acquire fresh
     await act(async () => root.unmount());
     client.clear();
     mock.module('../src/kernel/client', () => originalKernel);
-    for (const [name, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else Reflect.deleteProperty(globalThis, name);
-    }
+    restoreDomGlobals();
     window.happyDOM.abort();
   }
 });

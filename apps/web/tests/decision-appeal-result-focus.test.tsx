@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
 import type { DecisionAppealIntent } from '../src/moderation/command-intent';
@@ -15,9 +16,7 @@ test('keyboard retry preserves exact intent and credentials, focuses current pen
   ))
     globals[key] = Reflect.get(window, key);
   globals.getComputedStyle = window.getComputedStyle.bind(window);
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
   const { createRoot } = await import('react-dom/client');
   const { DecisionPageView } = await import('../src/moderation/decision-page');
   const receiptReader = await import('../src/moderation/own-appeal-status-read');
@@ -108,9 +107,6 @@ test('keyboard retry preserves exact intent and credentials, focuses current pen
     }));
     await act(async () => root.unmount());
     await window.happyDOM.close();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

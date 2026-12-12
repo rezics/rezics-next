@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -19,9 +20,7 @@ test('Game classification keyboard opening and discard preserve independent draf
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
   const { createRoot } = await import('react-dom/client');
   const { GameClassifications } = await import('../src/features/catalogue/game-profile-fields');
   const { CatalogueCurrentReading } = await import('../src/features/catalogue/editor-lifetime');
@@ -245,9 +244,7 @@ test('Game classification keyboard opening and discard preserve independent draf
     client.clear();
     await window.happyDOM.abort();
     setLocale(oldLocale, { reload: false });
-    for (const [key, descriptor] of saved)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     mock.restore();
   }
 });

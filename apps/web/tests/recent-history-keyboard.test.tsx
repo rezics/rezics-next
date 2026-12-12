@@ -1,3 +1,4 @@
+import { installWindowGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createElement, useState, type Dispatch, type SetStateAction } from 'react';
@@ -39,11 +40,7 @@ test('history removals and clear keep focus useful, announce completion, and lea
     'cancelAnimationFrame',
     'IS_REACT_ACT_ENVIRONMENT',
   ];
-  const saved = new Map(globals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const key of globals) {
-    const value = key === 'window' ? window : key === 'IS_REACT_ACT_ENVIRONMENT' ? true : window[key as keyof Window];
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-  }
+  const restoreDomGlobals = installWindowGlobals(window, globals);
 
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
@@ -182,10 +179,7 @@ test('history removals and clear keep focus useful, announce completion, and lea
     await act(async () => root.unmount());
     client.clear();
     host.remove();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     window.close();
   }
 });

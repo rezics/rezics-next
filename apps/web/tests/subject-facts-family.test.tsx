@@ -1,3 +1,4 @@
+import { installWindowGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { chooseSelect, selectTrigger, selectValue } from './support/select';
 import { within } from '@testing-library/dom';
@@ -34,13 +35,7 @@ async function mounted(
     'cancelAnimationFrame',
     'IS_REACT_ACT_ENVIRONMENT',
   ];
-  const saved = new Map(globals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const key of globals)
-    Object.defineProperty(globalThis, key, {
-      configurable: true,
-      writable: true,
-      value: key === 'window' ? window : key === 'IS_REACT_ACT_ENVIRONMENT' ? true : window[key],
-    });
+  const restoreDomGlobals = installWindowGlobals(window, globals);
   const { createRoot } = await import('react-dom/client');
   const { setLocale } = await import('../src/paraglide/runtime.js');
   setLocale('en', { reload: false });
@@ -65,10 +60,7 @@ async function mounted(
   } finally {
     await act(async () => root.unmount());
     await window.happyDOM.abort();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }
 

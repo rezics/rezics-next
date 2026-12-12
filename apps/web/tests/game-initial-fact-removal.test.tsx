@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import type { Release } from '@rezics/definitions';
@@ -35,9 +36,7 @@ for (const key of [
   globals[key] = Reflect.get(window, key);
 for (const key of ['getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame'])
   globals[key] = Reflect.get(window, key).bind(window);
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+const restoreDomGlobals = installDomGlobals(globals);
 
 const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
 test('Game whole-fact removal preserves complete mounted drafts on Cancel and obeys stable targets and locks', async () => {
@@ -272,9 +271,7 @@ test('Game whole-fact removal preserves complete mounted drafts on Cancel and ob
   } finally {
     await act(async () => root.unmount());
     await window.happyDOM.abort();
-    for (const [key, descriptor] of previous)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     mock.restore();
   }
 });

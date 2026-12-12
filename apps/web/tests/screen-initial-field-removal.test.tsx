@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './support/select';
 import { QueryClient } from '@tanstack/react-query';
 import { expect, mock, test } from 'bun:test';
@@ -38,9 +39,7 @@ test('Screen initial facts recover removals and focus only current keyboard addi
     globals[key] = Reflect.get(window, key);
   for (const key of ['getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame'])
     globals[key] = Reflect.get(window, key).bind(window);
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { PageVisitQueryProvider } = await import('./helpers/page-visit');
@@ -233,9 +232,7 @@ test('Screen initial facts recover removals and focus only current keyboard addi
     await act(async () => root.unmount());
     client.clear();
     window.happyDOM.abort();
-    for (const [key, descriptor] of previous)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     mock.restore();
   }
 });

@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, spyOn, test } from 'bun:test';
 import { act, StrictMode, useState } from 'react';
 import * as start from '../.storybook/react-start';
@@ -61,11 +62,7 @@ const globals = {
   createImageBitmap: async () => ({ width: 1, height: 1, close() {} }),
   IS_REACT_ACT_ENVIRONMENT: true,
 };
-const previous = new Map(
-  [...Object.keys(globals), 'fetch'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-);
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+const restoreDomGlobals = installDomGlobals(globals, { restoreAlso: ['fetch'] });
 
 test('Actual ThreadReadingPost edit delete restore Undo commands retain original caller authority and uncertain intent', async () => {
   const { fromMarkdown, fromPlainText } = await import('@rezics/document');
@@ -595,9 +592,6 @@ test('Actual ThreadReadingPost edit delete restore Undo commands retain original
     client.clear();
     host.remove();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

@@ -1,3 +1,4 @@
+import { installWindowGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createContext, useContext, type ReactNode } from 'react';
 import { createMemoryHistory, createRootRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router';
@@ -151,13 +152,7 @@ test('mounted entry, editorial menu and installed Facts route guard retain and r
     'window document navigator HTMLElement HTMLButtonElement HTMLInputElement HTMLSelectElement Element Node Document DocumentFragment ShadowRoot MutationObserver ResizeObserver getComputedStyle requestAnimationFrame cancelAnimationFrame scrollTo matchMedia IS_REACT_ACT_ENVIRONMENT'.split(
       ' ',
     );
-  const saved = new Map(names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
-  for (const name of names)
-    Object.defineProperty(globalThis, name, {
-      configurable: true,
-      writable: true,
-      value: name === 'window' ? window : name === 'IS_REACT_ACT_ENVIRONMENT' ? true : Reflect.get(window, name),
-    });
+  const restoreDomGlobals = installWindowGlobals(window, names);
   const { createRoot } = await import('react-dom/client');
   const { waitFor } = await import('@testing-library/dom');
   const { m } = await import('../src/paraglide/messages.js');
@@ -407,10 +402,7 @@ test('mounted entry, editorial menu and installed Facts route guard retain and r
     setLocale(previousLocale, { reload: false });
     mock.module('../src/kernel/client', () => originalKernel);
     mock.module('../src/features/catalogue/statement-editor-actions', () => originalActions);
-    for (const [name, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else Reflect.deleteProperty(globalThis, name);
-    }
+    restoreDomGlobals();
     window.happyDOM.abort();
   }
 });

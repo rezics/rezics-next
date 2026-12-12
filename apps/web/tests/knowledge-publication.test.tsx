@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { useState } from 'react';
 import * as start from '../.storybook/react-start';
@@ -509,11 +510,7 @@ async function harness() {
     scrollTo: window.scrollTo.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
-  const previous = new Map(
-    [...Object.keys(globals)].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-  );
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
 
   const { act } = await import('react');
   const { createRoot } = await import('react-dom/client');
@@ -653,10 +650,7 @@ async function harness() {
       await act(async () => root.unmount());
       client.clear();
       window.happyDOM.abort();
-      for (const [key, descriptor] of previous) {
-        if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-        else Reflect.deleteProperty(globalThis, key);
-      }
+      restoreDomGlobals();
     },
   };
 }

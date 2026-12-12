@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act, useState } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -39,11 +40,7 @@ test('complete multilingual post, deliberate spoiler, exact revision and return 
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
-  const previous = new Map(
-    [...Object.keys(globals), 'fetch'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-  );
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals, { restoreAlso: ['fetch'] });
   const network = mock(async () => {
     throw new Error('Reading composition must not fetch');
   });
@@ -209,10 +206,7 @@ test('complete multilingual post, deliberate spoiler, exact revision and return 
     await act(async () => root.unmount());
     client.clear();
     await window.happyDOM.abort();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });
 

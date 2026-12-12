@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import {
@@ -48,9 +49,7 @@ test('Album draft Cancel preserves mounted assertions; local confirmation keeps 
   ))
     globals[key] = Reflect.get(window, key);
   globals.getComputedStyle = window.getComputedStyle.bind(window);
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
@@ -282,9 +281,6 @@ test('Album draft Cancel preserves mounted assertions; local confirmation keeps 
     await act(async () => root.unmount());
     client.clear();
     await window.happyDOM.close();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

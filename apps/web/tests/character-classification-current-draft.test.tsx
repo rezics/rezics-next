@@ -1,3 +1,4 @@
+import { installWindowGlobals } from './support/dom-globals.ts';
 import { expect, mock, spyOn, test } from 'bun:test';
 import { act, createElement as h } from 'react';
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
@@ -12,13 +13,7 @@ test('classification admits only current draft callbacks before private values o
     'window document navigator HTMLElement HTMLButtonElement HTMLFormElement HTMLInputElement HTMLSelectElement Element Node DocumentFragment Document ShadowRoot MutationObserver ResizeObserver getComputedStyle requestAnimationFrame cancelAnimationFrame matchMedia IS_REACT_ACT_ENVIRONMENT'.split(
       ' ',
     );
-  const saved = new Map(names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
-  for (const name of names)
-    Object.defineProperty(globalThis, name, {
-      configurable: true,
-      writable: true,
-      value: name === 'window' ? window : name === 'IS_REACT_ACT_ENVIRONMENT' ? true : Reflect.get(window, name),
-    });
+  const restoreDomGlobals = installWindowGlobals(window, names);
   const { createRoot } = await import('react-dom/client');
   const { setLocale } = await import('../src/paraglide/runtime.js');
   const { CatalogueCurrentReading, catalogueEditor } = await import('../src/features/catalogue/editor-lifetime');
@@ -183,9 +178,6 @@ test('classification admits only current draft callbacks before private values o
     fieldsSpy.mockRestore();
     pickerSpy.mockRestore();
     await window.happyDOM.abort();
-    for (const [name, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else Reflect.deleteProperty(globalThis, name);
-    }
+    restoreDomGlobals();
   }
 });

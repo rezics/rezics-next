@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
@@ -289,9 +290,7 @@ test('a current visit inspects one fresh exact assertion, retires stale and late
     'cancelAnimationFrame',
   ])
     globals[key] = Reflect.get(window, key);
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
   const { createRoot } = await import('react-dom/client');
   const { waitFor } = await import('@testing-library/dom');
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -506,9 +505,7 @@ test('a current visit inspects one fresh exact assertion, retires stale and late
     client.clear();
     window.happyDOM.abort();
     setLocale(previousLocale, { reload: false });
-    for (const [key, descriptor] of saved)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 });
 

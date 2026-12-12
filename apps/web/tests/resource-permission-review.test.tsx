@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './select-interaction';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act } from 'react';
@@ -20,9 +21,7 @@ Object.assign(globals, {
   requestAnimationFrame: window.requestAnimationFrame.bind(window),
   cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
 });
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, value });
+const restoreDomGlobals = installDomGlobals(globals, { preserveWritability: true });
 const { createRoot } = await import('react-dom/client');
 const { within, userEvent, fireEvent } = await import('storybook/test');
 const { ResourceAccessPage } = await import('../src/accounts/resource-access/page');
@@ -30,8 +29,7 @@ const { findGrantAction } = await import('../src/stories/account/account-access/
 const { m } = await import('../src/paraglide/messages.js');
 afterAll(async () => {
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous)
-    descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+  restoreDomGlobals();
 });
 
 test('permission filtering, review, and confirmation preserve exact native actions and interval values', async () => {

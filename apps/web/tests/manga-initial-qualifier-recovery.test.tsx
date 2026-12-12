@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { chooseSelect, selectTrigger, selectValue } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { act, useState } from 'react';
@@ -42,9 +43,7 @@ test('initial qualifiers reconcile current choices and preserve private holders,
     globals[key] = window[key];
   for (const key of ['getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame'])
     globals[key] = window[key].bind(window);
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { MangaInitialField } = await import('../src/features/catalogue/manga-profile-field');
@@ -331,7 +330,6 @@ test('initial qualifiers reconcile current choices and preserve private holders,
     await act(async () => root.unmount());
     mock.restore();
     await window.happyDOM.close();
-    for (const [key, descriptor] of previous)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
   }
 });

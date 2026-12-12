@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, useState } from 'react';
 import type { CreateResult } from '../src/features/catalogue/create-subject';
@@ -29,9 +30,7 @@ test('specialist language choices preserve stable drafts, focus, corrections and
     getComputedStyle: window.getComputedStyle.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
   const { createRoot } = await import('react-dom/client');
   const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query');
   const { CandidateReaderBoundary } = await import('../src/subject/candidate-lifetime');
@@ -248,9 +247,6 @@ test('specialist language choices preserve stable drafts, focus, corrections and
     client.clear();
     await window.happyDOM.close();
     setLocale(oldLocale, { reload: false });
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

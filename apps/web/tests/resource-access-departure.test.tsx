@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './select-interaction';
 import { afterAll, afterEach, beforeEach, expect, mock, test } from 'bun:test';
 import { act, useLayoutEffect, useState } from 'react';
@@ -22,9 +23,7 @@ const globals = {
   scrollTo: () => {},
   IS_REACT_ACT_ENVIRONMENT: true,
 };
-const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+const restoreDomGlobals = installDomGlobals(globals);
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { createRoot } = await import('react-dom/client');
 const { createMemoryHistory, createRootRoute, createRoute, createRouter, Link, Outlet, RouterProvider } =
@@ -64,10 +63,7 @@ afterEach(async () => {
 afterAll(async () => {
   setLocale(locale, { reload: false });
   await window.happyDOM.close();
-  for (const [key, descriptor] of previous) {
-    if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-    else Reflect.deleteProperty(globalThis, key);
-  }
+  restoreDomGlobals();
 });
 function ioFor(page = structuredClone(snapshot)): AccessIO {
   return {

@@ -1,3 +1,4 @@
+import { installWindowGlobals } from './support/dom-globals.ts';
 import { PageVisitQueryProvider } from './helpers/page-visit';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement } from 'react';
@@ -140,13 +141,7 @@ test('composed Character keeps names, traits, appearances, credits, exact Work/P
     'getComputedStyle',
     'IS_REACT_ACT_ENVIRONMENT',
   ];
-  const prior = keys.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const);
-  for (const key of keys)
-    Object.defineProperty(globalThis, key, {
-      configurable: true,
-      writable: true,
-      value: key === 'window' ? browser : key === 'IS_REACT_ACT_ENVIRONMENT' ? true : browser[key],
-    });
+  const restoreDomGlobals = installWindowGlobals(browser, keys);
   const { createRoot } = await import('react-dom/client');
   const host = document.createElement('main');
   document.body.append(host);
@@ -322,9 +317,6 @@ test('composed Character keeps names, traits, appearances, credits, exact Work/P
     await act(async () => root.unmount());
     client.clear();
     browser.happyDOM.abort();
-    for (const [key, descriptor] of prior) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });

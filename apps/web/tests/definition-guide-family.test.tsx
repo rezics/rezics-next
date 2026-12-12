@@ -1,3 +1,4 @@
+import { installWindowGlobals } from './support/dom-globals.ts';
 import { selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import type { ReactNode } from 'react';
@@ -35,14 +36,7 @@ async function mounted(run: (mountedSurface: Awaited<ReturnType<typeof surface>>
     'getComputedStyle',
     'IS_REACT_ACT_ENVIRONMENT',
   ] as const;
-  const saved = new Map(names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
-  for (const name of names) {
-    Object.defineProperty(globalThis, name, {
-      configurable: true,
-      writable: true,
-      value: name === 'window' ? window : name === 'IS_REACT_ACT_ENVIRONMENT' ? true : window[name],
-    });
-  }
+  const restoreDomGlobals = installWindowGlobals(window, names);
   const current = await surface();
   try {
     await run(current);
@@ -51,10 +45,7 @@ async function mounted(run: (mountedSurface: Awaited<ReturnType<typeof surface>>
     current.client.clear();
     current.restoreLocale();
     await window.happyDOM.abort();
-    for (const [name, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else Reflect.deleteProperty(globalThis, name);
-    }
+    restoreDomGlobals();
   }
 }
 

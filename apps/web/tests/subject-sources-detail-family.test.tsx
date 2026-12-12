@@ -1,3 +1,4 @@
+import { installWindowGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h, type ComponentProps, type ReactNode } from 'react';
 import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from '@tanstack/react-router';
@@ -26,14 +27,7 @@ async function mounted(
     'cancelAnimationFrame',
     'IS_REACT_ACT_ENVIRONMENT',
   ];
-  const saved = new Map(globals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const key of globals) {
-    Object.defineProperty(globalThis, key, {
-      configurable: true,
-      writable: true,
-      value: key === 'window' ? window : key === 'IS_REACT_ACT_ENVIRONMENT' ? true : window[key],
-    });
-  }
+  const restoreDomGlobals = installWindowGlobals(window, globals);
   const { createRoot } = await import('react-dom/client');
   const { ConnectedStory } = await import('../src/stories/support/connected-story');
   const { setLocale } = await import('../src/paraglide/runtime.js');
@@ -70,10 +64,7 @@ async function mounted(
       for (const root of roots) root.unmount();
     });
     await window.happyDOM.abort();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 }
 

@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { chooseSelect } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
@@ -27,9 +28,7 @@ test('Game classification reuses evidence, reviews the changed set, repairs one 
     cancelAnimationFrame: window.cancelAnimationFrame.bind(window),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
-  const saved = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
   const { createRoot } = await import('react-dom/client');
   const { GameClassifications } = await import('../src/features/catalogue/game-profile-fields');
   const { CatalogueCurrentReading } = await import('../src/features/catalogue/editor-lifetime');
@@ -212,8 +211,7 @@ test('Game classification reuses evidence, reviews the changed set, repairs one 
     client.clear();
     await window.happyDOM.abort();
     setLocale(oldLocale, { reload: false });
-    for (const [key, descriptor] of saved)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     mock.restore();
   }
 });

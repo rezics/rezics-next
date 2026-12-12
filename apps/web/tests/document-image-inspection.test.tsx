@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { afterAll, expect, mock, test } from 'bun:test';
 import { act, useState } from 'react';
 import * as start from '../.storybook/react-start';
@@ -46,11 +47,7 @@ test('disclosure, inspection, retry and reader replacement stay in one current i
     IS_REACT_ACT_ENVIRONMENT: true,
     fetch: network as unknown as typeof fetch,
   };
-  const previous = new Map(
-    [...Object.keys(globals), 'fetch'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-  );
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals, { restoreAlso: ['fetch'] });
   window.fetch = globals.fetch;
 
   const { createRoot } = await import('react-dom/client');
@@ -214,9 +211,7 @@ test('disclosure, inspection, retry and reader replacement stay in one current i
   } finally {
     await act(async () => root.unmount());
     host.remove();
-    for (const [key, descriptor] of previous)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     await window.happyDOM.abort();
   }
 });
@@ -251,11 +246,7 @@ test('1, 8 and 32 images mount one selected derivative surface and retain lazy i
     IS_REACT_ACT_ENVIRONMENT: true,
     fetch: network as unknown as typeof fetch,
   };
-  const previous = new Map(
-    [...Object.keys(globals), 'fetch'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-  );
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals2 = installDomGlobals(globals, { restoreAlso: ['fetch'] });
   window.fetch = globals.fetch;
   const { createRoot } = await import('react-dom/client');
   const { default: userEvent } = await import('@testing-library/user-event');
@@ -347,9 +338,7 @@ test('1, 8 and 32 images mount one selected derivative surface and retain lazy i
   } finally {
     await act(async () => root.unmount());
     host.remove();
-    for (const [key, descriptor] of previous)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals2();
     await window.happyDOM.abort();
   }
 });

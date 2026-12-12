@@ -1,3 +1,4 @@
+import { installWindowGlobals } from './support/dom-globals.ts';
 import { selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { act, createElement as h } from 'react';
@@ -12,13 +13,7 @@ test('Character classification confirms only its edited draft and preserves it a
     'window document navigator HTMLElement HTMLButtonElement HTMLFormElement HTMLInputElement HTMLSelectElement Element Node DocumentFragment Document ShadowRoot MutationObserver ResizeObserver getComputedStyle requestAnimationFrame cancelAnimationFrame matchMedia IS_REACT_ACT_ENVIRONMENT'.split(
       ' ',
     );
-  const saved = new Map(names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
-  for (const name of names)
-    Object.defineProperty(globalThis, name, {
-      configurable: true,
-      writable: true,
-      value: name === 'window' ? window : name === 'IS_REACT_ACT_ENVIRONMENT' ? true : Reflect.get(window, name),
-    });
+  const restoreDomGlobals = installWindowGlobals(window, names);
   const { createRoot } = await import('react-dom/client');
   const { setLocale } = await import('../src/paraglide/runtime.js');
   const { CatalogueCurrentReading } = await import('../src/features/catalogue/editor-lifetime');
@@ -203,9 +198,6 @@ test('Character classification confirms only its edited draft and preserves it a
   } finally {
     await act(async () => root.unmount());
     await window.happyDOM.abort();
-    for (const [name, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else Reflect.deleteProperty(globalThis, name);
-    }
+    restoreDomGlobals();
   }
 });

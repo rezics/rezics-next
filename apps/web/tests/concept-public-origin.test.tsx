@@ -1,3 +1,4 @@
+import { installWindowGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, type ReactNode } from 'react';
@@ -104,13 +105,7 @@ const names =
   'window document navigator HTMLElement HTMLButtonElement HTMLInputElement HTMLSelectElement HTMLFormElement Element Node Document DocumentFragment ShadowRoot MutationObserver ResizeObserver getComputedStyle requestAnimationFrame cancelAnimationFrame scrollTo matchMedia IS_REACT_ACT_ENVIRONMENT'.split(
     ' ',
   );
-const saved = new Map(names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
-for (const name of names)
-  Object.defineProperty(globalThis, name, {
-    configurable: true,
-    writable: true,
-    value: name === 'window' ? window : name === 'IS_REACT_ACT_ENVIRONMENT' ? true : Reflect.get(window, name),
-  });
+const restoreDomGlobals = installWindowGlobals(window, names);
 
 const { PageVisitBinding } = await import('../src/subject/page-visit-binding');
 test('production route admits public scope before the original session transport mounts', async () => {
@@ -264,9 +259,7 @@ test('production route admits public scope before the original session transport
     });
     client.clear();
     setLocale(previousLocale, { reload: false });
-    for (const [name, descriptor] of saved)
-      if (descriptor) Object.defineProperty(globalThis, name, descriptor);
-      else Reflect.deleteProperty(globalThis, name);
+    restoreDomGlobals();
     window.close();
   }
 });

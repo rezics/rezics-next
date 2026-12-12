@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { selectTrigger } from './support/select';
 import { expect, mock, test } from 'bun:test';
 import { act, type ComponentProps } from 'react';
@@ -18,9 +19,7 @@ test('Literary removal preserves full rows and stable siblings through Cancel, r
     globals[key] = Reflect.get(window, key);
   for (const key of ['getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame'])
     globals[key] = Reflect.get(window, key).bind(window);
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
   mock.module('cloudflare:workers', () => ({ env: {} }));
   const { createRoot } = await import('react-dom/client');
   const { InitialFacts } = await import('../src/features/catalogue/literary-profile-view');
@@ -142,9 +141,7 @@ test('Literary removal preserves full rows and stable siblings through Cancel, r
   } finally {
     await act(async () => root.unmount());
     window.happyDOM.abort();
-    for (const [key, descriptor] of previous)
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     mock.restore();
   }
 });

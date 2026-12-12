@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import './support/ensure-document.ts';
 import { expect, mock, test } from 'bun:test';
 import { m } from '../src/paraglide/messages.js';
@@ -137,9 +138,7 @@ test('the mounted Entry re-admits an exact return and recovery never revives a r
     fetch: mock(() => Promise.reject(new Error('Manga preparation must use supplied evidence'))),
     IS_REACT_ACT_ENVIRONMENT: true,
   };
-  const previous = new Map(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const [key, value] of Object.entries(globals))
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  const restoreDomGlobals = installDomGlobals(globals);
   const host = browser.document.createElement('div');
   browser.document.body.append(host);
   const root = createRoot(host);
@@ -307,8 +306,7 @@ test('the mounted Entry re-admits an exact return and recovery never revives a r
     expect(globals.fetch).not.toHaveBeenCalled();
   } finally {
     await act(async () => root.unmount());
-    for (const [key, descriptor] of previous)
-      descriptor ? Object.defineProperty(globalThis, key, descriptor) : Reflect.deleteProperty(globalThis, key);
+    restoreDomGlobals();
     await browser.happyDOM.close();
   }
 });

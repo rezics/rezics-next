@@ -1,3 +1,4 @@
+import { installDomGlobals } from './support/dom-globals.ts';
 import { expect, mock, test } from 'bun:test';
 import { act } from 'react';
 import type { CurrentPost, EditFailure } from '../src/threads/actions';
@@ -22,11 +23,7 @@ const globals = {
   matchMedia: window.matchMedia.bind(window),
   IS_REACT_ACT_ENVIRONMENT: true,
 };
-const previous = new Map(
-  [...Object.keys(globals), 'fetch'].map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]),
-);
-for (const [key, value] of Object.entries(globals))
-  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+const restoreDomGlobals = installDomGlobals(globals, { restoreAlso: ['fetch'] });
 
 test('stale editing reviews before replacement, keeps the full correction, and separates unknown outcomes', async () => {
   mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -170,10 +167,7 @@ test('stale editing reviews before replacement, keeps the full correction, and s
     await act(async () => root.unmount());
     client.clear();
     host.remove();
-    for (const [key, descriptor] of previous) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
     mock.restore();
     await window.happyDOM.close();
   }

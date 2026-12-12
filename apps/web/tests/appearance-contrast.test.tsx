@@ -1,3 +1,4 @@
+import { installWindowGlobals } from './support/dom-globals.ts';
 import { expect, test } from 'bun:test';
 
 test('A reader can choose and retain higher contrast in the existing appearance controls', async () => {
@@ -56,11 +57,7 @@ test('A reader can choose and retain higher contrast in the existing appearance 
     'cancelAnimationFrame',
     'IS_REACT_ACT_ENVIRONMENT',
   ];
-  const saved = new Map(globals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
-  for (const key of globals) {
-    const value = key === 'window' ? window : key === 'IS_REACT_ACT_ENVIRONMENT' ? true : window[key];
-    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
-  }
+  const restoreDomGlobals = installWindowGlobals(window, globals);
   const { act } = await import('react');
   const { hydrateRoot } = await import('react-dom/client');
   const { renderToString } = await import('react-dom/server');
@@ -226,9 +223,6 @@ test('A reader can choose and retain higher contrast in the existing appearance 
     if (root) await act(async () => root!.unmount());
     setLocale('en', { reload: false });
     await window.happyDOM.close();
-    for (const [key, descriptor] of saved) {
-      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
-      else Reflect.deleteProperty(globalThis, key);
-    }
+    restoreDomGlobals();
   }
 });
