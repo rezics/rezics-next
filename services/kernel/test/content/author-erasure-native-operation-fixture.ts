@@ -250,7 +250,7 @@ export async function createAuthorErasureFixture(databaseUrl = process.env.DATAB
       for (const post of value.posts)
         for (let revision = 1; revision < revisions; revision++)
           await revise(post, `Private author historical sentinel ${post.id} ${revision}`);
-      for (const post of value.otherPosts) await revise(post, 'Surviving other author revision');
+      for (const post of value.otherPosts) await revise(post, 'Surviving other author revision', other);
       if (withMedia) {
         value.mediaId = await claimMedia(value, value.posts[0]!);
         value.revisionCount++;
