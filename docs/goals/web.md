@@ -75,9 +75,9 @@ UI/documents, Library pages, BFF/media transport and SEO. Follow [public scope](
 [Subject pages](../subject-pages.md), [catalogue editing](../catalogue-editing.md) and [SEO](../seo.md).
 
 Web owns the shared book/column Studio and reader, including the [interactive Book pilot](../../apps/web/src/narrata/README.md).
-Content owns hosted structures, Post revisions, publication and
-large-serial scale, reusing Knowledge structure; Semantic owns Book/Series/Edition bibliography; Commerce owns
-personal Library. [UI](../../packages/ui/README.md) and [document](../../packages/document/README.md) own shared
+Content owns Book structures, manuscript and Post revisions, publication and large-serial scale.
+Semantic owns Book/Series/Edition bibliography. Commerce owns personal Library.
+[UI](../../packages/ui/README.md) and [document](../../packages/document/README.md) own shared
 components. Search owns Search composition and templates; agree named slots and sequence edits in shared features.
 Accounts owns Auth behavior; Content owns media and communities; Semantic owns definitions and Zones. Correct shared
 visual defects as a class while retaining domain differences.

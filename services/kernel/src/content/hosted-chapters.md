@@ -1,8 +1,12 @@
 # Hosted catalogue API
 
-The hosted book profile extends an existing Post in its current home. The Post remains the catalogue identity and
-authority. Commands use ordinary Post owner/container admission and native receipts; they create no resources,
-grants, Subjects or bodies. Columns and individual articles continue to use ordinary Posts without a catalogue.
+To write an original, [create a private manuscript](manuscript.md). Its opening and empty catalogue start
+together in the author's account home. To build a Book around a real Post, call `hosted_catalogue.create`
+with its Thread and Post. The Post stays in its current home under ordinary author and container checks.
+Both openings use the operations below to edit the outline and release chapters. A placement references
+the original text. It never grants rights to that source or copies its contents.
+
+See [storage and retries](manuscript-store.md) and [manuscript media](manuscript-media.md).
 
 ## Authoring and release
 
@@ -54,21 +58,21 @@ Native acceptance covers exact selection/readback, replay, stale-authority reten
 ordinary Kernel composition; source and generated declarations do not replace that evidence.
 
 Each placement supplies `occurrenceId`, nullable `parentId`, zero-based sibling `position`, `title` and `kind`.
-Parts have no target. Chapters supply a target containing `threadId`, `postId`, `revisionId` and lowercase SHA-256
-hex. The occurrence and parent IDs carry the catalogue's route; target identities carry the target Post's route.
+Parts have no target. Chapters pin `revisionId` and lowercase SHA-256 hex in `sha256`. An original uses
+`catalogueId` and `documentId` for a chapter in this same Book. A reused Post uses `threadId` and `postId`
+in its own home. Mixed addresses are invalid. Occurrence and parent IDs carry the catalogue's route.
 A complete replacement has at most 512 occurrences, depth 16 and 256 Unicode characters per title. Empty structures, empty
-parts, duplicate Post selections under distinct occurrences and root-only chapter lists are valid. Chapters cannot
+parts, repeated sources under distinct occurrences and root-only chapter lists are valid. Chapters cannot
 parent children. Duplicate IDs, cycles, missing parents and noncontiguous sibling positions are invalid requests.
 
 Revise replaces the complete tree and retains immutable history. Occurrence identity permanently fixes the kind
-and canonical default target Post, even after removal; moves, titles, sibling order and exact revision selections may change. Target
-attachment validation uses exact native `readPostMetadata`, followed by its retained original source observation
-and prepared ancestry/current Access check. Create, revise and publish compare thread, Post, revision, stored
-SHA-256, author and licence without loading revision bodies, even when selecting an old revision. Each distinct
-thread/Post/revision/digest is completed sequentially; identical duplicate placements share that check. Erasure,
+and default source, even after removal. Authors can change its position, title and selected revision.
+Each attachment must pass the source's retained metadata check, including exact Book ownership or the Post's
+ancestry and current Access. Create, revise and publish compare source, revision, stored digest, author and
+licence without loading bodies. Identical placements share one check per exact target. Erasure,
 concealment, a changed observation or any identity mismatch returns the existing not-found error. A failed command
-rolls back its own changes and never erases the independently saved target Post. Metadata admits attachment
-identity; it does not prove reader bytes. Exact body resolution retains full-document fetch and digest verification.
+rolls back its own changes and preserves the independently saved revision. Reader resolution fetches the
+full document and verifies its digest.
 
 Decision: SQL observer evidence assigns only the captured half-open interval around a nested native revision to that
 revision; the enclosing attachment proof still checks metadata probes before and after it.
@@ -90,8 +94,9 @@ and missing ancestors, then assigns dense sibling positions and preorder; the di
 
 Decision: hosted structure create/revise/root append/direct publish, point insertion and chapter-target update first
 run `preflightCommandReceipt` with the original kind, key, digest, principal, partition and deadline under
-`hostedPostAuthorization`. Current Post authorship/container visibility/participation, authority-anchor and
-authoritative-time `post:revise` admission still precede receipt lookup. An authorized exact hit returns the stored
+`hostedCatalogueAuthorization`. Current author, account and opening checks precede receipt lookup.
+Post-backed catalogues also require container participation where applicable and current `post:revise`.
+An authorized exact hit returns the stored
 response and command position without reading a mutable release selection or probing attached sources. A miss runs
 the full preparation: direct publish reads its expected immutable structure/selected rows, and each changed exact
 target is checked with native metadata and its retained original observation outside the write transaction. The
@@ -106,7 +111,7 @@ selection and foreign attachment admission finish. Receipt preflight remains bef
 authorization and final source eligibility remain current under the original request deadline.
 
 Decision: bulk and point catalogue mutations complete exact chapter attachment admission before minting final
-attempt-bound Post authorization evidence. Keep the absolute request deadline, Access evidence TTL, receipt replay
+attempt-bound opening authorization evidence. Keep the absolute request deadline, Access evidence TTL, receipt replay
 order, and transactional authority/container checks unchanged.
 
 ## Chapter body languages
@@ -192,7 +197,7 @@ its returned head. Root append uses the same ordered owner. Larger input uses bo
 than a technical draft conversion surface. The mutable draft manifest writer, fallback reader and conversion API
 are retired after their callers move; existing development data is handled by one-time maintenance rather than
 a permanent second runtime. Immutable publication selections retain their exact snapshot and current-disclosure
-semantics. Occurrence kind and canonical default Post identities stay permanent across full replacement.
+semantics. A full replacement preserves occurrence kinds and their canonical source identities.
 
 Bounded direct publication initializes an immutable ordered candidate selection in that same engine. It retains
 the public TOC, exact body revisions and native read authority as its own domain; it does not publish a mutable
@@ -202,7 +207,7 @@ conversion control. Larger complete releases keep the ordinary bounded preparati
 ## Ordered selection model
 
 Book uses the [shared versioned ordered forest](../../../../docs/knowledge-workspaces.md#shared-versioned-outline-primitive)
-with its own placement values, permanent occurrence identities, Post authority and immutable publication selections.
+with its own placement values, permanent occurrence identities, source authority and immutable publication selections.
 Knowledge's notebook/document schema and sharing scope do not become Book storage or permission sources. Parts
 may parent children; chapters cannot. A title, placement or exact body-revision change keeps its logical occurrence.
 
@@ -285,7 +290,7 @@ A point operation never needs a complete manifest write or validation pass.
 
 Every selected target also passes Content's current exact-revision disclosure policy at metadata and body reads; a
 hard restriction defeats Book membership and source consent. This section continues to own Book-scoped consent only
-for a genuinely private source. See [Content's Post revision access decision](README.md#native-post-history-selection).
+for a private Post. See [Content's Post revision access decision](README.md#native-post-history-selection).
 
 [`validateHostedChapterAttachments`](hosted-chapters-attachments.ts) proves attachment identity/read admission,
 not public Post eligibility. [`resolveHostedOccurrenceMetadata`](hosted-chapters-reads.ts) and exact body opening
@@ -293,14 +298,14 @@ separately run current target disclosure. Selecting a manifest neither globally 
 grants. Ordinary direct Post, other Books and unselected revisions stay on their current Access path.
 
 Decision: Content-owned **exact Book-scoped source consent** may make only one selected revision of a private
-opening, including that opening's draft Thread wrapper, readable under proved published membership. Consent binds catalogue, thread, post, revision and digest, issued under
+Post opening, including its draft Thread wrapper, readable through a proved release. Consent binds catalogue, thread, post, revision and digest, issued under
 source `post:revise` and container admission. Book proves activated or retained publication membership, then Content
 verifies the scoped consent and current native ancestry, Board, Realm, takedown, erasure and incarnation gates.
 Reuse Content and Access mechanisms; do not add a parallel permission engine or a client-supplied bearer grant.
 Already-public targets keep the installed Access [public eligibility](../access/public-eligibility.ts) seam as the
-baseline and need no consent row. A private/unpublished catalogue still leaves A selected and returns a private
-author-visible refusal; publish that catalogue Post explicitly before retry. A private opening without consent
-refuses the same way; after consent, the selected revision is Book-readable while the direct Post/Thread URL,
+baseline and need no consent row. If the opening is private, activation refuses the change and leaves the
+previous release selected. Publish the opening explicitly before retrying. A reused private Post opening
+requires separate consent. Once granted, the selected revision is readable in the Book while the direct Post URL,
 other Books and unselected revisions remain unchanged. Use a new key after deliberate re-review.
 Direct publication retains explicit reference-selection behavior: an inaccessible
 selected target remains neutral unavailable to that reader, with no private title, target metadata or body.
@@ -668,8 +673,8 @@ is required before release and remains unverified here; ordinary acceptance runs
 
 ## Bounded root append
 
-`appendRootChapter` inserts one stable chapter into the canonical ordered draft at the root end. It uses ordinary
-Post edit authority, the expected draft head, native receipt replay and the same point/index writer as insertion.
+`appendRootChapter` inserts one stable chapter into the canonical ordered draft at the root end. It uses current
+opening edit authority, the expected draft head, native receipt replay and the same point writer as insertion.
 It never changes the public selection or copies prior chapters. Later publication explicitly chooses the exact
 chapter revision and language alternatives. Indexed sibling, preorder and chapter changes follow the selected
 paths; the total draft and release size has no direct-request ceiling. Existing development append streams belong

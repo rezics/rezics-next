@@ -45,18 +45,21 @@ hydration release their reads before opening the next owner phase.
 
 ## Hosted book profile of Studio
 
-Studio uses ordinary Post drafts, ownership, immutable body revisions, preview and publication. A hosted book
-adds one catalogue at an existing Post identity, in that Post's home; `post:revise` on that Post controls structure
-editing and release. Columns and individual articles need no catalogue. No Subject, edition benefit, separate
-editor, scheduler or global grant is created. Bibliographic associations remain with Semantic.
+An author starts an original Book by saving a [private manuscript](manuscript.md). The opening and empty
+outline are created together on the author's account route. A chapter save has its own revision history.
+It needs no community or posting permit. A writer who wants to collect existing Posts can instead start
+a catalogue at a Post they can revise. That source keeps its own author, visibility and container policy.
+An ordinary article or column needs no catalogue. Semantic owns bibliographic associations.
 
-`hosted-chapters` owns immutable structure revisions and release manifests. Ordered structures use bounded native
-operations; the 512-placement direct-request limit is not a total structure or release ceiling. Depth remains 16. Parts may be empty; a root-only list is a tree. Caller-supplied occurrence
-UUIDs identify placements permanently, including across moves and removals. Distinct occurrences may select the
-same Post. An occurrence cannot change kind or canonical default target Post; chapter revision/digest selections may change in a
-new structure revision. Sibling positions are dense zero-based integers; the stored preorder supplies navigation.
-Replacing the structure requires its exact head revision. Commands use native receipts and reauthorize retries;
-an attachment failure rolls back only the structure command, never the independently saved Post.
+[Hosted chapters](hosted-chapters.md) owns the shared outline and release operations. Parts can be empty.
+A list at the root is a tree. The maximum depth is 16. One direct request accepts up to 512 placements.
+Authors can build larger outlines with bounded edits. A permanent occurrence ID identifies each placement
+through moves and removals. Multiple occurrences may share a source. An occurrence keeps its kind and
+default source document or Post. A new structure revision may select a different revision of that source.
+Sibling positions are dense and zero-based. Stored preorder supplies navigation.
+
+Outline writes compare the current structure revision. Retrying a command rechecks authorization before
+returning its receipt. A failed placement leaves an independently saved manuscript or Post intact.
 
 Release selects an ancestor-closed subset of a specific current structure and compares the previous publication
 ID, atomically appending a frozen manifest and advancing its public pointer. Unselected placements are absent.
@@ -77,33 +80,20 @@ native eligibility and benefit decisions. Activation captures per-home authority
 pages at most 20 distinct targets, then locks only proved dependency homes for the final pointer CAS. It never
 rebuilds the candidate, reads target bodies or expands retained-root cleanup. Current reader checks remain separate.
 
-The mounted `/v1/hostedCatalogues` operations create and revise structures, append a root chapter, publish, read
-metadata, page children and resolve an occurrence at an explicit structure or publication revision.
-`GET /v1/subjects/{id}/hostedCatalogues`
-(`hosted_catalogue.for_subject`) lists current public publications for an existing Subject from indexed
-`subject_thread` candidates and same-route published catalogue-post subject references. Empty publications
-leave that page; historical exact reads stay on resolve and still obey current Access. Omitted read revision selects the current release;
-`kind=structure` selects the current draft head for Studio resume. An explicit `revisionId` pins either kind;
-an accompanying kind must match. Private structure revisions additionally require current `post:revise`. Every read retains and finally rechecks
-the ordinary catalogue Post disclosure. Chapter rows and bytes additionally retain the exact target Post read,
-including Board, Realm, ancestry, erasure and revision disclosure. Unavailable chapter slots expose occurrence,
-parent, order and kind only; their title, target, digest and attribution are withheld. Available resolution delivers
-canonical Document bytes, SHA-256, original Post author and licence. No bodies are copied into hosted storage.
+Use [the catalogue API](hosted-chapters.md#reading) to select the current release, read an older release
+or open the draft with current edit authority. A reader needs current access to the opening and the exact
+selected chapter. An unavailable chapter exposes only its occurrence, parent, order and kind. An available
+chapter resolves to canonical Document bytes, SHA-256, original author and licence. Placements store references.
 
-Decision: books and columns share ordinary Post ownership; the book profile adds immutable placements and release
-snapshots. A release never globally publishes a target Post; Book-scoped exact source consent is the hosted-chapters
-contract. Source-side persistence is the native `revision-disclosure` primitive mounted at
-`POST /v1/posts/{id}:issueRevisionDisclosure` and `POST /v1/posts/{id}:revokeRevisionDisclosure`: one exact private
-opening revision, indexed full-key lookup, bounded source erasure locator, and explicit revoke. Catalogue ownership
-and a path UUID alone do not admit. Public eligibility stays independent. Fewest tests: private draft issue/reuse/revoke,
-unauthorized and mismatch refusal, unchanged direct Post visibility, native HTTP author issue/replay, unauthorized
-source and mismatch refusal, exact Book point read after consent, revoke/replay and immediate Book read denial.
+[Subject discovery](hosted-catalogue-subject.md) lists Books with a visible opening and a nonempty current
+release. It uses the original opening's references for a manuscript and the Post and Thread associations for
+a Post catalogue. Content rechecks the exact release and current disclosure when Library resumes reading.
+A withdrawn listing never substitutes another edition or chapter for a saved address.
 
-Decision: `hosted_catalogue.for_subject` lists current public publications for an existing Subject from indexed
-`subject_thread` rows and same-route published catalogue-post subject references. Empty publications leave that
-page. Content's hosted-reading adapter validates exact publication selections for Library and rechecks current
-Access on resume. Historical exact reads stay on resolve. Fewest tests: current discovery SQL/page bounds,
-position bounds, withheld resume keeping the saved address.
+A source author can [allow or revoke reuse](hosted-chapters.md#private-to-public-boundary) of an exact
+private Post revision in one Book. The Book's author cannot grant this by placing a reference. Public Posts
+retain ordinary eligibility. A private manuscript chapter belongs to one Book and requires exact membership
+in a released outline for public reading.
 
 Children and directional chapter navigation inspect at most 20 raw occurrences per page. Continuations bind the
 catalogue, selected revision, parent/direction, original frontier and actor; sparse results never refill or lose

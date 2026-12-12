@@ -76,7 +76,7 @@ can move ahead of the cursor. Restart inventory to refresh the newest entries.
 
 ## Cost
 
-These bounds include the private HTTP selection. The [manuscript store](manuscripts.md) owns the native
+These bounds include the private HTTP selection. The [manuscript store](manuscript-store.md) owns the native
 command transaction, authorization, media claims and receipt checks.
 
 ### Create a Book
