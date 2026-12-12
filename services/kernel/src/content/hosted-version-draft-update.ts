@@ -1,6 +1,7 @@
 import type { AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { RevisionPreconditionError } from './commands.ts';
+import { hostedCatalogue } from './hosted-chapters-store.ts';
 import {
   InvalidHostedStructureError,
   type HostedChapterTarget,
@@ -89,6 +90,10 @@ export async function commitHostedVersionDraftUpdate(
   write: HostedVersionDraftUpdateWrite,
 ): Promise<HostedVersionSnapshot> {
   try {
+    // An older outline may predate the occurrence. Only the current draft can establish an invalid anchor.
+    const current = await hostedCatalogue(client, catalogueId);
+    if (current?.head_revision_id !== write.expectedRevisionId) throw new RevisionPreconditionError();
+
     const descriptor = await resolveHostedVersionRevision(client, catalogueId, write.expectedRevisionId);
     if (
       descriptor.kind !== 'ordered' ||

@@ -43,8 +43,9 @@ test('A novelist saves, pins and replaces a chapter without forum policies, Post
         await f.request('PUT', draft, c, { ifMatch, key, status: 422 });
         await f.request('PUT', draft, c, { ifMatch, status: 412 });
 
-        // A stale outline editor fails independently. The author can reopen B, inspect A and repin on the live head.
+        // The previous outline predates the chapter. A missing occurrence on the live outline is a different error.
         await book.pin(structure.revisionId, occurrenceId, targetB, { status: 412 });
+        await book.pin(appended.revisionId, f.id(), targetB, { status: 400 });
         const nextValidator = await book.head(targetB, b);
         const drafts = await f.get<ManuscriptPage>(`${book.privatePath}/documents`);
         expect(drafts.items).toEqual([expect.objectContaining({ ...targetB, title: b.title })]);
