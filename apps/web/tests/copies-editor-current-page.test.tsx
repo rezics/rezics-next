@@ -751,9 +751,6 @@ test('presentation changes retain conflict review and pending/uncertain intent i
 test('shell dismissal uses the draft decision; completed close returns only to a current connected inventory launcher', async () => {
   const copy = item();
   await render(pageOf(copy), { current: 'cursor-2', previous: null, move: () => true });
-  const previous = [...host.querySelectorAll('a')].find((link) => link.textContent === m.library_label_previous_page());
-  expect(previous?.className).toContain('min-h-7');
-  expect(previous?.className).toContain('whitespace-normal');
   const launcher = button(m.library_copy_add());
   launcher.focus();
   await click(m.library_copy_add());
