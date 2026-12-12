@@ -32,6 +32,7 @@ export const Reader: Story = {
     const main = await directory(canvasElement);
     await expect(main.queryByRole('link', { name: m.prq_title() })).toBeNull();
     await expect(main.queryByRole('link', { name: m.ctxw_title() })).toBeNull();
+    await expect(main.queryByRole('link', { name: m.rwfollowdesk_title() })).toBeNull();
     await expect(main.getByRole('link', { name: m.search_heading() })).toHaveAttribute(
       'href',
       `/${getLocale()}/catalogue#search`,
@@ -46,6 +47,10 @@ export const Contributor: Story = {
     await expect(await main.findByRole('link', { name: m.ctxw_title() })).toHaveAttribute(
       'href',
       `/${getLocale()}/my/contexts`,
+    );
+    await expect(main.getByRole('link', { name: m.rwfollowdesk_title() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/library/following?kind=subject`,
     );
   },
 };

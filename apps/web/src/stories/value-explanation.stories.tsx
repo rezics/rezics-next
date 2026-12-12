@@ -54,12 +54,29 @@ export const Selected: Story = {
     evidence.focus();
     expect(evidence).toHaveFocus();
     await expect(canvas.getByText(m.value_change_unavailable())).toBeVisible();
+    expect(canvas.queryByRole('link', { name: m.rwhistref_link({ revision: '2' }) })).toBeNull();
     const navigation = within(canvas.getByRole('navigation', { name: m.value_why() }));
     expect(navigation.getByRole('link', { name: m.changes_title() })).toHaveAttribute(
       'href',
       expect.stringContaining('/changes'),
     );
     expect(navigation.queryByRole('button')).toBeNull();
+  },
+};
+export const RecordedRevision: Story = {
+  args: { scenario: 'recorded' },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const change = within(await canvas.findByRole('region', { name: m.value_change() }));
+    const revision = change.getByRole('link', { name: m.rwhistref_link({ revision: '2' }) });
+    const nav = within(canvas.getByRole('navigation', { name: m.value_why() }));
+    const history = nav.getByRole('link', { name: m.changes_title() });
+    expect(history.getAttribute('href')).toMatch(/\/changes$/);
+    await expect(revision).toHaveAttribute('href', `${history.getAttribute('href')}?revision=2`);
+    revision.focus();
+    await expect(revision).toHaveFocus();
+    await userEvent.tab();
+    await expect(nav.getByRole('link', { name: m.changes_current() })).toHaveFocus();
   },
 };
 export const ContinueReview: Story = {

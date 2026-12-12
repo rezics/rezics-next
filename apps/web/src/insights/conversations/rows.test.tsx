@@ -138,6 +138,45 @@ test('empty filters reset to All with focus, and a new selection starts unfilter
   }
 });
 
+test('publication windows cross-filter replies, keep undated entries separate and never date a reply', async () => {
+  const view = setup();
+  const choose = (value: string) =>
+    act(async () => {
+      fireEvent.change(view.ui.getByRole('combobox', { name: m.rwcreatedate_filter() }), { target: { value } });
+    });
+  try {
+    await view.render({
+      ...page,
+      items: [
+        { ...exact, publishedAt: '2026-12-04T23:59:59Z' },
+        { ...minimum, publishedAt: '2026-12-05T00:00:00Z' },
+        { ...zero, publishedAt: '2026-12-11T23:59:59Z' },
+        { ...uncertain, publishedAt: '2026-12-12T00:00:00Z' },
+        withheld,
+      ],
+    });
+    await choose('current7');
+    expect(view.ids()).toEqual([minimum.id, zero.id]);
+    await view.select(m.rwreplies_zero());
+    expect(view.ids()).toEqual([zero.id]);
+    await choose('previous7');
+    expect(view.ids()).toEqual([]);
+    await view.select(m.rwreplies_all());
+    expect(view.ids()).toEqual([exact.id]);
+    await choose('current28');
+    expect(view.ids()).toEqual([exact.id, minimum.id, zero.id]);
+    await choose('undated');
+    expect(view.ids()).toEqual([withheld.id]);
+    await choose('previous28');
+    expect(view.ids()).toEqual([]);
+    await view.select(m.rwreplies_reset());
+    expect(view.ids()).toEqual([exact.id, minimum.id, zero.id, uncertain.id, withheld.id]);
+    expect(view.opened).toEqual([]);
+  } finally {
+    await view.cleanup();
+  }
+});
+
 test('Back targets the exact same-title review after remount and a retired visit cannot navigate', async () => {
   const view = setup();
   try {
@@ -150,6 +189,7 @@ test('Back targets the exact same-title review after remount and a retired visit
     try {
       await view.render({ ...page, items: [minimum, exact] });
       expect(document.activeElement).toBe(view.links()[0]!);
+      expect(view.button(m.rwreplies_with()).getAttribute('aria-pressed')).toBe('true');
     } finally {
       arrival?.dispose();
     }

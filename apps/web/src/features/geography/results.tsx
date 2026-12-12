@@ -43,6 +43,7 @@ type ResultListProps = {
   busy: boolean;
   nearby: boolean;
   selected: GeoRow | undefined;
+  selectionMissing: boolean;
   zone: string | undefined;
   cursors: readonly string[];
   port: GeoReaderPort;
@@ -64,6 +65,7 @@ export function GeoResultList({
   busy,
   nearby,
   selected,
+  selectionMissing,
   zone,
   cursors,
   port,
@@ -109,6 +111,11 @@ export function GeoResultList({
           {[m.rw_geography_updating({}, localized), applied?.q, applied?.layer && layerLabel(applied.layer, locale)]
             .filter(Boolean)
             .join(' · ')}
+        </p>
+      )}
+      {selectionMissing && (
+        <p role="status" className="py-2 text-sm text-muted-foreground">
+          {m.rwgeoarea_missing({}, localized)}
         </p>
       )}
       <div className="sr-only" role="status">
@@ -245,7 +252,7 @@ function GeographyDetails({
   const directions = point ? new URL('https://www.openstreetmap.org/directions') : undefined;
   if (directions && point) directions.searchParams.set('to', `${point[1]},${point[0]}`);
   return (
-    <div className="space-y-3 px-2 py-3 text-sm wrap-anywhere">
+    <div role="group" aria-label={row.label} className="space-y-3 px-2 py-3 text-sm wrap-anywhere">
       <div className="flex flex-wrap items-center gap-2">
         {zone ? (
           <a
@@ -352,14 +359,18 @@ function GeographyDetails({
         </div>
       ) : null}
       {details?.sources.length ? (
-        <NativeDisclosure label={m.geography_sources({}, localized)}>
+        <NativeDisclosure label={m.rwgeoarea_sources({ place: row.label }, localized)}>
           <ul className="space-y-1">
             {details.sources.map((source) => {
               const href = externalGeoHref(source.href);
               return (
                 <li key={`${source.label}:${href ?? ''}`}>
                   {href ? (
-                    <a className="underline underline-offset-4" href={href} rel="noreferrer">
+                    <a
+                      className="inline-block min-h-10 max-w-full content-center underline underline-offset-4"
+                      href={href}
+                      rel="noreferrer"
+                    >
                       {source.label}
                     </a>
                   ) : (

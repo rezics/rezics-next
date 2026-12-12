@@ -1,6 +1,6 @@
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { Link } from '@tanstack/react-router';
-import { ArrowLeft, ChevronRight, RefreshCw } from 'lucide-react';
+import { Link, useRouter } from '@tanstack/react-router';
+import { ArrowLeft, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import type { MouseEvent } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
@@ -9,10 +9,12 @@ import { WorkspaceSectionButton } from '../../shell/workspace-section';
 import { InsightsRail } from '../navigation';
 import { useInsightReadFocus } from '../read-focus';
 import type { ConversationKind, Observation, Result } from './contract';
+import { conversationFrontier } from './frontier';
 import { ConversationRows } from './rows';
 
 type Props = {
   owner: string;
+  pagingScope?: string;
   kind: ConversationKind;
   result: Result | null;
   busy: boolean;
@@ -45,18 +47,74 @@ function KindLinks({ kind }: { kind: ConversationKind }) {
   );
 }
 
-function PageLinks({ page }: { page: Observation }) {
+function PageLinks({ page, owner }: { page: Observation; owner: { scope: string | undefined; current: () => boolean } }) {
+  const router = useRouter();
   const { kind, cursor } = page.selection;
   if (!cursor && !page.next) return null;
+  const entry = router.state.location.state.__TSR_key;
+  const frontier =
+    owner.scope && entry && entry === router.history.location.state.__TSR_key
+      ? conversationFrontier(router.history, owner.scope, cursor, page.next)
+      : undefined;
+  const previous = frontier?.previous;
+
+  function guard(event: MouseEvent<HTMLAnchorElement>) {
+    if (!owner.current() || entry !== router.history.location.state.__TSR_key) event.preventDefault();
+  }
+
+  function move(event: MouseEvent<HTMLAnchorElement>, direction: 'previous' | 'next') {
+    guard(event);
+    const link = event.currentTarget;
+    const href = link.getAttribute('href');
+    if (
+      !href ||
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.shiftKey ||
+      (link.target && link.target !== '_self') ||
+      link.hasAttribute('download')
+    )
+      return;
+    const stop = frontier?.track(direction, href);
+    if (!stop) return;
+    event.preventDefault();
+    void router.navigate({ href }).finally(stop);
+  }
+
   return (
-    <nav className="flex flex-wrap items-center justify-between gap-2 border-t pt-3" aria-label={m.rwcreatorreply_pages()}>
+    <nav className="flex flex-wrap items-center gap-2 border-t pt-3" aria-label={m.rwcreatorreply_pages()}>
+      {previous !== undefined && (
+        <Link
+          to={path}
+          search={previous === null ? { kind } : { kind, cursor: previous }}
+          preload={false}
+          className={outline}
+          onClick={(event) => move(event, 'previous')}
+          onAuxClick={guard}
+          onContextMenu={guard}
+        >
+          <ChevronLeft aria-hidden className="size-4 rtl:rotate-180" />
+          {m.rwauthorfrontier_previous()}
+        </Link>
+      )}
       {cursor && (
-        <Link to={path} search={{ kind }} preload={false} className={quiet}>
+        <Link to={path} search={{ kind }} preload={false} className={quiet} onClick={guard}>
           {m.board_directory_restart()}
         </Link>
       )}
       {page.next && (
-        <Link to={path} search={{ kind, cursor: page.next }} preload={false} className={outline + ' ms-auto'}>
+        <Link
+          to={path}
+          search={{ kind, cursor: page.next }}
+          preload={false}
+          className={outline + ' ms-auto'}
+          onClick={(event) => move(event, 'next')}
+          onAuxClick={guard}
+          onContextMenu={guard}
+        >
           {m.threads_next_page()}
           <ChevronRight aria-hidden className="size-4 rtl:rotate-180" />
         </Link>
@@ -72,7 +130,7 @@ function conversationHref(page: Observation) {
   return path + '?' + search;
 }
 
-export function ConversationView({ result, kind, owner, current, busy, replaced, onRead }: Props) {
+export function ConversationView({ result, kind, owner, pagingScope, current, busy, replaced, onRead }: Props) {
   const page = result?.kind === 'ready' ? result : undefined;
   const { titleRef, remember } = useInsightReadFocus(busy, result);
   function read(event: MouseEvent<HTMLButtonElement>) {
@@ -142,7 +200,7 @@ export function ConversationView({ result, kind, owner, current, busy, replaced,
                   : m.rwcreatorreply_empty_reviews()}
             </p>
           )}
-          <PageLinks page={page} />
+          <PageLinks page={page} owner={{ scope: pagingScope, current }} />
         </>
       )}
       {result && result.kind !== 'ready' && (
