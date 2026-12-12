@@ -5,6 +5,7 @@ import { localizedFormattingLabels } from './formatting-labels';
 import { useEditorPreferences } from './preferences';
 import { useEditorImagePresentation } from './media-presentation';
 import { localizedMediaLabels } from './media-labels';
+import { PreviewImages } from './preview-images';
 import { useMemo } from 'react';
 import { localizedEditorEmojiPicker } from './emoji-picker-labels';
 
@@ -17,22 +18,24 @@ export function PreferredRichTextEditor(props: RichTextEditorProps) {
     [media.visitKey, props.mediaVisitKey],
   );
   return (
-    <RichTextEditor
-      {...props}
-      {...preferences}
-      renderImage={props.renderImage ?? media.renderImage}
-      mediaVisitKey={mediaVisitKey}
-      preset={props.preset ?? (props.compact ? 'compact' : 'writing')}
-      labels={{
-        ...localizedBehaviorLabels(),
-        ...localizedFormattingLabels(),
-        ...localizedMediaLabels(),
-        ...props.labels,
-      }}
-      preferencesLabels={localizedEditorPreferences()}
-      workbenchLabels={localizedEditorWorkbench()}
-      emojiPicker={props.emojiPicker ?? localizedEditorEmojiPicker()}
-      tableLabels={localizedTableLabels()}
-    />
+    <PreviewImages.Provider value={(id) => media.images?.get(id) ?? null}>
+      <RichTextEditor
+        {...props}
+        {...preferences}
+        renderImage={props.renderImage ?? media.renderImage}
+        mediaVisitKey={mediaVisitKey}
+        preset={props.preset ?? (props.compact ? 'compact' : 'writing')}
+        labels={{
+          ...localizedBehaviorLabels(),
+          ...localizedFormattingLabels(),
+          ...localizedMediaLabels(),
+          ...props.labels,
+        }}
+        preferencesLabels={localizedEditorPreferences()}
+        workbenchLabels={localizedEditorWorkbench()}
+        emojiPicker={props.emojiPicker ?? localizedEditorEmojiPicker()}
+        tableLabels={localizedTableLabels()}
+      />
+    </PreviewImages.Provider>
   );
 }

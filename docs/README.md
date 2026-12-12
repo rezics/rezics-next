@@ -36,6 +36,10 @@ hundreds of replies. A reader opens one critique directly, reads its parent for 
 later returns to that part of the thread. The feed helps them find the conversation. The thread keeps
 the exchange understandable as new replies arrive.
 
+**Share a ranking.** A writer adds a [tier list](../apps/web/src/threads/subject-boards/README.md) to a Post.
+They choose characters from a game, give two forms of a character different pictures, and move them between
+tiers. A reader can rank the same cast in a reply, compare their placements or save a blank template for later.
+
 **Run a community.** The workshop has a **Realm**, a community with its own home, membership, and
 rules. Organizers decide who may join. Moderators review reports and handle appeals. Following the
 workshop alone gives no access to members-only discussions. The organizer can open the workshop

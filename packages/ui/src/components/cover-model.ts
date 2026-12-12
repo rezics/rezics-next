@@ -281,3 +281,13 @@ export function thumbhashImage(hash: string): string | null {
   decoded.set(hash, url);
   return url;
 }
+
+/** The preview frame is independent of catalogue page and list geometry. */
+export function previewArtworkDefaults(types: readonly string[], square = false) {
+  const has = (...ids: string[]) => ids.some((id) => types.includes(id));
+  if (keepsTop(types)) return { role: 'avatar', ratio: '1:1' } as const;
+  if (has('schema:Organization', 'wd:Q43229')) return { role: 'logo', ratio: '1:1' } as const;
+  if (has('schema:MusicAlbum', 'wd:Q482994')) return { role: 'cover', ratio: '1:1' } as const;
+  if (square && has('schema:VideoGame', 'wd:Q7889')) return { role: 'icon', ratio: '1:1' } as const;
+  return { role: 'cover', ratio: defaultCoverRatio } as const;
+}

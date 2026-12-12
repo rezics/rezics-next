@@ -175,6 +175,13 @@ that definition owns payload validation. The document contract does not load
 component code. REZICS service resource references and authorization remain
 application responsibilities.
 
+The installed [Subject and board definitions](src/subject-boards.ts) admit `rezics.subject` version `1` in
+an inline component and `rezics.board` version `1` in a block. Both use closed data with bounded labels, numeric
+crop parameters and opaque UUIDs. Only the local upload field participates in Post attachment selection. Each of
+up to 200 board items has a unique occurrence key. A Subject can repeat. Cell -1 is the pool. The remaining
+cells use zero-based row-major order, with a single destination in rankings. Tiers have up to 20 rows. Matrices
+and grids have up to 20 rows and 10 columns. Other definition versions remain opaque.
+
 `fromMarkdown` imports CommonMark through `prosemirror-markdown`, with the
 existing Reddit-style `>!spoiler!<` spelling mapped to a `spoiler` mark and
 `[^label]` references paired with `[^label]:` definitions. Definitions are

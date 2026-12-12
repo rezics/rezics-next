@@ -268,6 +268,15 @@ The cover area always renders. `Cover` reserves its box from the frame ratio bef
 | Withheld for suitability        | The image blurred behind a short label and a reveal control, per the viewer's settings |
 | Taken down, or no right to show | The typographic placeholder, exactly as if there were no image                         |
 
+### Inline Subject previews
+
+`Cover` accepts `inline` to keep the frame inside phrasing content and `crop` for a particular use's fitting,
+position, zoom percentage and rendered pixel width. [Post previews](../../apps/web/src/threads/subject-boards/README.md)
+use `previewArtworkDefaults` on the current structural types. People and characters prefer square portraits,
+organizations square logos and albums square covers. Games use covers unless a square frame favors the icon.
+Other types start with the normal cover geometry. These choices do not change the catalogue frame.
+[Artwork selection](../../services/kernel/src/semantic/README.md) owns the supplied images.
+
 ### Frame ratios
 
 Every kind defaults to the same portrait frame, **5:7** (width:height): books, editions, manga, anime,

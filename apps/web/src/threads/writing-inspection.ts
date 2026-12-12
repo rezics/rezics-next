@@ -1,3 +1,4 @@
+import { previewUploads } from '@rezics/document';
 import {
   checkDocument,
   documentText,
@@ -255,6 +256,12 @@ export function projectWriting(candidate: unknown, title: string | null, facts: 
       }
       if (work.topLevel) top = entry;
       if (node.type === 'heading') heading = entry;
+    }
+    for (const src of previewUploads(node)) {
+      if (attachmentNodes.has(src) || typeof node.attrs?.id !== 'string') continue;
+      attachmentNodes.set(src, node.attrs.id);
+      images++;
+      if (images === replyImageLimit + 1) firstExcessImage = node.attrs.id;
     }
     if (node.type === 'image') {
       images++;

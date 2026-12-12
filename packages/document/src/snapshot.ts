@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { boardDefinition, subjectDefinition, subjectExtension, previewUploads } from './subject-boards.ts';
 import canonicalize from 'canonicalize';
 import { Fragment, type Node as ProseMirrorNode } from 'prosemirror-model';
 import { TableMap } from 'prosemirror-tables';
@@ -111,6 +112,12 @@ function plainContainer(value: unknown): value is Record<string, unknown> {
 function blockIds(block: DocumentNode): string[] | null {
   const ids: string[] = [];
   const visit = (node: DocumentNode): boolean => {
+    if (
+      (node.attrs?.definition === boardDefinition || node.attrs?.definition === subjectDefinition) &&
+      node.attrs.version === '1' &&
+      !subjectExtension(node)
+    )
+      return false;
     if (identifiableNodeNames.has(node.type)) {
       const id = node.attrs?.id;
       if (typeof id !== 'string' || !id) return false;
@@ -222,6 +229,7 @@ export function documentPhotoAlts(doc: DocumentNode, revealSpoilers: boolean): M
   while (pending.length) {
     const node = pending.pop()!;
     if (!revealSpoilers && concealedForPreview(node)) continue;
+    for (const media of previewUploads(node)) if (!photos.has(media)) photos.set(media, '');
     const id = node.attrs?.src;
     if (node.type === 'image' && typeof id === 'string' && !photos.has(id)) {
       photos.set(id, typeof node.attrs?.alt === 'string' ? node.attrs.alt.slice(0, 4096) : '');

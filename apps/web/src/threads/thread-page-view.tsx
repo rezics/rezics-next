@@ -219,7 +219,12 @@ export function ThreadReadingHeader({
           ) : null}
           {publicationReturnCurrent && page.thread.firstPost.availability === 'available' ? (
             <ThreadUnread
-              target={{ thread: { id: page.thread.id, title }, placeReturn: origin, pollReturn: directoryReturn, subjectReturn }}
+              target={{
+                thread: { id: page.thread.id, title },
+                placeReturn: origin,
+                pollReturn: directoryReturn,
+                subjectReturn,
+              }}
             />
           ) : null}
           <DiscussionPositionEntry
@@ -409,10 +414,7 @@ export function ThreadPage() {
   }, [activeAdmission.id, rereadForSession, routeLoading, router]);
   const page = activePage;
   // Both personal and favorite reads need this window's ordered targets on their very first render.
-  const pageIds = useMemo(
-    () => page.posts.posts.map((post) => post.id),
-    [page.posts.posts, activeAdmission.id],
-  );
+  const pageIds = useMemo(() => page.posts.posts.map((post) => post.id), [page.posts.posts, activeAdmission.id]);
   const [localPosts, setLocalPosts] = useState<{ source: string[]; ids: string[] }>();
   const postIds = localPosts?.source === pageIds ? localPosts.ids : pageIds;
   // Only a local change such as an appended reply can supersede the loader's list for this page.
@@ -1637,6 +1639,12 @@ export function ThreadReadingPost({
           ) : null}
           <ThreadPostReadingBody
             post={post}
+            author={author?.state !== 'deleted' ? author?.displayName || author?.handle || undefined : undefined}
+            reply={
+              signedIn && personalReady && !replyPending && !replyUnavailable && !titleReadbackCurrent
+                ? onQuoteReply
+                : undefined
+            }
             pageIndex={pageIndex}
             documentMedia={documentMedia}
             mentions={mentions}

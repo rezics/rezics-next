@@ -1,3 +1,4 @@
+import { subjectExtension, previewUploads, replacePreviewUploads } from '@rezics/document';
 import {
   documentText,
   documentVersion,
@@ -110,6 +111,13 @@ function portableProjection(snapshot: DocumentSnapshot): { body: DocumentSnapsho
   const visit = (node: DocumentNode): DocumentNode => {
     const attachment = node.type === 'image' || node.type === 'media';
     const component = node.type === 'extensionBlock' || node.type === 'extensionInline';
+    if (component && subjectExtension(node)) {
+      repairs.attachments += previewUploads(node).length;
+      const { marks, ...portable } = replacePreviewUploads(node, () => null);
+      const safe = marks?.filter((mark) => mark.type !== 'link' || safeLink(mark.attrs?.href));
+      repairs.links += (marks?.length ?? 0) - (safe?.length ?? 0);
+      return safe?.length ? { ...portable, marks: safe } : portable;
+    }
     if (attachment || component) {
       if (attachment) repairs.attachments++;
       else repairs.components++;

@@ -23,7 +23,7 @@ export type SubjectPreviewRecord = {
 type Reader = { locale: string; expectedReader: string | null };
 type PreviewEntry = { original: string; record: SubjectPreviewRecord };
 type CharacterPage = { ids: string[]; next: string | null; caughtUp: boolean };
-const previewSubjectsLimit = 32;
+export const previewSubjectsLimit = 32;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 function validReader(input: Reader) {

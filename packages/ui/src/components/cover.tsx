@@ -28,7 +28,14 @@ import {
 } from './cover-model.ts';
 import { useIncarnationState } from './media-image-sources.ts';
 
-export { coverRatio, defaultCoverRatio, parseCoverRatio, placeholderColors, sharedRatio } from './cover-model.ts';
+export {
+  previewArtworkDefaults,
+  coverRatio,
+  defaultCoverRatio,
+  parseCoverRatio,
+  placeholderColors,
+  sharedRatio,
+} from './cover-model.ts';
 export { coverIncarnation, resolveCoverVariants, usableCoverVariants } from './cover-model.ts';
 export { useIncarnationState } from './media-image-sources.ts';
 export type { CoverRatio, CoverSize, CoverSubject, CoverSummary } from './cover-model.ts';
@@ -81,7 +88,18 @@ export type CoverLabels = { readonly [K in keyof typeof coverLabels]: string };
 /** The single corner radius used by every cover surface. Matches the generated card radius. */
 export const coverRadius = 'rounded-lg' as const;
 
+function InlineAspect({ ratio, className, children }: { ratio: number; className: string; children: React.ReactNode }) {
+  return (
+    <span className={cn('relative block', className)} style={{ aspectRatio: ratio }}>
+      {children}
+    </span>
+  );
+}
+
 export interface CoverProps {
+  /** Inline document occurrences must stay valid phrasing content inside paragraphs. */
+  inline?: boolean;
+  crop?: { fit?: CoverFit; position?: string; zoom?: number; width?: number };
   subject: CoverSubject;
   /** The cover summary the kernel returned with the subject, or null when the reader may not see a cover. */
   cover: CoverSummary | null;
@@ -123,6 +141,8 @@ export function Cover({
   cover,
   size,
   maxBlockSize,
+  inline,
+  crop,
   src,
   frameClassName,
   ratio,
@@ -154,7 +174,11 @@ export function Cover({
   const withheld = image?.withheld === 'suitability' && suitability !== 'show' && !reveal.value;
   const outcome = image ? lifetime.value.outcome : null;
   const state = !image || outcome === 'failed' ? 'placeholder' : withheld ? 'withheld' : outcome ? 'loaded' : 'loading';
-  const fit = image ? coverFit(image, frameRatio) : null;
+  const fit = image ? (crop?.fit ?? coverFit(image, frameRatio)) : null;
+  const position = crop?.position ?? objectPosition(subject.types, image?.focalPoint ?? null);
+  const sizes = crop?.width ? `${crop.width}px` : coverSizes(size);
+  const Frame = inline ? 'span' : 'div';
+  const Aspect = inline ? InlineAspect : AspectRatio;
 
   // An image that finished before this component hydrated fires no event; read its state when it mounts.
   const track = useCallback(
@@ -173,8 +197,8 @@ export function Cover({
   const dimensions = intrinsicSize(size, frameRatio);
 
   const frame = (
-    <div
-      className={cn('@container relative max-w-full shrink-0', className)}
+    <Frame
+      className={cn('@container relative max-w-full shrink-0', inline && 'inline-block align-middle', className)}
       data-slot="cover"
       data-state={state}
       data-ratio={frameRatio}
@@ -185,7 +209,7 @@ export function Cover({
       aria-hidden={state === 'placeholder' && decorative ? true : undefined}
       style={coverFrameStyle(size, frameRatio, maxBlockSize)}
     >
-      <AspectRatio
+      <Aspect
         ratio={ratioValue(frameRatio)}
         className={cn('@container overflow-hidden bg-muted ring-1 ring-foreground/10', coverRadius, frameClassName)}
       >
@@ -193,7 +217,7 @@ export function Cover({
           <Placeholder subject={subject} size={size} colors={colors} ratio={frameRatio} />
         ) : (
           <>
-            <div className="absolute inset-0" style={{ backgroundColor: image!.placeholder.color }} />
+            <span className="absolute inset-0" style={{ backgroundColor: image!.placeholder.color }} />
             {fit === 'cover' || state === 'withheld' ? (
               <Thumbhash hash={image!.placeholder.thumbhash} blurred={state === 'withheld'} />
             ) : null}
@@ -208,7 +232,7 @@ export function Cover({
                         key={format}
                         type={`image/${format}`}
                         srcSet={resolvedCoverSrcSet(variants, format)}
-                        sizes={coverSizes(size)}
+                        sizes={sizes}
                       />
                     ) : null,
                   )}
@@ -218,10 +242,21 @@ export function Cover({
                       'absolute inset-0 z-[1] size-full',
                       fit === 'cover' ? 'object-cover' : 'object-contain',
                     )}
-                    style={{ objectPosition: objectPosition(subject.types, image!.focalPoint) }}
+                    style={{
+                      objectPosition: position,
+                      ...(crop
+                        ? {
+                            height: '100%',
+                            width: '100%',
+                            objectFit: fit ?? undefined,
+                            transformOrigin: position,
+                            transform: crop.zoom ? `scale(${crop.zoom / 100})` : undefined,
+                          }
+                        : {}),
+                    }}
                     src={fallback?.src ?? ''}
                     srcSet={resolvedCoverSrcSet(variants, fallbackFormat)}
-                    sizes={coverSizes(size)}
+                    sizes={sizes}
                     width={dimensions.width}
                     height={dimensions.height}
                     alt={decorative ? '' : subject.title}
@@ -239,7 +274,7 @@ export function Cover({
                   />
                 </picture>
                 {fit === 'contain' && (
-                  <div
+                  <span
                     aria-hidden="true"
                     data-slot="cover-backdrop"
                     className="absolute inset-0 scale-110 bg-cover bg-center blur-xl brightness-50"
@@ -254,7 +289,7 @@ export function Cover({
             )}
           </>
         )}
-      </AspectRatio>
+      </Aspect>
       {action && image && state !== 'withheld' && state !== 'placeholder' ? (
         <Button
           type="button"
@@ -268,7 +303,7 @@ export function Cover({
         />
       ) : null}
       {state === 'withheld' ? <RevealButton text={text} onReveal={() => reveal.setValue(true)} /> : null}
-    </div>
+    </Frame>
   );
 
   return frame;
@@ -278,7 +313,7 @@ function Thumbhash({ hash, blurred }: { hash: string; blurred: boolean }) {
   const url = thumbhashImage(hash);
   if (!url) return null;
   return (
-    <div
+    <span
       className={cn('absolute inset-0 bg-cover bg-center', blurred && 'scale-125 blur-xl')}
       style={{ backgroundImage: `url(${url})` }}
     />
@@ -307,23 +342,23 @@ function Placeholder({
     Math.floor((100 / ratioValue(ratio) - 16 - (subject.byline ? 32 : 0)) / (titleSize * 1.2)),
   );
   const icon = (
-    <div className={cn('absolute inset-0 flex items-center justify-center', size === 'fill' && '@min-[64px]:hidden')}>
+    <span className={cn('absolute inset-0 flex items-center justify-center', size === 'fill' && '@min-[64px]:hidden')}>
       <ImageIcon
         data-slot="cover-placeholder-icon"
         aria-hidden
         className="size-[40cqw] max-h-6 max-w-6 text-muted-foreground"
         style={{ color: colors.foreground, opacity: 0.75 }}
       />
-    </div>
+    </span>
   );
   const title = (
-    <div
+    <span
       className={cn(
         'absolute inset-0 flex flex-col justify-between gap-[6cqw] p-[8cqw]',
         size === 'fill' && '@max-[64px]:hidden',
       )}
     >
-      <p
+      <span
         data-slot="cover-placeholder-title"
         className="line-clamp-6 font-work-title leading-[1.2] font-semibold text-balance"
         style={{
@@ -334,19 +369,19 @@ function Placeholder({
         }}
       >
         {subject.title}
-      </p>
+      </span>
       {subject.byline ? (
-        <p
+        <span
           className="line-clamp-2 shrink-0 border-t pt-[4cqw] font-sans font-medium wrap-anywhere"
           style={{ fontSize: 'min(6.5cqw, 0.9375rem)', borderColor: `${colors.foreground}66` }}
         >
           {subject.byline}
-        </p>
+        </span>
       ) : null}
-    </div>
+    </span>
   );
   return (
-    <div
+    <span
       className="absolute inset-0"
       style={{ backgroundColor: colors.background, color: colors.foreground, containerType: 'inline-size' }}
     >
@@ -360,24 +395,24 @@ function Placeholder({
       ) : (
         title
       )}
-    </div>
+    </span>
   );
 }
 
 /** The label of a withheld cover, over its blurred ThumbHash; the reveal control sits beside it. */
 function Withheld({ text }: { text: CoverLabels }) {
   return (
-    <div className="absolute inset-0 bg-black/20">
+    <span className="absolute inset-0 bg-black/20">
       <span className="sr-only @max-[119px]:block @min-[120px]:not-sr-only @min-[120px]:absolute @min-[120px]:inset-x-2 @min-[120px]:top-[18%] @min-[120px]:mx-auto @min-[120px]:w-fit @min-[120px]:max-w-[calc(100%-1rem)] @min-[120px]:rounded-md @min-[120px]:bg-background/95 @min-[120px]:px-2 @min-[120px]:py-1 @min-[120px]:text-center @min-[120px]:text-xs @min-[120px]:font-medium @min-[120px]:text-foreground">
         {text.withheld}
       </span>
-    </div>
+    </span>
   );
 }
 
 function RevealButton({ text, onReveal }: { text: CoverLabels; onReveal: () => void }) {
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-[16%] flex justify-center @max-[119px]:inset-0 @max-[119px]:bottom-0 @max-[119px]:items-center">
+    <span className="pointer-events-none absolute inset-x-0 bottom-[16%] flex justify-center @max-[119px]:inset-0 @max-[119px]:bottom-0 @max-[119px]:items-center">
       <Button
         type="button"
         variant="secondary"
@@ -389,6 +424,6 @@ function RevealButton({ text, onReveal }: { text: CoverLabels; onReveal: () => v
         <EyeIcon aria-hidden />
         <span className="@max-[119px]:hidden">{text.reveal}</span>
       </Button>
-    </div>
+    </span>
   );
 }
