@@ -174,13 +174,13 @@ function NavigationColumn({ visit, session }: { visit: NavigationVisit; session:
       <div
         data-shell-rail-divider
         data-collapsed={!open || undefined}
-        className="fixed start-(--sidebar-width) top-(--shell-rail-top) bottom-0 z-20 w-[2px] -translate-x-1/2 bg-foreground/25 transition-[inset-inline-start,top] duration-200 ease-out data-collapsed:start-8 motion-reduce:transition-none"
+        className="fixed start-(--sidebar-width) top-(--shell-rail-top) bottom-0 z-20 -ms-px w-px bg-foreground/40 dark:bg-foreground/25 transition-[inset-inline-start,top] duration-200 ease-out data-collapsed:start-8 motion-reduce:transition-none"
       >
         <Button
           type="button"
           variant="outline"
           size="icon"
-          className="ui-touch-target absolute start-1/2 top-3 -translate-x-1/2 bg-background shadow-xs dark:bg-background"
+          className="ui-touch-target absolute start-full top-3 -translate-x-1/2 bg-background shadow-xs dark:bg-background"
           data-shell-rail-toggle
           disabled={!hydrated}
           aria-expanded={open}
