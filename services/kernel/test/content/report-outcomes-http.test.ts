@@ -1,6 +1,7 @@
 import { readTestRealmSubjectIdentityMappings } from './realm-identity-reader.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
-import { normalizeDocument } from '@rezics/document';
+import { moderationBearers, moderationRequests, moderationScopes } from './support/moderation-http.ts';
+import { grantGlobalDiscussion } from './support/discussion-standing.ts';
 import { randomUUID } from 'node:crypto';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
 import { threadTarget } from '../../src/content/commands.ts';
@@ -8,8 +9,7 @@ import { createReportOutcomeEffect } from '../../src/content/report-outcomes.ts'
 import { createKernel } from '../../src/http/kernel.ts';
 import { committedOpenApi } from '../support/committed-openapi.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import resourceRoles from '../../src/access/resource-roles.json';
-import { resourceRoleCatalogue } from '../../src/access/resource-roles.ts';
+import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
 import { standingFixture } from '../access/standing-fixture.ts';
 import { checkGrowth, openGrowthDatabase } from '../support/growth.ts';
 import { contentEffects } from '../../src/content/relays.ts';
@@ -20,127 +20,36 @@ import { seedReportGrowth, type ReportGrowthRow } from './support/report-growth.
 
 const routeKey = new Uint8Array(32).fill(17);
 const tokens = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(18)]]) };
-const snapshot = (text: string) =>
-  normalizeDocument({
-    version: 'rezics-document-v1',
-    profile: 'text',
-    doc: {
-      type: 'doc',
-      content: [{ type: 'paragraph', attrs: { id: 'decision-paragraph' }, content: [{ type: 'text', text }] }],
-    },
-  });
 
 describe('report outcomes through HTTP and committed effects', () => {
   let db: Awaited<ReturnType<typeof openGrowthDatabase>>;
   let fixture: Awaited<ReturnType<typeof standingFixture>>;
-  let app: ReturnType<typeof createKernel>;
-  const credentials = new Map<string, string>();
-  const boardId = newId(0x4321);
+  let call: ReturnType<typeof moderationRequests>['call'];
+  let create: ReturnType<typeof moderationRequests>['create'];
+  let credentials: Map<string, string>;
+  let boardId: string;
   const reason = { reason: 'Policy violation' };
 
   beforeAll(async () => {
     db = await openGrowthDatabase();
-    fixture = await standingFixture([
-      'realm:read',
-      'realm:manage',
-      'realm:ban',
-      'realm:publish',
-      'realm:participate',
-      'realm:join',
-      'board:create',
-      'account:read',
-      'account:update',
-      'moderation:read_reports',
-    ]);
-    const catalogue = resourceRoleCatalogue(fixture.access);
-    if (!catalogue) throw new Error('Fixture Access has no resource role catalogue');
-    const roles = catalogue.roles as Map<string, readonly string[]>;
-    for (const [role, actions] of Object.entries(resourceRoles.roles))
-      if (role.startsWith('community.realm.')) roles.set(role, actions);
-    (catalogue.types as Map<string, Readonly<{ owner?: string; standing: readonly string[] }>>).set(
-      'community.realm',
-      resourceRoles.types['community.realm'],
-    );
-    await fixture.reset();
-    const authenticate = fixture.access.authenticate;
-    let issued = '';
-    fixture.access.authenticate = (token, boundary) => {
-      issued = token;
-      return authenticate(token, { ...boundary, pool: db.pool });
-    };
-    try {
-      for (const id of [fixture.actor, fixture.principal, fixture.recipient]) {
-        await fixture.context(id);
-        credentials.set(id, issued);
-      }
-    } finally {
-      fixture.access.authenticate = authenticate;
-    }
-    app = createKernel({
+    fixture = await standingFixture([...moderationScopes, 'moderation:read_reports', 'account:update'], db.pool);
+    credentials = await moderationBearers(fixture, 'realm');
+    const app = createKernel({
       pool: db.pool,
       routeKey,
       tokens,
       access: fixture.access,
       writeRate: createWriteRateLimiter({ secret: 'moderation-http-fixture-secret-at-least-32-bytes' }),
     });
-    await db.admin.query(
-      `INSERT INTO content.board
-       (route,board_id,subject_id,title,visibility,security_revision,recorded_transaction_id)
-       VALUES ($1,$2,$3,'Moderation board','published',1,$4)`,
-      [routeOf(boardId), boardId, newId(0x6789), randomUUID()],
-    );
-    await fixture.grant(fixture.actor, 'thread:create', { route: routeOf(boardId)!, id: boardId });
-    await fixture.grant(fixture.actor, 'board:read', { route: routeOf(boardId)!, id: boardId });
-    // Author erasure initiation requires the initiator's own account read as well as post:erase.
-    await fixture.grant(fixture.actor, 'account:read', {
-      route: routeOf(fixture.actor)!,
-      id: fixture.actor,
-    });
+    ({ call, create } = moderationRequests(app, fixture.actor, credentials));
+    boardId = await grantGlobalDiscussion(fixture);
   });
   afterAll(async () => {
     await fixture?.close();
     await db?.close();
   });
 
-  async function call(
-    method: string,
-    path: string,
-    body?: unknown,
-    key: string = randomUUID(),
-    account: string | null = fixture.actor,
-  ) {
-    const response = await app.handle(
-      new Request(`http://kernel.test${path}`, {
-        method,
-        headers: {
-          ...(account === null ? {} : { authorization: `Bearer ${credentials.get(account)}` }),
-          ...(method === 'POST' ? { 'idempotency-key': JSON.stringify(key) } : {}),
-          ...(body === undefined ? {} : { 'content-type': 'application/json' }),
-        },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      }),
-    );
-    return { response, body: await response.json() };
-  }
-  async function create(text = 'Authored erasure sentinel', targetBoard = boardId, key?: string) {
-    const result = await call(
-      'POST',
-      '/v1/threads',
-      {
-        title: 'Erasure title sentinel',
-        body: snapshot(text),
-        licence: 'MIT',
-        subjectIds: [],
-        boardId: targetBoard,
-        visibility: 'published',
-      },
-      key,
-    );
-    expect(result.response.status).toBe(201);
-    return result.body.thread;
-  }
-
-  async function report(target: { kind: 'board' | 'thread' | 'post'; id: string }, account = fixture.actor) {
+  async function report(target: { kind: 'thread' | 'post'; id: string }, account = fixture.actor) {
     await fixture.grant(account, 'report:create', { route: routeOf(target.id)!, id: target.id });
     const result = await call('POST', '/v1/reports', { target, reason: 'spam' }, undefined, account);
     expect(result.response.status).toBe(201);
@@ -176,7 +85,7 @@ describe('report outcomes through HTTP and committed effects', () => {
     const boardPartition = partitionOf(routeOf(boardId)!);
     let key = randomUUID();
     while (partitionOf(threadTarget(routeKey, fixture.actor, key).route) === boardPartition) key = randomUUID();
-    const thread = await create(undefined, boardId, key);
+    const thread = await create(undefined, undefined, key);
     const target = { kind: 'thread' as const, id: thread.id };
     await fixture.grant(fixture.principal, 'moderation:takedown', { route: routeOf(thread.id)!, id: thread.id });
     await fixture.grant(fixture.principal, 'moderation:read_reports', { route: routeOf(thread.id)!, id: thread.id });
@@ -359,12 +268,16 @@ describe('report outcomes through HTTP and committed effects', () => {
   });
 
   test("report lists show each report's outcome and only moderators of the target can dismiss", async () => {
-    for (const kind of ['board', 'thread'] as const) {
+    await fixture.grant(fixture.principal, 'moderation:read_reports', { route: 0, id: GLOBAL_CONTEXT });
+    for (const kind of ['post', 'thread'] as const) {
       const thread = await create();
-      const target = { kind, id: kind === 'board' ? boardId : thread.id };
+      const target = { kind, id: kind === 'post' ? thread.firstPost.id : thread.id };
       const id = await report(target);
       await fixture.grant(fixture.principal, 'moderation:read_reports', { route: routeOf(target.id)!, id: target.id });
-      const listPath = `/v1/${kind === 'board' ? 'boards' : 'threads'}/${target.id}/reports`;
+      const listPath =
+        kind === 'post'
+          ? `/v1/publication-places/${GLOBAL_CONTEXT}/reports?kind=discussion`
+          : `/v1/threads/${target.id}/reports`;
       const listed = await call('GET', listPath, undefined, undefined, fixture.principal);
       expect(listed.response.status).toBe(200);
       expect(listed.body.reports.find((row: { id: string }) => row.id === id)).toMatchObject({
@@ -394,13 +307,8 @@ describe('report outcomes through HTTP and committed effects', () => {
   });
   test('report outcome pages stay constant at 64, 256 and 1024 reports, resume after a page failure, and include late projections', async () => {
     const { reportOutcomePage } = await import('../../src/content/report-outcomes.ts');
-    const target = { kind: 'board' as const, id: newId(0x4321) };
+    const target = { kind: 'thread' as const, id: (await create()).id };
     const rows: ReportGrowthRow[] = [];
-    await seedReportGrowth(
-      db.admin,
-      [],
-      [{ id: target.id, route: routeOf(target.id)!, subjectId: newId(0x6789), transactionId: randomUUID() }],
-    );
     await fixture.grant(fixture.principal, 'moderation:takedown', { route: routeOf(target.id)!, id: target.id });
     await checkGrowth(db, {
       name: 'report outcome target page',
@@ -413,7 +321,7 @@ describe('report outcomes through HTTP and committed effects', () => {
           return {
             reportId: newId(reportRoute),
             reportRoute,
-            targetKind: 'board',
+            targetKind: target.kind,
             targetId: target.id,
             targetRoute: routeOf(target.id)!,
             createdAt: '2026-01-01T00:00:00.000Z',
@@ -440,7 +348,7 @@ describe('report outcomes through HTTP and committed effects', () => {
       (await call('POST', `/v1/reports/${dismissed.reportId}:dismiss`, undefined, undefined, fixture.principal))
         .response.status,
     ).toBe(200);
-    const taken = await call('POST', `/v1/audiences/${target.id}:takeDown`, reason, undefined, fixture.principal);
+    const taken = await call('POST', `/v1/threads/${target.id}:takeDown`, reason, undefined, fixture.principal);
     expect(taken.response.status).toBe(200);
     const effect = contentEffects(db.pool, {} as WorkClient, readTestRealmSubjectIdentityMappings).find(
       (effect) => effect.name === 'content_report_outcome',
@@ -465,7 +373,7 @@ describe('report outcomes through HTTP and committed effects', () => {
       rows: [fail],
     } = await db.admin.query(
       'SELECT report_id FROM content.report_target WHERE route=$1 AND target_kind=$2 AND target_id=$3 AND report_id<>$4 ORDER BY created_at DESC,report_id DESC OFFSET 120 LIMIT 1',
-      [routeOf(target.id), 'board', target.id, dismissed.reportId],
+      [routeOf(target.id), target.kind, target.id, dismissed.reportId],
     );
     // Fail a report transaction on the second page, after the first cursor committed.
     await db.admin.query(`CREATE FUNCTION content.test_report_outcome_failure() RETURNS trigger LANGUAGE plpgsql AS $$

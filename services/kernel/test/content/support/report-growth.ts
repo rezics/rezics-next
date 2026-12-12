@@ -4,7 +4,7 @@ import type { Pool, PoolClient } from 'pg';
 export type ReportGrowthRow = {
   reportId: string;
   reportRoute: number;
-  targetKind: 'board' | 'post';
+  targetKind: 'board' | 'thread' | 'post';
   targetId: string;
   targetRoute: number;
   createdAt: string;
