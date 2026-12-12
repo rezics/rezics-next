@@ -4,10 +4,13 @@ import { Puck, createUsePuck, useGetPuck, type Config, type FieldRenderFunctions
 import { Button } from '@rezics/ui/shadcn/button';
 import '@puckeditor/core/puck.css';
 import {
+  cloneElement,
   createContext,
   createElement,
+  isValidElement,
   useContext,
   useEffect,
+  useId,
   useMemo,
   useRef,
   useState,
@@ -35,6 +38,13 @@ function fieldName(path: string[]) {
     '',
   );
 }
+
+// Puck derives the default DOM id from the document path, shared by both responsive field panels.
+// Keep the store name and native select behavior, with an independent id for each mounted control.
+const PresentationSelect: FieldRenderFunctions['select'] = ({ children }) => {
+  const id = useId();
+  return isValidElement<{ id?: string }>(children) ? cloneElement(children, { id }) : children;
+};
 
 // Keep Puck's array controls and input ownership; open only the requested item's UI state.
 const CorrectionArray: FieldRenderFunctions['array'] = ({ children, id, name, value }) => {
@@ -312,7 +322,7 @@ export function PageEditor({
           header: ({ children }) => violationsHeader(children, errors, pointerPrefix, locale),
           puck: CorrectionSelection,
           fields: CorrectionFields,
-          fieldTypes: { array: CorrectionArray },
+          fieldTypes: { array: CorrectionArray, select: PresentationSelect },
         }}
       />
     </CorrectionContext.Provider>

@@ -279,7 +279,10 @@ records. The existing API does not yet accept these selection fields.
    Switching one tab resets that list's continuation. Keep valid sibling intent, reauthorizing each
    read. A changed aggregate generation restarts its list. Back and reload re-read current results
    before restoring focus. If the item vanished, focus its section and announce the change. A
-   withdrawn destination loses its link, count, image and explanatory copy together.
+   withdrawn destination loses its link, count, image and explanatory copy together. A persisted
+   departure removes the rendered Books list and open sample before the document freezes. On
+   restoration keep them hidden during the fresh read. If it stalls, Retry uses the same scoped
+   address, including the selection, continuation and focus locator.
 
 Use the [Zone page outcomes](zone-membership.md#native-routes-and-disclosure) as a unit.
 A complete empty result is meaningful. A source-free section, an optional decoration and a required

@@ -21,6 +21,28 @@ function links(file: string): string[] {
     .map((target) => relative(root, resolve(root, dirname(file), target.split('#')[0]!)));
 }
 
+test('delegated work has one manager contact and a fallback from every dispatch entry point', () => {
+  const owner = 'docs/development/delivery.md';
+  const section = readFileSync(resolve(root, owner), 'utf8').split('## Worker questions\n')[1]?.split('\n## ')[0];
+  expect(section).toBeDefined();
+  for (const marker of ['{dispatching manager}', '{return path}', 'send_message_to_thread']) {
+    expect(section).toContain(marker);
+  }
+  for (const file of [
+    'AGENTS.md',
+    '.agents/skills/rezics-workflow/SKILL.md',
+    'docs/development/ownership.md',
+    'docs/development/supermanager.md',
+  ]) {
+    const text = readFileSync(resolve(root, file), 'utf8');
+    const contacts = [...text.matchAll(/\]\(([^)]+)#worker-questions\)/g)];
+    expect(
+      contacts.some(([, path]) => resolve(root, dirname(file), path!) === resolve(root, owner)),
+      file,
+    ).toBe(true);
+  }
+});
+
 test('the development workflow and every Goal definition are tracked documents, linked from AGENTS.md', () => {
   const tracked = new Set(
     execFileSync('git', ['ls-files', '-z', '--', ...documents], { cwd: root, encoding: 'utf8' }).split('\0'),
