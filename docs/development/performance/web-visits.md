@@ -733,3 +733,22 @@ revision changes, spoilers, link focus, role changes and stale-cursor failures. 
 visit through the current member action. Reject any disclosure or navigation difference. The
 [A production comparison](#same-discussion-and-votes-on-a) includes schema and import changes
 together. The focused regressions were not run separately.
+
+### Waiting to open Save and Watch
+
+A signed Following page with 20 eligible thread cards used to mount two closed dialogs per
+row. [The card controls](../../../apps/web/src/features/feed/thread-card-menu.tsx) now
+mount each on its first authorized activation. With N eligible rows, S distinct Save
+actions and W distinct Watch actions during that mount, this avoids 2N − S − W dialog roots.
+A reader who uses neither avoids 40. That would have to avoid 2.5 ms per root on the
+critical path to explain 100 ms. It does not remove server reads or the vote controls on
+individual replies. A guest still sees the sign-in links. After activation the dialog
+survives closing to restore focus and allow a second activation. Keep the exact page
+origin, account and target checks, and measure the first open as well as the page.
+
+In the [linked visit](../../../apps/web/tests/native/linked-reading.host.test.ts), record
+the final response against the window in which the request began. Separate a personal
+Home request from a Following read, including default stream, continuation and late
+responses. A refused Home can finish while the visitor is already paging Following.
+A closed reading-progress capability can prevent Home even when Following is available.
+Keep a closed case and price an admitted Home separately on the disposable fixture.

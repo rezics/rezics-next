@@ -43,7 +43,8 @@ export function FeedCardHeader({ children, menu }: { children?: ReactNode; menu:
 
 /** Load the personal slot only when the reader asks to save this exact post or thread. */
 export function ThreadCardSave({ threadId, postId, title, href, reader, origin }: Props) {
-  const [open, setOpen] = useState(false);
+  // Mount on first use. Keep the closed root for exit transitions and focus restoration.
+  const [open, setOpen] = useState<boolean>();
   const trigger = useRef<HTMLButtonElement>(null);
   const label = m.favorites_save();
   if (!reader)
@@ -76,26 +77,28 @@ export function ThreadCardSave({ threadId, postId, title, href, reader, origin }
       >
         <BookmarkIcon aria-hidden />
       </Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent showCloseButton={false} finalFocus={trigger}>
-          <DialogTitle>{m.favorites_heading()}</DialogTitle>
-          <DialogDescription>{title}</DialogDescription>
-          {open && (
-            <ThreadFavoriteProvider
-              threadId={threadId}
-              postIds={postId ? [postId] : []}
-              pageReady
-              pageOwner={origin.key}
-              isCurrent={origin.isCurrent}
-            >
-              <FavoriteButton showStatus {...(postId ? { postId } : {})} />
-            </ThreadFavoriteProvider>
-          )}
-          <DialogClose render={<Button type="button" variant="outline" />}>
-            {m.report_copy_recovery_close()}
-          </DialogClose>
-        </DialogContent>
-      </Dialog>
+      {open !== undefined ? (
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent showCloseButton={false} finalFocus={trigger}>
+            <DialogTitle>{m.favorites_heading()}</DialogTitle>
+            <DialogDescription>{title}</DialogDescription>
+            {open && (
+              <ThreadFavoriteProvider
+                threadId={threadId}
+                postIds={postId ? [postId] : []}
+                pageReady
+                pageOwner={origin.key}
+                isCurrent={origin.isCurrent}
+              >
+                <FavoriteButton showStatus {...(postId ? { postId } : {})} />
+              </ThreadFavoriteProvider>
+            )}
+            <DialogClose render={<Button type="button" variant="outline" />}>
+              {m.report_copy_recovery_close()}
+            </DialogClose>
+          </DialogContent>
+        </Dialog>
+      ) : null}
     </>
   );
 }
@@ -114,7 +117,7 @@ export function ThreadCardMenu({
   watch,
   extraEntries = [],
 }: Props) {
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const [dialogOpen, setDialogOpen] = useState<boolean>();
   const host = useRef<HTMLDivElement>(null);
 
   const watchLabel = m.thread_watch_watch();
@@ -144,7 +147,7 @@ export function ThreadCardMenu({
         {...(shareHref ? { canonicalHref: shareHref } : {})}
         sourceIsCurrent={sourceIsCurrent}
       />
-      {reader && watch !== false ? (
+      {reader && watch !== false && dialogOpen !== undefined ? (
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <DialogContent finalFocus={() => host.current?.querySelector('button') ?? undefined} showCloseButton={false}>
             <div className="min-w-0 space-y-2 break-words">
