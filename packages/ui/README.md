@@ -41,7 +41,55 @@ The package uses the official shadcn Maia style (`base-maia`) with Base UI and t
 
 ## Control sizes
 
-Maia gives catalogue pages open spacing and rounded controls. Use its standard Button for ordinary actions, `lg` for the main action, `sm` for repeated row controls and `xs` for inline tools. Use the matching icon size with an accessible name. Links styled with `buttonVariants` share these choices. Let controls with long translated labels wrap, and provide room for touch actions in the layouts that need it.
+[Design Foundations](https://storybook.rezics.com/ui/?path=/story/design-foundations-overview--foundations)
+shows the installed controls side by side. Keep Maia's sizes and Neutral state colors. Choose the control by
+what the reader can do, then choose its density. Sizes below are CSS pixels at a 16 px root. Use the shared
+spacing scale in code. Count the entire box, including borders and any inset around a single-line field.
+
+| Use | Button size | Single line | Wrapping label |
+| --- | --- | ---: | --- |
+| Inline tool | `xs`, `icon-xs` | 24 | Keep inline tools short |
+| Repeated action in a row | `sm`, `icon-sm` | 32 | `ui-control-sm` |
+| Standalone action, search or filter | default, `icon` | 36 | `ui-control` |
+| Prominent action | `lg`, `icon-lg` | 40 | `ui-control-lg` |
+
+Use the matching size on Button and on links styled with `buttonVariants`. Name icon controls. The wrapping
+classes let labels break, keep their minimum height and reserve a touch target. Add `ui-touch-target` to an
+independent icon or other control needing the same target without label wrapping. On a viewport below 48rem
+or with a coarse primary pointer, reserve at least 44 × 44 for these actions. Give each target its own space.
+Allow the toolbar to wrap before clipping labels or overlapping adjacent controls. Preserve explicit larger
+targets for confirmations, reader controls and other journeys that require them. Grouped inputs share one frame.
+
+### Shape, spacing and type
+
+- Use rounded ends for ordinary single-line inputs, action buttons and standalone toggles. Use a circle for
+  a person or an icon-only action. A picture can be smaller than its trigger. Multiline fields keep their
+  installed `rounded-xl` corners.
+- Apply the radius at the exposed boundary. Use straight seams inside a joined control. Keep full-width headers,
+  tables and edge-to-edge row bands straight. An inset navigation row uses a small corner (the Web rail uses
+  `rounded-md`). A content row uses the [ListRow overlay](#lists) only during interaction.
+- Keep standard popovers and standalone cards at `rounded-2xl` (18). In a menu with one spacing unit (4) of
+  padding, `rounded-xl` (14) on the rows follows the panel's contour. Forms have their own spacing. Dialogs
+  use the installed `rounded-4xl`. Preserve artwork ratios and the Cover frame.
+- Keep controls on the same centerline. Start with a 2-unit gap (8) between independent actions, 3–4 units
+  (12–16) between related fields and 6 units (24) between sections. Let content and translated labels grow.
+  Keep the shared interface font for controls, headings and labels. Use medium 14 px labels, 12 px supporting
+  text and 16 px action icons at the ordinary size. Let input text remain readable on phones.
+- Keep focus visible independently of hover, selection and the current page. Use the installed foreground,
+  background, accent, muted, primary, destructive and ring roles in both themes. Keep selection legible in
+  forced colors. A state change should preserve the trigger's dimensions and the position of adjacent controls.
+
+### Connected choices
+
+Use the [choice control styles](src/patterns/choice-controls.tsx) from `@rezics/ui/choice-controls` on the
+installed ToggleGroup (`variant="outline"`, `spacing={0}`, `choiceGroupClass`) and its items (`choiceItemClass`).
+Use `choiceToggleClass` on an independent outline Toggle. For a required choice, pass the applied value as a
+one-element array and ignore an empty change. Use tabs for peer panels and links for destinations.
+
+In Inbox, All and Unread choose the scope. Mention can combine with either. Keep the previous applied selection
+while a replacement is pending. Reuse the same connected choices on directories and Library controls.
+Use [the control lint](../../scripts/README.md#ui-control-lint) to find new page-level overrides. Put repeatable
+roles here, keep generated shadcn source intact, and show changes in Design Foundations and a real consuming story.
 
 ## Presentation surfaces
 
@@ -131,7 +179,7 @@ pending, confirmation or close behavior.
 
 Use `Menu` from `@rezics/ui/menu` for package menus. It takes one ordered entry list for items, links, radio groups,
 submenu pages, separators and destructive actions. Below the `md` breakpoint, or with a coarse primary pointer, the
-menu opens as a bottom sheet with a title and rows at the default control height. On wider fine-pointer screens it opens as
+menu opens as a bottom sheet with a title and rows at least 44 px high. On wider fine-pointer screens it opens as
 a dropdown anchored to its trigger. Both triggers are available on first render. Keyboard focus or pointer down starts loading the
 corresponding panel, including gesture controls for a sheet. Menu labels, including the title and Back control, come from the caller's native
 locale messages. A submenu becomes a sheet page; browser Back returns to the previous page and then closes the sheet.
@@ -161,6 +209,11 @@ and new-window links retain native behavior. Ordinary dismissal restores the ope
 admitted contextual choice leaves focus to its destination or review and retires queued opener restoration. Reopening, caller replacement and
 unmount also cancel that restoration. Hosts pass a `navigationScope` identity so retiring a route or reader also
 cancels pending focus after its panel has closed. The shell guide lists the installed consumer coverage.
+
+For a custom list, place `ui-menu-list` on the outer element passed as content and `ui-menu-row` on its links,
+disclosure summaries and action buttons. This opts into a 4 px desktop inset and aligned 36 px rows with
+room for longer labels. Keep identity blocks, forms and explanatory text outside the row treatment.
+Leave the ordinary 16 px inset on custom form panels.
 
 Caller-supplied content remains a form or link panel; `Menu` does not convert it to menu entries. On desktop, the
 panel uses the shared anchored Popover, sizes to its content between a 16rem minimum and 32rem maximum, and clamps

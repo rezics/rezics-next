@@ -23,7 +23,7 @@ a:not([data-slot$='button']) {
   text-decoration-line: none;
 }
 
-a:not([data-slot$='button']):is(:hover, :focus-visible) {
+a:not([data-slot$='button'], .ui-button-states, .ui-menu-row):is(:hover, :focus-visible) {
   text-decoration-line: underline;
 }
 
@@ -38,8 +38,7 @@ a:not([data-slot$='button']):is(:hover, :focus-visible) {
     font-size: max(1rem, 16px);
   }
 
-  :is(main, [data-search-overlay-panel])
-    :is([data-slot='button'], [data-slot='select-trigger'], [data-slot='input']):not([type='checkbox'], [type='radio']),
+  :is(main, [data-search-overlay-panel]) [data-slot='button'],
   [data-search-overlay-panel] [data-property] a,
   [data-phone-navigation] :is(a, button) {
     min-block-size: 2.75rem;
