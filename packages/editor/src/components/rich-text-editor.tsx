@@ -1358,7 +1358,7 @@ export function RichTextEditor({
         isCurrent={isCurrent}
         render={renderExtensionTools}
         {...(extensionShortcuts ? { shortcuts: extensionShortcuts } : {})}
-        {...(extensionShortcut ? { handleShortcut: extensionShortcut } : {})}
+        handleShortcut={extensionShortcut}
       />
     ) : null;
   const imageControl =
