@@ -240,11 +240,21 @@ export function ArchiveEntryRecoveryView({
     );
   };
 
+  // Browsing a different area never advances the received checkpoint or resolves a pending command.
+  function checkpoint() {
+    if (!state?.upload || terminal || locked || busy) return null;
+    if (phase === 'complete') return m.rwimportsteps_complete();
+    if (reviewCurrent) return m.rwimportsteps_reviewed();
+    if (snapshot?.canReview) return m.rwimportsteps_checked();
+    if (phase === 'stale' || phase === 'failed') return m.rwimportsteps_recheck();
+    return selectedCount && !snapshot?.preflight ? m.rwimportsteps_selected() : m.rwimportsteps_uploaded();
+  }
   const operation = (
     <section aria-label={m.library_archive_entry_cancel()} className="space-y-3 border-t border-border pt-4">
       {locked ? (
         <>
-          <p>{statusLabel(phase)}</p>
+          <p role="status">{snapshot?.retryOriginal ? m.rwimportsteps_apply_unknown() : statusLabel(phase)}</p>
+          {phase === 'cancelling' && snapshot?.retryOriginal ? <p>{statusLabel(phase)}</p> : null}
           {review ? <EvidenceDetails value={review.body} title={m.library_archive_progress_exact()} /> : null}
           {snapshot?.retryOriginal ? (
             <Button
@@ -252,7 +262,8 @@ export function ArchiveEntryRecoveryView({
               variant="outline"
               className={control}
               disabled={busy}
-              onClick={() => act(journey!.apply())}
+              data-archive-focus-trigger="true"
+              onClick={(event) => actWithFocus('results', event.currentTarget, journey!.apply())}
             >
               {m.library_archive_recovery_retry_original()}
             </Button>
@@ -275,8 +286,26 @@ export function ArchiveEntryRecoveryView({
   const header = (
     <>
       <PageHeading>{m.library_archive_title()}</PageHeading>
-      {!hasUpload && !state?.results ? (
-        <p className="max-w-prose text-sm text-muted-foreground">{m.library_archive_intro()}</p>
+      {snapshot?.archiveName || state?.upload ? (
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-5 gap-y-1 text-sm">
+          {snapshot?.archiveName ? (
+            <bdi className="min-w-0 font-semibold [overflow-wrap:anywhere]">{snapshot.archiveName}</bdi>
+          ) : null}
+          {state?.upload ? (
+            <span className="text-muted-foreground tabular-nums">
+              {m.library_archive_entry_counts({
+                rows: state.upload.metadata.rows,
+                bytes: state.upload.metadata.recordBytes,
+              })}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+      {!hasUpload && !state?.results && !snapshot?.uploadUncertain ? (
+        <div className="max-w-prose space-y-1 text-sm text-muted-foreground">
+          <p>{m.library_archive_intro()}</p>
+          <p>{m.rwimportsteps_visit()}</p>
+        </div>
       ) : null}
     </>
   );
@@ -294,8 +323,8 @@ export function ArchiveEntryRecoveryView({
       />
     ) : (
       <nav aria-label={m.library_archive_steps()}>
-        <ol className="flex flex-wrap gap-3 text-sm">
-          <li aria-current={!hasUpload && !state?.results ? 'step' : undefined} className={control}>
+        <ol className="grid grid-cols-2 items-stretch gap-2 text-sm sm:flex sm:flex-wrap">
+          <li className="flex min-w-0 items-center px-3 text-muted-foreground">
             1. {m.library_archive_upload_step()}
           </li>
           {(
@@ -305,11 +334,11 @@ export function ArchiveEntryRecoveryView({
               ['results', m.library_archive_results_step(), 'archive-results', !hasUpload && !state?.results],
             ] as const
           ).map(([target, label, id, disabled], index) => (
-            <li key={target}>
+            <li key={target} className="min-w-0">
               <Button
                 type="button"
                 variant="outline"
-                className={control}
+                className={control + ' w-full aria-[current=step]:border-foreground sm:w-auto'}
                 data-archive-focus-trigger="true"
                 aria-current={(hasUpload || state?.results) && area === target ? 'step' : undefined}
                 aria-controls={disabled ? undefined : id}
@@ -323,21 +352,37 @@ export function ArchiveEntryRecoveryView({
         </ol>
       </nav>
     );
+  const pageFailed = !!state?.pageNavigation.staged?.failed && !terminal && phase !== 'cancelling';
+  const resultsFailed = !!state?.resultsNavigation.staged?.failed && phase !== 'expired';
+  const progress = checkpoint();
   const statusContent = (
     <>
-      <p role="status" aria-live="polite">
-        {snapshot?.notice
-          ? snapshot.notice === 'file_read_failed' || snapshot.notice === 'file_too_large'
-            ? ''
-            : notice(snapshot.notice)
-          : terminal
-            ? statusLabel(phase)
-            : !live
-              ? m.library_archive_entry_preparing()
-              : busy
-                ? m.library_archive_entry_working()
-                : ''}
-      </p>
+      <div role="status" aria-live="polite" className="space-y-1 empty:hidden">
+        {progress ? <p className="font-medium">{progress}</p> : null}
+        {!live ? <p>{m.library_archive_entry_preparing()}</p> : null}
+        {busy ? <p>{m.library_archive_entry_working()}</p> : null}
+        {!busy && snapshot?.uploadUncertain ? <p>{m.rwimportsteps_upload_unknown()}</p> : null}
+        {!busy && pageFailed ? <p>{m.rwimportsteps_read_failed({ step: 2 })}</p> : null}
+        {!busy && resultsFailed ? <p>{m.rwimportsteps_read_failed({ step: 4 })}</p> : null}
+        {terminal && !snapshot?.notice ? <p>{statusLabel(phase)}</p> : null}
+        {snapshot?.notice &&
+        !snapshot.uploadUncertain &&
+        !['file_read_failed', 'file_too_large'].includes(snapshot.notice) &&
+        !(snapshot.notice === 'uncertain' && (locked || pageFailed || resultsFailed)) ? (
+          <p>{notice(snapshot.notice)}</p>
+        ) : null}
+      </div>
+      {journey && snapshot?.uploadUncertain ? (
+        <Button
+          type="button"
+          className={control}
+          disabled={busy}
+          data-archive-focus-trigger="true"
+          onClick={(event) => actWithFocus('records', event.currentTarget, journey.retryUpload())}
+        >
+          {m.library_archive_recovery_retry_original()}
+        </Button>
+      ) : null}
       {snapshot?.notice &&
       snapshot.notice !== 'uncertain' &&
       snapshot.notice !== 'file_too_large' &&
@@ -357,7 +402,15 @@ export function ArchiveEntryRecoveryView({
         </h2>
         {hasUpload || state?.results ? <p>{m.library_archive_entry_replace_help()}</p> : null}
         <ArchiveIntake
-          source={hasUpload ? null : snapshot?.hasOriginalArchive ? 'original' : completed ? 'completed' : null}
+          source={
+            hasUpload || snapshot?.uploadUncertain
+              ? null
+              : snapshot?.hasOriginalArchive
+                ? 'original'
+                : completed
+                  ? 'completed'
+                  : null
+          }
           disabled={!uploadReady}
           onReuse={() => {
             if (!journey || !uploadReady) return;
@@ -381,17 +434,6 @@ export function ArchiveEntryRecoveryView({
             }}
           />
         </ArchiveIntake>
-        {journey && snapshot?.uploadUncertain && (
-          <Button
-            type="button"
-            variant="outline"
-            className={control}
-            disabled={busy}
-            onClick={() => act(journey.retryUpload())}
-          >
-            {m.library_archive_recovery_retry_original()}
-          </Button>
-        )}
       </section>
     </details>
   );
@@ -408,13 +450,9 @@ export function ArchiveEntryRecoveryView({
   );
   const inventory = hasUpload ? (
     <section aria-labelledby="archive-inventory" className="space-y-3">
-      <p>
-        {m.library_archive_entry_counts({
-          rows: state!.upload!.metadata.rows,
-          bytes: state!.upload!.metadata.recordBytes,
-        })}
+      <p className="text-sm text-muted-foreground">
+        {m.library_archive_entry_expiry({ date: state!.upload!.metadata.expiresAt })}
       </p>
-      <p>{m.library_archive_entry_expiry({ date: state!.upload!.metadata.expiresAt })}</p>
       <details className="border-t border-border pt-3">
         <LibraryDisclosureSummary id="archive-inventory" className={control + ' cursor-pointer font-semibold'}>
           {m.library_archive_entry_inventory()}
@@ -766,7 +804,7 @@ export function ArchiveEntryRecoveryView({
               })}
             </ImportBatchList>
             <EvidenceDetails value={review.body} title={m.library_archive_progress_exact()} />
-            <label className="flex items-center gap-3">
+            <label className={locked ? 'hidden' : 'flex min-h-11 items-center gap-3'}>
               <NativeCheckbox
                 checked={confirmed}
                 disabled={busy || locked || !reviewCurrent}
@@ -783,7 +821,7 @@ export function ArchiveEntryRecoveryView({
             </label>
             <Button
               type="button"
-              className={control}
+              className={locked ? 'hidden' : control}
               disabled={busy || locked || !confirmed}
               onClick={() => {
                 const current = journey!.snapshot();
@@ -823,11 +861,6 @@ export function ArchiveEntryRecoveryView({
         >
           {m.library_archive_results_step()}
         </h2>
-        {phase === 'complete' ? (
-          <p role="status" className="font-semibold">
-            {m.library_archive_recovery_complete_title()}
-          </p>
-        ) : null}
         <p>{m.library_archive_entry_result_help()}</p>
         {!state!.results ? <p>{m.library_archive_entry_results_unread()}</p> : null}
         {state!.results?.rows.length === 0 && <p>{m.library_archive_entry_results_empty()}</p>}

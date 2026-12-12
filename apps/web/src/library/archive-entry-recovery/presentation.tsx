@@ -69,7 +69,7 @@ export function statusLabel(status: string): string {
     case 'acknowledged':
       return m.library_archive_present_acknowledged();
     case 'complete':
-      return m.library_archive_recovery_complete_title();
+      return m.rwimportsteps_complete();
     case 'failed':
       return m.library_archive_recovery_effect_failed();
     case 'cancelled':
