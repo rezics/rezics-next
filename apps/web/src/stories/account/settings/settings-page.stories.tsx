@@ -169,7 +169,13 @@ export const ProfileWorkspace: Story = {
       current.focus();
       await expect(current).toHaveFocus();
       await userEvent.keyboard('{Escape}');
-      await waitFor(() => expect(page.queryByRole('dialog', { name: m.shell_navigation() })).toBeNull());
+      await waitFor(() => expect(menu).not.toBeInTheDocument());
+      await expect(page.queryByRole('dialog', { name: m.shell_navigation() })).toBeNull();
+      await waitFor(() =>
+        expect(
+          main.getByRole('button', { name: `${m.settings_sections_label()} · ${m.settings_profile_heading()}` }),
+        ).toHaveFocus(),
+      );
     }
     await expect(main.getByRole('textbox', { name: m.settings_profile_display_name() })).toBe(name);
     await selectSettingsCategory(canvasElement, m.settings_search_heading());
