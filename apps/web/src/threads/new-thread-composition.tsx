@@ -331,7 +331,6 @@ function NewThreadEditor({
               <div className="flex min-w-0 flex-wrap items-baseline gap-x-2">
                 <dt className="text-muted-foreground">{m.composition_destination_heading()}</dt>
                 <dd className="min-w-0 font-medium">
-                  {!review && !question ? `${m.own_drafts_discussion()} · ` : null}
                   {realm?.name === place ? realmLink : place}
                 </dd>
               </div>
@@ -352,9 +351,6 @@ function NewThreadEditor({
                 </div>
               ) : null}
             </dl>
-            {!review && destination?.community.state === 'global' ? (
-              <p className="text-sm leading-relaxed text-muted-foreground">{m.composition_destination_subjects_help()}</p>
-            ) : null}
             {!hasRules ? rules : null}
             {meeting && origin.returnTo && board.realmId === placeId && destination && editable ? (
               <ReadingMeetingPreview

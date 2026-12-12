@@ -163,7 +163,7 @@ test('oversize, deeply nested, cyclic and unsupported snapshots reject whole wit
   expect(empty.issues.map((item) => item.kind)).toEqual(['empty', 'title-empty', 'unknown', 'upload', 'refusal']);
 });
 
-test('revision replacement cancels measurement, cache reuse is exact, and abort irreversibly retires callbacks', async () => {
+test('inspection measures on demand, reuses the exact revision and retires callbacks on abort', () => {
   const owner = new AbortController();
   let body = fromPlainText('one', 'blocks');
   let revision = 0;
@@ -214,12 +214,12 @@ test('revision replacement cancels measurement, cache reuse is exact, and abort 
     inspection.changed();
   }
   expect(snapshots).toBe(0); // Input notification performs no snapshot read or document walk.
+  expect(inspection.snapshot().projection).toBeNull();
   owner.abort();
-  await new Promise((resolve) => setTimeout(resolve, writingInspectionLimits.idleMs + 10));
-  expect(snapshots).toBe(0);
   inspection.open();
   inspection.refresh();
   inspection.repair('anything');
+  expect(snapshots).toBe(0);
   expect(inspection.snapshot().phase).toBe('retired');
   expect(inspection.snapshot().projection).toBeNull();
 });

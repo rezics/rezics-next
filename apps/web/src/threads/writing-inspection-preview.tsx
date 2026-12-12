@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { memo, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { DocumentBody } from '../document-body';
 import { m } from '../paraglide/messages.js';
@@ -12,8 +13,10 @@ import { writingInspectionLimits } from './writing-inspection';
 
 export function WritingInspectionSize({ summary }: { summary: InspectionSummary }) {
   return (
-    <section aria-label={m.thread_inspection_size()} className="min-w-0 space-y-2 rounded-lg bg-muted/40 p-3">
-      <h3 className="font-medium">{m.thread_inspection_size()}</h3>
+    <details className="min-w-0 space-y-2 border-t pt-2 text-sm">
+      <NativeDisclosureSummary className="min-h-11 cursor-pointer content-center font-medium">
+        {m.thread_inspection_size()}
+      </NativeDisclosureSummary>
       <dl className="grid min-w-0 gap-2 text-sm sm:grid-cols-2">
         <div>
           <dt>{m.thread_inspection_text_unit()}</dt>
@@ -64,7 +67,7 @@ export function WritingInspectionSize({ summary }: { summary: InspectionSummary 
           <dd>{summary.links}</dd>
         </div>
       </dl>
-    </section>
+    </details>
   );
 }
 
@@ -114,14 +117,12 @@ export const WritingInspectionPreview = memo(function WritingInspectionPreview({
     <section aria-label={m.thread_inspection_reader()} className="min-w-0 space-y-3">
       <h3 className="font-medium">{m.thread_inspection_reader()}</h3>
       {context ? (
-        <aside className="min-w-0" aria-label={m.thread_inspection_context()}>
-          <p className="mb-1 text-sm font-medium">{m.thread_inspection_context()}</p>
+        <aside className="min-w-0 text-sm text-muted-foreground" aria-label={m.thread_inspection_context()}>
           {context}
         </aside>
       ) : null}
       {projection.title !== null ? (
         <div className="min-w-0">
-          <p className="text-sm text-muted-foreground">{m.thread_inspection_draft_title()}</p>
           <p className="font-heading text-xl">{projection.title || m.thread_inspection_title_empty()}</p>
         </div>
       ) : null}
@@ -159,7 +160,6 @@ export const WritingInspectionPreview = memo(function WritingInspectionPreview({
           labels={{ imageUnavailable: m.thread_inspection_image_unavailable() }}
         />
       </div>
-      <p className="text-sm text-muted-foreground">{m.thread_inspection_draft_notice()}</p>
     </section>
   );
 });

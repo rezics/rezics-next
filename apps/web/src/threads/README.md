@@ -51,7 +51,8 @@ the writer can return to the verified list without opening an editor. Content re
 The signed-in new-thread route projects the posting destination only from the current board response through
 `boardCommunitySource`. It does not request community details again. Global boards have no community source;
 missing or unavailable producers, an explicit no-rules result and an unavailable rules revision remain separate
-states. The disclosed body keeps its own post, revision, hash and licence identity and grants no posting or membership
+states. An explicit no-rules result needs no panel. Failed reads stay visible beside the posting place.
+The disclosed body keeps its own post, revision, hash and licence identity and grants no posting or membership
 authority.
 
 Ordinary route revalidation may replace the current board response while the existing editor keeps its original
@@ -821,7 +822,8 @@ desktop 1280, light/dark, long writing, file inspection, cancellation, export fa
 
 ## Inspecting current unsent writing
 
-New-thread, reply and inline-edit composers offer **Inspect writing** without changing Send or Save. Inspection
+New-thread, reply, private draft and inline-edit composers offer **Inspect writing** beside Send or Save.
+Show the draft and its destination first, followed by repair controls and optional measurements. Inspection
 captures one immutable current body and the applicable title; its single read-only `DocumentBody` is separate from
 the mounted editor. Board/thread/reply context and an edit's source revision remain distinct from draft text. It adds
 no author identity, publication date, licence choice, review routing, storage, import/export or publication command.
@@ -866,13 +868,13 @@ revision. Traversal collects at most 100 outline entries and 20 diagnostic rows 
 reader remains a single document even when navigation is shortened. Tests cover 1 KiB, 64 KiB and 1 MiB inputs,
 many small blocks, one large block, long links, the 32-image boundary and deeply nested rejection. Work is linear in
 serialized bytes and nodes; there are no per-node reads or requests. Typing only invalidates the optional inspection
-in O(1); measurement waits 750 ms after the last change and cancels superseded work. Pending or unmeasured values
-are labeled. The rich input fallback no longer flattens the live ProseMirror document on each keystroke.
+in O(1). Only opening or refreshing the preview measures the document. Unready editor snapshots show their
+pending or recovery state in place of the reader.
 
 Changed writing or supplied readiness facts clear the prior preview immediately and require explicit refresh while
 inspection is open. Target, admission, route, edit source and authoring lifetime replacement retire the old visit.
 Session/account/readiness/CSRF away-and-back changes use the composer's existing synchronous abort authority: private
-preview DOM, selection callbacks and pending measurement are discarded and cannot revive. Browser-only confirmed-
+preview DOM, selection callbacks and cached measurements are discarded and cannot revive. Browser-only confirmed-
 unsent recovery and same-visit immutable-command recovery retain their separate owners; inspection creates no copy
 in browser storage and cannot turn a saved unknown outcome into a new replay. Prepared stories supply outcomes and
 exercise the connected composer; they do not establish native acceptance or final browser capture evidence.

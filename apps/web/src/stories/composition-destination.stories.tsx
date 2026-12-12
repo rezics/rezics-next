@@ -26,7 +26,8 @@ export const Discussion = {
     await expect(writer.getByRole('link', { name: m.realm_reading_return() })).toHaveAttribute('href', href);
     await expect(writer.getByRole('link', { name: littlePrinceRealm.title })).toHaveAttribute('href', href);
     await expect(writer.getByText(m.composition_destination_heading())).toBeVisible();
-    await expect(writer.getByText(m.board_community_rules_none())).toBeVisible();
+    await expect(writer.queryByRole('button', { name: m.composition_destination_inspect_rules() })).toBeNull();
+    await expect(writer.getByRole('textbox', { name: m.thread_title_label() })).toBeEnabled();
   },
 };
 
