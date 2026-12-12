@@ -170,21 +170,13 @@ async function admittedCatalogue(
   actor: Actor,
   catalogueId: string,
   context: HostedCommandContext,
-  receipt: Readonly<{ kind: string; key: string; digest: Uint8Array }>,
 ) {
   requireAccount(actor);
   const observed = await snapshot(dependencies, catalogueId, context, (client) => hostedCatalogue(client, catalogueId));
   // This retired input captures only retained Post catalogues. A manuscript starts ordered.
   if (!observed.value?.thread_id || routeOf(observed.value.thread_id) !== routeOf(catalogueId))
     throw new ContentNotFoundError();
-  const authorization = hostedPostAuthorization(
-    dependencies,
-    actor,
-    observed.value.thread_id,
-    catalogueId,
-    context,
-    receipt,
-  );
+  const authorization = hostedPostAuthorization(dependencies, actor, observed.value.thread_id, catalogueId, context);
   return { route: routeFor(catalogueId), threadId: observed.value.thread_id, authorization };
 }
 
@@ -272,7 +264,7 @@ export async function captureHostedMigrationInput(
     key: context.idempotencyKey,
     digest: requestDigest(CAPTURE_KIND, actor, request),
   };
-  const admission = await admittedCatalogue(dependencies, actor, input.catalogueId, context, receipt);
+  const admission = await admittedCatalogue(dependencies, actor, input.catalogueId, context);
   return runCommand<HostedMigrationInputCaptureResult>(
     dependencies.pool,
     {
@@ -543,7 +535,7 @@ export async function advanceHostedMigrationInput(
     key: context.idempotencyKey,
     digest: requestDigest(PAGE_KIND, actor, receiptInput),
   };
-  const admission = await admittedCatalogue(dependencies, actor, catalogueId, context, receipt);
+  const admission = await admittedCatalogue(dependencies, actor, catalogueId, context);
   const committed = await runCommand<PageCommit>(
     dependencies.pool,
     {
@@ -702,13 +694,7 @@ async function readCommittedPage(
   requireAccount(actor);
   const ownerAccountId = actor.accountId;
   const route = routeFor(catalogueId, inputId);
-  const request = { catalogueId, inputId, committed };
-  const readReceipt = {
-    kind: PAGE_KIND,
-    key: context.idempotencyKey,
-    digest: requestDigest(`${PAGE_KIND}.read`, actor, request),
-  };
-  const admission = await admittedCatalogue(dependencies, actor, catalogueId, context, readReceipt);
+  const admission = await admittedCatalogue(dependencies, actor, catalogueId, context);
   const read = await runCommand<HostedMigrationInputPageResult>(
     dependencies.pool,
     {
@@ -802,7 +788,7 @@ async function readCommittedPage(
     }
   }
 
-  const finalAdmission = await admittedCatalogue(dependencies, actor, catalogueId, context, readReceipt);
+  const finalAdmission = await admittedCatalogue(dependencies, actor, catalogueId, context);
   const final = await runCommand<HostedMigrationInputPageResult>(
     dependencies.pool,
     {
@@ -874,7 +860,7 @@ export async function releaseHostedMigrationInput(
     key: context.idempotencyKey,
     digest: requestDigest(RELEASE_KIND, actor, { catalogueId, inputId, request }),
   };
-  const admission = await admittedCatalogue(dependencies, actor, catalogueId, context, receipt);
+  const admission = await admittedCatalogue(dependencies, actor, catalogueId, context);
   return runCommand<HostedMigrationInputReleaseResult>(
     dependencies.pool,
     {

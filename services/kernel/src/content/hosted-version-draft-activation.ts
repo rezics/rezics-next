@@ -425,7 +425,6 @@ async function admittedCatalogue(
   actor: Actor,
   catalogueId: string,
   context: HostedCommandContext,
-  receipt: Readonly<{ kind: string; key: string; digest: Uint8Array }>,
 ) {
   requireAccount(actor);
   const observed = await snapshot(dependencies, catalogueId, context, (client) => hostedCatalogue(client, catalogueId));
@@ -434,14 +433,7 @@ async function admittedCatalogue(
   return {
     route: routeFor(catalogueId),
     threadId: observed.value.thread_id,
-    authorization: hostedPostAuthorization(
-      dependencies,
-      actor,
-      observed.value.thread_id,
-      catalogueId,
-      context,
-      receipt,
-    ),
+    authorization: hostedPostAuthorization(dependencies, actor, observed.value.thread_id, catalogueId, context),
   };
 }
 
@@ -1229,7 +1221,7 @@ export async function beginHostedVersionDraftActivationCommand(
     key: context.idempotencyKey,
     digest: requestDigest(BEGIN_KIND, actor, input),
   };
-  const admission = await admittedCatalogue(dependencies, actor, input.catalogueId, context, receipt);
+  const admission = await admittedCatalogue(dependencies, actor, input.catalogueId, context);
   return runCommand<HostedVersionDraftActivationState>(
     dependencies.pool,
     {
@@ -1265,7 +1257,7 @@ export async function pageHostedVersionDraftActivationCommand(
     key: context.idempotencyKey,
     digest: requestDigest(PAGE_KIND, actor, input),
   };
-  const admission = await admittedCatalogue(dependencies, actor, input.catalogueId, context, receipt);
+  const admission = await admittedCatalogue(dependencies, actor, input.catalogueId, context);
   return runCommand<HostedVersionDraftActivationPageResult>(
     dependencies.pool,
     {
@@ -1303,7 +1295,7 @@ export async function commitHostedVersionDraftActivationCommand(
     key: context.idempotencyKey,
     digest: requestDigest(COMMIT_KIND, actor, input),
   };
-  const admission = await admittedCatalogue(dependencies, actor, input.catalogueId, context, receipt);
+  const admission = await admittedCatalogue(dependencies, actor, input.catalogueId, context);
   return runCommand<HostedVersionDraftActivationCommitResult>(
     dependencies.pool,
     {

@@ -118,21 +118,13 @@ async function admittedCatalogue(
   actor: Actor,
   catalogueId: string,
   context: HostedCommandContext,
-  receipt: Readonly<{ kind: string; key: string; digest: Uint8Array }>,
 ) {
   requireAccount(actor);
   const observed = await snapshot(dependencies, catalogueId, context, (client) => publicCatalogue(client, catalogueId));
   // Retained manifest capture cannot reinterpret an original ordered publication as Post data.
   if (!observed.value?.thread_id || routeOf(observed.value.thread_id) !== routeOf(catalogueId))
     throw new HostedPublicBaselineInputUnavailableError();
-  const authorization = hostedPostAuthorization(
-    dependencies,
-    actor,
-    observed.value.thread_id,
-    catalogueId,
-    context,
-    receipt,
-  );
+  const authorization = hostedPostAuthorization(dependencies, actor, observed.value.thread_id, catalogueId, context);
   return { threadId: observed.value.thread_id, authorization };
 }
 
@@ -196,7 +188,7 @@ export async function captureHostedPublicBaselineInput(
     key: context.idempotencyKey,
     digest: requestDigest(CAPTURE_KIND, actor, input),
   };
-  const admission = await admittedCatalogue(dependencies, actor, input.catalogueId, context, receipt);
+  const admission = await admittedCatalogue(dependencies, actor, input.catalogueId, context);
   return runCommand<HostedPublicBaselineCaptureResult>(
     dependencies.pool,
     {
@@ -373,7 +365,7 @@ async function recheckPage(
     key: context.idempotencyKey,
     digest: requestDigest(`${PAGE_KIND}.read`, actor, { source, interval }),
   };
-  const admission = await admittedCatalogue(dependencies, actor, source.catalogueId, context, receipt);
+  const admission = await admittedCatalogue(dependencies, actor, source.catalogueId, context);
   const result = await runCommand<RecheckedPage>(
     dependencies.pool,
     {
@@ -426,7 +418,7 @@ export async function readHostedPublicBaselineInputPage(
     key: context.idempotencyKey,
     digest: requestDigest(PAGE_KIND, actor, { source, frontier: page.frontier, limit }),
   };
-  const admission = await admittedCatalogue(dependencies, actor, source.catalogueId, context, receipt);
+  const admission = await admittedCatalogue(dependencies, actor, source.catalogueId, context);
   if (admission.threadId !== source.threadId) throw new HostedPublicBaselineInputUnavailableError();
   const scanned = await runCommand<ScannedPage>(
     dependencies.pool,

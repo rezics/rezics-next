@@ -149,7 +149,7 @@ BEGIN
   IF source_thread IS NULL THEN
     PERFORM 1 FROM content.manuscript m
       WHERE m.route=p_route AND m.catalogue_id=p_catalogue AND m.document_id=p_catalogue
-        AND CASE WHEN terminal THEN m.availability='erased' AND m.author_erased
+        AND CASE WHEN terminal THEN m.availability='erased'
                  ELSE m.availability='available' AND NOT m.author_erased AND m.visibility<>'taken_down' END
       FOR UPDATE;
   ELSE
