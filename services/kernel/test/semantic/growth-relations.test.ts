@@ -69,6 +69,9 @@ const probeOperands = {
 };
 const indexProbes = Object.values(probeOperands).reduce((total, value) => total + value, 0);
 const evidenceDirectory = '.temp/growth-relations';
+// The 32,000-row seed took 45.4 s on B. Allow 3 ms per unrelated row plus setup and capture.
+// This covers only the enclosing fixture. The operation deadlines and all growth bounds stay fixed.
+const fixtureTimeout = 4096 * 500 * 3 + 180_000;
 const cardinalities: Record<number, Record<string, number>> = {};
 const tokenRing = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(17)]]) };
 const editorAccount = '019a1b2c-3d4e-7f00-8a00-6a0010000001';
@@ -717,7 +720,7 @@ test('A subject read examines the same rows whatever the number of relations it 
       samples: report.samples.map(({ scale, repetitions }) => ({ scale, repetitions })),
     }),
   );
-});
+}, fixtureTimeout);
 
 async function operation(database: GrowthDatabase, scale: number) {
   // These fixture callbacks isolate source cost; native Auth/API discovery has separate acceptance.
@@ -843,4 +846,4 @@ test('a genuinely waiting link freshness probe has constant work per poll across
     }
   }
   expect(new Set(statementsPerPoll)).toEqual(new Set([3]));
-});
+}, fixtureTimeout);

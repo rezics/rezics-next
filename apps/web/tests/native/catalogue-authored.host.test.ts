@@ -177,7 +177,7 @@ test('a contributor submits, retries, reviews and selects an original abstract t
     await expect(comparison).not.toContainText(replacementText);
     await retry.click();
     await page.unroute('**/_serverFn/**', dropFirstProposalResponse);
-    await expect(page.getByText(m.authored_submitted(), { exact: true })).toBeVisible();
+    await expect(contribution.getByText(m.authored_submitted(), { exact: true })).toBeVisible();
     await page.getByRole('button', { name: m.authored_compose_step(), exact: true }).click();
     await expect(page.getByRole('button', { name: m.correction_review() })).toBeVisible();
     await expect(selectedRegion).toContainText(currentText);
