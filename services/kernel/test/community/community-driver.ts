@@ -17,6 +17,7 @@ import noEffectFence from '../../src/command/no-effect-fence.sql';
 import readReceipt from '../../src/command/read-receipt.sql';
 import { nativeReceiptKeyCandidates } from '../../src/command/receipt-key.ts';
 import { refreshBoardRankBatch } from '../../src/content/board-rank.ts';
+import { readPublicationPolicy } from '../../src/content/publication-policy.ts';
 import { createCurrentConsentReader } from '../../../auth/src/current-consent.ts';
 import type { QueryResultRow } from 'pg';
 import { createWriteRateLimiter } from '../../src/access/write-rate.ts';
@@ -37,6 +38,7 @@ import {
 } from '../content/support/system.ts';
 import { observeSql, type SqlExecution, type SqlObserver } from '../content/support/sql-observer.ts';
 import { assertSetupResponse } from '../content/support/setup-response.ts';
+import { discussionThreadsPath } from '../content/support/discussion-place-seed.ts';
 import { openGrowthDatabase, seed, type GrowthDatabase, type Population } from '../support/growth.ts';
 import { TEST_REQUEST_DEADLINE_MS } from '../support/test-kernel.ts';
 import { configureTestReceiptKeys, testReceiptKeys } from '../support/receipt-keys.ts';
@@ -507,38 +509,38 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
     return ((await response.clone().json()) as { subject: Subject }).subject;
   }
 
-  /** Removes every Realm, board and thread, and the grants on them. The Context and the platform stay. */
-  async function wipeCommunity(pool: { query: (text: string, values?: unknown[]) => Promise<unknown> }) {
+  async function wipeCommunity(pool: { query: (text: string) => Promise<unknown> }) {
+    // Keep the reset atomic. The Realm FK cascades TRUNCATE to the two Global policies,
+    // and the inverse table also contains organization memberships.
     await pool.query(`
-          TRUNCATE
-            community.realm_ban,
-            community.realm_member_terminal,
-            community.realm_member,
-            community.realm_revision,
-            community.realm,
-            content.reaction_total,
-            content.board_thread,
-            content.revision,
-            content.post,
-            content.thread,
-            content.board
-          CASCADE`);
-    await pool.query('TRUNCATE access.membership_inverse, access.resource_denial');
-    await pool.query(
-      `DELETE FROM access.resource_role_grant
-            WHERE resource_id <> ALL($1::uuid[])`,
-      [[PLATFORM_RESOURCE.id, fixture!.contextId]],
-    );
-    await pool.query(
-      `DELETE FROM access.resource_grant
-            WHERE resource_id <> ALL($1::uuid[])`,
-      [[PLATFORM_RESOURCE.id, fixture!.contextId]],
-    );
-    await pool.query(
-      `DELETE FROM access.resource_initialization
-            WHERE resource_id <> ALL($1::uuid[])`,
-      [[PLATFORM_RESOURCE.id, fixture!.contextId]],
-    );
+      CREATE TEMP TABLE growth_global_policies ON COMMIT DROP AS
+        SELECT * FROM content.publication_policy WHERE realm_id IS NULL;
+      CREATE TEMP TABLE growth_other_memberships ON COMMIT DROP AS
+        SELECT * FROM access.membership_inverse WHERE kind <> 'realm';
+      CREATE TEMP TABLE growth_resources ON COMMIT DROP AS
+        SELECT route, realm_id AS resource_id FROM community.realm
+        UNION ALL SELECT route, board_id FROM content.publication_policy WHERE realm_id IS NOT NULL
+        UNION ALL SELECT route, thread_id FROM content.thread
+        UNION ALL SELECT route, post_id FROM content.post;
+
+      DELETE FROM access.resource_role_grant g USING growth_resources r
+        WHERE (g.route, g.resource_id) = (r.route, r.resource_id);
+      DELETE FROM access.resource_grant g USING growth_resources r
+        WHERE (g.route, g.resource_id) = (r.route, r.resource_id);
+      DELETE FROM access.resource_denial d USING growth_resources r
+        WHERE (d.route, d.resource_id) = (r.route, r.resource_id);
+      DELETE FROM access.resource_initialization i USING growth_resources r
+        WHERE (i.route, i.resource_id) = (r.route, r.resource_id);
+
+      -- The membership count guard requires covered row removals before clearing its controls.
+      DELETE FROM community.realm_member;
+      TRUNCATE community.realm_ban, community.realm_member_terminal, community.realm_membership_proof,
+        community.realm_member_count, community.realm_revision, community.realm,
+        content.reaction_total, content.publication_policy_thread, content.revision, content.post,
+        content.thread, content.publication_policy, access.membership_inverse CASCADE;
+      INSERT INTO content.publication_policy SELECT * FROM growth_global_policies;
+      INSERT INTO access.membership_inverse SELECT * FROM growth_other_memberships;
+    `);
   }
 
   const driver: CommunityDriver = {
@@ -806,40 +808,13 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
           contextId: fixture.contextId,
         },
       });
-      let realm = (
-        (await realmResponse.clone().json()) as {
-          realm: { realmId: string; headRevisionId: string };
-        }
-      ).realm;
-      const scheme = await createSubject(owner, { type: 'skos:ConceptScheme', labels: { en: 'Growth board scheme' } });
-      const schemeResponse = await checked('Growth board scheme assignment', {
-        actor: owner,
-        method: 'PUT',
-        path: `/v1/realms/${realm.realmId}/boardScheme`,
-        key: nextKey(),
-        ifMatch: JSON.stringify(realm.headRevisionId),
-        body: { schemeId: scheme.id },
-      });
-      realm = (
-        (await schemeResponse.clone().json()) as {
-          realm: { realmId: string; headRevisionId: string };
-        }
-      ).realm;
-      const concept = await createSubject(owner, {
-        type: 'skos:Concept',
-        labels: { en: 'Growth board concept' },
-        statements: {
-          'skos:inScheme': [{ property: { id: 'skos:inScheme' }, value: { type: 'value', content: scheme.id } }],
-        },
-      });
-      const boardResponse = await checked('Growth board creation', {
-        actor: owner,
-        method: 'POST',
-        path: `/v1/realms/${realm.realmId}/audiences`,
-        key: nextKey(),
-        body: { conceptId: concept.id, title: 'Growth probe board', visibility: 'published' },
-      });
-      const boardId = ((await boardResponse.clone().json()) as { board: { id: string } }).board.id;
+      const { realm } = (await realmResponse.clone().json()) as { realm: { realmId: string } };
+      const policyId = await readPublicationPolicy(
+        system.database.pool,
+        { placeId: realm.realmId, kind: 'discussion' },
+        Date.now() + TEST_REQUEST_DEADLINE_MS,
+      );
+      if (!policyId) throw new Error('Growth Realm has no discussion policy');
       await checked('Growth member join', {
         actor: member,
         method: 'POST',
@@ -855,15 +830,20 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
           path: '/v1/threads',
           key: nextKey(),
           body: {
-            boardId,
+            placeId: realm.realmId,
+            kind: 'discussion',
             title,
             body: fromPlainText(title),
             licence: 'CC-BY-4.0',
-            subjectIds: [],
             visibility: 'published',
           },
         });
-        createdThreads.push(((await response.clone().json()) as { thread: { id: string } }).thread.id);
+        const { thread } = (await response.clone().json()) as {
+          thread: { id: string; placeId: string; boardId: string };
+        };
+        if (thread.placeId !== realm.realmId || thread.boardId !== policyId)
+          throw new Error('Growth thread used a different Realm discussion policy');
+        createdThreads.push(thread.id);
       }
       await settle();
       const firstRefresh = new Date(Date.now() + 11 * 60_000);
@@ -871,7 +851,7 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
       const initialPage = await request({
         actor: member,
         method: 'GET',
-        path: `/v1/audiences/${boardId}/threads?sort=hot&limit=2`,
+        path: discussionThreadsPath(realm, { sort: 'hot', limit: '2' }),
       });
       if (initialPage.status !== 200) return fixtureError('Growth hot probe read', initialPage);
       const threadIds = (
@@ -879,7 +859,11 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
           threads: { id: string }[];
         }
       ).threads.map((thread) => thread.id);
-      if (threadIds.length !== 2 || threadIds.some((id) => !createdThreads.includes(id)))
+      if (
+        threadIds.length !== 2 ||
+        new Set(threadIds).size !== 2 ||
+        threadIds.some((id) => !createdThreads.includes(id))
+      )
         throw new Error('Growth hot probe did not expose exactly its two real threads');
 
       const isolatedUrl = system.database.pool.options.connectionString;
@@ -903,10 +887,9 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
       });
 
       const realmRoute = routeOf(realm.realmId);
-      const boardRoute = routeOf(boardId);
-      if (realmRoute === null || boardRoute === null || realmRoute !== boardRoute)
-        throw new Error('Growth Realm and board are not colocated');
-      const hotPartition = partitionOf(boardRoute);
+      if (realmRoute === null || realmRoute !== routeOf(policyId))
+        throw new Error('Growth Realm and discussion policy are not colocated');
+      const hotPartition = partitionOf(realmRoute);
       const at = '2020-01-01T00:00:00.000Z';
       const body = Buffer.from(JSON.stringify(fromPlainText('Unrelated growth thread')));
       const bodyDigest = createHash('sha256').update(body).digest();
@@ -920,7 +903,7 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
           const secondTerminalAccountId = newId(route);
           const realmId = newId(route);
           const realmRevisionId = newId(route);
-          const boardId = newId(route);
+          const discussionId = newId(route);
           const threadId = newId(route);
           const postId = newId(route);
           const revisionId = newId(route);
@@ -958,19 +941,17 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
                       author: accountId,
                     },
                   ],
-                  'content.board': [
-                    {
-                      route,
-                      board_id: boardId,
-                      subject_id: newId(route),
-                      title: 'Unrelated growth board',
-                      visibility: 'published',
-                      security_revision: 1,
-                      recorded_transaction_id: transactionId,
-                      created_at: at,
-                      realm_id: realmId,
-                    },
-                  ],
+                  'content.publication_policy': ['discussion', 'reviews'].map((purpose) => ({
+                    route,
+                    board_id: purpose === 'discussion' ? discussionId : newId(route),
+                    realm_id: realmId,
+                    purpose,
+                    title: 'Unrelated growth Realm',
+                    visibility: 'published',
+                    security_revision: 1,
+                    recorded_transaction_id: transactionId,
+                    created_at: at,
+                  })),
                   'community.realm_member': [
                     {
                       route,
@@ -1052,11 +1033,11 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
                     },
                     {
                       route,
-                      resource_id: boardId,
+                      resource_id: realmId,
                       subject_kind: 'identity',
                       subject_id: accountId,
                       subject_role: '',
-                      grant_role: 'content.board.owner',
+                      grant_role: 'community.realm.owner',
                       valid: '[2020-01-01 00:00:00+00,)',
                       transaction_id: transactionId,
                     },
@@ -1109,7 +1090,9 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
                       route,
                       thread_id: threadId,
                       author_account_id: accountId,
-                      board_id: boardId,
+                      board_id: discussionId,
+                      publication_place_id: realmId,
+                      published_at: at,
                       title: 'Unrelated growth thread',
                       visibility: 'published',
                       security_revision: 1,
@@ -1145,19 +1128,20 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
                       search_text: 'Unrelated growth thread',
                       licence: 'CC-BY-4.0',
                       subject_ids: [],
-                      board_id: boardId,
+                      board_id: discussionId,
                       availability: 'available',
                       recorded_transaction_id: transactionId,
                       recorded_at: at,
                       media_ids: [],
                     },
                   ],
-                  'content.board_thread': [
+                  'content.publication_policy_thread': [
                     {
                       route,
-                      board_id: boardId,
+                      board_id: discussionId,
                       thread_id: threadId,
                       created_at: at,
+                      published_at: at,
                       last_activity_at: at,
                       source_epoch: 1,
                       source_position: ordinal + 1,
@@ -1204,7 +1188,7 @@ function bindDriver(base: SharedCommunity, settleTimeoutMs: number): CommunityDr
         database,
         actor: member,
         realmId: realm.realmId,
-        boardId,
+        boardId: policyId,
         threadIds: threadIds as [string, string],
         async grow(scale, previous) {
           await seed(database, population, { from: previous, to: scale });
