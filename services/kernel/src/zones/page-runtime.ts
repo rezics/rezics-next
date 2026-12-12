@@ -30,6 +30,7 @@ import { PageReadBudget, PageReadError, preparePageRead, readPage, type PageRead
 import { observeComposedSlot, uniqueCanonicalRows } from '../search/index.ts';
 import type { Actor } from '../request/access.ts';
 import { validateHitOptions } from '../search/hits.ts';
+import { ScopeWorkExceededError } from '../search/scope-execution.ts';
 import { searchOperationProblem } from '../search/http/operation-problems.ts';
 import { activeRelease, readRelease } from '../semantic/definitions.ts';
 import { readSubjectSummaries, readSubjectSummaryObservation, type SubjectSummary } from '../semantic/summaries.ts';
@@ -924,12 +925,18 @@ async function composeZonePage(
   return { value, status: 200, component: selected.component, components };
 }
 
+// Both preparation and direct streams can exhaust a valid native allowance.
+// An invalid reservation or unrelated RangeError is still a programming error.
+function zoneReadFailure(cause: unknown) {
+  return cause instanceof ScopeWorkExceededError ? new ProblemError('semantic_not_ready') : searchOperationProblem(cause);
+}
+
 /** Preserve native failure reasons while giving every native 503 the page transport's retry profile. */
 export async function readZonePage(...args: Parameters<typeof composeZonePage>): ReturnType<typeof composeZonePage> {
   try {
     return await composeZonePage(...args);
   } catch (cause) {
-    const error = searchOperationProblem(cause);
+    const error = zoneReadFailure(cause);
     if (!(error instanceof ProblemError) || PROBLEMS[error.code].status !== 503) throw error;
     // Keep transport failures private. A local observer can distinguish unavailable owners
     // by source location without collecting SQL, request data, or exception messages.
@@ -1090,7 +1097,8 @@ export async function readZoneSubjects(
 ): Promise<ZoneSubjectListResult> {
   try {
     return await composeZoneSubjects(dependencies, input);
-  } catch (error) {
+  } catch (cause) {
+    const error = zoneReadFailure(cause);
     if (!(error instanceof ProblemError) || PROBLEMS[error.code].status !== 503) throw error;
     throw new ProblemError(error.code, {
       ...(error.detail === undefined ? {} : { detail: error.detail }),
