@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, House } from 'lucide-react';
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { cn } from '@rezics/ui/utils';
@@ -56,9 +57,7 @@ export function secondarySearchLinks({
 }
 
 const rowControl =
-  'flex min-h-10 shrink-0 items-center gap-1 rounded-md px-2 text-sm font-medium whitespace-nowrap hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:font-semibold aria-[current=page]:text-primary';
-const panelControl =
-  'flex min-h-10 w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-start text-sm wrap-anywhere hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:font-semibold aria-[current=page]:text-primary';
+  'ui-touch-target flex min-h-10 shrink-0 items-center gap-1 rounded-md px-2 text-sm font-medium whitespace-nowrap hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring aria-[current=page]:font-semibold aria-[current=page]:text-primary';
 const panelChevron = 'size-4 shrink-0 text-muted-foreground rtl:rotate-180';
 
 function DestinationLink({ link, className, close }: { link: SecondaryLink; className: string; close?: () => void }) {
@@ -81,14 +80,17 @@ function ScriptFreeDestinations({ destinations }: { destinations: readonly Secon
   return destinations.map((destination, index) => (
     <li key={index}>
       {'children' in destination ? (
-        <details>
-          <summary className="cursor-pointer rounded-md px-2 py-2 text-sm hover:bg-accent">{destination.label}</summary>
+        <details className="open:[&>summary>svg]:rotate-180">
+          <NativeDisclosureSummary className="ui-menu-row">
+            {destination.label}
+            <ChevronDown aria-hidden="true" className="ms-auto" />
+          </NativeDisclosureSummary>
           <ul className="ms-3 border-s border-border ps-2">
             <ScriptFreeDestinations destinations={branchDestinations(destination)} />
           </ul>
         </details>
       ) : (
-        <DestinationLink link={destination} className={panelControl} />
+        <DestinationLink link={destination} className="ui-menu-row" />
       )}
     </li>
   ));
@@ -97,10 +99,10 @@ function ScriptFreeDestinations({ destinations }: { destinations: readonly Secon
 function DestinationColumns({ root, close }: { root: SecondaryBranch; close: () => void }) {
   const [selected, setSelected] = useState<SecondaryBranch[]>([]);
   return (
-    <div className="flex w-max max-w-full flex-wrap divide-x divide-border/70 rtl:divide-x-reverse">
+    <div className="ui-menu-list flex w-max max-w-full flex-wrap divide-x divide-border/70 rtl:divide-x-reverse">
       {[root, ...selected].map((column, depth) => (
-        <section key={depth} className="w-44 max-w-full shrink-0 px-2" aria-label={column.label}>
-          <h2 className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">{column.label}</h2>
+        <section key={depth} className="w-44 max-w-full shrink-0 px-1 first:ps-0 last:pe-0" aria-label={column.label}>
+          <h2 className="px-3 py-1.5 text-xs font-semibold wrap-anywhere text-muted-foreground">{column.label}</h2>
           <ul>
             {branchDestinations(column).map((destination, index) => (
               <li key={index}>
@@ -108,7 +110,7 @@ function DestinationColumns({ root, close }: { root: SecondaryBranch; close: () 
                   <button
                     type="button"
                     className={cn(
-                      panelControl,
+                      'ui-menu-row',
                       selected[depth] === destination && 'bg-accent font-semibold text-accent-foreground',
                       containsCurrent(destination) && 'text-primary',
                     )}
@@ -116,10 +118,10 @@ function DestinationColumns({ root, close }: { root: SecondaryBranch; close: () 
                     onClick={() => setSelected([...selected.slice(0, depth), destination])}
                   >
                     <span>{destination.label}</span>
-                    <ChevronRight aria-hidden="true" className={panelChevron} />
+                    <ChevronRight aria-hidden="true" className={cn('ms-auto', panelChevron)} />
                   </button>
                 ) : (
-                  <DestinationLink link={destination} className={panelControl} close={close} />
+                  <DestinationLink link={destination} className="ui-menu-row" close={close} />
                 )}
               </li>
             ))}
@@ -211,7 +213,7 @@ function MeasuredMenu({ destinations, label, headerRow }: MenuSlot) {
       )}
     >
       <span aria-hidden className="invisible absolute start-0 top-0 size-0 overflow-clip">
-        <span ref={target} className="block size-10" />
+        <span ref={target} className="ui-touch-target block size-10" />
       </span>
       {destinations.map((destination, index) => (
         <div
@@ -240,7 +242,7 @@ function MeasuredMenu({ destinations, label, headerRow }: MenuSlot) {
                   aria-label={destination.label}
                   align="start"
                   sideOffset={7}
-                  className="w-max max-w-[var(--available-width)] max-h-[min(55svh,var(--available-height))] gap-0 overflow-y-auto p-2"
+                  className="w-max max-w-[var(--available-width)] max-h-[min(55svh,var(--available-height))] gap-0 overflow-y-auto p-1"
                 >
                   {open === index && <DestinationColumns root={destination} close={close} />}
                 </PopoverContent>
@@ -263,10 +265,10 @@ function MeasuredMenu({ destinations, label, headerRow }: MenuSlot) {
             <Button
               data-zone-menu-overflow
               variant="ghost"
-              size="icon"
+              size="icon-lg"
               aria-label={label}
               className={cn(
-                'size-10 shrink-0 focus-visible:outline-offset-[-2px]',
+                'ui-touch-target shrink-0 focus-visible:outline-offset-[-2px]',
                 rest.some(containsCurrent) && 'text-primary',
               )}
             >
@@ -292,7 +294,7 @@ function MenuBar({ label, destinations, headerRow }: MenuSlot) {
             >
               <ChevronDown aria-hidden className="size-4" />
             </summary>
-            <ul className="absolute start-0 z-10 max-h-[50svh] w-60 max-w-[70vw] overflow-y-auto rounded-md border border-border bg-popover p-2 shadow-md">
+            <ul className="ui-menu-list absolute start-0 z-10 max-h-[50svh] w-60 max-w-[70vw] overflow-y-auto rounded-2xl border border-border bg-popover p-1 shadow-md">
               <ScriptFreeDestinations destinations={destinations} />
             </ul>
           </details>
@@ -337,7 +339,7 @@ function Breadcrumbs({ label, trail }: { label: string; trail: readonly Secondar
                   lang={lang}
                   aria-label={name}
                   title={name}
-                  className="flex min-h-10 max-w-52 items-center rounded-sm px-1.5 text-sm font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-ring"
+                  className="ui-touch-target flex min-h-10 max-w-52 items-center rounded-sm px-1.5 text-sm font-medium text-muted-foreground hover:text-foreground hover:underline focus-visible:outline-ring"
                 >
                   {index === 0 && <House className="size-4 shrink-0 sm:hidden" aria-hidden="true" />}
                   <span className={index === 0 ? 'hidden truncate sm:inline' : 'truncate'}>{name}</span>
@@ -438,7 +440,7 @@ export function SecondaryNavigation({
             )}
           </div>
           {/* Keep the inline toolbar mounted. Only the navigation moves into the replacement header. */}
-          {replaced && menu.destinations.length ? <div className="min-h-10" /> : navigation}
+          {replaced && menu.destinations.length ? <div className="ui-touch-target min-h-10" /> : navigation}
         </div>
       </div>
       {replaced && createPortal(navigation, slot)}
