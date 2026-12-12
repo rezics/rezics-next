@@ -89,6 +89,8 @@ function InlineAspect({ ratio, className, children }: { ratio: number; className
 export interface CoverProps {
   /** Inline document occurrences must stay valid phrasing content inside paragraphs. */
   inline?: boolean;
+  /** Mount the host's attribution only for an image actually displayed. */
+  loadedCredit?: React.ReactNode;
   crop?: { fit?: CoverFit; position?: string; zoom?: number; width?: number };
   subject: CoverSubject;
   /** The cover summary the kernel returned with the subject, or null when the reader may not see a cover. */
@@ -132,6 +134,7 @@ export function Cover({
   size,
   maxBlockSize,
   inline,
+  loadedCredit,
   crop,
   src,
   frameClassName,
@@ -280,6 +283,7 @@ export function Cover({
           </>
         )}
       </Aspect>
+      {state === 'loaded' && image?.credit ? loadedCredit : null}
       {action && image && state !== 'withheld' && state !== 'placeholder' ? (
         <Button
           type="button"

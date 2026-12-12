@@ -136,6 +136,9 @@ test('closing disclosure retires the selected comparison and the action on its p
     const { getByRole, getAllByRole, queryByRole } = await import('@testing-library/dom');
     const { mountAuthoringFixture, setAuthoringFixtureLocale } = await import('../../../tests/helpers/authoring-mount');
     const { BoardCompare, ComparisonScope } = await import('./compare');
+    const { renderSubjectExtension } = await import('./reader');
+    const { boardInput } = await import('./model');
+    const { ConversationPostVisible } = await import('../conversation-visibility');
     const { m } = await import('../../paraglide/messages.js');
     setAuthoringFixtureLocale('en');
     const first: SubjectBoard = {
@@ -150,7 +153,12 @@ test('closing disclosure retires the selected comparison and the action on its p
     const thread = (disclosed: boolean) => (
       <ComparisonScope identity="visit">
         <BoardCompare postId="one" occurrenceId="x" author="Jane" board={first} />
-        {disclosed && <BoardCompare postId="two" occurrenceId="y" author="Mira" board={other} />}
+        <ConversationPostVisible.Provider value={disclosed}>
+          {renderSubjectExtension(
+            { ...boardInput(other), id: 'y', context: 'standalone' },
+            { postId: 'two', revisionId: 'revision', author: 'Mira' },
+          )}
+        </ConversationPostVisible.Provider>
       </ComparisonScope>
     );
     const fixture = await mountAuthoringFixture(thread(false));

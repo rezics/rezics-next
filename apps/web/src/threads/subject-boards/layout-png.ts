@@ -102,6 +102,7 @@ function tile(context: Context, preview: HTMLElement, available: number, ranked:
     value: (element as HTMLElement).innerText.trim(),
     credit: element.tagName === 'SMALL',
   }));
+  if (picture && preview.dataset.previewCredit) blocks.push({ value: preview.dataset.previewCredit, credit: true });
   if (!picture && !blocks.some((block) => !block.credit)) blocks.unshift({ value: preview.title, credit: false });
   const width = ranked
     ? available

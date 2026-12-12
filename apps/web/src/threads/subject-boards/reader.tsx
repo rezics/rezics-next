@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { ConversationPostVisible } from '../conversation-visibility';
+import { useContext, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import type { DocumentExtensionOccurrence } from '@rezics/editor/reader';
 import type { SubjectBoard, SubjectPreview } from '@rezics/document';
@@ -107,6 +108,19 @@ function PublishedSubject({
 export function renderSubjectExtension(occurrence: DocumentExtensionOccurrence, source?: BoardSource) {
   const data = readInput(occurrence);
   if (!data) return null;
+  return <PublishedExtension data={data} source={source} occurrence={occurrence} />;
+}
+
+function PublishedExtension({
+  data,
+  source,
+  occurrence,
+}: {
+  data: SubjectBoard | SubjectPreview;
+  source?: BoardSource | undefined;
+  occurrence: DocumentExtensionOccurrence;
+}) {
+  if (!useContext(ConversationPostVisible)) return null;
   return 'items' in data ? (
     <PublishedBoard board={data} source={source} occurrenceId={occurrence.id} />
   ) : (

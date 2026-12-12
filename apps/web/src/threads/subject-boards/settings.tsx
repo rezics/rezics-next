@@ -128,7 +128,13 @@ export function Settings({
   function chooseImage(upload: string) {
     patch({ ...clearCrop, artwork: undefined, upload, ...(appearance.mode === 'text' ? { mode: 'inline' } : {}) });
   }
-  const roles = { auto: auto(), ...artworkRoleLabels() };
+  const labels = artworkRoleLabels();
+  const automatic = previewAppearance(
+    placement,
+    { ...defaults, ...(style.ratio ? { ratio: style.ratio } : {}) },
+    record ?? undefined,
+  );
+  const roles = { auto: single && record ? `${auto()} · ${labels[automatic.role]}` : auto(), ...labels };
   const modes = {
     auto: auto(),
     text: m.curation_review_text(),
@@ -204,7 +210,7 @@ export function Settings({
         <Choice
           label={m.board_preview_source()}
           options={roles}
-          value={style.upload ? 'auto' : (style.role ?? 'auto')}
+          value={style.upload ? undefined : (style.role ?? 'auto')}
           onChange={(v) =>
             patch({ ...clearCrop, role: v === 'auto' ? undefined : v, artwork: undefined, upload: undefined })
           }

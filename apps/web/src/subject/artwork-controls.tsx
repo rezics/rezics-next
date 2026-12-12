@@ -26,7 +26,7 @@ export function Choice<T extends string>({
 }: {
   label: string;
   options: Record<T, string>;
-  value: T;
+  value: T | undefined;
   onChange: (v: T) => void;
 }) {
   return (

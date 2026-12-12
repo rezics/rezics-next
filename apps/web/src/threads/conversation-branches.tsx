@@ -17,6 +17,7 @@ import { replaceReadingFragment } from '../shell/reading-history';
 import { acceptedAnswerLabel } from './accepted-answer-card';
 import { ConversationFind, type ConversationFindPage } from './conversation-find';
 import { ReplySearch } from './reply-search';
+import { ConversationPostVisible } from './conversation-visibility';
 import { ConversationInspection } from './conversation-presentation';
 import { threadLocation, threadPostsHeadingId } from './thread-href';
 import {
@@ -372,6 +373,7 @@ export function ConversationBranches({
         >
           {model.rows.map((row) => {
             const collapsed = visit.collapsed.has(row.index);
+            const hidden = conversationRowHidden(row, visit.collapsed);
             const opening = row === openingRow;
             const regionId = `branch-content-${thread.id}-${row.index}`;
             return (
@@ -382,7 +384,7 @@ export function ConversationBranches({
                 data-relationship-stop={row.stop}
                 data-conversation-part={opening ? 'opening' : 'reply'}
                 data-slot={opening ? 'conversation-opening' : 'conversation-reply'}
-                hidden={conversationRowHidden(row, visit.collapsed)}
+                hidden={hidden}
                 onClickCapture={(event) => follow(event, row)}
                 className={cn(
                   'min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+var(--conversation-return-height,0px))] pt-2',
@@ -484,7 +486,9 @@ export function ConversationBranches({
                   {collapsed ? m.thread_branch_collapsed({ count: row.relatedCount }) : null}
                 </p>
                 <ol id={regionId} role="presentation" className="min-w-0 list-none">
-                  {renderPost(row)}
+                  <ConversationPostVisible.Provider value={current && !hidden}>
+                    {renderPost(row)}
+                  </ConversationPostVisible.Provider>
                 </ol>
                 {opening && current ? afterOpening : null}
               </li>

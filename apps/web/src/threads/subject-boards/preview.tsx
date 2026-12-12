@@ -1,5 +1,6 @@
 import { useContext } from 'react';
-import { Cover } from '@rezics/ui/cover';
+import { Cover, ImageCreditText } from '@rezics/ui/cover';
+import { PostPreviewSource } from '../document-image-credit';
 import type { PreviewStyle } from '@rezics/document';
 import { subjectHref } from '../../subject/subject-href';
 import type { SubjectPreviewRecord } from '../../subject/preview-lookup';
@@ -42,12 +43,17 @@ export function Preview({
   const line = mode === 'inline' || mode === 'row' || mode === 'card';
   const image = !text && (entry.subjectId || cover || localImage);
   const caption = mode !== 'image' || !image || (!cover && !localImage);
-  const credit = !text && !localImage ? cover?.credit : null;
+  const credit = !text && (!localImage || attachment) ? cover?.credit : null;
+  const creditLabel = credit
+    ? [credit.rightsHolder, credit.via?.name, credit.license].filter(Boolean).join(' · ')
+    : undefined;
+  const inlineCredit = !linked && credit?.obligations?.length ? creditLabel : undefined;
   const content = (
     <span
       data-slot="subject-preview"
       aria-busy={Boolean(entry.subjectId && record === undefined) || undefined}
       data-mode={mode}
+      data-preview-credit={linked ? creditLabel : undefined}
       title={heading}
       className={
         text
@@ -87,11 +93,18 @@ export function Preview({
               ratio={ratio}
               crop={{ ...crop, width }}
               decorative={caption}
+              loadedCredit={
+                linked && credit ? (
+                  <PostPreviewSource description={heading}>
+                    <ImageCreditText credit={credit} via={m.document_image_via()} ugc={!!attachment} />
+                  </PostPreviewSource>
+                ) : null
+              }
             />
           )}
         </span>
       ) : null}
-      {caption || entry.note || credit ? (
+      {caption || entry.note || inlineCredit ? (
         <span data-preview-details="" className={text ? '' : 'min-w-0 max-w-full'}>
           {caption ? <span className={text ? '' : 'block font-medium'}>{label}</span> : null}
           {mode === 'card' && record ? (
@@ -104,10 +117,8 @@ export function Preview({
             </>
           ) : null}
           {entry.note ? <span className="block whitespace-pre-wrap text-sm font-normal">{entry.note}</span> : null}
-          {credit ? (
-            <small className="block text-xs font-normal text-muted-foreground">
-              {[credit.rightsHolder, credit.via?.name, credit.license].filter(Boolean).join(' · ')}
-            </small>
+          {inlineCredit ? (
+            <small className="block text-xs font-normal text-muted-foreground">{inlineCredit}</small>
           ) : null}
         </span>
       ) : null}
