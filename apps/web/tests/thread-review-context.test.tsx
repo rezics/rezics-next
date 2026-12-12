@@ -11,6 +11,7 @@ const revisionId = '33333333-3333-4333-8333-333333333333';
 const subjectId = '44444444-4444-4444-8444-444444444444';
 const questionId = '55555555-5555-4555-8555-555555555555';
 
+const placeReturn = '/en/realms/0192f3a0-6c1e-7b2a-9d4e-000000000008/discussions?sort=hot&cursor=prior';
 const post: Extract<ThreadPost, { availability: 'available' }> = {
   id: postId,
   threadId,
@@ -78,7 +79,7 @@ function view(
       thread={{ id: threadId, title: 'A careful review' }}
       posts={posts}
       cursor="opaque:/+?="
-      placeReturn="/en/realms/77777777-7777-4777-8777-777777777777"
+      placeReturn={placeReturn}
       locale="en"
     />,
   );
@@ -122,6 +123,11 @@ test('withheld targets and absent citations stay explicit, and stale revisions n
   expect(hiddenHtml).toContain(m.post_history_target_concealed());
   expect(hiddenHtml).toContain(m.thread_review_citation_absent());
   expect(hiddenHtml).not.toContain(subjectId);
+  const source = hiddenHtml.match(/href="([^"]*#post-[^"]+)"/)?.[1];
+  const destination = new URL(source!.replaceAll('&amp;', '&'), 'https://site.test');
+  expect(destination.pathname).toBe(`/en/threads/${threadId}/a-careful-review`);
+  expect(Object.fromEntries(destination.searchParams)).toEqual({ cursor: 'opaque:/+?=', post: postId, placeReturn });
+  expect(destination.hash).toBe(`#post-${postId}`);
 
   const newRevisionId = '88888888-8888-4888-8888-888888888888';
   const changedPost: ThreadPost = { ...post, revisionId: newRevisionId };
