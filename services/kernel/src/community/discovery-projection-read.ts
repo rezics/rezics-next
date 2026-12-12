@@ -25,7 +25,7 @@ type Head = {
   state: string;
   head_revision_id: string;
   lifecycle_version: string;
-  context_id: string;
+  context_id: string | null;
   created_at: string;
 };
 type Revision = {

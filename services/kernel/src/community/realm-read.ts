@@ -166,11 +166,12 @@ export function realmReadEligibility(identity: Resource): ResourceEligibility {
   return readEligibility(identity);
 }
 
-export const realmViewerActionResource: import('../access/viewer-actions.ts').ViewerActionResource = {
-  readAction: 'realm:read',
-  async read(client, ids, at, _time, work) {
+type RealmViewerResource = import('../access/viewer-actions.ts').ViewerActionResource;
+
+function realmViewerRead(publications?: Record<string, { 'realm:publish': boolean }>): RealmViewerResource['read'] {
+  return async (client, ids, at, _time, work) => {
     const dispatch = async () => {
-      const result = await client.query<{ id: string; public: boolean }>(
+      const result = await client.query<{ id: string; public: boolean; publishable: boolean }>(
         `SELECT row.* FROM unnest($1::integer[], $2::uuid[]) AS wanted(route,id)
        CROSS JOIN LATERAL (
          WITH identity AS MATERIALIZED (
@@ -178,7 +179,8 @@ export const realmViewerActionResource: import('../access/viewer-actions.ts').Vi
            WHERE h.route = wanted.route AND h.realm_id = wanted.id
            ORDER BY h.route, h.realm_id LIMIT 1
          )
-         SELECT h.realm_id AS id, h.visibility = 'public' AS public
+         SELECT h.realm_id AS id, h.visibility = 'public' AS public,
+                h.context_id IS NOT NULL AND h.ownership_state = 'owned' AS publishable
          FROM identity h
          CROSS JOIN LATERAL (
            SELECT r.created_at FROM community.realm_revision r
@@ -190,10 +192,30 @@ export const realmViewerActionResource: import('../access/viewer-actions.ts').Vi
        ) row`,
         [ids.map((id) => routeOf(id)!), ids, at],
       );
+      if (publications) {
+        for (const row of result.rows) publications[row.id] = { 'realm:publish': row.publishable === true };
+      }
       return Object.fromEntries(result.rows.map((row) => [row.id, row.public]));
     };
     return work
       ? work.run('community.realm.viewer-resource', viewerActionEligibilityWork(ids, at), dispatch)
       : dispatch();
+  };
+}
+
+export const realmViewerActionResource: RealmViewerResource = {
+  readAction: 'realm:read',
+  read: realmViewerRead(),
+  async prepare() {
+    // Capture restrictions from this batch's exact read. Access still decides
+    // the action and exposure independently for each actor and Realm.
+    const publications: Record<string, { 'realm:publish': boolean }> = {};
+    return {
+      readAction: 'realm:read',
+      read: realmViewerRead(publications),
+      async actionAvailability() {
+        return publications;
+      },
+    };
   },
 };

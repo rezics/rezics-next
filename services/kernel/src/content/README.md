@@ -4010,7 +4010,10 @@ are unchanged.
 Realm dependency failure fails disclosure, rather than manufacturing a Global board or another container.
 Board title/purpose remain separate from current Realm title/summary; `description` preserves even an empty summary.
 The current native Realm heads, lifecycle versions, active state, read authority and placement epochs are checked before
-and at final disclosure. The native `contextId` remains independent of Global identity and editorial grants.
+and at final disclosure. A community without a catalogue carries `contextId: null`. Its identity, read access,
+membership and discussions remain independent of Global identity and editorial grants. Home and My Realms
+pass `{ includeJoin: false }` because their own viewer observations supply current action advice. Standalone
+presentation still reads join advice. Both modes verify ordinary Realm read authority and protected bans.
 
 `readCommunityPresentations({pool, access, clock?}, realmIds, {actor, deadline})` accepts at most 100 distinct
 routed Realm identities and returns a map of currently readable verified presentations. It batches full keys by

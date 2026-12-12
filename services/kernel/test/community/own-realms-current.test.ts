@@ -74,11 +74,11 @@ test('current native identity and presentation follow membership completion and 
       title: 'Current community',
       summary: 'Current description',
       visibility: 'public',
-      contextId: fixture.contextId,
     },
   });
   expect(created.status).toBe(201);
   const { realm } = await created.json();
+  expect(realm.contextId).toBeNull();
   const membership = `/v1/realms/${realm.realmId}/membership`;
   const join = async () => {
     expect(
@@ -126,10 +126,11 @@ test('current native identity and presentation follow membership completion and 
     path: `/v1/realms/${realm.realmId}`,
     key: key(),
     ifMatch: JSON.stringify(realm.headRevisionId),
-    body: { title: 'Renamed community', summary: 'New description' },
+    body: { title: 'Renamed community', summary: 'New description', contextId: fixture.contextId },
   });
   expect(updated.status).toBe(200);
   const second = (await inventory(fixture.member)).items.find((item) => item.realmId === realm.realmId)!;
+  expect(second.current.viewer.membership).toEqual(first.current.viewer.membership);
   expect(second.name).toBe('Renamed community');
   expect(second.current.description).toBe('New description');
   const advice = second.current.actions.leave;

@@ -50,7 +50,7 @@ export function createRealmSubjectScope(pool: Pool) {
       client.query<{
         state: string;
         visibility: string;
-        context_id: string;
+        context_id: string | null;
         head_revision_id: string;
         lifecycle_version: string;
       }>(

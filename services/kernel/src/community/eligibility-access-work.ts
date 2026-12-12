@@ -207,6 +207,9 @@ export function viewerActionEligibilityWork(ids: readonly string[], at: string):
     rows: 7 * ids.length,
     witnesses: 0,
     emptySeeks: 1,
-    bytes: bytes([ids.map((id) => routeOf(id)!), ids, at]) + 2 + ids.length * (bytes({ id: uuid, public: false }) + 1),
+    bytes:
+      bytes([ids.map((id) => routeOf(id)!), ids, at]) +
+      2 +
+      ids.length * (bytes({ id: uuid, public: false, publishable: false }) + 1),
   });
 }

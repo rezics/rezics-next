@@ -69,7 +69,7 @@ export async function prepareRealmCategoryMatch(
     const category = await readCategory();
     if (!category) return null;
     const realm = await readRealm(dependencies, actor, category.realmId, { deadline });
-    if (!realm) return null;
+    if (!realm || realm.contextId === null) return null;
     const keys = await memberKeys(pool, category.realmId, refs, deadline);
     if (!keys.length) return null;
     const matches = new Set<string>();

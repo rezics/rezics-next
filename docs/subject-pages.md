@@ -2485,6 +2485,10 @@ Resolve `community/realm.ts`'s actual `readRealm(deps, actor, realmId, {deadline
 readers of protected Realms, even when an independent grant exists. The similarly named board-scheme reader is not
 this authority; it lacks the protected-Realm ban check.
 
+A readable Realm with `contextId: null` has no catalogue view. A selected Realm page returns 404
+before publication or Context resolution. Only a configured Realm can use the missing-publication
+fallback described below. Ordinary Realm discussions can still reference a Subject independently.
+
 Then use `community/publication.ts`'s actual
 `readPublication(deps, realmId, subjectId, {actor,deadline})`. It returns the current adopted `PublicationHead` or
 null and rechecks Realm and subject readability in its own snapshot. Its protected-Realm check delegates
