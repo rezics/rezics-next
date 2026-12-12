@@ -478,6 +478,46 @@ At 105 births/s the demand is 6.92 lanes, requiring at least nine after reserve.
 Keep independent home admission. The next experiment should remove work inside the write
 transaction and observe both publishers. A general two-writer limit fails this screen.
 
+**How much work would a cap have to remove?** Replay the
+[measured offers](models/create_queue_population.csv) in order of first Normal queue
+entry. Hold other traffic's permit intervals fixed, including overlap at the edges.
+Charge each Create continuously from first grant to response, including backoff.
+Find the earliest start after release and the previous start that respects both the
+Create cap and 32 total permits over the whole span. Shift issuer completion by the
+change in listener completion. Require both arrival plus two seconds and the original
+end of offer. Continuous charging overprices backoff, and the real deadline starts
+slightly later. This replay uses future intervals to price a proposal.
+
+| Arm | Completed in offer / original slots | Still credited at eight places, charge until expiry | Work removed at expiry, s | Reduction needed to keep all winners and add one |
+| --- | ---: | ---: | ---: | ---: |
+| Role A | 110 / 120 | 109 | 1.35 | 17.6% |
+| Role A reversed | 101 / 120 | 100 | 2.95 | 12.7% |
+| Role B | 114 / 120 | 114 | 0.22 | 5.1% |
+| Role B reversed | 91 / 120 | 85 | 13.13 | 36.1% |
+| H60 | 104 / 120 | 103 | 0.25 | 17.0% |
+| H120 | 43 / 240 | 19 | 156.14 | 82.1% |
+
+The [price ledger](models/create_queue_prices.csv) includes caps 1, 2, 4 and 8. The
+19 at H120 already require 41 waiting positions against a budget of 30 plus two
+reserved returns. All four fixed-cost caps exceed that budget on H120. Dropped
+work never contributes a completion.
+
+For the last column, keep the full offered demand. Use the first six seconds and
+the remaining fourteen separately. Let m be the mean span of successful first
+passes with more than 30 statements, no rollback and, where instrumented, combined
+birth without a serialization report or contention retry. In Role A and its reverse
+only two qualify per opening window. For a request of length h, find the first
+[congested entry](models/create_queue_entry.csv) in its lifetime with at least k
+other Creates. Let p be elapsed time since first grant then, floored at zero.
+Leave unexposed requests, probes, replay and clean passes unchanged.
+
+At relief x charge a retrying winner h − x max(0, h − min(h,m) − p). A failed
+original needs h + m − x max(0, h − p) to fund a successful completion. Search for
+the first x that preserves every winner and gains another, rounded up to 0.1%.
+Role A requires saving 3.90 s and buying 2.90 s of completion work. H120 needs
+236.79 s and 70.66 s. Even before retry costs an eight-place cap with 20% reserve
+allows only 64 ms per success at 100/s. Keep the existing independent homes.
+
 ### When two search attempts see a pending copy
 
 A visitor searches for *海風航誌*, turns the page and opens the first returned Book.
