@@ -16,12 +16,13 @@ WITH input AS NOT MATERIALIZED (
   RETURNING WITH (OLD AS previous)
     security_revision, previous.visibility, previous.security_revision AS previous_revision
 ), post_change AS (
-  UPDATE content.post SET visibility = 'taken_down', security_revision = security_revision + 1
+  UPDATE content.post SET visibility = 'taken_down', security_revision = security_revision + 1,
+    takedown_revision = security_revision + 1
   FROM input i
   WHERE i.kind = 'post' AND content.post.route = i.route AND post_id = i.id
   RETURNING WITH (OLD AS previous)
     content.post.route, content.post.thread_id, content.post.post_id,
-    security_revision, previous.visibility, previous.security_revision AS previous_revision
+    security_revision, previous.visibility, previous.takedown_revision AS previous_revision
 ), review_post_change AS (
   UPDATE content.thread t SET review_live = false
   FROM post_change p CROSS JOIN input i
@@ -36,7 +37,7 @@ WITH input AS NOT MATERIALIZED (
 SELECT security_revision, NULL::text AS prior_visibility FROM board_change
 UNION ALL
 -- A subsequent decision may supersede a takedown. Carry the original visibility
--- only through an exact match on the previous security revision.
+-- only through an exact match on the decision that still holds the target.
 SELECT c.security_revision::text,
        CASE WHEN c.visibility = 'taken_down' THEN (
          SELECT d.prior_visibility FROM content.moderation_decision d

@@ -11,6 +11,15 @@ CREATE INDEX manuscript_pending_erasure ON content.manuscript(route,author_accou
 CREATE INDEX manuscript_revision_pending_erasure ON content.manuscript_revision(route,catalogue_id,document_id,revision_id)
   WHERE availability='available';
 
+-- A revision appeal or a temporary deletion can advance the Post security
+-- revision while the same whole-Post takedown is still in force.
+ALTER TABLE content.post
+  ADD COLUMN takedown_revision bigint,
+  ADD CONSTRAINT post_takedown_revision_check CHECK (
+    takedown_revision IS NULL OR
+    (visibility='taken_down' AND takedown_revision > 0 AND takedown_revision <= security_revision)
+  );
+
 -- Keep the Post revision FK intact. Only a whole-target decision carries
 -- visibility. Manuscripts have no protected visibility.
 ALTER TABLE content.moderation_decision

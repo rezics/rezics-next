@@ -1896,12 +1896,19 @@ identities. A missing appeal and an authenticated non-owner both receive 404.
 
 An account with `moderation:takedown` on the target, other than the original decider, resolves a pending appeal
 with a statement. The original decider and accounts lacking that authorization receive 403. `uphold` keeps the
-takedown. For a whole Thread or Post, `reverse` requires the same target, decision and current security revision.
+takedown. For a whole Thread or Post, `reverse` requires the same target and current takedown decision.
 The takedown records the previous visibility atomically. A consecutive takedown can inherit it only from the
-immediately preceding decision. Reversal restores that exact state under ordinary disclosure rules, increments
-the security revision and emits a restore event. Protected work remains protected. A draft stays a draft, even
+decision still holding the target. A Post keeps that decision's security revision in `takedown_revision` until
+reversal or replacement. A separate revision appeal or a temporary author deletion and recovery may advance
+the ordinary security revision without replacing the whole-Post decision. Reversal restores that exact state
+under ordinary disclosure rules, increments the security revision and emits a restore event.
+Protected work remains protected. A draft stays a draft, even
 if replies were locked meanwhile. A superseded decision or a conflicting live review returns 409 without
 resolving the appeal. A restriction on a single Post revision remains independent of whole-target visibility.
+
+Only a previously published Post can leave a public placeholder. Exact revision restrictions still apply
+to that placeholder. A whole-Post restriction cannot reveal that a protected reply or unpublished draft
+exists. The author's private decision and appeal remain available through their own authority checks.
 
 The author's private draft index keeps its locator through a reversible takedown. Delivery during the restriction
 uses the matching Post decision to recognize an unpublished head. Listing and resuming still require the current

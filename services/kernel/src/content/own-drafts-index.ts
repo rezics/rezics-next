@@ -7,6 +7,7 @@ import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { eraseAccountAuthoredItem } from './account-erasure-authored.ts';
 import { markAccountErasureFound } from './account-erasure-progress.ts';
+import { draftLocatorColumns, draftLocatorDecision } from './draft-locator-source.ts';
 import { lockErasureFence } from './erasure-fence.ts';
 import { repairHostedCataloguePage } from './hosted-chapters-index.ts';
 import { withOwnDraftReadConnection } from './own-drafts-index-read-connection.ts';
@@ -42,19 +43,12 @@ export async function readOwnDraftSource(pool: Pool, postId: string): Promise<Ow
     const result = await client.query<Omit<OwnDraftSource, 'epoch' | 'position'>>(
       `SELECT p.author_account_id,p.thread_id,t.kind,
           to_char(p.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at,
-          CASE WHEN (p.visibility='draft' OR d.prior_visibility='draft') AND p.availability='available'
-            AND t.availability='available' AND r.availability='available'
-            THEN 'draft' ELSE 'other' END AS draft_state,
-          p.head_revision_id AS draft_revision_id,
-          CASE WHEN (p.visibility='draft' OR d.prior_visibility='draft') AND p.availability='available' AND r.availability='available'
-            THEN convert_from(r.body,'UTF8')::jsonb #>> '{doc,attrs,lang}' ELSE NULL END AS draft_language
+          ${draftLocatorColumns}
          FROM content.post p
          JOIN content.thread t ON t.route=p.route AND t.thread_id=p.thread_id
          JOIN content.revision r ON r.route=p.route AND r.revision_id=p.head_revision_id
            AND r.thread_id=p.thread_id AND r.post_id=p.post_id
-         LEFT JOIN content.moderation_decision d ON p.visibility='taken_down'
-           AND d.route=p.route AND d.target_kind='post' AND d.target_id=p.post_id
-           AND d.revision_id IS NULL AND d.security_revision=p.security_revision
+         ${draftLocatorDecision}
          WHERE p.route=$1 AND p.post_id=$2`,
       [route, postId],
     );

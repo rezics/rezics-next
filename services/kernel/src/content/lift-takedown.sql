@@ -26,10 +26,11 @@ WITH input AS NOT MATERIALIZED (
     AND t.visibility='taken_down' AND t.availability='available'
   RETURNING t.thread_id, t.security_revision::text, CASE WHEN t.kind='review' THEN t.first_post_id END AS opening_id
 ), post_change AS (
-  UPDATE content.post p SET visibility=d.prior_visibility, security_revision=p.security_revision+1
+  UPDATE content.post p SET visibility=d.prior_visibility, security_revision=p.security_revision+1,
+    takedown_revision=NULL
   FROM decision d
   WHERE d.kind='post' AND d.revision_id IS NULL AND d.prior_visibility IN ('draft','protected','published')
-    AND p.route=d.route AND p.post_id=d.id AND p.security_revision=d.security_revision
+    AND p.route=d.route AND p.post_id=d.id AND p.takedown_revision=d.security_revision
     AND p.visibility='taken_down' AND p.availability='available'
   RETURNING p.post_id, p.security_revision::text, p.thread_id,
             CASE WHEN p.reply_to_post_id IS NULL THEN p.post_id END AS opening_id

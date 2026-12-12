@@ -760,8 +760,8 @@ async function makeTakedownTarget(kind: 'thread' | 'post') {
       );
       await client.query(
         `INSERT INTO content.post
-           (route,thread_id,post_id,author_account_id,head_revision_id,visibility,security_revision,recorded_transaction_id)
-         VALUES ($1,$2,$3,$4,$5,'taken_down',1,$6)`,
+           (route,thread_id,post_id,author_account_id,head_revision_id,visibility,security_revision,takedown_revision,recorded_transaction_id)
+         VALUES ($1,$2,$3,$4,$5,'taken_down',1,1,$6)`,
         [route, threadId, id, fixture.managerId, revisionId, transactionId],
       );
       await client.query(

@@ -32,7 +32,7 @@ CROSS JOIN LATERAL (
   JOIN content.revision h ON h.route = p.route AND h.thread_id = p.thread_id
     AND h.post_id = p.post_id AND h.revision_id = p.head_revision_id
   LEFT JOIN content.moderation_decision d ON d.route = p.route AND d.target_kind = 'post'
-    AND d.target_id = p.post_id AND d.security_revision = p.security_revision
+    AND d.target_id = p.post_id AND d.security_revision = p.takedown_revision AND d.revision_id IS NULL AND d.prior_visibility='published'
   LEFT JOIN content.post_revision_restriction rr
     ON rr.route = p.route AND rr.revision_id = p.head_revision_id AND rr.lifted_at IS NULL
   WHERE p.route = i.route AND p.post_id = i.id
