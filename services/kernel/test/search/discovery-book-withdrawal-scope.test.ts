@@ -131,7 +131,10 @@ test('native Discovery shape preserves mixed page eligibility and capture refusa
   }
 });
 
-async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ COMMITTED') {
+async function exerciseMixedCoverage(
+  isolation: 'REPEATABLE READ' | 'READ COMMITTED',
+  population: 'book' | 'home' = 'book',
+) {
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error('DATABASE_URL must name the migrated test database');
   const pool = new pg.Pool({ connectionString: url, max: 1 });
@@ -459,12 +462,29 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
     const enrolledOrder = { kind: 'order', order: { key: 'title', direction: 'asc' } };
     const enrolledType = { kind: 'type' };
     const enrolledDependencies = isolation === 'READ COMMITTED' ? [enrolledOrder, enrolledType] : [];
+    const primaryCapture =
+      population === 'home'
+        ? encode({
+            representation: 'discovery-v1',
+            comparator: 'mixed-public-v1',
+            sort: 'name',
+            size: 41,
+            pageSize: 20,
+            text: undefined,
+            filter: { bool: { filter: [{ terms: { kind: ['schema:Book'] } }, { terms: { kind: ['schema:Book'] } }] } },
+            filterDocument: { kind: { in: ['schema:Book'] } },
+            overflowProperties: [],
+          })
+        : define('book', false);
     for (const [id, capture, n] of [
-      [namedId, define('book', false), 'a'],
+      [namedId, primaryCapture, 'a'],
       [childId, define('sea log', true), 'b'],
       [wideId, define('ocean log', false, 50, wideTags), 'c'],
     ]) {
-      assert.equal((await q('SELECT semantic.discovery_book_view_capture($1) AS ok', capture)).rows[0].ok, true);
+      assert.equal(
+        (await q('SELECT semantic.discovery_book_view_capture($1) AS ok', capture)).rows[0].ok,
+        population === 'book' || id !== namedId,
+      );
       await q(
         'INSERT INTO semantic.public_filter_read_definition(partition_no,read_definition,source_id,configuration,release_digest,capture_digest,capture,dependency_keys,coverage_keys) VALUES(0,$1,$2,$3,$4,$5,$6,$7,$8)',
         id,
@@ -614,33 +634,36 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
       parent,
       observation,
     );
-    await q(
-      'INSERT INTO search.discovery_book_view(prefix,generation,index_uuid,incarnation,release_head,release_digest,registration,definition,bootstrap,receiver_receipt) VALUES($1,2,$2,$3,$4,$5,$6,$7,$8,$9)',
-      target.prefix,
-      target.uuid,
-      target.incarnation,
-      releaseHead,
-      release,
-      registration,
-      namedId,
-      parent,
-      root,
-    );
+    if (population === 'book') {
+      await q(
+        'INSERT INTO search.discovery_book_view(prefix,generation,index_uuid,incarnation,release_head,release_digest,registration,definition,bootstrap,receiver_receipt) VALUES($1,2,$2,$3,$4,$5,$6,$7,$8,$9)',
+        target.prefix,
+        target.uuid,
+        target.incarnation,
+        releaseHead,
+        release,
+        registration,
+        namedId,
+        parent,
+        root,
+      );
+    }
     await q('SAVEPOINT clean_book_registration');
     await q(
       `UPDATE search.public_filter_coverage_home
        SET behind=false,relevant_position=acknowledged_position WHERE (partition_no,registration,source_home)=(0,$1,0)`,
       registration,
     );
+    const requestedId = population === 'home' ? namedId : childId;
     const readMixedParent = async (bootstrap: string | null) =>
       (
         await q(
           'SELECT * FROM semantic.public_filter_mixed_coverage($1,$2,$3,$4,$5)',
           physicalTarget,
           target.uuid,
-          childId,
+          requestedId,
           bootstrap,
-          clauses(childId),
+          clauses(requestedId),
         )
       ).rows;
     const originalParent = await readMixedParent(parent);
@@ -671,27 +694,39 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
       (await q(mixedPendingOriginal, registration, clauses(namedId), namedId, physicalTarget, target.uuid, reconcile))
         .rows;
     const retainedPartial = [{ bootstrap: parent, complete: false }];
+    const changedHome = population === 'home' ? 20 : 11;
     await q(
       `INSERT INTO search.public_filter_coverage_baseline
        (partition_no,registration,bootstrap,source_home,source_epoch,source_position,
         creation_position,native_enqueue_revision,receipt,predecessor,root)
-       VALUES (0,$1,$2,11,$3,0,0,0,$4,$4,$4)`,
+       VALUES (0,$1,$2,$5,$3,0,0,0,$4,$4,$4)`,
       registration,
       parent,
       epoch,
       root,
+      changedHome,
     );
     await q(
       `INSERT INTO search.public_filter_coverage_home
        (partition_no,registration,source_home,source_epoch,baseline_bootstrap,acknowledged_baseline,
         acknowledged_observation,acknowledged_execution,acknowledged_settlement,relevant_position,
         acknowledged_position,native_enqueue_revision,native_revision,last_change_generation,behind)
-       VALUES (0,$1,11,$2,$3,$3,$4,'execution','settlement',0,0,1,1,3,true)`,
+       VALUES (0,$1,$5,$2,$3,$3,$4,'execution','settlement',0,0,1,1,3,true)`,
       registration,
       epoch,
       parent,
       observation,
+      changedHome,
     );
+    if (population === 'home') {
+      // A clean home zero can still locate a settled original after a different home advances.
+      assert.deepEqual(await readMixedParent(null), originalParent);
+      assert.equal(await alreadyEnrolled(), false, 'background Home must enroll a fresh baseline');
+      assert.deepEqual(await pendingOriginal(true), []);
+      await setSourceAck(changedHome + 1);
+      assert.deepEqual(await pendingOriginal(true), retainedPartial, 'keep an unfinished Home repair');
+      return;
+    }
     assert.equal(await alreadyEnrolled(), true, 'an already published Book keeps its original baseline');
     await setSourceAck(12);
     assert.deepEqual(await pendingOriginal(true), retainedPartial, 'keep an already published partial Book ACK');
@@ -2467,13 +2502,19 @@ async function exerciseNamedBookCoverage(isolation: 'REPEATABLE READ' | 'READ CO
 }
 
 test(
+  'background Home replaces a settled baseline after a native enqueue outside home zero',
+  () => exerciseMixedCoverage('READ COMMITTED', 'home'),
+  15_000,
+);
+
+test(
   'attaches an exact settled Book withdrawal to distinct guest definitions on the named parent',
-  () => exerciseNamedBookCoverage('REPEATABLE READ'),
+  () => exerciseMixedCoverage('REPEATABLE READ'),
   15_000,
 );
 
 test(
   'retains only the exact named Book opening directly in adopted custody',
-  () => exerciseNamedBookCoverage('READ COMMITTED'),
+  () => exerciseMixedCoverage('READ COMMITTED'),
   15_000,
 );

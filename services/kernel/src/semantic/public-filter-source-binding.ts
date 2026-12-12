@@ -4092,9 +4092,9 @@ export function createNativePublicFilterSourceBinding(
       if (usePublishedCoverage && !existing) {
         const mixed = 'representation' in capture;
         if (mixed && usePublishedCoverage === 'reconcile') {
-          // The exact-scope fallback can retain a settled original with newer
-          // native work. An unpublished Book view needs a fresh enrollment
-          // when that original can no longer pass the publication proof.
+          // A settled Home baseline cannot acknowledge a newer Account enqueue.
+          // The exact-scope fallback can still find that original through home zero.
+          // Keep published Book custody and let pending originals finish their own ACKs.
           const covered = await db.query(mixedReconciliation, [
             consumer.physicalTarget,
             consumer.incarnation,

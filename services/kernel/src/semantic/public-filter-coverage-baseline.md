@@ -304,6 +304,20 @@ an authenticated record at every position through its exact high-water mark so t
 delivery cannot hide a relevant earlier one. An interval with missing lineage or a history gap stays pending.
 A new authoritative enrollment can establish a fresh cut under the shared protocol.
 
+## Reconciliation after a late Account enqueue
+
+Home can have a settled receipt on home zero while a different home still needs a newer
+native Account revision. The background [reconciliation lookup](public-filter-mixed-reconcile.sql-fragment)
+checks the first effective dirty home. If its original baseline and ACK both name the exact
+requested consumer and a later native enqueue is outstanding, the worker can start a fresh
+enrollment. Earlier unrelated dirt can mask a later native gap in this bounded probe. Serving
+still has to prove the requested scope at capture, START and FINAL.
+
+The pending selector keeps a partial Home ACK with the original repair. A published Book view
+continues to own its named proof. A later baseline replaces receiver rows under the same
+registration. A zero dirty count on the old baseline after this change does not prove settlement.
+[Native selector cases](../../test/search/discovery-book-withdrawal-scope.test.ts)
+
 ## Serving from published catalogue coverage
 
 Full Subject publication enrolls a catalogue-text key for label, alias, description, name-order and relevance

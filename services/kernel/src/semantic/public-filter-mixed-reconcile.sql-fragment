@@ -3,7 +3,6 @@ SELECT 1 FROM semantic.public_filter_mixed_coverage($1,$2,$3,NULL,$4) covered
 WHERE NOT EXISTS (
   SELECT FROM semantic.public_filter_read_definition d
   WHERE (d.partition_no,d.read_definition)=(0,$3)
-    AND semantic.discovery_book_view_capture(d.capture)
     AND NOT EXISTS (
       SELECT FROM search.discovery_book_view v
       JOIN search.discovery_generation g USING (partition_no,prefix,generation,index_uuid,incarnation)
@@ -16,6 +15,10 @@ WHERE NOT EXISTS (
         AND g.state IN ('ready','active','retiring')
     )
     AND EXISTS (
-      SELECT FROM semantic.public_filter_effective_homes(covered.registration,covered.bootstrap,NULL,1)
+      SELECT FROM semantic.public_filter_effective_homes(covered.registration,covered.bootstrap,NULL,1) h
+      WHERE semantic.discovery_book_view_capture(d.capture)
+         OR (covered.definition=$3 AND covered.consumer=$4
+             AND h.baseline_bootstrap=covered.bootstrap AND h.acknowledged_baseline=covered.bootstrap
+             AND h.native_enqueue_revision>h.acknowledged_native_enqueue)
     )
 );
