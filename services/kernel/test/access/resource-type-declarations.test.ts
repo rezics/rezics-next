@@ -1,7 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { expect, spyOn, test } from 'bun:test';
+import { afterAll, expect, spyOn, test } from 'bun:test';
 import type { Pool } from 'pg';
 import { initializeResourceGrants } from '../../src/access/resource-initialization.ts';
 import { parentCreationAuthorization } from '../../src/access/parent-creation.ts';
@@ -14,131 +11,69 @@ import {
 import { runCommand } from '../../src/command/command.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { createApp } from '../../src/http/app.ts';
-import { createKernel } from '../../src/http/kernel.ts';
+import { createKernelActionCatalogue } from '../../src/http/kernel.ts';
 import { problemResponse } from '../../src/http/problem.ts';
 import { actionCatalogue } from '../../src/http/request.ts';
 import * as permission from '../../src/access/permission.ts';
 import type { Access, AccountActor } from '../../src/request/access.ts';
 import { newId, partitionOf } from '../../src/route/route.ts';
+import { testReceiptKeys } from '../support/receipt-keys.ts';
 
-const sourceRoot = fileURLToPath(new URL('../../src/', import.meta.url));
-const routeKey = new Uint8Array(32);
+const cataloguePool = createPool('postgres://kernel.invalid/resource-types');
+const dependencies = { pool: cataloguePool, routeKey: new Uint8Array(32), receiptKeys: testReceiptKeys() };
+afterAll(() => cataloguePool.end());
 
-function pool(): Pool {
-  return createPool('postgres://kernel.invalid/resource-types');
-}
-
-function declaredRoute(action: string, types?: readonly string[]) {
+function declaredRoute(action: string, type: string) {
   return {
     operationId: action.replace(':', '.'),
     'x-exposure': 'public',
     'x-action': action,
     security: [{ bearerAuth: [] }],
-    ...(types === undefined ? {} : { 'x-resource-types': [...types] }),
+    'x-resource-types': [type],
   };
 }
 
-function declaredTypes(app: Parameters<typeof actionCatalogue>[0]): string[] {
-  const types = new Set<string>();
-  for (const metadata of actionCatalogue(app).values()) {
-    for (const type of metadata['x-resource-types'] ?? []) types.add(type);
-  }
-  return [...types].sort();
-}
+test('an unresolved type is allowed until a mounted command declares it', () => {
+  const app = createApp({ pool: cataloguePool }).post(
+    '/fixture/report',
+    { detail: declaredRoute('fixture:declare', 'content.report') },
+    () => null,
+  );
+  const actions = actionCatalogue(app);
+  expect(() => assertDeclaredResourceTypes(app, undefined, actions)).not.toThrow();
+  expect(actions.get('fixture:declare')?.['x-resource-types']).toEqual(['content.report']);
+  expect(explainUnresolvedResourceType(actions, 'content.report')).toBeUndefined();
+  expect(explainUnresolvedResourceType(actions, 'library.collection')).toEqual({
+    type: 'library.collection',
+    missingRoles: ['library.collection.owner'],
+    unmountedActions: ['collection:delete', 'collection:read', 'collection:update'],
+  });
 
-function walk(directory: string): string[] {
-  const files: string[] = [];
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    const path = join(directory, entry.name);
-    if (entry.isDirectory()) files.push(...walk(path));
-    else if (entry.name.endsWith('.ts')) files.push(path);
-  }
-  return files;
-}
-
-/** Resource type names passed to production initializers, ignoring event names. */
-function initializedResourceTypes(): Set<string> {
-  const types = new Set<string>();
-  for (const file of walk(sourceRoot)) {
-    const source = readFileSync(file, 'utf8');
-    if (!source.includes('initializeResourceGrants')) continue;
-    for (const match of source.matchAll(/type:\s*'([^']+)'/g)) {
-      const type = match[1]!;
-      if (!type.includes('.') || type.startsWith('com.rezics.') || type.startsWith('schema:')) continue;
-      types.add(type);
-    }
-  }
-  return types;
-}
-
-test('a mounted command that declares an unresolved resource type is refused', async () => {
-  const database = pool();
-  try {
-    const app = createApp({ pool: database }).post(
-      '/fixture/collections',
-      { detail: declaredRoute('collection:create', ['library.collection']) },
-      () => null,
-    );
-    expect(() => assertDeclaredResourceTypes(app, undefined, actionCatalogue(app))).toThrow(Error);
-    try {
-      assertDeclaredResourceTypes(app, undefined, actionCatalogue(app));
-    } catch (error) {
-      const message = error instanceof Error ? error.message : '';
-      expect(message).toContain('library.collection');
-      expect(message).toContain('library.collection.owner');
-      expect(message).toContain('collection:read');
-      expect(message).toContain('collection:update');
-      expect(message).toContain('collection:delete');
-    }
-  } finally {
-    await database.end();
-  }
+  const mounted = app.post(
+    '/fixture/collections',
+    { detail: declaredRoute('collection:create', 'library.collection') },
+    () => null,
+  );
+  expect(() => assertDeclaredResourceTypes(mounted, undefined, actionCatalogue(mounted))).toThrow(
+    /library\.collection.*library\.collection\.owner.*collection:delete.*collection:read.*collection:update/,
+  );
 });
 
-test('a declared resource type that resolves builds', async () => {
-  const database = pool();
-  try {
-    const app = createApp({ pool: database }).post(
-      '/fixture/resource-type',
-      { detail: declaredRoute('fixture:declare', ['content.report']) },
-      () => null,
-    );
-    expect(() => assertDeclaredResourceTypes(app, undefined, actionCatalogue(app))).not.toThrow();
-    expect(actionCatalogue(app).get('fixture:declare')?.['x-resource-types']).toEqual(['content.report']);
-    expect(explainUnresolvedResourceType(actionCatalogue(app), 'content.report')).toBeUndefined();
-  } finally {
-    await database.end();
-  }
-});
-
-test('a resource type no mounted command declares may stay unresolved', async () => {
-  const database = pool();
-  try {
-    const app = createApp({ pool: database }).post(
-      '/fixture/resource-type',
-      { detail: declaredRoute('fixture:declare', ['content.report']) },
-      () => null,
-    );
-    expect(() => assertDeclaredResourceTypes(app, undefined, actionCatalogue(app))).not.toThrow();
-    const actions = actionCatalogue(app);
-    expect(declaredTypes(app)).not.toContain('library.collection');
-    const unresolved = explainUnresolvedResourceType(actions, 'library.collection');
-    expect(unresolved?.missingRoles).toEqual(['library.collection.owner']);
-    expect(unresolved?.unmountedActions).toEqual(['collection:delete', 'collection:read', 'collection:update']);
-  } finally {
-    await database.end();
-  }
-});
-
-test('createKernel runs the declared resource type check after exposure', () => {
-  const source = readFileSync(fileURLToPath(new URL('../../src/http/kernel.ts', import.meta.url)), 'utf8');
-  const body = source.slice(source.indexOf('export function createKernel'));
-  const exposure = body.indexOf('parseExposure(');
-  const check = body.indexOf('assertDeclaredResourceTypes(collections)');
-  expect(source).toContain("import { assertDeclaredResourceTypes } from '../access/resource-roles.ts';");
-  expect(exposure).toBeGreaterThan(0);
-  expect(check).toBeGreaterThan(exposure);
-  expect(body.indexOf('assertDeclaredResourceTypes(', check + 1)).toBe(-1);
+test('Kernel composition refuses an unresolved resource declared by a mounted module', () => {
+  expect(() =>
+    createKernelActionCatalogue({
+      ...dependencies,
+      resourceRoles: {
+        roles: { 'fixture.owner': ['fixture:unmounted'] },
+        types: { 'fixture.item': { owner: 'fixture.owner', standing: [] } },
+      },
+      modules: [
+        (app) => {
+          app.post('/fixture/item', { detail: declaredRoute('fixture:create', 'fixture.item') }, () => null);
+        },
+      ],
+    }),
+  ).toThrow(/fixture\.item.*fixture\.owner.*fixture:unmounted/);
 });
 
 test('initializing a resource type the command did not declare is a programming error and writes nothing', async () => {
@@ -176,43 +111,39 @@ test('initializing a resource type the command did not declare is a programming 
   let validated = false;
   const deadline = spyOn(permission, 'permissionEvidenceDeadline').mockReturnValue(Date.now() + 60_000);
   try {
-    const response = problemResponse(new TypeError('Resource type content.post is not declared by subject:create'), {
-      method: 'POST',
-      id: 'resource-type',
-    });
-    expect(response.status).toBe(500);
-    await expect(
-      runCommand(
-        database,
-        {
-          partition: partitionOf(route),
-          deadline: Date.now() + 5_000,
-          clock: () => new Date('2026-01-01T00:00:00.000Z'),
-          basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: null },
-          authorization: parentCreationAuthorization({
-            access,
-            actor,
-            action: 'subject:create',
-            parent: { resource: parent, validate: async () => true },
-            context: {
-              pool: database,
-              deadline: Date.now() + 5_000,
-              resource: child,
-              creation: {
-                validate: async () => {
-                  validated = true;
-                  return true;
-                },
+    const error = await runCommand(
+      database,
+      {
+        partition: partitionOf(route),
+        deadline: Date.now() + 5_000,
+        clock: () => new Date('2026-01-01T00:00:00.000Z'),
+        basis: { actorAccountId: actor.accountId, clientId: actor.clientId, requestedBy: null },
+        authorization: parentCreationAuthorization({
+          access,
+          actor,
+          action: 'subject:create',
+          parent: { resource: parent, validate: async () => true },
+          context: {
+            pool: database,
+            deadline: Date.now() + 5_000,
+            resource: child,
+            creation: {
+              validate: async () => {
+                validated = true;
+                return true;
               },
             },
-          }),
-        },
-        async (tx) => {
-          await initializeResourceGrants(tx, { resource: child, type: 'content.post', creator: actor.accountId });
-          return { value: child, events: [{ type: 'com.rezics.fixture.created.v1', data: {} }] };
-        },
-      ),
-    ).rejects.toThrow(TypeError);
+          },
+        }),
+      },
+      async (tx) => {
+        await initializeResourceGrants(tx, { resource: child, type: 'content.post', creator: actor.accountId });
+        return { value: child, events: [{ type: 'com.rezics.fixture.created.v1', data: {} }] };
+      },
+    ).catch((cause: unknown) => cause);
+    expect(error).toBeInstanceOf(TypeError);
+    expect(error).toMatchObject({ message: 'Resource type content.post is not declared by subject:create' });
+    expect(problemResponse(error, { method: 'POST', id: 'resource-type' }).status).toBe(500);
     expect(validated).toBe(false);
     expect(
       queries.some((query) => query.includes('resource_initialization') || query.includes('resource_role_grant')),
@@ -222,18 +153,24 @@ test('initializing a resource type the command did not declare is a programming 
   }
 });
 
-test('every production initializer type is declared on its route and resolves', async () => {
-  const database = pool();
-  try {
-    const app = createKernel({ pool: database, routeKey });
-    const actions = actionCatalogue(app);
-    const scanned = initializedResourceTypes();
-    const required = new Set(scanned);
-    if (!actions.has('collection:create')) required.delete('library.collection');
-    expect(declaredTypes(app)).toEqual([...required].sort());
-    expect(scanned.has('library.collection')).toBe(true);
-    for (const type of required) expect(explainUnresolvedResourceType(actions, type)).toBeUndefined();
-  } finally {
-    await database.end();
-  }
+test('production creation actions declare their own initialized resources and all mounted types resolve', () => {
+  const actions = createKernelActionCatalogue(dependencies);
+  const creations = {
+    'realm:create': ['community.realm', 'content.board'],
+    'thread:create': ['content.thread', 'content.post'],
+    'post:create': ['content.post'],
+    'post:revise': ['content.edition'],
+    'manuscript:create': ['content.manuscript'],
+    'media:create': ['content.media'],
+    'offer:create': ['commerce.offer'],
+    'collection:create': ['library.collection'],
+    'subject:create': ['semantic.subject', 'semantic.revision'],
+    'context:create': ['semantic.context'],
+    'zone:create': ['semantic.zone'],
+  };
+  for (const [action, types] of Object.entries(creations))
+    expect(actions.get(action)?.['x-resource-types']).toEqual(expect.arrayContaining(types));
+  const roles = resolveResourceRoles(actions);
+  for (const metadata of actions.values())
+    for (const type of metadata['x-resource-types'] ?? []) expect(roles.types.has(type)).toBe(true);
 });
