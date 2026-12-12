@@ -1086,7 +1086,9 @@ test('a grouped Inbox notice can read, set and clear the exact conversation mute
   const muteTransport = await import('../src/inbox/conversation-mute-transport');
   const preferencesTransport = await import('../src/settings/actions');
   let muted = false;
+  const muteReceipt = Promise.withResolvers<void>();
   const requestMute = spyOn(muteTransport, 'requestConversationMute').mockImplementation(async ({ data }) => {
+    if (data.muted === true) await muteReceipt.promise;
     muted = data.muted ?? muted;
     return { kind: 'current', muted };
   });
@@ -1113,10 +1115,24 @@ test('a grouped Inbox notice can read, set and clear the exact conversation mute
     });
     const choice = (name: string) => queryByRole(selected, 'button', { name });
     await view.settle(() => !!choice(m.inbox_conversation_mute()));
-    await act(async () => choice(m.inbox_conversation_mute())!.click());
+    const action = choice(m.inbox_conversation_mute())!;
+    const status = getByText(selected, m.rwmutevisit_unmuted());
+    expect(status.getAttribute('role')).toBe('status');
+    expect(action.getAttribute('aria-describedby')).toBe(status.id);
+    action.focus();
+    await act(async () => action.click());
+    expect(status.textContent).toBe(m.rwmutevisit_updating());
+    expect(action.getAttribute('aria-disabled')).toBe('true');
+    expect(choice(m.inbox_conversation_unmute())).toBeNull();
+    await act(async () => action.click());
+    await act(async () => muteReceipt.resolve());
     await view.settle(() => !!choice(m.inbox_conversation_unmute()));
+    expect(status.textContent).toBe(m.rwmutevisit_muted());
+    expect(document.activeElement).toBe(choice(m.inbox_conversation_unmute()));
     await act(async () => choice(m.inbox_conversation_unmute())!.click());
     await view.settle(() => !!choice(m.inbox_conversation_mute()));
+    expect(status.textContent).toBe(m.rwmutevisit_unmuted());
+    expect(document.activeElement).toBe(choice(m.inbox_conversation_mute()));
 
     expect(requestMute.mock.calls.map(([request]) => request.data)).toEqual([
       { viewerId: 'alice', threadId },
