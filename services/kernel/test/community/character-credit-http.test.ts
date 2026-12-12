@@ -1,6 +1,8 @@
 import { afterAll, expect, test } from 'bun:test';
 import type { Account } from '../../../../specs/community-driver.ts';
 import readPending from '../../src/semantic/merge-read-projection-pending.sql';
+import readIdentities from '../../src/semantic/read-related-identities.sql';
+import readLabels from '../../src/semantic/read-related.sql';
 import readRelated from '../../src/semantic/read-subject-related-states.sql';
 import { bootstrapProfile } from '../../src/presentation/profiles.ts';
 import { platformProfile } from '../../src/presentation/setup.ts';
@@ -83,6 +85,8 @@ test('readers browse a Character’s linked works in both directions and immedia
             observer.records.length - pageOffset,
             statements.filter(({ statement }) => statement === readRelated.sql).length,
             statements.filter(({ statement }) => statement === readPending['~standard'].query.text).length,
+            statements.filter(({ statement }) => statement === readIdentities.sql).length,
+            statements.filter(({ statement }) => statement === readLabels.sql).length,
           ]);
         }
       } finally {
@@ -102,7 +106,7 @@ test('readers browse a Character’s linked works in both directions and immedia
       }
       // One related visibility batch and one pending-merge probe even
       // when each work belongs to a different partition.
-      for (const sample of samples) expect(sample.slice(4)).toEqual([1, 1]);
+      for (const sample of samples) expect(sample.slice(4)).toEqual([1, 1, 1, 0]);
     }
   };
   await visit();
