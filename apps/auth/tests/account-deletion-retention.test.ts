@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
+import en from '../messages/en.json';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
@@ -153,6 +154,33 @@ async function readPublicPrivacyContact(contact: string) {
   }
 }
 
+const confirmations = {
+  en: ['delete my account', 'Type “delete my account” to confirm.', 'Deletion is final and cannot be undone.'],
+  de: [
+    'mein Konto löschen',
+    'Gib zur Bestätigung „mein Konto löschen“ ein.',
+    'Die Löschung ist endgültig und kann nicht rückgängig gemacht werden.',
+  ],
+  es: [
+    'eliminar mi cuenta',
+    'Escribe «eliminar mi cuenta» para confirmar.',
+    'La eliminación es definitiva y no se puede deshacer.',
+  ],
+  fr: [
+    'supprimer mon compte',
+    'Saisissez « supprimer mon compte » pour confirmer.',
+    'La suppression est définitive et irréversible.',
+  ],
+  ja: [
+    'アカウントを削除',
+    '確認のため「アカウントを削除」と入力してください。',
+    'アカウントの削除は確定後に取り消せません。',
+  ],
+  ko: ['내 계정 삭제', '확인하려면 “내 계정 삭제”를 입력하세요.', '계정을 삭제하면 되돌릴 수 없습니다.'],
+  'zh-Hans': ['删除我的账户', '请输入“删除我的账户”以确认。', '账户一经删除便无法恢复。'],
+  'zh-Hant': ['刪除我的帳號', '請輸入「刪除我的帳號」以確認。', '帳號一經刪除便無法復原。'],
+} as const;
+
 const copy = {
   en: {
     erased: 'Erased',
@@ -292,9 +320,11 @@ afterAll(async () => {
   await stopSite();
 });
 
-for (const [locale, expected] of Object.entries(copy)) {
+for (const locale of Object.keys(copy) as (keyof typeof copy)[]) {
+  const expected = copy[locale];
+  const [phrase, label, outcome] = confirmations[locale];
   test(
-    `${locale}: deletion lists erased data, retained contributions and attribution, preparation, and the privacy contact`,
+    `${locale} deletion discloses erasure, retention, contact and finality before exact phrase confirmation`,
     async () => {
       const start = calls.length;
       const { page } = await open('/account/delete', {
@@ -302,7 +332,8 @@ for (const [locale, expected] of Object.entries(copy)) {
         extraHTTPHeaders: { 'Accept-Language': locale },
       });
       try {
-        await page.getByRole('textbox').waitFor({ state: 'visible' });
+        const input = page.getByRole('textbox', { name: label, exact: true });
+        await input.waitFor();
         expect(await page.locator('html').getAttribute('lang')).toBe(locale);
         for (const [heading, items] of [
           [expected.erased, expected.erasedItems],
@@ -310,7 +341,7 @@ for (const [locale, expected] of Object.entries(copy)) {
         ] as const) {
           const section = page.getByRole('region', { name: heading, exact: true });
           expect(await section.getByRole('heading', { name: heading, level: 2, exact: true }).isVisible()).toBe(true);
-          expect(await section.getByRole('listitem').allTextContents()).toEqual(items);
+          expect((await section.getByRole('listitem').allTextContents()).sort()).toEqual([...items].sort());
         }
         expect(await page.getByText(expected.attribution, { exact: true }).isVisible()).toBe(true);
         expect(await page.getByText(expected.prepare, { exact: true }).isVisible()).toBe(true);
@@ -319,8 +350,39 @@ for (const [locale, expected] of Object.entries(copy)) {
         expect(await contact.isVisible()).toBe(true);
         expect(await contact.getAttribute('href')).toBe('mailto:privacy@example.test');
         expect(await page.locator('main').innerText()).not.toMatch(
-          /\b(immediately|instantly|within \d+|by \d{4}|sofort|unverzüglich|inmediatamente|immédiatement)\b|即時|立即|马上|馬上|すぐに|直ちに|즉시/iu,
+          /\b(immediately|instantly|at once|within \d+|by \d{4}|sofort|unverzüglich|inmediatamente|de inmediato|immédiatement)\b|即時|立即|马上|馬上|すぐに|直ちに|즉시/iu,
         );
+        const notices = await Bun.file(join(app, 'messages', `${locale}.json`)).json();
+        const main = page.getByRole('main');
+        expect(await main.getByText(notices.auth_account_delete_description, { exact: true }).isVisible()).toBe(true);
+        expect(await main.getByText(notices.auth_account_delete_retention_limits, { exact: true }).isVisible()).toBe(true);
+        const warning = main.getByText(outcome, { exact: true });
+        expect(await warning.isVisible()).toBe(true);
+        expect(
+          await input.evaluate(
+            (field, message) => Boolean(message.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING),
+            await warning.elementHandle(),
+          ),
+        ).toBe(true);
+        expect(await main.getByText(label, { exact: true }).isVisible()).toBe(true);
+        const button = main.getByRole('button', { name: notices.auth_account_delete_submit, exact: true });
+        expect(await button.isDisabled()).toBe(true);
+        for (const invalid of [
+          '   ',
+          phrase.slice(0, -1),
+          `${phrase}!`,
+          `x${phrase}`,
+          ...(phrase.includes(' ') ? [phrase.replace(' ', '  ')] : []),
+        ]) {
+          await input.fill(invalid);
+          expect(await button.isDisabled(), `${locale}: ${invalid}`).toBe(true);
+        }
+        for (const valid of [phrase, ` \t${phrase}\u3000`, phrase.toLocaleUpperCase(locale).normalize('NFD')]) {
+          await input.fill(valid);
+          expect(await button.isEnabled(), `${locale}: ${valid}`).toBe(true);
+        }
+        await input.fill('');
+        expect(await button.isDisabled()).toBe(true);
         expect(calls.slice(start).filter((call) => call.method !== 'GET')).toEqual([
           expect.objectContaining({ method: 'POST', url: '/account-management/deletion-page', body: '{}' }),
         ]);
@@ -398,11 +460,11 @@ test(
           expect(response.status).toBe(200);
           const html = await response.text();
           const main = html.match(/<main\b[^>]*>[\s\S]*?<\/main>/)?.[0];
-          expect(main).toContain('Privacy contact');
+          expect(main).toContain(en.auth_privacy_contact_heading);
           if (contact && contact !== 'mailto:not-an-address') {
             expect(main).toContain(`href="${contact}"`);
           } else {
-            expect(main).toContain('The privacy contact is currently unavailable.');
+            expect(main).toContain(en.auth_privacy_contact_unavailable);
             expect(main).not.toContain('href=');
           }
         }

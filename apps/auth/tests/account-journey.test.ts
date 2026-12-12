@@ -402,6 +402,9 @@ test('Default account deletion and operator-transfer pages allow full phone-widt
       ]);
       const page = await context.newPage();
       page.setDefaultTimeout(10_000);
+      const exit = page
+        .getByRole('navigation', { name: copy.auth_security_heading, exact: true })
+        .getByRole('link', { name: copy.auth_account_operation_return, exact: true });
       const writes: { path: string; body: Record<string, unknown> }[] = [];
       page.on('request', (request) => {
         const path = new URL(request.url()).pathname;
@@ -424,7 +427,7 @@ test('Default account deletion and operator-transfer pages allow full phone-widt
       }
       async function boundedReview() {
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-        const overflow = await page.locator('.auth-card').evaluate((card) =>
+        const overflow = await page.getByRole('main').evaluate((card) =>
           [...card.querySelectorAll<HTMLElement>('p, h1, h2, dd, label, button, a, summary, textarea')]
             .filter((node) => {
               const rect = node.getBoundingClientRect();
@@ -464,7 +467,7 @@ test('Default account deletion and operator-transfer pages allow full phone-widt
         expect(writes.map(({ path }) => path)).toEqual(['/account-operations/approve']);
         expect(await confirmation.count()).toBe(0);
         expect(await deletion.count()).toBe(0);
-        expect(await page.locator('.auth-account-identity').count()).toBe(0);
+        expect(await page.getByRole('region', { name: copy.auth_account_identity_heading }).count()).toBe(0);
         expect(new URL(page.url()).pathname).toBe('/account/delete');
         const refresh = page.getByRole('button', { name: copy.auth_account_delete_recovery_refresh, exact: true });
         expect(await refresh.isEnabled()).toBe(true);
@@ -486,7 +489,6 @@ test('Default account deletion and operator-transfer pages allow full phone-widt
         const deletionKey = await page.evaluate(() => sessionStorage.getItem('rezics.account-operation.pending'));
         expect(deletionKey).not.toBeNull();
         const beforeExit = writes.length;
-        const exit = page.locator('.auth-operation-exit a');
         expect(await exit.getAttribute('href')).toBe('/security');
         await touchPoint(exit);
         await exit.focus();
@@ -566,7 +568,7 @@ test('Default account deletion and operator-transfer pages allow full phone-widt
         await boundedReview();
         const savedTransfer = await page.evaluate(() => sessionStorage.getItem('rezics.operator-transfer.attempt'));
         expect(savedTransfer).not.toBeNull();
-        await page.locator('.auth-operation-exit a').click();
+        await exit.click();
         await page.waitForURL(`${origin}/security`);
         expect(await page.evaluate(() => sessionStorage.getItem('rezics.operator-transfer.attempt'))).toBe(
           savedTransfer,
@@ -713,17 +715,24 @@ test('Default Security and deletion flows show a genuine recognizable current si
       );
       await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
     }
+    const identity = page.getByRole('region', { name: copy.auth_account_identity_heading, exact: true });
     async function assertIdentity(email: string, action: 'security' | 'delete') {
-      await page.locator('.auth-account-identity-value').filter({ hasText: email }).waitFor();
-      expect(await page.locator('h1').getAttribute('aria-describedby')).toBe('auth-account-identity-description');
-      expect(await page.locator('#auth-account-identity-description').innerText()).toBe(
-        copy[
-          action === 'security' ? 'auth_account_identity_security_target' : 'auth_account_identity_delete_target'
-        ].replace('{account}', email),
-      );
+      const target = copy[
+        action === 'security' ? 'auth_account_identity_security_target' : 'auth_account_identity_delete_target'
+      ].replace('{account}', email);
+      await identity.getByText(target, { exact: true }).waitFor();
+      const heading = page.getByRole('heading', { level: 1 });
+      expect(
+        await heading.evaluate((node) =>
+          node
+            .getAttribute('aria-describedby')
+            ?.split(/\s+/)
+            .map((id) => document.getElementById(id)?.textContent),
+        ),
+      ).toContain(target);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      const summary = page.locator('.auth-account-identity summary');
-      const details = page.locator('.auth-account-identity details');
+      const summary = identity.locator('summary');
+      const details = identity.locator('details');
       await summary.press('Enter');
       expect(await details.getAttribute('open')).toBe('');
       await summary.press('Space');
@@ -749,20 +758,20 @@ test('Default Security and deletion flows show a genuine recognizable current si
       identityMode = 'mismatch';
       await visit('/account/delete');
       await page.getByRole('alert').waitFor();
-      expect(await page.locator('.auth-card').innerText()).not.toContain(firstEmail);
+      expect(await page.getByRole('main').textContent()).not.toContain(firstEmail);
       expect(await confirmation.count()).toBe(0);
       identityMode = 'ready';
       await visit('/account/delete');
       await assertIdentity(secondEmail, 'delete');
-      expect(await page.locator('.auth-card').innerText()).not.toContain(firstEmail);
+      expect(await page.getByRole('main').textContent()).not.toContain(firstEmail);
 
       identityMode = 'unavailable';
       await visit('/security');
       const retry = page.getByRole('button', { name: copy.auth_account_identity_retry, exact: true });
       await retry.waitFor();
       await page.locator('#security-sessions-heading').waitFor();
-      expect(await page.locator('.auth-account-identity').innerText()).toContain(state.sessionAccountId);
-      expect(await page.locator('.auth-card').innerText()).not.toContain(secondEmail);
+      expect(await identity.innerText()).toContain(state.sessionAccountId);
+      expect(await page.getByRole('main').textContent()).not.toContain(secondEmail);
 
       identityMode = 'ready';
       await page.evaluate(() => {
@@ -784,10 +793,8 @@ test('Default Security and deletion flows show a genuine recognizable current si
       await page.touchscreen.tap(interruptedPoint.x, interruptedPoint.y);
       await page.waitForFunction(() => window.fetch.name !== 'interruptIdentityRead');
       await retry.waitFor();
-      expect(await page.locator('.auth-account-identity').innerText()).toContain(
-        copy.auth_account_identity_unavailable,
-      );
-      expect(await page.locator('.auth-card').innerText()).not.toContain(secondEmail);
+      expect(await identity.innerText()).toContain(copy.auth_account_identity_unavailable);
+      expect(await page.getByRole('main').textContent()).not.toContain(secondEmail);
 
       const retryPoint = await touchPoint(retry);
       await page.touchscreen.tap(retryPoint.x, retryPoint.y);
@@ -800,7 +807,11 @@ test('Default Security and deletion flows show a genuine recognizable current si
       await visit('/security');
       await started;
       await page.locator('#security-sessions-heading').waitFor();
-      await page.locator('section[aria-labelledby="security-sessions-heading"] article button').first().click();
+      const currentSession = page
+        .getByRole('list', { name: copy.auth_security_sessions_heading, exact: true })
+        .getByRole('listitem')
+        .filter({ has: page.getByText(copy.auth_security_this_device, { exact: true }) });
+      await currentSession.getByRole('button').click();
       await page
         .getByRole('dialog')
         .getByRole('button', { name: copy.auth_security_confirm_session, exact: true })
@@ -808,14 +819,14 @@ test('Default Security and deletion flows show a genuine recognizable current si
       await page.waitForURL(`${origin}/login`);
       releaseIdentity!();
       await page.locator('html[data-hydrated]').waitFor({ state: 'attached' });
-      expect(await page.locator('.auth-card').innerText()).not.toContain(secondEmail);
-      expect(await page.locator('.auth-account-identity').count()).toBe(0);
+      expect(await page.getByRole('main').textContent()).not.toContain(secondEmail);
+      expect(await identity.count()).toBe(0);
 
       identityMode = 'denied';
       await context.addCookies([{ name: 'auth_session', value: 'review-session', url: origin }]);
       await visit('/account/delete');
       await page.getByRole('alert').waitFor();
-      expect(await page.locator('.auth-card').innerText()).not.toContain(secondEmail);
+      expect(await page.getByRole('main').textContent()).not.toContain(secondEmail);
       expect(await confirmation.count()).toBe(0);
       expect(operations).toEqual([]);
     } finally {
