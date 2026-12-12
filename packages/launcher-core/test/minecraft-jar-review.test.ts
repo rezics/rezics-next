@@ -1,18 +1,17 @@
 import { afterEach, expect, test } from 'bun:test';
+import { fixtureDirectories } from './fixtures/directories.ts';
 import { createHash } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
-import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buffer } from 'node:stream/consumers';
 import { ZipFile } from 'yazl';
 import { createLauncher } from '../src/index.ts';
 
-const roots: string[] = [];
+const directories = fixtureDirectories('review-jar-');
+afterEach(directories.cleanup);
 const signal = new AbortController().signal;
 const sha = (data: Buffer) => createHash('sha256').update(data).digest('hex');
-afterEach(async () => {
-  for (const path of roots.splice(0)) await rm(path, { recursive: true, force: true });
-});
 
 async function jar(version = '1.0', id = 'twig') {
   const archive = new ZipFile();
@@ -22,10 +21,7 @@ async function jar(version = '1.0', id = 'twig') {
 }
 
 async function fixture() {
-  const temp = join(import.meta.dir, '../../../.temp');
-  await mkdir(temp, { recursive: true });
-  const root = await mkdtemp(join(temp, 'review-jar-'));
-  roots.push(root);
+  const root = await directories.create();
   const dataDir = join(root, 'launcher');
   const launcher = createLauncher({
     dataDir,

@@ -5,8 +5,9 @@ import {
   type ExtensionManifest,
 } from '@rezics/launcher-contract';
 import { afterEach, expect, test } from 'bun:test';
+import { fixtureDirectories } from './fixtures/directories.ts';
 import { createHash } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, rm, unlink, writeFile } from 'node:fs/promises';
+import { readFile, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ExtensionRegistry } from '../src/extensions/registry.ts';
 
@@ -80,16 +81,11 @@ test('permission v1 compares concrete effects, including panel controls, collect
   expect(() => reviewExtensionPermissions({ ...next, id: 'test.other' }, original)).toThrow('same extension');
 });
 
-const roots: string[] = [];
-afterEach(async () => {
-  for (const root of roots.splice(0)) await rm(root, { recursive: true, force: true });
-});
+const directories = fixtureDirectories('trust-');
+afterEach(directories.cleanup);
 
 async function fixture() {
-  const base = join(import.meta.dir, '../../../.temp');
-  await mkdir(base, { recursive: true });
-  const root = await mkdtemp(join(base, 'trust-'));
-  roots.push(root);
+  const root = await directories.create();
   const offline = async (): Promise<never> => {
     throw new Error('Unexpected network request');
   };

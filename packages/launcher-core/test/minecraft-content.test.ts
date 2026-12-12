@@ -1,26 +1,11 @@
-import { afterEach, expect, spyOn, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
+import { duringPreparation, writeResourceZip } from './fixtures/minecraft-resources.ts';
+import { fixtureDirectories } from './fixtures/directories.ts';
 import type { MinecraftContentKind, ModrinthPackPreview } from '@rezics/launcher-contract';
 import { createHash } from 'node:crypto';
-import { createWriteStream } from 'node:fs';
-import {
-  link,
-  mkdir,
-  mkdtemp,
-  readFile,
-  readdir,
-  rename,
-  rm,
-  symlink,
-  truncate,
-  unlink,
-  writeFile,
-} from 'node:fs/promises';
+import { link, mkdir, readFile, readdir, rename, symlink, truncate, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { pipeline } from 'node:stream/promises';
-import { fileURLToPath } from 'node:url';
-import { ZipFile } from 'yazl';
 import { createLauncher } from '../src/index.ts';
-import { Minecraft } from '../src/minecraft.ts';
 import { ModrinthRequests } from '../src/modrinth-requests.ts';
 import { Instances } from '../src/instances.ts';
 import { MinecraftContent } from '../src/plugins/minecraft-content.ts';
@@ -28,8 +13,8 @@ import { ModrinthPacks } from '../src/plugins/modrinth-pack.ts';
 import { Locks } from '../src/storage.ts';
 import { writeModrinthPack } from './fixtures/modrinth-pack.ts';
 
-const roots: string[] = [];
-const scratch = fileURLToPath(new URL('../../../.temp/', import.meta.url));
+const directories = fixtureDirectories('mc-content-');
+afterEach(directories.cleanup);
 const signal = new AbortController().signal;
 const resources = {
   'pack.mcmeta': JSON.stringify({ pack: { pack_format: 34, description: 'Fixture' } }),
@@ -37,20 +22,8 @@ const resources = {
 };
 const shaders = { 'shaders/composite.fsh': 'shader fixture', 'shaders/lib/shared.glsl': 'fixture' };
 
-async function archive(file: string, entries: Record<string, string>, linked?: string) {
-  const zip = new ZipFile();
-  for (const [path, content] of Object.entries(entries)) {
-    zip.addBuffer(Buffer.from(content), path, { mode: path === linked ? 0o120777 : 0o100644 });
-  }
-  zip.end();
-  await pipeline(zip.outputStream, createWriteStream(file));
-  return file;
-}
-
 async function fixture(fetcher: typeof fetch = fetch) {
-  await mkdir(scratch, { recursive: true });
-  const root = await mkdtemp(join(scratch, 'mc-content-'));
-  roots.push(root);
+  const root = await directories.create();
   const data = join(root, 'profile');
   const instances = new Instances(data);
   const selection = { version: '1.21.1', loader: 'vanilla' } as const;
@@ -70,7 +43,7 @@ async function fixture(fetcher: typeof fetch = fetch) {
       }),
     new ModrinthRequests(fetcher, '1.0.0'),
   );
-  const source = await archive(join(root, 'Ocean.zip'), resources);
+  const source = await writeResourceZip(join(root, 'Ocean.zip'), resources);
   const folder = join(game, 'resourcepacks');
   return {
     content,
@@ -90,10 +63,6 @@ async function fixture(fetcher: typeof fetch = fetch) {
     },
   };
 }
-
-afterEach(async () => {
-  for (const root of roots.splice(0)) await rm(root, { force: true, recursive: true });
-});
 
 test('resource ZIP review is read only, publication preserves the exact bytes, and toggles keep the original', async () => {
   const { content, id, source, folder, game } = await fixture();
@@ -133,13 +102,13 @@ test('resource ZIP review is read only, publication preserves the exact bytes, a
 
 test('shader ZIPs use a separate folder and resource metadata supports newer format ranges', async () => {
   const { id, content, source, game, root } = await fixture();
-  const shader = await archive(join(root, 'Sky.ZIP'), shaders);
+  const shader = await writeResourceZip(join(root, 'Sky.ZIP'), shaders);
   await expect(content.inspect(id, 'resourcepacks', shader, signal)).rejects.toThrow('pack.mcmeta');
   await expect(content.inspect(id, 'shaderpacks', source, signal)).rejects.toThrow('shader programs');
   const { revision } = await content.inspect(id, 'shaderpacks', shader, signal);
   await content.install(id, 'shaderpacks', shader, revision, signal);
   expect(await readdir(join(game, 'shaderpacks'))).toEqual(['Sky.zip']);
-  await archive(source, {
+  await writeResourceZip(source, {
     ...resources,
     'pack.mcmeta': JSON.stringify({ pack: { min_format: [65, 1], max_format: 70 } }),
   });
@@ -149,7 +118,7 @@ test('shader ZIPs use a separate folder and resource metadata supports newer for
 test('checks source bytes, cancellation, closed-instance access and conflicting destination aliases on commit', async () => {
   const { id, content, source, folder, home, lock } = await fixture();
   const { revision } = await content.inspect(id, 'resourcepacks', source, signal);
-  await archive(source, { ...resources, 'assets/test/icon.png': 'other' });
+  await writeResourceZip(source, { ...resources, 'assets/test/icon.png': 'other' });
   await expect(content.install(id, 'resourcepacks', source, revision, signal)).rejects.toThrow('changed');
   expect((await readdir(home)).filter((file) => file.startsWith('.content-'))).toEqual([]);
   const updated = await content.inspect(id, 'resourcepacks', source, signal);
@@ -193,7 +162,7 @@ test('does not toggle or replace a managed archive, even when its file was remov
 test('stale changes, linked files, linked directories, and overlap with Launcher storage are rejected', async () => {
   const { id, content, source, folder, game, root } = await fixture();
   await mkdir(folder, { recursive: true });
-  const local = await archive(join(folder, 'Local.zip'), resources);
+  const local = await writeResourceZip(join(folder, 'Local.zip'), resources);
   await expect(content.inspect(id, 'resourcepacks', local, signal)).rejects.toThrow('outside');
   const [file] = (await content.read(id, 'resourcepacks')).files;
   if (file?.owner !== 'local') throw new Error('Missing pack');
@@ -240,18 +209,18 @@ test('rechecks pack ownership during staging and serializes competing imports wi
 test('rejects linked or conflicting ZIP entries, traversal, bad metadata, executable files and oversized archives', async () => {
   const { id, content, source, root } = await fixture();
   const inspect = () => content.inspect(id, 'resourcepacks', source, signal);
-  await archive(source, { ...resources, 'assets/test/link': 'somewhere' }, 'assets/test/link');
+  await writeResourceZip(source, { ...resources, 'assets/test/link': 'somewhere' }, 'assets/test/link');
   await expect(inspect()).rejects.toThrow();
-  await archive(source, { ...resources, 'ASSETS/test/icon.png': 'other' });
+  await writeResourceZip(source, { ...resources, 'ASSETS/test/icon.png': 'other' });
   await expect(inspect()).rejects.toThrow();
-  await archive(source, { ...resources, 'ok/bad': 'data' });
+  await writeResourceZip(source, { ...resources, 'ok/bad': 'data' });
   const broken = (await readFile(source)).toString('latin1').replaceAll('ok/bad', '../bad');
   await writeFile(source, Buffer.from(broken, 'latin1'));
   await expect(inspect()).rejects.toThrow();
   expect(await readdir(root)).not.toContain('bad');
-  await archive(source, { ...resources, 'pack.mcmeta': 'bad' });
+  await writeResourceZip(source, { ...resources, 'pack.mcmeta': 'bad' });
   await expect(inspect()).rejects.toThrow();
-  await archive(source, { ...resources, 'setup.exe': 'fixture' });
+  await writeResourceZip(source, { ...resources, 'setup.exe': 'fixture' });
   await expect(inspect()).rejects.toThrow();
   await truncate(source, 512 * 1024 ** 2 + 1);
   await expect(inspect()).rejects.toThrow('512 MiB');
@@ -270,24 +239,9 @@ test('the registered host refuses a reviewed import during preparation and isola
   const content = launcher.minecraftContent;
   const { revision } = await content.inspect(id, 'resourcepacks', source, signal);
   await expect(content.install(peer.id, 'resourcepacks', source, revision, signal)).rejects.toThrow('changed');
-  const entered = Promise.withResolvers<void>();
-  const release = Promise.withResolvers<void>();
-  const prepare = spyOn(Minecraft.prototype, 'prepare').mockImplementation(async (selection, job) => {
-    entered.resolve();
-    await release.promise;
-    job.signal.throwIfAborted();
-    return { versionId: selection.version };
-  });
-  try {
-    const job = await launcher.startMinecraftPreparation(id, 'install');
-    await entered.promise;
+  await duringPreparation(launcher, id, async () => {
     await expect(content.install(id, 'resourcepacks', source, revision, signal)).rejects.toThrow('preparation');
-    await launcher.cancelMinecraftPreparation(id, job.id);
-  } finally {
-    release.resolve();
-    await launcher.waitForPreparationWork();
-    prepare.mockRestore();
-  }
+  });
   await content.install(id, 'resourcepacks', source, revision, signal);
   expect((await content.read(id, 'resourcepacks')).files).toHaveLength(1);
   expect((await content.read(peer.id, 'resourcepacks')).files).toEqual([]);
@@ -353,7 +307,7 @@ async function catalogFixture(kind: MinecraftContentKind = 'resourcepacks') {
   }) as typeof fetch;
   const local = await fixture(fetcher);
   const { root, game, id, content } = local;
-  if (kind === 'shaderpacks') await archive(local.source, shaders);
+  if (kind === 'shaderpacks') await writeResourceZip(local.source, shaders);
   const bytes = await readFile(local.source);
   const directory = join(game, kind);
   const output = join(directory, 'Ocean.zip');
@@ -540,9 +494,9 @@ test('download rejects redirects, digest or size changes, wrong ZIP kind and uns
   f.serve(f.bytes);
   f.file.hashes.sha1 = '0'.repeat(40);
   await expect(f.install((await f.preview()).revision)).rejects.toThrow('SHA-1');
-  f.serve(await readFile(await archive(f.source, shaders)));
+  f.serve(await readFile(await writeResourceZip(f.source, shaders)));
   await expect(f.install((await f.preview()).revision)).rejects.toThrow('resource pack');
-  f.serve(await readFile(await archive(f.source, { ...resources, 'setup.exe': 'bad' })));
+  f.serve(await readFile(await writeResourceZip(f.source, { ...resources, 'setup.exe': 'bad' })));
   await expect(f.install((await f.preview()).revision)).rejects.toThrow('executable');
   expect(await f.staged()).toEqual([]);
   expect(await readdir(f.game).catch(() => [])).toEqual([]);

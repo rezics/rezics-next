@@ -1,24 +1,19 @@
 import { afterEach, expect, test } from 'bun:test';
-import { lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { fixtureDirectories } from './fixtures/directories.ts';
+import { lstat, mkdir, readFile, readdir, rename, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { moveDirectoryIfVacant, renameWindowsDirectory } from '../src/directory-move.ts';
 
-const temporary = join(import.meta.dir, '../.temp');
-const directories: string[] = [];
+const directories = fixtureDirectories('directory-move-');
+afterEach(directories.cleanup);
 const denied = () => Object.assign(new Error('Briefly locked'), { code: 'EPERM' });
 
 async function fixture() {
-  await mkdir(temporary, { recursive: true });
-  const root = await mkdtemp(join(temporary, 'directory-move-'));
-  directories.push(root);
+  const root = await directories.create();
   const source = join(root, 'staging');
   await mkdir(source);
   return { root, source, destination: join(root, 'published') };
 }
-
-afterEach(async () => {
-  for (const path of directories.splice(0)) await rm(path, { recursive: true, force: true });
-});
 
 test('a short Windows lock retries the same directory rename and preserves its identity', async () => {
   const { source, destination } = await fixture();

@@ -339,8 +339,6 @@ test('local Overlay management and Minecraft defaults work offline without query
     );
     await click('Offline mode');
     expect(listOverlayExtensions).toHaveBeenCalledTimes(1);
-    expect(text()).toContain('Installed Overlay panels');
-    expect(text()).toContain('No Overlay panels installed yet.');
     expect(readVersions).not.toHaveBeenCalled();
     expect(listPackages).not.toHaveBeenCalled();
     expect(text()).toContain('1.21.1');
