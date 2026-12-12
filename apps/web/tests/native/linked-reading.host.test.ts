@@ -115,6 +115,7 @@ async function diagnostics(page: Page) {
       transfer: resources.reduce((n, r) => n + r.transferSize, navigation?.transferSize ?? 0),
       elements: document.getElementsByTagName('*').length,
       posts: document.querySelectorAll('[data-slot="post-reading-frame"]').length,
+      contextNavigation: !!document.querySelector('[data-slot="page-context"]'),
       disclosure: document.querySelector<HTMLDetailsElement>('[data-slot="reading-overview-tools"]')?.open,
       longTasks: tasks.length,
       longestTask: Math.max(0, ...tasks.map((t) => t.duration)),
@@ -151,6 +152,7 @@ async function timed(
   } finally {
     const elapsed = performance.now() - start;
     const requests = (await stack.sampleKernelRequests()).slice(requestStart).filter((r) => !r.fixtureRequest);
+    const refused = requests.filter((request) => (request.responseStatus ?? 0) >= 400);
     const document = await diagnostics(page).catch(() => null);
     console.info(
       'linked-reading-step',
@@ -164,9 +166,9 @@ async function timed(
         threadReads: requests.filter((r) => r.method === 'GET' && /^\/v1\/threads\/[^/?]+(?:\?|$)/.test(r.url)).length,
         locations: requests.filter((r) => r.url.split('?')[0]?.endsWith('/location')).length,
         readingPages: requests.filter((r) => r.url.split('?')[0]?.endsWith('/reading-page')).length,
-        failures: requests.filter((r) => (r.responseStatus ?? 0) >= 400).map((r) => r.responseStatus),
-        ...(!ok && {
-          paths: requests.slice(0, 30).map((r) => ({
+        failures: refused.map((r) => r.responseStatus),
+        ...((!ok || refused.length > 0) && {
+          paths: (ok ? refused : requests).slice(0, 30).map((r) => ({
             method: r.method,
             route: r.url
               .split('?')[0]!
@@ -334,6 +336,10 @@ async function selectedCharacter(
     expect(await nav.count()).toBe(0);
     return;
   }
+  // The reading overview keeps Context controls and Sources in its native Details disclosure.
+  const closed = page.locator('details[data-slot="reading-overview-tools"]:not([open])').filter({ has: nav });
+  if (await closed.count()) await closed.locator(':scope > summary').click();
+  await visible(nav);
   const selected = status === 'active';
   await visible(nav.getByText(selected ? `Reading in ${selection.title}` : 'Reading Global', { exact: true }));
   const realmLink = nav.locator(`a[href="/en/realms/${selection.realmId}"]`);
