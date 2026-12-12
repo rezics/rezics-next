@@ -38,6 +38,7 @@
     "@rezics/editor": "workspace:*",
     "@rezics/geo": "workspace:*",
     "@rezics/geo-contract": "workspace:*",
+    "@rezics/launcher-contract": "workspace:*",
     "@rezics/filter": "workspace:*",
     "@rezics/operations": "workspace:*",
     "@rezics/money": "workspace:*",

@@ -15,7 +15,7 @@ export function createNativeReleaseItemAuthority(
       const release = await withBoundedReadConnection(pool, Date.now() + releaseReadBudgetMs, (db) =>
         readLauncherRelease(db, packageId, releaseId),
       );
-      if (!release || !('provenance' in release)) return null;
+      if (!release || !('artifacts' in release)) return null;
       const { repository, commit, license } = release.provenance;
       return { packageId: release.packageId, releaseId: release.id, repository, commit, license };
     },

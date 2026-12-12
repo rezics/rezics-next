@@ -1,6 +1,12 @@
 import { type ExtensionManifest, maxExtensionBytes } from '@rezics/launcher-contract';
 import { expect, test } from 'bun:test';
-import { createHash } from 'node:crypto';
+import { createHash, generateKeyPairSync, sign } from 'node:crypto';
+import {
+  extensionRelease,
+  extensionSigningPayload,
+  type ExtensionSubmission,
+} from '@rezics/launcher-contract/registry';
+import { inspectSubmission } from '../src/registry-cli.ts';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ExtensionRegistry } from '../src/extensions/registry.ts';
@@ -472,4 +478,33 @@ test('the local registry requires a fresh review for a changed release and retai
   } finally {
     await rm(profile, { recursive: true, force: true });
   }
+});
+
+test('curator inspection re-fetches the exact asset and rejects a recreated GitHub repository or forged signature', async () => {
+  const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+  const provenance = {
+    accountId: '00000000-0000-8000-8000-000000000123',
+    publicKey: publicKey.export({ format: 'jwk' }).x!,
+    signature: '',
+  };
+  const input: ExtensionSubmission = {
+    package: {
+      id: manifest.id,
+      kind: 'workbench-extension',
+      title: manifest.name,
+      publisher: 'Studio',
+      summary: 'Guide',
+    },
+    artifact: { ...source, size: bytes.length },
+    content: Buffer.from(bytes).toString('base64url'),
+    provenance,
+  };
+  const signed = extensionRelease(manifest, input.artifact, provenance);
+  provenance.signature = sign(null, Buffer.from(extensionSigningPayload(signed)), privateKey).toString('base64url');
+  expect((await inspectSubmission(input, fixture().fetch)).release).toEqual(signed);
+  const recreated = fixture({ [api]: () => Response.json({ ...project, id: 12345 }) });
+  await expect(inspectSubmission(input, recreated.fetch)).rejects.toThrow('differs');
+  await expect(
+    inspectSubmission({ ...input, provenance: { ...provenance, signature: 'A'.repeat(86) } }, fixture().fetch),
+  ).rejects.toThrow('invalid');
 });
