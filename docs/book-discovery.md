@@ -309,7 +309,9 @@ not grant a wire field or permission to publish.
 5. **Navigation** preserves independent tabs, applied filters, locale, list position and focus.
    Switching one tab resets that list's continuation. Keep valid sibling intent, reauthorizing each
    read. A changed aggregate generation restarts its list. Back and reload re-read current results
-   before restoring focus. If the item vanished, focus its section and announce the change. A
+   before restoring focus. For a themed Collection match the editorial entry, Collection and
+   membership occurrence together, even if another entry displays the same Work. These references
+   can only locate a link in the fresh page. If the item vanished, focus its section and announce the change. A
    withdrawn destination loses its link, count, image and explanatory copy together. A persisted
    departure removes the rendered Books list and open sample before the document freezes. On
    restoration keep them hidden during the fresh read. If it stalls, Retry uses the same scoped

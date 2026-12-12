@@ -18,10 +18,11 @@ import { bookChapterReader, BookChapterTarget, BookReviewTarget } from './book-t
 import { isLocale, type Locale } from '../paraglide/runtime.js';
 import { Check, X } from 'lucide-react';
 import { bookFeedCaption } from './book-feed-caption';
-import { bookCollectionRow, rememberBookOrigin, takeBookOrigin, type BookOrigin } from './book-origin';
+import { rememberBookOrigin, takeBookOrigin, type BookOrigin } from './book-origin';
 import { isZoneSubjectId } from './destinations';
 import type { ReceivedZonePage } from './receive';
 import {
+  bookCollectionRow,
   bookFilterHref,
   bookTabHref,
   matchesBookFilter,

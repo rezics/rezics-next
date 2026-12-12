@@ -6,17 +6,6 @@ import { zoneMemberHref, type ZoneVisit } from './visit';
 const key = 'zoneBookOrigin';
 export type BookOrigin = { section: string; row: string | null; target: string };
 
-/**
- * Membership is scoped to a Collection, which may appear under several editorial entries.
- * Both UUIDs fit in a fixed 43-character suffix without truncation or delimiter ambiguity.
- */
-export function bookCollectionRow(entry: string, collection: string, occurrence: string): string | undefined {
-  if (!isZoneSubjectId(collection) || !isZoneSubjectId(occurrence)) return;
-  const hex = (collection + occurrence).replaceAll('-', '');
-  const bytes = hex.replace(/../g, (pair) => String.fromCharCode(Number.parseInt(pair, 16)));
-  return entry + btoa(bytes).replaceAll('+', '-').replaceAll('/', '_').replace(/=$/, '');
-}
-
 /** The preview lives in a portal. Its return belongs to the same link as the title in the list. */
 export function rememberBookOrigin(
   event: MouseEvent<HTMLElement>,

@@ -29,6 +29,18 @@ export type ZoneVisit = {
 export type ZonePageSearch = { cursor?: string; selection?: string; focus?: string };
 
 const nodeId = /^[A-Za-z0-9_-]{1,64}$/;
+
+/** A Collection may appear under multiple themed entries, each with the same member IDs. */
+export function bookCollectionRow(entry: string, collection: string, member: string): string | undefined {
+  if (nodeId.test(entry) && uuid.test(collection) && uuid.test(member)) return [entry, collection, member].join('~');
+}
+
+function validBookRow(value: string): boolean {
+  if (nodeId.test(value)) return true;
+  const [entry, collection, member] = value.split('~', 3);
+  return !!entry && !!collection && !!member && bookCollectionRow(entry, collection, member) === value;
+}
+
 export function validZoneFocus(value: unknown): value is string {
   if (typeof value !== 'string') return false;
   const [node, subject, row, ...extra] = value.split('.');
@@ -36,7 +48,7 @@ export function validZoneFocus(value: unknown): value is string {
     !!node &&
     nodeId.test(node) &&
     (subject === undefined || uuid.test(subject)) &&
-    (row === undefined || nodeId.test(row)) &&
+    (row === undefined || validBookRow(row)) &&
     !extra.length
   );
 }
